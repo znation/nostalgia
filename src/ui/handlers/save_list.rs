@@ -21,6 +21,13 @@ use super::browse::selection::show_group_songs;
 use super::browse::switch_view;
 use super::window::toggle_window_shade;
 
+fn saved_playlist_index(player: &WinampPlayer, name: &str) -> Option<usize> {
+    player
+        .saved_playlists
+        .iter()
+        .position(|saved| saved.name.eq_ignore_ascii_case(name))
+}
+
 /// The browse button row's `Save list` button: flip the naming panel that
 /// saves the showing song list. On a view other than the shared songs list,
 /// or with it empty, loading, or failed, the press is a no-op like Sort's
@@ -116,12 +123,8 @@ pub(in crate::ui) fn save_list_submitted(player: &mut WinampPlayer) -> Task<Mess
         .iter()
         .map(|song| song.id.clone())
         .collect();
-    if let Some(existing) = player
-        .saved_playlists
-        .iter_mut()
-        .find(|saved| saved.name.eq_ignore_ascii_case(name))
-    {
-        existing.song_ids = song_ids;
+    if let Some(index) = saved_playlist_index(player, name) {
+        player.saved_playlists[index].song_ids = song_ids;
     } else {
         player.saved_playlists.push(SavedPlaylist {
             name: name.to_string(),
@@ -170,11 +173,7 @@ pub(in crate::ui) fn delete_list_submitted(player: &mut WinampPlayer) -> Task<Me
         player.save_list_note = Some(SAVE_LIST_LINE_BREAK_NAME_NOTE);
         return Task::none();
     }
-    if let Some(index) = player
-        .saved_playlists
-        .iter()
-        .position(|saved| saved.name.eq_ignore_ascii_case(name))
-    {
+    if let Some(index) = saved_playlist_index(player, name) {
         player.saved_playlists.remove(index);
         player.save_list_open = false;
         player.save_list_note = None;

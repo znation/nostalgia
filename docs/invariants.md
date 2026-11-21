@@ -2591,7 +2591,7 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 
 **Enforced by.** `Settings::saved_playlists` and `settings::text`'s `user_playlist` line
 handling, `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
-delete_list_submitted, user_playlist_selected, user_playlist_loaded}`,
+delete_list_submitted, saved_playlist_index, user_playlist_selected, user_playlist_loaded}`,
 `handlers::browse::{selection::{playlist_selected, show_group_songs},
 switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 `browse::BrowseReply`'s re-check for `Message::UserPlaylistLoaded`.
