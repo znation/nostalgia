@@ -177,6 +177,16 @@ fn parse_http_request_rejects_conflicting_content_lengths() {
 }
 
 #[test]
+fn parse_http_request_accepts_identical_repeated_content_lengths() {
+    let raw = b"POST /token HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 5\r\nContent-Length: 5 \r\n\r\nhello";
+    let request = http::parse_http_request(raw)
+        .expect("identical Content-Length fields are valid")
+        .expect("the declared body is complete");
+
+    assert_eq!(request.body, b"hello");
+}
+
+#[test]
 fn parse_http_request_rejects_conflicting_hosts() {
     let raw = b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nHost: attacker.example\r\n\r\n";
 

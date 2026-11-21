@@ -2899,7 +2899,7 @@ and parses the request from the bytes received so far, so polling a silent peer 
 yet" instead of waiting for it; `serve_pending` drops a connection whose budget is spent.
 The request parser refuses a malformed `Content-Length` instead of treating an ambiguous body
 boundary as an empty body, and refuses repeated `Content-Length` headers when they declare
-different body sizes. Repeated `Host` headers are preserved when their trimmed values agree and
+different body sizes while accepting identical trimmed values. Repeated `Host` headers are preserved when their trimmed values agree and
 refused when they conflict, so the loopback guard never depends on last-value overwrite.
 `BootstrapPage::write` in `src/music_kit_auth/bootstrap.rs` calls `sweep_stale_bootstrap_dirs`
 before creating the new owner-only directory; the sweep reads one
@@ -2920,6 +2920,7 @@ reports a removal failure without failing the new sign-in.
 - `the_reader_finds_a_header_terminator_split_across_polls` (in `src/music_kit_auth/tests/http_request.rs`)
 - `parse_http_request_rejects_a_malformed_content_length` (in `src/music_kit_auth/tests/http_request.rs`)
 - `parse_http_request_rejects_conflicting_content_lengths` (in `src/music_kit_auth/tests/http_request.rs`)
+- `parse_http_request_accepts_identical_repeated_content_lengths` (in `src/music_kit_auth/tests/http_request.rs`)
 - `parse_http_request_rejects_conflicting_hosts` (in `src/music_kit_auth/tests/http_request.rs`)
 - `parse_http_request_accepts_identical_repeated_hosts` (in `src/music_kit_auth/tests/http_request.rs`)
 - `parse_http_request_accepts_repeated_headers_with_matching_values` (in `src/music_kit_auth/tests/http_request.rs`)
