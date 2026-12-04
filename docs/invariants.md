@@ -460,6 +460,7 @@ draw beside Top.
 **Pinned by.**
 - `move_selected_swaps_with_the_neighbour_and_keeps_the_selection` (in `src/ui/browse.rs`)
 - `move_selected_swaps_cached_text_and_still_restores_library_order` (in `src/ui/browse.rs`)
+- `move_after_a_sort_composes_so_restore_still_returns_library_order` (in `src/ui/browse.rs`)
 - `move_selected_to_edge_shifts_rows_cached_text_and_permutation_in_step` (in `src/ui/browse.rs`)
 - `move_selected_to_edge_is_a_noop_without_a_selection_at_an_edge_while_loading_or_failed` (in `src/ui/browse.rs`)
 - `move_selected_to_edge_repeats_noop_once_the_row_is_at_the_edge` (in `src/ui/browse.rs`)
@@ -585,7 +586,6 @@ withholds the clear from every other modifier combination, Control without Shift
 - `removing_a_playing_row_leaves_playback_and_the_now_playing_line_alone` (in `src/ui/tests/removal_tests.rs`)
 - `sort_then_remove_then_restore_yields_library_order_minus_the_removed_row` (in `src/ui/tests/removal_tests.rs`)
 - `remove_selected_without_a_selection_or_while_loading_or_failed_is_a_noop` (in `src/ui/tests/removal_tests.rs`)
-
 
 ## Browse playing-row visibility
 

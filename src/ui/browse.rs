@@ -75,9 +75,10 @@ pub(super) struct BrowseList<T> {
     /// paints the selected row with the blue `ROW_HIGHLIGHT` bar and white text;
     /// the `▶` marker stays tied to the playing track.
     selected: Option<usize>,
-    /// The permutation [`Self::sort_rows_by`], [`Self::reverse_rows`], and
-    /// [`Self::shuffle_rows`] have applied to the rows, or `None` while they are in
-    /// library order. Entry `i` is the library index
+    /// The permutation [`Self::sort_rows_by`], [`Self::reverse_rows`],
+    /// [`Self::shuffle_rows`], and [`Self::move_selected`] have applied to the
+    /// rows, or `None` while they are in library order. Entry `i` is the library
+    /// index
     /// of the row now at position `i`, so [`Self::restore_library_order`] can
     /// undo every reorder since the rows were stored. Any transition that
     /// replaces the rows ([`Self::store`], [`Self::store_with_row_text`],
@@ -371,6 +372,36 @@ mod tests {
         assert_eq!(list.items, ["a", "b", "c"]);
         assert_eq!(list.titles, ["title-a", "title-b", "title-c"]);
         assert_eq!(list.labels, ["label-a", "label-b", "label-c"]);
+    }
+
+    /// Sort records a permutation; a later move has to swap two entries inside
+    /// it, not replace it, or Back would return sorted rather than library
+    /// order.
+    #[test]
+    fn move_after_a_sort_composes_so_restore_still_returns_library_order() {
+        let mut list = BrowseList::new(false);
+        list.store_with_row_text(
+            vec!["b".to_string(), "a".to_string(), "c".to_string()],
+            |item| format!("title-{item}"),
+            |item| format!("label-{item}"),
+        );
+        list.sort_rows_by(|item| item.clone());
+        assert_eq!(list.items, ["a", "b", "c"]);
+        list.selected = Some(0);
+
+        list.move_selected(true);
+
+        assert_eq!(list.items, ["b", "a", "c"]);
+        assert_eq!(list.titles, ["title-b", "title-a", "title-c"]);
+        assert_eq!(list.labels, ["label-b", "label-a", "label-c"]);
+
+        list.restore_library_order();
+
+        // Library order is the order the rows were stored in, not the sorted
+        // one: "b" first, so Back undoes the sort as well as the move.
+        assert_eq!(list.items, ["b", "a", "c"]);
+        assert_eq!(list.titles, ["title-b", "title-a", "title-c"]);
+        assert_eq!(list.labels, ["label-b", "label-a", "label-c"]);
     }
 
     #[test]
