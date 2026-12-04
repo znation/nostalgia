@@ -49,4 +49,5 @@ mod library;
 mod paging;
 mod recently_added;
 mod recently_played;
+mod song_attributes;
 mod transport;
