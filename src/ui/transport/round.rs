@@ -25,10 +25,15 @@ impl ShuffleRound {
     /// bounded by the showing list. When every song of a non-empty `songs`
     /// has now played, the round is complete: it restarts holding only
     /// `track_id`.
+    ///
+    /// The drop scans the showing ids once into a set and tests each played id
+    /// against it, so recording stays linear in the list rather than quadratic
+    /// in (songs played so far) x (songs shown) — a full round of a large
+    /// library is one record call per committed play.
     pub fn record(&mut self, track_id: &str, songs: &[Song]) {
         self.played.insert(track_id.to_owned());
-        self.played
-            .retain(|id| songs.iter().any(|song| &song.id == id));
+        let showing: HashSet<&str> = songs.iter().map(|song| song.id.as_str()).collect();
+        self.played.retain(|id| showing.contains(id.as_str()));
         if !songs.is_empty() && songs.iter().all(|song| self.played.contains(&song.id)) {
             self.played.clear();
             self.played.insert(track_id.to_owned());
@@ -180,6 +185,25 @@ mod tests {
             round.pick(&songs, Some("song-1"), 0).as_deref(),
             Some("song-2")
         );
+    }
+
+    // The showing ids are held as a set, so a list that repeats an id still
+    // counts that id once: the round completes when every distinct shown id
+    // has played, and only the current song survives the restart.
+    #[test]
+    fn a_list_that_repeats_an_id_completes_once_each_distinct_id_has_played() {
+        let songs = stepping_songs();
+        let mut doubled: Vec<Song> = songs.clone();
+        doubled.push(songs[0].clone());
+        let mut round = ShuffleRound::default();
+        round.record("song-1", &doubled);
+        assert_eq!(round.played.len(), 1);
+        round.record("song-2", &doubled);
+        assert!(!round.ends_round(Some("song-2")));
+        round.record("song-3", &doubled);
+        assert!(round.ends_round(Some("song-3")));
+        assert_eq!(round.played.len(), 1);
+        assert!(round.played.contains("song-3"));
     }
 
     // An empty list never counts as a completed round, and nothing played
