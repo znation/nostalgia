@@ -230,7 +230,9 @@ screenshots are unchanged.
 - `make check` passes, and no production code, support helper, assertion, or
   helper signature changes.
 
-### Move the autoscroll persistence tests from settings_tests.rs into toggle_persist_tests.rs (planned 2026-11-21 by the plan role) — done 2026-11-21 by the feature role
+### Move the autoscroll persistence tests from settings_tests.rs into toggle_persist_tests.rs (planned 2026-11-21 by the plan role) — done 2026-11-21 by the feature role — retired 2026-12-04 by the steward role
+
+**Retired 2026-12-04 by the steward role: duplicate re-plan removed — the identical entry left in `PLANS.md` with a feature-role plan-defect note was retired to this landed entry rather than archived beside it. The deliverable is on main in commit `6fe774be`: `grep -n` finds `saved_autoscroll_choice_is_restored_on_boot` and `toggle_autoscroll_reaches_the_saved_snapshot` defined only at `src/ui/tests/toggle_persist_tests.rs:199` and `src/ui/tests/toggle_persist_tests.rs:213`, `grep -c autoscroll src/ui/tests/settings_tests.rs` prints 0, and `docs/invariants.md` lines 1233-1234 already tag both names to `src/ui/tests/toggle_persist_tests.rs`.**
 
 **Goal.** `src/ui/tests/settings_tests.rs` (848 lines) still holds the two
 autoscroll persistence tests in the middle of window-position and launch-clamp
