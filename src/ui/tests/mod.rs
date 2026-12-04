@@ -68,6 +68,7 @@ mod seek_drag_tests;
 mod seek_preview_tests;
 mod seek_wheel_tests;
 mod settings_tests;
+mod shade_tests;
 mod shortcuts_tests;
 mod slider_wheel_routing_tests;
 mod slider_wheel_tests;
