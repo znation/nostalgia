@@ -2361,6 +2361,10 @@ preview:
   holds first calls `toggle_window_shade`. Stop and a new selection close it through
   `playback::reset_position_readout`, which clears the `playback_duration` the overlay needs to
   draw, so the flag never stays set on an undrawable panel.
+- A current `PlaybackDuration` reply of `None` closes the panel: `handlers::playback::preview::
+  playback_duration` clears `jump_time_visible` beside the length, since the overlay needs a
+  length to draw and would otherwise stay open unseen. A reply the freshness guard rejects
+  changes neither.
 - A plain or Shift-held Escape press also closes it (see `## Transient panel dismissal`).
 - `handlers::jump::parse_jump_time` accepts ASCII-digit seconds or `M:SS`; `jump_time_submitted`
   seeks through `playback::preview::seek_preview_to` (clamped to the length), bumping
@@ -2370,7 +2374,8 @@ preview:
   `ToggleJumpTime`; `Jump` publishes `JumpTimeSubmitted`. The shade branch never draws it.
 
 **Enforced by.** `handlers::jump`, `handlers::playback::preview::seek_preview_to`,
-`views::jump_time::view_jump_time_overlay`, and the overlay branch of `ui::screen::view`.
+`views::jump_time::view_jump_time_overlay`, the overlay branch of `ui::screen::view`, and
+`handlers::playback::preview::playback_duration`.
 
 **Pinned by.**
 - `parses_seconds_and_minutes_seconds` (in `src/ui/handlers/jump.rs`)
@@ -2379,6 +2384,7 @@ preview:
 - `toggle_opens_holding_the_current_position` (in `src/ui/tests/jump_time_tests.rs`)
 - `toggle_opens_holding_zero_at_the_start` (in `src/ui/tests/jump_time_tests.rs`)
 - `submitting_the_prefilled_query_seeks_to_the_current_position` (in `src/ui/tests/jump_time_tests.rs`)
+- `a_duration_reply_without_a_length_closes_the_panel` (in `src/ui/tests/jump_time_tests.rs`)
 - `jump_time_overlay_draws_its_heading_length_and_buttons` (in `src/ui/views/tests/chrome.rs`)
 - `jump_time_overlay_buttons_and_backdrop_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
 - `view_constructs_when_the_window_is_shaded` (in `src/ui/tests/screen_tests.rs`)
