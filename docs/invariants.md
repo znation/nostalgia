@@ -1316,6 +1316,7 @@ arm those controls press.
 - `a_burst_of_saves_collapses_to_the_latest_snapshot` (in `src/settings/writer.rs`)
 - `dropping_the_writer_flushes_the_pending_snapshot` (in `src/settings/writer.rs`)
 - `a_refused_writer_thread_falls_back_to_saving_on_the_caller` (in `src/settings/writer.rs`)
+- `the_settings_writer_thread_is_named_nostalgia_settings_writer` (in `src/settings/writer.rs`)
 - `a_worker_that_panics_in_a_save_still_saves_later_changes` (in `src/settings/writer.rs`)
 - `dropping_the_writer_flushes_a_snapshot_a_dead_worker_left_behind` (in `src/settings/writer.rs`)
 - `a_newer_save_is_not_overwritten_by_an_older_one_a_dead_worker_queued` (in `src/settings/writer.rs`)
@@ -1811,7 +1812,7 @@ drag on Stop and a new selection, and `RodioOutput::seek_to`/`duration` query th
 The scrolling timer's stream is built by `ui::subscriptions::ticks::tick_stream` in `src/ui/subscriptions/ticks.rs`, and its
 thread starts through `spawn_marquee_thread` in `src/ui/subscriptions/marquee.rs`, which delegates
 to `crate::threads::spawn_named`, the fallible `std::thread::Builder::spawn` every worker in the app
-uses. `std::thread::spawn` panics when
+uses (the settings writer through `spawn_named_joined`, which returns a handle it joins on drop). `std::thread::spawn` panics when
 the OS refuses a thread, and iced builds the subscription's stream on its main thread while it
 updates the subscriptions, so a refused timer thread is reported and the title stops scrolling
 rather than the panic unwinding the event loop.

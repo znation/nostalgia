@@ -286,12 +286,18 @@ mod tests {
     #[derive(Clone, Default)]
     struct RecordingStore {
         snapshots: Arc<Mutex<Vec<Settings>>>,
+        threads: Arc<Mutex<Vec<String>>>,
         gate: Option<Gate>,
     }
 
     impl RecordingStore {
         fn snapshots(&self) -> Vec<Settings> {
             self.snapshots.lock().expect("the recording mutex").clone()
+        }
+
+        /// The name of the thread each save ran on, in save order.
+        fn threads(&self) -> Vec<String> {
+            self.threads.lock().expect("the recording mutex").clone()
         }
     }
 
@@ -304,6 +310,12 @@ mod tests {
                 .lock()
                 .expect("the recording mutex")
                 .push(settings.clone());
+            self.threads.lock().expect("the recording mutex").push(
+                std::thread::current()
+                    .name()
+                    .unwrap_or_default()
+                    .to_string(),
+            );
         }
     }
 
@@ -423,6 +435,24 @@ mod tests {
         drop(writer);
 
         assert_eq!(store.snapshots(), vec![settings]);
+    }
+
+    // The worker carries a name, like every other worker thread in the app, so
+    // a panic inside it is attributable. The name is spelled out here rather
+    // than read back from `WRITER_THREAD_NAME`, so renaming the constant fails
+    // this test instead of renaming the thread and its assertion together, and
+    // the production spawner is what starts it.
+    #[test]
+    fn the_settings_writer_thread_is_named_nostalgia_settings_writer() {
+        let store = RecordingStore::default();
+        let writer = BackgroundWriter::new(store.clone());
+        writer.save(&with_volume(0.5));
+        drop(writer);
+
+        assert_eq!(
+            store.threads(),
+            vec!["nostalgia-settings-writer".to_string()]
+        );
     }
 
     #[test]
