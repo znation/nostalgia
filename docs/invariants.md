@@ -1695,7 +1695,7 @@ its internal id, whenever the id is in the known-track index:
   `compact_readout_keeps_its_bounds_when_the_blink_hides_it` in `src/ui/views/tests/shade.rs`;
   `lcd_indicator_message_arms_o_a_i_and_v_and_leaves_d_inert` and
   `lcd_indicator_strip_publishes_options_on_o_always_on_top_on_a_visualizer_on_v_and_file_info_on_i` in
-  `src/ui/views/tests/now_playing.rs`;
+  `src/ui/views/tests/lcd_display.rs`;
   `toggle_visualizer_hides_and_shows_the_bars_without_clearing_the_spectrum` in
   `src/ui/tests/panels_tests.rs`; `position_tick_blinks_the_elapsed_readout_only_while_paused` in
   `src/ui/tests/position_tick_tests.rs`; and `toggle_playing_switches_between_playing_and_paused` and
@@ -1890,9 +1890,9 @@ rather than the panic unwinding the event loop.
 - `channel_mode_label_names_the_reported_channels` (in `src/ui/views/tests/lcd_display.rs`)
 - `channel_label_color_lights_only_the_reported_mode` (in `src/ui/views/tests/lcd_display.rs`)
 - `now_playing_status_row_lights_the_reported_channel_mode` (in `src/ui/views/tests/lcd_display.rs`)
-- `lcd_indicator_strip_draws_each_label_in_order_at_a_fixed_width` (in `src/ui/views/tests/now_playing.rs`)
-- `indicator_label_color_lights_only_the_active_mode` (in `src/ui/views/tests/now_playing.rs`)
-- `lcd_indicator_strip_lights_the_active_letters_and_dims_the_rest` (in `src/ui/views/tests/now_playing.rs`)
+- `lcd_indicator_strip_draws_each_label_in_order_at_a_fixed_width` (in `src/ui/views/tests/lcd_display.rs`)
+- `indicator_label_color_lights_only_the_active_mode` (in `src/ui/views/tests/lcd_display.rs`)
+- `lcd_indicator_strip_lights_the_active_letters_and_dims_the_rest` (in `src/ui/views/tests/lcd_display.rs`)
 - `now_playing_content_draws_the_indicator_strip_beside_the_title` (in `src/ui/views/tests/now_playing.rs`)
 - `seek_bar_value_clamps_the_thumb_and_hides_without_a_length` (in `src/ui/views/tests/lcd_display.rs`)
 - `view_seek_bar_constructs_with_and_without_a_length` (in `src/ui/views/tests/lcd_display.rs`)
@@ -2203,9 +2203,9 @@ flips `WinampPlayer::marquee_autoscroll`. `options_shortcut` and
 - `options_repeat_and_shuffle_toggle_shared_state_and_close_the_panel` (in `src/ui/tests/panels_tests.rs`)
 - `options_stop_after_current_toggles_the_flag_and_closes_the_panel` (in `src/ui/tests/panels_tests.rs`)
 - `options_manual_advance_toggles_the_flag_and_closes_the_panel` (in `src/ui/tests/panels_tests.rs`)
-- `lcd_indicator_message_arms_o_a_i_and_v_and_leaves_d_inert` (in `src/ui/views/tests/now_playing.rs`)
-- `indicator_label_color_lights_only_the_active_mode` (in `src/ui/views/tests/now_playing.rs`)
-- `lcd_indicator_strip_publishes_options_on_o_always_on_top_on_a_visualizer_on_v_and_file_info_on_i` (in `src/ui/views/tests/now_playing.rs`)
+- `lcd_indicator_message_arms_o_a_i_and_v_and_leaves_d_inert` (in `src/ui/views/tests/lcd_display.rs`)
+- `indicator_label_color_lights_only_the_active_mode` (in `src/ui/views/tests/lcd_display.rs`)
+- `lcd_indicator_strip_publishes_options_on_o_always_on_top_on_a_visualizer_on_v_and_file_info_on_i` (in `src/ui/views/tests/lcd_display.rs`)
 - `toggle_options_opens_and_closes_and_excludes_each_other_panel` (in `src/ui/tests/panels_tests.rs`)
 - `escape_closes_each_transient_panel_without_touching_anything_else` (in `src/ui/tests/panels_tests.rs`)
 - `toggle_options_while_shaded_restores_the_window_first` (in `src/ui/tests/window_tests.rs`)
@@ -2284,8 +2284,8 @@ overlay branch of `ui::screen::view`.
 
 **Pinned by.**
 - `message_for_maps_alt_3_to_file_info` (in `src/ui/shortcuts/tests.rs`)
-- `lcd_indicator_message_arms_o_a_i_and_v_and_leaves_d_inert` (in `src/ui/views/tests/now_playing.rs`)
-- `lcd_indicator_strip_publishes_options_on_o_always_on_top_on_a_visualizer_on_v_and_file_info_on_i` (in `src/ui/views/tests/now_playing.rs`)
+- `lcd_indicator_message_arms_o_a_i_and_v_and_leaves_d_inert` (in `src/ui/views/tests/lcd_display.rs`)
+- `lcd_indicator_strip_publishes_options_on_o_always_on_top_on_a_visualizer_on_v_and_file_info_on_i` (in `src/ui/views/tests/lcd_display.rs`)
 - `toggle_file_info_shows_and_hides_the_panel_without_touching_playback` (in `src/ui/tests/window_tests.rs`)
 - `toggle_file_info_needs_a_known_current_track` (in `src/ui/tests/window_tests.rs`)
 - `file_info_and_about_close_each_other` (in `src/ui/tests/window_tests.rs`)
@@ -3207,7 +3207,7 @@ width, while `views::visible_spectrum` applies `WinampPlayer::visualizer_visible
 - `now_playing_visualizer_row_draws_one_fixed_width_bar_per_band` (in `src/ui/views/tests/lcd_display.rs`)
 - `now_playing_visualizer_row_paints_its_ramp_from_green_to_orange` (in `src/ui/views/tests/lcd_display.rs`)
 - `visible_spectrum_hides_the_stored_bars_while_the_visualizer_is_off` (in `src/ui/views/tests/now_playing.rs`)
-- `lcd_indicator_strip_publishes_options_on_o_always_on_top_on_a_visualizer_on_v_and_file_info_on_i` (in `src/ui/views/tests/now_playing.rs`)
+- `lcd_indicator_strip_publishes_options_on_o_always_on_top_on_a_visualizer_on_v_and_file_info_on_i` (in `src/ui/views/tests/lcd_display.rs`)
 - `toggle_visualizer_hides_and_shows_the_bars_without_clearing_the_spectrum` (in `src/ui/tests/panels_tests.rs`)
 - `hidden_visualizer_draws_no_bars_in_the_root_view` (in `src/ui/tests/panels_tests.rs`)
 - `spectrum_tick_stream_emits_spectrum_ticks` (in `src/ui/tests/subscriptions_tests.rs`)

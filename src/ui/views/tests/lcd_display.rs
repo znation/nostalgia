@@ -634,3 +634,271 @@ fn the_lcd_draws_the_vendored_pixel_faces() {
         "the total must draw Silkscreen's advance at 24: {total:?}"
     );
 }
+
+/// Lays out the indicator strip (with its live `O`, `A`, `I`, and `V` controls)
+/// and returns the text fragments it would draw and the width the column
+/// occupies.
+fn captured_indicator_texts() -> (Vec<String>, f32) {
+    let mut element: iced::Element<'_, Message, iced::Theme, ()> =
+        lcd_indicator_strip(IndicatorModes::default()).into();
+    let capture = layout_capture::capture_text(&mut element, &());
+    (
+        capture.texts().map(str::to_string).collect(),
+        capture.size().width,
+    )
+}
+
+/// Lays the indicator strip out with the headless renderer for `modes` and
+/// returns the text fragments it draws and the pixels it paints.
+fn captured_indicator(
+    modes: IndicatorModes,
+) -> (layout_capture::TextCapture, layout_capture::PixelCapture) {
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
+        lcd_indicator_strip(modes).into();
+    layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark)
+}
+
+// Each live letter lights only for its own mode: O for the options menu, A for
+// always-on-top, I for File info, and V for the visualizer. Every other case
+// stays dim, including the decorative D under every combination.
+#[test]
+fn indicator_label_color_lights_only_the_active_mode() {
+    for label in LCD_INDICATOR_LABELS {
+        assert_eq!(
+            indicator_label_color(label, IndicatorModes::default()),
+            theme::LCD_GREEN_DIM,
+            "no mode on must leave {label} dim"
+        );
+    }
+
+    let all_on = IndicatorModes {
+        options_visible: true,
+        always_on_top: true,
+        file_info_visible: true,
+        visualizer_visible: true,
+    };
+    for label in LCD_INDICATOR_LABELS {
+        let expected = if matches!(label, "O" | "A" | "I" | "V") {
+            theme::LCD_GREEN
+        } else {
+            theme::LCD_GREEN_DIM
+        };
+        assert_eq!(
+            indicator_label_color(label, all_on),
+            expected,
+            "all modes on must leave only the live letters lit: {label}"
+        );
+    }
+
+    for (modes, lit) in [
+        (
+            IndicatorModes {
+                options_visible: true,
+                ..Default::default()
+            },
+            "O",
+        ),
+        (
+            IndicatorModes {
+                always_on_top: true,
+                ..Default::default()
+            },
+            "A",
+        ),
+        (
+            IndicatorModes {
+                file_info_visible: true,
+                ..Default::default()
+            },
+            "I",
+        ),
+        (
+            IndicatorModes {
+                visualizer_visible: true,
+                ..Default::default()
+            },
+            "V",
+        ),
+    ] {
+        for label in LCD_INDICATOR_LABELS {
+            let expected = if label == lit {
+                theme::LCD_GREEN
+            } else {
+                theme::LCD_GREEN_DIM
+            };
+            assert_eq!(
+                indicator_label_color(label, modes),
+                expected,
+                "only {lit} must light under {modes:?}, not {label}"
+            );
+        }
+    }
+}
+
+// The drawn strip really renders the active letters brighter than the dim
+// ones, rather than only exposing the right colors: lay it out all-off and
+// all-on and compare the green of each letter's pixels.
+#[test]
+fn lcd_indicator_strip_lights_the_active_letters_and_dims_the_rest() {
+    let (dim_capture, dim_pixels) = captured_indicator(IndicatorModes::default());
+    for label in LCD_INDICATOR_LABELS {
+        let green = dim_pixels.max_green_in(dim_capture.find(label));
+        assert!(
+            green < 128,
+            "every letter must be dim with no mode on: {label} green {green}"
+        );
+    }
+
+    let (lit_capture, lit_pixels) = captured_indicator(IndicatorModes {
+        options_visible: true,
+        always_on_top: true,
+        file_info_visible: true,
+        visualizer_visible: true,
+    });
+    assert_eq!(
+        lit_capture.texts().collect::<Vec<_>>(),
+        vec!["O", "A", "I", "D", "V"],
+        "lighting the letters must not change their order"
+    );
+    for lit in ["O", "A", "I", "V"] {
+        let lit_green = lit_pixels.max_green_in(lit_capture.find(lit));
+        let dim_green = lit_pixels.max_green_in(lit_capture.find("D"));
+        // A lit letter runs theme::LCD_GREEN, the base skin's ordinary (0,198,0)
+        // — not the pure #00FF00 this threshold was first tuned to — so the lit
+        // capture tops out at 181 and the gap over the (0,89,0)-dim letter is
+        // 94: bright enough to read, but no longer crossed at 100.
+        assert!(
+            lit_green >= 170,
+            "{lit} must light with a bright green: {lit} green {lit_green}"
+        );
+        assert!(
+            lit_green > dim_green + 80,
+            "{lit} must be lit and D dim: {lit} green {lit_green}, D green {dim_green}"
+        );
+    }
+}
+
+// The LCD's left edge draws the five classic indicator letters in the
+// mockup's order, one per line, at the fixed strip width so the content
+// beside it never shifts.
+#[test]
+fn lcd_indicator_strip_draws_each_label_in_order_at_a_fixed_width() {
+    let (texts, width) = captured_indicator_texts();
+    assert_eq!(texts, vec!["O", "A", "I", "D", "V"]);
+    assert_eq!(width, 12.0, "the strip's fixed width");
+}
+
+// All four non-D letters are live: O opens the options menu, A reuses the
+// always-on-top toggle, I opens File info, V toggles the LCD visualizer, and D
+// publishes nothing.
+#[test]
+fn lcd_indicator_message_arms_o_a_i_and_v_and_leaves_d_inert() {
+    assert!(matches!(
+        lcd_indicator_message("O"),
+        Some(Message::ToggleOptions)
+    ));
+    assert!(matches!(
+        lcd_indicator_message("A"),
+        Some(Message::ToggleAlwaysOnTop)
+    ));
+    assert!(matches!(
+        lcd_indicator_message("I"),
+        Some(Message::ToggleFileInfo)
+    ));
+    assert!(matches!(
+        lcd_indicator_message("V"),
+        Some(Message::ToggleVisualizer)
+    ));
+    assert!(
+        lcd_indicator_message("D").is_none(),
+        "D must stay decorative"
+    );
+}
+
+// The strip must wire the mapping up, not just expose it: drive a real left
+// press at each letter's bounds. O publishes the options toggle, A publishes
+// the always-on-top toggle, I publishes the File info toggle, V publishes the
+// visualizer toggle, and D publishes nothing.
+#[test]
+fn lcd_indicator_strip_publishes_options_on_o_always_on_top_on_a_visualizer_on_v_and_file_info_on_i()
+ {
+    let mut renderer = layout_capture::headless_renderer();
+    for label in ["O", "A", "I", "V", "D"] {
+        let mut element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
+            lcd_indicator_strip(IndicatorModes::default()).into();
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        let letter = capture.find(label);
+        let messages = layout_capture::publish_at(
+            element,
+            &mut renderer,
+            &[iced::Event::Mouse(iced::mouse::Event::ButtonPressed(
+                iced::mouse::Button::Left,
+            ))],
+            iced::Point::new(letter.center_x(), letter.center_y()),
+        );
+        match label {
+            "O" => assert!(
+                messages
+                    .iter()
+                    .any(|message| matches!(message, Message::ToggleOptions)),
+                "a press on O must publish ToggleOptions: {messages:?}"
+            ),
+            "A" => assert!(
+                messages
+                    .iter()
+                    .any(|message| matches!(message, Message::ToggleAlwaysOnTop)),
+                "a press on A must publish ToggleAlwaysOnTop: {messages:?}"
+            ),
+            "I" => assert!(
+                messages
+                    .iter()
+                    .any(|message| matches!(message, Message::ToggleFileInfo)),
+                "a press on I must publish ToggleFileInfo: {messages:?}"
+            ),
+            "V" => assert!(
+                messages
+                    .iter()
+                    .any(|message| matches!(message, Message::ToggleVisualizer)),
+                "a press on V must publish ToggleVisualizer: {messages:?}"
+            ),
+            _ => assert!(
+                messages.is_empty(),
+                "a press on {label} must publish nothing: {messages:?}"
+            ),
+        }
+    }
+}
+
+// A left press anywhere on the visualizer strip publishes the same toggle as
+// the indicator strip's V, whether the bars are drawn or the spectrum is empty.
+#[test]
+fn visualizer_row_press_publishes_toggle_visualizer() {
+    let mut renderer = layout_capture::headless_renderer();
+    for spectrum in [
+        None,
+        Some(Spectrum {
+            bands: [0.5; BAND_COUNT],
+        }),
+    ] {
+        let mut probe: iced::Element<'_, Message, iced::Theme, ()> =
+            now_playing_visualizer_row(spectrum, None).into();
+        let (_, node) = layout_capture::layout_tree(&mut probe, &());
+        let bounds = node.bounds();
+
+        let element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
+            now_playing_visualizer_row(spectrum, None).into();
+        let messages = layout_capture::publish_at(
+            element,
+            &mut renderer,
+            &[iced::Event::Mouse(iced::mouse::Event::ButtonPressed(
+                iced::mouse::Button::Left,
+            ))],
+            iced::Point::new(bounds.center_x(), bounds.center_y()),
+        );
+        assert!(
+            matches!(messages.as_slice(), [Message::ToggleVisualizer]),
+            "a press on the visualizer row must publish exactly ToggleVisualizer: {messages:?}"
+        );
+    }
+}
