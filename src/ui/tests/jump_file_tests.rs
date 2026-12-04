@@ -388,6 +388,23 @@ fn toggle_while_shaded_restores_the_window_first() {
     assert!(player.jump_file_visible);
 }
 
+/// The overlay branch of `view` is gated on `!shaded`, so a flag left set over
+/// a song list while the window is rolled up draws no panel, as the About,
+/// File info, and Jump to time branches already pin.
+#[test]
+fn a_shaded_window_never_draws_the_panel() {
+    let (mut player, _state) = player_in_songs();
+    player.shaded = true;
+    player.jump_file_visible = true;
+
+    let capture = captured_root_view_text_bounds(&player);
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        !texts.contains(&"JUMP TO FILE"),
+        "shade mode must never draw the Jump to File panel: {texts:?}"
+    );
+}
+
 #[test]
 fn the_root_view_draws_only_the_filtered_row_in_the_panel() {
     let (mut player, _state) = player_in_songs();
