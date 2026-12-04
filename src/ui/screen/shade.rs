@@ -1,7 +1,13 @@
+//! Shade mode's root tree: the base skin's single 14px shade bar, carrying the
+//! compact transport, the time readout, and the seek and volume sliders.
+
 use crate::ui::{message::Message, player::WinampPlayer, views};
 use iced::Element;
 use iced::widget::MouseArea;
 
+/// Builds the shaded tree — the shade bar alone, with the rest of the screen
+/// dropped — and wraps it in the [`MouseArea`] that turns a wheel over the bar
+/// into the volume nudge and a right-press into the options toggle.
 pub(super) fn view_shade(player: &WinampPlayer) -> Element<'_, Message> {
     // Shade mode builds only the base skin's single 14px shade bar — the
     // title bar's own chrome with the compact transport's controls on it —

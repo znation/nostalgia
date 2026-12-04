@@ -161,6 +161,8 @@ pub(super) fn options_row_label(row: OptionsRow, state: OptionsState) -> &'stati
     }
 }
 
+/// Style for an options-menu row: the base chrome button look, with the menu's
+/// row highlight laid over it while `selected` names this row.
 pub(super) fn options_row_style(
     selected: bool,
     status: iced::widget::button::Status,

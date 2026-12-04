@@ -244,6 +244,11 @@ fn set_staged_mode(temporary: &Path, existing: Option<std::fs::Permissions>) -> 
     Ok(())
 }
 
+/// Writes `path`'s replacement through a staging file beside it, then renames
+/// that into place, so a failure mid-write leaves the previous file intact. The
+/// caller supplies `write_temporary`, which fills the open staging file; a
+/// staging file left behind by a failing step is removed best-effort, and that
+/// cleanup error never replaces the write's own error.
 pub(super) fn write_atomically_with(
     path: &Path,
     write_temporary: impl FnOnce(&mut File) -> io::Result<()>,

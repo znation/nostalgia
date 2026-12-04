@@ -5,6 +5,10 @@ use iced::{Element, Event, Length, Rectangle, Renderer, Size, Theme, Vector};
 
 use super::Message;
 
+/// The root tree's outer widget: it forwards every event to the wrapped
+/// container, except a keyboard event that the `shortcuts` mapper maps to
+/// [`Message::ToggleOptions`]. That one stops here without a message, so the
+/// subscription emits the single toggle and no focused input sees the key.
 pub(super) struct OptionsShortcut<'a>(pub Element<'a, Message>);
 
 impl Widget<Message, Theme, Renderer> for OptionsShortcut<'_> {

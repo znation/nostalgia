@@ -1,8 +1,16 @@
+//! The browse level of the root screen: the library title band, the Back and
+//! Retry buttons, the Open and Top/Sort/Reload/Save list rows, the flat-list
+//! buttons the Artists view offers, the search row, the current browse list for
+//! the view [`WinampPlayer::current_view`] names, and the compact library transport footer beneath it.
+
 use crate::ui::player::CurrentView;
 use crate::ui::{message::Message, player::WinampPlayer, views};
 use iced::Element;
 use iced::widget::Column;
 
+/// Builds the browse column for the view [`WinampPlayer::current_view`] names,
+/// above the `footer` strip the caller supplies (the footer
+/// `player_panels` returns).
 pub(super) fn view_library<'a>(
     player: &'a WinampPlayer,
     footer: Element<'a, Message>,

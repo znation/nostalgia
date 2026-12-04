@@ -1,7 +1,17 @@
+//! Overlay selection for the root screen: at most one panel is drawn over the
+//! base tree, chosen by a fixed precedence, and none while the window is
+//! shaded.
+
 use crate::ui::player::CurrentView;
 use crate::ui::{message::Message, player::WinampPlayer, views};
 use iced::Element;
 
+/// Draws at most one panel over `base`. The first visible panel in this order
+/// wins — About, the options menu, File info, Jump to time, Save list, Save
+/// preset, Jump to File — and every panel is skipped while `player.shaded`
+/// holds. Jump to File also draws only over a list whose titles it can filter
+/// (`Songs`, `AllSongs`, `RecentlyPlayed`); a panel with nothing to show (no
+/// File info track, no loaded duration) leaves `base` untouched.
 pub(super) fn apply_overlays<'a>(
     base: Element<'a, Message>,
     player: &'a WinampPlayer,

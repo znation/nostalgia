@@ -566,6 +566,18 @@ pub(super) async fn browse_scroll_effects_at(
     browse_scroll_effects_in(task, what, bounds, iced::Vector::new(0.0, scroll_top)).await
 }
 
+/// Drains `task`'s stream until a widget operation scrolls the browse list, and
+/// returns the scroll effects it applied (`what` names the task in failures,
+/// `bounds` and `translation` are the list's captured bounds and offset). Each
+/// operation is also run against a foreign widget id and asserted to scroll
+/// nothing, so a stray scroll of another list fails here. A stream that yields
+/// no such operation before the timeout returns no effects.
+/// Drains `task`'s stream until a widget operation scrolls the browse list, and
+/// returns the scroll effects found (`what` names the task in a failure,
+/// `bounds` and `translation` are the list's captured bounds and offset). Every
+/// operation is replayed against a foreign widget id and asserted to scroll
+/// nothing, so a stray scroll of another list fails; a stream that yields no
+/// matching operation before the timeout reports none.
 pub(super) async fn browse_scroll_effects_in(
     task: Task<Message>,
     what: &str,
@@ -1260,6 +1272,10 @@ pub(super) fn artist_names(player: &WinampPlayer) -> Vec<&str> {
 /// row-move and selection-step scroll-into-view tests compute their expected
 /// reveal offsets from.
 pub(super) const ROW: f32 = views::BROWSE_ROW_HEIGHT;
+/// The browse list's inner padding, the offset the same tests add to a row's
+/// position when they work out the reveal they expect.
+/// The browse list's inner padding, the offset the same tests add to a row's
+/// position when working out the reveal they expect.
 pub(super) const PAD: f32 = views::BROWSE_LIST_PADDING;
 
 /// A minimal [`Artist`] fixture: the name is also its id, and the album count
@@ -1459,6 +1475,7 @@ pub(super) fn seed_current_title(
     state.blocking_lock().current_track = Some("song-1".to_string());
 }
 
+/// Whether the laid-out root view renders `fragment` anywhere in its text.
 pub(super) fn root_view_draws(player: &WinampPlayer, fragment: &str) -> bool {
     captured_root_view_text_bounds(player)
         .texts()

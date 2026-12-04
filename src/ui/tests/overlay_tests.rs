@@ -41,6 +41,10 @@ fn the_about_overlay_wins_over_the_options_menu() {
     assert!(!texts.contains(&"OPTIONS"), "{texts:?}");
 }
 
+/// A player with both naming panels open at once, the state the overlay
+/// precedence picks between.
+/// A player with both naming panels open at once — the pair the overlay
+/// precedence has to pick between.
 pub(super) fn player_showing_save_panels() -> WinampPlayer {
     let (mut player, _state) = test_player();
     player.save_list_open = true;

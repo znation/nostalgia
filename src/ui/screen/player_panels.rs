@@ -1,8 +1,16 @@
+//! The player panels section of the root screen: the title bar, Now Playing
+//! bar, seek strip, transport row, and the equalizer band and panel while the
+//! EQ section is visible, plus the compact library transport footer built from
+//! the same state snapshot.
+
 use crate::ui::{message::Message, player::WinampPlayer, views};
 use iced::Element;
 use iced::widget::Column;
 
-// Return the footer built from the same snapshot as the LCD.
+/// Builds the player panels column and, while the library section is visible,
+/// the library footer strip — both resolved from one state lock, so the LCD and
+/// the footer show the same values. The caller drops the footer when it is
+/// absent, and the `normal` module puts it under the browse column.
 pub(super) fn view_player_panels(
     player: &WinampPlayer,
 ) -> (Element<'_, Message>, Option<Element<'_, Message>>) {

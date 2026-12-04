@@ -1,7 +1,15 @@
+//! The unshaded root screen: the player panels column wrapped in the shared
+//! mouse handling, with the browse level and its footer beneath it while the
+//! library section is visible.
+
 use crate::ui::{message::Message, player::WinampPlayer, views};
 use iced::Element;
 use iced::widget::{Column, MouseArea};
 
+/// Builds the normal (unshaded) tree: `player_panels`' column wrapped in the
+/// [`MouseArea`] that shares the volume wheel and the options right-press,
+/// followed by the `library` column only when a footer was returned (i.e. while
+/// [`WinampPlayer::library_panel_visible`] holds).
 pub(super) fn view_normal(player: &WinampPlayer) -> Element<'_, Message> {
     // The PL button on the transport row is layout-only too: it shows or
     // hides the whole library column below, while the shared browse, search,
