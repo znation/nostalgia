@@ -633,8 +633,13 @@ mod tests {
             Point::new(-5.0, -5.0),
             Size::new(50.0, 50.0),
         ));
-        assert_eq!(whole.len(), 8 * 4);
-        assert_eq!(&whole[..4], &[255, 10, 255, 255]);
+        // Row by row over the whole clipped image: the green channel climbs 10
+        // per pixel in memory order, so a column-major read would interleave
+        // the two rows instead of running 10 through 80.
+        let expected: Vec<u8> = (0..8u8)
+            .flat_map(|n| [255, 10 * (n + 1), 255, 255])
+            .collect();
+        assert_eq!(whole, expected);
     }
 
     fn button() -> Element<'static, &'static str, iced::Theme, iced::Renderer> {
