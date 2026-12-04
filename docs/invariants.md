@@ -1180,7 +1180,10 @@ section's tests pin only the snapshot round-trip; the replay at launch is pinned
 `play_replays_the_track_restored_at_boot`,
 `play_pause_toggles_start_of_a_replay_from_stopped`,
 `a_replay_reply_a_newer_selection_superseded_is_dropped`, and
-`a_replay_of_a_stale_unresolvable_id_leaves_the_transport_stopped` (`src/ui/tests/transport_tests.rs`),
+`a_replay_of_a_stale_unresolvable_id_leaves_the_transport_stopped`, and
+`a_failed_signed_in_replay_lookup_leaves_the_transport_stopped` (a signed-in
+lookup that errors rather than answering "no such id")
+(`src/ui/tests/transport_tests.rs`),
 with the seam itself pinned by `get_song_by_id_finds_a_sample_song_by_its_exact_id`,
 `get_song_by_id_answers_none_for_an_id_outside_the_library`,
 `get_song_by_id_rejects_a_blank_id` (`src/apple_music/tests/browse_sample.rs`), and

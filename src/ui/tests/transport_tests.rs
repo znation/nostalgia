@@ -407,6 +407,86 @@ async fn a_replay_of_a_stale_unresolvable_id_leaves_the_transport_stopped() {
     assert!(!state.is_playing);
     assert_eq!(state.current_track.as_deref(), Some("gone-track"));
 }
+
+/// A player over a signed-in service whose every REST request fails, with a
+/// [`RecordingAudio`] the caller keeps. Signed in is the case that matters:
+/// a session makes the replay lookup go to the REST library, so a failed
+/// request reaches the resolve handler's error arm instead of the sample
+/// library's "no such id" answer.
+fn signed_in_failing_player() -> (
+    Arc<RecordingAudio>,
+    StubTransport,
+    WinampPlayer,
+    Arc<Mutex<AppState>>,
+) {
+    let recording = Arc::new(RecordingAudio::default());
+    let stub = StubTransport::failing("library lookup down");
+    let state = Arc::new(Mutex::new(AppState::default()));
+    let service = AppleMusicService::with_audio(
+        state.clone(),
+        Box::new(stub.clone()),
+        recording.clone() as Arc<dyn crate::audio::AudioOutput>,
+    );
+    service
+        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
+        .expect("the stub sign-in must store its session");
+    (
+        recording,
+        stub,
+        WinampPlayer::new(state.clone(), service),
+        state,
+    )
+}
+
+// The resolve handler's error arm: when the signed-in library lookup itself
+// fails, the failure must fold to no song rather than ending the boot replay
+// with an error, so the reply ships the same stopped transport the sample
+// library's "no such id" answer does. The stub call pins that the error came
+// from the REST lookup (a sessionless service would have answered `Ok(None)`
+// from the sample library), and the recorded audio pins that a folded failure
+// never starts playback.
+#[tokio::test]
+async fn a_failed_signed_in_replay_lookup_leaves_the_transport_stopped() {
+    let (recording, stub, mut player, state) = signed_in_failing_player();
+    state.lock().await.current_track = Some("gone-track".to_string());
+
+    let resolve_task = update(&mut player, Message::Play);
+    let mut resolved = None;
+    drive_task(resolve_task, "failed replay resolve", |message| {
+        resolved = Some(message)
+    })
+    .await;
+    let Some(Message::ReplayResolved { track_id, song }) = resolved else {
+        panic!("the replay resolve did not reply with ReplayResolved");
+    };
+    assert_eq!(track_id, "gone-track");
+    assert!(
+        song.is_none(),
+        "a failed lookup must fold to no song, not end the reply"
+    );
+
+    let urls: Vec<String> = stub
+        .calls()
+        .into_iter()
+        .map(|(url, _session)| url)
+        .collect();
+    assert_eq!(
+        urls.as_slice(),
+        ["https://api.music.apple.com/v1/me/library/songs/gone-track".to_string()],
+        "the failure must come from the id-scoped library lookup"
+    );
+
+    let task = update(&mut player, Message::ReplayResolved { track_id, song });
+    assert_no_task(task);
+
+    let state = state.lock().await;
+    assert!(!state.is_playing);
+    assert_eq!(state.current_track.as_deref(), Some("gone-track"));
+    assert!(
+        recording.calls().is_empty(),
+        "a folded lookup failure must not start playback"
+    );
+}
 // The transport row draws both Play and Pause in every playback state, so
 // the row is playback-independent. Lay out the whole root `view` while
 // stopped and while playing and assert the Play and Pause glyphs keep the
