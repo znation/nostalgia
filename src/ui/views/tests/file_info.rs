@@ -1,0 +1,310 @@
+use super::*;
+
+fn file_info_element(track: &KnownTrack, format: Option<PlaybackFormat>) -> Element<'_, Message> {
+    let base: Element<'_, Message> = iced::widget::Space::new()
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into();
+    super::super::view_file_info_overlay(base, track.clone(), format)
+}
+
+fn sample_known_track(artist: &str) -> KnownTrack {
+    KnownTrack {
+        title: "Opening".to_string(),
+        artist: artist.to_string(),
+        album: "First Record".to_string(),
+        year: None,
+        genre: String::new(),
+        track_number: None,
+        disc_number: None,
+        composer: String::new(),
+        content_rating: None,
+        number: "1. ".to_string(),
+        time: "3:30".to_string(),
+        duration_ms: 210_000,
+    }
+}
+
+fn file_info_texts(track: &KnownTrack, format: Option<PlaybackFormat>) -> Vec<String> {
+    let mut element = file_info_element(track, format);
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    capture.texts().map(str::to_owned).collect()
+}
+
+fn assert_no_file_info_line(texts: &[String], prefix: &str) {
+    assert!(
+        texts.iter().all(|text| !text.starts_with(prefix)),
+        "the panel must draw no {prefix:?} line: {texts:?}"
+    );
+}
+
+#[test]
+fn file_info_overlay_draws_the_title_artist_album_and_length() {
+    let track = sample_known_track("The Sample Band");
+    let texts = file_info_texts(&track, None);
+    for expected in [
+        "FILE INFO",
+        "Title: Opening",
+        "Artist: The Sample Band",
+        "Album: First Record",
+        "Length: 3:30",
+        "Close",
+    ] {
+        assert!(
+            texts.iter().any(|text| text == expected),
+            "the File info overlay must draw {expected:?}: {texts:?}"
+        );
+    }
+
+    let artistless = sample_known_track("");
+    let texts = file_info_texts(&artistless, None);
+    assert_no_file_info_line(&texts, "Artist:");
+}
+
+#[test]
+fn file_info_overlay_omits_the_album_line_when_the_source_supplied_none() {
+    let mut track = sample_known_track("The Sample Band");
+    track.album = String::new();
+    let texts = file_info_texts(&track, None);
+    assert_no_file_info_line(&texts, "Album:");
+}
+
+#[test]
+fn file_info_overlay_draws_the_tracks_year() {
+    let mut track = sample_known_track("The Sample Band");
+    track.year = Some(2001);
+    let texts = file_info_texts(&track, None);
+    let album_at = texts
+        .iter()
+        .position(|text| text == "Album: First Record")
+        .unwrap();
+    let year_at = texts.iter().position(|text| text == "Year: 2001").unwrap();
+    let length_at = texts
+        .iter()
+        .position(|text| text == "Length: 3:30")
+        .unwrap();
+    assert!(
+        album_at < year_at && year_at < length_at,
+        "the year line must sit between Album and Length: {texts:?}"
+    );
+}
+
+#[test]
+fn file_info_overlay_omits_the_year_line_without_one() {
+    let track = sample_known_track("The Sample Band");
+    let texts = file_info_texts(&track, None);
+    assert_no_file_info_line(&texts, "Year:");
+}
+
+#[test]
+fn file_info_overlay_draws_the_tracks_genre() {
+    let mut track = sample_known_track("The Sample Band");
+    track.year = Some(2001);
+    track.genre = "Rock".to_string();
+    let texts = file_info_texts(&track, None);
+    let year_at = texts.iter().position(|text| text == "Year: 2001").unwrap();
+    let genre_at = texts.iter().position(|text| text == "Genre: Rock").unwrap();
+    let length_at = texts
+        .iter()
+        .position(|text| text == "Length: 3:30")
+        .unwrap();
+    assert!(
+        year_at < genre_at && genre_at < length_at,
+        "the genre line must sit between Year and Length: {texts:?}"
+    );
+}
+
+#[test]
+fn file_info_overlay_omits_the_genre_line_when_the_source_supplied_none() {
+    let track = sample_known_track("The Sample Band");
+    let texts = file_info_texts(&track, None);
+    assert_no_file_info_line(&texts, "Genre:");
+}
+
+#[test]
+fn file_info_overlay_draws_the_tracks_track_number() {
+    let mut track = sample_known_track("The Sample Band");
+    track.year = Some(2001);
+    track.genre = "Rock".to_string();
+    track.track_number = Some(3);
+    let texts = file_info_texts(&track, None);
+    let genre_at = texts.iter().position(|text| text == "Genre: Rock").unwrap();
+    let number_at = texts.iter().position(|text| text == "Track #: 3").unwrap();
+    let length_at = texts
+        .iter()
+        .position(|text| text == "Length: 3:30")
+        .unwrap();
+    assert!(
+        genre_at < number_at && number_at < length_at,
+        "the track-number line must sit between Genre and Length: {texts:?}"
+    );
+}
+
+#[test]
+fn file_info_overlay_omits_the_track_number_line_when_the_source_supplied_none() {
+    let track = sample_known_track("The Sample Band");
+    let texts = file_info_texts(&track, None);
+    assert_no_file_info_line(&texts, "Track #:");
+}
+
+#[test]
+fn file_info_overlay_draws_the_tracks_disc_number() {
+    let mut track = sample_known_track("The Sample Band");
+    track.track_number = Some(3);
+    track.disc_number = Some(2);
+    track.composer = "Jane Doe".to_string();
+    let texts = file_info_texts(&track, None);
+    let number_at = texts.iter().position(|text| text == "Track #: 3").unwrap();
+    let disc_at = texts.iter().position(|text| text == "Disc #: 2").unwrap();
+    let composer_at = texts
+        .iter()
+        .position(|text| text == "Composer: Jane Doe")
+        .unwrap();
+    assert!(
+        number_at < disc_at && disc_at < composer_at,
+        "the disc line must sit between Track # and Composer: {texts:?}"
+    );
+}
+
+#[test]
+fn file_info_overlay_omits_the_disc_number_line_when_the_source_supplied_none() {
+    let track = sample_known_track("The Sample Band");
+    let texts = file_info_texts(&track, None);
+    assert_no_file_info_line(&texts, "Disc #:");
+}
+
+#[test]
+fn file_info_overlay_draws_the_tracks_composer() {
+    let mut track = sample_known_track("The Sample Band");
+    track.track_number = Some(3);
+    track.composer = "Jane Doe".to_string();
+    let texts = file_info_texts(&track, None);
+    let number_at = texts.iter().position(|text| text == "Track #: 3").unwrap();
+    let composer_at = texts
+        .iter()
+        .position(|text| text == "Composer: Jane Doe")
+        .unwrap();
+    let length_at = texts
+        .iter()
+        .position(|text| text == "Length: 3:30")
+        .unwrap();
+    assert!(
+        number_at < composer_at && composer_at < length_at,
+        "the composer line must sit between Track # and Length: {texts:?}"
+    );
+}
+
+#[test]
+fn file_info_overlay_omits_the_composer_line_when_the_source_supplied_none() {
+    let track = sample_known_track("The Sample Band");
+    let texts = file_info_texts(&track, None);
+    assert_no_file_info_line(&texts, "Composer:");
+}
+
+#[test]
+fn file_info_overlay_draws_the_loaded_previews_format() {
+    let track = sample_known_track("The Sample Band");
+    let stereo = PlaybackFormat {
+        sample_rate_hz: 44_100,
+        channels: 2,
+        bitrate_kbps: Some(256),
+    };
+    let texts = file_info_texts(&track, Some(stereo));
+    let format_line = "Format: 256 KBPS  44 KHZ STEREO";
+    assert!(
+        texts.iter().any(|text| text == format_line),
+        "a loaded stereo preview must draw {format_line:?}: {texts:?}"
+    );
+    let format_at = texts.iter().position(|text| text == format_line).unwrap();
+    let length_at = texts
+        .iter()
+        .position(|text| text == "Length: 3:30")
+        .unwrap();
+    let close_at = texts.iter().position(|text| text == "Close").unwrap();
+    assert!(
+        length_at < format_at && format_at < close_at,
+        "the format line must sit after Length and before Close: {texts:?}"
+    );
+
+    let mono = PlaybackFormat {
+        sample_rate_hz: 48_000,
+        channels: 1,
+        bitrate_kbps: None,
+    };
+    let texts = file_info_texts(&track, Some(mono));
+    assert!(
+        texts.iter().any(|text| text == "Format: 48 KHZ MONO"),
+        "a mono preview without a computed bitrate must omit the bitrate: {texts:?}"
+    );
+}
+
+#[test]
+fn file_info_overlay_omits_the_format_line_without_a_loaded_preview() {
+    let track = sample_known_track("The Sample Band");
+    let texts = file_info_texts(&track, None);
+    assert_no_file_info_line(&texts, "Format:");
+}
+
+#[test]
+fn file_info_overlay_closes_from_close_and_backdrop_but_ignores_its_chrome() {
+    let track = sample_known_track("The Sample Band");
+    let mut renderer = layout_capture::headless_renderer();
+    for target in ["Close", "Title: Opening", "BACKDROP"] {
+        let mut element = file_info_element(&track, None);
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        let point = if target == "BACKDROP" {
+            iced::Point::new(2.0, capture.size().height - 2.0)
+        } else {
+            let bounds = capture.find(target);
+            iced::Point::new(bounds.center_x(), bounds.center_y())
+        };
+        let messages = layout_capture::click_at(element, &mut renderer, point);
+        let toggles = messages
+            .iter()
+            .filter(|message| matches!(message, Message::ToggleFileInfo))
+            .count();
+        if target == "Title: Opening" {
+            assert_eq!(toggles, 0, "the panel's chrome must not dismiss it");
+            assert!(
+                matches!(messages.as_slice(), [Message::Ignored]),
+                "the panel must swallow the press with Ignored: {messages:?}"
+            );
+        } else {
+            assert_eq!(
+                toggles, 1,
+                "{target} must publish exactly one ToggleFileInfo: {messages:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn file_info_overlay_draws_the_tracks_content_rating() {
+    let mut track = sample_known_track("The Sample Band");
+    track.composer = "Jane Doe".to_string();
+    track.content_rating = Some(crate::library::ContentRating::Explicit);
+    let texts = file_info_texts(&track, None);
+    let composer_at = texts
+        .iter()
+        .position(|text| text == "Composer: Jane Doe")
+        .unwrap();
+    let rating_at = texts
+        .iter()
+        .position(|text| text == "Rating: Explicit")
+        .unwrap();
+    let length_at = texts
+        .iter()
+        .position(|text| text == "Length: 3:30")
+        .unwrap();
+    assert!(
+        composer_at < rating_at && rating_at < length_at,
+        "the rating line must sit between Composer and Length: {texts:?}"
+    );
+}
+
+#[test]
+fn file_info_overlay_omits_the_content_rating_line_when_the_source_supplied_none() {
+    let track = sample_known_track("The Sample Band");
+    let texts = file_info_texts(&track, None);
+    assert_no_file_info_line(&texts, "Rating:");
+}
