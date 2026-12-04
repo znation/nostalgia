@@ -201,6 +201,7 @@ mod equalizer;
 mod file_info;
 mod jump_file;
 mod lcd_display;
+mod marquee;
 mod nav_buttons;
 mod now_playing;
 mod seek_wheel;
