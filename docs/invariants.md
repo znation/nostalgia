@@ -3417,8 +3417,8 @@ The current track and transport mode stay unchanged. Earlier positions, a backen
 preview, or no reported position step through the showing list as before, including Repeat's edge
 behavior and Shuffle's recorded-play retrace. A rejected restart seek is logged, naming the track
 and the position that triggered the restart, and leaves the track queued with its position and
-epoch unchanged; no step is scheduled. The decision uses the
-last reported position — the one the readout shows — not a fresh backend query.
+epoch unchanged; no step is scheduled. The decision uses the last reported
+position — the one the readout shows — not a fresh backend query.
 
 **Enforced by.** `handlers::playback::stepping::step_track` in
 `src/ui/handlers/playback/stepping.rs` applies the restart branch before the stepping arithmetic,
