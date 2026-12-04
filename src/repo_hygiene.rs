@@ -68,6 +68,69 @@ mod tests {
         );
     }
 
+    /// Every `## ` section in `docs/invariants.md` must carry a `**Pinned by.**`
+    /// list. A section that names its pins in prose instead — however accurate —
+    /// is invisible to the scan above, so its tests can be renamed or deleted
+    /// without breaking the build. A section without a list is a hole in the
+    /// convention, not a free pass.
+    #[test]
+    fn every_invariant_section_has_a_pinned_by_list() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let doc = std::fs::read_to_string(root.join("docs/invariants.md"))
+            .expect("read docs/invariants.md");
+        let missing = sections_without_pinned_by_list(&doc);
+        assert!(
+            missing.is_empty(),
+            "sections in docs/invariants.md with no `**Pinned by.**` list:\n{}",
+            missing.join("\n")
+        );
+    }
+
+    /// The section scan flags a section whose pins are prose, and accepts one
+    /// that carries the list.
+    #[test]
+    fn the_section_scan_flags_a_section_with_no_pinned_by_list() {
+        let doc = concat!(
+            "# Invariants\n\n",
+            "Prose before the first section is not a section.\n\n",
+            "## Prose pins\n\n",
+            "**Pinned by:** `some_test` and `another_test`.\n\n",
+            "## Listed pins\n\n",
+            "**Pinned by.**\n\n",
+            "- `stale_flat_list_replies_superseded_before_update_are_not_stored` (in `src/ui/tests/loading_tests.rs`)\n",
+        );
+        assert_eq!(
+            sections_without_pinned_by_list(doc),
+            vec!["## Prose pins".to_string()],
+            "expected only the prose-pinned section to be flagged"
+        );
+    }
+
+    /// The `## ` headings of `docs/invariants.md` that carry no line starting
+    /// with `**Pinned by.**`, each reported with its heading.
+    fn sections_without_pinned_by_list(doc: &str) -> Vec<String> {
+        let mut missing = Vec::new();
+        let mut heading: Option<String> = None;
+        let mut listed = false;
+        for line in doc.lines() {
+            if let Some(title) = line.strip_prefix("## ") {
+                if !listed && let Some(done) = heading.take() {
+                    missing.push(done);
+                }
+                heading = Some(format!("## {title}"));
+                listed = false;
+                continue;
+            }
+            if line.starts_with("**Pinned by.**") {
+                listed = true;
+            }
+        }
+        if !listed && let Some(done) = heading.take() {
+            missing.push(done);
+        }
+        missing
+    }
+
     /// The scan fails on a pinned name no cited file defines.
     #[test]
     fn the_pinned_by_scan_fails_on_a_name_no_file_defines() {

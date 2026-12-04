@@ -15,7 +15,10 @@ source defines that test — there is no default module to inherit, and a bare n
 a path that does not define the name is a stale pin. The scan test
 `every_pinned_by_entry_names_a_test_its_file_defines` in `src/repo_hygiene.rs` fails the check on
 exactly that, so a rename, move, or deletion of a pinned test breaks the build until this file is
-updated in the same commit. `BUGS.md`'s header points here for the tag. For a UI geometry or
+updated in the same commit. Every `## ` section must carry one of those lists: a
+section that names its pins in prose is invisible to that scan, so
+`every_invariant_section_has_a_pinned_by_list` in the same file fails on it.
+`BUGS.md`'s header points here for the tag. For a UI geometry or
 label-reflow bug, lay the real tree out through the test-only `src/ui/layout_capture.rs` harness,
 which returns each drawn text fragment's absolute bounds and the root size; do not reconstruct a
 per-test capture operation.
@@ -2809,17 +2812,24 @@ refactored onto the same shared row in the same change.
 
 ## Command line
 
-With no arguments launch is unchanged. A flag (`--version`/`-V`, `--help`/`-h`) or an
-unrecognized argument is handled at the top of `main`, before settings load, sign-in, or the
+**Guarantee.** With no arguments launch is unchanged. A flag (`--version`/`-V`, `--help`/`-h`) or
+an unrecognized argument is handled at the top of `main`, before settings load, sign-in, or the
 window; an unrecognized argument exits with status 2. A non-UTF-8 argument is reported lossily
 rather than panicking, because `main` reads `std::env::args_os()`.
 
-**Enforced by:** `cli::parse` and `main` (`src/cli.rs`, `src/main.rs`). **Pinned by:**
-`no_arguments_runs_the_player`, `version_flags_print_the_version`, `help_flags_print_the_help`,
-`an_unknown_argument_is_unrecognized`, `a_second_argument_is_unrecognized`,
-`a_non_utf8_argument_is_reported_lossily`, `version_text_names_the_package_version`,
-`help_text_names_every_flag_and_variable`, and `unrecognized_text_names_the_argument_and_help`
-(`src/cli.rs`).
+**Enforced by.** `cli::parse` and `main` (`src/cli.rs`, `src/main.rs`).
+
+**Pinned by.**
+
+- `no_arguments_runs_the_player` (in `src/cli.rs`)
+- `version_flags_print_the_version` (in `src/cli.rs`)
+- `help_flags_print_the_help` (in `src/cli.rs`)
+- `an_unknown_argument_is_unrecognized` (in `src/cli.rs`)
+- `a_second_argument_is_unrecognized` (in `src/cli.rs`)
+- `a_non_utf8_argument_is_reported_lossily` (in `src/cli.rs`)
+- `version_text_names_the_package_version` (in `src/cli.rs`)
+- `help_text_names_every_flag_and_variable` (in `src/cli.rs`)
+- `unrecognized_text_names_the_argument_and_help` (in `src/cli.rs`)
 
 ## Sign-in server
 
