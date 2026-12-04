@@ -362,13 +362,13 @@ answers), so no pre-answer persist erases the saved line; and afterwards the per
 bumped) when the service holds no session and the list is non-empty, and fetches otherwise.
 
 **Pinned by.**
-- `played_songs_recording_a_song_again_moves_its_row_newest` (in `src/ui/transport/history.rs`)
-- `played_songs_drops_the_oldest_past_the_limit` (in `src/ui/transport/history.rs`)
-- `played_songs_newest_first_lists_rows_most_recent_first` (in `src/ui/transport/history.rs`)
-- `played_songs_newest_first_ids_lists_rows_newest_first` (in `src/ui/transport/history.rs`)
-- `played_songs_restore_records_oldest_first_and_dedupes_replays` (in `src/ui/transport/history.rs`)
-- `played_songs_restore_keeps_a_play_committed_mid_restore_newest` (in `src/ui/transport/history.rs`)
-- `played_songs_restore_honors_the_history_limit` (in `src/ui/transport/history.rs`)
+- `played_songs_recording_a_song_again_moves_its_row_newest` (in `src/ui/transport/recently_played.rs`)
+- `played_songs_drops_the_oldest_past_the_limit` (in `src/ui/transport/recently_played.rs`)
+- `played_songs_newest_first_lists_rows_most_recent_first` (in `src/ui/transport/recently_played.rs`)
+- `played_songs_newest_first_ids_lists_rows_newest_first` (in `src/ui/transport/recently_played.rs`)
+- `played_songs_restore_records_oldest_first_and_dedupes_replays` (in `src/ui/transport/recently_played.rs`)
+- `played_songs_restore_keeps_a_play_committed_mid_restore_newest` (in `src/ui/transport/recently_played.rs`)
+- `played_songs_restore_honors_the_history_limit` (in `src/ui/transport/recently_played.rs`)
 - `recently_played_resolved_keeps_a_play_committed_mid_restore_newest` (in `src/ui/tests/recently_played_tests.rs`)
 - `recently_played_line_round_trips_and_skips_the_malformed_values` (in `src/settings/tests.rs`)
 - `a_line_broken_played_id_writes_one_whole_settings_line` (in `src/settings/tests.rs`)
