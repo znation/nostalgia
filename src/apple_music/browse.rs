@@ -189,12 +189,17 @@ impl AppleMusicService {
 
     /// One song by id, looked up for a caller that holds a track id it has no
     /// row for — the last-played track restored at launch above all. The
-    /// signed-in answer scans the whole-library songs collection, so it costs
-    /// the same paginated read the All Songs view pays; the signed-out answer
-    /// scans the sample library's flat song list. `None` means the id names
-    /// no song in the library — a stale id for a deleted track or foreign
-    /// import — and the caller treats it as nothing to replay rather than an
-    /// error.
+    /// signed-in answer pays the id-scoped read the Now Playing title lookup
+    /// makes (`GET /me/library/songs/<id>`, one request for the one resource)
+    /// rather than the paginated read the All Songs view pays; the signed-out
+    /// answer scans the sample library's flat song list. A library song whose
+    /// id differs from the one asked for is discarded rather than returned.
+    /// `None` means the id names no song in the library — a stale id for a
+    /// deleted track or foreign import — and the caller treats it as nothing
+    /// to replay rather than an error. Apple answers an unknown library id
+    /// with a 404, so a signed-in stale id usually arrives as an
+    /// [`AppleMusicError`] the caller folds to the same nothing-to-replay
+    /// report.
     ///
     /// A blank `track_id` — empty or only whitespace — or one carrying a
     /// terminal control character is rejected with an [`AppleMusicError`],
@@ -203,18 +208,19 @@ impl AppleMusicService {
     /// # Errors
     ///
     /// Returns an [`AppleMusicError`] when `track_id` is blank (empty or only
-    /// whitespace), carries a control character, or the signed-in songs
+    /// whitespace), carries a control character, or the signed-in song
     /// request fails.
     pub async fn get_song_by_id(&self, track_id: &str) -> Result<Option<Song>, AppleMusicError> {
         ensure_id_is_valid(track_id, IdKind::Track)?;
+        let Some(session) = self.session() else {
+            return Ok(sample_all_songs()
+                .into_iter()
+                .find(|song| song.id == track_id));
+        };
+        let rest = Arc::clone(&self.rest);
         let id = track_id.to_string();
-        let songs = self
-            .browse(
-                |rest, session| rest.get_all_songs(session),
-                sample_all_songs,
-            )
-            .await?;
-        Ok(songs.into_iter().find(|song| song.id == id))
+        let song = off_thread(move || rest.get_library_song(&session, &id)).await?;
+        Ok(song.filter(|song| song.id == track_id))
     }
 
     /// The song the given id names, as a read-only courtesy lookup for the

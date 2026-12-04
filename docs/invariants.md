@@ -1184,7 +1184,10 @@ section's tests pin only the snapshot round-trip; the replay at launch is pinned
 with the seam itself pinned by `get_song_by_id_finds_a_sample_song_by_its_exact_id`,
 `get_song_by_id_answers_none_for_an_id_outside_the_library`,
 `get_song_by_id_rejects_a_blank_id` (`src/apple_music/tests/browse_sample.rs`), and
-`get_song_by_id_uses_the_rest_library_when_signed_in` (`src/apple_music/tests/browse_rest.rs`).
+`get_song_by_id_uses_the_rest_library_when_signed_in` (which pins the one
+id-scoped `GET /v1/me/library/songs/<id>` call, so the lookup never follows the
+whole-library songs pages) and `get_song_by_id_fails_when_the_signed_in_lookup_fails`
+(`src/apple_music/tests/browse_rest.rs`).
 The readout mode, the visualizer's shown/hidden choice, the title's autoscroll choice, the two panel choices, the always-on-top choice, and the shade mode are the persisted
 values not held in `AppState`: they live on `WinampPlayer::time_display`,
 `WinampPlayer::visualizer_visible`, `WinampPlayer::marquee_autoscroll`,

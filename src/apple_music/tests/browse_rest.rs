@@ -883,6 +883,11 @@ async fn get_recently_played_songs_returns_no_songs_for_an_empty_signed_in_resul
 // library rather than the sample one: the stub returns a song whose id is not
 // a sample id, so the hit can only have come from the REST collection, and a
 // sample id that the library does not carry answers `None`.
+//
+// `assert_single_call` also pins the shape of the request: the lookup asks
+// the id-scoped endpoint for the one resource, so it never follows the
+// whole-library songs collection's pages (which would be a second call, and
+// up to `MAX_PAGES` of them).
 #[tokio::test]
 async fn get_song_by_id_uses_the_rest_library_when_signed_in() {
     let stub = StubTransport::returning(&rest_song_data());
@@ -891,14 +896,37 @@ async fn get_song_by_id_uses_the_rest_library_when_signed_in() {
     let found = service.get_song_by_id(REST_SONG_ID).await.unwrap();
 
     assert_eq!(found, Some(rest_song()));
-    assert_single_call(&stub, "https://api.music.apple.com/v1/me/library/songs");
+    assert_single_call(
+        &stub,
+        "https://api.music.apple.com/v1/me/library/songs/rest-song",
+    );
 
-    // A signed-in library without that id stays empty rather than falling
-    // back to the sample songs.
+    // A signed-in library that answers a different song than the id asked for
+    // stays empty rather than falling back to the sample songs or returning
+    // the wrong song.
     let found = service.get_song_by_id("song-1").await.unwrap();
     assert!(
         found.is_none(),
         "an id outside the signed-in library must not fall back to the sample songs: {found:?}"
+    );
+}
+
+// A signed-in id lookup that the library refuses — a stale id Apple answers
+// 404 for — surfaces the error rather than quietly returning a sample song:
+// the caller's replay path logs it and leaves the transport stopped, so a
+// silent fallback would play the wrong track. The stub body carries a sample
+// id, so a fallback-on-error regression would return "Opening".
+#[tokio::test]
+async fn get_song_by_id_fails_when_the_signed_in_lookup_fails() {
+    let stub = StubTransport::failing("song lookup down");
+    let service = signed_in_service(&stub);
+
+    let error = service.get_song_by_id("song-1").await.unwrap_err();
+
+    assert_eq!(error.to_string(), "song lookup down");
+    assert_single_call(
+        &stub,
+        "https://api.music.apple.com/v1/me/library/songs/song-1",
     );
 }
 
