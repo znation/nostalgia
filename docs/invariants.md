@@ -239,7 +239,7 @@ while the plain arrows keep the volume nudge and the Alt arrows the row moves.
 messages over the eleven views and schedules `scroll::reveal_browse_row` only when the selection
 changed; the tests `message_for_maps_ctrl_arrows_to_move_the_browse_selection`
 (`src/ui/shortcuts/tests.rs`), `move_selection_keeps_the_selection_at_the_edges_and_on_no_selection`
-(`src/ui/browse.rs`), and the module `src/ui/tests/move_selection_tests.rs` pin the mapping, the
+(`src/ui/browse/tests.rs`), and the module `src/ui/tests/move_selection_tests.rs` pin the mapping, the
 step, the reveal, and the no-op rules.
  `replace_rows`, `clear`, and `fail`
 in `src/ui/browse.rs`, and `sort_rows_by`, `reverse_rows`, `shuffle_rows`, and
@@ -255,10 +255,10 @@ and applies that style to each one, and `views::view_open_button` (re-exported b
 `src/ui/views/mod.rs`) builds the Open button.
 
 **Pinned by.**
-- `select_row_records_a_press_and_reports_the_second_one` (in `src/ui/browse.rs`)
-- `select_row_rejects_a_stale_epoch_or_out_of_range_index` (in `src/ui/browse.rs`)
-- `replacing_clearing_or_failing_rows_drops_the_selection` (in `src/ui/browse.rs`)
-- `sorting_or_restoring_rows_drops_the_selection` (in `src/ui/browse.rs`)
+- `select_row_records_a_press_and_reports_the_second_one` (in `src/ui/browse/tests.rs`)
+- `select_row_rejects_a_stale_epoch_or_out_of_range_index` (in `src/ui/browse/tests.rs`)
+- `replacing_clearing_or_failing_rows_drops_the_selection` (in `src/ui/browse/tests.rs`)
+- `sorting_or_restoring_rows_drops_the_selection` (in `src/ui/browse/tests.rs`)
 - `a_single_row_press_selects_without_opening` (in `src/ui/tests/browse_tests.rs`)
 - `a_second_press_on_the_selected_row_opens_it` (in `src/ui/tests/browse_tests.rs`)
 - `open_selected_opens_the_selected_song` (in `src/ui/tests/browse_tests.rs`)
@@ -458,20 +458,20 @@ child is open), and `views::view_browse_nav_buttons` in `src/ui/views/browse.rs`
 draw beside Top.
 
 **Pinned by.**
-- `move_selected_swaps_with_the_neighbour_and_keeps_the_selection` (in `src/ui/browse.rs`)
-- `move_selected_swaps_cached_text_and_still_restores_library_order` (in `src/ui/browse.rs`)
-- `move_after_a_sort_composes_so_restore_still_returns_library_order` (in `src/ui/browse.rs`)
-- `move_selected_to_edge_shifts_rows_cached_text_and_permutation_in_step` (in `src/ui/browse.rs`)
-- `move_selected_to_edge_is_a_noop_without_a_selection_at_an_edge_while_loading_or_failed` (in `src/ui/browse.rs`)
-- `move_selected_to_edge_repeats_noop_once_the_row_is_at_the_edge` (in `src/ui/browse.rs`)
-- `sort_then_edge_moves_restore_library_order_with_one_more_move_still_composing` (in `src/ui/browse.rs`)
+- `move_selected_swaps_with_the_neighbour_and_keeps_the_selection` (in `src/ui/browse/tests.rs`)
+- `move_selected_swaps_cached_text_and_still_restores_library_order` (in `src/ui/browse/tests.rs`)
+- `move_after_a_sort_composes_so_restore_still_returns_library_order` (in `src/ui/browse/tests.rs`)
+- `move_selected_to_edge_shifts_rows_cached_text_and_permutation_in_step` (in `src/ui/browse/tests.rs`)
+- `move_selected_to_edge_is_a_noop_without_a_selection_at_an_edge_while_loading_or_failed` (in `src/ui/browse/tests.rs`)
+- `move_selected_to_edge_repeats_noop_once_the_row_is_at_the_edge` (in `src/ui/browse/tests.rs`)
+- `sort_then_edge_moves_restore_library_order_with_one_more_move_still_composing` (in `src/ui/browse/tests.rs`)
 - `a_moved_artist_keeps_its_cached_album_label_and_back_restores_it` (in `src/ui/tests/move_row_tests.rs`)
-- `reordering_moves_rows_without_cloning_them` (in `src/ui/browse.rs`)
-- `sort_walks_disjoint_cycles_and_keeps_cached_text_aligned` (in `src/ui/browse.rs`)
+- `reordering_moves_rows_without_cloning_them` (in `src/ui/browse/tests.rs`)
+- `sort_walks_disjoint_cycles_and_keeps_cached_text_aligned` (in `src/ui/browse/tests.rs`)
 - `an_edge_move_carries_the_selected_row_to_each_edge` (in `src/ui/tests/move_row_tests.rs`)
 - `back_restores_library_order_after_a_sort_then_an_edge_move` (in `src/ui/tests/move_row_tests.rs`)
 - `an_edge_move_with_nothing_to_do_changes_nothing` (in `src/ui/tests/move_row_tests.rs`)
-- `move_selected_is_a_noop_without_a_selection_at_an_edge_or_while_loading` (in `src/ui/browse.rs`)
+- `move_selected_is_a_noop_without_a_selection_at_an_edge_or_while_loading` (in `src/ui/browse/tests.rs`)
 - `message_for_maps_alt_arrows_to_move_the_selected_row` (in `src/ui/shortcuts/tests.rs`)
 - `move_down_swaps_a_song_with_the_next_and_bumps_the_epoch` (in `src/ui/tests/move_row_tests.rs`)
 - `two_moves_up_carry_an_artist_up_two_places` (in `src/ui/tests/move_row_tests.rs`)
@@ -499,7 +499,7 @@ draw beside Top.
 - `sort_reorders_all_albums_and_keeps_their_cached_text_aligned` (in `src/ui/tests/sort_tests.rs`)
 - `sort_bumps_the_epoch_so_a_pre_sort_press_is_rejected` (in `src/ui/tests/sort_tests.rs`)
 - `sort_with_an_empty_or_loading_list_is_a_noop` (in `src/ui/tests/sort_tests.rs`)
-- `sort_leaves_a_failed_list_holding_rows_untouched` (in `src/ui/browse.rs`)
+- `sort_leaves_a_failed_list_holding_rows_untouched` (in `src/ui/browse/tests.rs`)
 - `sort_leaves_other_lists_view_search_and_playback_untouched` (in `src/ui/tests/sort_tests.rs`)
 - `back_restores_a_sorted_artists_list_to_library_order` (in `src/ui/tests/sort_tests.rs`)
 - `back_restores_sorted_artists_and_their_cached_album_labels` (in `src/ui/tests/sort_tests.rs`)
@@ -566,20 +566,20 @@ bindings on that gate), and the Ctrl+Shift+Delete arm of the Control block in `s
 withholds the clear from every other modifier combination, Control without Shift included).
 
 **Pinned by.**
-- `remove_all_rows_empties_the_buffers_drops_the_selection_and_bumps_the_epoch` (in `src/ui/browse.rs`)
-- `remove_all_rows_twice_sees_the_second_clear_noop` (in `src/ui/browse.rs`)
-- `remove_all_rows_is_a_noop_while_loading_or_failed` (in `src/ui/browse.rs`)
+- `remove_all_rows_empties_the_buffers_drops_the_selection_and_bumps_the_epoch` (in `src/ui/browse/tests.rs`)
+- `remove_all_rows_twice_sees_the_second_clear_noop` (in `src/ui/browse/tests.rs`)
+- `remove_all_rows_is_a_noop_while_loading_or_failed` (in `src/ui/browse/tests.rs`)
 - `message_for_maps_ctrl_shift_delete_to_remove_all` (in `src/ui/shortcuts/tests.rs`)
 - `remove_all_is_a_noop_outside_the_songs_view` (in `src/ui/tests/remove_all_tests.rs`)
 - `remove_all_clears_the_showing_songs_list_and_rejects_a_pre_clear_press` (in `src/ui/tests/remove_all_tests.rs`)
 - `clearing_a_playing_list_leaves_playback_and_the_now_playing_line_alone` (in `src/ui/tests/remove_all_tests.rs`)
 - `sort_then_clear_then_back_restores_the_parent_and_leaves_the_list_cleared` (in `src/ui/tests/remove_all_tests.rs`)
 - `remove_all_on_an_emptied_loading_or_failed_list_is_a_noop` (in `src/ui/tests/remove_all_tests.rs`)
-- `remove_selected_row_drops_the_selection_and_bumps_the_epoch` (in `src/ui/browse.rs`)
-- `remove_selected_row_drops_the_cached_text_with_the_row` (in `src/ui/browse.rs`)
-- `removing_a_sorted_row_restores_library_order_minus_it` (in `src/ui/browse.rs`)
-- `removing_from_an_unreordered_list_leaves_no_permutation_to_adjust` (in `src/ui/browse.rs`)
-- `remove_selected_row_is_a_noop_without_a_selection_while_loading_or_failed` (in `src/ui/browse.rs`)
+- `remove_selected_row_drops_the_selection_and_bumps_the_epoch` (in `src/ui/browse/tests.rs`)
+- `remove_selected_row_drops_the_cached_text_with_the_row` (in `src/ui/browse/tests.rs`)
+- `removing_a_sorted_row_restores_library_order_minus_it` (in `src/ui/browse/tests.rs`)
+- `removing_from_an_unreordered_list_leaves_no_permutation_to_adjust` (in `src/ui/browse/tests.rs`)
+- `remove_selected_row_is_a_noop_without_a_selection_while_loading_or_failed` (in `src/ui/browse/tests.rs`)
 - `message_for_maps_delete_to_remove_selected` (in `src/ui/shortcuts/tests.rs`)
 - `remove_selected_is_a_noop_outside_the_songs_view` (in `src/ui/tests/removal_tests.rs`)
 - `remove_selected_bumps_the_epoch_so_a_pre_removal_press_is_rejected` (in `src/ui/tests/removal_tests.rs`)
