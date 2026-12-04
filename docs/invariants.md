@@ -1146,7 +1146,8 @@ directory the save has to create (and every component above it the save
 creates) is itself made owner-only at creation (`0o700` on Unix, whatever the
 umask — `src/settings/file_store.rs`'s `create_owner_only_dir`, tests
 `file_store_creates_a_missing_settings_directory_owner_only` and
-`file_store_leaves_an_existing_settings_directory_mode_alone`), so a permissive
+`file_store_leaves_an_existing_settings_directory_mode_alone` in
+`src/settings/file_store/tests.rs`), so a permissive
 umask cannot make the directory holding the token-bearing file and its staged
 replacements group- or world-accessible; an existing directory's mode is left
 untouched. The last-played track is a plain `apply_to` field,
@@ -1279,28 +1280,28 @@ arm those controls press.
 - `apply_to_clamps_out_of_range_values_through_the_state_setters` (in `src/settings/tests.rs`)
 - `apply_to_restores_a_saved_preset` (in `src/settings/tests.rs`)
 - `eq_auto_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
-- `settings_path_resolves_override_then_xdg_then_home_then_none` (in `src/settings/file_store.rs`)
-- `settings_path_ignores_a_relative_xdg_config_home` (in `src/settings/file_store.rs`)
-- `file_store_save_then_load_returns_the_same_settings` (in `src/settings/file_store.rs`)
-- `file_store_saves_and_loads_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store.rs`)
-- `file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged` (in `src/settings/file_store.rs`)
-- `file_store_sweeps_a_stale_temp_file_left_by_a_killed_save` (in `src/settings/file_store.rs`)
-- `the_sweep_covers_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store.rs`)
-- `the_sweep_follows_a_symlink_to_the_targets_directory` (in `src/settings/file_store.rs`)
+- `settings_path_resolves_override_then_xdg_then_home_then_none` (in `src/settings/file_store/tests.rs`)
+- `settings_path_ignores_a_relative_xdg_config_home` (in `src/settings/file_store/tests.rs`)
+- `file_store_save_then_load_returns_the_same_settings` (in `src/settings/file_store/tests.rs`)
+- `file_store_saves_and_loads_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store/tests.rs`)
+- `file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged` (in `src/settings/file_store/tests.rs`)
+- `file_store_sweeps_a_stale_temp_file_left_by_a_killed_save` (in `src/settings/file_store/tests.rs`)
+- `the_sweep_covers_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store/tests.rs`)
+- `the_sweep_follows_a_symlink_to_the_targets_directory` (in `src/settings/file_store/tests.rs`)
 - `a_failed_half_write_leaves_the_previous_settings_file_intact` (in `src/settings/atomic_write.rs`)
 - `staged_settings_are_synced_before_the_rename_and_a_failed_sync_keeps_the_old_file` (in `src/settings/atomic_write.rs`)
 - `saving_through_a_symlink_updates_its_target_and_keeps_mode` (in `src/settings/atomic_write.rs`)
 - `the_directory_sync_follows_a_symlink_to_the_target` (in `src/settings/atomic_write.rs`)
 - `a_planted_link_at_the_staged_sibling_name_is_never_followed` (in `src/settings/atomic_write.rs`)
 - `a_taken_staged_sibling_name_does_not_block_the_save` (in `src/settings/atomic_write.rs`)
-- `a_settings_file_that_could_not_be_read_is_not_overwritten` (in `src/settings/file_store.rs`)
-- `a_writer_clone_shares_the_failed_read_and_refuses_to_overwrite` (in `src/settings/file_store.rs`)
-- `a_missing_settings_file_still_allows_the_first_save` (in `src/settings/file_store.rs`)
-- `an_oversized_settings_file_is_refused_without_being_read_or_overwritten` (in `src/settings/file_store.rs`)
-- `a_non_regular_settings_path_is_treated_as_unreadable` (in `src/settings/file_store.rs`)
-- `a_fifo_settings_path_does_not_wait_for_a_writer` (in `src/settings/file_store.rs`)
-- `understated_settings_lengths_still_enforce_the_read_cap` (in `src/settings/file_store.rs`)
-- `unreadable_settings_save_report_names_the_file_and_the_recovery` (in `src/settings/file_store.rs`)
+- `a_settings_file_that_could_not_be_read_is_not_overwritten` (in `src/settings/file_store/tests.rs`)
+- `a_writer_clone_shares_the_failed_read_and_refuses_to_overwrite` (in `src/settings/file_store/tests.rs`)
+- `a_missing_settings_file_still_allows_the_first_save` (in `src/settings/file_store/tests.rs`)
+- `an_oversized_settings_file_is_refused_without_being_read_or_overwritten` (in `src/settings/file_store/tests.rs`)
+- `a_non_regular_settings_path_is_treated_as_unreadable` (in `src/settings/file_store/tests.rs`)
+- `a_fifo_settings_path_does_not_wait_for_a_writer` (in `src/settings/file_store/tests.rs`)
+- `understated_settings_lengths_still_enforce_the_read_cap` (in `src/settings/file_store/tests.rs`)
+- `unreadable_settings_save_report_names_the_file_and_the_recovery` (in `src/settings/file_store/tests.rs`)
 - `a_burst_of_saves_collapses_to_the_latest_snapshot` (in `src/settings/writer.rs`)
 - `dropping_the_writer_flushes_the_pending_snapshot` (in `src/settings/writer.rs`)
 - `a_refused_writer_thread_falls_back_to_saving_on_the_caller` (in `src/settings/writer.rs`)

@@ -1,7 +1,7 @@
 //! The iced application shell: the `WinampPlayer` app model, its `Message`
 //! event vocabulary, and the `update`/`view` loop `init_ui` hands to iced.
 //! The model lives in `player`, the events in `message`, and the root screen
-//! assembly in `view`; widget construction lives in the `views` submodule
+//! assembly in `screen`; widget construction lives in the `views` submodule
 //! (browse lists, the title bar, Now Playing bar, seek strip, transport
 //! controls, and equalizer panel), the Previous/Next stepping arithmetic in
 //! `transport`, the library-fetch and error-reporting adapter in `loading`,
