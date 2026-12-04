@@ -183,16 +183,17 @@ pub(super) fn parse_http_request(buffer: &[u8]) -> io::Result<Option<HttpRequest
                     .trim()
                     .parse()
                     .map_err(|_| refused("the Content-Length is not a number"))?;
-                if content_length.is_some_and(|previous| previous != parsed) {
-                    return Err(refused("conflicting Content-Length headers"));
-                }
-                content_length = Some(parsed);
+                content_length = Some(repeated_header(
+                    content_length,
+                    parsed,
+                    "conflicting Content-Length headers",
+                )?);
             } else if name.eq_ignore_ascii_case("host") {
-                let parsed = value.trim();
-                if host.as_deref().is_some_and(|previous| previous != parsed) {
-                    return Err(refused("conflicting Host headers"));
-                }
-                host = Some(parsed.to_string());
+                host = Some(repeated_header(
+                    host,
+                    value.trim().to_string(),
+                    "conflicting Host headers",
+                )?);
             }
         }
     }
@@ -223,6 +224,21 @@ pub(super) fn parse_http_request(buffer: &[u8]) -> io::Result<Option<HttpRequest
 /// malformed, and the message names the defect.
 fn refused(reason: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, reason)
+}
+
+/// Returns `value` — the newest copy of a repeated header — unless the header
+/// was already seen with a different value, in which case the request is
+/// refused with `conflict` rather than letting the last copy overwrite the
+/// first. Identical repeats are accepted.
+fn repeated_header<T: PartialEq>(
+    seen: Option<T>,
+    value: T,
+    conflict: &'static str,
+) -> io::Result<T> {
+    if seen.is_some_and(|previous| previous != value) {
+        return Err(refused(conflict));
+    }
+    Ok(value)
 }
 
 /// Writes a minimal HTTP/1.1 response and closes the connection.

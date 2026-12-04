@@ -220,11 +220,7 @@ impl Settings {
                 // codec stays value-blind, like every other string the file
                 // carries.
                 "music_kit_user_token" => {
-                    settings.music_kit_user_token.set(if value.is_empty() {
-                        None
-                    } else {
-                        Some(value.to_string())
-                    });
+                    settings.music_kit_user_token.set(non_empty(value));
                 }
                 // A malformed value leaves the default unpinned window.
                 "always_on_top" => parse_into(&mut settings.always_on_top, value),
@@ -237,11 +233,7 @@ impl Settings {
                 // the first `=`), and an unknown or stale id falls back to
                 // the view-level id label downstream.
                 "current_track" => {
-                    settings.current_track = if value.is_empty() {
-                        None
-                    } else {
-                        Some(value.to_string())
-                    };
+                    settings.current_track = non_empty(value);
                 }
                 // An unrecognized word leaves the default Artists list.
                 "library_view" => {
@@ -364,6 +356,15 @@ impl Settings {
             parse_number_into(slot, value);
         }
     }
+}
+
+/// `Some(value)` for a non-empty line, `None` for an empty one: the shape the
+/// optional string fields — the saved user token and the current track id —
+/// store, so a missing or empty value clears the setting instead of loading an
+/// empty string.
+#[must_use]
+fn non_empty(value: &str) -> Option<String> {
+    (!value.is_empty()).then(|| value.to_string())
 }
 
 /// Assign `value`'s parsed form to `slot`, or leave `slot` unchanged when the

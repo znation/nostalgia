@@ -18,25 +18,36 @@ use crate::ui::{CurrentView, Message, WinampPlayer};
 /// that overflows `u64` seconds, gives `None`.
 pub(in crate::ui) fn parse_jump_time(text: &str) -> Option<Duration> {
     let text = text.trim();
-    let all_digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
     let seconds = match text.split_once(':') {
+        Some((minutes, seconds)) => colon_seconds(minutes, seconds)?,
         None if all_digits(text) => text.parse::<u64>().ok()?,
-        Some((minutes, seconds))
-            if all_digits(minutes) && all_digits(seconds) && seconds.len() <= 2 =>
-        {
-            let seconds: u64 = seconds.parse().ok()?;
-            if seconds >= 60 {
-                return None;
-            }
-            minutes
-                .parse::<u64>()
-                .ok()?
-                .checked_mul(60)?
-                .checked_add(seconds)?
-        }
         _ => return None,
     };
     Some(Duration::from_secs(seconds))
+}
+
+/// Whether `part` is one or more ASCII digits. Non-ASCII digits are rejected.
+fn all_digits(part: &str) -> bool {
+    !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// Parses the `M:SS` half of [`parse_jump_time`]'s grammar: both sides ASCII
+/// digits, at most two second digits, and a seconds field below 60. Returns
+/// the total, or `None` for any other shape, including one that overflows
+/// `u64` once the minutes are multiplied by 60.
+fn colon_seconds(minutes: &str, seconds: &str) -> Option<u64> {
+    if !all_digits(minutes) || !all_digits(seconds) || seconds.len() > 2 {
+        return None;
+    }
+    let seconds: u64 = seconds.parse().ok()?;
+    if seconds >= 60 {
+        return None;
+    }
+    minutes
+        .parse::<u64>()
+        .ok()?
+        .checked_mul(60)?
+        .checked_add(seconds)
 }
 
 /// The cached row titles and epoch of the showing song list: the browsed Songs buffer, the flat All

@@ -204,25 +204,29 @@ struct Slot {
 /// Writes each snapshot the mailbox holds, skipping any a newer save
 /// overwrote while the previous write was running, until the mailbox closes.
 fn persist_forever<W: SettingsWriter>(mailbox: &Mailbox, store: &W) {
-    loop {
-        let settings = {
-            let mut slot = mailbox.lock();
-            loop {
-                // A pending snapshot is written even when the writer was
-                // dropped: the drop only says no more will arrive.
-                if let Some(settings) = slot.latest.take() {
-                    break settings;
-                }
-                if slot.closed {
-                    return;
-                }
-                slot = mailbox
-                    .ready
-                    .wait(slot)
-                    .unwrap_or_else(PoisonError::into_inner);
-            }
-        };
+    while let Some(settings) = next_snapshot(mailbox) {
         store.save(&settings);
+    }
+}
+
+/// Takes the newest snapshot the mailbox holds, waiting on its condvar for
+/// one. `None` means the mailbox is closed with nothing pending, so the worker
+/// may exit; the lock is released either way, before the caller writes.
+fn next_snapshot(mailbox: &Mailbox) -> Option<Settings> {
+    let mut slot = mailbox.lock();
+    loop {
+        // A pending snapshot is written even when the writer was
+        // dropped: the drop only says no more will arrive.
+        if let Some(settings) = slot.latest.take() {
+            return Some(settings);
+        }
+        if slot.closed {
+            return None;
+        }
+        slot = mailbox
+            .ready
+            .wait(slot)
+            .unwrap_or_else(PoisonError::into_inner);
     }
 }
 

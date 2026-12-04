@@ -259,19 +259,27 @@ mod tests {
                 ));
                 continue;
             };
-            match std::fs::read_to_string(root.join(&path)) {
-                Ok(source) => {
-                    if !source.contains(&format!("fn {name}(")) {
-                        violations
-                            .push(format!("line {line_no}: `{path}` does not define `{name}`"));
-                    }
-                }
-                Err(_) => violations.push(format!(
-                    "line {line_no}: `{path}` is not a readable repository file"
-                )),
+            if let Some(violation) = stale_pin_violation(root, line_no, &name, &path) {
+                violations.push(violation);
             }
         }
         violations
+    }
+
+    /// Reports why a `**Pinned by.**` entry naming `name` in `path` does not
+    /// resolve against the repository rooted at `root`, or `None` when it
+    /// does: the cited path is unreadable, or the file it names never defines
+    /// `name`.
+    fn stale_pin_violation(root: &Path, line_no: usize, name: &str, path: &str) -> Option<String> {
+        let Ok(source) = std::fs::read_to_string(root.join(path)) else {
+            return Some(format!(
+                "line {line_no}: `{path}` is not a readable repository file"
+            ));
+        };
+        if source.contains(&format!("fn {name}(")) {
+            return None;
+        }
+        Some(format!("line {line_no}: `{path}` does not define `{name}`"))
     }
 
     /// Split `` `name` (in `path`) `` into its name and path, rejecting anything
