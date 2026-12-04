@@ -176,7 +176,9 @@ pub(super) fn parse_http_request(buffer: &[u8]) -> io::Result<Option<HttpRequest
     let mut host = None;
     for line in lines {
         if let Some((name, value)) = line.split_once(':') {
-            if name.eq_ignore_ascii_case("content-length") {
+            if name.eq_ignore_ascii_case("transfer-encoding") {
+                return Err(refused("Transfer-Encoding is not supported"));
+            } else if name.eq_ignore_ascii_case("content-length") {
                 let parsed = value
                     .trim()
                     .parse()

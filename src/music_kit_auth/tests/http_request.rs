@@ -215,6 +215,13 @@ fn parse_http_request_accepts_repeated_headers_with_matching_values() {
     assert_eq!(request.body, b"test");
 }
 
+#[test]
+fn parse_http_request_rejects_transfer_encoding() {
+    let raw = b"POST /token HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\nContent-Length: 4\r\n\r\n0\r\n\r\n";
+
+    assert_request_parse_error(raw, "Transfer-Encoding is not supported");
+}
+
 // A request that has not arrived whole is *incomplete*, not refused: the
 // reader reports it as such so the sign-in server can keep the connection and
 // read the rest of it later. This is what lets one stalled client sit in the

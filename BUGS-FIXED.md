@@ -5,6 +5,12 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### The loopback HTTP parser accepts unsupported Transfer-Encoding with Content-Length — fixed 2026-11-21 by the bugfix role
+
+A request carrying `Transfer-Encoding: chunked` and `Content-Length: 4` was accepted, with the parser treating the chunk framing as the request body. Since the parser does not decode transfer codings, this leaves the body boundary ambiguous.
+
+**Validation gap:** unclear-invariant — the parser's framing guarantee needed to be reconstructed; it is recorded in `docs/invariants.md`.
+
 ### The README still says there are no CLI flags, but `--version` and `--help` work (found by the qa role 2026-12-04) — fixed 2026-12-04 by the bugfix role
 
 **Symptom.** Following the README's `## Usage` section literally, a first-time user is told the
