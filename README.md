@@ -86,7 +86,9 @@ Two environment variables change how a launch behaves: `APPLE_MUSIC_DEVELOPER_TO
 browser-based MusicKit sign-in, after which browse and search read your Apple Music library and
 play its previews (unset, the app falls back to the built-in sample library and silence);
 `NOSTALGIA_SETTINGS_PATH` overrides the settings file path, which is otherwise
-`$XDG_CONFIG_HOME/nostalgia/settings.ini` (or `$HOME/.config/nostalgia/settings.ini`).
+`$XDG_CONFIG_HOME/nostalgia/settings.ini` (or `$HOME/.config/nostalgia/settings.ini`); when none
+of those three variables gives a usable path, nothing is saved for that run and one line on
+stderr says so.
 
 `nostalgia --version` (or `-V`) prints the version and `nostalgia --help` (or `-h`) prints the
 flags and those two variables, each exiting without opening a window; any other argument prints
