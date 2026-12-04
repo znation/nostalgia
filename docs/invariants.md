@@ -3315,11 +3315,11 @@ of the current generation and otherwise calls `PlayHistory::retry_pending`; `tra
 in `src/ui/transport/history.rs` implements the recorded-play walk.
 
 **Pinned by.**
-- `track_played_records_a_play_paused_before_its_completion` (in `src/ui/tests/stepping_tests.rs`)
-- `track_played_ignores_a_failed_completion` (in `src/ui/tests/stepping_tests.rs`)
-- `track_played_ignores_a_superseded_completion` (in `src/ui/tests/stepping_tests.rs`)
-- `a_failed_history_jump_retries_the_target` (in `src/ui/tests/stepping_tests.rs`)
-- `previous_with_shuffle_resumes_from_the_last_recorded_play_after_a_new_track` (in `src/ui/tests/stepping_tests.rs`)
+- `track_played_records_a_play_paused_before_its_completion` (in `src/ui/tests/shuffle_tests.rs`)
+- `track_played_ignores_a_failed_completion` (in `src/ui/tests/shuffle_tests.rs`)
+- `track_played_ignores_a_superseded_completion` (in `src/ui/tests/shuffle_tests.rs`)
+- `a_failed_history_jump_retries_the_target` (in `src/ui/tests/shuffle_tests.rs`)
+- `previous_with_shuffle_resumes_from_the_last_recorded_play_after_a_new_track` (in `src/ui/tests/shuffle_tests.rs`)
 - `track_selected_starts_playback_of_the_selected_track` (in `src/ui/tests/transport_tests.rs`)
 - `play_into_maps_a_hanging_play_to_a_completed_message` (in `src/ui/tests/loading_tests.rs`)
 - `play_into_reports_a_failed_play_and_still_completes` (in `src/ui/tests/loading_tests.rs`)
@@ -3344,13 +3344,13 @@ stop at a round's end.
 - `a_completed_round_starts_over_from_the_current_song` (in `src/ui/transport/round.rs`)
 - `pick_falls_back_when_no_unplayed_song_remains` (in `src/ui/transport/round.rs`)
 - `record_forgets_songs_the_list_no_longer_shows` (in `src/ui/transport/round.rs`)
-- `next_with_shuffle_plays_the_unplayed_song` (in `src/ui/tests/stepping_tests.rs`)
+- `next_with_shuffle_plays_the_unplayed_song` (in `src/ui/tests/shuffle_tests.rs`)
 - `preview_end_with_shuffle_on_plays_the_unplayed_song` (in `src/ui/tests/preview_end_tests.rs`)
 - `the_play_completing_a_round_ends_it` (in `src/ui/transport/round.rs`)
 - `a_later_play_clears_the_round_end` (in `src/ui/transport/round.rs`)
 - `preview_end_with_shuffle_on_and_repeat_off_stops_after_the_round` (in `src/ui/tests/preview_end_tests.rs`)
 - `preview_end_with_shuffle_and_repeat_on_starts_a_new_round` (in `src/ui/tests/preview_end_tests.rs`)
-- `next_with_shuffle_after_a_completed_round_keeps_playing` (in `src/ui/tests/stepping_tests.rs`)
+- `next_with_shuffle_after_a_completed_round_keeps_playing` (in `src/ui/tests/shuffle_tests.rs`)
 
 ## Previous restart
 
