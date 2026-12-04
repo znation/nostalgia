@@ -766,6 +766,33 @@ fn music_kit_user_token_round_trips_and_defaults_to_none() {
     );
 }
 
+// The saved token is a bearer credential: anything that prints a snapshot —
+// an `assert_eq!` failure, a log line, a panic payload — must not print it.
+// The file itself is already published owner-only for the same reason.
+#[test]
+fn a_printed_settings_snapshot_omits_the_saved_user_token() {
+    let mut settings = Settings::default();
+    settings.set_music_kit_user_token(Some("sensitive.signin.token".to_string()));
+    let printed = format!("{settings:?}");
+    assert!(
+        !printed.contains("sensitive.signin.token"),
+        "a printed snapshot must not carry the token: {printed}"
+    );
+    assert!(
+        printed.contains("<redacted>"),
+        "the redacted marker keeps the field visible: {printed}"
+    );
+    // The value is still there and still compared — only printing changed.
+    assert_eq!(
+        settings.music_kit_user_token(),
+        Some("sensitive.signin.token")
+    );
+    assert_eq!(Settings::from_text(&settings.to_text()), settings);
+    // An absent token prints as none and carries no marker.
+    let printed_none = format!("{:?}", Settings::default());
+    assert!(!printed_none.contains("<redacted>"), "{printed_none}");
+}
+
 #[test]
 fn apply_to_restores_the_saved_current_track_stopped() {
     let saved = Settings {

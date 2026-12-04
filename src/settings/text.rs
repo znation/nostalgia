@@ -152,7 +152,7 @@ impl Settings {
         // `current_track`'s always-line: an absent token's absence is itself
         // the clear-the-line documentation, and a token that was never stored
         // must not put an empty line into the file.
-        if let Some(token) = &self.music_kit_user_token {
+        if let Some(token) = self.music_kit_user_token.as_ref() {
             text.push_str(&format!("music_kit_user_token={token}\n"));
         }
         text
@@ -220,11 +220,11 @@ impl Settings {
                 // codec stays value-blind, like every other string the file
                 // carries.
                 "music_kit_user_token" => {
-                    settings.music_kit_user_token = if value.is_empty() {
+                    settings.music_kit_user_token.set(if value.is_empty() {
                         None
                     } else {
                         Some(value.to_string())
-                    };
+                    });
                 }
                 // A malformed value leaves the default unpinned window.
                 "always_on_top" => parse_into(&mut settings.always_on_top, value),

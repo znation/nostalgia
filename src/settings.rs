@@ -27,12 +27,14 @@ pub mod atomic_write;
 pub mod file_store;
 pub mod library_view;
 pub mod seam;
+mod secret;
 mod text;
 pub mod writer;
 
 use crate::equalizer::{self, CustomPreset, Preset};
 use crate::state::AppState;
 use library_view::LibraryView;
+use secret::Secret;
 
 /// A song list the user saved from the browse view's `Save list` button, by
 /// name, through the naming panel. It stores only the song ids in showing
@@ -96,7 +98,10 @@ pub struct Settings {
     shade: bool,
     window_position: Option<(f32, f32)>,
     library_view: LibraryView,
-    music_kit_user_token: Option<String>,
+    /// Wrapped in [`Secret`] so printing a `Settings` snapshot — an
+    /// `assert_eq!` failure, a log line, a panic payload — cannot leak the
+    /// sign-in credential. The accessors below still hand out the value.
+    music_kit_user_token: Secret,
 }
 
 impl Default for Settings {
@@ -131,7 +136,7 @@ impl Default for Settings {
             shade: false,
             window_position: None,
             library_view: LibraryView::Artists,
-            music_kit_user_token: None,
+            music_kit_user_token: Secret::none(),
         }
     }
 }
@@ -170,7 +175,7 @@ impl Settings {
             shade: false,
             window_position: None,
             library_view: LibraryView::Artists,
-            music_kit_user_token: None,
+            music_kit_user_token: Secret::none(),
         }
     }
 
@@ -311,7 +316,7 @@ impl Settings {
     /// its fresh snapshot before saving; [`Self::apply_to`] deliberately
     /// leaves the UI-owned value alone.
     pub fn set_music_kit_user_token(&mut self, token: Option<String>) {
-        self.music_kit_user_token = token;
+        self.music_kit_user_token.set(token);
     }
 
     /// The top-level browse list the library reopens on. The player owns this
