@@ -476,6 +476,24 @@ mod tests {
         assert_eq!(report, "transport action failed (pause): boom");
     }
 
+    // The relaunch replay's failure report is the sibling of the play and
+    // transport ones: `resolve_replay_song` logs it when the saved id's
+    // library lookup fails, so a boot replay that stays silent must still
+    // name the id it tried and the cause that stopped it, as its doc
+    // promises. The wording is pinned verbatim because it is what tells this
+    // line apart from a play or transport failure in the same startup log
+    // (`resolve`, not `play` — the lookup failed, nothing was handed to the
+    // backend), and `Display` formatting is pinned too: `&str` renders bare,
+    // so a regression to `Debug` would quote the cause as `"boom"`.
+    #[test]
+    fn replay_failure_report_names_the_track_and_includes_the_error() {
+        let report = replay_failure_report("saved-track", &"library unavailable");
+        assert_eq!(
+            report,
+            "failed to resolve track \"saved-track\" for replay: library unavailable"
+        );
+    }
+
     // The timeout report names the fetch and the bound that expired, so a
     // hung backend is as diagnosable from the log as one that returned an
     // error. Pinned so the wording can't drift.
