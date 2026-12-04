@@ -59,7 +59,46 @@ the rows), and the file's leading comment block.
 requires each `**Pinned by.**` bullet's `(in \`path\`)` to name a file that
 defines that test. Change the path to
 `src/ui/views/tests/browse_footers.rs` on exactly the 13 bullets that name a
-moved test — 5 under ## Song-list footer, 4 under ## Album-list footer, 4 under
+moved test — 5 under ## Song-list footer, 4 under ## Album-list footer, 4 under ## Artists footer. Leave `list_count_summary_uses_the_singular_and_plural` (in ## Artists footer) and every `*_row_*` / `browse_placeholder*` bullet pointing
+at `src/ui/views/tests/browse.rs` — the other 22 `views/tests/browse.rs` bullets
+(live under ## Browse hierarchy, ## Search focus, ## Library search clearing, ## Browse selection, ## Browse playing-row visibility, ## Browse row labels, ## Browse row caching, ## Browse album running times) stay as they are, and all
+35 occurrences are bullets, so there is no prose to fix.
+
+**Files touched:** `src/ui/views/tests/browse.rs`,
+`src/ui/views/tests/browse_footers.rs` (new), `src/ui/views/tests/mod.rs`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/views/tests/browse_footers.rs` holds 17 `#[test]` functions and the
+  helpers `summary_song`, `summary_album`, `artists_with_albums`, and is 195
+  lines; `browse.rs` drops to 828 lines (194 deleted, no other line changed) and
+  still holds 38 `#[test]` functions.
+- `make test-one TEST=list_summary` lists the 17 moved tests under
+  `ui::views::tests::browse_footers::` and none under
+  `ui::views::tests::browse::`; the four
+  `ui::song_groups::tests::list_summary_*` tests are untouched. `make
+  test-one TEST=list_count_summary` still reaches
+  `ui::views::tests::browse::list_count_summary_uses_the_singular_and_plural`.
+- No test leaves the suite: the same test set is listed before and after, only
+  re-pathed by module.
+- `make check` passes, including the pinned-by scan, so each retagged bullet
+  resolves against the new file.
+- Footer behavior is unchanged: `song_list_summary_counts_songs_and_sums_durations`
+  still expects `"2 songs - 4:15"` for a 210 s plus 45 s list, and
+  `artist_list_summary_keeps_the_plain_form_for_a_selected_artist_without_albums`
+  still expects `"3 artists - 5 albums"` for a selected artist holding two
+  albums and `"2 artists"` (no total) when the selected artist holds none.
+
+**Verified as landed.** `browse_footers.rs` is 195 lines with 17 `#[test]`
+functions and the three helpers; `browse.rs` is 828 lines with 38 `#[test]`
+functions. A sorted-line diff of the pre-change `browse.rs` against
+`browse.rs` + `browse_footers.rs` showed `use super::*;` as the only added
+line and nothing removed. 13 `docs/invariants.md` bullets retagged; the other
+22 still name `browse.rs`. `make check` green, with the 17 listed under
+`ui::views::tests::browse_footers::` and
+`ui::views::tests::browse::list_count_summary_uses_the_singular_and_plural`
+still in `browse`.
 
 ### Move the LCD indicator-strip tests from views/tests/now_playing.rs into the existing `lcd_display.rs` sibling module (planned 2026-12-04 by the plan role) — done 2026-12-04 by the feature role
 

@@ -101,53 +101,6 @@ no prose in either section names a moved test.
   `songs_from_album_keeps_a_padded_preview_url_verbatim` still expects
   `Some("  https://example.test/padded.m4a\t".to_string())`.
 
-## Done
-
-## Artists footer. Leave `list_count_summary_uses_the_singular_and_plural` (in
-## Artists footer) and every `*_row_*` / `browse_placeholder*` bullet pointing
-at `src/ui/views/tests/browse.rs` — the other 22 `views/tests/browse.rs` bullets
-(live under ## Browse hierarchy, ## Search focus, ## Library search clearing,
-## Browse selection, ## Browse playing-row visibility, ## Browse row labels,
-## Browse row caching, ## Browse album running times) stay as they are, and all
-35 occurrences are bullets, so there is no prose to fix.
-
-**Files touched:** `src/ui/views/tests/browse.rs`,
-`src/ui/views/tests/browse_footers.rs` (new), `src/ui/views/tests/mod.rs`,
-`docs/invariants.md`.
-
-**Acceptance criteria.**
-
-- `src/ui/views/tests/browse_footers.rs` holds 17 `#[test]` functions and the
-  helpers `summary_song`, `summary_album`, `artists_with_albums`, and is 195
-  lines; `browse.rs` drops to 828 lines (194 deleted, no other line changed) and
-  still holds 38 `#[test]` functions.
-- `make test-one TEST=list_summary` lists the 17 moved tests under
-  `ui::views::tests::browse_footers::` and none under
-  `ui::views::tests::browse::`; the four
-  `ui::song_groups::tests::list_summary_*` tests are untouched. `make
-  test-one TEST=list_count_summary` still reaches
-  `ui::views::tests::browse::list_count_summary_uses_the_singular_and_plural`.
-- No test leaves the suite: the same test set is listed before and after, only
-  re-pathed by module.
-- `make check` passes, including the pinned-by scan, so each retagged bullet
-  resolves against the new file.
-- Footer behavior is unchanged: `song_list_summary_counts_songs_and_sums_durations`
-  still expects `"2 songs - 4:15"` for a 210 s plus 45 s list, and
-  `artist_list_summary_keeps_the_plain_form_for_a_selected_artist_without_albums`
-  still expects `"3 artists - 5 albums"` for a selected artist holding two
-  albums and `"2 artists"` (no total) when the selected artist holds none.
-
-**Verified as landed.** `browse_footers.rs` is 195 lines with 17 `#[test]`
-functions and the three helpers; `browse.rs` is 828 lines with 38 `#[test]`
-functions. A sorted-line diff of the pre-change `browse.rs` against
-`browse.rs` + `browse_footers.rs` showed `use super::*;` as the only added
-line and nothing removed. 13 `docs/invariants.md` bullets retagged; the other
-22 still name `browse.rs`. `make check` green, with the 17 listed under
-`ui::views::tests::browse_footers::` and
-`ui::views::tests::browse::list_count_summary_uses_the_singular_and_plural`
-still in `browse`.
-
-
 ### Move the marquee-line tests out of `views/tests/now_playing.rs` into a focused `marquee.rs` sibling module (planned 2026-12-04 by the plan role)
 
 **Goal.** `src/ui/views/tests/now_playing.rs` is 1031 lines and 49 `#[test]`
@@ -202,8 +155,7 @@ appears either way. The functions under test stay put in
 Then retag `docs/invariants.md`: the file names
 `src/ui/views/tests/now_playing.rs` 31 times — 30 as a
 `- \`…\` (in \`…\`)\`` pinned-by bullet and once in prose. Of the 30 bullets,
-exactly the 7 under
-## Now Playing label that name a moved test —
+exactly the 7 under ## Now Playing label that name a moved test —
 `marquee_text_keeps_a_line_that_fits`, `marquee_text_windows_from_the_offset`,
 `marquee_text_wraps_through_the_separator_to_the_start`,
 `marquee_text_counts_characters_not_bytes`,
@@ -262,3 +214,5 @@ the same test set as before with the 10 under
 bullets — before retagging, `cargo test --locked -- repo_hygiene` failed with
 exactly 7 `does not define` lines. The code was then reverted, so this plan's
 only change is PLANS.md.
+
+## Done
