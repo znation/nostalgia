@@ -5,6 +5,67 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the File info root-view wiring test from screen_tests.rs into file_info_tests.rs (planned 2026-11-21 by the plan role) — done 2026-12-04 by the feature role
+
+**Goal.** `src/ui/tests/screen_tests.rs` (1036 lines) still holds the File
+info panel's root-view wiring test,
+`root_view_draws_the_file_info_panel_for_a_known_current_track`, between the
+transport title-bar tests and the shade layout tests. The focused
+`src/ui/tests/file_info_tests.rs` module (311 lines) already owns the File
+info panel — its two panel-rendering tests and its overlay and resolution
+tests were moved there by the landed File info extraction — so this wiring
+test, which pins that the root `view` branch actually draws the panel and
+drops it for an unresolved track, completes that topic in one home. This is
+independent of the in-flight autoscroll move in `settings_tests.rs` and of
+the pending row-pitch retire, which touch different files.
+
+**Approach and files.** Move this one test, with its five leading comment
+lines ("The File info panel is wired through the root `view` …"), verbatim
+from `src/ui/tests/screen_tests.rs` — where it sits between
+`root_view_draws_the_file_info_panel_for_a_known_current_track`'s neighbors
+`title_bar_constructs_for_both_about_states` and the moved block that ended
+before it — into `src/ui/tests/file_info_tests.rs`, inserted immediately
+after `file_info_panel_draws_each_metadata_line_only_when_the_track_has_it`
+and before `file_info_overlay_names_the_selected_rows_song`, so the three
+root-view panel-rendering tests sit together. Every other `screen_tests.rs`
+test stays. Do not register a new module in `src/ui/tests/mod.rs` —
+`file_info_tests` is already listed. No helper moves: the test calls only
+`test_player`, `captured_root_view_text_bounds`, `player.known_tracks`,
+`player.file_info_visible`, `views::KnownTrack`, and
+`state.blocking_lock()`, all already used by the receiving module's existing
+tests through its `use super::*;` preamble (`views` and the support helpers
+are re-exported by `src/ui/tests/mod.rs`). Keep `screen_tests.rs`'s preamble
+unchanged.
+
+Update the existing `docs/invariants.md` Pinned-by entry for this test to
+point at `src/ui/tests/file_info_tests.rs` along with the test move.
+
+**Dedupe and scope.** `file_info_tests.rs` does not define
+`root_view_draws_the_file_info_panel_for_a_known_current_track`, and the
+test currently lives only in `screen_tests.rs`. Greps of PLANS.md,
+PLANS-DONE.md, and the pending plans found the landed File info extraction,
+which moved the two panel-rendering tests and left this one in place, but no
+plan covers moving it. This is one test-only move of roughly 55 lines across
+two files; production behavior, fixtures, assertions, `docs/usage.md`, and
+screenshots are unchanged.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/file_info_tests.rs` defines
+  `root_view_draws_the_file_info_panel_for_a_known_current_track` with its
+  original comment and body, inserted after
+  `file_info_panel_draws_each_metadata_line_only_when_the_track_has_it`, and
+  `src/ui/tests/screen_tests.rs` no longer defines it; every remaining test
+  in that file keeps its body.
+- Test discovery lists the moved test once under
+  `ui::tests::file_info_tests` with its original leaf name, and
+  `make test-one TEST=file_info_panel_for_a_known` runs it from the new
+  home; the known-track case still asserts the texts contain `FILE INFO`,
+  `Title: Opening`, `Artist: The Sample Band`, and `Length: 3:30`, and the
+  unresolved `missing`-track case still asserts no text equals `FILE INFO`.
+- `make check` passes; no production code, support helper, or test assertion
+  changes.
+
 ### Extract the browse row-pitch tests from screen_tests.rs into a focused row_pitch_tests.rs module (planned 2026-11-20 by the plan role) — done 2026-11-20 by the feature role
 
 **Needs review 2026-11-21 by feature: plan defect — already implemented in merged commit 9cedae34; `src/ui/tests/row_pitch_tests.rs` contains the helpers and four tests, and the invariant pins target the new module.**
