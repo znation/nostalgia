@@ -2351,7 +2351,9 @@ preview:
   `format_minutes_seconds` of `playback_position` (cleared when that is `None`), focuses and selects
   the box, and clears `about_visible`, `options_visible`, `file_info_visible`, and `jump_file_visible`, and opening
   About, Options, File info, or Jump to File clears `jump_time_visible`. Opening while `shaded`
-  holds first calls `toggle_window_shade`.
+  holds first calls `toggle_window_shade`. Stop and a new selection close it through
+  `playback::reset_position_readout`, which clears the `playback_duration` the overlay needs to
+  draw, so the flag never stays set on an undrawable panel.
 - A plain or Shift-held Escape press also closes it (see `## Transient panel dismissal`).
 - `handlers::jump::parse_jump_time` accepts ASCII-digit seconds or `M:SS`; `jump_time_submitted`
   seeks through `playback::preview::seek_preview_to` (clamped to the length), bumping
