@@ -1243,7 +1243,11 @@ in `saved_autoscroll_choice_is_restored_on_boot` (`src/ui/tests/toggle_persist_t
 in `settings::writer::BackgroundWriter`, so that `save` stores the snapshot in a one-slot mailbox
 and wakes its worker instead of writing on the update thread; the worker writes the newest queued
 snapshot with the wrapped store's blocking `save`, and dropping the writer closes the mailbox,
-writes any pending snapshot, and joins the worker before returning. Boot's `WindowIdResolved` is
+writes any pending snapshot, and joins the worker before returning. A worker that is no longer
+running — the spawn was refused, or a store `save` panicked and unwound it — is never handed a
+snapshot: `save` writes it on the calling thread and says so once per writer (`writer_death_report`
+in `src/settings/writer.rs`), and the drop writes what a dead worker left queued instead of losing
+it. Boot's `WindowIdResolved` is
 handled by
 `handlers::window::window_id_resolved`, which applies the restored level through
 `window_level` once the id exists and, when the restored shade mode is still waiting for its
@@ -1312,6 +1316,10 @@ arm those controls press.
 - `a_burst_of_saves_collapses_to_the_latest_snapshot` (in `src/settings/writer.rs`)
 - `dropping_the_writer_flushes_the_pending_snapshot` (in `src/settings/writer.rs`)
 - `a_refused_writer_thread_falls_back_to_saving_on_the_caller` (in `src/settings/writer.rs`)
+- `a_worker_that_panics_in_a_save_still_saves_later_changes` (in `src/settings/writer.rs`)
+- `dropping_the_writer_flushes_a_snapshot_a_dead_worker_left_behind` (in `src/settings/writer.rs`)
+- `a_newer_save_is_not_overwritten_by_an_older_one_a_dead_worker_queued` (in `src/settings/writer.rs`)
+- `the_writer_death_report_names_the_fallback` (in `src/settings/writer.rs`)
 - `a_changed_setting_is_saved_once_and_unchanged_updates_are_not` (in `src/ui/tests/settings_tests.rs`)
 - `repeat_and_equalizer_changes_reach_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
 - `toggle_time_display_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
