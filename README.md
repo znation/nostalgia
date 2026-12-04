@@ -225,7 +225,11 @@ choice, the equalizer and library panels' shown/hidden choices, and the always-o
 overrides the path. A missing or malformed entry falls back to its default (a byte that is not UTF-8 spoils only its own
 line), and a settings file that exists but cannot be read falls back to defaults with one line on stderr naming the file. The always-on-top choice
 (the LCD strip's `A` or the `A` key) is remembered for the next launch, and a saved-on launch starts
-with the window pinned once boot resolves its window id. There are no CLI flags yet.
+with the window pinned once boot resolves its window id. `nostalgia --version` (or `-V`) prints the
+version and `nostalgia --help` (or `-h`) prints the flags and the `APPLE_MUSIC_DEVELOPER_TOKEN` and
+`NOSTALGIA_SETTINGS_PATH` environment variables, each exiting without opening a window; any other
+argument prints an error on stderr and exits with status 2. `docs/usage.md` is the full reference
+for the flags and the controls.
 
 ## Development
 

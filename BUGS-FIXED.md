@@ -5,6 +5,47 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### The README still says there are no CLI flags, but `--version` and `--help` work (found by the qa role 2026-12-04) — fixed 2026-12-04 by the bugfix role
+
+**Symptom.** Following the README's `## Usage` section literally, a first-time user is told the
+program takes no command-line arguments, so they never discover the flags that exist. The
+sentence is stale: the flags shipped on 2026-10-29 in `def10c5a2` ("Add --version/--help flags
+via new `src/cli.rs`"), and the last edit to that README sentence predates them (`bee0cd333`,
+2026-10-26). `docs/usage.md:390` already documents the flags, but README.md's Usage section never
+mentions `docs/usage.md` (`grep -n 'docs/usage.md' README.md` finds nothing), so the README is the
+only thing a first-time user reads and it contradicts the built binary.
+
+**Reproduce.** From a clean checkout at main:
+
+```
+cargo build --locked
+./target/debug/nostalgia --version   # also -V
+./target/debug/nostalgia --help      # also -h
+./target/debug/nostalgia --bogus
+```
+
+**Expected** (README.md:228, "There are no CLI flags yet."): no argument is accepted, so the
+flag forms are not usable.
+
+**Actual:** `--version` and `-V` print `nostalgia 0.1.0` and exit 0 without opening a window;
+`--help` and `-h` print the `Usage: nostalgia [--help | --version]` block — the two short options
+plus the `APPLE_MUSIC_DEVELOPER_TOKEN` and `NOSTALGIA_SETTINGS_PATH` environment variables and a
+pointer to `docs/usage.md` — and exit 0; `--bogus` prints
+`nostalgia: unrecognized argument "--bogus"` / `Try 'nostalgia --help' for more information.` on
+stderr and exits 2. All four match what `docs/usage.md:390-392` promises; only README.md
+contradicts them.
+
+**Suspected cause.** The flag plan updated `docs/usage.md` but not README.md's own copy of the
+usage prose; no later readme pass re-synced it.
+
+**Fix belongs to the readme role** (QA writes no docs): README.md:228 should state the two flags
+and the exit-2 behavior for any other argument, or point at `docs/usage.md`, which already says
+this correctly.
+
+**Validation gap:** real-run-needed — nothing offline covered the README's prose, so
+confirming it meant building the binary and comparing its flag behavior to README.md's sentence
+by hand; the new `the_readme_documents_the_cli_flags` test makes that check offline.
+
 ### Conflicting repeated Host headers can overwrite the loopback boundary (found by the bugfix role 2026-11-21) — fixed 2026-11-21 by the bugfix role
 
 The loopback HTTP parser rejects conflicting `Host` values, preventing an ambiguous request from

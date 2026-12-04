@@ -2841,7 +2841,8 @@ refactored onto the same shared row in the same change.
 **Guarantee.** With no arguments launch is unchanged. A flag (`--version`/`-V`, `--help`/`-h`) or
 an unrecognized argument is handled at the top of `main`, before settings load, sign-in, or the
 window; an unrecognized argument exits with status 2. A non-UTF-8 argument is reported lossily
-rather than panicking, because `main` reads `std::env::args_os()`.
+rather than panicking, because `main` reads `std::env::args_os()`. README.md's usage prose documents
+those two flags and never claims the program takes no CLI flags.
 
 **Enforced by.** `cli::parse` and `main` (`src/cli.rs`, `src/main.rs`).
 
@@ -2856,6 +2857,7 @@ rather than panicking, because `main` reads `std::env::args_os()`.
 - `version_text_names_the_package_version` (in `src/cli.rs`)
 - `help_text_names_every_flag_and_variable` (in `src/cli.rs`)
 - `unrecognized_text_names_the_argument_and_help` (in `src/cli.rs`)
+- `the_readme_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
 
 ## Sign-in server
 

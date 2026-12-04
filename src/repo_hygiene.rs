@@ -50,6 +50,34 @@ mod tests {
             || name.ends_with('~')
     }
 
+    /// README.md's usage prose must not contradict the flags `src/cli.rs` implements:
+    /// it may not claim the program takes no CLI flags, and it must name both flags
+    /// the parser accepts. A stale "no flags yet" sentence costs a first-time user the
+    /// flags that exist, since the README is the only thing they read.
+    #[test]
+    fn the_readme_documents_the_cli_flags() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let readme =
+            std::fs::read_to_string(root.join("README.md")).expect("README.md is readable");
+        let stale: Vec<&str> = readme
+            .lines()
+            .filter(|line| {
+                let lower = line.to_lowercase().replace('-', " ");
+                lower.contains("no cli flag") || lower.contains("no command line argument")
+            })
+            .collect();
+        assert!(
+            stale.is_empty(),
+            "README.md claims the program takes no CLI flags while src/cli.rs accepts them: {stale:?}"
+        );
+        for flag in ["--version", "--help"] {
+            assert!(
+                readme.contains(flag),
+                "README.md does not document the `{flag}` flag src/cli.rs accepts"
+            );
+        }
+    }
+
     /// Every `**Pinned by.**` entry in `docs/invariants.md` must name a test the
     /// file it cites defines: one bullet per test, reading ``- `name` (in `path`)``.
     /// A renamed, moved, or deleted pinned test then breaks the check until the
