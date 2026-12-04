@@ -156,7 +156,7 @@ async fn open_selected_opens_the_selected_song() {
 }
 
 // The Open button opens whatever row the showing list has selected, not only
-// a song: the README promises it drills into an artist, album, or playlist
+// a song: docs/usage.md promises it drills into an artist, album, or playlist
 // exactly as a second row press does. `open_selected` resolves the selection
 // against the current view and `open_row` maps that view to its selection
 // message, so pin every arm the song-only test above leaves out. A dropped or

@@ -531,8 +531,8 @@ fn sort_leaves_other_lists_view_search_and_playback_untouched() {
 }
 
 // The reorder is one-shot: leaving a sorted parent list and returning with
-// Back must show the library's order again (README, "reopening the list",
-// and the "Browse row order" invariant). Back does not refetch the parent, so
+// Back must show the library's order again (docs/usage.md, "reopening the
+// list restores the library's order", and the "Browse row order" invariant). Back does not refetch the parent, so
 // the list has to restore the order it had before Sort.
 #[test]
 fn back_restores_a_sorted_artists_list_to_library_order() {

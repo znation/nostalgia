@@ -256,7 +256,7 @@ fn root_view_footer_shows_elapsed_over_total() {
     }
 }
 
-// The README and the Browse row order invariant both say Sort renders beside
+// docs/usage.md and the Browse row order invariant both say Sort renders beside
 // Top. This lays out the whole root `view` — the same column whose separate
 // `.push()` calls once stacked the buttons — and reads the text bounds it
 // would draw: Top and Sort must share a row, with Sort at or after Top's

@@ -434,8 +434,8 @@ pub fn view_open_button() -> Element<'static, Message> {
 }
 
 /// The Top, Sort, Reload, and Save list buttons as one row, so Sort, Reload,
-/// and Save list render beside Top rather than on the row below it, as the
-/// README and the Browse row order invariant promise. Rendered above every
+/// and Save list render beside Top rather than on the row below it, as
+/// docs/usage.md and the Browse row order invariant promise. Rendered above every
 /// browse level; Reload refetches the artists list and returns to Artists.
 pub fn view_browse_nav_buttons() -> Element<'static, Message> {
     Row::new()

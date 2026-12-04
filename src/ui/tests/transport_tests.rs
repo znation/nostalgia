@@ -172,7 +172,7 @@ async fn track_selected_plays_the_songs_preview_url() {
 // only changed UI state would leave the playing preview at its old position.
 // This drives both arms through `update` over a recording backend and pins
 // the signed five-second offsets they forwarded. The expected offsets are
-// literals rather than `views::SEEK_STEP_SECS`: the README promises the
+// literals rather than `views::SEEK_STEP_SECS`: docs/usage.md promises the
 // arrows seek five seconds, and an assertion written in terms of the same
 // constant the arms read would still pass if that documented step changed.
 #[test]
