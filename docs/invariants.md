@@ -2974,9 +2974,11 @@ an album load's songs request from its albums request — with the URL `escape_d
 matching the paging notices, because a followed `next` path is server-controlled.
 
 **Enforced by.** `UreqTransport::request` in `src/apple_music/rest/transport.rs` calls
-`response.body_mut().with_config().limit(MAX_RESPONSE_BYTES + 1).lossy_utf8(true).reader()`, then
-reads it through `take(MAX_RESPONSE_BYTES + 1)` and checks the decoded length before
-`String::from_utf8`.
+`crate::http::read_capped_body(response.body_mut(), MAX_RESPONSE_BYTES, true)`, which sets the wire
+limit and the decoded `take` and checks the decoded length; `request` maps the helper's
+`CappedBodyReadError::TooLong` to the cap message and `CappedBodyReadError::Io` to the read prefix
+before `String::from_utf8`. The shared sequence itself is pinned by `read_capped_body_accepts_up_to_cap_bytes`
+and `read_capped_body_refuses_a_body_one_byte_over_cap` (in `src/http.rs`).
 
 **Pinned by.**
 - `a_response_of_exactly_the_cap_is_accepted` (in `src/apple_music/rest/tests/transport.rs`)
@@ -3064,11 +3066,13 @@ read, over-cap, decode — also names the URL it was fetching, echoed raw becaus
 report says which asset failed and how.
 
 **Enforced by.** `download_preview` in `src/audio/preview.rs` calls
-`response.body_mut().with_config().limit(MAX_PREVIEW_BYTES + 1).reader()` for the wire limit, then
-reads it through `take(MAX_PREVIEW_BYTES + 1)` and checks the decoded length before
-`rodio::Decoder::new_mp4` in `decode_preview`; `download_and_decode` composes the two. It does not
-use `Body::read_to_vec`, whose limiter sits under `ureq`'s gzip decoder and so counts compressed
-bytes.
+`crate::http::read_capped_body(response.body_mut(), MAX_PREVIEW_BYTES, false)`, which sets the wire
+limit and the decoded `take` and checks the decoded length; `download_preview` maps the helper's
+`CappedBodyReadError::TooLong` to the cap message and `CappedBodyReadError::Io` to the read prefix,
+both naming the URL. `download_and_decode` composes the download with the decode. The download does
+not use `Body::read_to_vec`, whose limiter sits under `ureq`'s gzip decoder and so counts compressed
+bytes. The shared sequence itself is pinned by `read_capped_body_accepts_up_to_cap_bytes` and
+`read_capped_body_refuses_a_body_one_byte_over_cap` (in `src/http.rs`).
 
 **Pinned by.**
 - `a_compressed_preview_larger_than_the_cap_is_rejected` (in `src/audio/tests/preview_download.rs`)

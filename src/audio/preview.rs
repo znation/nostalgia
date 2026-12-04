@@ -1,7 +1,7 @@
 //! Preview download and its SSRF guard: the process-wide `ureq` agent, the
 //! resolver that refuses internal addresses, and the MP4/AAC decode.
 
-use std::io::{Cursor, Read};
+use std::io::Cursor;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -27,13 +27,14 @@ pub(super) const PREVIEW_TIMEOUT: Duration = Duration::from_secs(30);
 /// `ureq`'s `Body::read_to_vec` cap counts the bytes on the wire, not the
 /// bytes its gzip decoder produces: the limiter sits under the decoder, so a
 /// small `Content-Encoding: gzip` body can expand without bound and exhaust
-/// memory. The download keeps the wire limit through `Body::with_config` and
-/// additionally reads the decoded stream through this cap (see
-/// [`download_and_decode`]). Ten mebibytes matches `ureq`'s wire cap and is
-/// well above an Apple Music preview (about a mebibyte for 30 seconds of
-/// AAC). The download's wire limit sits one byte above this cap so a body of
-/// exactly the cap reaches EOF instead of tripping the limit on its last byte;
-/// the decoded length check still rejects anything above the cap.
+/// memory. The download reads through [`crate::http::read_capped_body`], which
+/// keeps the wire limit through `Body::with_config` and additionally reads the
+/// decoded stream through this cap (see [`download_and_decode`]). Ten
+/// mebibytes matches `ureq`'s wire cap and is well above an Apple Music preview
+/// (about a mebibyte for 30 seconds of AAC). The shared read sets the wire limit
+/// one byte above this cap so a body of exactly the cap reaches EOF instead of
+/// tripping the limit on its last byte; its decoded length check still rejects
+/// anything above the cap.
 pub(super) const MAX_PREVIEW_BYTES: u64 = 10 * 1024 * 1024;
 
 /// The process-wide [`ureq::Agent`] the audio worker downloads previews
@@ -238,24 +239,16 @@ fn download_preview(agent: &ureq::Agent, url: &str) -> Result<Arc<[u8]>, AppleMu
             "the preview download from {url} returned HTTP {status}"
         )));
     }
-    let mut bytes = Vec::new();
-    response
-        .body_mut()
-        .with_config()
-        .limit(MAX_PREVIEW_BYTES + 1)
-        .reader()
-        .take(MAX_PREVIEW_BYTES + 1)
-        .read_to_end(&mut bytes)
+    let bytes = crate::http::read_capped_body(response.body_mut(), MAX_PREVIEW_BYTES, false)
         .map_err(|error| {
+            if matches!(error, crate::http::CappedBodyReadError::TooLong) {
+                return AppleMusicError::new(format!(
+                    "the downloaded preview from {url} is larger than the {} MiB cap",
+                    MAX_PREVIEW_BYTES / (1024 * 1024)
+                ));
+            }
             AppleMusicError::new(format!("reading the preview from {url} failed: {error}"))
         })?;
-    let encoded_bytes = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
-    if encoded_bytes > MAX_PREVIEW_BYTES {
-        return Err(AppleMusicError::new(format!(
-            "the downloaded preview from {url} is larger than the {} MiB cap",
-            MAX_PREVIEW_BYTES / (1024 * 1024)
-        )));
-    }
     Ok(Arc::from(bytes))
 }
 

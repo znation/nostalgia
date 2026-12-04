@@ -3,7 +3,6 @@
 //! [`HttpTransport`] is the narrow seam the REST client's tests replace with an
 //! in-memory stub; [`UreqTransport`] is the production implementation.
 
-use std::io::Read;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
@@ -159,24 +158,16 @@ impl UreqTransport {
             })?;
 
         let status = response.status();
-        let mut bytes = Vec::new();
-        response
-            .body_mut()
-            .with_config()
-            .limit(MAX_RESPONSE_BYTES + 1)
-            .lossy_utf8(true)
-            .reader()
-            .take(MAX_RESPONSE_BYTES + 1)
-            .read_to_end(&mut bytes)
+        let bytes = crate::http::read_capped_body(response.body_mut(), MAX_RESPONSE_BYTES, true)
             .map_err(|error| {
+                if matches!(error, crate::http::CappedBodyReadError::TooLong) {
+                    return AppleMusicError::new(format!(
+                        "the response body is larger than the {} MiB cap",
+                        MAX_RESPONSE_BYTES / (1024 * 1024)
+                    ));
+                }
                 AppleMusicError::new(format!("reading the response body failed: {error}"))
             })?;
-        if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_RESPONSE_BYTES {
-            return Err(AppleMusicError::new(format!(
-                "the response body is larger than the {} MiB cap",
-                MAX_RESPONSE_BYTES / (1024 * 1024)
-            )));
-        }
         let body = String::from_utf8(bytes).map_err(|error| {
             AppleMusicError::new(format!("reading the response body failed: {error}"))
         })?;
