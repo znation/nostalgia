@@ -4,6 +4,7 @@
 
 use crate::library::Song;
 use crate::ui::views::format_minutes_seconds;
+use std::collections::HashMap;
 
 /// The name a song with no key value is grouped under.
 const UNKNOWN: &str = "Unknown";
@@ -21,26 +22,36 @@ pub(in crate::ui) struct SongGroup {
 /// name seen. Groups are ordered by sort key, with the `Unknown` group (added
 /// only when non-empty) always last, and songs keep their input order inside
 /// a group.
-pub(in crate::ui) fn group_songs<K: Ord>(
+///
+/// Each song finds its group through a `sort key -> position` map rather than
+/// a scan of the groups seen so far, so grouping costs `O(songs)` instead of
+/// `O(songs * groups)` — a Genres or Composers browse load over a library of
+/// thousands of songs with thousands of distinct keys would otherwise cost
+/// tens of millions of key comparisons per load.
+pub(in crate::ui) fn group_songs<K: Ord + std::hash::Hash + Clone>(
     songs: Vec<Song>,
     key: impl Fn(&Song) -> Option<(K, String)>,
 ) -> Vec<SongGroup> {
     let mut keyed: Vec<(K, SongGroup)> = Vec::new();
+    let mut positions: HashMap<K, usize> = HashMap::new();
     let mut unknown = Vec::new();
     for song in songs {
         let Some((sort_key, name)) = key(&song) else {
             unknown.push(song);
             continue;
         };
-        match keyed.iter_mut().find(|(existing, _)| *existing == sort_key) {
-            Some((_, group)) => group.songs.push(song),
-            None => keyed.push((
-                sort_key,
-                SongGroup {
-                    name,
-                    songs: vec![song],
-                },
-            )),
+        match positions.get(&sort_key) {
+            Some(&at) => keyed[at].1.songs.push(song),
+            None => {
+                positions.insert(sort_key.clone(), keyed.len());
+                keyed.push((
+                    sort_key,
+                    SongGroup {
+                        name,
+                        songs: vec![song],
+                    },
+                ));
+            }
         }
     }
     keyed.sort_by(|(left, _), (right, _)| left.cmp(right));
@@ -191,6 +202,38 @@ mod tests {
         assert_eq!(groups[1].songs[0].id, "1");
 
         assert_eq!(names(&by_genre(vec![song("1", "z")])), ["z"]);
+    }
+
+    #[test]
+    fn interleaved_and_keyless_songs_land_in_their_own_group_in_input_order() {
+        // Every key reappears after other groups exist, so a group lookup that
+        // resolved to the wrong position shows up here as a misplaced song.
+        let groups = by_genre(vec![
+            song("1", "rock"),
+            song("2", ""),
+            song("3", "jazz"),
+            song("4", "rock"),
+            song("5", "pop"),
+            song("6", "jazz"),
+            song("7", "pop"),
+            song("8", "rock"),
+        ]);
+
+        assert_eq!(names(&groups), ["jazz", "pop", "rock", "Unknown"]);
+        let ids = |name: &str| {
+            groups
+                .iter()
+                .find(|group| group.name == name)
+                .unwrap()
+                .songs
+                .iter()
+                .map(|song| song.id.clone())
+                .collect::<Vec<String>>()
+        };
+        assert_eq!(ids("jazz"), ["3", "6"]);
+        assert_eq!(ids("pop"), ["5", "7"]);
+        assert_eq!(ids("rock"), ["1", "4", "8"]);
+        assert_eq!(ids("Unknown"), ["2"]);
     }
 
     #[test]
