@@ -78,6 +78,79 @@ mod tests {
         }
     }
 
+    /// README.md's `## Usage` must stay a brief summary that points at
+    /// `docs/usage.md`, not a second copy of the control reference. The drift this
+    /// pins: README's Usage grew into a near-duplicate of `docs/usage.md` and
+    /// contradicted the running app — it called the LCD strip's `O`, `I`, and `D`
+    /// letters decorative after `src/ui/views/now_playing/indicator.rs` had wired
+    /// `O` to the options menu and `I` to the File info panel — so a user who reads
+    /// only the README is told live controls are decoration. Per-control prose
+    /// belongs in `docs/usage.md`, where the roles that change a control update it.
+    #[test]
+    fn the_readme_stays_a_summary_of_the_usage_reference() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let readme =
+            std::fs::read_to_string(root.join("README.md")).expect("README.md is readable");
+        assert!(
+            readme.contains("docs/usage.md"),
+            "README.md must point at docs/usage.md, the full usage reference"
+        );
+        let found = control_reference_prose(&readme);
+        assert!(
+            found.is_empty(),
+            "README.md carries per-control reference prose that drifts from the app; \
+             it belongs in docs/usage.md: {found:?}"
+        );
+    }
+
+    /// Markers that only appear in per-control usage prose — the letters' meaning,
+    /// the window-title state suffixes, the equalizer `AUTO` button, always-on-top.
+    /// None belongs in README.md's summary; all of them are documented in
+    /// `docs/usage.md`.
+    fn control_reference_prose(text: &str) -> Vec<&'static str> {
+        const MARKERS: [&str; 6] = [
+            "decorative",
+            "O A I D V",
+            "[Paused]",
+            "[Stopped]",
+            "always-on-top",
+            "AUTO",
+        ];
+        MARKERS
+            .iter()
+            .copied()
+            .filter(|marker| text.contains(marker))
+            .collect()
+    }
+
+    /// The scan catches the prose it exists to catch. The first three lines are
+    /// README.md's own wording (re-wrapped) from before `6ab8f88c6` trimmed it; the
+    /// rest stands for the same family of per-control prose the entry reports
+    /// drifted elsewhere in that README (`[Paused]` title suffix, the equalizer
+    /// `AUTO` button).
+    #[test]
+    fn the_usage_prose_scan_flags_a_control_reference_in_the_readme() {
+        let trimmed = concat!(
+            "small `O A I D V` strip down the LCD's left edge, whose `A` toggles\n",
+            "always-on-top and whose `V` hides and restores the visualizer while\n",
+            "`O`, `I`, and `D` stay decorative;\n",
+            "the title reads `nostalgia [Paused]` when playback is paused,\n",
+            "and the equalizer panel has an AUTO button.\n",
+        );
+        let found = control_reference_prose(trimmed);
+        assert_eq!(
+            found,
+            vec![
+                "decorative",
+                "O A I D V",
+                "[Paused]",
+                "always-on-top",
+                "AUTO"
+            ],
+            "expected the scan to flag every marker in that prose"
+        );
+    }
+
     /// Every `**Pinned by.**` entry in `docs/invariants.md` must name a test the
     /// file it cites defines: one bullet per test, reading ``- `name` (in `path`)``.
     /// A renamed, moved, or deleted pinned test then breaks the check until the

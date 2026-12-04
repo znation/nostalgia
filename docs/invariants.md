@@ -2888,6 +2888,30 @@ those two flags and never claims the program takes no CLI flags.
 - `unrecognized_text_names_the_argument_and_help` (in `src/cli.rs`)
 - `the_readme_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
 
+## Usage documentation
+
+**Guarantee.** README.md's `## Usage` is a brief entry that points at `docs/usage.md`, which is the
+single full control reference: what each part of the window does, every keyboard and mouse binding,
+the transient panels, the options menu, and how settings, sign-in and playback behave. README.md may
+not carry per-control reference prose — the LCD strip's letter meanings, the ` [Paused]` /
+` [Stopped]` title suffixes, always-on-top, the equalizer `AUTO` button — because a second copy of
+that reference drifts from the app and a user who reads only the README is told live controls are
+decoration. The two flags `src/cli.rs` accepts are the exception README must keep naming.
+
+**Enforced by.** `control_reference_prose` in `src/repo_hygiene.rs`, scanning README.md; the
+per-control prose itself lives only in `docs/usage.md`, and the live letters are wired in
+`src/ui/views/now_playing/indicator.rs`.
+
+**Pinned by.**
+- `the_readme_stays_a_summary_of_the_usage_reference` (in `src/repo_hygiene.rs`)
+- `the_usage_prose_scan_flags_a_control_reference_in_the_readme` (in `src/repo_hygiene.rs`)
+- `the_readme_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
+
+**History.** Reconstructed from the `BUGS.md` entry reporting that README called the `O` and `I`
+letters decorative while `src/ui/views/now_playing/indicator.rs` wired them to the options menu and
+the File info panel; that README prose was already trimmed out in `6ab8f88c6` before the entry was
+filed, so the guarantee recorded here is the one that keeps the duplicate from growing back.
+
 ## Sign-in server
 
 **Guarantee.** The loopback sign-in server never waits for one connection to finish before it reads

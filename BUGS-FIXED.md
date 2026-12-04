@@ -5,6 +5,82 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### The README says the `O` and `I` letters are decorative, but clicking them opens the Options menu and File info (found by the qa role 2026-12-04) — fixed 2026-12-04 by the bugfix role
+
+**Symptom.** Following the README's `## Usage` section literally, a first-time user is told the
+`O`, `I`, and `D` letters on the LCD strip "stay decorative" (README.md:76), so they never learn
+that clicking `O` opens the OPTIONS menu and clicking `I` opens the File info panel. README.md
+never mentions a menu anywhere (`grep -c -i menu README.md` prints 0), while `docs/usage.md:9-11`
+says the strip's "`O` opens the options menu" and its "`I` opens the File info panel (like Alt+3:
+for the selected song row, or the current track without one)" — and the menu is built in
+`src/ui/views/options.rs` (`Text::new("OPTIONS")` at :193, with a `File info` row at :158).
+
+**Reproduce.** From a clean checkout at main, under X11/Xwayland at 1:1 scale
+(`WINIT_X11_SCALE_FACTOR=1`), with a scratch-dir settings file that leaves the app signed in with a
+library showing so the strip is drawn (the same file my run used had `apple_music_signed_in=true`,
+`library_source=fixture`, a one-song fixture library, `library_view=artists`):
+
+```
+cargo build --locked
+S=$(mktemp -d "$TMPDIR/qa-letters.XXXX")
+env -u WAYLAND_DISPLAY WAYLAND_DISPLAY= WINIT_X11_SCALE_FACTOR=1 \
+  NOSTALGIA_SETTINGS_PATH="$S/lit.ini" timeout 60 ./target/debug/nostalgia > "$S/lit.log" 2>&1 &
+WID=$(xdotool search --name nostalgia | head -1)     # after the window appears; sleep ~12s
+xdotool windowactivate --sync $WID
+xwd -id $WID -silent > "$S/base.xwd"; convert "$S/base.xwd" "$S/base.png"
+xdotool mousemove --window $WID 8 22 click 1         # the O letter (lit pixels at x 6..10, y 20..24)
+xwd -id $WID -silent > "$S/menu.xwd"; convert "$S/menu.xwd" "$S/menu.png"
+compare -metric AE "$S/base.png" "$S/menu.png" null: 2>&1
+convert "$S/menu.png" -format "%[pixel:p{7,20}] %[pixel:p{9,22}]" info:-
+```
+
+In a second run, after `Ctrl+Z` makes a song current (the title then read
+`1. The Sample Band - Opening - nostalgia`), click the `I` letter
+instead (`xdotool mousemove --window $WID 7 42 click 1`) and capture; in a third run, click `I`
+with no song loaded or selected.
+
+**Expected** (README.md:76): clicking those letters does nothing — they are decoration.
+
+**Actual:** the `O` click changes 632893 pixels of the 1024x768 capture, opening the OPTIONS menu
+over the main window, and the `O` letter itself turns lit green (`srgb(0,89,0)` at both sampled
+pixels, from dim in the base capture) — exactly the lit-while-open behavior `docs/usage.md:13`
+describes. The `I` click, with a song current, opens the File info panel showing `FILE INFO`,
+`TITLE: OPENING`, `ARTIST: THE SAMPLE BAND`, `ALBUM: FIRST RECORD`, `YEAR: 2001`, `GENRE: ROCK`,
+`TRACK #: 1`, `DISC #: 1`, `COMPOSER: SAM AMPLE`, `LENGTH: 3:30` (493085 pixels differ from that
+run's base capture); with no song loaded or selected the same click changes 0 pixels, as
+`docs/usage.md:10` implies. `D` was never clicked, so its claim is untested here.
+
+**Suspected cause.** The menus shipped after README's `## Usage` prose was written, and the README
+paragraph was never re-synced; `docs/usage.md` was. The same paragraph family has drifted in the
+same way: README.md:172-175 says the window title reads just `nostalgia` when nothing is current
+and never mentions the ` [Paused]` / ` [Stopped]` suffix `docs/usage.md:228` documents (measured:
+after `Ctrl+Z` with a song loaded the title was `1. The Sample Band - Opening - nostalgia`, with
+no suffix there — the suffix claim needs a Stop (`V`) to test, so this entry does not settle it);
+README.md:147 lists only `All Songs`, `All Albums`, and `Playlists` for the Artists list, while
+the shipped list also draws `Genres`, `Years`, `Composers`, `Recently Added`, `Recently Played`
+and `Save list` buttons (`labeled_button("Genres"…` / `"Years"` / `"Composers"` / `"Recently
+Added"` / `"Recently Played"` / `"Save list"` in `src/ui/views/browse.rs`, and as
+`docs/usage.md:113` describes); README.md:109 describes the equalizer panel without the `AUTO`
+button `docs/usage.md:57` documents.
+
+**Resolution.** The prose this entry quotes is no longer in README.md. The readme role's trim
+(`6ab8f88c6`, an ancestor of the commit that filed this entry) cut README's `## Usage` section to
+the brief summary it is now — 117 lines instead of 256, pointing at `docs/usage.md` — so
+`grep -c 'decorative' README.md` and each of `'O A I D V'`, `'[Paused]'`, `'[Stopped]'` and
+`'AUTO'` print 0. The sibling claims this entry names at README.md:172-175, :147 and :109 went with
+that same paragraph family, and `docs/usage.md:9-13` already states what every letter does, so
+nothing was left to re-sync. What was missing is a guard against README growing a second copy of the
+control reference back, which is how it re-drifted:
+`the_readme_stays_a_summary_of_the_usage_reference` in `src/repo_hygiene.rs` fails the check when
+README.md carries that per-control prose again, and
+`the_usage_prose_scan_flags_a_control_reference_in_the_readme` pins the scan against the pre-trim
+wording itself.
+
+**Validation gap:** unclear-invariant — the offline suite had no README/`docs/usage.md` division of
+authority to check against, so confirming the claim meant reconstructing which file is authoritative
+for control prose (now `docs/invariants.md`'s `## Usage documentation`) before the quoted lines
+could even be found absent; qa's symptom itself had needed a real X11 run.
+
 ### The loopback HTTP parser accepts unsupported Transfer-Encoding with Content-Length — fixed 2026-11-21 by the bugfix role
 
 A request carrying `Transfer-Encoding: chunked` and `Content-Length: 4` was accepted, with the parser treating the chunk framing as the request body. Since the parser does not decode transfer codings, this leaves the body boundary ambiguous.
