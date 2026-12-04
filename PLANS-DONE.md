@@ -5,6 +5,62 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the browse list-footer tests out of `views/tests/browse.rs` into a focused `browse_footers.rs` sibling module (planned 2026-12-04 by the plan role) — done 2026-12-04 by the feature role
+
+**Goal.** `src/ui/views/tests/browse.rs` is 1022 lines and mixes two unrelated
+concerns: how each browse *row* is formatted, and what the *footer* beneath a
+loaded list says. Split the footer half into a new sibling module
+`src/ui/views/tests/browse_footers.rs` so each file reads in one sitting, and
+so the footer invariants (`docs/invariants.md` ## Song-list footer, ## Album-list
+footer, ## Artists footer) point at one small file.
+
+**Approach.** Move these test functions, with the three helpers only they call,
+from `src/ui/views/tests/browse.rs` into a new file whose only header line is
+`use super::*;`, then declare the module in `src/ui/views/tests/mod.rs`:
+
+- Song footer group: the block headed by the comment `// The footer beneath a
+  loaded song list must report the exact count and total time of its
+  selection` — `song_list_summary_puts_the_selected_length_before_the_total`,
+  `song_list_summary_marks_an_unknown_selected_length`,
+  `song_list_summary_ignores_a_selection_past_the_list`,
+  `song_list_summary_counts_songs_and_sums_durations`,
+  `song_list_summary_uses_the_singular_for_one_song`,
+  `song_list_summary_marks_a_total_that_skips_unknown_durations`,
+  `song_list_summary_keeps_counting_minutes_past_an_hour`,
+  `song_list_summary_saturates_a_total_past_the_u64_ceiling`,
+  `song_list_summary_truncates_a_sub_second_total` — plus the helper
+  `summary_song` that sits just above that comment.
+- Album footer group: `summary_album` (helper),
+  `album_list_summary_counts_albums_and_sums_their_running_time`,
+  `album_list_summary_puts_the_selected_running_time_before_the_total`,
+  `album_list_summary_marks_an_unknown_selected_running_time`,
+  `album_list_summary_ignores_a_selection_past_the_list`.
+- Artist footer group: `artists_with_albums` (helper),
+  `artist_list_summary_counts_artists_and_totals_their_albums`,
+  `artist_list_summary_puts_the_selected_album_count_before_the_total`,
+  `artist_list_summary_keeps_the_plain_form_for_a_selected_artist_without_albums`,
+  `artist_list_summary_ignores_a_selection_past_the_list` (these four are the
+  last items of the file).
+
+Add `mod browse_footers;` to `src/ui/views/tests/mod.rs` (alongside
+`mod browse;`). The moved code needs no other `use`: `mod.rs` already globs
+`song_list_summary`, `album_list_summary` and `artist_list_summary` from
+`super::browse::rows`, plus `crate::library::{Album, Artist, Song}` and
+`crate::test_support::sample_*`, and a sibling test module in this tree already
+compiles with only `use super::*;` (`src/ui/views/tests/transport.rs`).
+
+**Leave in `browse.rs`:** every `*_row_*` test, `browse_placeholder_*`, the
+`list_count_summary_uses_the_singular_and_plural` test (it pins
+`browse::rows::text::list_count_summary`, the count-only footer, and stays with
+the rows), and the file's leading comment block.
+
+**Retag `docs/invariants.md`.** Its repo-hygiene test
+(`src/repo_hygiene.rs::every_pinned_by_entry_names_a_test_its_file_defines`)
+requires each `**Pinned by.**` bullet's `(in \`path\`)` to name a file that
+defines that test. Change the path to
+`src/ui/views/tests/browse_footers.rs` on exactly the 13 bullets that name a
+moved test — 5 under ## Song-list footer, 4 under ## Album-list footer, 4 under
+
 ### Move the LCD indicator-strip tests from views/tests/now_playing.rs into the existing `lcd_display.rs` sibling module (planned 2026-12-04 by the plan role) — done 2026-12-04 by the feature role
 
 **Goal.** `src/ui/views/tests/now_playing.rs` is the largest test module in the

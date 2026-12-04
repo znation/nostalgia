@@ -195,6 +195,7 @@ fn panel_text_size_is_on_the_pixel_grid() {
 }
 
 mod browse;
+mod browse_footers;
 mod chrome;
 mod equalizer;
 mod file_info;

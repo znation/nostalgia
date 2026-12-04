@@ -2699,11 +2699,11 @@ covers a song with no known length (`duration_ms` 0) and an unknown-length selec
 `views::browse::rows::song_list` passes its `selected` argument to it.
 
 **Pinned by.**
-- `song_list_summary_counts_songs_and_sums_durations` (in `src/ui/views/tests/browse.rs`)
-- `song_list_summary_puts_the_selected_length_before_the_total` (in `src/ui/views/tests/browse.rs`)
-- `song_list_summary_marks_an_unknown_selected_length` (in `src/ui/views/tests/browse.rs`)
-- `song_list_summary_marks_a_total_that_skips_unknown_durations` (in `src/ui/views/tests/browse.rs`)
-- `song_list_summary_ignores_a_selection_past_the_list` (in `src/ui/views/tests/browse.rs`)
+- `song_list_summary_counts_songs_and_sums_durations` (in `src/ui/views/tests/browse_footers.rs`)
+- `song_list_summary_puts_the_selected_length_before_the_total` (in `src/ui/views/tests/browse_footers.rs`)
+- `song_list_summary_marks_an_unknown_selected_length` (in `src/ui/views/tests/browse_footers.rs`)
+- `song_list_summary_marks_a_total_that_skips_unknown_durations` (in `src/ui/views/tests/browse_footers.rs`)
+- `song_list_summary_ignores_a_selection_past_the_list` (in `src/ui/views/tests/browse_footers.rs`)
 
 **History.** Added with the selected-length footer, like Winamp's playlist status line.
 
@@ -2720,10 +2720,10 @@ form.
 `views::browse::rows::album_list` passes its `selected` argument to it.
 
 **Pinned by.**
-- `album_list_summary_counts_albums_and_sums_their_running_time` (in `src/ui/views/tests/browse.rs`)
-- `album_list_summary_puts_the_selected_running_time_before_the_total` (in `src/ui/views/tests/browse.rs`)
-- `album_list_summary_marks_an_unknown_selected_running_time` (in `src/ui/views/tests/browse.rs`)
-- `album_list_summary_ignores_a_selection_past_the_list` (in `src/ui/views/tests/browse.rs`)
+- `album_list_summary_counts_albums_and_sums_their_running_time` (in `src/ui/views/tests/browse_footers.rs`)
+- `album_list_summary_puts_the_selected_running_time_before_the_total` (in `src/ui/views/tests/browse_footers.rs`)
+- `album_list_summary_marks_an_unknown_selected_running_time` (in `src/ui/views/tests/browse_footers.rs`)
+- `album_list_summary_ignores_a_selection_past_the_list` (in `src/ui/views/tests/browse_footers.rs`)
 - `root_view_album_footer_shows_the_selected_running_time` (in `src/ui/tests/count_footer_tests.rs`)
 
 **History.** Added with the selected-running-time footer, like the song-list footer.
@@ -2783,10 +2783,10 @@ artist with `0` albums, or an index past the list, gives the plain form.
 `view_artists` passes its `selected` argument to it and draws no footer for an empty list.
 
 **Pinned by.**
-- `artist_list_summary_counts_artists_and_totals_their_albums` (in `src/ui/views/tests/browse.rs`)
-- `artist_list_summary_puts_the_selected_album_count_before_the_total` (in `src/ui/views/tests/browse.rs`)
-- `artist_list_summary_keeps_the_plain_form_for_a_selected_artist_without_albums` (in `src/ui/views/tests/browse.rs`)
-- `artist_list_summary_ignores_a_selection_past_the_list` (in `src/ui/views/tests/browse.rs`)
+- `artist_list_summary_counts_artists_and_totals_their_albums` (in `src/ui/views/tests/browse_footers.rs`)
+- `artist_list_summary_puts_the_selected_album_count_before_the_total` (in `src/ui/views/tests/browse_footers.rs`)
+- `artist_list_summary_keeps_the_plain_form_for_a_selected_artist_without_albums` (in `src/ui/views/tests/browse_footers.rs`)
+- `artist_list_summary_ignores_a_selection_past_the_list` (in `src/ui/views/tests/browse_footers.rs`)
 - `root_view_artists_footer_totals_the_album_counts` (in `src/ui/tests/count_footer_tests.rs`)
 - `root_view_artists_footer_shows_the_selected_album_count` (in `src/ui/tests/count_footer_tests.rs`)
 
