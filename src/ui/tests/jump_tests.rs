@@ -49,6 +49,40 @@ fn jumps_with_no_songs_loaded_do_nothing() {
     assert_message_schedules_no_work(&mut player, Message::JumpTracksForward);
 }
 
+// The keypad 1/3 jump follows the landed row the way Next does: it reveals it,
+// scrolling only as far as needed. From song-15 back to index 5 with a two-row
+// viewport showing rows 3 and 4, the landed row sits below the viewport, so the
+// list scrolls to the row's bottom edge minus the viewport (`PAD + 5.0 * ROW +
+// ROW - 2.0 * ROW`); snapping the row to the top would land at `PAD + 5.0 * ROW`,
+// an offset further down. A jump inside a tall viewport scrolls nothing.
+#[test]
+fn a_ten_song_jump_reveals_the_landed_row() {
+    const ROW: f32 = views::BROWSE_ROW_HEIGHT;
+    const PAD: f32 = views::BROWSE_LIST_PADDING;
+    const VIEWPORT: f32 = 2.0 * ROW;
+
+    let (mut player, _state) = player_jumping_from("song-15");
+    player.current_view = CurrentView::Songs;
+
+    futures::executor::block_on(assert_task_reveals_browse_row(
+        update(&mut player, Message::JumpTracksBack),
+        "ten-song jump back",
+        VIEWPORT,
+        PAD + 3.0 * ROW,
+        PAD + 5.0 * ROW + ROW - VIEWPORT,
+    ));
+
+    let (mut player, _state) = player_jumping_from("song-15");
+    player.current_view = CurrentView::Songs;
+    let effects = futures::executor::block_on(browse_scroll_effects_at(
+        update(&mut player, Message::JumpTracksBack),
+        "ten-song jump within the viewport",
+        100.0 * ROW,
+        0.0,
+    ));
+    assert!(!effects.any());
+}
+
 #[test]
 fn jumps_in_all_songs_use_the_flat_list() {
     let (mut player, state) = test_player();
