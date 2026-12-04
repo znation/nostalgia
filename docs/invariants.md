@@ -2936,6 +2936,7 @@ reports a removal failure without failing the new sign-in.
 - `an_expired_connection_is_dropped_even_when_its_request_has_arrived` (in `src/music_kit_auth/tests/server.rs`)
 - `a_transient_accept_failure_is_retried_instead_of_ending_the_flow` (in `src/music_kit_auth/tests/server.rs`)
 - `a_listener_failure_is_returned_instead_of_being_retried` (in `src/music_kit_auth/tests/server.rs`)
+- `a_listener_accept_failure_is_returned` (in `src/music_kit_auth/tests/server.rs`)
 - `the_reader_reports_a_partial_request_as_incomplete` (in `src/music_kit_auth/tests/http_request.rs`)
 - `the_reader_preserves_a_partial_body_between_polls` (in `src/music_kit_auth/tests/http_request.rs`)
 - `the_reader_finds_a_header_terminator_split_across_polls` (in `src/music_kit_auth/tests/http_request.rs`)

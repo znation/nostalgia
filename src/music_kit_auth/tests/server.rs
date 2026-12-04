@@ -420,3 +420,39 @@ fn a_listener_failure_is_returned_instead_of_being_retried() {
         "a failed accept must not add a connection to the pending list"
     );
 }
+
+// The other half of the classification: a failure of the listener itself is
+// still fatal. Without this, treating every `accept` error as transient would
+// keep the retry test green while a broken listener (a closed socket, an
+// exhausted descriptor table) spun silently to the flow's timeout instead of
+// reporting it.
+#[test]
+fn a_listener_accept_failure_is_returned() {
+    for kind in [
+        io::ErrorKind::PermissionDenied,
+        io::ErrorKind::NotConnected,
+        io::ErrorKind::AddrNotAvailable,
+    ] {
+        let mut pending = Vec::new();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut calls = 0;
+        let result = accept_pending_with(
+            || {
+                calls += 1;
+                Err(io::Error::from(kind))
+            },
+            &mut pending,
+            deadline,
+            Duration::from_secs(5),
+        );
+
+        let error = result.expect_err("a listener failure must be returned, not retried");
+        assert_eq!(
+            error.kind(),
+            kind,
+            "the returned failure must be the listener's own"
+        );
+        assert_eq!(calls, 1, "a {kind:?} accept failure must not be retried");
+        assert!(pending.is_empty(), "a failed accept adds no connection");
+    }
+}
