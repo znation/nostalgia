@@ -364,7 +364,9 @@ saves that one) are saved to `$XDG_CONFIG_HOME/nostalgia/settings.ini` (or
 `$HOME/.config/nostalgia/settings.ini`) and restored at the next launch; `NOSTALGIA_SETTINGS_PATH`
 overrides the path. The saved song lists survive relaunches too: the Playlists view lists them
 again after the library's playlists, and opening one shows the saved order (ids the library no
-longer answers are dropped); a `user_playlist=` line without a `:`, with a blank name, or with an
+longer answers are dropped); the whole list resolves within the same 30 seconds a browse fetch is
+given, and a list still unresolved when that bound expires shows the songs panel's failure report
+naming the list instead of loading forever; a `user_playlist=` line without a `:`, with a blank name, or with an
 empty id list is skipped like every other malformed line, and the other lines still load. The signed-out Recently Played list is restored
 at the next launch too, instead of starting over from the sample stand-in: the saved ids are
 re-resolved at launch and the list reopens with those songs, ids the library no longer answers

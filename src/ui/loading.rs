@@ -256,7 +256,7 @@ pub(super) const PLAY_TIMEOUT: Duration = Duration::from_secs(30);
 /// backend is as diagnosable from the log as one that returned an error, and
 /// so the panel it is shown in names the failed query. Pure, like the other
 /// report formatters, so the contract is testable without capturing stderr.
-fn fetch_timeout_report(context: &str, timeout: Duration) -> String {
+pub(super) fn fetch_timeout_report(context: &str, timeout: Duration) -> String {
     format!("music-library fetch failed ({context}); timed out after {timeout:?}")
 }
 

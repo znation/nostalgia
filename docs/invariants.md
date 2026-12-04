@@ -2600,18 +2600,25 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 - Opening a saved list clears the songs buffer, issues a songs-request generation, resolves each
   id in saved order through `resolve_song`, drops the ids the library no longer answers, and
   stores the songs through the group path under `SongsOrigin::UserPlaylist`, wrapped in
-  `BrowseReply` so a newer songs request supersedes the reply. Back returns to the Playlists
+  `BrowseReply` so a newer songs request supersedes the reply. The whole resolution is bounded by
+  `SAVED_LIST_RESOLVE_TIMEOUT` (the browse fetches' `FETCH_TIMEOUT`): a resolution still running
+  when the bound expires maps to `Message::SongsLoadFailed` carrying the fetch timeout's report
+  naming the saved list, echoed to stderr, so the songs panel shows a failed list instead of
+  loading forever. Back returns to the Playlists
   view, and the rows play, sort, reverse, shuffle, and report exactly like a genre's songs.
   The panel is modal and its flag is never persisted.
 
 **Enforced by.** `Settings::saved_playlists` and `settings::text`'s `user_playlist` line
 handling, `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
-delete_list_submitted, saved_playlist_index, user_playlist_selected, user_playlist_loaded}`,
+delete_list_submitted, saved_playlist_index, user_playlist_selected, user_playlist_loaded,
+resolve_into, SAVED_LIST_RESOLVE_TIMEOUT}`,
 `handlers::browse::{selection::{playlist_selected, show_group_songs},
 switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 `browse::BrowseReply`'s re-check for `Message::UserPlaylistLoaded`.
 
 **Pinned by.**
+- `a_hung_saved_list_resolution_reports_a_failed_songs_list` (in `src/ui/tests/save_list_tests.rs`)
+- `the_saved_list_resolution_shares_the_browse_fetch_bound` (in `src/ui/tests/save_list_tests.rs`)
 - `user_playlist_lines_round_trip_and_skip_the_malformed_ones` (in `src/settings/tests.rs`)
 - `a_line_broken_playlist_name_writes_one_whole_settings_line` (in `src/settings/tests.rs`)
 - `a_line_broken_playlist_song_id_writes_one_whole_settings_line` (in `src/settings/tests.rs`)

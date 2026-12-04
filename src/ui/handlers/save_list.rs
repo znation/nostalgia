@@ -8,9 +8,13 @@
 //! line-break-bearing name is refused inline, and a same-name save replaces
 //! in place.
 
+use std::time::Duration;
+
 use iced::Task;
 
 use crate::settings::SavedPlaylist;
+use crate::timeout::with_timeout;
+use crate::ui::loading::{FETCH_TIMEOUT, RequestGeneration, fetch_timeout_report};
 use crate::ui::views::{
     SAVE_LIST_COLON_NAME_NOTE, SAVE_LIST_EMPTY_NAME_NOTE, SAVE_LIST_INPUT_ID,
     SAVE_LIST_LINE_BREAK_NAME_NOTE, SAVE_LIST_NO_SUCH_NOTE,
@@ -183,6 +187,17 @@ pub(in crate::ui) fn delete_list_submitted(player: &mut WinampPlayer) -> Task<Me
     Task::none()
 }
 
+/// The longest a saved list's whole id resolution may run before the UI
+/// gives up on it: the browse fetches' [`FETCH_TIMEOUT`], because a saved
+/// list is one browse request even though it resolves its ids one by one.
+///
+/// Each `resolve_song` is bounded on its own (the REST client's own request
+/// timeout), but the loop is not: a saved list of a few hundred ids against a
+/// stalled network would keep the songs panel on "Loading…" for the whole
+/// list — minutes or more — with no report and no way back. One bound over
+/// the loop turns that into the same reported failure a browse fetch shows.
+pub(in crate::ui) const SAVED_LIST_RESOLVE_TIMEOUT: Duration = FETCH_TIMEOUT;
+
 /// A Playlists row whose id is the sentinel pressed once: open the saved
 /// list the row names. The row carries the saved list's name, so a
 /// Sort/reverse of the Playlists view cannot mis-route the press; the saved
@@ -191,7 +206,9 @@ pub(in crate::ui) fn delete_list_submitted(player: &mut WinampPlayer) -> Task<Me
 /// resolve, so a press during the resolution cannot act on stale rows, and
 /// the task reports one message the ordinary browse-reply path delivers,
 /// with the ids resolved in saved order and the ones the library no longer
-/// answers dropped.
+/// answers dropped. The whole resolution is bounded by
+/// [`SAVED_LIST_RESOLVE_TIMEOUT`], so a network that never answers reports a
+/// failed songs list rather than leaving it loading forever.
 pub(in crate::ui) fn user_playlist_selected(
     player: &mut WinampPlayer,
     row_name: &str,
@@ -212,24 +229,71 @@ pub(in crate::ui) fn user_playlist_selected(
     let generation = player.songs.begin_fetch();
     player.songs_origin = SongsOrigin::UserPlaylist;
     switch_view(player, CurrentView::Songs);
-    Task::future(async move {
-        let mut songs = Vec::with_capacity(song_ids.len());
-        for id in song_ids {
-            if let Some(song) = service.resolve_song(&id).await {
-                songs.push(song);
+    resolve_into(
+        &service,
+        song_ids,
+        generation,
+        SAVED_LIST_RESOLVE_TIMEOUT,
+        row_name.to_string(),
+    )
+}
+
+/// One saved list's resolution as a task: resolve `song_ids` through
+/// `resolve_song` in saved order under `timeout`, and map the outcome to the
+/// stamped browse reply — the songs on success, a `SongsLoadFailed` report
+/// naming `row_name` when the bound expires (after the report is echoed to
+/// stderr, as every fetch timeout's is). A resolution a newer songs request
+/// superseded maps to `Message::Ignored`, exactly as
+/// [`crate::ui::loading::fetch_into`] does for a browse fetch.
+///
+/// `timeout` is a parameter, not a use of [`SAVED_LIST_RESOLVE_TIMEOUT`], for
+/// the same reason `fetch_into`'s is: a test drives the expired-bound path
+/// with a short bound instead of waiting out the production one.
+pub(in crate::ui) fn resolve_into(
+    service: &crate::apple_music::AppleMusicService,
+    song_ids: Vec<String>,
+    generation: RequestGeneration,
+    timeout: Duration,
+    row_name: String,
+) -> Task<Message> {
+    let service = service.clone();
+    Task::perform(
+        async move {
+            with_timeout(timeout, async move {
+                let mut songs = Vec::with_capacity(song_ids.len());
+                for id in song_ids {
+                    if let Some(song) = service.resolve_song(&id).await {
+                        songs.push(song);
+                    }
+                }
+                songs
+            })
+            .await
+        },
+        move |resolution| {
+            if !generation.is_current() {
+                // A newer songs request for the same level supersedes this
+                // resolution, exactly as a browse fetch does.
+                return Message::Ignored;
             }
-        }
-        if generation.is_current() {
+            let reply = match resolution {
+                Some(songs) => Message::UserPlaylistLoaded(songs),
+                None => {
+                    let context = format!("opening saved song list {row_name:?}");
+                    let report = fetch_timeout_report(&context, timeout);
+                    eprintln!("{report}");
+                    // The shared songs buffer is the one this resolution
+                    // cleared, so its failure message is the one that clears
+                    // the loading flag and shows the report in the panel.
+                    Message::SongsLoadFailed(report)
+                }
+            };
             Message::BrowseReply {
                 issued: generation.issued(),
-                reply: Box::new(Message::UserPlaylistLoaded(songs)),
+                reply: Box::new(reply),
             }
-        } else {
-            // A newer songs request for the same level supersedes this
-            // resolution, exactly as a browse fetch does.
-            Message::Ignored
-        }
-    })
+        },
+    )
 }
 
 /// A resolved saved song list is showing: store the songs in the shared
