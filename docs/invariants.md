@@ -3275,7 +3275,11 @@ downloads in a row. That lets the end-of-preview poll step past an unreachable p
 showing it as playing forever; the sixth consecutive failure reports not finished, so Repeat cannot
 re-download a failing list on every poll. A successful download or a `Stop` resets the count, and
 past the bound the UI stays on the last failing song until the user presses Stop or plays something
-else. Reading the state changes no output and issues no audio command. The UI polls the finished
+else. Reading the state changes no output and issues no audio command. A `Play` the worker takes
+from its queue while a newer selection — a `Play` or a `Stop` — sits queued behind it, with no query
+waiting for an answer about the current selection in between, is dropped before its download
+starts: such a preview could only be discarded unheard, so fetching it would spend up to
+`PREVIEW_TIMEOUT` on audio nobody hears and delay the newer selection behind it. The UI polls the finished
 state on the existing one-second position poll: a finished
 preview while playing advances to the song Next would select from the showing list — sequential
 when Shuffle and Repeat are off, the first song when Repeat is on and the last is current, and a
@@ -3316,6 +3320,9 @@ same list/Shuffle/Repeat rules as Next, and the no-next-song case reuses `handle
 - `finished_query_reports_true_after_a_failed_download_until_stop` (in `src/audio/tests/worker.rs`)
 - `finished_query_stops_reporting_failures_after_a_bounded_run` (in `src/audio/tests/worker.rs`)
 - `a_successful_play_resets_the_failed_fetch_count` (in `src/audio/tests/worker.rs`)
+- `a_superseded_queued_play_is_never_downloaded` (in `src/audio/tests/worker.rs`)
+- `a_preview_superseded_during_its_download_is_not_installed` (in `src/audio/tests/worker.rs`)
+- `a_preview_superseded_by_stop_during_its_download_is_not_installed` (in `src/audio/tests/worker.rs`)
 - `rodio_player_reports_finished_only_after_its_appended_preview_drains` (in `src/audio/tests/worker.rs`)
 - `a_paused_preview_reports_unfinished` (in `src/audio/tests/worker.rs`)
 - `silent_output_reports_an_unfinished_preview` (in `src/audio/tests/rodio_output.rs`)

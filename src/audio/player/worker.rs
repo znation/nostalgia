@@ -233,7 +233,9 @@ fn with_player<P>(player: &Option<P>, act: impl FnOnce(&P)) {
 /// among them, the just-downloaded selection is already superseded, and
 /// installing it would play the old audio under the newer committed track's
 /// name. The stale preview is dropped and the queued commands are handled
-/// instead.
+/// instead — and a queued `Play` that a still-newer queued `Play` supersedes is
+/// dropped before it is fetched, so one slow download cannot make the worker
+/// download every selection the user has already moved past.
 pub(in crate::audio) fn serve_commands<P, D>(
     receiver: Receiver<Command>,
     create_player: impl Fn() -> P,
@@ -261,6 +263,20 @@ pub(in crate::audio) fn serve_commands<P, D>(
         };
         match command {
             Command::Play(url) => {
+                // Take everything already waiting, then skip a selection a
+                // newer `Play` or `Stop` supersedes before it: such a preview
+                // is dropped unheard exactly as one superseded mid-download is
+                // (see `handle_play`), so fetching it spends a whole download —
+                // up to `preview::PREVIEW_TIMEOUT` on a stalled CDN — on audio
+                // nobody hears, and makes the newer selection wait behind it.
+                // Skipping never strands the loop: each skip drops one `Play`
+                // from the queue, and a query waiting in front of the newer
+                // selection keeps this one's download running so the query is
+                // still answered.
+                drain_pending(&receiver, &mut queued);
+                if superseded_before_any_reply(&queued) {
+                    continue;
+                }
                 let failed = handle_play(
                     &url,
                     &receiver,
@@ -327,6 +343,48 @@ pub(in crate::audio) fn serve_commands<P, D>(
     }
 }
 
+/// Whether the `Play` just taken from the queue is superseded by a newer
+/// selection the UI has already committed: scanning what the worker drained,
+/// the first command that either names a new selection (`Play`, `Stop`) or
+/// waits for an answer about the current one (a query's reply sender) decides.
+///
+/// A newer `Play` or `Stop` first means the preview fetched here could only be
+/// dropped unheard — exactly as a preview superseded mid-download is — so the
+/// download is pure waste and only delays the newer selection. A query first
+/// means the UI is waiting to learn about the current selection, so its
+/// download must still run and its failure still advance the
+/// `MAX_CONSECUTIVE_FETCH_FAILURES` count the query is answered from. The
+/// transport and gain commands in between act on whichever player is installed
+/// and decide neither way.
+fn superseded_before_any_reply(queued: &VecDeque<Command>) -> bool {
+    matches!(
+        queued.iter().find(|command| {
+            matches!(
+                command,
+                Command::Play(_)
+                    | Command::Stop
+                    | Command::Finished(_)
+                    | Command::Position(_)
+                    | Command::Duration(_)
+                    | Command::PlaybackFormat(_)
+                    | Command::Spectrum(_)
+            )
+        }),
+        Some(Command::Play(_) | Command::Stop)
+    )
+}
+
+/// Moves every command already waiting in the channel into `queued`, keeping
+/// their order. Shared by the two places the worker needs the pending commands
+/// visible: before fetching a preview, so a selection a newer one supersedes is
+/// never downloaded, and after a download, so a preview superseded mid-flight is
+/// dropped rather than installed.
+fn drain_pending(receiver: &Receiver<Command>, queued: &mut VecDeque<Command>) {
+    while let Ok(command) = receiver.try_recv() {
+        queued.push_back(command);
+    }
+}
+
 /// Handles one [`Command::Play`]: fetch `url`, then install a player for the
 /// decoded preview unless a command that arrived during the download
 /// superseded the selection.
@@ -370,9 +428,7 @@ where
     // be handled by the outer loop; the UI has already committed the newer
     // state, so playing this one would be the wrong audio under the right
     // title.
-    while let Ok(command) = receiver.try_recv() {
-        queued.push_back(command);
-    }
+    drain_pending(receiver, queued);
     if queued
         .iter()
         .any(|command| matches!(command, Command::Play(_) | Command::Stop))

@@ -903,3 +903,43 @@ fn a_preview_superseded_by_stop_during_its_download_is_not_installed() {
         "a preview superseded by Stop must not install a player"
     );
 }
+
+// A queued Play whose selection a newer queued Play already superseded can
+// never be heard: `handle_play` drops the preview it downloads once a newer
+// Play is waiting. Fetching it anyway spends a whole download — up to
+// PREVIEW_TIMEOUT when the CDN stalls — on audio nobody hears, and makes the
+// newest selection wait behind every older one. The worker must skip straight
+// to the newest queued selection. A worker that only checks for supersession
+// after the fetch (as `handle_play` does) runs all three downloads here, so
+// this pins the check before the fetch.
+#[test]
+fn a_superseded_queued_play_is_never_downloaded() {
+    let (sender, receiver) = mpsc::channel();
+    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let (players, create_player) = recording_players_without_queue();
+    let seen = Arc::clone(&fetched);
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        seen.lock().unwrap().push(url.to_string());
+        Ok(())
+    };
+    // Three selections in a row before the worker gets to any of them, as a
+    // user clicking through a list does.
+    for url in ["first", "second", "third"] {
+        sender.send(Command::Play(url.to_string())).unwrap();
+    }
+    drop(sender);
+    serve_commands(receiver, create_player, fetch);
+
+    assert_eq!(
+        fetched.lock().unwrap().clone(),
+        vec!["third".to_string()],
+        "only the newest queued selection may be downloaded"
+    );
+    let players = players.lock().unwrap();
+    assert_eq!(players.len(), 1, "one player for the newest selection");
+    assert_eq!(
+        players[0].appended.load(Ordering::SeqCst),
+        1,
+        "only the newest preview may be appended"
+    );
+}
