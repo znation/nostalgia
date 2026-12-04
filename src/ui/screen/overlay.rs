@@ -46,7 +46,12 @@ pub(super) fn apply_overlays<'a>(
         }
     } else if player.jump_time_visible && !player.shaded {
         match player.playback_duration {
-            Some(length) => views::view_jump_time_overlay(base, &player.jump_time_query, length),
+            Some(length) => views::view_jump_time_overlay(
+                base,
+                &player.jump_time_query,
+                length,
+                player.jump_time_note,
+            ),
             None => base,
         }
     } else if player.save_list_open && !player.shaded {

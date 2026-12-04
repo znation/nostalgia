@@ -290,6 +290,11 @@ pub(in crate::ui) struct WinampPlayer {
     pub(in crate::ui) jump_time_visible: bool,
     /// The Jump to time panel's typed text, cleared each time it opens.
     pub(in crate::ui) jump_time_query: String,
+    /// The Jump to time panel's inline note after a refused seek (`Type a
+    /// time` for an empty box, `Use a time like 95 or 1:35` for an unparsable
+    /// one), cleared when the panel opens or the text changes. Layout-only and
+    /// not persisted, like [`Self::save_list_note`].
+    pub(in crate::ui) jump_time_note: Option<&'static str>,
     /// Whether the transient Jump to File panel is drawn over the normal-mode
     /// showing song list. `Message::ToggleJumpFile` flips it; it is closed at
     /// launch and deliberately not persisted. At most one of this,
@@ -511,6 +516,7 @@ impl WinampPlayer {
             file_info_visible: false,
             jump_time_visible: false,
             jump_time_query: String::new(),
+            jump_time_note: None,
             save_preset_open: false,
             save_preset_name: String::new(),
             save_preset_note: None,

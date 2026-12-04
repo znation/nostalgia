@@ -67,7 +67,9 @@ pub use jump_file::{
 #[cfg(test)]
 pub(crate) use jump_file::{JUMP_FILE_LIST_HEIGHT, jump_file_row_label, jump_file_row_style};
 pub(crate) use jump_file::{jump_file_highlighted, jump_file_matches};
-pub use jump_time::{JUMP_TIME_INPUT_ID, view_jump_time_overlay};
+pub use jump_time::{
+    JUMP_TIME_BAD_TIME_NOTE, JUMP_TIME_EMPTY_NOTE, JUMP_TIME_INPUT_ID, view_jump_time_overlay,
+};
 pub use mini_transport::view_library_strip;
 pub use now_playing::{
     IndicatorModes, KnownTrack, MixerDrag, TimeDisplay, dragged_marquee_offset, marquee_cycle_len,

@@ -493,7 +493,7 @@ fn jump_time_element() -> Element<'static, Message> {
         .width(Length::Fill)
         .height(Length::Fill)
         .into();
-    super::super::view_jump_time_overlay(base, "", std::time::Duration::from_secs(30))
+    super::super::view_jump_time_overlay(base, "", std::time::Duration::from_secs(30), None)
 }
 
 fn save_preset_element() -> Element<'static, Message> {
@@ -688,6 +688,28 @@ fn save_preset_overlay_buttons_and_backdrop_publish_their_messages() {
             "{target} must publish one ToggleSavePreset: {messages:?}"
         );
     }
+}
+
+// The Jump to time overlay draws the inline note the submit handler stores
+// after a refused seek, which a just-opened panel (`None`) does not show.
+#[test]
+fn jump_time_overlay_draws_a_refused_seek_note() {
+    let base: Element<'_, Message> = iced::widget::Space::new()
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into();
+    let mut element = super::super::view_jump_time_overlay(
+        base,
+        "1:2x",
+        std::time::Duration::from_secs(30),
+        Some(super::super::JUMP_TIME_BAD_TIME_NOTE),
+    );
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.contains(&super::super::JUMP_TIME_BAD_TIME_NOTE),
+        "the Jump to time overlay must draw its note: {texts:?}"
+    );
 }
 
 #[test]

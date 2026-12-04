@@ -159,7 +159,9 @@ reports no bitrate. Its `Close` button, a click on the backdrop, or Alt+3 again 
 opens only with a song row selected in a showing song list or a current track. Opening it never
 plays the selected row and does not change the Now Playing bar, the marquee, or the window title. Ctrl+J opens a transient Jump to time panel whose box opens holding the current position (`1:35`), selected so typing replaces it (empty when no position is known): type seconds
 (`95`) or `M:SS` (`1:35`) and press Enter or `Jump` to seek the loaded preview there (clamped to its
-length) and close the panel; `Close`, a click on the backdrop, or Ctrl+J again closes it, and it
+length) and close the panel; a query that is not one of those forms leaves the panel open and shows
+an inline note under the box (`Type a time` when the box is empty, `Use a time like 95 or 1:35`
+otherwise) that retyping clears, and `Close`, a click on the backdrop, or Ctrl+J again closes it; it
 opens only while a preview with a known length is loaded. Plain `J` opens a transient Jump to File
 panel over the showing song list (a browsed album or playlist's songs, search results, or All
 Songs): each row is numbered like the browse list, typing filters its cached row titles

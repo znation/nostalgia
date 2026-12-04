@@ -103,6 +103,66 @@ fn submit_of_an_unparsable_query_keeps_the_panel_open() {
     assert_eq!(player.position_epoch, epoch);
 }
 
+// A rejected query names what to type, so the panel is not silently inert.
+#[test]
+fn an_unparsable_query_shows_the_time_format_note() {
+    let mut player = player_with_duration();
+    let _ = update(&mut player, Message::ToggleJumpTime);
+
+    submit(&mut player, "1:2x");
+
+    assert_eq!(player.jump_time_note, Some(views::JUMP_TIME_BAD_TIME_NOTE));
+    assert!(player.jump_time_visible);
+}
+
+// A panel opened with no known position starts empty, so an immediate Enter
+// is refused as an empty box rather than as a malformed time.
+#[test]
+fn an_empty_box_shows_the_type_a_time_note() {
+    let (mut player, _state) = test_player();
+    player.playback_duration = Some(Duration::from_secs(30));
+    let _ = update(&mut player, Message::ToggleJumpTime);
+    assert!(player.jump_time_query.is_empty());
+
+    let _ = update(&mut player, Message::JumpTimeSubmitted);
+
+    assert_eq!(player.jump_time_note, Some(views::JUMP_TIME_EMPTY_NOTE));
+    assert!(player.jump_time_visible);
+    assert_eq!(player.playback_position, None);
+}
+
+// Retyping clears the note, as the naming panels do, so it cannot outlive the
+// query it describes.
+#[test]
+fn typing_clears_the_refused_seek_note() {
+    let mut player = player_with_duration();
+    let _ = update(&mut player, Message::ToggleJumpTime);
+    submit(&mut player, "abc");
+    assert!(player.jump_time_note.is_some());
+
+    let _ = update(&mut player, Message::JumpTimeChanged("0:05".to_string()));
+
+    assert_eq!(player.jump_time_note, None);
+}
+
+// A successful seek closes the panel and drops the note, so reopening shows a
+// clean panel rather than the previous refusal.
+#[test]
+fn a_successful_seek_clears_the_note_and_reopening_shows_none() {
+    let mut player = player_with_duration();
+    let _ = update(&mut player, Message::ToggleJumpTime);
+    submit(&mut player, "abc");
+    assert_eq!(player.jump_time_note, Some(views::JUMP_TIME_BAD_TIME_NOTE));
+
+    submit(&mut player, "0:05");
+
+    assert_eq!(player.jump_time_note, None);
+    assert!(!player.jump_time_visible);
+
+    let _ = update(&mut player, Message::ToggleJumpTime);
+    assert_eq!(player.jump_time_note, None);
+}
+
 #[test]
 fn submit_with_the_panel_closed_seeks_nothing() {
     let mut player = player_with_duration();

@@ -2369,9 +2369,13 @@ preview:
 - A plain or Shift-held Escape press also closes it (see `## Transient panel dismissal`).
 - `handlers::jump::parse_jump_time` accepts ASCII-digit seconds or `M:SS`; `jump_time_submitted`
   seeks through `playback::preview::seek_preview_to` (clamped to the length), bumping
-  `position_epoch`, and closes the panel. An unparsable query changes nothing and keeps it open.
+  `position_epoch`, and closes the panel. An unparsable query seeks nothing, keeps the panel open,
+  and stores an inline note: `Type a time` when the trimmed query is empty, `Use a time like 95 or
+  1:35` otherwise. `jump_time_changed` stores the text and clears that note, and opening clears it
+  too, so a refusal never outlives the query it describes.
 - `views::view_jump_time_overlay` stacks `JUMP TO TIME`, `Track length: …`, the time box, and
-  `Jump` and `Close` buttons through `modal_overlay`. `Close` and the backdrop each publish one
+  `Jump` and `Close` buttons through `modal_overlay`, drawing the stored note (if any) between the
+  box and the buttons. `Close` and the backdrop each publish one
   `ToggleJumpTime`; `Jump` publishes `JumpTimeSubmitted`. The shade branch never draws it.
 
 **Enforced by.** `handlers::jump`, `handlers::playback::preview::seek_preview_to`,
@@ -2386,7 +2390,12 @@ preview:
 - `toggle_opens_holding_zero_at_the_start` (in `src/ui/tests/jump_time_tests.rs`)
 - `submitting_the_prefilled_query_seeks_to_the_current_position` (in `src/ui/tests/jump_time_tests.rs`)
 - `a_duration_reply_without_a_length_closes_the_panel` (in `src/ui/tests/jump_time_tests.rs`)
+- `an_unparsable_query_shows_the_time_format_note` (in `src/ui/tests/jump_time_tests.rs`)
+- `an_empty_box_shows_the_type_a_time_note` (in `src/ui/tests/jump_time_tests.rs`)
+- `typing_clears_the_refused_seek_note` (in `src/ui/tests/jump_time_tests.rs`)
+- `a_successful_seek_clears_the_note_and_reopening_shows_none` (in `src/ui/tests/jump_time_tests.rs`)
 - `jump_time_overlay_draws_its_heading_length_and_buttons` (in `src/ui/views/tests/chrome.rs`)
+- `jump_time_overlay_draws_a_refused_seek_note` (in `src/ui/views/tests/chrome.rs`)
 - `jump_time_overlay_buttons_and_backdrop_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
 - `view_constructs_when_the_window_is_shaded` (in `src/ui/tests/shade_tests.rs`)
 - `the_escape_listener_runs_only_while_a_transient_panel_is_open` (in `src/ui/tests/subscriptions_tests.rs`)

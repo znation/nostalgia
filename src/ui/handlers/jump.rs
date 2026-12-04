@@ -63,7 +63,7 @@ fn close_jump_file(player: &mut WinampPlayer) {
 /// Ctrl+J: flip the transient Jump to time panel. Opening needs a loaded
 /// preview with a known length; without one the flag stays as it was. Opening
 /// fills the query with the current position (`M:SS`, or clears it when there is
-/// none), closes About, Options, File info, and Jump to File, focuses and
+/// none), clears the note, closes About, Options, File info, and Jump to File, focuses and
 /// selects the time box, and while shaded first restores the window as `toggle_about`
 /// does. Closing only clears the flag. The flag is layout-only and not
 /// persisted.
@@ -77,6 +77,7 @@ pub(in crate::ui) fn toggle_jump_time(player: &mut WinampPlayer) -> Task<Message
     }
     player.close_transient_panels();
     player.jump_time_visible = true;
+    player.jump_time_note = None;
     match player.playback_position {
         Some(position) => {
             let ms = u64::try_from(position.as_millis()).unwrap_or(u64::MAX);
@@ -95,23 +96,34 @@ pub(in crate::ui) fn toggle_jump_time(player: &mut WinampPlayer) -> Task<Message
     }
 }
 
-/// A keystroke in the time box: store the typed text.
+/// A keystroke in the time box: store the typed text and clear the panel's
+/// inline note, so the next submit re-asks from a clean slate.
 pub(in crate::ui) fn jump_time_changed(player: &mut WinampPlayer, text: String) -> Task<Message> {
     player.jump_time_query = text;
+    player.jump_time_note = None;
     Task::none()
 }
 
 /// Enter or `Jump`: with the panel open, a parsable query, and a known preview
 /// length, seek to the typed time (clamped to the length) and close the panel.
-/// Otherwise nothing changes, so a typo leaves the panel open.
+/// An unparsable query leaves the panel open and shows an inline note naming
+/// what to type — `Type a time` when the box is empty (it opens empty when no
+/// position is known), `Use a time like 95 or 1:35` otherwise — mirroring the
+/// Save list and Save preset panels' refused-save notes. With no known length
+/// nothing changes, as the panel cannot draw.
 pub(in crate::ui) fn jump_time_submitted(player: &mut WinampPlayer) -> Task<Message> {
     if !player.jump_time_visible {
         return Task::none();
     }
-    let (Some(target), Some(length)) = (
-        parse_jump_time(&player.jump_time_query),
-        player.playback_duration,
-    ) else {
+    let Some(length) = player.playback_duration else {
+        return Task::none();
+    };
+    let Some(target) = parse_jump_time(&player.jump_time_query) else {
+        player.jump_time_note = Some(if player.jump_time_query.trim().is_empty() {
+            views::JUMP_TIME_EMPTY_NOTE
+        } else {
+            views::JUMP_TIME_BAD_TIME_NOTE
+        });
         return Task::none();
     };
     seek_preview_to(player, target.min(length));
