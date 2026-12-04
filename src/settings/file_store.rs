@@ -44,15 +44,20 @@ impl FileStore {
     /// `$HOME/.config/nostalgia/settings.ini`. An empty variable is treated as
     /// unset, and a relative `XDG_CONFIG_HOME` is ignored because the XDG Base
     /// Directory spec requires it to be absolute; when none resolves,
-    /// persistence is disabled.
+    /// persistence is disabled, which is reported on stderr so a launch that
+    /// silently forgets every setting says why.
     #[must_use]
     pub fn from_environment() -> Self {
+        let path = Self::resolve_path(
+            std::env::var_os("NOSTALGIA_SETTINGS_PATH"),
+            std::env::var_os("XDG_CONFIG_HOME"),
+            std::env::var_os("HOME"),
+        );
+        if path.is_none() {
+            eprintln!("{}", disabled_persistence_report());
+        }
         Self {
-            path: Self::resolve_path(
-                std::env::var_os("NOSTALGIA_SETTINGS_PATH"),
-                std::env::var_os("XDG_CONFIG_HOME"),
-                std::env::var_os("HOME"),
-            ),
+            path,
             read_failed: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -213,6 +218,18 @@ fn read_failure_message(path: &Path, error: &std::io::Error) -> Option<String> {
             path.display()
         )
     })
+}
+
+/// The diagnostic for a launch where no settings path resolves: names the
+/// variables that would have given one and what changes, so settings that
+/// quietly stop surviving relaunches are explained instead of silent.
+#[must_use]
+fn disabled_persistence_report() -> String {
+    "settings are not saved: no settings file location could be resolved from \
+     NOSTALGIA_SETTINGS_PATH, XDG_CONFIG_HOME or HOME, so every setting returns \
+     to its default at the next launch; set one of them (for example \
+     XDG_CONFIG_HOME=$HOME/.config) and restart to save settings again"
+        .to_owned()
 }
 
 /// The diagnostic for a save refused because the file could not be read at

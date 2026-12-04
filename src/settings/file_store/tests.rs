@@ -111,6 +111,41 @@ fn unreadable_settings_save_report_names_the_file_and_the_recovery() {
     assert!(report.contains("restart"), "{report}");
 }
 
+// A launch where no settings path resolves saves nothing at all, so the report
+// says so and names each variable that would have resolved a path, plus the
+// recovery. A message that only said "settings not saved" would leave the user
+// with nothing to change.
+#[test]
+fn disabled_persistence_report_names_the_variables_and_the_recovery() {
+    let report = disabled_persistence_report();
+    assert!(report.contains("settings are not saved"), "{report}");
+    for variable in ["NOSTALGIA_SETTINGS_PATH", "XDG_CONFIG_HOME", "HOME"] {
+        assert!(report.contains(variable), "{report} missing {variable}");
+    }
+    assert!(report.contains("restart"), "{report}");
+    // The report says what the user loses, not just that something failed.
+    assert!(report.contains("default"), "{report}");
+}
+
+// The disabled report is only reached when resolution fails, so it must agree
+// with resolve_path: the same environment that resolves a path must be the one
+// that stays silent.
+#[test]
+fn the_disabled_persistence_report_matches_an_unresolvable_environment() {
+    assert_eq!(
+        FileStore::resolve_path(
+            Some(OsString::new()),
+            Some(OsString::new()),
+            Some(OsString::new()),
+        ),
+        None
+    );
+    assert_eq!(
+        FileStore::resolve_path(None, None, Some(OsString::from("/home/user")),),
+        Some(PathBuf::from("/home/user/.config/nostalgia/settings.ini"))
+    );
+}
+
 // A store over a settings file holding `volume=0.25` whose first load failed
 // with a permission error, so it must refuse every later save.
 fn store_after_failed_read(label: &str) -> (PathBuf, PathBuf, FileStore) {

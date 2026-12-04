@@ -1116,7 +1116,11 @@ unchanged writes nothing. Reads and writes go through the state's clamped
 setters, so out-of-range values from a file cannot push shared state outside its documented ranges.
 The path is `NOSTALGIA_SETTINGS_PATH` when set and non-empty, else an absolute `$XDG_CONFIG_HOME`'s
 `nostalgia/settings.ini`, else `$HOME/.config/nostalgia/settings.ini`, else persistence is
-disabled; a relative `XDG_CONFIG_HOME` is ignored per the XDG spec.
+disabled; a relative `XDG_CONFIG_HOME` is ignored per the XDG spec. A launch with no resolvable
+path prints one stderr line saying settings are not saved and naming the three variables that
+would resolve a path and the recovery (`disabled_persistence_report` in
+`src/settings/file_store.rs`), so settings that quietly stop surviving relaunches are explained
+rather than silent.
 A missing file, or a malformed line (including a `NaN` number and bytes that are not UTF-8,
 which are decoded lossily so they spoil only their own line), falls back per key without failing
 startup; an unreadable file
@@ -1322,6 +1326,8 @@ arm those controls press.
 - `a_fifo_settings_path_does_not_wait_for_a_writer` (in `src/settings/file_store/tests.rs`)
 - `understated_settings_lengths_still_enforce_the_read_cap` (in `src/settings/file_store/tests.rs`)
 - `unreadable_settings_save_report_names_the_file_and_the_recovery` (in `src/settings/file_store/tests.rs`)
+- `disabled_persistence_report_names_the_variables_and_the_recovery` (in `src/settings/file_store/tests.rs`)
+- `the_disabled_persistence_report_matches_an_unresolvable_environment` (in `src/settings/file_store/tests.rs`)
 - `a_burst_of_saves_collapses_to_the_latest_snapshot` (in `src/settings/writer.rs`)
 - `dropping_the_writer_flushes_the_pending_snapshot` (in `src/settings/writer.rs`)
 - `a_refused_writer_thread_falls_back_to_saving_on_the_caller` (in `src/settings/writer.rs`)
@@ -1370,6 +1376,9 @@ run, because the app starts from defaults in that case and the first settings ch
 otherwise overwrite the still-intact file with those defaults. On 2026-10-26 the load also began
 refusing a path that is not a regular file and capping the file at 1 MiB, with a nonblocking
 open on Unix to avoid waiting for a FIFO writer and a read bound independent of reported length.
+On 2026-12-04 a launch where no settings path resolves began printing one stderr line naming the
+three variables that would give one and the recovery, because such a launch otherwise returned
+every setting to its default in silence.
 
 ## Equalizer band tint
 
