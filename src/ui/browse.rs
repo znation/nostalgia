@@ -68,10 +68,14 @@ pub(super) struct BrowseList<T> {
     /// past the cleared one's and differs from it.
     pub(super) epoch: u64,
     /// The row a single press last selected, or `None` while nothing is
-    /// selected. Only [`Self::select_row`] sets it; every transition that
+    /// selected. [`Self::select_row`], [`Self::move_selection`], and the row
+    /// moves in `ordering.rs` ([`Self::move_selected`],
+    /// [`Self::move_selected_to_edge`]) set it; every transition that
     /// changes the rows ([`Self::replace_rows`], [`Self::clear`], [`Self::fail`])
     /// or their order ([`Self::sort_rows_by`], [`Self::reverse_rows`],
-    /// [`Self::shuffle_rows`], [`Self::restore_library_order`]) drops it, because
+    /// [`Self::shuffle_rows`], [`Self::restore_library_order`]) drops it, as do
+    /// the row removals [`Self::remove_selected_row`] and
+    /// [`Self::remove_all_rows`], because
     /// the index it stores names a row in the previous list or order. The view
     /// paints the selected row with the blue `ROW_HIGHLIGHT` bar and white text;
     /// the `▶` marker stays tied to the playing track.

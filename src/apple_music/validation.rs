@@ -5,7 +5,8 @@ use super::address::{ip_is_internal, is_numeric_host_form};
 
 /// The resource an id names, so the seam's validation error can label it.
 ///
-/// [`ensure_id_is_valid`] serves the four id-taking queries; naming the id
+/// [`ensure_id_is_valid`] serves every id-taking browse and playback query;
+/// naming the id
 /// kinds as a closed enum (rather than passing a `&str`) makes a misspelled
 /// label impossible to compile and keeps the four kinds the only ones the
 /// guard accepts.

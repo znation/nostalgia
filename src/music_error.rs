@@ -11,7 +11,9 @@
 /// A failed music-library, playback, or sign-in operation.
 ///
 /// The service's id guard produces one when handed an invalid id:
-/// `play_track` rejects a blank or control-character track id, and
+/// `play_track` rejects a blank or control-character track id,
+/// `get_song_by_id` and `resolve_song` reject a blank or control-character
+/// track id (`resolve_song` folds the rejection to `None`), and
 /// `get_albums_by_artist`, `get_songs_from_album`, and
 /// `get_songs_from_playlist` reject a blank or control-character
 /// artist/album/playlist id (an id is blank when it is empty or only
@@ -61,8 +63,8 @@ impl std::fmt::Display for AppleMusicError {
 
 impl std::error::Error for AppleMusicError {}
 
-// The constructor is reached by the four id-taking queries (including
-// `play_track`) through `ensure_id_is_valid`, and is public so the REST client
+// The constructor is reached by every id-taking query (including
+// `play_track` and `resolve_song`) through `ensure_id_is_valid`, and is public so the REST client
 // and the sign-in flow can report failures from other modules, so it is live and
 // needs no `dead_code` allowance. The transport stubs in `apple_music` still carry
 // theirs; a *newly* dead private item elsewhere still triggers the compiler's

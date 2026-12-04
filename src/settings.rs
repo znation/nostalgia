@@ -1,23 +1,26 @@
 //! The user's mixer and equalizer settings, persisted across launches.
 //!
-//! [`Settings`] is a small snapshot of the values the player keeps while it runs: the volume,
-//! balance, Repeat and Shuffle flags, the equalizer's on/off and AUTO states, preamp, band gains,
-//! and selected preset, the Now Playing readout's elapsed/remaining mode, the visualizer's
-//! shown/hidden choice, the equalizer and library panels' shown/hidden choices, the always-on-top
-//! flag, and the window-shade mode, the window's last screen position, the library's top-level
-//! browse list, and the saved `MusicKit` sign-in's user token. All but the last nine live in
-//! [`AppState`]; the readout mode, visualizer choice,
-//! panel choices, always-on-top flag, shade mode, window position, browse list, and sign-in token
-//! live on the UI's
-//! `WinampPlayer` (the token through its [`crate::apple_music::AppleMusicService`]), so the player sets them on its
-//! snapshot before saving and restores them after
+//! [`Settings`] is a small snapshot of the values the player keeps while it runs: the last-played
+//! track id, the volume, balance, Repeat, Shuffle, and Manual playlist advance flags, the
+//! equalizer's on/off and AUTO states, preamp, band gains, and selected preset, the equalizer's
+//! saved custom presets, the Now Playing readout's elapsed/remaining mode, the visualizer's
+//! shown/hidden choice, the title's autoscroll choice, the equalizer and library panels'
+//! shown/hidden choices, the always-on-top flag, the window-shade mode, the window's last screen
+//! position, the library's top-level browse list, the player's saved playlists and recently-played
+//! track ids, and the saved `MusicKit` sign-in's user token. The mixer and
+//! equalizer values (volume, balance, the Repeat, Shuffle, and Manual playlist
+//! advance flags, the equalizer's on/off and AUTO states, preamp, band gains,
+//! and selected preset) and the last-played track id live in [`AppState`];
+//! every other value lives on the UI's
+//! `WinampPlayer` (the token through its [`crate::apple_music::AppleMusicService`]), so the player
+//! sets it on its snapshot before saving and restores it after
 //! loading. The file-backed store lives in [`file_store`], the text format in the private `text`
 //! module, the writer seam in [`seam`], and [`writer::BackgroundWriter`] runs the blocking write on
 //! a worker thread in production.
 //!
 //! [`file_store::FileStore`] loads the snapshot from a line-based text file
 //! at startup and rewrites it whenever the UI changes one of those values.
-//! Playback position, any browse level below the top-level list, the search box, the current track,
+//! Playback position, any browse level below the top-level list, the search box,
 //! and the window's size are deliberately not persisted.
 
 pub mod atomic_write;
@@ -53,8 +56,10 @@ pub struct SavedPlaylist {
 /// The fields are private; build a state-backed snapshot with [`Settings::from_state`] and restore
 /// it with [`Settings::apply_to`]. `time_display_remaining`, `visualizer_visible`,
 /// `autoscroll`, `eq_panel_visible`, `library_panel_visible`, `always_on_top`, `shade`, `window_position`,
-/// `library_view`, and `music_kit_user_token` are not held in [`AppState`]: `from_state` leaves them elapsed, shown and
-/// scrolling (all four), unpinned, unshaded, without a known position, on Artists, and without a token, and the
+/// `library_view`, and `music_kit_user_token`, like `eq_custom_presets`, `saved_playlists`, and
+/// `recently_played`, are not held in [`AppState`]: `from_state` leaves them at their defaults — the
+/// elapsed readout, the shown visualizer, the autoscrolling title, both panels shown, an unpinned,
+/// unshaded window with no known position, Artists, no token, and empty lists — and the
 /// player overwrites them from its own values (the token through its [`crate::apple_music::AppleMusicService`]) before
 /// saving. `current_track` is the last-played
 /// track id, held in [`AppState`]: the snapshot carries it straight from the

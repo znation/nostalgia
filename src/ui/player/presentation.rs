@@ -36,7 +36,8 @@ impl WinampPlayer {
     ///
     /// No staleness re-check is needed for a stored selection:
     /// `BrowseList::selected` already drops a selection whenever the rows are
-    /// replaced or reordered (`src/ui/browse.rs`), so an index it reports names
+    /// replaced (`src/ui/browse.rs`) or reordered (`src/ui/browse/ordering.rs`),
+    /// so an index it reports names
     /// a row of this list's current contents.
     pub(in crate::ui) fn file_info_track(
         &self,

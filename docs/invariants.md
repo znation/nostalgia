@@ -241,9 +241,9 @@ changed; the tests `message_for_maps_ctrl_arrows_to_move_the_browse_selection`
 (`src/ui/shortcuts/tests.rs`), `move_selection_keeps_the_selection_at_the_edges_and_on_no_selection`
 (`src/ui/browse/tests.rs`), and the module `src/ui/tests/move_selection_tests.rs` pin the mapping, the
 step, the reveal, and the no-op rules.
- `replace_rows`, `clear`, and `fail`
-in `src/ui/browse.rs`, and `sort_rows_by`, `reverse_rows`, `shuffle_rows`, and
-`restore_library_order` in `src/ui/browse/ordering.rs`, clear it with the rows or order they change.
+`BrowseList::selected` is dropped by `replace_rows`, `clear`, and `fail`
+in `src/ui/browse.rs`, and by `sort_rows_by`, `reverse_rows`, `shuffle_rows`, and
+`restore_library_order` in `src/ui/browse/ordering.rs`, which clear it with the rows or order they change.
 `browse::selection::select_row` and `browse::selection::open_selected` in
 `src/ui/handlers/browse/selection.rs` route the two messages and share `selection::open_row`, which emits the existing `ArtistSelected`,
 `AlbumSelected`, `TrackSelected`, or `PlaylistSelected` message; `shortcuts::message_for` maps a

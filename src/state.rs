@@ -121,9 +121,10 @@ impl Default for AppState {
 }
 
 impl AppState {
-    /// Flip the play/pause flag in place.
-    /// `AppleMusicService::toggle_play_pause` is its only caller — the system
-    /// media Play/Pause key reaches it through that service method — so keeping
+    /// Flip the play/pause flag in place. `AppleMusicService::toggle_play_pause`
+    /// is its only caller — the system
+    /// media Play/Pause key reaches it through that service method, and the
+    /// service only flips when a preview is loaded — so keeping
     /// the flip here (rather than inlined at the call site) puts the toggling
     /// semantics next to the field they mutate.
     pub fn toggle_playing(&mut self) {
@@ -228,8 +229,10 @@ impl AppState {
     }
 
     /// Store a preamp gain, clamped to the valid range via
-    /// [`equalizer::clamp_gain`]. The UI's preamp slider is the only caller;
-    /// the field is private and both writers go through `clamp_gain` (this
+    /// [`equalizer::clamp_gain`]. The UI's preamp slider drag and wheel roll, the
+    /// settings file's restored curve, and a saved custom preset's curve (see
+    /// `handlers::mixer::eq_preset_selected`) call this; the field is private
+    /// and both writers go through `clamp_gain` (this
     /// setter and [`AppState::apply_eq_preset`]), so the clamp holds no
     /// matter which caller stores a gain. A hand-moved slider is a custom
     /// curve, so this clears any applied preset selection.
@@ -257,7 +260,8 @@ impl AppState {
 
     /// Store one clamped gain into every band and clear the preset selection,
     /// since the curve is now custom. The equalizer's dB scale labels are the
-    /// only caller. It leaves the preamp alone, as Winamp's labels do.
+    /// only caller through `handlers::mixer::eq_bands_set_all`. It leaves the
+    /// preamp alone, as Winamp's labels do.
     pub fn set_all_eq_bands(&mut self, gain: f32) {
         self.eq_bands = [equalizer::clamp_gain(gain); equalizer::BAND_COUNT];
         self.eq_preset = None;
@@ -266,7 +270,9 @@ impl AppState {
     /// Apply a whole preset curve: store its preamp and every band gain
     /// (each still through [`equalizer::clamp_gain`], so a preset can never
     /// push shared state out of range) and remember the selection. The UI's
-    /// equalizer pick list is the only caller; a later hand move of the
+    /// equalizer pick list, the genre AUTO path
+    /// (`handlers::mixer::apply_auto_preset`), and the settings file's restored
+    /// curve call this; a later hand move of the
     /// preamp or a band clears the selection (see [`AppState::set_eq_preamp`]
     /// and [`AppState::set_eq_band`]).
     pub fn apply_eq_preset(&mut self, preset: equalizer::Preset) {

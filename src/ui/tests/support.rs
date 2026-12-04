@@ -308,7 +308,7 @@ pub(super) fn assert_view(player: &WinampPlayer, expected: CurrentView) {
 }
 
 /// Asserts `message` flips the shared-state flag `read_flag` from false to
-/// true and back: the `PlayPause`, `ToggleRepeat`, `ToggleShuffle`, and
+/// true and back: the `ToggleRepeat`, `ToggleShuffle`, and
 /// `ToggleEqualizer` update
 /// arms all do the same one-flag flip, differing only in which flag they
 /// read, so the lock-read-update sequence lives here once. The arms use
