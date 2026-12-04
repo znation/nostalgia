@@ -632,6 +632,9 @@ all follow the landed row.
 - `a_finished_preview_scrolls_the_song_list_to_the_advanced_row` (in `src/ui/tests/stepping_tests.rs`)
 - `a_finished_preview_within_the_viewport_does_not_scroll` (in `src/ui/tests/stepping_tests.rs`)
 - `reveal_row_offset` (in `src/ui/handlers/browse/scroll.rs`)
+- `a_row_above_the_viewport_reveals_at_its_top` (in `src/ui/handlers/browse/scroll.rs`)
+- `a_row_below_the_viewport_reveals_at_its_bottom` (in `src/ui/handlers/browse/scroll.rs`)
+- `a_visible_row_needs_no_scroll` (in `src/ui/handlers/browse/scroll.rs`)
 - `stepping_while_another_browse_level_shows_does_not_scroll` (in `src/ui/tests/stepping_tests.rs`)
 - `a_row_press_does_not_scroll_the_list` (in `src/ui/tests/scroll_tests.rs`)
 
