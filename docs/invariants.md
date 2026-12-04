@@ -2552,7 +2552,9 @@ name:
   `Custom` and its curve restored through the `eq_preamp`/`eq_band_*` lines, the saved
   `eq_preset=` name never resolving to a custom.
 - `views::view_save_preset_overlay` stacks `SAVE PRESET`, the name box, the panel's inline note
-  when one is stored, and `Save`, `Delete`, and `Close` buttons through `modal_overlay`.
+  when one is stored, and `Save`, `Delete`, and `Close` buttons through
+  `views::modal::view_naming_panel` (which wraps `views::modal::modal_overlay`); the Save list
+  panel draws the same shape from the same helper.
   `Close` and the backdrop each publish one `ToggleSavePreset`; `Save` and Enter publish
   `SavePresetSubmitted`; `Delete` publishes `DeletePresetSubmitted`.
   The shade branch never draws it.

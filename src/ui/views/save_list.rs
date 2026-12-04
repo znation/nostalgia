@@ -1,14 +1,11 @@
 //! The transient Save list panel: a modal overlay over the normal-mode
 //! screen with a name box that saves the showing song list's ids.
 
-use iced::{
-    Element,
-    widget::{Column, Row, Text, TextInput},
-};
+use iced::Element;
 
-use crate::ui::{Message, style, theme};
+use crate::ui::Message;
 
-use super::{labeled_button, modal::modal_overlay};
+use super::modal::{NamingPanel, view_naming_panel};
 
 /// The Save list box's widget id, so the panel can focus it on opening.
 pub const SAVE_LIST_INPUT_ID: &str = "nostalgia-save-list";
@@ -37,9 +34,21 @@ pub const SAVE_LIST_LINE_BREAK_NAME_NOTE: &str = "Use one line";
 /// preset panel's `No such preset` note.
 pub const SAVE_LIST_NO_SUCH_NOTE: &str = "No such playlist";
 
+/// The panel's wording and messages, as the shared naming panel draws them.
+const NAMING: NamingPanel = NamingPanel {
+    heading: "SAVE LIST",
+    placeholder: "Playlist name",
+    input_id: SAVE_LIST_INPUT_ID,
+    on_input: Message::SaveListNameChanged,
+    submit: Message::SaveListSubmitted,
+    delete: Message::DeleteListSubmitted,
+    close: Message::ToggleSaveList,
+};
+
 /// Stacks the transient Save list panel over `base`.
 ///
-/// The panel is modal (see [`modal_overlay`]): `Close` and the backdrop each
+/// The panel is modal (see [`view_naming_panel`] and the
+/// [`super::modal::modal_overlay`] it wraps): `Close` and the backdrop each
 /// publish [`Message::ToggleSaveList`], while `Save` and Enter in the box
 /// publish [`Message::SaveListSubmitted`] and `Delete` publishes
 /// [`Message::DeleteListSubmitted`]. The box shows the typed `name` and
@@ -50,30 +59,5 @@ pub fn view_save_list_overlay<'a>(
     name: &'a str,
     note: Option<&'static str>,
 ) -> Element<'a, Message> {
-    let mut content = Column::new()
-        .spacing(10)
-        .align_x(iced::alignment::Horizontal::Center)
-        .push(
-            Text::new("SAVE LIST")
-                .size(super::PANEL_TEXT_SIZE)
-                .color(theme::TITLE_TAPE),
-        )
-        .push(
-            TextInput::new("Playlist name", name)
-                .id(SAVE_LIST_INPUT_ID)
-                .on_input(Message::SaveListNameChanged)
-                .on_submit(Message::SaveListSubmitted)
-                .style(|_theme, status| style::chrome_text_input_style(status)),
-        );
-    if let Some(note) = note {
-        content = content.push(Text::new(note).color(theme::TEXT));
-    }
-    content = content.push(
-        Row::new()
-            .spacing(10)
-            .push(labeled_button("Save", Message::SaveListSubmitted))
-            .push(labeled_button("Delete", Message::DeleteListSubmitted))
-            .push(labeled_button("Close", Message::ToggleSaveList)),
-    );
-    modal_overlay(base, content, Message::ToggleSaveList)
+    view_naming_panel(NAMING, base, name, note)
 }

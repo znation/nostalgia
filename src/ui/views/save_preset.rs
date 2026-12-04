@@ -1,14 +1,11 @@
 //! The transient Save preset panel: a modal overlay over the normal-mode
 //! screen with a name box that saves the equalizer's applied curve.
 
-use iced::{
-    Element,
-    widget::{Column, Row, Text, TextInput},
-};
+use iced::Element;
 
-use crate::ui::{Message, style, theme};
+use crate::ui::Message;
 
-use super::{labeled_button, modal::modal_overlay};
+use super::modal::{NamingPanel, view_naming_panel};
 
 /// The Save preset box's widget id, so the panel can focus it on opening.
 pub const SAVE_PRESET_INPUT_ID: &str = "nostalgia-save-preset";
@@ -37,9 +34,21 @@ pub const LINE_BREAK_NAME_NOTE: &str = "Use one line";
 /// keeps the panel open with this note and deletes nothing.
 pub const NO_SUCH_PRESET_NOTE: &str = "No such preset";
 
+/// The panel's wording and messages, as the shared naming panel draws them.
+const NAMING: NamingPanel = NamingPanel {
+    heading: "SAVE PRESET",
+    placeholder: "Preset name",
+    input_id: SAVE_PRESET_INPUT_ID,
+    on_input: Message::SavePresetNameChanged,
+    submit: Message::SavePresetSubmitted,
+    delete: Message::DeletePresetSubmitted,
+    close: Message::ToggleSavePreset,
+};
+
 /// Stacks the transient Save preset panel over `base`.
 ///
-/// The panel is modal (see [`modal_overlay`]): `Close` and the backdrop each
+/// The panel is modal (see [`view_naming_panel`] and the
+/// [`super::modal::modal_overlay`] it wraps): `Close` and the backdrop each
 /// publish [`Message::ToggleSavePreset`], while `Save` and Enter in the box
 /// publish [`Message::SavePresetSubmitted`] and `Delete` publishes
 /// [`Message::DeletePresetSubmitted`]. The box shows the typed `name`
@@ -51,30 +60,5 @@ pub fn view_save_preset_overlay<'a>(
     name: &'a str,
     note: Option<&'static str>,
 ) -> Element<'a, Message> {
-    let mut content = Column::new()
-        .spacing(10)
-        .align_x(iced::alignment::Horizontal::Center)
-        .push(
-            Text::new("SAVE PRESET")
-                .size(super::PANEL_TEXT_SIZE)
-                .color(theme::TITLE_TAPE),
-        )
-        .push(
-            TextInput::new("Preset name", name)
-                .id(SAVE_PRESET_INPUT_ID)
-                .on_input(Message::SavePresetNameChanged)
-                .on_submit(Message::SavePresetSubmitted)
-                .style(|_theme, status| style::chrome_text_input_style(status)),
-        );
-    if let Some(note) = note {
-        content = content.push(Text::new(note).color(theme::TEXT));
-    }
-    content = content.push(
-        Row::new()
-            .spacing(10)
-            .push(labeled_button("Save", Message::SavePresetSubmitted))
-            .push(labeled_button("Delete", Message::DeletePresetSubmitted))
-            .push(labeled_button("Close", Message::ToggleSavePreset)),
-    );
-    modal_overlay(base, content, Message::ToggleSavePreset)
+    view_naming_panel(NAMING, base, name, note)
 }

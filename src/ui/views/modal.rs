@@ -3,10 +3,12 @@
 
 use iced::{
     Color, Element, Length,
-    widget::{Column, Container, MouseArea, Space, Stack, container},
+    widget::{Column, Container, MouseArea, Row, Space, Stack, Text, TextInput, container},
 };
 
-use crate::ui::{Message, bevel, theme};
+use crate::ui::{Message, bevel, style, theme};
+
+use super::{PANEL_TEXT_SIZE, labeled_button};
 
 /// The translucent scrim that dims the base screen behind the panel.
 const BACKDROP: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.55);
@@ -64,4 +66,71 @@ pub(super) fn modal_overlay<'a>(
         .push(backdrop)
         .push(Container::new(panel).center(Length::Fill))
         .into()
+}
+
+/// What a naming panel draws: its own wording plus the messages its controls
+/// publish. Both Save panels pass one to [`view_naming_panel`].
+pub(super) struct NamingPanel {
+    /// The heading drawn above the box, e.g. `SAVE PRESET`.
+    pub heading: &'static str,
+    /// The box's placeholder, e.g. `Preset name`.
+    pub placeholder: &'static str,
+    /// The box's widget id, so the panel can focus it on opening.
+    pub input_id: &'static str,
+    /// Publishes the typed name as the box changes.
+    pub on_input: fn(String) -> Message,
+    /// Publishes on `Save` and on Enter in the box.
+    pub submit: Message,
+    /// Publishes on `Delete`.
+    pub delete: Message,
+    /// Publishes on `Close` and on the backdrop.
+    pub close: Message,
+}
+
+/// Stacks the naming panel `panel` describes over `base`: the tape-colored
+/// heading, a name box holding `name`, the inline `note` (when present) a
+/// refused submit stored, and the `Save` / `Delete` / `Close` row, wrapped in
+/// [`modal_overlay`] closing with the panel's own `close`. Neither Save panel
+/// draws any of this itself; each only names its wording and messages.
+pub(super) fn view_naming_panel<'a>(
+    panel: NamingPanel,
+    base: Element<'a, Message>,
+    name: &'a str,
+    note: Option<&'static str>,
+) -> Element<'a, Message> {
+    let NamingPanel {
+        heading,
+        placeholder,
+        input_id,
+        on_input,
+        submit,
+        delete,
+        close,
+    } = panel;
+    let mut content = Column::new()
+        .spacing(10)
+        .align_x(iced::alignment::Horizontal::Center)
+        .push(
+            Text::new(heading)
+                .size(PANEL_TEXT_SIZE)
+                .color(theme::TITLE_TAPE),
+        )
+        .push(
+            TextInput::new(placeholder, name)
+                .id(input_id)
+                .on_input(on_input)
+                .on_submit(submit.clone())
+                .style(|_theme, status| style::chrome_text_input_style(status)),
+        );
+    if let Some(note) = note {
+        content = content.push(Text::new(note).color(theme::TEXT));
+    }
+    content = content.push(
+        Row::new()
+            .spacing(10)
+            .push(labeled_button("Save", submit))
+            .push(labeled_button("Delete", delete))
+            .push(labeled_button("Close", close.clone())),
+    );
+    modal_overlay(base, content, close)
 }
