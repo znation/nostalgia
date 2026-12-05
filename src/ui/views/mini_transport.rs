@@ -200,10 +200,9 @@ pub(super) fn mini_volume_slider(volume: f32) -> Element<'static, Message> {
     )
 }
 
-/// The compact row in its shared strip geometry: full width, `height` tall, vertically centered,
-/// and padded 6px horizontally so the volume slider lands at the same right edge in both places it
-/// appears. The caller supplies the height and wraps the result in its chrome, so the strips
-/// cannot drift apart.
+/// The compact row in its strip geometry: full width, `height` tall, vertically centered,
+/// and padded 6px horizontally. The caller supplies the height and wraps the result in its chrome,
+/// so the strip cannot drift from the row spec.
 pub(super) fn mini_transport_strip<'a>(
     mode: TransportMode,
     elapsed_visible: bool,
@@ -218,8 +217,8 @@ pub(super) fn mini_transport_strip<'a>(
     )
 }
 
-/// Wraps a compact row in the fill-width, fixed-height, centered, 6px-padded container both strips
-/// use, so their geometry cannot drift apart.
+/// Wraps the library strip's compact row in the fill-width, fixed-height, centered, 6px-padded
+/// container, so its geometry follows the row spec rather than the caller's.
 fn mini_transport_strip_container<'a>(
     row: Row<'a, Message>,
     height: f32,

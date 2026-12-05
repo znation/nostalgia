@@ -93,7 +93,8 @@ where
 /// after the shared state changes; its payload is ignored. No timeout bounds
 /// this call: the service's transport methods lock and send a command to the
 /// audio worker, so unlike a fetch or a play they cannot hang on a network.
-/// `action` is injected so the UI's four arms share the clone-and-report
+/// `action` is injected so every transport caller (play/pause toggle, explicit
+/// play, pause, stop, and the fading stop) shares the clone-and-report
 /// plumbing while each names only the service call it runs.
 pub(super) fn transport_into<E, Fut>(
     service: &AppleMusicService,

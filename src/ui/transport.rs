@@ -247,7 +247,7 @@ mod tests {
     // last song re-lands on the last, Previous from the first on the first.
     // The wrap tests above pass `true`; these pin the off half of the
     // boundary at the unit level, while the arm-level repeat tests in
-    // `tests.rs` reach it only through `update`.
+    // `src/ui/tests/stepping_tests.rs` reach it only through `update`.
     #[test]
     fn next_stays_on_last_without_repeat() {
         assert_next(Some("song-3"), false, "song-3");

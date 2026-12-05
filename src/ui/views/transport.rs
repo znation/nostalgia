@@ -47,11 +47,11 @@ const TOOLTIP_WORD_SIZE: f32 = 16.0;
 /// color, not a word) can resize it and reflow every widget after it in the row. Returned as
 /// `Element`s so the width each button requests is observable in a test.
 pub(super) fn transport_buttons(repeat: bool, shuffle: bool) -> [Element<'static, Message>; 7] {
-    // The widths, in pixels, of the two text toggles' widest labels: Repeat
-    // must fit "Repeat: Off" and Shuffle must fit "Shuffle: Off". They are
-    // the face widths measured from the running window (see the qa
-    // reproduction), so at rest each button keeps the width its label
-    // already had. The glyph widths live in `transport_glyphs`.
+    // The five glyph buttons, each at the fixed width `transport_glyphs`
+    // carries, wrapped in a hover tooltip holding its word. The two LED
+    // toggles pushed after them keep their own pinned widths
+    // (`REPEAT_WIDTH`, `SHUFFLE_WIDTH`), so neither a state change nor a
+    // label change can reflow the row.
     let [previous, play, pause, stop, next] =
         transport_glyphs().map(|(glyph, word, width, message)| {
             let button = fixed_width_button(glyph, width, theme::shape_font(), message);

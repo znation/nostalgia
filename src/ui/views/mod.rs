@@ -15,11 +15,15 @@
 //! single-shade-bar view), `mini_transport` (the compact row the library footer builds and the
 //! shade bar re-specs at the title bar's smaller text sizes), `now_playing` (the LCD well, title row, indicator strip, status row, and
 //! visualizer row, with its pure label, time, and marquee resolution in
-//! `now_playing::text`), `seek_bar`, `transport`, and `equalizer`
+//! `now_playing::text`), `seek_bar`, `transport`, `equalizer`, and `modal` (the
+//! shared modal overlay the transient panels stack through, plus the naming panel
+//! the two Save panels share), `file_info`, `jump_time`, `jump_file`, `save_list`,
+//! and `save_preset`
 //! — while the chrome helpers, slider specs, and track-length formatting the
 //! panels share ([`spacer`], [`labeled_button`], [`fixed_width_button`],
 //! [`chrome_slider`], and [`format_track_time`]) live here. The transient
-//! overlays are `about`, `options`, `file_info`, `jump_time`, and `jump_file`.
+//! overlays are `about`, `options`, `file_info`, `jump_time`, `jump_file`,
+//! `save_list`, and `save_preset`.
 
 use iced::{
     Color, Element, Length,
@@ -159,13 +163,15 @@ fn spacer(width: f32) -> Space {
 /// A button showing a single text label that emits `message` on press.
 ///
 /// The browse Back, Open, Top, Sort, Reload, Clear, All Songs, All Albums,
-/// Playlists, and Retry buttons call this directly; the equalizer panel's
+/// Playlists, and Retry buttons, the options menu's rows, and the transient
+/// panels' Close / Save / Delete buttons call this directly; the equalizer panel's
 /// on/off button reaches it through [`toggle_button`] with its own face
 /// (the pixel-font split's part 3/4);
-/// the transport row's seven buttons (Previous, Play, Pause, Stop, Next,
-/// Repeat, Shuffle), the five in each compact strip (the shade strip and the
-/// library footer), and the title bar's shade, minimize, and close buttons
-/// reach it through [`fixed_width_button`]. They all build the same
+/// the transport row's five glyph buttons (Previous, Play, Pause, Stop, Next),
+/// the library footer's compact strip, and the row's `≡` options button reach it
+/// through [`fixed_width_button`]; the Repeat and Shuffle LED toggles and the
+/// title bar's and shade bar's own buttons build fixed-width widgets directly. They
+/// all build the same
 /// `Button::new(Text::new(..)).on_press(..)` widget, so that expression lives
 /// here once instead of being repeated at every call site. The label is
 /// `'static` — a literal, or a `&'static str` such as
@@ -217,8 +223,9 @@ fn toggle_button(
 
 /// A [`fixed_width_button`] that sinks while `on` (see [`style::toggle_button_style`]). This is the
 /// one place the sunken-on rule is applied to a fixed-width toggle: the transport row's `EQ` and
-/// `PL`, Repeat, Shuffle, and the equalizer's `AUTO` build through it (the title bar's `M` applies
-/// the same style itself).
+/// `PL` (through `transport::panel_toggle_button`) and the equalizer's `AUTO` build through it (the
+/// title bar's and shade bar's `M` apply the same style themselves, and the Repeat and Shuffle
+/// LED toggles stay raised in both states).
 fn fixed_width_toggle_button(
     label: &'static str,
     width: f32,

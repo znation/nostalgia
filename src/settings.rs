@@ -419,6 +419,6 @@ impl Settings {
     }
 }
 
-// Tests live in a sibling file (`src/audio/tests/`, `src/apple_music/tests/`).
+// This module's tests live in the sibling file `src/settings/tests.rs`.
 #[cfg(test)]
 mod tests;
