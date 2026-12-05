@@ -138,8 +138,11 @@ pub struct AppleMusicService {
 /// the variable is unset, blank, or not valid UTF-8, sign-in is skipped, the
 /// saved token is left inert, and the sample library stays in use; the skip
 /// line names which of those three cases applies (see [`startup_token`]). A
-/// thread the OS refuses to start is logged rather than aborting the player,
-/// which then keeps the sample library (see [`start_sign_in`]).
+/// saved token the seed refuses (blank, malformed) is reported before the
+/// browser flow starts, so the launch does not look like a first run (see
+/// [`saved_seed_refusal_line`]). A thread the OS refuses to start is logged
+/// rather than aborting the player, which then keeps the sample library (see
+/// [`start_sign_in`]).
 pub fn init_service(
     state: Arc<Mutex<AppState>>,
     saved_user_token: Option<&str>,
@@ -153,12 +156,14 @@ pub fn init_service(
         Arc::new(StdReporter),
         std::env::var("APPLE_MUSIC_DEVELOPER_TOKEN"),
         saved_user_token,
+        start_sign_in,
     )
 }
 
-/// [`init_service`] with the audio backend, the reporter, and the environment
-/// read injected, so a test records the skip and reuse lines the startup wiring
-/// raises without touching the process environment.
+/// [`init_service`] with the audio backend, the reporter, the environment read,
+/// and the sign-in starter injected, so a test records the skip, reuse, and
+/// saved-sign-in-refusal lines the startup wiring raises without touching the
+/// process environment or opening a browser.
 #[allow(dead_code)]
 fn init_service_with(
     state: Arc<Mutex<AppState>>,
@@ -166,6 +171,7 @@ fn init_service_with(
     reporter: Arc<dyn Reporter>,
     developer_token: Result<String, std::env::VarError>,
     saved_user_token: Option<&str>,
+    start: impl FnOnce(AppleMusicService, String),
 ) -> AppleMusicService {
     let service = AppleMusicService::with_reporter(
         state,
@@ -183,17 +189,32 @@ fn init_service_with(
             return service;
         }
     };
-    if let Some(saved) = saved_user_token
-        && service.seed_session(&developer_token, saved).is_ok()
-    {
-        service.report(
-            ReportChannel::Stdout,
-            "Apple Music sign-in skipped: the saved sign-in was reused",
-        );
-        return service;
+    if let Some(saved) = saved_user_token {
+        match service.seed_session(&developer_token, saved) {
+            Ok(()) => {
+                service.report(
+                    ReportChannel::Stdout,
+                    "Apple Music sign-in skipped: the saved sign-in was reused",
+                );
+                return service;
+            }
+            Err(error) => service.report(ReportChannel::Stdout, saved_seed_refusal_line(&error)),
+        }
     }
-    start_sign_in(service.clone(), developer_token);
+    start(service.clone(), developer_token);
     service
+}
+
+/// The startup line naming why a saved sign-in could not be reused and that
+/// the browser flow runs instead. The seed error already names the offending
+/// field and what is wrong with it, so the line only adds the consequence and
+/// the fix; without it the launch looks like a first run and the user has no
+/// way to know the settings file's `music_kit_user_token=` line is at fault.
+fn saved_seed_refusal_line(error: &AppleMusicError) -> String {
+    format!(
+        "Apple Music could not reuse the saved sign-in: {error}; \
+         the sign-in page will open again"
+    )
 }
 
 impl AppleMusicService {

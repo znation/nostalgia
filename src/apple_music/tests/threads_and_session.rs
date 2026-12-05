@@ -407,6 +407,7 @@ fn a_skipped_startup_sign_in_names_its_reason_through_the_reporter_seam() {
         Arc::clone(&recorder) as Arc<dyn super::Reporter>,
         Err(std::env::VarError::NotPresent),
         None,
+        start_sign_in,
     );
 
     assert!(service.session().is_none());
@@ -433,6 +434,7 @@ fn a_reused_saved_sign_in_is_reported_through_the_reporter_seam() {
         Arc::clone(&recorder) as Arc<dyn super::Reporter>,
         Ok("ey1.dev.ey".to_string()),
         Some("ey1.user.ey"),
+        start_sign_in,
     );
 
     assert!(service.session().is_some());
@@ -443,4 +445,58 @@ fn a_reused_saved_sign_in_is_reported_through_the_reporter_seam() {
             "Apple Music sign-in skipped: the saved sign-in was reused".to_string(),
         )]
     );
+}
+
+// The saved-sign-in-refusal route: a settings file whose saved token the seed
+// refuses must say so before the browser flow starts, otherwise the launch is
+// indistinguishable from a first run and the offending `music_kit_user_token=`
+// line is never pointed at. The starter is injected so the test records that
+// the browser flow still runs without opening a browser.
+#[test]
+fn an_unreusable_saved_sign_in_is_reported_and_the_browser_flow_still_runs() {
+    for saved in ["", "   ", "not-a-jwt", "only.two"] {
+        let recorder = Arc::new(RecordingReporter::new());
+        let started = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let started_for_starter = Arc::clone(&started);
+
+        let service = init_service_with(
+            Arc::new(Mutex::new(AppState::default())),
+            Arc::new(crate::audio::SilentOutput) as Arc<dyn AudioOutput>,
+            Arc::clone(&recorder) as Arc<dyn super::Reporter>,
+            Ok("ey1.dev.ey".to_string()),
+            Some(saved),
+            move |service, developer_token| {
+                started_for_starter
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .push(developer_token);
+                drop(service);
+            },
+        );
+
+        assert!(service.session().is_none(), "{saved:?} must not store one");
+        assert_eq!(
+            *started
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+            vec!["ey1.dev.ey".to_string()],
+            "{saved:?} must still start the browser flow"
+        );
+        let recorded = recorder.recorded();
+        assert_eq!(recorded.len(), 1, "{saved:?} must raise one line");
+        let (channel, line) = recorded.first().unwrap();
+        assert_eq!(*channel, ReportChannel::Stdout);
+        assert!(
+            line.starts_with("Apple Music could not reuse the saved sign-in: "),
+            "{line:?} for {saved:?}"
+        );
+        assert!(
+            line.contains("the sign-in page will open again"),
+            "{line:?}"
+        );
+        assert!(
+            line.contains("the user token"),
+            "{line:?} must name the field at fault"
+        );
+    }
 }

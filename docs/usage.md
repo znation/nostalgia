@@ -326,7 +326,11 @@ variable reuses that sign-in — no browser, no sign-in page, and the first libr
 the signed-in one. A blank, malformed, or stale saved token (one Apple Music has stopped
 answering) is ignored or fails over exactly like the unset case: the sign-in page opens again on a
 stale or malformed one, and the saved line is left alone until a fresh browser sign-in overwrites
-it. Once a stale token does seed a session, its queries are not answered by the sample library —
+it. When the saved line is the one at fault the launch says so on stdout — `Apple Music could not
+reuse the saved sign-in: the user token must be a three-segment base64url JWT, but ...; the sign-in
+page will open again` — so a relaunch that suddenly shows the sign-in page again names the
+`music_kit_user_token=` line instead of looking like a first run (a token Apple Music merely
+rejects is well-formed, so that case still prints no line). Once a stale token does seed a session, its queries are not answered by the sample library —
 they reach Apple Music and fail with a browse-panel failure report naming the rejected sign-in
 ("Apple Music rejected the signed-in request — sign in again and restart the player"), which a
 fresh browser sign-in overwrites; a throttled query (Apple Music answering HTTP 429 after too
