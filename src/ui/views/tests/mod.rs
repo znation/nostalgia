@@ -207,3 +207,4 @@ mod now_playing;
 mod seek_wheel;
 mod shade;
 mod transport;
+mod visualizer;
