@@ -41,8 +41,8 @@ pub(crate) enum AudioCall {
 /// always emits — the play-time volume set to the default `0.5`, the balance
 /// set to the default `0.0`, the default flat/disabled equalizer, then
 /// [`PREVIEW_URL`] — followed by `expected`, the calls under test. The
-/// `apple_music` service tests and the `ui` transport tests both need that
-/// prefix, so it lives here once.
+/// `apple_music` service tests and the `ui` transport, stepping and flat-list
+/// tests need that prefix, so it lives here once.
 pub(crate) fn assert_preview_calls(calls: &[AudioCall], expected: &[AudioCall]) {
     let mut wanted = vec![
         AudioCall::SetVolume(0.5),

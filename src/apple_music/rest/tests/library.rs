@@ -187,9 +187,10 @@ fn valid_json_that_is_not_the_search_envelope_names_the_search_envelope() {
 }
 
 /// A two-page query is read in full: `first` answers the initial request and
-/// its same-origin `next` link is followed to `second`. The search and the
-/// three flat-list pagination tests all run this scaffold, differing only in
-/// the response bodies, the followed URL, and the expected ids.
+/// its same-origin `next` link is followed to `second`. The library search and
+/// the four flat-list and playlist-track pagination tests all run this
+/// scaffold, differing only in the response bodies, the followed URL, and the
+/// expected ids.
 fn assert_follows_next_page<T>(
     first: &str,
     second: &str,

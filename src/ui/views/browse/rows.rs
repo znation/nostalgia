@@ -411,8 +411,9 @@ pub(in crate::ui::views) fn list_with_count<'a>(
     with_footer(list, list_count_summary(count, singular, plural))
 }
 
-/// Builds a song list: the shared body of [`super::view_songs`] and
-/// [`super::view_all_songs`], mapping each song to a [`song_row`] by its
+/// Builds a song list: the shared body of [`super::view_songs`],
+/// [`super::view_all_songs`] and [`super::view_recently_played`], mapping each
+/// song to a [`song_row`] by its
 /// position in `songs` and pairing it with the cached title and length at the
 /// same index (see [`song_row`]). `epoch` and `selected` reach
 /// [`scrollable_list`], so every row press selects and the selected row draws

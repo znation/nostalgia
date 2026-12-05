@@ -151,7 +151,7 @@ impl<T> BrowseList<T> {
     /// list was not replaced after the row was rendered) and `index` must
     /// still name a row. Either failure means the press outlived its list and
     /// must be a no-op, so the epoch check and the bounds check live here once
-    /// instead of in each of the four selection arms.
+    /// instead of in every selection arm.
     pub(super) fn select(&self, epoch: u64, index: usize) -> Option<&T> {
         if epoch != self.epoch {
             return None;

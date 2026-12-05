@@ -117,9 +117,10 @@ pub(super) fn test_generation() -> RequestGeneration {
 /// A fresh player over the shared three-song stepping album
 /// ([`stepping_songs`]) with `current` recorded as the shared state's
 /// current track — the starting shape the Next/Previous wiring tests step
-/// from. Nine tests build this same `test_player`-plus-fixture setup; they
-/// differ in the starting track (or its absence) and, for the two Shuffle
-/// tests, the shared Shuffle flag, so it lives here once.
+/// from. The stepping, shuffle, Ctrl-click, scroll, row-pitch and screen tests
+/// all build this same `test_player`-plus-fixture setup; they differ in the
+/// starting track (or its absence) and, on the shuffle tests, the shared
+/// Shuffle flag, so it lives here once.
 pub(super) fn player_stepping_from(current: Option<&str>) -> (WinampPlayer, Arc<Mutex<AppState>>) {
     let (mut player, state) = test_player();
     player.songs.items = stepping_songs();
@@ -221,9 +222,9 @@ pub(super) fn player_with_window_id() -> (WinampPlayer, Arc<Mutex<AppState>>) {
 
 /// Seeds `player`'s browse buffers with the shared [`sample_artist`],
 /// [`sample_album`], [`sample_song`], and [`sample_playlist`] fixtures — the
-/// "loaded" browse shape. The failure-arm test and the two view-construction
-/// tests all build this same six-list setup before exercising their own
-/// contract, so it lives here once.
+/// "loaded" browse shape. The browse, window, screen, shade, shortcut and
+/// file-info tests all build this same six-list setup before exercising their
+/// own contract, so it lives here once.
 pub(super) fn seed_browse_lists(player: &mut WinampPlayer) {
     player.artists.items = vec![sample_artist()];
     player.albums.items = vec![sample_album()];
@@ -429,10 +430,9 @@ pub(super) async fn drive_task(task: Task<Message>, what: &str, mut check: impl 
 
 /// Drives `task` to completion and returns its single output message — the
 /// message the iced runtime would deliver. [`drive_task`] hands a task's
-/// output to a callback for inspection; the tests that must feed that output
-/// back through `update` (the two slow-stale browse tests, the superseded
-/// mapper-to-update test, the two play-completion tests, and
-/// [`drive_fetch_and_assert_loaded`]) instead need the message itself, so
+/// output to a callback for inspection; tests that must feed that output back
+/// through `update` — the stale-reply, browse, saved-list, flat-list,
+/// shortcut and play-completion tests — instead need the message itself, so
 /// the capture-and-return plumbing lives here once. `what` names the task
 /// in `drive_task`'s timeout panic. Callers on a plain thread reach this
 /// through `futures::executor::block_on`, the same way the stepping tests
@@ -993,7 +993,7 @@ pub(super) async fn assert_track_played(
 }
 
 /// Drives `task` to its single output and asserts it is
-/// `Message::TransportSettled`, the completion the four transport arms emit.
+/// `Message::TransportSettled`, the completion every transport arm emits.
 /// The arms all schedule the same payload-less completion, so the
 /// drive-and-assert block lives here once and each call site only names the
 /// action it drove.
@@ -1047,9 +1047,9 @@ pub(super) fn assert_message_schedules_work(player: &mut WinampPlayer, message: 
 /// a window id, in the order the title bar renders them: the draggable band,
 /// minimize, and close. The always-on-top, shade, and About toggles also touch
 /// the window, but each flips a player flag before its window call, so they
-/// keep their own tests. The two tests below drive this set against the two
-/// window-id states — no work before `boot`'s query resolves, work after — so a
-/// new no-op window action is added here once rather than to both loops.
+/// keep their own tests. The `window_tests` pair drives this set against the
+/// two window-id states — no work before `boot`'s query resolves, work after —
+/// so a new no-op window action is added here once rather than to both loops.
 pub(super) const TITLE_BAR_WINDOW_ACTIONS: [Message; 3] = [
     Message::WindowDragged,
     Message::MinimizeWindow,
@@ -1058,7 +1058,7 @@ pub(super) const TITLE_BAR_WINDOW_ACTIONS: [Message; 3] = [
 
 /// Drives a step `message` twice from `start` — once with Repeat off (the
 /// default) and once with Repeat on — and asserts the index it lands on
-/// each time. The Next and Previous repeat-flag tests below pin the same
+/// each time. The Next and Previous repeat-flag tests in `stepping_tests` pin the same
 /// shape: step from the album's edge, re-land on that edge with Repeat off,
 /// then wrap to the opposite end with Repeat on. Only the message, the
 /// starting song, and the two expected indices differ, so the
@@ -1273,8 +1273,6 @@ pub(super) fn artist_names(player: &WinampPlayer) -> Vec<&str> {
 /// reveal offsets from.
 pub(super) const ROW: f32 = views::BROWSE_ROW_HEIGHT;
 /// The browse list's inner padding, the offset the same tests add to a row's
-/// position when they work out the reveal they expect.
-/// The browse list's inner padding, the offset the same tests add to a row's
 /// position when working out the reveal they expect.
 pub(super) const PAD: f32 = views::BROWSE_LIST_PADDING;
 
@@ -1316,8 +1314,9 @@ pub(super) fn twenty_artists_with_row_ten_selected() -> WinampPlayer {
 /// album-2's songs ([`second_album_songs`]), which replaces `songs`. Returns
 /// the player and the shared state's current track, so a Now Playing bar test
 /// can assert the bar still names the played track after the browse-away that
-/// used to leave it showing the raw id. The three bar tests below share this
-/// exact play-then-browse flow, so it lives here once.
+/// used to leave it showing the raw id. The Now Playing readout, spectrum,
+/// shade, screen and position-poll tests share this exact play-then-browse
+/// flow, so it lives here once.
 pub(super) fn play_song_1_then_browse_to_album_2() -> (WinampPlayer, Option<String>) {
     let (mut player, state) = test_player();
     let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
@@ -1345,8 +1344,8 @@ pub(super) fn play_song_1_then_browse_to_album_2() -> (WinampPlayer, Option<Stri
 /// shapes all need the per-frame assembly driven at every level, and iced
 /// `Element`s expose no tree introspection, so the observable contract is
 /// that `view` builds its tree without panicking over the app's input
-/// space. Shared by the two construction tests below so a new browse level
-/// is exercised in both at once.
+/// space. Shared by the screen and shade construction tests so a new browse
+/// level is exercised in both at once.
 pub(super) fn construct_view_in_every_browse_view(player: &mut WinampPlayer) {
     for current_view in BROWSE_VIEWS {
         player.current_view = current_view;

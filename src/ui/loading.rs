@@ -85,8 +85,8 @@ where
 /// Runs a transport future through iced's runtime and maps its completion to
 /// [`Message::TransportSettled`].
 ///
-/// The transport twin of [`play_into`], for the four Play/Pause/Stop
-/// transitions: they carry no track and no generation — a pause or stop cannot
+/// The transport twin of [`play_into`], for the Play/Pause/Stop transitions:
+/// they carry no track and no generation — a pause or stop cannot
 /// be superseded by a newer play — so success maps straight to the completion
 /// and a backend error is logged through [`transport_failure_report`] first.
 /// The completion message exists only so iced re-renders the Now Playing bar

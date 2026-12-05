@@ -56,14 +56,10 @@ pub(crate) fn single_song_album() -> Vec<Song> {
 }
 
 /// The one-song album the browse-away tests land on after leaving `album-1`:
-/// album-2's "song-4" / "B-side".
-/// `songs_loaded_replaces_the_previous_albums_songs` and
-/// `now_playing_label_keeps_the_track_name_after_browsing_to_another_album`
-/// need this list, as do
-/// `album_selected_clears_the_previous_albums_songs`,
-/// `selection_messages_with_a_stale_epoch_or_index_do_nothing`,
-/// `track_selected_stale_press_leaves_known_tracks_untouched`, and the three
-/// bar tests through `play_song_1_then_browse_to_album_2`; a retitle or id
+/// album-2's "song-4" / "B-side". The browse, readout, flat-list, jump,
+/// preview-end, recently-played and stepping tests need this list, and the Now
+/// Playing bar tests reach it through
+/// `play_song_1_then_browse_to_album_2`; a retitle or id
 /// change in one copy would silently diverge from the others, so it lives
 /// here once, next to [`single_song_album`], and is compiled only for tests.
 pub(crate) fn second_album_songs() -> Vec<Song> {
