@@ -434,6 +434,63 @@ fn window_id_resolved_measures_a_restored_shade() {
     assert_message_schedules_no_work(&mut player, Message::WindowIdResolved(Some(id)));
 }
 
+// A launch that saved both always-on-top and shade must schedule both window
+// actions: `assert_message_schedules_work` cannot tell them apart, since one
+// task also reads as "some work", so this drives the batched task's stream and
+// names each action. Dropping either half would leave a pinned, rolled-up
+// launch unmeasured: it never resizes to the strip and its first unshade has
+// no size to restore.
+#[test]
+fn window_id_resolved_batches_a_saved_level_with_a_restored_shade_measurement() {
+    let (mut player, _state) = test_player();
+    player.always_on_top = true;
+    player.shaded = true;
+    let id = iced::window::Id::unique();
+
+    let task = update(&mut player, Message::WindowIdResolved(Some(id)));
+    let (level, measurement) = futures::executor::block_on(two_window_actions(task, id));
+
+    assert!(level, "the saved always-on-top level must still be applied");
+    assert!(
+        measurement,
+        "the restored shade must still query the launch size"
+    );
+}
+
+/// Whether the first two window actions a task emits for `id` are the
+/// always-on-top level and the size query, each awaited under
+/// [`TASK_TIMEOUT`]. The batched actions are both available immediately, while
+/// the stream then waits on the size reply this bare test runtime never
+/// services, so the two polls — not a drain — are the bounded read.
+async fn two_window_actions(task: Task<Message>, id: iced::window::Id) -> (bool, bool) {
+    use futures::StreamExt;
+
+    let mut stream =
+        iced_runtime::task::into_stream(task).expect("the boot handler must schedule work");
+    let mut level = false;
+    let mut measurement = false;
+    for _ in 0..2 {
+        let action = await_or_timeout("boot window actions", TASK_TIMEOUT, stream.next())
+            .await
+            .expect("the boot handler must schedule two window actions");
+        match action {
+            iced_runtime::Action::Window(iced_runtime::window::Action::SetLevel(
+                action_id,
+                iced::window::Level::AlwaysOnTop,
+            )) if action_id == id => {
+                level = true;
+            }
+            iced_runtime::Action::Window(iced_runtime::window::Action::GetSize(action_id, _))
+                if action_id == id =>
+            {
+                measurement = true;
+            }
+            other => panic!("the boot handler scheduled an unexpected action: {other:?}"),
+        }
+    }
+    (level, measurement)
+}
+
 #[test]
 fn toggle_window_shade_without_a_window_id_still_flips_the_flag() {
     let (mut player, _state) = test_player();

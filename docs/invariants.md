@@ -2146,6 +2146,7 @@ both apply. `views::view_shade_strip` is re-exported by `src/ui/views/mod.rs`.
 - `title_bar_height_pins_the_shade_strip` (in `src/ui/tests/shade_tests.rs`)
 - `root_view_footer_shows_elapsed_over_total` (in `src/ui/tests/screen_tests.rs`)
 - `window_id_resolved_measures_a_restored_shade` (in `src/ui/tests/window_tests.rs`)
+- `window_id_resolved_batches_a_saved_level_with_a_restored_shade_measurement` (in `src/ui/tests/window_tests.rs`)
 - `toggle_window_shade_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `saved_shade_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
 
