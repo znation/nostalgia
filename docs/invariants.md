@@ -3332,6 +3332,7 @@ width, while `views::visible_spectrum` applies `WinampPlayer::visualizer_visible
 - `spectrum_bands_zero_a_band_at_or_above_nyquist` (in `src/audio/tests/sources.rs`)
 - `spectrum_analyzer_bars_light_the_bin_matching_the_sine` (in `src/audio/tests/sources.rs`)
 - `spectrum_analyzer_bars_read_zero_without_a_representable_tone` (in `src/audio/tests/sources.rs`)
+- `spectrum_bands_read_every_tone_in_a_mixed_window` (in `src/audio/tests/sources.rs`)
 - `meter_source_passes_samples_through_and_records_their_spectrum` (in `src/audio/tests/sources.rs`)
 - `meter_source_failed_seek_keeps_the_recorded_window` (in `src/audio/tests/sources.rs`)
 - `meter_source_seek_keeps_the_downmix_phase` (in `src/audio/tests/sources.rs`)

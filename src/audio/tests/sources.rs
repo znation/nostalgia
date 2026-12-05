@@ -148,6 +148,68 @@ fn spectrum_bands_zero_a_band_at_or_above_nyquist() {
     }
 }
 
+// The analysis walks the window once while carrying a state pair per
+// frequency, so every frequency still reads its own tone: three tones at once
+// each light the band they are centered on and barely register anywhere else,
+// the same readings the tones would get one at a time.
+#[test]
+fn spectrum_bands_read_every_tone_in_a_mixed_window() {
+    // 1 kHz, 3 kHz and 12 kHz at a third amplitude each, so a full-scale band
+    // reading is 1/3.
+    let samples: Vec<f32> = (0..SPECTRUM_WINDOW)
+        .map(|index| {
+            [1_000.0, 3_000.0, 12_000.0]
+                .iter()
+                .map(|frequency| {
+                    (std::f32::consts::TAU * frequency * index as f32 / 44_100.0).sin() / 3.0
+                })
+                .sum()
+        })
+        .collect();
+    let bands = spectrum_bands(&samples, 44_100);
+    for band in [4, 5, 7] {
+        assert!(
+            bands[band] > 0.30,
+            "band {band} must read its tone in a mixed window, got {}",
+            bands[band]
+        );
+    }
+    for (index, band) in bands.iter().enumerate() {
+        if !matches!(index, 4 | 5 | 7) {
+            assert!(
+                *band < 0.05,
+                "band {index} must stay quiet in a mixed window, got {band}"
+            );
+        }
+    }
+
+    // The fine field resolves the same way: 1 kHz lands in bin 40 and 8 kHz in
+    // bin 66, each reading its own half-amplitude tone.
+    let both: Vec<f32> = (0..SPECTRUM_WINDOW)
+        .map(|index| {
+            [1_000.0, 8_000.0]
+                .iter()
+                .map(|frequency| {
+                    (std::f32::consts::TAU * frequency * index as f32 / 44_100.0).sin() / 2.0
+                })
+                .sum()
+        })
+        .collect();
+    let bars = spectrum_analyzer_bars(&both, 44_100);
+    // Bin 40's center (1008 Hz) sits about 0.74 window bins off the 1 kHz
+    // tone, so it reads about 0.39 of its 0.5 amplitude rather than 0.5.
+    assert!(bars[40] > 0.35, "bin 40 must read the 1 kHz tone: {bars:?}");
+    assert!(bars[66] > 0.45, "bin 66 must read the 8 kHz tone: {bars:?}");
+    for (index, bar) in bars.iter().enumerate() {
+        if index != 40 && index != 66 {
+            assert!(
+                *bar < 0.10,
+                "bin {index} must stay quiet with two tones present, got {bar}"
+            );
+        }
+    }
+}
+
 // The meter adapter must not alter the audio: every sample it records is also
 // returned, it delegates its source's format and length, and a seek clears the
 // window so pre-seek audio is not analyzed at the new position.

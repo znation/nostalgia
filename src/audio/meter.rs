@@ -249,11 +249,16 @@ pub(super) fn spectrum_bands(samples: &[f32], sample_rate: u32) -> [f32; BAND_CO
         return bands;
     }
     let nyquist = sample_rate as f32 / 2.0;
-    for (band, frequency) in bands.iter_mut().zip(BAND_HZ) {
-        if frequency >= nyquist {
-            continue;
-        }
-        *band = goertzel_amplitude(samples, frequency, sample_rate).clamp(0.0, 1.0);
+    // The band list and the amplitudes come from the same frequencies in the
+    // same order, so zipping the bands that clear Nyquist onto them lines each
+    // amplitude up with the band it was computed at.
+    let below_nyquist = (0..BAND_COUNT).filter(move |index| BAND_HZ[*index] < nyquist);
+    let centers = BAND_HZ
+        .into_iter()
+        .filter(move |frequency| *frequency < nyquist);
+    for (index, amplitude) in below_nyquist.zip(goertzel_amplitudes(samples, centers, sample_rate))
+    {
+        bands[index] = amplitude.clamp(0.0, 1.0);
     }
     bands
 }
@@ -285,30 +290,59 @@ pub(super) fn spectrum_analyzer_bars(samples: &[f32], sample_rate: u32) -> [f32;
     }
     let nyquist = sample_rate as f32 / 2.0;
     let edges = analyzer_edges();
-    for (bar, (low, high)) in bars.iter_mut().zip(edges.iter().zip(&edges[1..])) {
-        let center = low.sqrt() * high.sqrt();
-        if center >= nyquist {
-            continue;
-        }
-        *bar = goertzel_amplitude(samples, center, sample_rate).clamp(0.0, 1.0);
+    // The edges are ascending, so the surviving centers are a prefix of the
+    // columns and zipping them onto `bars` lines each amplitude up with its
+    // column.
+    let centers = edges
+        .iter()
+        .zip(&edges[1..])
+        .map(|(low, high)| low.sqrt() * high.sqrt())
+        .filter(move |center| *center < nyquist);
+    for (bar, amplitude) in bars
+        .iter_mut()
+        .zip(goertzel_amplitudes(samples, centers, sample_rate))
+    {
+        *bar = amplitude.clamp(0.0, 1.0);
     }
     bars
 }
 
-/// The normalized Goertzel magnitude of `frequency` over `samples`.
-fn goertzel_amplitude(samples: &[f32], frequency: f32, sample_rate: u32) -> f32 {
-    let omega = 2.0 * std::f32::consts::PI * frequency / sample_rate as f32;
-    let coefficient = 2.0 * omega.cos();
-    let mut previous = 0.0_f32;
-    let mut before_previous = 0.0_f32;
+/// The normalized Goertzel magnitude of each frequency in `frequencies` over
+/// `samples`, in the order they are given.
+///
+/// One pass over the window carries a state pair per frequency, so analyzing
+/// the meter's bands and analyzer columns costs two walks of the window per
+/// poll rather than one walk per frequency — 88 walks while the analyzer spans
+/// [`ANALYZER_BINS`] columns. The arithmetic per frequency is the same as running the
+/// recurrence for that frequency alone, so each magnitude comes out bit for bit
+/// the same.
+fn goertzel_amplitudes(
+    samples: &[f32],
+    frequencies: impl Iterator<Item = f32>,
+    sample_rate: u32,
+) -> Vec<f32> {
+    let scale = sample_rate as f32;
+    let mut states: Vec<(f32, f32, f32)> = frequencies
+        .map(|frequency| {
+            let omega = 2.0 * std::f32::consts::PI * frequency / scale;
+            (2.0 * omega.cos(), 0.0_f32, 0.0_f32)
+        })
+        .collect();
     for &sample in samples {
-        let current = coefficient * previous - before_previous + sample;
-        before_previous = previous;
-        previous = current;
+        for (coefficient, previous, before_previous) in states.iter_mut() {
+            let current = *coefficient * *previous - *before_previous + sample;
+            *before_previous = *previous;
+            *previous = current;
+        }
     }
-    let magnitude = (previous * previous + before_previous * before_previous
-        - coefficient * previous * before_previous)
-        .max(0.0)
-        .sqrt();
-    2.0 * magnitude / samples.len() as f32
+    states
+        .iter()
+        .map(|(coefficient, previous, before_previous)| {
+            let magnitude = (previous * previous + before_previous * before_previous
+                - coefficient * previous * before_previous)
+                .max(0.0)
+                .sqrt();
+            2.0 * magnitude / samples.len() as f32
+        })
+        .collect()
 }
