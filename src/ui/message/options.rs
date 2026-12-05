@@ -1,0 +1,137 @@
+//! The transient OPTIONS menu's vocabulary: the choice each row applies and the
+//! rows in their shared drawing and keyboard order. The messages themselves
+//! stay in the parent module, so each row maps onto an existing `Message`.
+
+use super::Message;
+
+/// A row of the transient options menu, each naming the existing on/off
+/// toggle its press reuses after closing the menu. These choices introduce
+/// no additional settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::ui) enum OptionsChoice {
+    /// Reuses [`Message::ToggleAlwaysOnTop`].
+    AlwaysOnTop,
+    /// Reuses [`Message::ToggleTimeDisplay`].
+    TimeDisplay,
+    /// Reuses [`Message::ToggleAutoscroll`].
+    Autoscroll,
+    /// Reuses [`Message::ToggleVisualizer`].
+    Visualizer,
+    /// Reuses [`Message::ToggleEqualizerPanel`].
+    EqualizerPanel,
+    /// Reuses [`Message::ToggleLibraryPanel`].
+    LibraryPanel,
+    /// Reuses [`Message::FadeOutAndStop`].
+    FadeOutAndStop,
+    /// Reuses [`Message::ToggleStopAfterCurrent`].
+    StopAfterCurrent,
+    /// Reuses [`Message::ToggleRepeat`].
+    Repeat,
+    /// Reuses [`Message::ToggleShuffle`].
+    Shuffle,
+    /// Reuses the shared Manual playlist advance toggle
+    /// (`AppState::toggle_manual_advance`).
+    ManualAdvance,
+    /// Reuses [`Message::JumpTracksBack`].
+    JumpTracksBack,
+    /// Reuses [`Message::JumpTracksForward`].
+    JumpTracksForward,
+    /// Reuses [`Message::SeekBackward`].
+    SeekBackward,
+    /// Reuses [`Message::SeekForward`].
+    SeekForward,
+    /// Reuses [`Message::FirstTrack`].
+    StartOfList,
+    /// Reuses [`Message::LastTrack`].
+    EndOfList,
+    /// Opens the Jump to time panel when a preview of known length is loaded.
+    JumpTime,
+    /// Opens the Jump to File panel while a song list is showing.
+    JumpFile,
+    /// Opens the File info panel while a known track is current.
+    FileInfo,
+}
+
+/// Options rows in their shared drawing and keyboard order.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::ui) enum OptionsRow {
+    AlwaysOnTop,
+    TimeDisplay,
+    Autoscroll,
+    Visualizer,
+    EqualizerPanel,
+    LibraryPanel,
+    FadeOutAndStop,
+    StopAfterCurrent,
+    Repeat,
+    Shuffle,
+    ManualAdvance,
+    JumpTracksBack,
+    JumpTracksForward,
+    SeekBackward,
+    SeekForward,
+    StartOfList,
+    EndOfList,
+    JumpTime,
+    JumpFile,
+    FileInfo,
+    About,
+    Close,
+}
+
+impl OptionsRow {
+    pub(in crate::ui) const ALL: [Self; 22] = [
+        Self::AlwaysOnTop,
+        Self::TimeDisplay,
+        Self::Autoscroll,
+        Self::Visualizer,
+        Self::EqualizerPanel,
+        Self::LibraryPanel,
+        Self::FadeOutAndStop,
+        Self::StopAfterCurrent,
+        Self::Repeat,
+        Self::Shuffle,
+        Self::ManualAdvance,
+        Self::JumpTracksBack,
+        Self::JumpTracksForward,
+        Self::SeekBackward,
+        Self::SeekForward,
+        Self::StartOfList,
+        Self::EndOfList,
+        Self::JumpTime,
+        Self::JumpFile,
+        Self::FileInfo,
+        Self::About,
+        Self::Close,
+    ];
+
+    pub(in crate::ui) fn message(self) -> Message {
+        match self {
+            Self::AlwaysOnTop => Message::OptionsChoice(OptionsChoice::AlwaysOnTop),
+            Self::TimeDisplay => Message::OptionsChoice(OptionsChoice::TimeDisplay),
+            Self::Autoscroll => Message::OptionsChoice(OptionsChoice::Autoscroll),
+            Self::Visualizer => Message::OptionsChoice(OptionsChoice::Visualizer),
+            Self::EqualizerPanel => Message::OptionsChoice(OptionsChoice::EqualizerPanel),
+            Self::LibraryPanel => Message::OptionsChoice(OptionsChoice::LibraryPanel),
+            Self::FadeOutAndStop => Message::OptionsChoice(OptionsChoice::FadeOutAndStop),
+            Self::StopAfterCurrent => Message::OptionsChoice(OptionsChoice::StopAfterCurrent),
+            Self::Repeat => Message::OptionsChoice(OptionsChoice::Repeat),
+            Self::Shuffle => Message::OptionsChoice(OptionsChoice::Shuffle),
+            Self::ManualAdvance => Message::OptionsChoice(OptionsChoice::ManualAdvance),
+            Self::JumpTracksBack => Message::OptionsChoice(OptionsChoice::JumpTracksBack),
+            Self::JumpTracksForward => Message::OptionsChoice(OptionsChoice::JumpTracksForward),
+            Self::SeekBackward => Message::OptionsChoice(OptionsChoice::SeekBackward),
+            Self::SeekForward => Message::OptionsChoice(OptionsChoice::SeekForward),
+            Self::StartOfList => Message::OptionsChoice(OptionsChoice::StartOfList),
+            Self::EndOfList => Message::OptionsChoice(OptionsChoice::EndOfList),
+            Self::JumpTime => Message::OptionsChoice(OptionsChoice::JumpTime),
+            Self::JumpFile => Message::OptionsChoice(OptionsChoice::JumpFile),
+            Self::FileInfo => Message::OptionsChoice(OptionsChoice::FileInfo),
+            Self::About => Message::ToggleAbout,
+            Self::Close => Message::ToggleOptions,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

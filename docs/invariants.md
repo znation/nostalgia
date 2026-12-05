@@ -2275,7 +2275,7 @@ flips `WinampPlayer::marquee_autoscroll`. `options_shortcut` and
 - `alt_o_routes_captured_text_with_options_open_or_closed` (in `src/ui/tests/subscriptions_tests.rs`)
 - `options_navigation_routes_captured_search_keys_without_submitting` (in `src/ui/tests/subscriptions_tests.rs`)
 - `message_for_options_maps_up_down_enter_and_falls_back` (in `src/ui/shortcuts/tests.rs`)
-- `options_rows_map_to_mouse_messages_in_draw_order` (in `src/ui/message.rs`)
+- `options_rows_map_to_mouse_messages_in_draw_order` (in `src/ui/message/options/tests.rs`)
 - `options_row_style_highlights_selection_in_each_status` (in `src/ui/views/options.rs`)
 - `autoscroll_label_mirrors_the_flag` (in `src/ui/views/options.rs`)
 - `toggle_autoscroll_flips_the_flag_and_gates_needs_marquee` (in `src/ui/tests/panels_tests.rs`)
