@@ -30,8 +30,9 @@ appear at the left of a small status row beneath the title, with `MONO` and `STE
 at its right; the reported mode is lit green and the other dim. The prefix (`256 KBPS  44 KHZ`)
 appears only when the backend reports a format, falling back to the sample rate alone (`44 KHZ`)
 when it cannot compute the bitrate; with no reported format both labels stay dim and the prefix is
-absent. A loaded preview also drives a small ten-bar spectrum visualizer beneath the
-title, shaded from dark green at the rail through yellow to orange at its peaks and updating
+absent. A loaded preview also drives a fine-grained spectrum analyzer beneath the
+title — 78 one-pixel-wide columns across the LCD's analyzer field, like the base skin's —
+shaded from dark green at the rail through yellow to orange at its peaks and updating
 about four times a second while playback runs. A thin gray peak marker above each bar jumps up
 with the bar and then drops back slowly. The bars also jump up at once but sink back over about a
 second when a band goes quiet, faster than their markers. Pause freezes the bars and markers at their

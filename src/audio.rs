@@ -37,6 +37,7 @@ mod preview;
 mod silent;
 
 pub use equalizer::EqSnapshot;
+pub use meter::ANALYZER_BINS;
 pub use meter::Spectrum;
 pub use player::RodioOutput;
 pub use silent::SilentOutput;
@@ -197,15 +198,16 @@ pub trait AudioOutput: Send + Sync {
         None
     }
 
-    /// Reports the loaded preview's live ten-band spectrum.
+    /// Reports the loaded preview's live spectrum: the ten
+    /// [`crate::equalizer::BAND_HZ`] band amplitudes and the fine analyzer
+    /// amplitudes in [`crate::audio::ANALYZER_BINS`] log-spaced bins.
     ///
-    /// Returns `Some` while a player is loaded, with one normalized amplitude
-    /// per [`crate::equalizer::BAND_HZ`] band computed from the samples the
-    /// worker pulled most recently, and `None` when no player is loaded
-    /// (including after a Stop) or the backend cannot answer (the silent
-    /// fallback, a test fake without a spectrum, or a query that waits past
-    /// the backend's bound). The default keeps every existing implementor
-    /// compiling without a spectrum of its own.
+    /// Returns `Some` while a player is loaded, with each amplitude normalized
+    /// to `0.0..=1.0` from the samples the worker pulled most recently, and
+    /// `None` when no player is loaded (including after a Stop) or the backend
+    /// cannot answer (the silent fallback, a test fake without a spectrum, or a
+    /// query that waits past the backend's bound). The default keeps every
+    /// existing implementor compiling without a spectrum of its own.
     fn spectrum(&self) -> Option<Spectrum> {
         None
     }

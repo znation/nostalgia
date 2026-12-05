@@ -254,7 +254,10 @@ fn next_spectrum_peaks_follows_a_rising_band_and_falls_slowly_after_it() {
         let mut bands = [0.0; BAND_COUNT];
         bands[0] = first;
         bands[1] = second;
-        Spectrum { bands }
+        Spectrum {
+            bands,
+            ..Spectrum::default()
+        }
     };
     let first = next_spectrum_peaks(None, Some(bands(0.5, 2.0))).unwrap();
     assert_eq!(first.bands[0], 0.5);
@@ -279,7 +282,10 @@ fn next_spectrum_bars_rise_at_once_and_fall_a_quarter_per_reply() {
         let mut bands = [0.0; BAND_COUNT];
         bands[0] = first;
         bands[1] = second;
-        Spectrum { bands }
+        Spectrum {
+            bands,
+            ..Spectrum::default()
+        }
     };
     let full = next_spectrum_bars(None, Some(bands(1.0, 2.0))).unwrap();
     assert_eq!(full.bands[0], 1.0);

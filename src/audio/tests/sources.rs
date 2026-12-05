@@ -31,6 +31,89 @@ fn spectrum_bands_read_zero_without_samples_or_a_sample_rate() {
     assert_eq!(spectrum_bands(&tone, 0), [0.0; BAND_COUNT]);
 }
 
+// The fine analyzer divides 40 Hz..=20 kHz into ANALYZER_BINS log-spaced bins,
+// so bin i spans 40 * r^i .. 40 * r^(i+1) with r = (20000/40)^(1/78) ~ 1.0829:
+// its center is 40 * r^(i+0.5). A 1 kHz tone therefore lights bin 40 (center
+// 1008 Hz) and an 8 kHz tone bin 66 (center 8000 Hz), each a tall bar, while
+// every other column stays low — the fine, sharp field the reference capture's
+// analyzer shows.
+#[test]
+fn spectrum_analyzer_bars_light_the_bin_matching_the_sine() {
+    for (frequency, bin) in [(1_000.0, 40), (8_000.0, 66)] {
+        let bars =
+            spectrum_analyzer_bars(&sine_samples(frequency, 44_100, SPECTRUM_WINDOW), 44_100);
+        assert_eq!(
+            bars.iter()
+                .enumerate()
+                .max_by(|(_, x), (_, y)| x.total_cmp(y))
+                .unwrap()
+                .0,
+            bin,
+            "a {frequency} Hz tone must light bin {bin} of {bars:?}"
+        );
+        assert!(
+            bars[bin] > 0.7,
+            "bin {bin} must read a {frequency} Hz tone, got {}",
+            bars[bin]
+        );
+        for (index, bar) in bars.iter().enumerate() {
+            if index != bin {
+                assert!(
+                    *bar < 0.2,
+                    "bin {index} must stay low for a {frequency} Hz tone: {bars:?}"
+                );
+            }
+        }
+    }
+}
+
+// Silence, an empty window, and an unreported sample rate leave the analyzer
+// field blank rather than dividing by zero into NaN, and a bin centered at or
+// above Nyquist has no representable tone so it reads zero while a lower bin
+// still detects the tone the source does carry.
+#[test]
+fn spectrum_analyzer_bars_read_zero_without_a_representable_tone() {
+    assert_eq!(
+        spectrum_analyzer_bars(&[0.0; SPECTRUM_WINDOW], 44_100),
+        [0.0; ANALYZER_BINS]
+    );
+    assert_eq!(spectrum_analyzer_bars(&[], 44_100), [0.0; ANALYZER_BINS]);
+    let tone = sine_samples(1_000.0, 44_100, SPECTRUM_WINDOW);
+    assert_eq!(
+        spectrum_analyzer_bars(&tone, 0),
+        [0.0; ANALYZER_BINS],
+        "an unreported sample rate must leave the field blank"
+    );
+
+    // The top bins' centers run up to 20 kHz, well above Nyquist at 22.05 kHz:
+    // bin 71 centers at about 11.7 kHz, above the 11.025 kHz Nyquist there.
+    let bars = spectrum_analyzer_bars(&sine_samples(1_000.0, 22_050, SPECTRUM_WINDOW), 22_050);
+    for (index, bar) in bars.iter().enumerate() {
+        if index >= 71 {
+            assert_eq!(
+                *bar, 0.0,
+                "bin {index} is centered above Nyquist at 22050 Hz"
+            );
+        }
+    }
+    // Bin 40's center (1008 Hz) sits about 0.74 window bins off the 1 kHz tone,
+    // so it reads roughly the sinc's 0.31 there rather than a full-scale bar,
+    // and it is still the loudest column in the field.
+    assert!(
+        bars[40] > 0.25,
+        "the 1 kHz bin must still detect a tone below Nyquist at 22050 Hz: {bars:?}"
+    );
+    assert_eq!(
+        bars.iter()
+            .enumerate()
+            .max_by(|(_, x), (_, y)| x.total_cmp(y))
+            .unwrap()
+            .0,
+        40,
+        "the 1 kHz bin must stay the loudest column at 22050 Hz: {bars:?}"
+    );
+}
+
 // A zero channel count cannot form a frame: the push is dropped, leaving the
 // ring empty and the spectrum silent, and a later valid push still records.
 #[test]
@@ -90,16 +173,26 @@ fn meter_source_passes_samples_through_and_records_their_spectrum() {
 
     let pulled: Vec<f32> = source.by_ref().collect();
     assert_eq!(pulled, sine, "the meter must return every sample unchanged");
+    let recorded = meter.take();
     assert!(
-        meter.take().bands[4] > 0.9,
+        recorded.bands[4] > 0.9,
         "the recorded samples must peak at the sine's band"
+    );
+    assert!(
+        recorded.bars[40] > 0.7,
+        "the same window must light the analyzer's 1 kHz column, got {:?}",
+        recorded.bars
     );
 
     source.try_seek(Duration::ZERO).unwrap();
+    let cleared = meter.take();
     assert_eq!(
-        meter.take().bands,
-        [0.0; BAND_COUNT],
+        cleared.bands, [0.0; BAND_COUNT],
         "a seek must clear the recorded window"
+    );
+    assert_eq!(
+        cleared.bars, [0.0; ANALYZER_BINS],
+        "a seek must clear the analyzer field too"
     );
 }
 

@@ -74,8 +74,14 @@ fn spectrum_reply_with_a_stale_epoch_or_a_pending_transition_is_dropped() {
         },
         |player| player.spectrum,
         |player, value| player.spectrum = Some(value),
+        // The handler stores a reply through the bar falloff, so a stored reply
+        // reads as the falloff-resolved levels, not the raw ones. Held at
+        // `recording_spectrum()` (band 2 at 0.5, every analyzer bin at 1.0), a
+        // reply of 0.25 bands and 0.75 bins stores exactly as reported: each is
+        // the higher of what was reported and the held level less a quarter.
         Spectrum {
             bands: [0.25; BAND_COUNT],
+            bars: [0.75; ANALYZER_BINS],
         },
         recording_spectrum(),
     );

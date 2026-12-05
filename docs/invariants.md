@@ -1794,7 +1794,7 @@ the `views::now_playing::indicator::IndicatorModes` flags `views::view_now_playi
 `Message::ToggleVisualizer` through `views::now_playing::indicator::lcd_indicator_message`,
 while `D` publishes nothing. `views::now_playing::visualizer::visualizer_bar_heights` scales
 and clamps the stored spectrum, and `views::now_playing::visualizer::now_playing_visualizer_row`
-draws its `BAND_COUNT` bars at fixed width inside the row `views::view_now_playing` places between
+draws its `ANALYZER_BINS` one-pixel-wide bars inside the row `views::view_now_playing` places between
 the title and status rows. The `Spectrum` handler in `src/ui/handlers/playback/preview.rs` stores
 the reply under the same epoch and pending-transition guards as the position, format, and duration,
 `spectrum_tick` schedules the backend query, and `reset_position_readout` clears the bars on Stop
@@ -1954,7 +1954,7 @@ rather than the panic unwinding the event loop.
 - `visualizer_bar_segments_ramp_from_dark_green_to_orange` (in `src/ui/views/tests/visualizer.rs`)
 - `now_playing_content_keeps_the_visualizer_height_with_and_without_a_spectrum` (in `src/ui/views/tests/visualizer.rs`)
 - `now_playing_visualizer_row_keeps_its_height_without_a_spectrum` (in `src/ui/views/tests/visualizer.rs`)
-- `now_playing_visualizer_row_draws_one_fixed_width_bar_per_band` (in `src/ui/views/tests/visualizer.rs`)
+- `now_playing_visualizer_row_draws_one_pixel_wide_column_per_bin` (in `src/ui/views/tests/visualizer.rs`)
 - `now_playing_visualizer_row_paints_its_ramp_from_green_to_orange` (in `src/ui/views/tests/visualizer.rs`)
 - `spectrum_reply_stores_the_bars_and_lets_a_quieter_band_fall` (in `src/ui/tests/spectrum_tests.rs`)
 - `spectrum_reply_with_a_stale_epoch_or_a_pending_transition_is_dropped` (in `src/ui/tests/spectrum_tests.rs`)
@@ -3228,25 +3228,28 @@ redirects and disables the proxy.
 ## Preview spectrum
 
 **Guarantee.** The backend reports ten normalized amplitude bands in
-`crate::equalizer::BAND_HZ` order only while a preview is loaded, computed from the samples the
+`crate::equalizer::BAND_HZ` order plus `ANALYZER_BINS` fine analyzer bin amplitudes
+only while a preview is loaded, computed from the samples the
 worker actually pulls through `audio::meter::MeterSource`; those samples reach the equalizer,
 balance, and output unchanged. A band at or above Nyquist reads zero, as do silence and an empty
-window. A seek clears the recorded window without resetting the partial downmix frame, so the
+window, and so does an analyzer bin centered at or above Nyquist. A seek clears the recorded window without resetting the partial downmix frame, so the
 sample rodio leaves on the same channel stays in phase; a seek the backend rejects leaves the
 recorded window untouched, so a failed seek does not blank the audio still playing. A player that
 has not appended a preview
 reports nothing, so Stop and a new selection cannot report the previous preview's spectrum. The
 silent fallback and a closed worker report `None`. The UI half stores that reply in
-`WinampPlayer::spectrum` and draws one fixed-width slot per band (`BAND_COUNT`) from it while
+`WinampPlayer::spectrum` and draws one one-pixel-wide slot per analyzer bin
+(`ANALYZER_BINS`, at one-pixel pitch) from it while
 `WinampPlayer::visualizer_visible` holds; each bar's color follows its height above the rail in
-absolute 2 px ramp steps from dark green through yellow to orange, while the bar heights, widths,
-gaps, row height, and visible/hidden behavior stay unchanged. The indicator strip's `V` hides and
+absolute 2 px ramp steps from dark green through yellow to orange, while the bar heights, row
+height, and visible/hidden behavior stay unchanged. The indicator strip's `V` hides and
 shows them without clearing the stored spectrum or stopping the poll. Their heights clamp to the
 fixed visualizer row, Pause freezes them, Stop and a new selection clear them, stale or
 pre-transition replies are dropped, and the poll runs only while playing.
 
-**Enforced by.** `audio::meter::spectrum_bands` (the pure ten-band Goertzel analysis) and
-`audio::meter::SpectrumMeter` (`push` downmixes and fills the fixed ring, `take` copies it and
+**Enforced by.** `audio::meter::spectrum_bands` (the pure ten-band Goertzel analysis),
+`audio::meter::spectrum_analyzer_bars` (the pure log-spaced fine analysis behind each drawn column)
+and `audio::meter::SpectrumMeter` (`push` downmixes and fills the fixed ring, `take` copies it and
 analyzes outside the lock, `clear` empties the ring while keeping the partial downmix frame) in
 `src/audio/meter.rs`; `MeterSource` records each sample while returning it unchanged and clears
 the ring on `try_seek` without resetting that frame. `AudioOutput::spectrum`
@@ -3266,6 +3269,8 @@ width, while `views::visible_spectrum` applies `WinampPlayer::visualizer_visible
 **Pinned by.**
 - `spectrum_bands_peak_at_the_matching_band_for_a_sine` (in `src/audio/tests/sources.rs`)
 - `spectrum_bands_zero_a_band_at_or_above_nyquist` (in `src/audio/tests/sources.rs`)
+- `spectrum_analyzer_bars_light_the_bin_matching_the_sine` (in `src/audio/tests/sources.rs`)
+- `spectrum_analyzer_bars_read_zero_without_a_representable_tone` (in `src/audio/tests/sources.rs`)
 - `meter_source_passes_samples_through_and_records_their_spectrum` (in `src/audio/tests/sources.rs`)
 - `meter_source_failed_seek_keeps_the_recorded_window` (in `src/audio/tests/sources.rs`)
 - `meter_source_seek_keeps_the_downmix_phase` (in `src/audio/tests/sources.rs`)
@@ -3284,7 +3289,7 @@ width, while `views::visible_spectrum` applies `WinampPlayer::visualizer_visible
 - `visualizer_bar_segments_ramp_from_dark_green_to_orange` (in `src/ui/views/tests/visualizer.rs`)
 - `now_playing_content_keeps_the_visualizer_height_with_and_without_a_spectrum` (in `src/ui/views/tests/visualizer.rs`)
 - `now_playing_visualizer_row_keeps_its_height_without_a_spectrum` (in `src/ui/views/tests/visualizer.rs`)
-- `now_playing_visualizer_row_draws_one_fixed_width_bar_per_band` (in `src/ui/views/tests/visualizer.rs`)
+- `now_playing_visualizer_row_draws_one_pixel_wide_column_per_bin` (in `src/ui/views/tests/visualizer.rs`)
 - `now_playing_visualizer_row_paints_its_ramp_from_green_to_orange` (in `src/ui/views/tests/visualizer.rs`)
 - `visible_spectrum_hides_the_stored_bars_while_the_visualizer_is_off` (in `src/ui/views/tests/now_playing.rs`)
 - `lcd_indicator_strip_publishes_options_on_o_always_on_top_on_a_visualizer_on_v_and_file_info_on_i` (in `src/ui/views/tests/lcd_display.rs`)

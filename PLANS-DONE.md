@@ -5,6 +5,47 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Match the LCD analyzer to the reference capture's fine-grained spectrum (planned 2026-12-04 by the plan role) — done 2026-12-04 by the feature role
+
+**Scope note (feature, 2026-12-04):** beyond the files listed below, the change
+also touched `src/test_support/audio.rs` (the shared `recording_spectrum()` fake
+now carries analyzer bins, which the root-view bar test reads), `src/ui/tests/mod.rs`
+and `src/ui/tests/spectrum_tests.rs` (the `Spectrum` literals there gained the
+`bars` field, and the stale-reply test's expected value now accounts for the bar
+falloff applied to both arrays), `src/audio/tests/mod.rs` (import), and
+`docs/usage.md` (the visualizer paragraph, per the usage-reference principle).
+The two fall-off helpers and `visualizer_bar_heights` now update and scale both
+arrays, so the stored-spectrum tests had to state analyzer levels too.
+
+**Why:** the reference analyzer in `winamp-screenshots/winamp-2.x-stack.png`
+draws one-pixel-wide bars at one-pixel pitch across the analyzer field —
+measured 2026-12-04: colored bar columns at x 25..89 on row y 54 with gaps of
+1–3 px only where a column is silent, and the dotted background grid running to
+x 102 — with white peak dashes above. Nostalgia draws ten fat bars
+(`src/ui/views/now_playing/visualizer.rs`, `BAND_COUNT`-wide columns with
+`LCD_VISUALIZER_BAR_GAP`), because `meter::spectrum_bands` computes only the ten
+EQ-aligned bands. This is the largest remaining visible difference from the
+base-skin capture.
+
+**Approach:** compute a fine analyzer alongside the EQ bands: `SpectrumMeter`
+already holds a `SPECTRUM_WINDOW`-sample window, so add a second output of
+≈78 normalized log-spaced bins (one per analyzer column) next to the ten bands;
+extend the `Spectrum` reply (`src/audio/meter.rs`) with a `bars` array and pass
+it through the `AudioOutput::spectrum` seam unchanged in shape. In
+`now_playing_visualizer_row`, drop the fixed bar width and gap and draw one
+pixel-wide column per bin, reusing `visualizer_bar_segments` for the
+green→yellow→red height coloring and the existing 1 px peak markers. Keep the
+ten EQ bands for anything that reads them today.
+
+**Files touched:** `src/audio/meter.rs`, `src/audio.rs` (seam doc),
+`src/ui/views/now_playing/visualizer.rs`, its tests, `docs/invariants.md`
+retags if the `## Preview spectrum` bullets name changed tests.
+
+**Acceptance:** a meter test drives a sine at a known frequency and asserts the
+expected analyzer bin lights while its neighbours stay low; the view test draws
+the row and counts ≈78 one-pixel columns instead of ten; the click-to-toggle
+behavior and peak-marker rules are unchanged; `make check` passes.
+
 ### Move the OPTIONS overlay tests out of `src/ui/views/tests/chrome.rs` into a focused `options.rs` sibling module (planned 2026-12-04 by the plan role) — done 2026-12-04 by the feature role
 
 **Why:** `src/ui/views/tests/chrome.rs` is 870 lines — the project's largest view

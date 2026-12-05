@@ -3,7 +3,10 @@
 
 use super::balance::BalanceSource;
 use super::equalizer::{EqSettings, EqSource};
-use super::meter::{MeterSource, SPECTRUM_WINDOW, SpectrumMeter, spectrum_bands};
+use super::meter::{
+    ANALYZER_BINS, MeterSource, SPECTRUM_WINDOW, SpectrumMeter, spectrum_analyzer_bars,
+    spectrum_bands,
+};
 use super::player::format::{duration_for_source, format_for_source, preview_bitrate_kbps};
 use super::player::rodio_player::RodioPlayer;
 use super::player::seek::{
@@ -170,7 +173,10 @@ impl Source for SeekableSource {
 fn test_spectrum() -> Spectrum {
     let mut bands = [0.0; BAND_COUNT];
     bands[4] = 0.75;
-    Spectrum { bands }
+    Spectrum {
+        bands,
+        ..Spectrum::default()
+    }
 }
 
 /// A recording [`WorkerPlayer`] for the command-loop tests: it records the

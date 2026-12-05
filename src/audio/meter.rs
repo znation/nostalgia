@@ -23,13 +23,42 @@ use crate::equalizer::{BAND_COUNT, BAND_HZ};
 /// audio, so the bars follow the live signal rather than the whole track.
 pub const SPECTRUM_WINDOW: usize = 2048;
 
-/// The loaded preview's live spectrum: one normalized amplitude per
-/// [`crate::equalizer::BAND_HZ`] band, low to high.
+/// The number of analyzer columns the LCD draws: one per column of the
+/// reference capture's analyzer field, each one pixel wide at one-pixel
+/// pitch. Derived from the measured field in
+/// `winamp-screenshots/winamp-2.x-stack.png`, so a wider or narrower field
+/// changes this one constant.
+pub const ANALYZER_BINS: usize = 78;
+
+/// The analyzer's lowest band edge, in hertz. Below it the analyzer has fewer
+/// than one window bin of resolution, and the reference field shows no bars.
+const ANALYZER_MIN_HZ: f32 = 40.0;
+
+/// The analyzer's highest band edge, in hertz: the top of the audio band the
+/// reference field reaches. Bands at or above Nyquist read zero.
+const ANALYZER_MAX_HZ: f32 = 20_000.0;
+
+/// The loaded preview's live spectrum: the ten equalizer amplitudes plus the
+/// fine analyzer amplitudes the LCD draws.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Spectrum {
     /// The per-band amplitudes, each in `0.0..=1.0` and in
     /// [`crate::equalizer::BAND_HZ`] order.
     pub bands: [f32; BAND_COUNT],
+    /// The per-analyzer-bin amplitudes, each in `0.0..=1.0`, low frequency
+    /// first, one entry per analyzer column the LCD draws.
+    pub bars: [f32; ANALYZER_BINS],
+}
+
+impl Default for Spectrum {
+    /// A silent spectrum: every band and every analyzer bin at zero. Lets a
+    /// test or caller state only the levels it cares about.
+    fn default() -> Self {
+        Self {
+            bands: [0.0; BAND_COUNT],
+            bars: [0.0; ANALYZER_BINS],
+        }
+    }
 }
 
 /// The shared window the audio thread writes and the UI poll reads.
@@ -83,6 +112,7 @@ impl SpectrumMeter {
             .chronological();
         Spectrum {
             bands: spectrum_bands(&samples, sample_rate),
+            bars: spectrum_analyzer_bars(&samples, sample_rate),
         }
     }
 
@@ -226,6 +256,43 @@ pub(super) fn spectrum_bands(samples: &[f32], sample_rate: u32) -> [f32; BAND_CO
         *band = goertzel_amplitude(samples, frequency, sample_rate).clamp(0.0, 1.0);
     }
     bands
+}
+
+/// The analyzer's band edges, low to high: [`ANALYZER_BINS`] plus one, each
+/// bin spanning a constant frequency ratio.
+fn analyzer_edges() -> [f32; ANALYZER_BINS + 1] {
+    let ratio = (ANALYZER_MAX_HZ / ANALYZER_MIN_HZ).powf(1.0 / ANALYZER_BINS as f32);
+    let mut edges = [0.0; ANALYZER_BINS + 1];
+    for (index, edge) in edges.iter_mut().enumerate() {
+        *edge = ANALYZER_MIN_HZ * ratio.powf(index as f32);
+    }
+    edges
+}
+
+/// Analyzes a mono window into one normalized amplitude per analyzer column,
+/// low frequency first.
+///
+/// The bins divide `40 Hz..=20 kHz` into [`ANALYZER_BINS`] log-spaced bands —
+/// the range the reference analyzer spans across its one-pixel columns — and
+/// each bin reports the Goertzel magnitude at its band's center frequency,
+/// normalized like [`spectrum_bands`]. A bin centered at or above Nyquist has
+/// no representable tone and reads zero, as does silence and an empty window.
+/// Pure, so the fine frequency mapping is testable without an audio device.
+pub(super) fn spectrum_analyzer_bars(samples: &[f32], sample_rate: u32) -> [f32; ANALYZER_BINS] {
+    let mut bars = [0.0; ANALYZER_BINS];
+    if samples.is_empty() || sample_rate == 0 {
+        return bars;
+    }
+    let nyquist = sample_rate as f32 / 2.0;
+    let edges = analyzer_edges();
+    for (bar, (low, high)) in bars.iter_mut().zip(edges.iter().zip(&edges[1..])) {
+        let center = low.sqrt() * high.sqrt();
+        if center >= nyquist {
+            continue;
+        }
+        *bar = goertzel_amplitude(samples, center, sample_rate).clamp(0.0, 1.0);
+    }
+    bars
 }
 
 /// The normalized Goertzel magnitude of `frequency` over `samples`.

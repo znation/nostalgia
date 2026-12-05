@@ -52,7 +52,7 @@ use super::{
     view_retry_button, view_seek_bar, view_songs, view_title_band, view_title_bar,
     view_transport_controls, volume_wheel_message,
 };
-use crate::audio::{PlaybackFormat, Spectrum};
+use crate::audio::{ANALYZER_BINS, PlaybackFormat, Spectrum};
 use crate::equalizer::{
     BAND_COUNT, BAND_FREQUENCIES, CustomPreset, GAIN_MAX_DB, GAIN_MIN_DB, PRESETS, PresetChoice,
     clamp_gain,

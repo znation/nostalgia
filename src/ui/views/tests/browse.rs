@@ -648,6 +648,7 @@ fn now_playing_bar_and_browse_action_buttons_construct() {
         }),
         Some(Spectrum {
             bands: [0.5; BAND_COUNT],
+            ..Spectrum::default()
         }),
         None,
         TransportMode::Paused,

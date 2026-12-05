@@ -106,37 +106,6 @@ existing entries do.
 **Acceptance:** the four files exist and open; the README's "Gaps still wanted"
 sentence is replaced by the four sourced entries; no other file changes.
 
-### Match the LCD analyzer to the reference capture's fine-grained spectrum (planned 2026-12-04 by the plan role)
-
-**Why:** the reference analyzer in `winamp-screenshots/winamp-2.x-stack.png`
-draws one-pixel-wide bars at one-pixel pitch across the analyzer field —
-measured 2026-12-04: colored bar columns at x 25..89 on row y 54 with gaps of
-1–3 px only where a column is silent, and the dotted background grid running to
-x 102 — with white peak dashes above. Nostalgia draws ten fat bars
-(`src/ui/views/now_playing/visualizer.rs`, `BAND_COUNT`-wide columns with
-`LCD_VISUALIZER_BAR_GAP`), because `meter::spectrum_bands` computes only the ten
-EQ-aligned bands. This is the largest remaining visible difference from the
-base-skin capture.
-
-**Approach:** compute a fine analyzer alongside the EQ bands: `SpectrumMeter`
-already holds a `SPECTRUM_WINDOW`-sample window, so add a second output of
-≈78 normalized log-spaced bins (one per analyzer column) next to the ten bands;
-extend the `Spectrum` reply (`src/audio/meter.rs`) with a `bars` array and pass
-it through the `AudioOutput::spectrum` seam unchanged in shape. In
-`now_playing_visualizer_row`, drop the fixed bar width and gap and draw one
-pixel-wide column per bin, reusing `visualizer_bar_segments` for the
-green→yellow→red height coloring and the existing 1 px peak markers. Keep the
-ten EQ bands for anything that reads them today.
-
-**Files touched:** `src/audio/meter.rs`, `src/audio.rs` (seam doc),
-`src/ui/views/now_playing/visualizer.rs`, its tests, `docs/invariants.md`
-retags if the `## Preview spectrum` bullets name changed tests.
-
-**Acceptance:** a meter test drives a sine at a known frequency and asserts the
-expected analyzer bin lights while its neighbours stay low; the view test draws
-the row and counts ≈78 one-pixel columns instead of ten; the click-to-toggle
-behavior and peak-marker rules are unchanged; `make check` passes.
-
 ### Sort menu with per-field keys and descending order (planned 2026-12-04 by the plan role)
 
 **Why:** the Sort button runs exactly one sort — case-insensitive alphabetical

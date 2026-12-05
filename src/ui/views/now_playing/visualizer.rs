@@ -1,6 +1,7 @@
 //! The LCD's visualizer row: the stored spectrum's clamped bar heights, the
-//! fixed-width bars that draw them, the held peak markers above the bars, and
-//! the flag that hides both while the spectrum poll keeps running.
+//! one-pixel-wide analyzer columns that draw them, the held peak markers above
+//! the bars, and the flag that hides both while the spectrum poll keeps
+//! running.
 
 use iced::{
     Color, Length,
@@ -9,7 +10,7 @@ use iced::{
     widget::{Column, Container, MouseArea, Row, Space, container},
 };
 
-use crate::audio::Spectrum;
+use crate::audio::{ANALYZER_BINS, Spectrum};
 use crate::clamp::clamp_with_nan_fallback;
 use crate::equalizer::BAND_COUNT;
 use crate::ui::Message;
@@ -19,12 +20,10 @@ use crate::ui::Message;
 /// reports a spectrum, so loading one does not move the title or status text.
 const LCD_VISUALIZER_HEIGHT: f32 = 24.0;
 
-/// The fixed width of one visualizer bar, in pixels, so the ten bars keep
-/// their places as their heights change.
-const LCD_VISUALIZER_BAR_WIDTH: f32 = 8.0;
-
-/// The gap between adjacent visualizer bars, in pixels.
-const LCD_VISUALIZER_BAR_GAP: f32 = 3.0;
+/// The fixed width of one visualizer column, in pixels. The reference capture
+/// draws its analyzer as one-pixel-wide bars at one-pixel pitch, so a column
+/// keeps its place as its height changes.
+const LCD_VISUALIZER_BAR_WIDTH: f32 = 1.0;
 
 /// The height of one ramp step, in pixels. The steps are absolute rows above
 /// the rail rather than a gradient stretched over each bar, so a bar's color
@@ -98,21 +97,34 @@ pub fn next_spectrum_bars(
     fall_toward(previous, spectrum, LCD_VISUALIZER_BAR_FALL)
 }
 
-/// Shared rule behind the bars and peaks: the higher of the clamped reported
-/// level and the previous level less `fall`, floored at zero.
+/// Shared rule behind the bars and peaks: for both the ten equalizer bands and
+/// the fine analyzer bins, the higher of the clamped reported level and the
+/// previous level less `fall`, floored at zero.
 fn fall_toward(
     previous: Option<Spectrum>,
     spectrum: Option<Spectrum>,
     fall: f32,
 ) -> Option<Spectrum> {
     let spectrum = spectrum?;
-    let held = previous.map_or([0.0; BAND_COUNT], |previous| previous.bands);
-    let mut bands = [0.0; BAND_COUNT];
-    for (band, (level, held)) in bands.iter_mut().zip(spectrum.bands.into_iter().zip(held)) {
-        let level = clamp_with_nan_fallback(level, 0.0, 1.0, 0.0);
-        *band = level.max(held - fall).max(0.0);
+    let previous = previous.unwrap_or(Spectrum {
+        bands: [0.0; BAND_COUNT],
+        bars: [0.0; ANALYZER_BINS],
+    });
+    Some(Spectrum {
+        bands: fall_levels(spectrum.bands, previous.bands, fall),
+        bars: fall_levels(spectrum.bars, previous.bars, fall),
+    })
+}
+
+/// Levels one reply resolves to: each is the higher of its clamped `reported`
+/// value and its `held` value less `fall`, floored at zero.
+fn fall_levels<const N: usize>(reported: [f32; N], held: [f32; N], fall: f32) -> [f32; N] {
+    let mut levels = [0.0; N];
+    for (level, (reported, held)) in levels.iter_mut().zip(reported.into_iter().zip(held)) {
+        let reported = clamp_with_nan_fallback(reported, 0.0, 1.0, 0.0);
+        *level = reported.max(held - fall).max(0.0);
     }
-    Some(Spectrum { bands })
+    levels
 }
 
 /// The bottom edge of a band's peak marker, in pixels above the rail, or
@@ -127,13 +139,16 @@ pub fn visualizer_peak_marker_bottom(height: f32, peak_height: f32) -> Option<f3
     Some(peak_height.max(height).clamp(0.0, top))
 }
 
-/// Resolves the visualizer's bar heights from the loaded preview's spectrum.
-/// A missing spectrum yields all-zero bars, and each reported band is clamped
-/// to `0.0..=1.0` before it scales the fixed row height, so the bars stay
-/// inside their strip. Pure so the scaling is testable without a renderer.
-pub fn visualizer_bar_heights(spectrum: Option<Spectrum>) -> [f32; BAND_COUNT] {
-    let bands = spectrum.map_or([0.0; BAND_COUNT], |spectrum| spectrum.bands);
-    bands.map(|band| clamp_with_nan_fallback(band, 0.0, 1.0, 0.0) * LCD_VISUALIZER_HEIGHT)
+/// Resolves the visualizer's bar heights from reported levels: missing levels
+/// yield all-zero bars, and each level is clamped to `0.0..=1.0` before it
+/// scales the fixed row height, so the bars stay inside their strip. Generic
+/// over the array length so the same rule scales the fine analyzer bins the row
+/// draws and the ten equalizer bands a caller may read. Pure so the scaling is
+/// testable without a renderer.
+pub fn visualizer_bar_heights<const N: usize>(levels: Option<[f32; N]>) -> [f32; N] {
+    levels.map_or([0.0; N], |levels| {
+        levels.map(|level| clamp_with_nan_fallback(level, 0.0, 1.0, 0.0) * LCD_VISUALIZER_HEIGHT)
+    })
 }
 
 /// Splits a bar `height` into the ramp steps it reaches, bottom first: each
@@ -156,8 +171,9 @@ pub fn visualizer_bar_segments(height: f32) -> Vec<(f32, Color)> {
         .collect()
 }
 
-/// Builds one visualizer bar's fixed-size column for a bar of `height` and a peak marker at
-/// `peak_height`, drawing the ramp segments, the peak marker, and the spacers around them.
+/// Builds one visualizer column's fixed-size stack for a bar of `height` and a
+/// peak marker at `peak_height`, drawing the ramp segments, the peak marker,
+/// and the spacers around them.
 fn visualizer_bar_column<'a, Theme, Renderer>(
     height: f32,
     peak_height: f32,
@@ -217,17 +233,21 @@ where
     column
 }
 
-/// Builds the LCD's visualizer row: [`BAND_COUNT`] bottom-aligned bars, left to right in band
-/// order, inside a row of fixed [`LCD_VISUALIZER_HEIGHT`]. Each bar is shaded from dark green at
-/// the rail up its earned ramp steps to orange at its top. Every band keeps a fixed-width slot even
-/// when its height is zero, so a real spectrum with silent bands still draws all ten bars. A
-/// missing spectrum draws the same row with zero-height bars, so the title and status text keep
-/// their places in every playback state. Generic over the theme and renderer so the tests can lay
-/// it out with iced's null renderer. The row is a mouse area: a left press publishes
-/// [`Message::ToggleVisualizer`] in every playback state, whether the bars are shown or hidden,
-/// exactly like the indicator strip's `V`. A band with a positive entry in `peaks` also draws a
-/// 1 px gray marker above its bar (see [`visualizer_peak_marker_bottom`]); a bar at full height
-/// gives its top pixel to the marker, and a band without one draws only its bar.
+/// Builds the LCD's visualizer row: [`ANALYZER_BINS`] bottom-aligned,
+/// one-pixel-wide columns, left to right in increasing-frequency order, inside
+/// a row of fixed [`LCD_VISUALIZER_HEIGHT`] — the fine-grained spectrum the
+/// reference capture shows. Each column is shaded from dark green at the rail
+/// up its earned ramp steps to orange at its top. Every bin keeps a fixed-width
+/// slot even when its height is zero, so a real spectrum with silent bins still
+/// draws the whole field. A missing spectrum draws the same row with zero-height
+/// bars, so the title and status text keep their places in every playback
+/// state. Generic over the theme and renderer so the tests can lay it out with
+/// iced's null renderer. The row is a mouse area: a left press publishes
+/// [`Message::ToggleVisualizer`] in every playback state, whether the bars are
+/// shown or hidden, exactly like the indicator strip's `V`. A bin with a
+/// positive entry in `peaks` also draws a 1 px gray marker above its bar (see
+/// [`visualizer_peak_marker_bottom`]); a bar at full height gives its top pixel
+/// to the marker, and a bin without one draws only its bar.
 pub fn now_playing_visualizer_row<'a, Theme, Renderer>(
     spectrum: Option<Spectrum>,
     peaks: Option<Spectrum>,
@@ -239,14 +259,13 @@ where
         From<iced::widget::container::StyleFn<'a, Theme>>,
     Renderer: iced::advanced::text::Renderer + 'a,
 {
-    let peak_heights = visualizer_bar_heights(peaks);
-    let row = visualizer_bar_heights(spectrum)
+    let peak_heights = visualizer_bar_heights(peaks.map(|peaks| peaks.bars));
+    let row = visualizer_bar_heights(spectrum.map(|spectrum| spectrum.bars))
         .into_iter()
         .zip(peak_heights)
         .fold(
             Row::new()
                 .height(Length::Fixed(LCD_VISUALIZER_HEIGHT))
-                .spacing(LCD_VISUALIZER_BAR_GAP)
                 .align_y(Vertical::Bottom),
             |row, (height, peak_height)| row.push(visualizer_bar_column(height, peak_height)),
         );

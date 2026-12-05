@@ -1,7 +1,7 @@
 use super::*;
 
-/// The visualizer's bar heights come straight from the reported bands: a
-/// missing spectrum is all zero, each band scales the row height, and values
+/// The visualizer's bar heights come straight from the reported levels: a
+/// missing spectrum is all zero, each level scales the row height, and values
 /// outside `0.0..=1.0` clamp to the strip's bounds.
 #[test]
 fn visualizer_bar_heights_scale_and_clamp_the_reported_bands() {
@@ -10,7 +10,7 @@ fn visualizer_bar_heights_scale_and_clamp_the_reported_bands() {
     bands[1] = 0.5;
     bands[2] = 1.0;
     bands[3] = 2.0;
-    let heights = visualizer_bar_heights(Some(Spectrum { bands }));
+    let heights = visualizer_bar_heights(Some(bands));
 
     assert_eq!(heights.len(), BAND_COUNT);
     assert_eq!(heights[0], 0.0);
@@ -18,7 +18,10 @@ fn visualizer_bar_heights_scale_and_clamp_the_reported_bands() {
     assert_eq!(heights[2], 24.0);
     assert_eq!(heights[3], 24.0);
     assert_eq!(&heights[4..], &[0.0; BAND_COUNT - 4]);
-    assert_eq!(visualizer_bar_heights(None), [0.0; BAND_COUNT]);
+    assert_eq!(
+        visualizer_bar_heights(None::<[f32; BAND_COUNT]>),
+        [0.0; BAND_COUNT]
+    );
 }
 
 // The clamp's lower edge: a spectrum carrying a negative band must not draw a
@@ -31,7 +34,7 @@ fn visualizer_bar_heights_floors_a_negative_band_at_zero() {
     bands[0] = -1.0;
     bands[1] = -0.5;
     bands[2] = 0.25;
-    let heights = visualizer_bar_heights(Some(Spectrum { bands }));
+    let heights = visualizer_bar_heights(Some(bands));
 
     assert_eq!(
         &heights[..3],
@@ -50,7 +53,7 @@ fn visualizer_bar_heights_maps_a_nan_band_to_empty() {
     let mut bands = [0.0; BAND_COUNT];
     bands[0] = f32::NAN;
     bands[1] = 0.5;
-    let heights = visualizer_bar_heights(Some(Spectrum { bands }));
+    let heights = visualizer_bar_heights(Some(bands));
 
     assert_eq!(heights[0], 0.0, "a NaN band must draw an empty bar");
     assert_eq!(heights[1], 12.0);
@@ -187,7 +190,10 @@ fn now_playing_content_keeps_the_visualizer_height_with_and_without_a_spectrum()
     let mut bands = [0.0; BAND_COUNT];
     bands[0] = 1.0;
     let (reporting, reporting_bounds, reporting_height, reporting_containers) =
-        captured_content_with_spectrum(Some(Spectrum { bands }));
+        captured_content_with_spectrum(Some(Spectrum {
+            bands,
+            bars: [1.0; ANALYZER_BINS],
+        }));
     let (blank, _blank_bounds, blank_height, _blank_containers) =
         captured_content_with_spectrum(None);
 
@@ -241,7 +247,7 @@ fn now_playing_content_keeps_the_visualizer_height_with_and_without_a_spectrum()
     let bars: Vec<Rectangle> = reporting_containers
         .iter()
         .copied()
-        .filter(|bounds| bounds.width == 8.0 && bounds.height <= 2.01)
+        .filter(|bounds| bounds.width == 1.0 && bounds.height <= 2.01)
         .collect();
     let mut bar_xs: Vec<f32> = bars.iter().map(|bounds| bounds.x).collect();
     bar_xs.sort_by(f32::total_cmp);
@@ -265,13 +271,14 @@ fn now_playing_content_keeps_the_visualizer_height_with_and_without_a_spectrum()
 }
 
 // The visualizer row keeps the fixed height even when every bar is empty; the
-// silent bands still occupy a zero-height fixed-width slot inside the row.
+// silent bins still occupy a zero-height fixed-width slot inside the row.
 #[test]
 fn now_playing_visualizer_row_keeps_its_height_without_a_spectrum() {
     for spectrum in [
         None,
         Some(Spectrum {
             bands: [0.0; BAND_COUNT],
+            bars: [0.0; ANALYZER_BINS],
         }),
     ] {
         let mut element: iced::Element<'_, Message, iced::Theme, ()> =
@@ -288,23 +295,28 @@ fn now_playing_visualizer_row_keeps_its_height_with_peaks() {
         (
             None,
             Some(Spectrum {
-                bands: [1.0; BAND_COUNT],
+                bars: [1.0; ANALYZER_BINS],
+                ..Spectrum::default()
             }),
         ),
         (
             Some(Spectrum {
-                bands: [1.0; BAND_COUNT],
+                bars: [1.0; ANALYZER_BINS],
+                ..Spectrum::default()
             }),
             Some(Spectrum {
-                bands: [1.0; BAND_COUNT],
+                bars: [1.0; ANALYZER_BINS],
+                ..Spectrum::default()
             }),
         ),
         (
             Some(Spectrum {
-                bands: [0.5; BAND_COUNT],
+                bars: [0.5; ANALYZER_BINS],
+                ..Spectrum::default()
             }),
             Some(Spectrum {
-                bands: [0.75; BAND_COUNT],
+                bars: [0.75; ANALYZER_BINS],
+                ..Spectrum::default()
             }),
         ),
     ] {
@@ -316,67 +328,89 @@ fn now_playing_visualizer_row_keeps_its_height_with_peaks() {
 }
 
 // A fallen bar shows a gray marker at its held peak: the top pixel row of
-// slot 0 carries blue (the ramp colors have almost none), and the rest of the
-// slot below it does not.
+// column 0 carries blue (the ramp colors have almost none), and the rest of
+// the column below it does not.
 #[test]
 fn now_playing_visualizer_row_draws_a_gray_peak_marker_above_a_fallen_bar() {
-    let mut peaks = [0.0; BAND_COUNT];
+    let mut peaks = [0.0; ANALYZER_BINS];
     peaks[0] = 1.0;
     let mut renderer = layout_capture::headless_renderer();
     let mut element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
-        now_playing_visualizer_row(None, Some(Spectrum { bands: peaks })).into();
+        now_playing_visualizer_row(
+            None,
+            Some(Spectrum {
+                bars: peaks,
+                ..Spectrum::default()
+            }),
+        )
+        .into();
     let (_text, pixels) =
         layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
 
-    let marker = Rectangle::new(iced::Point::new(0.0, 0.0), Size::new(8.0, 1.0));
-    let below = Rectangle::new(iced::Point::new(0.0, 1.0), Size::new(8.0, 23.0));
+    let marker = Rectangle::new(iced::Point::new(0.0, 0.0), Size::new(1.0, 1.0));
+    let below = Rectangle::new(iced::Point::new(0.0, 1.0), Size::new(1.0, 23.0));
     assert!(pixels.max_blue_in(marker) > 100);
     assert!(pixels.max_blue_in(below) < 100);
 }
 
-// The row draws one fixed-width slot per band, each bar shaded by the ramp
-// step its height reaches. A non-empty bar is several stacked segment
-// containers, so group them by x; a silent band keeps its slot and only draws
-// no segment. The bands here all have whole 2 px heights, so each segment is
-// one ramp step and its rendered color can be checked exactly.
+// The row draws one one-pixel-wide column per analyzer bin, each shaded by the
+// ramp step its height reaches — the reference capture's fine-grained field,
+// not ten fat bars. A non-empty column is several stacked segment containers,
+// so group them by x; a silent bin keeps its slot and only draws no segment.
+// The levels here all give whole 2 px heights, so each segment is one ramp
+// step and its rendered color can be checked exactly.
 #[test]
-fn now_playing_visualizer_row_draws_one_fixed_width_bar_per_band() {
-    let mut bands = [0.0; BAND_COUNT];
-    for (index, band) in bands.iter_mut().enumerate() {
-        *band = ((index + 1) as f32 * 2.0) / 24.0;
-    }
+fn now_playing_visualizer_row_draws_one_pixel_wide_column_per_bin() {
     let ramp: Vec<Color> = visualizer_bar_segments(24.0)
         .into_iter()
         .map(|(_, color)| color)
         .collect();
-    let (bounds, containers) = captured_visualizer_row(Some(Spectrum { bands }));
-    // Each band's fixed slot draws a full-height container, and its ramp
+    // Whole 2 px heights cycling through the ramp, so every column reaches a
+    // different number of steps and each segment is exactly one step.
+    let mut levels = [0.0; ANALYZER_BINS];
+    for (index, level) in levels.iter_mut().enumerate() {
+        *level = ((index % ramp.len()) as f32 + 1.0) * 2.0 / 24.0;
+    }
+    let spectrum = Spectrum {
+        bars: levels,
+        ..Spectrum::default()
+    };
+    let (bounds, containers) = captured_visualizer_row(Some(spectrum));
+    // Each column's fixed slot draws a full-height container, and its ramp
     // segments are the short containers stacked inside it.
     let slots: Vec<Rectangle> = containers
         .iter()
         .copied()
-        .filter(|bounds| bounds.width == 8.0 && (bounds.height - 24.0).abs() < 0.01)
+        .filter(|bounds| bounds.width == 1.0 && (bounds.height - 24.0).abs() < 0.01)
         .collect();
     let bars: Vec<Rectangle> = containers
         .iter()
         .copied()
-        .filter(|bounds| bounds.width == 8.0 && bounds.height <= 2.01)
+        .filter(|bounds| bounds.width == 1.0 && bounds.height <= 2.01)
         .collect();
-    let mut bar_xs: Vec<f32> = slots.iter().map(|slot| slot.x).collect();
-    bar_xs.sort_by(f32::total_cmp);
-    bar_xs.dedup_by(|a, b| (*a - *b).abs() < 0.01);
+    let mut column_xs: Vec<f32> = slots.iter().map(|slot| slot.x).collect();
+    column_xs.sort_by(f32::total_cmp);
+    column_xs.dedup_by(|a, b| (*a - *b).abs() < 0.01);
     assert_eq!(
-        bar_xs.len(),
-        BAND_COUNT,
-        "the row must draw one bar slot per band, including silent bands: {bar_xs:?}"
+        column_xs.len(),
+        ANALYZER_BINS,
+        "the row must draw one column slot per analyzer bin, including silent bins: {column_xs:?}"
     );
+    // The reference field draws its bars at one-pixel pitch, so consecutive
+    // columns sit one pixel apart with no gap between them.
+    for (index, pair) in column_xs.windows(2).enumerate() {
+        assert!(
+            (pair[1] - pair[0] - 1.0).abs() < 0.01,
+            "column {index} and {index}+1 must sit at one-pixel pitch: {column_xs:?}"
+        );
+    }
 
     let mut renderer = layout_capture::headless_renderer();
     let mut element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
-        now_playing_visualizer_row(Some(Spectrum { bands }), None).into();
+        now_playing_visualizer_row(Some(spectrum), None).into();
     let (_text, pixels) =
         layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
-    for (index, x) in bar_xs.iter().enumerate() {
+    for (index, x) in column_xs.iter().enumerate() {
         let mut segments: Vec<Rectangle> = bars
             .iter()
             .copied()
@@ -385,8 +419,8 @@ fn now_playing_visualizer_row_draws_one_fixed_width_bar_per_band() {
         segments.sort_by(|a, b| a.y.total_cmp(&b.y));
         let shown: f32 = segments.iter().map(|bar| bar.height).sum();
         assert!(
-            (shown - bands[index] * 24.0).abs() < 0.01,
-            "band {index} must keep its measured height: segments {segments:?}"
+            (shown - levels[index] * 24.0).abs() < 0.01,
+            "column {index} must keep its measured height: segments {segments:?}"
         );
         assert!(
             segments.iter().all(|bar| bar.height <= 2.0 + 0.01),
@@ -398,21 +432,22 @@ fn now_playing_visualizer_row_draws_one_fixed_width_bar_per_band() {
             assert_eq!(
                 pixels.max_red_in(*segment),
                 expected_red,
-                "band {index}'s step {offset} from the top must use the ramp's color: \
+                "column {index}'s step {offset} from the top must use the ramp's color: \
                  {segment:?}"
             );
         }
     }
 
-    // Silent bands still reserve an 8 px slot and a 3 px gap, so the row keeps
-    // its fixed width instead of collapsing around the drawn segments.
+    // Silent bins still reserve a 1 px slot each, so the row keeps its fixed
+    // width instead of collapsing around the drawn segments.
     let (silent_bounds, _silent_containers) = captured_visualizer_row(Some(Spectrum {
-        bands: [0.0; BAND_COUNT],
+        bars: [0.0; ANALYZER_BINS],
+        ..Spectrum::default()
     }));
-    let expected_width = BAND_COUNT as f32 * 8.0 + (BAND_COUNT - 1) as f32 * 3.0;
+    let expected_width = ANALYZER_BINS as f32 * 1.0;
     assert!(
         (silent_bounds.width - expected_width).abs() < 0.01,
-        "the row must keep every band's slot: bounds {silent_bounds:?}, expected width {expected_width}"
+        "the row must keep every bin's slot: bounds {silent_bounds:?}, expected width {expected_width}"
     );
     assert!(
         (bounds.width - expected_width).abs() < 0.01,
@@ -432,20 +467,25 @@ fn captured_visualizer_row(spectrum: Option<Spectrum>) -> (Rectangle, Vec<Rectan
     (bounds, captured.0)
 }
 
-// The drawing really walks the ramp: a full-height bar is orange at its top
+// The drawing really walks the ramp: a full-height column is orange at its top
 // and dark green at its bottom, rather than one flat green fill.
 #[test]
 fn now_playing_visualizer_row_paints_its_ramp_from_green_to_orange() {
-    let mut bands = [0.0; BAND_COUNT];
-    bands[0] = 1.0;
     let mut renderer = layout_capture::headless_renderer();
     let mut element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
-        now_playing_visualizer_row(Some(Spectrum { bands }), None).into();
+        now_playing_visualizer_row(
+            Some(Spectrum {
+                bars: [1.0; ANALYZER_BINS],
+                ..Spectrum::default()
+            }),
+            None,
+        )
+        .into();
     let (_text, pixels) =
         layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
 
-    let top = Rectangle::new(iced::Point::new(0.0, 0.0), Size::new(8.0, 2.0));
-    let bottom = Rectangle::new(iced::Point::new(0.0, 22.0), Size::new(8.0, 2.0));
+    let top = Rectangle::new(iced::Point::new(0.0, 0.0), Size::new(1.0, 2.0));
+    let bottom = Rectangle::new(iced::Point::new(0.0, 22.0), Size::new(1.0, 2.0));
     let top_red = pixels.max_red_in(top);
     let bottom_red = pixels.max_red_in(bottom);
     assert!(
@@ -463,7 +503,8 @@ fn visualizer_row_press_publishes_toggle_visualizer() {
     for spectrum in [
         None,
         Some(Spectrum {
-            bands: [0.5; BAND_COUNT],
+            bars: [0.5; ANALYZER_BINS],
+            ..Spectrum::default()
         }),
     ] {
         let mut probe: iced::Element<'_, Message, iced::Theme, ()> =

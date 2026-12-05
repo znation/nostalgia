@@ -383,7 +383,8 @@ fn append_records_the_appended_source_through_the_players_meter() {
     assert_eq!(
         player.spectrum(),
         Some(Spectrum {
-            bands: [0.0; BAND_COUNT]
+            bands: [0.0; BAND_COUNT],
+            bars: [0.0; ANALYZER_BINS]
         }),
         "the meter stays empty until the appended source is pulled"
     );

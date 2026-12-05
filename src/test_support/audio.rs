@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use crate::apple_music::AppleMusicError;
-use crate::audio::{AudioOutput, EqSnapshot, PlaybackFormat, Spectrum};
+use crate::audio::{ANALYZER_BINS, AudioOutput, EqSnapshot, PlaybackFormat, Spectrum};
 use crate::equalizer::BAND_COUNT;
 
 use super::PREVIEW_URL;
@@ -55,12 +55,15 @@ pub(crate) fn assert_preview_calls(calls: &[AudioCall], expected: &[AudioCall]) 
 }
 
 /// The fixed spectrum [`RecordingAudio`] reports: one distinctive nonzero
-/// band, so a test can pin that the UI draws what the backend's loaded preview
-/// reports rather than an all-zero fallback.
+/// band and a half-height analyzer field, so a test can pin that the UI draws
+/// what the backend's loaded preview reports rather than an all-zero fallback.
 pub(crate) fn recording_spectrum() -> Spectrum {
     let mut bands = [0.0; BAND_COUNT];
     bands[2] = 0.5;
-    Spectrum { bands }
+    Spectrum {
+        bands,
+        bars: [1.0; ANALYZER_BINS],
+    }
 }
 
 /// Appends `call` to a fake backend's recorded calls and reports success. The
