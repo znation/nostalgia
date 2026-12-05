@@ -87,6 +87,8 @@ quoted and passed after retagging, and `make check` exited 0. The code and
 
 ### Add the four reference captures the screenshots README still asks for (planned 2026-12-04 by the plan role)
 
+**Needs review 2026-12-04 by feature: plan defect — the sources this plan names do not exist in the Wayback Machine, and no archived Winamp capture of these four surfaces is reachable.** Evidence: the CDX index for `media.winamp.com/screenshots*` and `winamp.com/screenshots*` returns zero rows (HTTP 200, empty body), and `archive.org/wayback/available` for both URLs reports `"archived_snapshots": {}` — the "archived Winamp documentation screenshots page" this Approach cites was never captured. The 2.05 overview capture the README already cites (`/web/19981207050153/http://winamp.com/winamp/overview.html`) links five images; only `config1.gif` (550×231) and `config3.gif` (625×14) still download, and all five are the main-window / docked-stack / windowshade shots already in this directory — no menu or dialog. Image indexes of the archived site (6217 URLs under winamp.com, 1749 under `media.winamp.com/nontoxic`) contain no URL naming a menu, context menu, ID3 or dialog; the only "Info" hits are skin/plugin submission thumbnails (e.g. `components/archive/3/2002/8/9/large_image/Info_File.jpg`). English Wikipedia's non-free index (`allimages aiprefix=Winamp`) holds 10 files, all main-window shots and logos. The plan needs a named, retrievable source per surface, or it cannot be built.
+
 **Why:** `winamp-screenshots/README.md` names four surfaces with no capture in
 the directory: the skinned main menu (right-click on the main window), the
 playlist context menu, the EQ preset load/save dialog, and the file info (ID3)
