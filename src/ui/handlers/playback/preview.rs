@@ -19,6 +19,28 @@ use crate::ui::{Message, WinampPlayer, views};
 use super::stepping::{forward_track_id, showing_songs};
 use super::stop;
 
+/// Runs one preview query in a task and maps its result onto a preview reply.
+/// Every position-poll query — position, format, length, finished state, and
+/// the live spectrum — repeats the same clone-the-service-then-`Task::perform`
+/// shape, differing only in the service method it calls and the message it is
+/// built into, so the boilerplate lives here once. The reply closure captures
+/// the epoch the query was issued under, which is what the reply handlers
+/// drop replies with.
+fn preview_query<T, Fut>(
+    service: &crate::apple_music::AppleMusicService,
+    query: impl FnOnce(crate::apple_music::AppleMusicService) -> Fut + Send + 'static,
+    reply: impl FnOnce(T) -> Message + Send + 'static,
+) -> Task<Message>
+where
+    T: Send + 'static,
+    Fut: std::future::Future<Output = T> + Send + 'static,
+{
+    let service = service.clone();
+    Task::perform(async move { query(service).await }, move |value| {
+        reply(value)
+    })
+}
+
 /// The position poll's tick: schedule a query of the loaded preview's
 /// position and of whether it has reached its end; while its sample rate and
 /// channel mode or its own length is still unknown, also query that value. It
@@ -40,12 +62,11 @@ pub(in crate::ui) fn position_tick(player: &mut WinampPlayer) -> Task<Message> {
         true
     };
     let epoch = player.position_epoch;
-    let position_service = player.apple_music_service.clone();
-    let position = Task::perform(
-        async move { position_service.playback_position() },
+    let mut queries = vec![preview_query(
+        &player.apple_music_service,
+        |service| async move { service.playback_position() },
         move |position| Message::PlaybackPosition { epoch, position },
-    );
-    let mut queries = vec![position];
+    )];
     // The format and preview length are read from the decoded source when the
     // preview is appended and do not change while that player lives; a Stop or
     // a new selection clears both through `reset_position_readout`. Query each
@@ -56,22 +77,22 @@ pub(in crate::ui) fn position_tick(player: &mut WinampPlayer) -> Task<Message> {
     // them, leaves that value missing, so the next tick retries until the
     // backend can answer.
     if player.playback_format.is_none() {
-        let format_service = player.apple_music_service.clone();
-        queries.push(Task::perform(
-            async move { format_service.playback_format() },
+        queries.push(preview_query(
+            &player.apple_music_service,
+            |service| async move { service.playback_format() },
             move |format| Message::PlaybackFormat { epoch, format },
         ));
     }
     if player.playback_duration.is_none() {
-        let duration_service = player.apple_music_service.clone();
-        queries.push(Task::perform(
-            async move { duration_service.playback_duration() },
+        queries.push(preview_query(
+            &player.apple_music_service,
+            |service| async move { service.playback_duration() },
             move |duration| Message::PlaybackDuration { epoch, duration },
         ));
     }
-    let finished_service = player.apple_music_service.clone();
-    queries.push(Task::perform(
-        async move { finished_service.preview_finished() },
+    queries.push(preview_query(
+        &player.apple_music_service,
+        |service| async move { service.preview_finished() },
         move |finished| Message::PlaybackFinished { epoch, finished },
     ));
     Task::batch(queries)
@@ -245,9 +266,9 @@ pub(in crate::ui) fn spectrum_tick(player: &mut WinampPlayer) -> Task<Message> {
         return Task::none();
     }
     let epoch = player.position_epoch;
-    let service = player.apple_music_service.clone();
-    Task::perform(
-        async move { service.playback_spectrum() },
+    preview_query(
+        &player.apple_music_service,
+        |service| async move { service.playback_spectrum() },
         move |spectrum| Message::Spectrum { epoch, spectrum },
     )
 }
