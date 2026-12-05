@@ -398,7 +398,10 @@ unreadable the same way, so a stray FIFO or device is not read; on Unix the open
 a FIFO cannot wait for a writer. A larger file stops at the cap plus one detection byte instead of
 being loaded whole. Repair or remove that file and restart to save settings again. Each save
 replaces the file atomically; a symlinked settings file stays a link, with the write going to
-the file it points at and that file's mode kept. The always-on-top choice
+the file it points at and that file's mode kept. A save that cannot create its settings directory
+or replace the file prints one line naming the path, the error, what is lost (settings return to
+their defaults at the next launch, or the changes since the last saved file are), and how to
+recover: make that path writable, or point `NOSTALGIA_SETTINGS_PATH` at a writable file path. The always-on-top choice
 (the LCD strip's `A` or the `A` key) is remembered for the next launch, and a saved-on launch starts
 with the window pinned once boot resolves its window id. The shade mode (the title bar's shade
 button, a double-click on the bar or the rolled-up strip, or Ctrl+W) is remembered too: a

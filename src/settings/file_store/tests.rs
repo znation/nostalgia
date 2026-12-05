@@ -111,6 +111,33 @@ fn unreadable_settings_save_report_names_the_file_and_the_recovery() {
     assert!(report.contains("restart"), "{report}");
 }
 
+// A save that cannot create its parent directory: the bare OS error names
+// nothing the user can act on, so the report adds the file path they could
+// point at instead and what they lose.
+#[test]
+fn settings_dir_create_report_names_the_directory_and_the_recovery() {
+    let error = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "Permission denied");
+    let report = settings_dir_create_report(Path::new("/cfg/nostalgia"), &error);
+    assert!(report.contains("/cfg/nostalgia"), "{report}");
+    assert!(report.contains("Permission denied"), "{report}");
+    assert!(report.contains("settings cannot be saved"), "{report}");
+    assert!(report.contains("NOSTALGIA_SETTINGS_PATH"), "{report}");
+    assert!(report.contains("restart"), "{report}");
+}
+
+// A save that cannot replace the settings file (full disk, read-only file) is
+// retried on every later change, so the report must say which run's changes
+// are lost rather than print a bare fs error.
+#[test]
+fn settings_write_report_names_the_file_and_the_recovery() {
+    let error = std::io::Error::new(std::io::ErrorKind::StorageFull, "No space left on device");
+    let report = settings_write_report(Path::new("/cfg/nostalgia/settings.ini"), &error);
+    assert!(report.contains("/cfg/nostalgia/settings.ini"), "{report}");
+    assert!(report.contains("No space left on device"), "{report}");
+    assert!(report.contains("lost at the next launch"), "{report}");
+    assert!(report.contains("writable"), "{report}");
+}
+
 // A launch where no settings path resolves saves nothing at all, so the report
 // says so and names each variable that would have resolved a path, plus the
 // recovery. A message that only said "settings not saved" would leave the user

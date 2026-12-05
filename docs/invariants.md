@@ -1322,7 +1322,10 @@ handled by
 `window_level` once the id exists and, when the restored shade mode is still waiting for its
 launch size, batches in the `iced::window::size` query.
 `settings::file_store::FileStore`'s `SettingsWriter` impl creates the parent directory, stages the
-text with `write_atomically`, and logs a failed create or write. `FileStore::load` reads through
+text with `write_atomically`, and on a failed create or write logs a line naming the path, the OS
+error, what the user loses (settings return to their defaults, or the changes since the last saved
+file are lost) and how to recover (make that path writable, or point `NOSTALGIA_SETTINGS_PATH`
+at a writable file path). `FileStore::load` reads through
 `read_settings_file`, which opens nonblocking on Unix and checks the opened handle's metadata
 (refusing one that is not a regular file), then `read_settings_bytes` caps the read at
 `MAX_SETTINGS_BYTES` plus one detection byte. The store records a failed
@@ -1386,6 +1389,8 @@ arm those controls press.
 - `understated_settings_lengths_still_enforce_the_read_cap` (in `src/settings/file_store/tests.rs`)
 - `unreadable_settings_save_report_names_the_file_and_the_recovery` (in `src/settings/file_store/tests.rs`)
 - `disabled_persistence_report_names_the_variables_and_the_recovery` (in `src/settings/file_store/tests.rs`)
+- `settings_dir_create_report_names_the_directory_and_the_recovery` (in `src/settings/file_store/tests.rs`)
+- `settings_write_report_names_the_file_and_the_recovery` (in `src/settings/file_store/tests.rs`)
 - `the_disabled_persistence_report_matches_an_unresolvable_environment` (in `src/settings/file_store/tests.rs`)
 - `a_burst_of_saves_collapses_to_the_latest_snapshot` (in `src/settings/writer.rs`)
 - `dropping_the_writer_flushes_the_pending_snapshot` (in `src/settings/writer.rs`)
@@ -1437,7 +1442,10 @@ refusing a path that is not a regular file and capping the file at 1 MiB, with a
 open on Unix to avoid waiting for a FIFO writer and a read bound independent of reported length.
 On 2026-12-04 a launch where no settings path resolves began printing one stderr line naming the
 three variables that would give one and the recovery, because such a launch otherwise returned
-every setting to its default in silence.
+every setting to its default in silence. On 2026-12-04 the two save failure lines (settings
+directory could not be created, settings file could not be written) began naming what the user
+loses and how to recover instead of only the OS error, since a bare `fs` error left no way to act
+on it.
 
 ## Equalizer band tint
 

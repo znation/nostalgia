@@ -243,6 +243,34 @@ fn unreadable_settings_save_report(path: &Path) -> String {
     )
 }
 
+/// The diagnostic for a settings directory that could not be created: names the
+/// directory, the OS error, what the user loses, and what to change, so a
+/// launch that keeps forgetting its settings says where to look instead of
+/// printing a bare `fs` error.
+#[must_use]
+fn settings_dir_create_report(dir: &Path, error: &std::io::Error) -> String {
+    format!(
+        "failed to create the settings directory {}: {error}; settings cannot be saved and return \
+         to their defaults at the next launch, until that directory can be created (check its \
+         permissions, or point NOSTALGIA_SETTINGS_PATH at a writable file path); restart after \
+         fixing it",
+        dir.display()
+    )
+}
+
+/// The diagnostic for a settings file that could not be written: names the
+/// file, the OS error, and what the user loses — every change made this run —
+/// so a run whose settings silently stop surviving relaunches explains itself.
+#[must_use]
+fn settings_write_report(path: &Path, error: &std::io::Error) -> String {
+    format!(
+        "failed to write the settings file {}: {error}; the settings changed since the last saved \
+         one are lost at the next launch, until that file can be replaced (check that the file and \
+         its directory are writable, or point NOSTALGIA_SETTINGS_PATH at a writable file path)",
+        path.display()
+    )
+}
+
 /// Creates `directory`, including any component above it that does not yet
 /// exist, owner-only on Unix: each directory it creates is made with `0o700`
 /// at creation, so its mode cannot gain group or world bits whatever the
@@ -303,17 +331,11 @@ impl SettingsWriter for FileStore {
             .filter(|parent| !parent.as_os_str().is_empty())
             && let Err(error) = create_owner_only_dir(parent)
         {
-            eprintln!(
-                "failed to create the settings directory {}: {error}",
-                parent.display()
-            );
+            eprintln!("{}", settings_dir_create_report(parent, &error));
             return;
         }
         if let Err(error) = write_atomically(path, &settings.to_text()) {
-            eprintln!(
-                "failed to write the settings file {}: {error}",
-                path.display()
-            );
+            eprintln!("{}", settings_write_report(path, &error));
         }
     }
 }
