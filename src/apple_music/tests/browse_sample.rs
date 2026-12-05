@@ -335,7 +335,8 @@ async fn search_songs_matches_the_sample_library_by_release_year() {
     assert!(service.search_songs("1999").await.unwrap().is_empty());
 }
 
-// Each whitespace-separated word must match some field, and different words may match different fields.
+// Each whitespace-separated word must match some field, and different words may match different
+// fields.
 #[tokio::test]
 async fn search_songs_matches_every_word_across_fields() {
     let service = test_service();

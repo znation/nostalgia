@@ -1,9 +1,9 @@
 //! The shared compact transport row: Previous, Play, Pause, Stop, Next, the elapsed-over-total time
 //! readout, and a volume slider.
 //!
-//! The library footer builds this row, so its glyphs, order, fixed widths, messages, and slider spec
-//! are pinned here for the full-size transport row's spec tests to check against (the shade bar
-//! builds the same spec at the title bar's smaller text sizes — see `super::shade`). It is
+//! The library footer builds this row, so its glyphs, order, fixed widths, messages, and slider
+//! spec are pinned here for the full-size transport row's spec tests to check against (the shade
+//! bar builds the same spec at the title bar's smaller text sizes — see `super::shade`). It is
 //! presentation only: every control emits the same [`Message`] as the full-size transport row, and
 //! the slider writes [`Message::VolumeChange`]. While playing or paused the time readout publishes
 //! [`Message::ToggleTimeDisplay`] under the LCD's own

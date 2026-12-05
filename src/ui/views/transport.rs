@@ -234,15 +234,15 @@ fn panel_toggle_button(
 pub(crate) const BALANCE_SLIDER_ID: &str = "transport-balance";
 
 /// The transport row: the Previous, Play, Pause, Stop, Next, Repeat, and Shuffle buttons, the
-/// volume slider, the balance slider, the fixed-width `EQ` and `PL` panel toggles, and the
-/// `≡` options-menu button. `volume` and `balance` are the sliders' current values; dragging
-/// them emits `Message::VolumeChange` and `Message::BalanceChange` respectively. `repeat` is the
-/// shared Repeat flag and `shuffle` the shared Shuffle flag, each shown on its button by the square
-/// LED and toggled by pressing it: pressing a toggle swaps the lit and dark LED square, not the
-/// label or the chrome. The five glyph buttons carry word tooltips. `eq_panel_visible` sinks the EQ button while the equalizer section is drawn and leaves
-/// its chrome raised while the section is hidden; `library_panel_visible` does the same for the PL
-/// button and the library section. The options button publishes [`Message::ToggleOptions`] and is
-/// separated from PL by the row's usual gap.
+/// volume slider, the balance slider, the fixed-width `EQ` and `PL` panel toggles, and the `≡`
+/// options-menu button. `volume` and `balance` are the sliders' current values; dragging them emits
+/// `Message::VolumeChange` and `Message::BalanceChange` respectively. `repeat` is the shared Repeat
+/// flag and `shuffle` the shared Shuffle flag, each shown on its button by the square LED and
+/// toggled by pressing it: pressing a toggle swaps the lit and dark LED square, not the label or
+/// the chrome. The five glyph buttons carry word tooltips. `eq_panel_visible` sinks the EQ button
+/// while the equalizer section is drawn and leaves its chrome raised while the section is hidden;
+/// `library_panel_visible` does the same for the PL button and the library section. The options
+/// button publishes [`Message::ToggleOptions`] and is separated from PL by the row's usual gap.
 pub fn view_transport_controls(
     volume: f32,
     balance: f32,

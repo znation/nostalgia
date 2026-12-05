@@ -7,22 +7,19 @@
 //! loop. Keeping them free of the `WinampPlayer` struct means the view layer
 //! can be reworked (or tested) independently of how the app is booted.
 //!
-//! Each panel lives in its own submodule — `about` (the transient About
-//! overlay), `options` (the transient options menu), `browse` (the artist → album →
-//! song drill-down, the flat lists, and Playlists, with their list scaffolding
-//! in `browse::rows` and pure row wording and labels in `browse::rows::text`),
-//! `title_bar`, `shade` (the rolled-up
-//! single-shade-bar view), `mini_transport` (the compact row the library footer builds and the
-//! shade bar re-specs at the title bar's smaller text sizes), `now_playing` (the LCD well, title row, indicator strip, status row, and
-//! visualizer row, with its pure label, time, and marquee resolution in
-//! `now_playing::text`), `seek_bar`, `transport`, `equalizer`, and `modal` (the
-//! shared modal overlay the transient panels stack through, plus the naming panel
-//! the two Save panels share), `file_info`, `jump_time`, `jump_file`, `save_list`,
-//! and `save_preset`
-//! — while the chrome helpers, slider specs, and track-length formatting the
-//! panels share ([`spacer`], [`labeled_button`], [`fixed_width_button`],
-//! [`chrome_slider`], and [`format_track_time`]) live here. The transient
-//! overlays are `about`, `options`, `file_info`, `jump_time`, `jump_file`,
+//! Each panel lives in its own submodule — `about` (the transient About overlay), `options` (the
+//! transient options menu), `browse` (the artist → album → song drill-down, the flat lists, and
+//! Playlists, with their list scaffolding in `browse::rows` and pure row wording and labels in
+//! `browse::rows::text`), `title_bar`, `shade` (the rolled-up single-shade-bar view),
+//! `mini_transport` (the compact row the library footer builds and the shade bar re-specs at the
+//! title bar's smaller text sizes), `now_playing` (the LCD well, title row, indicator strip, status
+//! row, and visualizer row, with its pure label, time, and marquee resolution in
+//! `now_playing::text`), `seek_bar`, `transport`, `equalizer`, and `modal` (the shared modal
+//! overlay the transient panels stack through, plus the naming panel the two Save panels share),
+//! `file_info`, `jump_time`, `jump_file`, `save_list`, and `save_preset` — while the chrome
+//! helpers, slider specs, and track-length formatting the panels share ([`spacer`],
+//! [`labeled_button`], [`fixed_width_button`], [`chrome_slider`], and [`format_track_time`]) live
+//! here. The transient overlays are `about`, `options`, `file_info`, `jump_time`, `jump_file`,
 //! `save_list`, and `save_preset`.
 
 use iced::{

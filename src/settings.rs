@@ -56,18 +56,17 @@ pub struct SavedPlaylist {
 /// browse list, and the saved `MusicKit` sign-in's user token.
 ///
 /// The fields are private; build a state-backed snapshot with [`Settings::from_state`] and restore
-/// it with [`Settings::apply_to`]. `time_display_remaining`, `visualizer_visible`,
-/// `autoscroll`, `eq_panel_visible`, `library_panel_visible`, `always_on_top`, `shade`, `window_position`,
+/// it with [`Settings::apply_to`]. `time_display_remaining`, `visualizer_visible`, `autoscroll`,
+/// `eq_panel_visible`, `library_panel_visible`, `always_on_top`, `shade`, `window_position`,
 /// `library_view`, and `music_kit_user_token`, like `eq_custom_presets`, `saved_playlists`, and
-/// `recently_played`, are not held in [`AppState`]: `from_state` leaves them at their defaults — the
-/// elapsed readout, the shown visualizer, the autoscrolling title, both panels shown, an unpinned,
-/// unshaded window with no known position, Artists, no token, and empty lists — and the
-/// player overwrites them from its own values (the token through its [`crate::apple_music::AppleMusicService`]) before
-/// saving. `current_track` is the last-played
-/// track id, held in [`AppState`]: the snapshot carries it straight from the
-/// state, and `apply_to` restores the track stopped with a blank elapsed
-/// readout, the state Stop leaves; the position within the track stays out
-/// of the file. `Default` mirrors [`AppState::default`] plus elapsed,
+/// `recently_played`, are not held in [`AppState`]: `from_state` leaves them at their defaults —
+/// the elapsed readout, the shown visualizer, the autoscrolling title, both panels shown, an
+/// unpinned, unshaded window with no known position, Artists, no token, and empty lists — and the
+/// player overwrites them from its own values (the token through its
+/// [`crate::apple_music::AppleMusicService`]) before saving. `current_track` is the last-played
+/// track id, held in [`AppState`]: the snapshot carries it straight from the state, and `apply_to`
+/// restores the track stopped with a blank elapsed readout, the state Stop leaves; the position
+/// within the track stays out of the file. `Default` mirrors [`AppState::default`] plus elapsed,
 /// shown, unpinned, unshaded, and unsigned-in, so if one starting value changes the other must
 /// change with it.
 #[derive(Debug, Clone, PartialEq)]

@@ -54,11 +54,11 @@ pub(in crate::ui) fn play_pause(player: &mut WinampPlayer) -> Task<Message> {
 }
 
 /// The transport row's Play button and the keyboard's X key: an explicit play rather than the media
-/// key's toggle. A loaded (or reloadable) preview resumes or restarts, and a playing preview restarts
-/// from its start. With neither a loaded preview nor the service's remembered URL — a fresh launch
-/// that restored the last-played track's id — the saved id is resolved through the service seam and
-/// replayed through [`begin_play`], so the Now Playing bar's track starts again from the beginning
-/// without needing its row on screen.
+/// key's toggle. A loaded (or reloadable) preview resumes or restarts, and a playing preview
+/// restarts from its start. With neither a loaded preview nor the service's remembered URL — a
+/// fresh launch that restored the last-played track's id — the saved id is resolved through the
+/// service seam and replayed through [`begin_play`], so the Now Playing bar's track starts again
+/// from the beginning without needing its row on screen.
 pub(in crate::ui) fn play(player: &mut WinampPlayer) -> Task<Message> {
     fade::cancel_fade_out(player);
     replay_from_stopped(player, "play")

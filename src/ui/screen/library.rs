@@ -1,7 +1,7 @@
-//! The browse level of the root screen: the library title band, the Back and
-//! Retry buttons, the Open and Top/Sort/Reload/Save list rows, the flat-list
-//! buttons the Artists view offers, the search row, the current browse list for
-//! the view [`WinampPlayer::current_view`] names, and the compact library transport footer beneath it.
+//! The browse level of the root screen: the library title band, the Back and Retry buttons, the
+//! Open and Top/Sort/Reload/Save list rows, the flat-list buttons the Artists view offers, the
+//! search row, the current browse list for the view [`WinampPlayer::current_view`] names, and the
+//! compact library transport footer beneath it.
 
 use crate::ui::player::CurrentView;
 use crate::ui::{message::Message, player::WinampPlayer, views};
@@ -156,8 +156,8 @@ pub(super) fn view_library<'a>(
     library = library.push(views::view_open_button());
     library = library.push(views::view_browse_nav_buttons());
     // The All Songs, All Albums, Playlists, Genres, Years, Composers, Recently Added, and Recently
-    // Played buttons open the flat lists; they live on the Artists view, beside Back/Retry, so each list is one press from
-    // the top of the hierarchy.
+    // Played buttons open the flat lists; they live on the Artists view, beside Back/Retry, so each
+    // list is one press from the top of the hierarchy.
     if matches!(player.current_view, CurrentView::Artists) {
         library = library
             .push(views::view_all_songs_button())

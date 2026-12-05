@@ -170,12 +170,11 @@ pub(in crate::ui::views) fn artist_list_summary(
     }
 }
 
-/// The browse row an album becomes: its display title (`<artist> - <title>`,
-/// or the title alone when the artist is empty; see [`Album::display_title`]),
-/// its release year (when known) and total running time ([`album_row_label`]; `--:--` when the source
-/// supplied no songs), and the current-track flag. Albums are never the
-/// currently playing row, so the flag is always false. [`super::scrollable_list`]
-/// supplies the press message from the row's position and list epoch.
+/// The browse row an album becomes: its display title (`<artist> - <title>`, or the title alone
+/// when the artist is empty; see [`Album::display_title`]), its release year (when known) and total
+/// running time ([`album_row_label`]; `--:--` when the source supplied no songs), and the
+/// current-track flag. Albums are never the currently playing row, so the flag is always false.
+/// [`super::scrollable_list`] supplies the press message from the row's position and list epoch.
 ///
 /// `cached_title` and `cached_label` are the title and running time the loaded
 /// list stored for this row (see `BrowseList::store_with_row_text`), borrowed

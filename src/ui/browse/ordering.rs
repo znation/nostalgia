@@ -1,8 +1,7 @@
-//! The row-order operations of a [`BrowseList`]: Sort, reverse, shuffle, move all the way to an edge,
-//! and the restore to library order, plus the permutation helpers
-//! they share — and the destructive siblings [`BrowseList::remove_selected_row`]
-//! and [`BrowseList::remove_all_rows`], which drop the selected row or empty
-//! the list instead of moving its rows.
+//! The row-order operations of a [`BrowseList`]: Sort, reverse, shuffle, move all the way to an
+//! edge, and the restore to library order, plus the permutation helpers they share — and the
+//! destructive siblings [`BrowseList::remove_selected_row`] and [`BrowseList::remove_all_rows`],
+//! which drop the selected row or empty the list instead of moving its rows.
 //!
 //! Each reorder is one-shot over the loaded rows and their cached titles and
 //! labels: it bumps the list's epoch because a rendered row's index now names
