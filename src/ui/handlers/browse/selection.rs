@@ -20,6 +20,7 @@ use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, SongsOrigin, Winamp
 use super::super::save_list::user_playlist_selected;
 use super::{fetch, fetch_at_top, scroll, switch_view};
 
+/// The context a browse fetch's failure report carries: the action, the row's
 /// human-readable name, and the id the request used. The id alone told the user
 /// nothing when the browse panel showed the report; the name says which row
 /// they opened, while the id keeps the exact query in the log. Both are

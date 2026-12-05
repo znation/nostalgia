@@ -19,6 +19,7 @@ pub(in crate::ui) mod scroll;
 pub(in crate::ui) mod search;
 pub(in crate::ui) mod selection;
 
+/// Switches the browse view from a navigation action: shows `view`, leaves any
 /// active search behind, and closes Jump to File. A replaced list's rows must
 /// not stay reachable through Back or the panel, and the search's songs are
 /// about to be replaced, so neither can still be treated as current.

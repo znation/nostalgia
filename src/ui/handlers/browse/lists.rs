@@ -21,6 +21,7 @@ use crate::ui::{CurrentView, Message, SongsOrigin, WinampPlayer};
 use super::super::playback::resolve::resolve_current_track;
 use super::{fetch, fetch_at_top, scroll, switch_view};
 
+/// Step back up the browse hierarchy: the browse hierarchy is navigable both
 /// ways — `ArtistSelected`, `AlbumSelected`, and `PlaylistSelected` step down
 /// (Artists → Albums → Songs, or into a playlist's songs), Back steps up
 /// again. The Back button is only rendered below the artist list, so this
@@ -237,6 +238,7 @@ pub(in crate::ui) fn show_genres(player: &mut WinampPlayer) -> Task<Message> {
     ))
 }
 
+/// The Reload button was pressed: refetch the top-level artists list and show
 /// it under the Artists view. Clearing an active search and returning to
 /// Artists make the reloaded list the one the user sees; the search box's
 /// typed query, playback, and the other browse buffers stay as they were.
@@ -248,6 +250,7 @@ pub(in crate::ui) fn reload_library(player: &mut WinampPlayer) -> Task<Message> 
     fetch_at_top(fetch::load_artists(player))
 }
 
+/// Open the saved top-level browse list at launch: the matching `show_*`
 /// handler, or nothing for Artists, which `boot` already loads.
 pub(in crate::ui) fn restore_view(player: &mut WinampPlayer, view: LibraryView) -> Task<Message> {
     match view {
@@ -263,6 +266,7 @@ pub(in crate::ui) fn restore_view(player: &mut WinampPlayer, view: LibraryView) 
     }
 }
 
+/// The startup sign-in stored a session: refetch the artists list, and a flat
 /// list showing now, so both replace their sample-library rows with the
 /// signed-in library. Albums, Songs, and search results stay as they are.
 ///
