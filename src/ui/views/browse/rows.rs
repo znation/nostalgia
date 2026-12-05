@@ -11,7 +11,7 @@ use std::borrow::Cow;
 
 use iced::{
     Background, Element, Length,
-    widget::{Button, Column, Row, Scrollable, Text, button, container, text::Wrapping},
+    widget::{Button, Column, MouseArea, Row, Scrollable, Text, button, container, text::Wrapping},
 };
 
 use crate::library::{Album, Song};
@@ -290,7 +290,7 @@ fn row_button(
     #[cfg(test)]
     ROW_BUILDS.with(|count| count.set(count.get() + 1));
 
-    Button::new(
+    let button = Button::new(
         Row::new()
             .width(Length::Fill)
             .push(row_prefix_mark(position, is_current))
@@ -316,8 +316,22 @@ fn row_button(
         epoch,
         index: position,
     })
-    .style(move |_theme, status| browse_row_style(status, is_current, is_selected))
-    .into()
+    .style(move |_theme, status| browse_row_style(status, is_current, is_selected));
+
+    // A right press selects the row and opens the context menu over it. The
+    // MouseArea wraps the button rather than containing it, and iced only asks
+    // a widget that did not capture the event, so the button keeps handling
+    // the left button (selection, double-click to open) and the area sees only
+    // the right and middle presses. The epoch and position come from the same
+    // cached row key as the left press's `SelectRow`, so a menu opened from a
+    // row rendered before its list was replaced is rejected like a stale left
+    // press.
+    MouseArea::new(button)
+        .on_right_press(Message::BrowseRowContext {
+            epoch,
+            index: position,
+        })
+        .into()
 }
 
 /// Builds an album list: the shared body of [`super::view_albums`] and

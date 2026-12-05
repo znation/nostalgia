@@ -134,7 +134,22 @@ returns to the artists list, Back from songs opened through All Albums returns t
 Recently Added returns to Recently Added, Back
 from songs opened through Playlists returns to Playlists, Back from a genre's songs returns to Genres, Back from a year's songs returns to Years, Back from a composer's songs returns to Composers, and Next/Previous step through the flat
 song list (All Songs or Recently Played) while it is showing. A `Top` button above every browse list returns it to its first row,
-and opening a list starts it at the top. A `Sort` button beside `Top` opens a transient Sort panel
+and opening a list starts it at the top. A right-click on any browse row selects that row and opens a
+transient context menu over the list — Winamp's playlist right-click, on Nostalgia's lists: the menu
+headings read `BROWSE`, and its rows are the browse button row's own actions. Every level offers
+`Open`, `Sort`, and `Reload`; the shared songs list (the `Songs` view) also offers `Remove`, `Clear`,
+and `Save list`, the same three the button row restricts to that view, and the other levels leave them
+out. Choosing a row closes the menu and does exactly what pressing that button does — `Open` opens the
+row you right-clicked (playing the song on a song list, drilling in elsewhere), `Sort` opens the Sort
+panel over the same list without reordering anything, `Save list` opens the naming panel, `Reload`
+refetches the library and returns to Artists — and each action keeps its own rules, so `Save list` over
+a loading list opens nothing. The right press itself plays and fetches nothing and changes no view: it
+selects the row and opens the menu, and a press rendered before the list was replaced selects nothing
+and opens nothing. `Close`, a click on the backdrop, or Escape closes the menu without running an
+action, and opening any other panel (or right-clicking another row) replaces it. The right-click that
+opens the `OPTIONS` menu covers the player chrome (title bar, LCD, seek strip, transport row,
+equalizer, shade strip) and never the library, so a browse row's right press opens only the row menu.
+A `Sort` button beside `Top` opens a transient Sort panel
 listing the fields that level can reorder by, each as an ascending and a descending row: song
 lists (`Songs`, `All Songs`, Recently Played) offer `Title`, `Artist`, `Album`, `Track #`, and
 `Length`; album lists (`Albums`, `All Albums`, Recently Added) offer `Title`, `Artist`, `Year`, and

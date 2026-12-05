@@ -1,0 +1,38 @@
+//! The browse row's right-click context menu vocabulary: which row was
+//! right-pressed, which of its rows the user chose, and the one row choice the
+//! menu draws. The menu's row list is a [`BrowseContextAction`] rather than a
+//! message each row publishes so the panel and the handler read the same list:
+//! the panel draws exactly the actions the handler accepts for the showing
+//! level, like the Sort panel's rows and [`super::SortField`].
+
+/// A row of the browse context menu, and the action it stands for. Each action
+/// is an operation the browse view already offers elsewhere; the menu only
+/// reaches it from a row.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::ui) enum BrowseContextAction {
+    /// Open the row the menu was opened on: the same step a second left press
+    /// or the browse view's `Open` button takes.
+    Open,
+    /// Remove the selected row from the showing songs list — the browse view's
+    /// `Remove` button.
+    Remove,
+    /// Clear the showing songs list — its `Clear` button.
+    Clear,
+    /// Open the transient Sort panel over the showing list — its `Sort` button.
+    Sort,
+    /// Open the Save-list naming panel — its `Save list` button.
+    SaveList,
+    /// Refetch the showing level — its `Reload` button.
+    Reload,
+}
+
+/// What one row of the context menu draws and publishes: the label and the
+/// action behind it. `static` labels so the panel allocates nothing per frame,
+/// like the Sort panel's rows.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::ui) struct BrowseContextRow {
+    /// The label the row draws.
+    pub label: &'static str,
+    /// The action the row publishes.
+    pub action: BrowseContextAction,
+}

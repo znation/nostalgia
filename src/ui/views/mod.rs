@@ -33,6 +33,7 @@ use crate::ui::{Message, style};
 
 mod about;
 mod browse;
+mod browse_context;
 mod equalizer;
 mod file_info;
 mod jump_file;
@@ -60,6 +61,7 @@ pub use browse::{
     view_recently_played, view_recently_played_button, view_retry_button, view_search_row,
     view_songs, view_years, view_years_button,
 };
+pub use browse_context::view_browse_context_overlay;
 pub use equalizer::view_equalizer;
 pub use file_info::view_file_info_overlay;
 pub use jump_file::{
@@ -261,9 +263,9 @@ fn chrome_text_input<'a>(
         .style(|_theme, status| style::chrome_text_input_style(status))
 }
 
-/// The size the eight transient panels' headings (`ABOUT NOSTALGIA`, `FILE
+/// The size the nine transient panels' headings (`ABOUT NOSTALGIA`, `FILE
 /// INFO`, `JUMP TO FILE`, `JUMP TO TIME`, `OPTIONS`, `SAVE LIST`, `SAVE
-/// PRESET`, `SORT`) and jump-file match rows draw at. The pixel-font split re-based
+/// PRESET`, `SORT`, `BROWSE`) and jump-file match rows draw at. The pixel-font split re-based
 /// the panels' 18 px texts onto the 8-px grid the vendored faces draw crisp
 /// at; named here so the grid claim is one testable pin instead of ten
 /// literals (the pin test in the `tests` submodule).

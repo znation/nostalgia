@@ -340,6 +340,16 @@ pub(in crate::ui) struct WinampPlayer {
     /// [`Self::save_list_open`], [`Self::save_preset_open`], and
     /// [`Self::jump_file_visible`] holds.
     pub(in crate::ui) sort_menu_open: bool,
+    /// Whether the transient browse context menu is drawn over the
+    /// normal-mode screen. A row's right press — `Message::BrowseRowContext` —
+    /// opens it, and `Message::CloseBrowseContext` or any of its rows close
+    /// it; it is closed at launch and deliberately
+    /// not persisted, since it lists per-level actions and runs nothing itself.
+    /// At most one of this and [`Self::about_visible`], [`Self::options_visible`],
+    /// [`Self::file_info_visible`], [`Self::jump_time_visible`],
+    /// [`Self::save_list_open`], [`Self::save_preset_open`],
+    /// [`Self::sort_menu_open`], and [`Self::jump_file_visible`] holds.
+    pub(in crate::ui) browse_context_open: bool,
     /// The equalizer curves saved through the Save preset panel, in saved
     /// order. `SavePresetSubmitted` pushes one (replacing an existing save of
     /// the same name); the settings file carries them through the snapshot's
@@ -532,6 +542,7 @@ impl WinampPlayer {
             save_preset_name: String::new(),
             save_preset_note: None,
             sort_menu_open: false,
+            browse_context_open: false,
             custom_eq_presets: Vec::new(),
             save_list_open: false,
             save_list_name: String::new(),
@@ -572,11 +583,13 @@ impl WinampPlayer {
         self.save_list_open = false;
         self.jump_file_visible = false;
         self.sort_menu_open = false;
+        self.browse_context_open = false;
     }
 
     /// Whether any transient panel — About, Options, File info, Jump to
-    /// time, Save preset, Save list, Sort, or Jump to File — is open. The read
-    /// side of the same eight flags [`Self::close_transient_panels`] clears,
+    /// time, Save preset, Save list, Sort, Jump to File, or the browse
+    /// context menu — is open. The read
+    /// side of the same nine flags [`Self::close_transient_panels`] clears,
     /// so the subscription gate and the closer cannot drift.
     pub(in crate::ui) fn transient_panel_open(&self) -> bool {
         self.about_visible
@@ -587,5 +600,6 @@ impl WinampPlayer {
             || self.save_list_open
             || self.jump_file_visible
             || self.sort_menu_open
+            || self.browse_context_open
     }
 }

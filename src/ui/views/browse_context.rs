@@ -1,0 +1,50 @@
+//! The transient browse context menu: a modal overlay a browse row's right
+//! press opens, listing the actions the showing browse level offers plus
+//! Close. Its rows come from
+//! [`handlers::browse::context::context_rows_for`], the same list the action
+//! handler runs, so a row on screen is always an action that does something
+//! for the showing level — the shape the Sort panel shares.
+
+use iced::Element;
+use iced::widget::Column;
+
+use crate::ui::handlers;
+use crate::ui::message::BrowseContextRow;
+use crate::ui::{CurrentView, Message};
+
+use super::labeled_button;
+use super::modal::{modal_overlay, panel_heading};
+
+/// The heading the menu draws above its rows. The view test pins the same
+/// string.
+pub(in crate::ui) const HEADING: &str = "BROWSE";
+
+/// Stacks the transient context menu over `base` through [`modal_overlay`]:
+/// the tape [`HEADING`], one button per `context_rows_for` row publishing
+/// [`Message::BrowseContextAction`] with its own action, and a `Close` row.
+/// The backdrop and `Close` publish [`Message::CloseBrowseContext`], and
+/// Escape closes the menu through the shared transient-panel closer without
+/// running an action. Like the Sort panel the menu maps `base` to
+/// [`Message::Ignored`], so a covered control cannot act behind it.
+pub fn view_browse_context_overlay<'a>(
+    base: Element<'a, Message>,
+    view: &CurrentView,
+) -> Element<'a, Message> {
+    // The menu keeps the Sort panel's tighter 8-px row spacing rather than the
+    // naming panels' 10-px body, so it starts from a bare Column and shares
+    // only the panels' tape heading.
+    let mut content = Column::new()
+        .spacing(8)
+        .align_x(iced::alignment::Horizontal::Center)
+        .push(panel_heading(HEADING));
+    for BrowseContextRow { label, action } in handlers::browse::context::context_rows_for(view) {
+        content = content.push(labeled_button(label, Message::BrowseContextAction(action)));
+    }
+    content = content.push(labeled_button("Close", Message::CloseBrowseContext));
+
+    modal_overlay(
+        base.map(|_| Message::Ignored),
+        content,
+        Message::CloseBrowseContext,
+    )
+}

@@ -2,35 +2,6 @@
 
 ## Planned
 
-### Browse-row right-click context menu (planned 2026-12-04 by the plan role)
-
-**Why:** Winamp 2.x's playlist answers a right-click with its menu (Add, Load,
-Save, Sort, Shuffle, etc.); Nostalgia's rows are plain `Button`s
-(`src/ui/views/browse/rows.rs::row_button`) and respond only to left-click, so
-every list operation is reachable only through the always-visible button row.
-iced 0.14's `MouseArea` already carries `on_right_press`
-(`iced_widget-0.14.2/src/mouse_area.rs:68`).
-
-**Approach:** wrap each row's `Button` in a `MouseArea` publishing
-`Message::BrowseRowContext { epoch, position }` on right press (the epoch guard
-rejects a stale row exactly like selection does). The handler selects the row
-and opens a context panel (`modal_overlay` pattern) whose rows map to existing
-messages: Open (the row's normal selection/play), Remove (the existing
-`Message::Delete` path), Clear (the `remove_all_rows` path in
-`src/ui/browse/ordering.rs`), Sort (opens the Sort panel above), Save list
-(`Message::ToggleSaveList`), Reload (`Message::ReloadLibrary`). Level-irrelevant
-rows (Remove on the Artists list) are omitted per level. Escape, the backdrop,
-and any menu row close it.
-
-**Files touched:** `src/ui/views/browse/rows.rs`, `src/ui/message.rs`,
-`src/ui/handlers/browse/` (new context arm), the context panel in
-`src/ui/views/`, its tests, `docs/usage.md`.
-
-**Acceptance:** a right press on a song row publishes `BrowseRowContext` with
-the row's epoch and position and draws the panel with Open/Remove/Clear/Sort/
-Save list/Reload; a right press on an artist row omits Remove; Escape closes
-without side effects; `make check` passes.
-
 ### Play a URL (Add URL) (planned 2026-12-04 by the plan role)
 
 **Why:** the audio worker already downloads and decodes any https preview URL,

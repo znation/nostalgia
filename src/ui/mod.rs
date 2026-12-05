@@ -254,6 +254,13 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::SelectRow { epoch, index } => {
             handlers::browse::selection::select_row(player, epoch, index)
         }
+        Message::BrowseRowContext { epoch, index } => {
+            handlers::browse::context::browse_row_context(player, epoch, index)
+        }
+        Message::BrowseContextAction(action) => {
+            handlers::browse::context::browse_context_action(player, action)
+        }
+        Message::CloseBrowseContext => handlers::browse::context::close_browse_context(player),
         Message::ArtistSelected { epoch, index } => {
             handlers::browse::selection::artist_selected(player, epoch, index)
         }

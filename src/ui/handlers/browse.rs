@@ -4,7 +4,8 @@
 //! Artist-view lists and Back in [`lists`], and the row-order edits in
 //! [`ordering`]; the initial load and the fetch results that fill the lists
 //! in [`fetch`], the list's scroll operations in [`scroll`], and the library
-//! search and its Clear button in [`search`]. The two transitions every
+//! search and its Clear button in [`search`]; the right-click context menu and
+//! its action rows in [`context`]. The two transitions every
 //! replaced list goes through live here: the switch that leaves the search
 //! behind, and the scroll that follows each replaced list.
 
@@ -12,6 +13,7 @@ use iced::Task;
 
 use crate::ui::{CurrentView, Message, WinampPlayer};
 
+pub(in crate::ui) mod context;
 pub(in crate::ui) mod fetch;
 pub(in crate::ui) mod lists;
 pub(in crate::ui) mod ordering;

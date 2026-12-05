@@ -11,9 +11,11 @@ use crate::ui::composers::Composer;
 use crate::ui::genres::Genre;
 use crate::ui::years::Year;
 
+mod context;
 mod options;
 mod sort;
 
+pub(in crate::ui) use context::{BrowseContextAction, BrowseContextRow};
 pub(in crate::ui) use options::{OptionsChoice, OptionsRow};
 pub(in crate::ui) use sort::{SortField, SortOrder};
 
@@ -204,6 +206,22 @@ pub(in crate::ui) enum Message {
         epoch: u64,
         index: usize,
     },
+    // A browse row's right press: select that row and open the context menu
+    // over it. The epoch and index travel exactly like `SelectRow`'s, so a
+    // press that outlived its list selects nothing and opens no menu. The
+    // menu's rows come from the showing level, not from the press, so a
+    // right press never fetches or plays anything by itself.
+    BrowseRowContext {
+        epoch: u64,
+        index: usize,
+    },
+    // A row of the browse context menu: run `action` against the showing list
+    // and close the menu. The handler closes the menu first, so every action
+    // behaves exactly as the browse button row's own press of it.
+    BrowseContextAction(BrowseContextAction),
+    // Close the browse context menu without running an action: the menu's
+    // `Close` row, its backdrop, and Escape.
+    CloseBrowseContext,
     // The selection messages carry a row's index into the list that rendered
     // it, plus that list's epoch. Building a row therefore never clones the
     // entry's `String` id (the view rebuilds on every message, so that clone

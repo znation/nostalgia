@@ -5,6 +5,47 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Browse-row right-click context menu (planned 2026-12-04 by the plan role — done 2026-12-05 by the feature role)
+
+**Why:** Winamp 2.x's playlist answers a right-click with its menu (Add, Load,
+Save, Sort, Shuffle, etc.); Nostalgia's rows are plain `Button`s
+(`src/ui/views/browse/rows.rs::row_button`) and respond only to left-click, so
+every list operation is reachable only through the always-visible button row.
+iced 0.14's `MouseArea` already carries `on_right_press`
+(`iced_widget-0.14.2/src/mouse_area.rs:68`).
+
+**Approach:** wrap each row's `Button` in a `MouseArea` publishing
+`Message::BrowseRowContext { epoch, position }` on right press (the epoch guard
+rejects a stale row exactly like selection does). The handler selects the row
+and opens a context panel (`modal_overlay` pattern) whose rows map to existing
+messages: Open (the row's normal selection/play), Remove (the existing
+`Message::Delete` path), Clear (the `remove_all_rows` path in
+`src/ui/browse/ordering.rs`), Sort (opens the Sort panel above), Save list
+(`Message::ToggleSaveList`), Reload (`Message::ReloadLibrary`). Level-irrelevant
+rows (Remove on the Artists list) are omitted per level. Escape, the backdrop,
+and any menu row close it.
+
+**Files touched:** `src/ui/views/browse/rows.rs`, `src/ui/message.rs`,
+`src/ui/handlers/browse/` (new context arm), the context panel in
+`src/ui/views/`, its tests, `docs/usage.md`.
+
+**Scope note (done run).** Landed as planned, with the vocabulary split into
+`src/ui/message/context.rs` (as the Sort panel's rows live in
+`src/ui/message/sort.rs`) and the arms in `src/ui/handlers/browse/context.rs`.
+The Remove and Clear rows re-dispatch `Message::RemoveSelectedBrowse` and
+`Message::RemoveAllBrowse` — the current names of the `Message::Delete` and
+`remove_all_rows` paths the entry names — and the menu omits Remove, Clear, and
+Save list on every view outside the shared `Songs` buffer, the same gate those
+buttons already carry. The flag lives on `WinampPlayer` (`browse_context_open`),
+so `src/ui/player.rs`, `src/ui/screen/overlay.rs`, and `src/ui/views/mod.rs` are
+touched too, and `docs/invariants.md` gained a `## Browse row context menu`
+section (plus the transient-panel count eight → nine).
+
+**Acceptance:** a right press on a song row publishes `BrowseRowContext` with
+the row's epoch and position and draws the panel with Open/Remove/Clear/Sort/
+Save list/Reload; a right press on an artist row omits Remove; Escape closes
+without side effects; `make check` passes.
+
 ### Add the four reference captures the screenshots README still asks for (planned 2026-12-04 by the plan role) — retired 2026-12-05 by the plan role
 
 **Retired 2026-12-05 by the plan role: plan defect — the deliverable has no retrievable source, and it cannot be made in-repo either.** Re-checked here, not taken on trust: `https://archive.org/wayback/available?url=winamp.com/screenshots` returns `"archived_snapshots": {}`, and the CDX search for `media.winamp.com/screenshots` with `matchType=prefix&collapse=urlkey` returned an empty body (HTTP 200) — the "archived Winamp documentation screenshots page" this Approach cites was never captured. English Wikipedia's image index (`allimages aiprefix=Winamp`, `ailimit=50`) returns nine files — `Winamp 0.2a.jpg`, `Winamp1.006.PNG`, `Winamp2.PNG`, `Winamp3 Default W2CT.png`, `Winamp5.png`, `Winamp 5.621.PNG`, `Winamp 5.666 media player.png`, `Winampmain.png`, `Winamp media player logomark.png` — every one a main-window shot or a logotype, none showing a menu or a dialog; the community wikis that might host a menu shot refuse the API (`winamp.fandom.com` → HTTP 403). Making the captures ourselves is not available either: `winamp-screenshots/README.md` states these files are "screenshots of proprietary software (Winamp, © Nullsoft / AOL / Llama Group), kept as visual reference only; they are **not** covered by the repository's MIT license", and the directory's only non-archival entry (`winamp-2.95-docked-on-desktop.png`) is marked "a third-party capture, so treat it as context, not as a pixel-measurement source" — a Nostalgia render of our own chrome cannot be ground truth for the Winamp 2.x chrome it is measured against. No `requires part N/M landed` clause named this entry (`grep -c 'requires part' PLANS.md` → 0), so nothing needs re-pointing; `winamp-screenshots/README.md`'s `## Gaps` section is left as it was, since the four surfaces are still wanted — a future plan needs a named, retrievable source per surface before it can be authored.

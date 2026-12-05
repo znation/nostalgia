@@ -636,6 +636,60 @@ withholds the clear from every other modifier combination, Control without Shift
 - `sort_then_remove_then_restore_yields_library_order_minus_the_removed_row` (in `src/ui/tests/removal_tests.rs`)
 - `remove_selected_without_a_selection_or_while_loading_or_failed_is_a_noop` (in `src/ui/tests/removal_tests.rs`)
 
+## Browse row context menu
+
+**Guarantee.** A right press on a browse row selects that row and opens a transient context menu
+over the showing list; it plays nothing, fetches nothing, and changes no view. The press travels as
+`Message::BrowseRowContext { epoch, index }` — the same epoch/index pair the left press's
+`Message::SelectRow` carries, taken from the row's cached `RowKey` — so the `BrowseList::select_row`
+guard rejects a press rendered from a replaced list or an out-of-range row, and then selects nothing
+and opens nothing (it schedules no task). The menu is a transient panel: opening it closes every
+other transient panel, a right press on another row moves it, opening any other panel closes it, and
+Escape, its `Close` row, and a backdrop click close it without running an action.
+
+The rows it lists come from `handlers::browse::context::context_rows_for` and the panel draws
+exactly that list through the same function, so a row on screen is always an action that does
+something for the showing level. `Open` and `Sort` and `Reload` appear on every level; `Remove`,
+`Clear`, and `Save list` appear only on the shared **Songs** buffer, the same `CurrentView::Songs`
+restriction `handlers::browse::ordering::remove_selected`, `remove_all`, and
+`save_list::can_save_showing_list` put on the browse button row's own buttons. Choosing a row closes
+the menu and re-dispatches the message that button publishes — `OpenSelected`,
+`RemoveSelectedBrowse`, `RemoveAllBrowse`, `ToggleSortMenu`, `ToggleSaveList`, `ReloadLibrary` — so a
+menu row cannot drift from the button, and each action keeps its own guards (a `Save list` row over a
+loading list opens no panel, a `Clear` row bumps the epoch, an `Open` row dispatches that level's
+artist/album/track/playlist open message). The menu adds no gate of its own: outside the drawn menu
+the same messages behave the same way. The menu is layout-only and is never persisted.
+
+**Enforced by.** `views::browse::rows::row_button` wraps the row's `Button` in an
+`iced::widget::MouseArea` whose `on_right_press` publishes `Message::BrowseRowContext` from the row's
+cached `RowKey` epoch and position; iced only asks a widget that did not capture the event, so the
+left press still reaches the `Button` and the area sees the right press. `handlers::browse::context`
+holds the three arms (`browse_row_context`, `browse_context_action`, `close_browse_context`) and
+`context_rows_for`; `views::browse_context::view_browse_context_overlay` draws the panel through
+`views::modal::modal_overlay` and `panel_heading`; `WinampPlayer::browse_context_open` is the flag
+`screen::overlay::apply_overlays` reads (and skips while shaded), and `close_transient_panels` and
+`transient_panel_open` are its closer and its read side.
+
+**Pinned by.**
+- `a_right_press_selects_the_row_and_opens_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_right_press_rejects_a_stale_epoch_and_an_out_of_range_row` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_right_press_replaces_the_menu_from_another_and_closes_the_other_panels` (in `src/ui/tests/browse_context_tests.rs`)
+- `the_close_row_and_escape_close_the_menu_without_running_an_action` (in `src/ui/tests/browse_context_tests.rs`)
+- `context_rows_for_lists_each_levels_actions` (in `src/ui/tests/browse_context_tests.rs`)
+- `an_open_row_plays_the_selected_song_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_remove_row_drops_the_selected_song_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_clear_row_empties_the_showing_songs_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_sort_row_closes_the_menu_and_opens_the_sort_panel` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_save_list_row_closes_the_menu_and_opens_the_naming_panel` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_save_list_row_is_a_noop_where_the_button_is_one` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_reload_row_closes_the_menu_and_refetches` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_menu_row_on_a_closed_menu_still_runs_its_action` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_right_press_on_a_song_row_publishes_its_epoch_and_position` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_right_press_works_on_every_browse_level` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_right_press_on_a_failed_or_empty_list_opens_no_menu` (in `src/ui/tests/browse_context_tests.rs`)
+- `context_menu_draws_the_heading_and_the_levels_rows` (in `src/ui/views/tests/browse_context.rs`)
+- `context_rows_publish_their_action_and_close_from_close_and_backdrop` (in `src/ui/views/tests/browse_context.rs`)
+
 ## Browse playing-row visibility
 
 **Guarantee.** When Next, Previous (including Shuffle's retrace of the tracks actually played),
@@ -1066,10 +1120,10 @@ and current-track id, and gates its Back, Retry, and flat-list buttons on `can_g
 `can_retry_artists`, and a `CurrentView::Artists` match. `views::view_title_band` and
 `views::title_bar::title_tape` in `src/ui/views/title_bar.rs` build the
 section bands and the app bar's tape/label row from `theme::TITLE_TAPE` and
-`theme::TITLE_TAPE_SHADOW`; the eight transient panels draw their own heading from the shared
+`theme::TITLE_TAPE_SHADOW`; the nine transient panels draw their own heading from the shared
 `views::modal::panel_heading` in that same tape gold, six of them through the shared
-`views::modal::panel_column` (`views::options::view_options_overlay` and
-`views::view_sort_menu_overlay` share the heading but keep their own tighter row spacing). `view_player_panels` in `src/ui/screen/player_panels.rs` and `view_library` in
+`views::modal::panel_column` (`views::options::view_options_overlay`, `views::view_sort_menu_overlay`,
+and `views::view_browse_context_overlay` share the heading but keep their own tighter row spacing). `view_player_panels` in `src/ui/screen/player_panels.rs` and `view_library` in
 `src/ui/screen/library.rs` push their section bands into the normal-mode tree only. The harness records each drawn text fragment's absolute bounds with iced's headless
 tiny-skia renderer.
 
@@ -2756,16 +2810,17 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 ## Transient panel dismissal
 
 **Guarantee.** A plain or Shift-held Escape press closes whichever transient panel is showing —
-About, Options, File info, Jump to time, Save preset, Save list, Sort, or Jump to File — including
+About, Options, File info, Jump to time, Save preset, Save list, Sort, Jump to File, or the browse
+context menu — including
 while its
 filter, name, or time box
-has focus. It changes only the eight visibility flags; no query, selection, playback, transport,
+has focus. It changes only the nine visibility flags; no query, selection, playback, transport,
 mixer, browse, or settings state changes, no work is scheduled, and nothing is persisted. Escape
 with Control, Alt, or Logo held, and Escape releases, map to nothing. With no panel open the
 listener is not subscribed, so Escape stays unbound there and a focused `Search library` box keeps
 it for clearing its own focus; `Message::EscapePressed` is still a no-op.
 
-- `WinampPlayer::transient_panel_open` is the read side of the eight flags
+- `WinampPlayer::transient_panel_open` is the read side of the nine flags
   `WinampPlayer::close_transient_panels` clears, so the subscription gate and the closer share one
   set.
 - `ui::subscriptions::escape_key_message` maps the press through `iced::event::listen_with`, ignoring the
