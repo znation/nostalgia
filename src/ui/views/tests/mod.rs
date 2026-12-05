@@ -204,6 +204,7 @@ mod lcd_display;
 mod marquee;
 mod nav_buttons;
 mod now_playing;
+mod options;
 mod seek_wheel;
 mod shade;
 mod transport;
