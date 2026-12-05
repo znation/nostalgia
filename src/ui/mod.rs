@@ -160,6 +160,7 @@ fn boot(state: Arc<Mutex<AppState>>, service: AppleMusicService) -> (WinampPlaye
 /// `handlers::playback::stepping`; the seek drag and release and the backend
 /// polls in `handlers::playback::preview`; the volume, balance, seek nudges, the
 /// equalizer, and the equalizer panel's show/hide toggle in `handlers::mixer`;
+/// the Save preset naming panel in `handlers::save_preset`;
 /// the browse row presses in `handlers::browse::selection`, the Artist-view
 /// lists and Back in `handlers::browse::lists`, the row-order edits in
 /// `handlers::browse::ordering`, the library search with its Clear button in
@@ -415,12 +416,12 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::UserPlaylistLoaded(songs) => {
             handlers::save_list::user_playlist_loaded(player, songs)
         }
-        Message::ToggleSavePreset => handlers::mixer::toggle_save_preset(player),
+        Message::ToggleSavePreset => handlers::save_preset::toggle_save_preset(player),
         Message::SavePresetNameChanged(text) => {
-            handlers::mixer::save_preset_name_changed(player, text)
+            handlers::save_preset::save_preset_name_changed(player, text)
         }
-        Message::SavePresetSubmitted => handlers::mixer::save_preset_submitted(player),
-        Message::DeletePresetSubmitted => handlers::mixer::delete_preset_submitted(player),
+        Message::SavePresetSubmitted => handlers::save_preset::save_preset_submitted(player),
+        Message::DeletePresetSubmitted => handlers::save_preset::delete_preset_submitted(player),
         Message::ToggleJumpFile => handlers::jump::toggle_jump_file(player),
         Message::JumpFileChanged(text) => handlers::jump::jump_file_changed(player, text),
         Message::JumpFileSubmitted => handlers::jump::jump_file_submitted(player),

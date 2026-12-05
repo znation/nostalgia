@@ -2,7 +2,7 @@
 //! saving the showing song list's ids under a name, and resolving a saved
 //! list's ids back to songs when its Playlists row opens.
 //!
-//! Saving mirrors the equalizer's Save preset panel (see `handlers::mixer`),
+//! Saving mirrors the equalizer's Save preset panel (see [`super::save_preset`]),
 //! because the two are the same naming-panel shape over different payloads:
 //! the toggle closes every other transient panel, an empty or colon- or
 //! line-break-bearing name is refused inline, and a same-name save replaces
@@ -90,7 +90,7 @@ pub(in crate::ui) fn save_list_name_changed(
 /// `Type a name` note, a name containing `:` shows `Use it without a
 /// colon` (the settings line's separator), and a name carrying a line
 /// break (a multi-line paste can put one in the box; typing cannot) shows
-/// `Use one line`, mirroring [`crate::ui::handlers::mixer`]'s save-preset
+/// `Use one line`, mirroring [`super::save_preset`]'s save-preset
 /// refusals. On success an existing save of the
 /// same name (case-insensitive) is replaced in place — its ids update and
 /// its stored name as first saved stays — otherwise the list pushes onto the
@@ -143,7 +143,7 @@ pub(in crate::ui) fn save_list_submitted(player: &mut WinampPlayer) -> Task<Mess
 /// The panel's `Delete` button: with the panel open, remove the saved song
 /// list matching the trimmed typed name and close the panel, mirroring
 /// [`save_list_submitted`]'s refusals and the Save preset panel's delete
-/// ([`crate::ui::handlers::mixer::delete_preset_submitted`]): an empty trimmed
+/// ([`super::save_preset::delete_preset_submitted`]): an empty trimmed
 /// name keeps the panel open with `Type a name`, a name containing `:`
 /// shows `Use it without a colon` (the settings line's separator), and a
 /// name carrying a line break (a multi-line paste can put one in the box)

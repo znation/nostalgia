@@ -2540,7 +2540,7 @@ transient, unpersisted Save preset panel that saves the equalizer's applied curv
 name:
 
 - `handlers::mixer::eq_preset_selected` routes `PresetChoice::Save` to
-  `toggle_save_preset`, which flips `WinampPlayer::save_preset_open`. Opening closes every other
+  `handlers::save_preset::toggle_save_preset`, which flips `WinampPlayer::save_preset_open`. Opening closes every other
   transient panel (`about_visible`,
   `options_visible`, `file_info_visible`, `jump_time_visible`, `save_list_open`, and
   `jump_file_visible`) through
@@ -2587,8 +2587,8 @@ name:
   The shade branch never draws it.
 
 **Enforced by.** `equalizer::CustomPreset` and `equalizer::PresetChoice`,
-`handlers::mixer::{eq_preset_selected, toggle_save_preset, save_preset_name_changed,
-save_preset_submitted, delete_preset_submitted}`, `WinampPlayer::{custom_eq_presets, close_transient_panels,
+`handlers::mixer::eq_preset_selected`, `handlers::save_preset::{toggle_save_preset,
+save_preset_name_changed, save_preset_submitted, delete_preset_submitted}`, `WinampPlayer::{custom_eq_presets, close_transient_panels,
 transient_panel_open, persist_settings_if_changed, adopt_saved_settings}`, `Settings`'s
 `eq_custom_presets` field and `settings::text`'s `eq_custom_preset` line handling, and
 `views::save_preset::view_save_preset_overlay`.
