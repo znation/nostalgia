@@ -393,6 +393,65 @@ impl Settings {
         &self.saved_playlists
     }
 
+    /// Returns whether every setting except the three list fields the player
+    /// owns (`eq_custom_presets`, `saved_playlists` and `recently_played`)
+    /// matches `other`.
+    ///
+    /// The caller compares those lists by reference first, so a message that
+    /// changes no scalar and no list decides without cloning any of them. The
+    /// destructuring below is exhaustive on purpose: a field added to
+    /// [`Settings`] fails to compile here until it is compared.
+    #[must_use]
+    pub fn scalars_match(&self, other: &Self) -> bool {
+        let Self {
+            volume,
+            balance,
+            current_track,
+            repeat,
+            shuffle,
+            manual_advance,
+            eq_enabled,
+            eq_auto,
+            eq_preamp,
+            eq_bands,
+            eq_preset,
+            eq_custom_presets: _,
+            saved_playlists: _,
+            recently_played: _,
+            time_display_remaining,
+            visualizer_visible,
+            autoscroll,
+            eq_panel_visible,
+            library_panel_visible,
+            always_on_top,
+            shade,
+            window_position,
+            library_view,
+            music_kit_user_token,
+        } = self;
+        *volume == other.volume
+            && *balance == other.balance
+            && *current_track == other.current_track
+            && *repeat == other.repeat
+            && *shuffle == other.shuffle
+            && *manual_advance == other.manual_advance
+            && *eq_enabled == other.eq_enabled
+            && *eq_auto == other.eq_auto
+            && *eq_preamp == other.eq_preamp
+            && *eq_bands == other.eq_bands
+            && *eq_preset == other.eq_preset
+            && *time_display_remaining == other.time_display_remaining
+            && *visualizer_visible == other.visualizer_visible
+            && *autoscroll == other.autoscroll
+            && *eq_panel_visible == other.eq_panel_visible
+            && *library_panel_visible == other.library_panel_visible
+            && *always_on_top == other.always_on_top
+            && *shade == other.shade
+            && *window_position == other.window_position
+            && *library_view == other.library_view
+            && *music_kit_user_token == other.music_kit_user_token
+    }
+
     /// Set the saved song lists. The player calls this on its fresh snapshot
     /// before saving; [`Self::apply_to`] deliberately leaves the list alone.
     pub fn set_saved_playlists(&mut self, playlists: Vec<SavedPlaylist>) {

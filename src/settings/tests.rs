@@ -813,3 +813,57 @@ fn apply_to_restores_the_saved_current_track_stopped() {
         "a boot with no saved track loads none"
     );
 }
+
+#[test]
+fn scalars_match_ignores_the_player_owned_lists() {
+    let base = Settings::default();
+    let mut lists = Settings::default();
+    lists.set_eq_custom_presets(vec![CustomPreset {
+        name: "Bright".to_string(),
+        preamp: 1.0,
+        bands: [2.0; equalizer::BAND_COUNT],
+    }]);
+    lists.set_saved_playlists(vec![SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-0".to_string(), "song-1".to_string()],
+    }]);
+    lists.set_recently_played(vec!["song-0".to_string()]);
+
+    // The caller compares those three lists by reference before calling, so
+    // they must not decide the scalar compare.
+    assert!(base.scalars_match(&lists));
+    assert!(lists.scalars_match(&base));
+}
+
+#[test]
+fn scalars_match_reports_a_changed_scalar() {
+    let base = Settings::default();
+
+    let mut moved = Settings::default();
+    moved.set_window_position(Some((12.0, 34.0)));
+    assert!(!base.scalars_match(&moved));
+
+    let mut view = Settings::default();
+    view.set_library_view(LibraryView::Playlists);
+    assert!(!base.scalars_match(&view));
+
+    let mut token = Settings::default();
+    token.set_music_kit_user_token(Some("ey1.user.ey".to_string()));
+    assert!(!base.scalars_match(&token));
+
+    let track = Settings {
+        current_track: Some("song-7".to_string()),
+        ..Settings::default()
+    };
+    assert!(!base.scalars_match(&track));
+
+    // A list-only difference still changes the whole snapshot, which is what
+    // makes the persist path save it.
+    let mut lists = Settings::default();
+    lists.set_saved_playlists(vec![SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-0".to_string()],
+    }]);
+    assert!(base.scalars_match(&lists));
+    assert_ne!(base, lists);
+}

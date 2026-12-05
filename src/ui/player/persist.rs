@@ -52,8 +52,6 @@ impl WinampPlayer {
         });
         snapshot.set_music_kit_user_token(token);
         snapshot.set_library_view(self.library_view());
-        snapshot.set_eq_custom_presets(self.custom_eq_presets.clone());
-        snapshot.set_saved_playlists(self.saved_playlists.clone());
         // The signed-out Recently Played rows while they are non-empty, or
         // the launch's seed while they are not: the seed holds snapshot
         // parity with the saved file until the boot restore answers, so the
@@ -68,7 +66,7 @@ impl WinampPlayer {
         // ids on top: no pre-answer save erases a row the file already held,
         // and an id the answer drops falls out at the next save, like a
         // stale saved-playlist id does.
-        snapshot.set_recently_played(if self.played_songs.is_empty() {
+        let recently_played = if self.played_songs.is_empty() {
             self.recently_played_seeded.clone()
         } else if self.recently_played_restore_pending {
             // The eventual reply composes exactly this list when every seed
@@ -88,10 +86,22 @@ impl WinampPlayer {
             ids
         } else {
             self.played_songs.newest_first_ids()
-        });
-        if snapshot == self.saved_settings {
+        };
+        // The three list fields the player owns are compared against the last
+        // saved snapshot by reference, and the scalars by `scalars_match`, so
+        // an unchanged message decides without copying the lists into the
+        // snapshot first. A saved list's id vector grows with every row of
+        // the browse page it was saved from, and `update` calls this after
+        // every message, including every timer and backend poll.
+        let lists_match = self.saved_settings.eq_custom_presets() == self.custom_eq_presets
+            && self.saved_settings.saved_playlists() == self.saved_playlists
+            && self.saved_settings.recently_played() == recently_played.as_slice();
+        if lists_match && self.saved_settings.scalars_match(&snapshot) {
             return;
         }
+        snapshot.set_eq_custom_presets(self.custom_eq_presets.clone());
+        snapshot.set_saved_playlists(self.saved_playlists.clone());
+        snapshot.set_recently_played(recently_played);
         if let Some(store) = self.settings_store.as_deref() {
             store.save(&snapshot);
         }
