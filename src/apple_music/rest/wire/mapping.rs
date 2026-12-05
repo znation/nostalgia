@@ -119,9 +119,12 @@ impl Resource {
     /// title, artist, album name, primary genre, track number, disc number, and
     /// preview URL into the model instead of cloning them.
     ///
-    /// The all-songs, playlist-track, and search collections carry no album id, so those callers
-    /// pass `""`; only an album's tracks pass a real id (see
+    /// Only the album-track query passes a real id; every other song
+    /// collection carries no album id and passes `""` — the whole library, one
+    /// library song by id, recently played, playlist tracks, and search (see
     /// [`RestLibrary::get_all_songs`](super::super::RestLibrary::get_all_songs),
+    /// [`get_library_song`](super::super::RestLibrary::get_library_song),
+    /// [`get_recently_played_songs`](super::super::RestLibrary::get_recently_played_songs),
     /// [`get_songs_from_playlist`](super::super::RestLibrary::get_songs_from_playlist), and
     /// [`RestLibrary::search_library`](super::super::RestLibrary::search_library)). The id and
     /// title are required (see [`required_id`] and [`required_name`]); the artist, album name,

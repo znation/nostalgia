@@ -87,8 +87,8 @@ fn sweep_temporaries_older_than(path: &Path, max_age: Duration) {
 }
 
 /// The file a symlink at `path` points at; a dangling link or a missing file
-/// keeps the path as given. Save and sweep both use it so they agree on the
-/// directory that holds temp files.
+/// keeps the path as given. Both atomic-write entry points and the stale-temp
+/// sweep use it so they agree on the directory that holds temp files.
 fn resolve_symlink(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }

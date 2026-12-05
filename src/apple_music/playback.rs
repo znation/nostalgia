@@ -23,8 +23,10 @@ pub(super) struct TransportState {
     pub(super) last_url: Option<String>,
 }
 
-/// The transport transitions the UI drives. Each is `pub(crate)` so the `ui`
-/// Play/Pause, Play, Pause, and Stop arms call one method each, and each
+/// The transport transitions the UI drives. Each is `pub(crate)` so a `ui`
+/// transport arm calls one method each — the Play/Pause toggle, Pause, and
+/// Stop arms directly, while the resume arm runs through `replay_from_stopped`,
+/// which the Play button, the X key and a stopped toggle share — and each
 /// reuses the matching [`crate::state::AppState`] mutator so none of those goes dead.
 impl AppleMusicService {
     /// Pauses the audio, or resumes it when the player is already paused with a preview loaded
@@ -131,7 +133,8 @@ impl AppleMusicService {
         }
     }
 
-    /// The shared body of [`resume`](Self::resume) and the resume half of
+    /// The shared body of [`resume`](Self::resume), the resume half of
+    /// [`pause`](Self::pause), and the resume half of
     /// [`toggle_play_pause`](Self::toggle_play_pause), run with the transport
     /// lock already held. Resumes a paused player; when the backend has
     /// nothing loaded but a preview URL is remembered, replays it at the

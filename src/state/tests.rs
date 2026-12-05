@@ -5,10 +5,10 @@ use crate::test_support::rock_preset;
 /// Runs `mutation` on `state` and asserts it leaves `current_track` and
 /// `volume` untouched. Every `AppState` mutation but `play`, `pause`, and
 /// the volume setters (`set_volume`, `nudge_volume`) uses this helper or
-/// its own isolation test — the playback setters (`toggle_playing`,
-/// `stop`, `toggle_repeat`, `toggle_shuffle`) and the equalizer setters
-/// (`toggle_equalizer`, `set_eq_preamp`, `set_eq_band`,
-/// `apply_eq_preset`) use it directly,
+/// its own isolation test — the Repeat, Manual advance and Shuffle toggles
+/// reach it through `assert_toggle_flips_only_its_flag`, while
+/// `toggle_playing`, `stop` and the equalizer setters (`toggle_equalizer`,
+/// `set_eq_preamp`, `set_eq_band`, `apply_eq_preset`) call it directly,
 /// while `set_balance` is pinned by `set_balance_changes_only_the_balance`
 /// — so the snapshot-then-compare sequence lives here once instead of at
 /// each call site. Each test pins its own field's new value separately;
@@ -22,9 +22,10 @@ fn assert_keeps_track_and_volume(state: &mut AppState, mutation: impl FnOnce(&mu
 }
 
 /// A state with `song-1` loaded and playing — the non-default starting
-/// point the `stop` and `set_volume` isolation tests both need, so the
-/// mutation has a current track and a set playback flag to preserve.
-/// Building it here once keeps the two fixtures in lockstep.
+/// point the `pause` mode test, the `stop` isolation test and
+/// `state_with_every_other_field_set` all need, so the mutation has a current
+/// track and a set playback flag to preserve. Building it here once keeps
+/// those fixtures in lockstep.
 fn playing_state() -> AppState {
     AppState {
         current_track: Some("song-1".to_string()),

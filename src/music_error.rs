@@ -17,9 +17,11 @@
 /// `get_albums_by_artist`, `get_songs_from_album`, and
 /// `get_songs_from_playlist` reject a blank or control-character
 /// artist/album/playlist id (an id is blank when it is empty or only
-/// whitespace). The REST-backed browse queries report transport, response,
+/// whitespace). `search_songs` rejects a blank query through the same guard's
+/// query twin. The REST-backed browse queries report transport, response,
 /// and mapping failures through this type as well, while a sample-library
-/// lookup with a valid id succeeds.
+/// lookup with a valid id succeeds; the audio backend reports a failed preview
+/// download, decode, or audio-thread command through it too.
 /// [`crate::apple_music::AppleMusicService::authenticate`] reports a
 /// malformed developer token, a browser that will not open, a rejected
 /// callback, or a timeout through this type as well.
@@ -64,9 +66,10 @@ impl std::fmt::Display for AppleMusicError {
 impl std::error::Error for AppleMusicError {}
 
 // The constructor is reached by every id-taking query (including
-// `play_track` and `resolve_song`) through `ensure_id_is_valid`, and is public so the REST client
-// and the sign-in flow can report failures from other modules, so it is live and
-// needs no `dead_code` allowance. The transport stubs in `apple_music` still carry
+// `play_track` and `resolve_song`) through `ensure_id_is_valid`, by the preview
+// download and decode path in `crate::audio`, and by the sign-in flow, and is
+// public so those modules can report a failure through the seam, so it is live
+// and needs no `dead_code` allowance. The transport stubs in `apple_music` still carry
 // theirs; a *newly* dead private item elsewhere still triggers the compiler's
 // `dead_code` warning. (A `pub` item in a `pub mod` is reachable from the
 // crate root and so is never reported as dead.)
@@ -74,7 +77,8 @@ impl AppleMusicError {
     /// Builds a failure whose [`Display`](std::fmt::Display) output is
     /// `message` — the human-readable cause. The wrapped message is private,
     /// so this constructor (rather than a struct literal) is how the REST
-    /// client reports a failure from another module through the seam.
+    /// client, the audio backend and the sign-in flow report a failure from
+    /// another module through the seam.
     /// `impl Into<String>` accepts both `&str` and `String`.
     #[must_use]
     pub fn new(message: impl Into<String>) -> Self {

@@ -317,8 +317,10 @@ impl AudioOutput for RejectingAudio {
 /// `kind`. `ensure_id_is_valid` rejects the two forms through the same
 /// branch, and a query that dropped the guard would answer with its
 /// ordinary empty list instead; pinning both keeps the whitespace case
-/// from silently reading as an unknown id. The three public id-taking
-/// queries each repeat this two-case assertion, so it lives here once and
+/// from silently reading as an unknown id. Every public id-taking query that
+/// reports the rejection (`get_albums_by_artist`, `get_songs_from_album`,
+/// `get_songs_from_playlist` and `play_track`) repeats this two-case
+/// assertion, so it lives here once and
 /// each test names its query and kind.
 async fn assert_blank_id_rejected<T: std::fmt::Debug>(
     empty: impl std::future::Future<Output = Result<T, AppleMusicError>>,
