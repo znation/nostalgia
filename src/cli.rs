@@ -1,5 +1,8 @@
 //! Command-line flags: `--version` and `--help` are answered before the
 //! settings load, sign-in, or the window, and any other argument is an error.
+//! An argument following a recognized flag is reported as an extra argument,
+//! never as an unrecognized one, so the message never calls a flag this
+//! program does recognize a typo.
 
 use std::ffi::OsString;
 
@@ -12,8 +15,18 @@ pub enum CliAction {
     PrintVersion,
     /// `--help` or `-h`: print [`HELP_TEXT`] and exit.
     PrintHelp,
-    /// An argument that is not a recognized flag, or a flag with a trailing argument.
+    /// An argument that is not a recognized flag.
     Unrecognized(String),
+    /// A recognized flag followed by another argument, which this program
+    /// takes no positionals for. `main` prints [`extra_argument_text`] for it
+    /// and exits with a failure status.
+    ExtraArgument {
+        /// The recognized flag as typed, lossily rendered: `--help` or `-h`
+        /// or `--version` or `-V`.
+        flag: String,
+        /// The first argument after the flag, rendered lossily.
+        extra: String,
+    },
 }
 
 /// The line `--version` prints: the package name and version.
@@ -40,13 +53,22 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         return CliAction::Run;
     };
     let first = first.to_string_lossy().into_owned();
-    let action = match first.as_str() {
-        "--version" | "-V" => CliAction::PrintVersion,
-        "--help" | "-h" => CliAction::PrintHelp,
+    let flag = match first.as_str() {
+        "--version" | "-V" | "--help" | "-h" => first,
         _ => return CliAction::Unrecognized(first),
     };
+    let action = match flag.as_str() {
+        "--version" | "-V" => CliAction::PrintVersion,
+        _ => CliAction::PrintHelp,
+    };
+    // A recognized flag takes the rest of the line with it. Naming the second
+    // argument unrecognized would contradict the help text, which lists it as
+    // a flag, so it is named as an extra argument after the flag instead.
     match args.next() {
-        Some(extra) => CliAction::Unrecognized(extra.to_string_lossy().into_owned()),
+        Some(extra) => CliAction::ExtraArgument {
+            flag,
+            extra: extra.to_string_lossy().into_owned(),
+        },
         None => action,
     }
 }
@@ -62,9 +84,24 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
 /// argument would otherwise reach the stream as-is, while `Debug` renders
 /// it as its `\u{...}` escape.
 pub fn unrecognized_text(arg: &str) -> String {
-    format!(
-        "nostalgia: unrecognized argument {arg:?}\nTry 'nostalgia --help' for more information."
-    )
+    error_text(&format!("unrecognized argument {arg:?}"))
+}
+
+/// The two-line error printed for an argument that follows a recognized flag.
+///
+/// Only the extra argument is the problem, so the flag before it is named as
+/// the flag it is (`nostalgia --help --versio` points at the typo, not at
+/// `--help`) and both values are escaped by [`unrecognized_text`]'s `Debug`
+/// rule: they come off the process's own command line and echo to the
+/// terminal.
+pub fn extra_argument_text(flag: &str, extra: &str) -> String {
+    error_text(&format!("unexpected argument {extra:?} after {flag:?}"))
+}
+
+/// The shared shape of both argument errors: the offending text on the first
+/// line, the way to see what is accepted on the second.
+fn error_text(problem: &str) -> String {
+    format!("nostalgia: {problem}\nTry 'nostalgia --help' for more information.")
 }
 
 #[cfg(test)]
@@ -102,14 +139,20 @@ mod tests {
     }
 
     #[test]
-    fn a_second_argument_is_unrecognized() {
+    fn a_second_argument_is_extra_not_unrecognized() {
         assert_eq!(
             run(&["--help", "--version"]),
-            CliAction::Unrecognized("--version".into())
+            CliAction::ExtraArgument {
+                flag: "--help".into(),
+                extra: "--version".into(),
+            }
         );
         assert_eq!(
             run(&["-V", "extra"]),
-            CliAction::Unrecognized("extra".into())
+            CliAction::ExtraArgument {
+                flag: "-V".into(),
+                extra: "extra".into(),
+            }
         );
     }
 
@@ -151,6 +194,23 @@ mod tests {
         let text = unrecognized_text("--bogus");
         assert!(text.contains("--bogus"));
         assert!(text.contains("nostalgia --help"));
+    }
+
+    // The flag the parser recognized must not be called unrecognized: the
+    // message names the extra argument as the problem and quotes the flag as
+    // typed, so `--versio` after `--help` is the word the reader fixes. The
+    // extra argument is escaped by the same `Debug` rule, and the message
+    // stays two lines.
+    #[test]
+    fn extra_argument_text_names_the_extra_argument_and_the_flag() {
+        let text = extra_argument_text("--help", "--versio");
+        assert!(text.contains("unexpected argument \"--versio\""), "{text}");
+        assert!(text.contains("after \"--help\""), "{text}");
+        assert!(!text.contains("unrecognized"), "{text}");
+        assert!(text.contains("nostalgia --help"));
+        let escaped = extra_argument_text("-V", "a\u{1b}b\n");
+        assert!(!escaped.contains('\u{1b}'));
+        assert_eq!(escaped.lines().count(), 2);
     }
 
     // An argument echoing to the terminal is escaped like the play path's

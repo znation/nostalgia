@@ -96,6 +96,10 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::unrecognized_text(&arg));
             std::process::exit(2);
         }
+        cli::CliAction::ExtraArgument { flag, extra } => {
+            eprintln!("{}", cli::extra_argument_text(&flag, &extra));
+            std::process::exit(2);
+        }
     }
     // Resolve the persisted mixer and equalizer snapshot once, before the
     // first view, and hand both the store and the restored snapshot to the

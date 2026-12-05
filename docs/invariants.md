@@ -2880,7 +2880,12 @@ refactored onto the same shared row in the same change.
 
 **Guarantee.** With no arguments launch is unchanged. A flag (`--version`/`-V`, `--help`/`-h`) or
 an unrecognized argument is handled at the top of `main`, before settings load, sign-in, or the
-window; an unrecognized argument exits with status 2. A non-UTF-8 argument is reported lossily
+window; an unrecognized argument exits with status 2. An argument after a recognized flag exits
+with status 2 too and is reported as an unexpected argument naming both it and the flag, never as
+an unrecognized one — `HELP_TEXT` lists that word as a flag, so calling it unrecognized sends the
+reader to fix the wrong argument. Both messages echo the offending argument `Debug`-escaped, so a
+control or Unicode format character in an argument cannot forge an output line or rewrite terminal
+state, and the message stays two lines. A non-UTF-8 argument is reported lossily
 rather than panicking, because `main` reads `std::env::args_os()`. README.md's usage prose documents
 those two flags and never claims the program takes no CLI flags.
 
@@ -2892,12 +2897,19 @@ those two flags and never claims the program takes no CLI flags.
 - `version_flags_print_the_version` (in `src/cli.rs`)
 - `help_flags_print_the_help` (in `src/cli.rs`)
 - `an_unknown_argument_is_unrecognized` (in `src/cli.rs`)
-- `a_second_argument_is_unrecognized` (in `src/cli.rs`)
+- `a_second_argument_is_extra_not_unrecognized` (in `src/cli.rs`)
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli.rs`)
 - `version_text_names_the_package_version` (in `src/cli.rs`)
 - `help_text_names_every_flag_and_variable` (in `src/cli.rs`)
 - `unrecognized_text_names_the_argument_and_help` (in `src/cli.rs`)
+- `extra_argument_text_names_the_extra_argument_and_the_flag` (in `src/cli.rs`)
+- `unrecognized_text_escapes_control_and_format_characters` (in `src/cli.rs`)
 - `the_readme_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
+
+**History.** An extra argument after a recognized flag was reported as unrecognized until
+2026-12-04: `nostalgia --help --version` told the reader `--version` was an unrecognized argument
+while `--help`'s own text lists it as a flag. `CliAction::ExtraArgument` and `extra_argument_text`
+name it as an unexpected argument after the flag instead.
 
 ## Usage documentation
 
