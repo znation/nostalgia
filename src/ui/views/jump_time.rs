@@ -4,12 +4,12 @@
 use std::time::Duration;
 
 use iced::Element;
-use iced::widget::{Row, Text, TextInput};
+use iced::widget::{Row, Text};
 
-use crate::ui::{Message, style, theme};
+use crate::ui::{Message, theme};
 
 use super::{
-    format_track_time, labeled_button,
+    chrome_text_input, format_track_time, labeled_button,
     modal::{modal_overlay, panel_column},
 };
 
@@ -42,11 +42,13 @@ pub fn view_jump_time_overlay<'a>(
     note: Option<&'static str>,
 ) -> Element<'a, Message> {
     let length_ms = u64::try_from(length.as_millis()).unwrap_or(u64::MAX);
-    let input = TextInput::new("mm:ss", query)
-        .id(JUMP_TIME_INPUT_ID)
-        .on_input(Message::JumpTimeChanged)
-        .on_submit(Message::JumpTimeSubmitted)
-        .style(|_theme, status| style::chrome_text_input_style(status));
+    let input = chrome_text_input(
+        "mm:ss",
+        query,
+        JUMP_TIME_INPUT_ID,
+        Message::JumpTimeChanged,
+        Message::JumpTimeSubmitted,
+    );
     let mut content = panel_column("JUMP TO TIME")
         .push(
             Text::new(format!("Track length: {}", format_track_time(length_ms))).color(theme::TEXT),

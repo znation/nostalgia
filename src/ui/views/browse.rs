@@ -13,19 +13,16 @@
 
 use std::borrow::Cow;
 
-use iced::{
-    Element, Length,
-    widget::{Row, TextInput},
-};
+use iced::{Element, Length, widget::Row};
 
 use crate::library::{Album, Artist, Playlist, Song};
 use crate::ui::composers::Composer;
 use crate::ui::genres::Genre;
 use crate::ui::song_groups::{SongGroup, group_list_summary};
 use crate::ui::years::Year;
-use crate::ui::{CurrentView, Message, style};
+use crate::ui::{CurrentView, Message};
 
-use super::labeled_button;
+use super::{chrome_text_input, labeled_button};
 
 pub(super) mod rows;
 
@@ -550,12 +547,14 @@ pub const BROWSE_SEARCH_ID: &str = "nostalgia-search-box";
 /// path; the text input itself still builds its own value. Pair it with
 /// [`view_clear_search_button`] through [`view_search_row`].
 pub fn view_search_box(query: &str) -> Element<'_, Message> {
-    TextInput::new("Search library", query)
-        .id(BROWSE_SEARCH_ID)
-        .on_input(Message::SearchChanged)
-        .on_submit(Message::SearchSubmitted)
-        .style(|_theme, status| style::chrome_text_input_style(status))
-        .into()
+    chrome_text_input(
+        "Search library",
+        query,
+        BROWSE_SEARCH_ID,
+        Message::SearchChanged,
+        Message::SearchSubmitted,
+    )
+    .into()
 }
 
 /// The Clear button beside the library search box: the update loop's

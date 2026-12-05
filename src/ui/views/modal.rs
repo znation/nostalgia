@@ -3,12 +3,12 @@
 
 use iced::{
     Color, Element, Length,
-    widget::{Column, Container, MouseArea, Row, Space, Stack, Text, TextInput, container},
+    widget::{Column, Container, MouseArea, Row, Space, Stack, Text, container},
 };
 
-use crate::ui::{Message, bevel, style, theme};
+use crate::ui::{Message, bevel, theme};
 
-use super::{PANEL_TEXT_SIZE, labeled_button};
+use super::{PANEL_TEXT_SIZE, chrome_text_input, labeled_button};
 
 /// The translucent scrim that dims the base screen behind the panel.
 const BACKDROP: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.55);
@@ -137,13 +137,13 @@ pub(super) fn view_naming_panel<'a>(
         delete,
         close,
     } = panel;
-    let mut content = panel_column(heading).push(
-        TextInput::new(placeholder, name)
-            .id(input_id)
-            .on_input(on_input)
-            .on_submit(submit.clone())
-            .style(|_theme, status| style::chrome_text_input_style(status)),
-    );
+    let mut content = panel_column(heading).push(chrome_text_input(
+        placeholder,
+        name,
+        input_id,
+        on_input,
+        submit.clone(),
+    ));
     if let Some(note) = note {
         content = content.push(Text::new(note).color(theme::TEXT));
     }

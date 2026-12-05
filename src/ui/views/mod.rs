@@ -18,14 +18,14 @@
 //! overlay the transient panels stack through, plus the naming panel the two Save panels share),
 //! `file_info`, `jump_time`, `jump_file`, `save_list`, and `save_preset` — while the chrome
 //! helpers, slider specs, and track-length formatting the panels share ([`spacer`],
-//! [`labeled_button`], [`fixed_width_button`], [`chrome_slider`], and [`format_track_time`]) live
-//! here. The transient overlays are `about`, `options`, `file_info`, `jump_time`, `jump_file`,
+//! [`labeled_button`], [`fixed_width_button`], [`chrome_text_input`], [`chrome_slider`], and
+//! [`format_track_time`]) live here. The transient overlays are `about`, `options`, `file_info`, `jump_time`, `jump_file`,
 //! `save_list`, and `save_preset`.
 
 use iced::{
     Color, Element, Length,
     mouse::ScrollDelta,
-    widget::{Button, Slider, Space, Text},
+    widget::{Button, Slider, Space, Text, TextInput},
 };
 
 use crate::library::Album;
@@ -236,6 +236,29 @@ fn fixed_width_toggle_button(
 ) -> Button<'static, Message> {
     fixed_width_button(label, width, font, message)
         .style(move |_theme, status| style::toggle_button_style(on, status))
+}
+
+/// A chrome [`TextInput`] holding `value`: the placeholder text, the widget
+/// `id` that lets a shortcut focus it, the `on_input` message carrying each
+/// keystroke, and the `submit` message Enter publishes. All four text boxes in
+/// the app build through here — the library search box ([`browse`]), the Jump
+/// to time box ([`jump_time`]), the Jump to File filter box ([`jump_file`]),
+/// and the name box the two Save panels share
+/// ([`modal::view_naming_panel`]) — so they all draw with
+/// [`style::chrome_text_input_style`] and none can drift to a different bevel
+/// or lose its submit-on-Enter binding.
+fn chrome_text_input<'a>(
+    placeholder: &str,
+    value: &str,
+    id: &'static str,
+    on_input: impl Fn(String) -> Message + 'a,
+    submit: Message,
+) -> TextInput<'a, Message> {
+    TextInput::new(placeholder, value)
+        .id(id)
+        .on_input(on_input)
+        .on_submit(submit)
+        .style(|_theme, status| style::chrome_text_input_style(status))
 }
 
 /// The size the eight transient panels' headings (`ABOUT NOSTALGIA`, `FILE

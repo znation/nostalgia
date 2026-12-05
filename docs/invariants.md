@@ -133,8 +133,9 @@ focused box edits the query exactly as a click does. Plain F and the Alt+F and L
 unbound, and every other Control chord except the player's own (Ctrl+Z, Ctrl+B, Ctrl+R, Ctrl+W)
 remains the window manager's. Shade mode builds no search box, so Ctrl+F there is a no-op.
 
-**Enforced by.** `views::browse::BROWSE_SEARCH_ID` in `src/ui/views/browse.rs`, applied with
-`.id(BROWSE_SEARCH_ID)` by `views::browse::view_search_box` (used by the re-exported
+**Enforced by.** `views::browse::BROWSE_SEARCH_ID` in `src/ui/views/browse.rs`, passed as the `id`
+argument of `views::chrome_text_input` (the shared text-input builder in `src/ui/views/mod.rs`,
+which applies it with `.id(..)`) by `views::browse::view_search_box` (used by the re-exported
 `views::browse::view_search_row`), gives the text input a stable focus target.
 `Message::FocusSearch` in `src/ui/message.rs` is routed by `src/ui/mod.rs` to
 `browse::search::focus_search` in `src/ui/handlers/browse/search.rs`, which returns
