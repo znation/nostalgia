@@ -305,6 +305,56 @@ fn current_track_resolved_records_the_restored_track() {
     );
 }
 
+// The resolved line replaces the short id-fallback line, so the marquee
+// restarts from character zero and a title drag in progress is dropped — the
+// same fresh-line reset `track_selected` applies. A resolution the handler
+// drops (a stale id) must leave the running scroll and the drag where they are.
+#[test]
+fn current_track_resolved_resets_the_marquee_and_drops_a_title_drag() {
+    let (mut player, state) = test_player();
+    state.blocking_lock().current_track = Some("song-1".to_string());
+    player.marquee_offset = 7;
+    // Pressing the scrolling line starts a drag from the current offset.
+    let _ = update(&mut player, Message::TitleDragPressed);
+    assert!(
+        player.title_drag.is_some(),
+        "the press must start a title drag"
+    );
+
+    let _ = update(
+        &mut player,
+        Message::CurrentTrackResolved {
+            id: "song-1".to_string(),
+            song: Some(sample_song()),
+        },
+    );
+
+    assert_eq!(
+        player.marquee_offset, 0,
+        "the resolved title starts at character zero"
+    );
+    assert!(
+        player.title_drag.is_none(),
+        "a resolved title drops the drag of the id line it replaced"
+    );
+
+    // A dropped resolution changes neither: the scroll keeps running.
+    player.marquee_offset = 4;
+    let _ = update(&mut player, Message::TitleDragPressed);
+    let _ = update(
+        &mut player,
+        Message::CurrentTrackResolved {
+            id: "song-9".to_string(),
+            song: Some(sample_song()),
+        },
+    );
+    assert_eq!(player.marquee_offset, 4, "a stale resolution moves nothing");
+    assert!(
+        player.title_drag.is_some(),
+        "a stale resolution must not end a drag in progress"
+    );
+}
+
 // A failed resolution (None) records nothing, and a resolution for an id the
 // state no longer points at is dropped: a user who picked another song in the
 // seconds before the answer must not be answered retroactively — the new
