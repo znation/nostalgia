@@ -99,7 +99,7 @@ fn parse_http_request_refuses_headers_past_the_cap() {
 // parse change that silently accepts a hostile line is caught.
 
 /// Asserts that `raw` is refused as a malformed request: an
-/// `io::ErrorKind::InvalidData` error whose message is `expected`. The three
+/// `io::ErrorKind::InvalidData` error whose message is `expected`. The
 /// malformed-request tests below differ only in the bytes and the message, so
 /// the assert scaffold lives here once and each test names the branch it
 /// pins.
@@ -133,6 +133,25 @@ fn parse_http_request_rejects_a_request_line_without_a_target() {
 // version, naming one this HTTP/1.1 server does not speak, or carrying a
 // fourth token is malformed rather than an older or newer dialect. Refusing it
 // keeps the parser from accepting a line whose fields it only guessed at.
+//
+// The accept side of that check: `HTTP/1.0` is a dialect this server can
+// answer, so it must stay accepted alongside `HTTP/1.1`. The tests below pin
+// only the reject side, so narrowing the check to `HTTP/1.1` alone would pass
+// the whole suite while dropping a working client (a hand-written request or
+// an older browser sends `HTTP/1.0`).
+#[test]
+fn parse_http_request_accepts_an_http_1_0_request_line() {
+    let request = http::parse_http_request(
+        b"POST /token HTTP/1.0\r\nHost: 127.0.0.1\r\nContent-Length: 4\r\n\r\nabcd",
+    )
+    .expect("an HTTP/1.0 request is not an I/O error")
+    .expect("an HTTP/1.0 request line is accepted");
+    assert_eq!(request.method, "POST");
+    assert_eq!(request.path, "/token");
+    assert_eq!(request.host.as_deref(), Some("127.0.0.1"));
+    assert_eq!(request.body, b"abcd");
+}
+
 #[test]
 fn parse_http_request_rejects_a_request_line_without_an_http_version() {
     assert_request_parse_error(b"GET /\r\n\r\n", "missing HTTP version");
