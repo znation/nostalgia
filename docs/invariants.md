@@ -3708,6 +3708,8 @@ menu and then fades while a preview plays or stops while paused or stopped.
 **Enforced by.** `handlers::playback::fade` (including `fade::stop_button`), `listeners::modifiers_message`, and the hooks in `handlers::playback`.
 
 **Pinned by.**
+- `fade_step_report_names_the_volume_and_the_cause` (in `src/ui/handlers/playback/fade.rs`)
+- `fade_restore_report_names_the_volume_and_the_cause` (in `src/ui/handlers/playback/fade.rs`)
 - `message_for_maps_shift_v_to_fade_out_and_stop` (in `src/ui/shortcuts/tests.rs`)
 - `a_full_fade_steps_the_volume_down_then_stops_and_restores_it` (in `src/ui/tests/fade_tests.rs`)
 - `fade_out_while_not_playing_acts_as_stop` (in `src/ui/tests/fade_tests.rs`)
@@ -3722,6 +3724,7 @@ menu and then fades while a preview plays or stops while paused or stopped.
 - `shift_release_restores_a_plain_stop_click` (in `src/ui/tests/fade_tests.rs`)
 
 **History.** Added 2026-10-28 with the Shift+V fade-out plan.
+Added 2026-12-05 with the fade report helpers: the two fade stderr lines are named pure report helpers (`fade_step_report`, `fade_restore_report`) pinned by tests, like the seek and transport report helpers.
 
 ## Service failure reporting
 

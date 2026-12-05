@@ -14,6 +14,21 @@ use crate::ui::{Message, WinampPlayer};
 
 use super::{begin_position_transition, reset_position_readout, stop};
 
+/// The report for a rejected fade step: names the stepped volume the backend
+/// was asked to play and the cause of the rejection, so a lost step is
+/// visible on stderr with the number that was being sent. Pure, like the
+/// seek and transport report helpers.
+pub(in crate::ui) fn fade_step_report(volume: f32, error: &impl std::fmt::Display) -> String {
+    format!("fade-out: forwarding volume {volume} to the audio backend failed: {error}")
+}
+
+/// The report for a rejected fade restore: names the saved volume the backend
+/// was asked to hand back and the cause of the rejection, so a lost restore
+/// is visible on stderr with the level that was being re-sent.
+pub(in crate::ui) fn fade_restore_report(volume: f32, error: &impl std::fmt::Display) -> String {
+    format!("fade-out: restoring volume {volume} on the audio backend failed: {error}")
+}
+
 /// Shift+V: starts the fade while a preview plays. Paused or stopped there is
 /// no sound to fade, so it acts as Stop; a press during a fade leaves the
 /// countdown alone. The press itself makes no backend call.
@@ -49,7 +64,7 @@ pub(in crate::ui) fn fade_out_tick(player: &mut WinampPlayer) -> Task<Message> {
     let remaining = f32::from(player.fade_out_ticks) / f32::from(FADE_OUT_TICKS);
     let volume = player.state.blocking_lock().volume() * remaining;
     if let Err(error) = player.apple_music_service.set_output_volume(volume) {
-        eprintln!("fade-out: forwarding volume {volume} to the audio backend failed: {error}");
+        eprintln!("{}", fade_step_report(volume, &error));
     }
     Task::none()
 }
@@ -80,6 +95,29 @@ pub(in crate::ui) fn cancel_fade_out(player: &mut WinampPlayer) {
     player.fade_out_ticks = 0;
     let volume = player.state.blocking_lock().volume();
     if let Err(error) = player.apple_music_service.set_output_volume(volume) {
-        eprintln!("fade-out: restoring volume {volume} on the audio backend failed: {error}");
+        eprintln!("{}", fade_restore_report(volume, &error));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fade_step_report_names_the_volume_and_the_cause() {
+        let report = fade_step_report(0.4375, &"volume refused");
+        assert_eq!(
+            report,
+            "fade-out: forwarding volume 0.4375 to the audio backend failed: volume refused"
+        );
+    }
+
+    #[test]
+    fn fade_restore_report_names_the_volume_and_the_cause() {
+        let report = fade_restore_report(0.5, &"volume refused");
+        assert_eq!(
+            report,
+            "fade-out: restoring volume 0.5 on the audio backend failed: volume refused"
+        );
     }
 }
