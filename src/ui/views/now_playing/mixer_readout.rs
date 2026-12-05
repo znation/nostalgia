@@ -48,9 +48,9 @@ pub fn mixer_readout_text(
     }
 }
 
-/// The readout for a seek drag at `target` in a preview of `length`:
-/// `Seek to: 00:12/00:30 (41%)`. The target is clamped to the length and the
-/// percentage is the floored share of it, `0` for a zero length.
+/// The readout for a seek drag at `target` in a preview of `length`: `Seek to: 00:12/00:30 (41%)`.
+/// The target is clamped to the length and the percentage is the floored share of it, `0` for a
+/// zero length.
 pub fn seek_readout_text(target: Duration, length: Duration) -> String {
     let target_ms = target.min(length).as_millis() as u64;
     let length_ms = length.as_millis() as u64;
