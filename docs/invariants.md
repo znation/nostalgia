@@ -3126,7 +3126,8 @@ the sign-in server allocate without bound. A request filling the cap exactly is 
 `BootstrapPage::write` in `src/music_kit_auth/bootstrap.rs` calls `sweep_stale_bootstrap_dirs`
 before creating the new owner-only directory; the sweep reads one
 level of the temp dir, removes only aged directories whose names carry `BOOTSTRAP_DIR_PREFIX`, and
-reports a removal failure without failing the new sign-in.
+reports every failure it hits — a root it cannot read and a removal that failed — through its
+injected reporter, without failing the new sign-in.
 
 **Pinned by.**
 - `authorize_serves_the_callback_after_repeated_stalled_connections` (in `src/music_kit_auth/tests/server.rs`)
@@ -3156,6 +3157,7 @@ reports a removal failure without failing the new sign-in.
 - `the_bootstrap_sweep_removes_only_old_bootstrap_directories` (in `src/music_kit_auth/tests/bootstrap.rs`)
 - `the_bootstrap_sweep_skips_a_symlink_instead_of_following_it` (in `src/music_kit_auth/tests/bootstrap.rs`)
 - `the_bootstrap_sweep_escapes_a_hostile_directory_name_in_its_report` (in `src/music_kit_auth/tests/bootstrap.rs`)
+- `the_bootstrap_sweep_reports_an_unreadable_root_through_its_reporter` (in `src/music_kit_auth/tests/bootstrap.rs`)
 - `a_new_bootstrap_write_sweeps_a_stale_directory_from_a_crashed_flow` (in `src/music_kit_auth/tests/bootstrap.rs`)
 
 **History.** Reconstructed from "A stalled connection is served for its whole budget before the next
