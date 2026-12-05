@@ -2286,8 +2286,8 @@ and the `autoscroll=` settings line added 2026-10-29 by the feature role.
   resource's `attributes.genreNames` through `primary_genre` — the first non-blank entry, trimmed,
   or `""` when the array is absent, empty, or all blank.
   `KnownTrack::track_number` is copied from `Song::track_number`, which `Resource::into_song`
-  takes from the resource's `attributes.trackNumber` with an absent, `null`, non-positive, or
-  above-`u32::MAX` number mapped to `None`.
+  takes from the resource's `attributes.trackNumber` with an absent, `null`, non-positive,
+  fractional or exponent, or above-`u32::MAX` number mapped to `None`.
   `KnownTrack::disc_number` is copied from `Song::disc_number`, which `Resource::into_song` takes
   from the resource's `attributes.discNumber` with the same absent, `null`, non-positive, or
   above-`u32::MAX` → `None` rule as the track number.
@@ -2366,6 +2366,7 @@ overlay branch of `ui::screen::view`.
 - `songs_from_album_maps_a_missing_or_zero_track_number_to_none` (in `src/apple_music/rest/tests/song_attributes.rs`)
 - `songs_from_album_maps_a_negative_track_number_to_none` (in `src/apple_music/rest/tests/song_attributes.rs`)
 - `songs_from_album_maps_an_oversized_track_number_to_none` (in `src/apple_music/rest/tests/song_attributes.rs`)
+- `songs_from_album_maps_a_fractional_or_exponent_track_number_to_none` (in `src/apple_music/rest/tests/song_attributes.rs`)
 - `song_round_trips_its_year` (in `src/library.rs`)
 - `song_year_defaults_to_none_when_the_payload_omits_it` (in `src/library.rs`)
 - `song_round_trips_its_genre` (in `src/library.rs`)

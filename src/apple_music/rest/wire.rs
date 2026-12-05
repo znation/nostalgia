@@ -189,9 +189,10 @@ struct Attributes {
     #[serde(rename = "releaseDate")]
     release_date: Option<String>,
     /// The track's 1-based position on its album; absent when the API omits
-    /// it. Parsed as a JSON number so an out-of-`u32` value, including an
-    /// integer beyond `i64`, maps to the model's `None` instead of failing the
-    /// whole response.
+    /// it. Parsed as a JSON number so a number the model cannot hold — an
+    /// out-of-`u32` integer (including one beyond `i64`) or a fractional or
+    /// exponent form — maps to the model's `None` instead of failing the whole
+    /// response.
     #[serde(rename = "trackNumber")]
     track_number: Option<serde_json::Number>,
     /// The track's 1-based disc in its album's set; absent when the API omits

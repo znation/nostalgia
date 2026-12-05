@@ -270,6 +270,21 @@ fn songs_from_album_maps_an_oversized_track_number_to_none() {
     }
 }
 
+// The wire field accepts any JSON number so one unusable position cannot fail
+// the album fetch, so a fractional or exponent form — which used to be a type
+// error — also maps to `None` rather than reaching the model as a rounded
+// position.
+#[test]
+fn songs_from_album_maps_a_fractional_or_exponent_track_number_to_none() {
+    for attributes in [
+        r#"{"name":"Opening","trackNumber":2.5}"#,
+        r#"{"name":"Opening","trackNumber":3.0}"#,
+        r#"{"name":"Opening","trackNumber":1e2}"#,
+    ] {
+        assert_eq!(song_from_attributes(attributes).track_number, None);
+    }
+}
+
 #[test]
 fn songs_from_album_maps_the_disc_number() {
     assert_eq!(

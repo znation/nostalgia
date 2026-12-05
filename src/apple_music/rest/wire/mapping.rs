@@ -223,7 +223,9 @@ fn content_rating_from(raw: Option<String>) -> Option<ContentRating> {
 ///
 /// An API-reported non-positive number is not a usable position, so it maps to the same `None`
 /// sentinel an absent number does. A value too large for the model's `u32` — or even outside
-/// `i64` — is just as unusable, and must not fail the whole response either.
+/// `i64` — is just as unusable, and must not fail the whole response either. `as_u64` only accepts
+/// a non-negative integer, so a fractional or exponent form (which no longer fails the parse) is
+/// unusable the same way.
 fn positive_position(number: Option<serde_json::Number>) -> Option<u32> {
     number
         .and_then(|number| number.as_u64())
