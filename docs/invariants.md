@@ -1244,7 +1244,16 @@ whole-library songs pages) and `get_song_by_id_fails_when_the_signed_in_lookup_f
 entry applies — offset back to zero, a title drag in progress dropped, and
 neither touched by a resolution the handler drops — by
 `current_track_resolved_resets_the_marquee_and_drops_a_title_drag`
-(`src/ui/tests/file_info_tests.rs`).
+(`src/ui/tests/file_info_tests.rs`). The transport half of that
+"holds no preview and remembers no URL" test itself — the service predicate the
+Play arm reads beside `has_loaded_preview` — is pinned by
+`has_remembered_preview_stays_true_across_a_stop`,
+`has_remembered_preview_answers_true_while_a_transition_holds_the_lock`,
+`a_rejected_preview_load_forgets_the_remembered_url`, and
+`a_selection_without_a_preview_forgets_the_remembered_url`
+(`src/apple_music/tests/transport.rs`): a Stop keeps the URL, a preview the
+backend refused leaves none, and a preview-less selection overwrites the
+remembered URL with none.
 The readout mode, the visualizer's shown/hidden choice, the title's autoscroll choice, the two panel choices, the always-on-top choice, and the shade mode are the persisted
 values not held in `AppState`: they live on `WinampPlayer::time_display`,
 `WinampPlayer::visualizer_visible`, `WinampPlayer::marquee_autoscroll`,

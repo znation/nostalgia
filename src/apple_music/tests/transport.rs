@@ -401,6 +401,96 @@ async fn has_loaded_preview_answers_true_while_a_transition_holds_the_lock() {
     );
 }
 
+// `has_remembered_preview` is the UI's Play-arm discriminator: it tells a
+// Play-after-Stop (restart the URL `stop` keeps) from a relaunch's first Play
+// with a restored track id (resolve the id through the library seam). A Stop
+// clears the loaded flag but keeps the URL, so the two predicates must disagree
+// there — a Play after Stop restarts rather than re-resolving. Before the first
+// play nothing is remembered, so the same predicate answers `false`.
+#[tokio::test]
+async fn has_remembered_preview_stays_true_across_a_stop() {
+    let (service, _state) = service_with_song_1_playing().await;
+
+    assert!(
+        service.has_remembered_preview(),
+        "a loaded preview remembers the URL a later Play restarts"
+    );
+    service.stop().await.unwrap();
+
+    assert!(
+        !service.has_loaded_preview(),
+        "Stop drops the loaded player"
+    );
+    assert!(
+        service.has_remembered_preview(),
+        "Stop keeps the URL, so Play restarts instead of re-resolving"
+    );
+
+    let (service, _state) = test_service_with_state();
+    assert!(
+        !service.has_remembered_preview(),
+        "before the first play there is no URL to restart"
+    );
+}
+
+// Like `has_loaded_preview`, this predicate runs on the UI's main thread while
+// a transport transition may hold the transport lock. It must answer without
+// waiting (blocking would stall the thread driving that transition) and report
+// `true` across a held lock, since a transition in flight either kept the URL
+// or is the one that would clear it.
+#[tokio::test]
+async fn has_remembered_preview_answers_true_while_a_transition_holds_the_lock() {
+    let (service, _state) = service_with_song_1_playing().await;
+
+    let held = service.transport.lock().await;
+    assert!(
+        service.has_remembered_preview(),
+        "a held transport lock must report the remembered URL without waiting"
+    );
+    drop(held);
+
+    assert!(
+        service.has_remembered_preview(),
+        "with the lock free and a preview played, the URL is remembered"
+    );
+}
+
+// The backend refused the preview, so nothing may be left looking restartable:
+// `play_track` rolls `last_url` back alongside the state rollback, and a Play
+// afterwards goes through the library seam instead of replaying a URL that was
+// never loaded.
+#[tokio::test]
+async fn a_rejected_preview_load_forgets_the_remembered_url() {
+    let (service, _state) =
+        service_with_audio(Arc::new(FailingAudio::failing_play()) as Arc<dyn AudioOutput>);
+
+    service
+        .play_track("song-1", Some(PREVIEW_URL), || true)
+        .await
+        .unwrap_err();
+
+    assert!(
+        !service.has_remembered_preview(),
+        "a preview the backend refused leaves no URL to restart"
+    );
+}
+
+// Selecting a track with no preview stops the previous player and overwrites
+// the remembered URL, so a later Play must not restart the older track's
+// preview under the new track's name.
+#[tokio::test]
+async fn a_selection_without_a_preview_forgets_the_remembered_url() {
+    let (service, _state, recording) = recording_service_with_preview().await;
+
+    service.play_track("song-2", None, || true).await.unwrap();
+
+    assert!(
+        !service.has_remembered_preview(),
+        "a preview-less selection leaves no URL to restart"
+    );
+    assert_preview_calls(&recording.calls(), &[AudioCall::Stop]);
+}
+
 // Two Play/Pause toggles can arrive close together (a double-click), and each
 // runs as its own task. The service holds the transport lock across the flag
 // read, the backend call, and the flag write, so the second toggle observes
