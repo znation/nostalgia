@@ -3405,6 +3405,7 @@ width, while `views::visible_spectrum` applies `WinampPlayer::visualizer_visible
 - `meter_source_failed_seek_keeps_the_recorded_window` (in `src/audio/tests/sources.rs`)
 - `meter_source_seek_keeps_the_downmix_phase` (in `src/audio/tests/sources.rs`)
 - `meter_window_keeps_the_newest_samples_in_play_order` (in `src/audio/tests/sources.rs`)
+- `meter_clear_resets_the_ring_write_cursor` (in `src/audio/tests/sources.rs`)
 - `spectrum_query_returns_the_loaded_players_spectrum` (in `src/audio/tests/worker.rs`)
 - `spectrum_query_reports_none_when_nothing_is_loaded` (in `src/audio/tests/worker.rs`)
 - `loaded_player_reports_its_meter_but_an_unloaded_one_reports_nothing` (in `src/audio/tests/worker.rs`)
