@@ -350,6 +350,98 @@ fn the_reader_drops_a_body_that_closes_before_its_declared_length() {
     assert_eq!(error.to_string(), "the peer closed the connection");
 }
 
+/// Drives `poll` until it reports an error, failing the test if it never does.
+///
+/// Loopback delivery is not one guaranteed read, so `poll` may report the
+/// request as incomplete until every byte has landed. The deadline bounds the
+/// wait: a reader that never refused would otherwise spin on a socket with
+/// nothing left to read.
+fn poll_until_refused(reader: &mut http::RequestReader) -> io::Error {
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        match reader.poll() {
+            Err(error) => return error,
+            Ok(None) => {
+                assert!(
+                    Instant::now() < deadline,
+                    "the reader never refused the request"
+                );
+                thread::sleep(Duration::from_millis(1));
+            }
+            Ok(Some(_)) => panic!("the reader served a request past the cap"),
+        }
+    }
+}
+
+// The cap has two guards: the parser's check on the bytes it is handed and the
+// reader's own "no room left in the buffer" check. Every test above reaches
+// the parser's guard by handing it a complete buffer; nothing sent cap-sized
+// bytes over a socket, where the reader must refuse instead of serving the
+// request, waiting on it, or reporting a hang-up (`Ok(0)` from the read is the
+// peer-closed arm, and a reader that filled its buffer with `read(&mut [])`
+// would take it). These cap-sized bytes carry no header terminator, so the
+// request can never parse and the only way out is a refusal.
+#[test]
+fn the_reader_refuses_headers_past_the_cap_on_the_socket() {
+    let (server, mut client) = connected_pair();
+    // A truncated request line and filler, totalling exactly the cap: no
+    // header terminator is ever sent, so the request cannot parse and the only
+    // way out is a refusal.
+    let request = format!(
+        "GET / H{}",
+        "x".repeat(http::MAX_REQUEST_BYTES - "GET / H".len())
+    );
+    assert_eq!(
+        request.len(),
+        http::MAX_REQUEST_BYTES,
+        "the fixture must fill the cap exactly"
+    );
+    client
+        .write_all(request.as_bytes())
+        .expect("write a request that fills the cap");
+    let mut reader = http::RequestReader::new(server).expect("wrap the server side");
+
+    let error = poll_until_refused(&mut reader);
+
+    assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+    assert_eq!(
+        error.to_string(),
+        "the request headers are larger than the cap"
+    );
+}
+
+// The declared-size rule must refuse an oversized body *before* reading it, so
+// a hostile client cannot make the sign-in server buffer the body first. The
+// existing declared-body test sends the whole body, so it cannot tell "refused
+// on the declared size" from "refused after buffering the body": both report
+// the same message. With only the headers on the wire and the client holding
+// the connection open, a check made after the read would keep reporting the
+// request as incomplete instead of refusing, and the reader would sit in the
+// server's pending list for the whole read deadline.
+#[test]
+fn the_reader_refuses_an_oversized_declared_body_before_reading_it() {
+    let (server, mut client) = connected_pair();
+    let headers = format!(
+        "POST /token HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: {}\r\n\r\n",
+        http::MAX_REQUEST_BYTES + 1
+    );
+    client
+        .write_all(headers.as_bytes())
+        .expect("write headers declaring a body past the cap");
+    // `client` stays open (never shut down), so the body is merely absent, not
+    // closed: only the declared size can end this connection.
+    let mut reader = http::RequestReader::new(server).expect("wrap the server side");
+
+    let error = poll_until_refused(&mut reader);
+
+    assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+    assert_eq!(
+        error.to_string(),
+        "the declared body is larger than the cap"
+    );
+    drop(client);
+}
+
 // A declared body larger than one 1024-byte read chunk arrives over several
 // socket reads, so the reader's buffer runs more than once. The small
 // callback body usually arrives in the same read as the headers, so it never

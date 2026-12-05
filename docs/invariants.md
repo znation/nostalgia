@@ -2978,6 +2978,10 @@ malformed `Content-Length` instead of treating an ambiguous body boundary as an 
 refuses repeated `Content-Length` headers when they declare different body sizes while accepting
 identical trimmed values. Repeated `Host` headers are preserved when their trimmed values agree
 and refused when they conflict, so the loopback guard never depends on last-value overwrite.
+The request-size cap (`http::MAX_REQUEST_BYTES`) bounds the bytes the server will buffer: the
+reader refuses, at the socket, cap-sized bytes that never terminate the headers, and refuses a
+`Content-Length` past the cap before any body byte is read, so a hostile local client cannot make
+the sign-in server allocate without bound. A request filling the cap exactly is still served.
 `BootstrapPage::write` in `src/music_kit_auth/bootstrap.rs` calls `sweep_stale_bootstrap_dirs`
 before creating the new owner-only directory; the sweep reads one
 level of the temp dir, removes only aged directories whose names carry `BOOTSTRAP_DIR_PREFIX`, and
@@ -3003,6 +3007,11 @@ reports a removal failure without failing the new sign-in.
 - `parse_http_request_accepts_identical_repeated_hosts` (in `src/music_kit_auth/tests/http_request.rs`)
 - `parse_http_request_accepts_repeated_headers_with_matching_values` (in `src/music_kit_auth/tests/http_request.rs`)
 - `parse_http_request_rejects_transfer_encoding` (in `src/music_kit_auth/tests/http_request.rs`)
+- `the_reader_refuses_headers_past_the_cap_on_the_socket` (in `src/music_kit_auth/tests/http_request.rs`)
+- `the_reader_refuses_an_oversized_declared_body_before_reading_it` (in `src/music_kit_auth/tests/http_request.rs`)
+- `parse_http_request_refuses_a_declared_body_past_the_cap` (in `src/music_kit_auth/tests/http_request.rs`)
+- `parse_http_request_accepts_a_request_filling_the_cap_exactly` (in `src/music_kit_auth/tests/http_request.rs`)
+- `parse_http_request_refuses_headers_past_the_cap` (in `src/music_kit_auth/tests/http_request.rs`)
 - `the_bootstrap_sweep_removes_only_old_bootstrap_directories` (in `src/music_kit_auth/tests/bootstrap.rs`)
 - `the_bootstrap_sweep_skips_a_symlink_instead_of_following_it` (in `src/music_kit_auth/tests/bootstrap.rs`)
 - `the_bootstrap_sweep_escapes_a_hostile_directory_name_in_its_report` (in `src/music_kit_auth/tests/bootstrap.rs`)
