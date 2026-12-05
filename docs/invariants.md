@@ -390,8 +390,18 @@ sample stand-in that kept showing however much you played.
 
 ## Browse row order
 
-**Guarantee.** The Sort button reorders only the browse list currently showing, ascending by each
-row's rendered text compared case-insensitively: Artists and Playlists by name, Albums and All
+**Guarantee.** The `Sort` button opens a transient Sort panel instead of reordering: the panel
+lists one ascending and one descending row for each field the showing level can sort by, and
+choosing a row reorders only the browse list currently showing by that field. A level's offered
+fields are `sort_fields_for` in `src/ui/handlers/browse/ordering.rs` and the panel draws exactly
+those rows through `views::sort_rows_for`, so a row on screen is always a row that reorders
+something, and a field the level does not offer is a no-op that neither reorders nor bumps the
+epoch. Song lists sort by Title (the rendered text), Artist, Album, Track #, and Length; album
+lists by Title, Artist, Year, and Length; the artist, playlist, genre, year, and composer lists by
+Name. A row with no reported track number, year, or length (`duration_ms` 0) sorts last in either
+direction, so a descending sort is the exact reverse of the ascending one only where the keys
+differ. Ascending sorts the rows by each row's rendered text compared case-insensitively: Artists
+and Playlists by name, Albums and All
 Albums by `artist - title`, and Songs and All Songs by `artist - title`. Rows whose keys compare
 equal keep their library order. The song and album lists reorder their cached titles and labels
 by the same permutation as their rows, so each row keeps its own title and duration; the artists
@@ -399,13 +409,18 @@ list does the same for its cached album-count labels (it caches no titles, becau
 borrowed from the row). The reorder
 is one-shot: it bumps only that list's epoch, so a selection press rendered before the sort is
 rejected while the post-sort indices resolve to the sorted rows, and it leaves the other lists,
-the current view, the search state, and playback unchanged. Navigating away and back restores the
+the current view, the search state, and playback unchanged. Descending is applied inside the same
+reorder rather than as a sort chained with a reversal, so the composed permutation Back-style
+restore inverts stays one step however many sorts are composed. Navigating away and back restores the
 library's order; no sort flag persists. A fresh reply that replaces the rows drops any saved
 permutation, so a sort cannot reorder data stored after it. Sorting an empty, loading, or failed
-list is a no-op: it neither reorders rows nor bumps the epoch.
+list is a no-op: it neither reorders rows nor bumps the epoch. Opening the panel reorders nothing
+and bumps no epoch; it closes on a Sort row, on `Close`, on the backdrop, and on Escape, and
+opening any other transient panel closes it.
 
 Ctrl+Shift+1 (the top-row `1` by physical key, Control and Shift held, no Alt or Logo) sends the
-same `Message::SortBrowse` as the button.
+same `Message::SortBrowse` as the button used to: it reorders the showing list ascending by
+rendered text without opening the panel.
 
 Ctrl+R (Control without Shift, Alt, or Logo) reverses, and Ctrl+Shift+R (Control and Shift, no Alt
 or Logo) shuffles, the showing list's order under the same rules: one-shot, epoch bumped, selection
@@ -447,11 +462,24 @@ the Ctrl+R and Ctrl+Shift+R arms of `shortcut`, and `shortcuts::playlist_sort_sh
 (Ctrl+Shift+1), both in `src/ui/shortcuts.rs`. `BrowseList::sort_rows_by` in `src/ui/browse/ordering.rs`
 builds a stable index permutation from the lowercased row keys and reorders `items`, `titles`, and
 `labels` in place by it, bumping the epoch only when there are at least two rows and the list is
-neither loading nor failed; it also records the cumulative permutation back to library order,
+neither loading nor failed; it delegates to `BrowseList::sort_rows_by_text`, which takes the
+direction and shares `BrowseList::sorted_indices` with `BrowseList::sort_rows_by_optional_key` — the
+optional-key form a Sort panel row uses for Track #, Year, and Length, where a `None` key sorts
+last in either direction. It also records the cumulative permutation back to library order,
 and `BrowseList::restore_library_order` in `src/ui/browse/ordering.rs` inverts it so the rows
 (and their cached text) return to the order they were stored in, bumping the epoch as any index
 change must. `browse::ordering::sort_browse` in `src/ui/handlers/browse/ordering.rs` matches the current view onto
 its list and key, routed from `Message::SortBrowse` in the `update` dispatch table;
+`browse::ordering::sort_fields_for` names the fields each level offers, and
+`browse::ordering::sort_field_browse` (with its `sort_song_list` and `sort_album_list` key builders
+and the `unknown_length_last` sentinel) applies a panel row's field and direction, gated on that
+same field list; `browse::ordering::sort_field_selected` clears the panel flag first and
+`browse::ordering::toggle_sort_menu` owns it, routed from `Message::SortFieldSelected` and
+`Message::ToggleSortMenu`. `views::sort_rows_for` and `views::sort_field_label` in
+`src/ui/views/sort_menu.rs` derive the panel's rows from `sort_fields_for`, and
+`views::view_sort_menu_overlay` draws them through the shared `modal_overlay` chrome, stacked by
+`screen::overlay::apply_overlays` on the `sort_menu_open` flag `WinampPlayer::close_transient_panels`
+and `WinampPlayer::transient_panel_open` account for;
 `browse::lists::back` restores that order on the list Back returns to (those lists stay in memory while a
 child is open), and `views::view_browse_nav_buttons` in `src/ui/views/browse.rs` pushes
 `view_top_button`, `view_sort_button`, and `view_reload_button` into one `Row`, so Sort and Reload
@@ -498,6 +526,19 @@ draw beside Top.
 - `sort_reorders_all_albums_by_their_display_title` (in `src/ui/tests/sort_tests.rs`)
 - `sort_reorders_all_albums_and_keeps_their_cached_text_aligned` (in `src/ui/tests/sort_tests.rs`)
 - `sort_bumps_the_epoch_so_a_pre_sort_press_is_rejected` (in `src/ui/tests/sort_tests.rs`)
+- `sort_rows_for_lists_each_levels_fields_in_both_directions` (in `src/ui/tests/sort_menu_tests.rs`)
+- `sort_field_label_names_each_field_and_direction` (in `src/ui/tests/sort_menu_tests.rs`)
+- `sort_by_length_orders_by_duration_with_unknown_length_last` (in `src/ui/tests/sort_menu_tests.rs`)
+- `sort_by_title_descending_is_the_reverse_of_ascending` (in `src/ui/tests/sort_menu_tests.rs`)
+- `sort_by_artist_album_and_track_number_uses_those_fields` (in `src/ui/tests/sort_menu_tests.rs`)
+- `sort_by_year_orders_albums_with_unknown_year_last` (in `src/ui/tests/sort_menu_tests.rs`)
+- `a_sort_field_the_showing_level_does_not_offer_changes_nothing` (in `src/ui/tests/sort_menu_tests.rs`)
+- `a_sort_bumps_the_epoch_so_a_pre_sort_press_is_rejected` (in `src/ui/tests/sort_menu_tests.rs`)
+- `a_sort_restoring_library_order_is_one_step_after_descending` (in `src/ui/tests/sort_menu_tests.rs`)
+- `sort_button_opens_the_panel_without_reordering` (in `src/ui/tests/sort_menu_tests.rs`)
+- `a_sort_row_closes_the_panel` (in `src/ui/tests/sort_menu_tests.rs`)
+- `sort_menu_overlay_draws_the_heading_and_the_levels_rows` (in `src/ui/views/tests/sort_menu.rs`)
+- `sort_menu_rows_publish_their_sort_and_close_from_close_and_backdrop` (in `src/ui/views/tests/sort_menu.rs`)
 - `sort_with_an_empty_or_loading_list_is_a_noop` (in `src/ui/tests/sort_tests.rs`)
 - `sort_leaves_a_failed_list_holding_rows_untouched` (in `src/ui/browse/tests.rs`)
 - `sort_leaves_other_lists_view_search_and_playback_untouched` (in `src/ui/tests/sort_tests.rs`)
@@ -1015,10 +1056,10 @@ and current-track id, and gates its Back, Retry, and flat-list buttons on `can_g
 `can_retry_artists`, and a `CurrentView::Artists` match. `views::view_title_band` and
 `views::title_bar::title_tape` in `src/ui/views/title_bar.rs` build the
 section bands and the app bar's tape/label row from `theme::TITLE_TAPE` and
-`theme::TITLE_TAPE_SHADOW`; the seven transient panels draw their own heading from the shared
+`theme::TITLE_TAPE_SHADOW`; the eight transient panels draw their own heading from the shared
 `views::modal::panel_heading` in that same tape gold, six of them through the shared
-`views::modal::panel_column` (`views::options::view_options_overlay` shares the heading but keeps
-its own tighter row spacing). `view_player_panels` in `src/ui/screen/player_panels.rs` and `view_library` in
+`views::modal::panel_column` (`views::options::view_options_overlay` and
+`views::view_sort_menu_overlay` share the heading but keep their own tighter row spacing). `view_player_panels` in `src/ui/screen/player_panels.rs` and `view_library` in
 `src/ui/screen/library.rs` push their section bands into the normal-mode tree only. The harness records each drawn text fragment's absolute bounds with iced's headless
 tiny-skia renderer.
 
@@ -2687,15 +2728,16 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 ## Transient panel dismissal
 
 **Guarantee.** A plain or Shift-held Escape press closes whichever transient panel is showing —
-About, Options, File info, Jump to time, Save preset, Save list, or Jump to File — including while its
+About, Options, File info, Jump to time, Save preset, Save list, Sort, or Jump to File — including
+while its
 filter, name, or time box
-has focus. It changes only the seven visibility flags; no query, selection, playback, transport,
+has focus. It changes only the eight visibility flags; no query, selection, playback, transport,
 mixer, browse, or settings state changes, no work is scheduled, and nothing is persisted. Escape
 with Control, Alt, or Logo held, and Escape releases, map to nothing. With no panel open the
 listener is not subscribed, so Escape stays unbound there and a focused `Search library` box keeps
 it for clearing its own focus; `Message::EscapePressed` is still a no-op.
 
-- `WinampPlayer::transient_panel_open` is the read side of the seven flags
+- `WinampPlayer::transient_panel_open` is the read side of the eight flags
   `WinampPlayer::close_transient_panels` clears, so the subscription gate and the closer share one
   set.
 - `ui::subscriptions::escape_key_message` maps the press through `iced::event::listen_with`, ignoring the

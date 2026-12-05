@@ -25,37 +25,6 @@ existing entries do.
 **Acceptance:** the four files exist and open; the README's "Gaps still wanted"
 sentence is replaced by the four sourced entries; no other file changes.
 
-### Sort menu with per-field keys and descending order (planned 2026-12-04 by the plan role)
-
-**Why:** the Sort button runs exactly one sort — case-insensitive alphabetical
-by rendered text (`handlers/browse/ordering.rs::sort_browse` →
-`BrowseList::sort_rows_by`) — and the only other orders are Reverse (Ctrl+R)
-and Randomize (Ctrl+Shift+R). Winamp 2.x's playlist Sort menu offers ascending
-and descending sorts by title, artist, album, track number, and length; a
-library of thousands of songs is unsortable by anything but display text today.
-
-**Approach:** make the Sort button open a SORT panel (the `modal_overlay` +
-`panel_column` pattern from `src/ui/views/modal.rs`, an `OptionsRow`-style
-selection list like the OPTIONS overlay) whose rows depend on the showing
-level: song lists offer Title, Artist, Album, Track #, Length; album lists
-Title, Artist, Year; artist/playlist/group lists Name; plus an
-Ascending/Descending pair. Publish `Message::SortChoice { field, descending }`;
-the handler keeps the per-level match in `handlers/browse/ordering.rs` and
-builds the key function per field (`Song` already carries `album`,
-`track_number`, `duration_ms`; `Album` carries `year`). For descending, reverse
-the order vector inside `reorder_with` rather than chaining `reverse_rows`, so
-the composed permutation `restore_library_order` inverts stays one step.
-
-**Files touched:** `src/ui/message.rs`, `src/ui/handlers/browse/ordering.rs`,
-`src/ui/views/browse.rs` (button opens the panel), a new sort panel in
-`src/ui/views/`, its tests, `docs/usage.md`.
-
-**Acceptance:** choosing Length on a songs list reorders rows by
-`duration_ms` (test seeds three songs out of length order); Descending on
-Title is the exact reverse of Ascending; the epoch bump still rejects a press
-rendered before the sort; Escape/backdrop closes the panel without reordering;
-`make check` passes.
-
 ### Browse-row right-click context menu (planned 2026-12-04 by the plan role)
 
 **Why:** Winamp 2.x's playlist answers a right-click with its menu (Add, Load,

@@ -47,7 +47,7 @@ fn every_browse_toolbar_button_publishes_its_message() {
             matches!(m, Message::ScrollBrowseToTop)
         }),
         ("Sort", view_sort_button(), |m| {
-            matches!(m, Message::SortBrowse)
+            matches!(m, Message::ToggleSortMenu)
         }),
         ("Save list", view_save_list_button(), |m| {
             matches!(m, Message::ToggleSaveList)

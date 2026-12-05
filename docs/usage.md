@@ -134,10 +134,17 @@ returns to the artists list, Back from songs opened through All Albums returns t
 Recently Added returns to Recently Added, Back
 from songs opened through Playlists returns to Playlists, Back from a genre's songs returns to Genres, Back from a year's songs returns to Years, Back from a composer's songs returns to Composers, and Next/Previous step through the flat
 song list (All Songs or Recently Played) while it is showing. A `Top` button above every browse list returns it to its first row,
-and opening a list starts it at the top. A `Sort` button beside `Top` reorders the showing list
-alphabetically by its rows' rendered text, ignoring case; the reorder is one-shot, so reopening
-the list restores the library's order; Ctrl+Shift+1 does the same sort from the keyboard, like
-Winamp's playlist editor. Ctrl+R reverses the showing list's order the same
+and opening a list starts it at the top. A `Sort` button beside `Top` opens a transient Sort panel
+listing the fields that level can reorder by, each as an ascending and a descending row: song
+lists (`Songs`, `All Songs`, Recently Played) offer `Title`, `Artist`, `Album`, `Track #`, and
+`Length`; album lists (`Albums`, `All Albums`, Recently Added) offer `Title`, `Artist`, `Year`, and
+`Length`; the artist, playlist, genre, year, and composer lists offer `Name`. Choosing a row
+reorders the showing list by that field in that direction and closes the panel — `Title` and
+`Name` are the row's rendered text compared ignoring case, and a row with no reported track
+number, year, or length sorts last either way, so a descending sort keeps those unknown rows at
+the end rather than leading them. Every reorder is one-shot, so reopening the list restores the
+library's order; Ctrl+Shift+1 still sorts by rendered text ascending straight from the keyboard,
+like Winamp's playlist editor. Ctrl+R reverses the showing list's order the same
 one-shot way, like Winamp's playlist editor, and Ctrl+Shift+R shuffles it into a random order the
 same one-shot way. Alt+Up and Alt+Down move the selected row of the showing list one place up or
 down, the same one-shot way, keeping the row selected and scrolling the list only as far as needed
@@ -217,7 +224,8 @@ first row; Up and Down move the highlight, stopping at either end, and Enter inv
 highlighted row even if the covered search box has focus, without submitting a search. Mouse
 clicks keep the same behavior. A
 plain or Shift-held Escape press closes whichever transient panel is open, like its `Close`
-button or the backdrop; with no panel open Escape keeps its existing behavior. The window's shade
+button or the backdrop — the Sort panel included, which closes without reordering anything; with
+no panel open Escape keeps its existing behavior. The window's shade
 button, a double-click on the bar, or a double-click on the rolled-up strip rolls the window
 up to the base skin's single 14px shade bar — the title bar's own chrome with the compact transport
 on it, like the reference windowshade capture: the `M` menu button, Previous, Play, Pause, Stop,

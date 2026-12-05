@@ -8,7 +8,7 @@ use iced::Element;
 
 /// Draws at most one panel over `base`. The first visible panel in this order
 /// wins — About, the options menu, File info, Jump to time, Save list, Save
-/// preset, Jump to File — and every panel is skipped while `player.shaded`
+/// preset, Sort, Jump to File — and every panel is skipped while `player.shaded`
 /// holds. Jump to File also draws only over a list whose titles it can filter
 /// (`Songs`, `AllSongs`, `RecentlyPlayed`); a panel with nothing to show (no
 /// File info track, no loaded duration) leaves `base` untouched.
@@ -58,6 +58,8 @@ pub(super) fn apply_overlays<'a>(
         views::view_save_list_overlay(base, &player.save_list_name, player.save_list_note)
     } else if player.save_preset_open && !player.shaded {
         views::view_save_preset_overlay(base, &player.save_preset_name, player.save_preset_note)
+    } else if player.sort_menu_open && !player.shaded {
+        views::view_sort_menu_overlay(base, &player.current_view)
     } else if player.jump_file_visible && !player.shaded {
         match player.current_view {
             CurrentView::Songs => views::view_jump_file_overlay(

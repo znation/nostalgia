@@ -10,12 +10,52 @@
 
 use iced::Task;
 
+use crate::library::{Album, Song};
 use crate::ui::browse::BrowseList;
+use crate::ui::message::{SortField, SortOrder};
 use crate::ui::{CurrentView, Message, WinampPlayer};
 
 use super::scroll;
 
-/// list alphabetically by each row's rendered text, case-insensitively.
+/// The Name row every browse level offers.
+const NAME_FIELDS: [SortField; 1] = [SortField::Name];
+/// The rows the song lists (Songs, All Songs, Recently Played) offer.
+const SONG_FIELDS: [SortField; 5] = [
+    SortField::Name,
+    SortField::Artist,
+    SortField::Album,
+    SortField::TrackNumber,
+    SortField::Length,
+];
+/// The rows the album lists (Albums, All Albums, Recently Added) offer.
+const ALBUM_FIELDS: [SortField; 4] = [
+    SortField::Name,
+    SortField::Artist,
+    SortField::Year,
+    SortField::Length,
+];
+
+/// The Sort panel's field rows for the browse level `view`, in drawn order:
+/// Title/Artist/Album/Track #/Length over a song list, Title/Artist/Year/Length
+/// over an album list, and Name over every other level (artists, playlists, and
+/// the genre, year, and composer groups), whose rows carry no song fields. The
+/// panel draws exactly these rows and [`sort_field_browse`] accepts exactly
+/// these for the showing level, so the rows on screen and the keys the handler
+/// can build cannot drift.
+pub(in crate::ui) fn sort_fields_for(view: &CurrentView) -> &'static [SortField] {
+    match view {
+        CurrentView::Songs | CurrentView::AllSongs | CurrentView::RecentlyPlayed => &SONG_FIELDS,
+        CurrentView::Albums | CurrentView::AllAlbums | CurrentView::RecentlyAdded => &ALBUM_FIELDS,
+        CurrentView::Artists
+        | CurrentView::Playlists
+        | CurrentView::Genres
+        | CurrentView::Years
+        | CurrentView::Composers => &NAME_FIELDS,
+    }
+}
+
+/// Ctrl+1 or the Sort panel's Title/Name rows: reorder the showing list
+/// alphabetically by each row's rendered text, case-insensitively, ascending.
 ///
 /// The reorder is one-shot and local to the visible list: it bumps that list's
 /// epoch (so a press rendered before the sort is rejected) but leaves every
@@ -53,6 +93,139 @@ pub(in crate::ui) fn sort_browse(player: &mut WinampPlayer) -> Task<Message> {
             .sort_rows_by(|composer| composer.name.clone()),
     }
     Task::none()
+}
+
+/// A Sort panel row: reorder the showing list by `field` in `order`, one-shot
+/// like [`sort_browse`] — that list's epoch is bumped so a press rendered before
+/// the sort is rejected, its cached titles and labels follow the rows, and the
+/// reorder composes into the permutation `BrowseList::restore_library_order`
+/// inverts. The level's own [`sort_fields_for`] list gates the press: a field
+/// the showing level does not offer changes nothing, so a panel row that
+/// outlived a level change cannot sort by a field its rows do not carry.
+/// Descending is applied inside the reorder (not as a sort plus
+/// `reverse_rows`), so the restore stays one step however many sorts are
+/// composed.
+pub(in crate::ui) fn sort_field_browse(
+    player: &mut WinampPlayer,
+    field: SortField,
+    order: SortOrder,
+) -> Task<Message> {
+    if !sort_fields_for(&player.current_view).contains(&field) {
+        return Task::none();
+    }
+    let descending = order == SortOrder::Descending;
+    match player.current_view {
+        CurrentView::Artists => player
+            .artists
+            .sort_rows_by_text(|artist| artist.name.clone(), descending),
+        CurrentView::Albums => sort_album_list(&mut player.albums, field, descending),
+        CurrentView::AllAlbums => sort_album_list(&mut player.all_albums, field, descending),
+        CurrentView::RecentlyAdded => {
+            sort_album_list(&mut player.recently_added, field, descending)
+        }
+        CurrentView::Songs => sort_song_list(&mut player.songs, field, descending),
+        CurrentView::AllSongs => sort_song_list(&mut player.all_songs, field, descending),
+        CurrentView::RecentlyPlayed => {
+            sort_song_list(&mut player.recently_played, field, descending)
+        }
+        CurrentView::Playlists => player
+            .playlists
+            .sort_rows_by_text(|playlist| playlist.name.clone(), descending),
+        CurrentView::Genres => player
+            .genres
+            .sort_rows_by_text(|genre| genre.name.clone(), descending),
+        CurrentView::Years => player
+            .years
+            .sort_rows_by_text(|year| year.name.clone(), descending),
+        CurrentView::Composers => player
+            .composers
+            .sort_rows_by_text(|composer| composer.name.clone(), descending),
+    }
+    Task::none()
+}
+
+/// The browse button row's `Sort` button: flip the transient Sort panel. This
+/// is layout-only — the press reorders nothing; the panel's rows carry the
+/// sort through [`sort_field_browse`]. Opening closes every other transient
+/// panel; opening while shaded first restores the window, as the other panel
+/// toggles do. Closing only clears the flag. The flag is layout-only and not
+/// persisted, since the panel lists choices rather than a mode.
+pub(in crate::ui) fn toggle_sort_menu(player: &mut WinampPlayer) -> Task<Message> {
+    if player.sort_menu_open {
+        player.sort_menu_open = false;
+        return Task::none();
+    }
+    player.close_transient_panels();
+    player.sort_menu_open = true;
+    if player.shaded {
+        super::super::window::toggle_window_shade(player)
+    } else {
+        Task::none()
+    }
+}
+
+/// A row of the Sort panel: reorder the showing list, then close the panel. The
+/// sort itself — per-level field gating, key building, and the direction —
+/// lives in [`sort_field_browse`], so this only owns the panel flag: a press is
+/// a sort whether or not the panel is open, exactly as it was while the Sort
+/// button published [`Message::SortBrowse`] directly.
+pub(in crate::ui) fn sort_field_selected(
+    player: &mut WinampPlayer,
+    field: SortField,
+    order: SortOrder,
+) -> Task<Message> {
+    player.sort_menu_open = false;
+    sort_field_browse(player, field, order)
+}
+
+/// Reorders the album list `list` by the panel's `field`: Name is the row's
+/// rendered `artist - title` text (the same key [`sort_browse`] uses), Artist is
+/// the artist name alone, Year the release year, and Length the album's summed
+/// song length. Year and Length are optional fields: an album the source gave
+/// no year for, or whose songs report no length (`duration_ms` 0, the same
+/// sentinel the list footer's trailing `+` marks), sorts last either way.
+fn sort_album_list(list: &mut BrowseList<Album>, field: SortField, descending: bool) {
+    match field {
+        SortField::Artist => list.sort_rows_by_text(|album| album.artist.clone(), descending),
+        SortField::Year => list.sort_rows_by_optional_key(|album| album.year, descending),
+        SortField::Length => list
+            .sort_rows_by_optional_key(|album| unknown_length_last(album.duration_ms), descending),
+        SortField::Name => {
+            list.sort_rows_by_text(|album| album.display_title().into_owned(), descending)
+        }
+        SortField::Album | SortField::TrackNumber => {}
+    }
+}
+
+/// Reorders the song list `list` by the panel's `field`: Name is the row's
+/// rendered `artist - title` text, Artist, Album, and Track # the song's own
+/// fields, and Length its `duration_ms`. Track number and length are optional:
+/// a song with no reported track number, or with `duration_ms` 0, sorts last
+/// either way.
+fn sort_song_list(list: &mut BrowseList<Song>, field: SortField, descending: bool) {
+    match field {
+        SortField::Artist => list.sort_rows_by_text(|song| song.artist.clone(), descending),
+        SortField::Album => list.sort_rows_by_text(|song| song.album.clone(), descending),
+        SortField::TrackNumber => {
+            list.sort_rows_by_optional_key(|song| song.track_number, descending)
+        }
+        SortField::Length => {
+            list.sort_rows_by_optional_key(|song| unknown_length_last(song.duration_ms), descending)
+        }
+        SortField::Name => {
+            list.sort_rows_by_text(|song| song.display_title().into_owned(), descending)
+        }
+        SortField::Year => {}
+    }
+}
+
+/// The Length key for a song or album row: `duration_ms`, or `None` when it is
+/// `0` — the sentinel the library uses for "the source reported no length",
+/// which the song-list footer marks with a trailing `+`. `None` sorts last in
+/// either direction, so a row of unknown length never leads the shortest-first
+/// order nor trails the longest-first one.
+fn unknown_length_last(duration_ms: u64) -> Option<u64> {
+    (duration_ms != 0).then_some(duration_ms)
 }
 
 /// Ctrl+R was pressed: reverse the currently showing list's order.

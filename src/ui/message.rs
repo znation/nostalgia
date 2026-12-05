@@ -268,6 +268,17 @@ pub(in crate::ui) enum Message {
     // press rendered before the sort is rejected, and leaves every other list
     // and the playback state alone.
     SortBrowse,
+    // The browse view's Sort button: open the transient Sort panel listing the
+    // fields the showing level can sort by and an Ascending/Descending pair.
+    // Opening it closes every other transient panel and is not a reorder; the
+    // rows carry the sort itself. The flag is layout-only and not persisted.
+    ToggleSortMenu,
+    // A row of the Sort panel: reorder the showing list by `field` in `order`,
+    // one-shot like [`Message::SortBrowse`], and close the panel. The handler
+    // matches the level's own fields onto the key it builds, so a row the level
+    // does not offer is a no-op, and bumps that list's epoch so a press
+    // rendered before the sort is rejected.
+    SortFieldSelected(SortField, SortOrder),
     // Ctrl+R: reverse the showing list's order, one-shot like Sort. The
     // handler bumps that list's epoch and leaves every other list and the
     // playback state alone.
@@ -585,8 +596,8 @@ pub(in crate::ui) enum Message {
     },
     // A plain or Shift-held Escape press while a transient panel is open:
     // close the showing About, Options, File info, Jump to time, Save preset,
-    // Save list, or Jump to File panel by clearing only those seven visibility
-    // flags. No other state changes and no work is scheduled; with no panel
+    // Save list, Sort, or Jump to File panel by clearing only those eight
+    // visibility flags. No other state changes and no work is scheduled; with no panel
     // open the arm is a no-op.
     EscapePressed,
     // The LCD strip's always-on-top toggle. The arm flips the flag and
@@ -729,6 +740,39 @@ impl OptionsRow {
             Self::Close => Message::ToggleOptions,
         }
     }
+}
+
+/// A field the Sort panel can reorder the showing list by. Which fields the
+/// panel offers depends on the browse level (see
+/// `handlers::browse::ordering::sort_fields_for`); a field pressed on a level
+/// that does not offer it is a no-op in that handler.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::ui) enum SortField {
+    /// Each list's own name or display title: song and album lists sort by
+    /// their `artist - title` rendering, the group and playlist lists by name.
+    Name,
+    /// The artist's display name; song and album lists only.
+    Artist,
+    /// The album's title; song lists only.
+    Album,
+    /// The track number on the album; song lists only. A song with no reported
+    /// track number sorts last.
+    TrackNumber,
+    /// The song's length, or an album's summed length; song and album lists
+    /// only. A row with no reported length sorts last.
+    Length,
+    /// The release year; album lists only. An album with no reported year
+    /// sorts last.
+    Year,
+}
+
+/// The direction a Sort panel row reorders the showing list in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::ui) enum SortOrder {
+    /// Smallest key first — the order [`Message::SortBrowse`] gives.
+    Ascending,
+    /// Largest key first: the exact reverse of [`Self::Ascending`].
+    Descending,
 }
 
 #[cfg(test)]

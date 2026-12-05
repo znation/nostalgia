@@ -398,12 +398,13 @@ pub fn view_top_button() -> Element<'static, Message> {
     labeled_button("Top", Message::ScrollBrowseToTop).into()
 }
 
-/// The browse view's Sort button, reordering the showing list in place by its
-/// rows' rendered text. Rendered above every browse level beside Top; the
-/// update loop's `SortBrowse` arm reorders that level's list and bumps its
-/// epoch.
+/// The browse view's Sort button: open the transient Sort panel listing the
+/// fields the showing level can reorder by. Rendered above every browse level
+/// beside Top; the update loop's `ToggleSortMenu` arm opens the panel, and its
+/// rows publish `SortFieldSelected`, which reorders that level's list and bumps
+/// its epoch. The button itself reorders nothing.
 pub fn view_sort_button() -> Element<'static, Message> {
-    labeled_button("Sort", Message::SortBrowse).into()
+    labeled_button("Sort", Message::ToggleSortMenu).into()
 }
 
 /// The browse view's Save list button: open the naming panel that saves the

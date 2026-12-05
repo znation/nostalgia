@@ -45,6 +45,7 @@ mod save_list;
 mod save_preset;
 mod seek_bar;
 mod shade;
+mod sort_menu;
 mod title_bar;
 mod transport;
 
@@ -89,6 +90,9 @@ pub use save_preset::{
 };
 pub use seek_bar::view_seek_bar;
 pub use shade::view_shade_strip;
+pub use sort_menu::view_sort_menu_overlay;
+#[cfg(test)]
+pub use sort_menu::{sort_field_label, sort_rows_for};
 pub use title_bar::{view_title_band, view_title_bar};
 pub use transport::view_transport_controls;
 
@@ -234,9 +238,9 @@ fn fixed_width_toggle_button(
         .style(move |_theme, status| style::toggle_button_style(on, status))
 }
 
-/// The size the seven transient panels' headings (`ABOUT NOSTALGIA`, `FILE
+/// The size the eight transient panels' headings (`ABOUT NOSTALGIA`, `FILE
 /// INFO`, `JUMP TO FILE`, `JUMP TO TIME`, `OPTIONS`, `SAVE LIST`, `SAVE
-/// PRESET`) and jump-file match rows draw at. The pixel-font split re-based
+/// PRESET`, `SORT`) and jump-file match rows draw at. The pixel-font split re-based
 /// the panels' 18 px texts onto the 8-px grid the vendored faces draw crisp
 /// at; named here so the grid claim is one testable pin instead of ten
 /// literals (the pin test in the `tests` submodule).

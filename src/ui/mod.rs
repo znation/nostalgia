@@ -271,6 +271,10 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::ScrollBrowsePageUp => handlers::browse::scroll::scroll_browse_page_up(),
         Message::ScrollBrowsePageDown => handlers::browse::scroll::scroll_browse_page_down(),
         Message::SortBrowse => handlers::browse::ordering::sort_browse(player),
+        Message::ToggleSortMenu => handlers::browse::ordering::toggle_sort_menu(player),
+        Message::SortFieldSelected(field, order) => {
+            handlers::browse::ordering::sort_field_selected(player, field, order)
+        }
         Message::ReverseBrowse => handlers::browse::ordering::reverse_browse(player),
         Message::RemoveAllBrowse => handlers::browse::ordering::remove_all(player),
         Message::RandomizeBrowse => handlers::browse::ordering::randomize_browse(player),

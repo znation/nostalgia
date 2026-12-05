@@ -222,5 +222,6 @@ mod now_playing;
 mod options;
 mod seek_wheel;
 mod shade;
+mod sort_menu;
 mod transport;
 mod visualizer;

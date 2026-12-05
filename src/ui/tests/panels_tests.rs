@@ -376,6 +376,7 @@ fn escape_closes_each_transient_panel_without_touching_anything_else() {
         Message::ToggleSavePreset,
         Message::ToggleSaveList,
         Message::ToggleJumpFile,
+        Message::ToggleSortMenu,
     ] {
         let _ = update(&mut player, toggle);
         assert!(player.transient_panel_open());

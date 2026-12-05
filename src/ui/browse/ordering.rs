@@ -77,12 +77,76 @@ impl<T> BrowseList<T> {
     /// left alone, and a list with fewer than two rows or one still loading or
     /// failed is a no-op.
     pub(in crate::ui) fn sort_rows_by(&mut self, key: impl Fn(&T) -> String) {
+        self.sort_rows_by_text(key, false);
+    }
+
+    /// Reorders the loaded rows by the text `key` returns, compared lowercased
+    /// so the order ignores case, in `descending` order when that flag holds.
+    /// Keys that compare equal keep their current (library) order: the sort is
+    /// stable in whichever direction is asked for, so a descending sort is the
+    /// exact reverse of the ascending one wherever the keys differ. Everything
+    /// else behaves as [`Self::sort_rows_by`] does: cached titles and labels
+    /// follow the rows, the epoch is bumped, and the permutation composes into
+    /// the one [`Self::restore_library_order`] inverts — a descending sort is
+    /// one reorder, not a sort chained with a reversal, so restoring after it
+    /// stays one step.
+    pub(in crate::ui) fn sort_rows_by_text(
+        &mut self,
+        key: impl Fn(&T) -> String,
+        descending: bool,
+    ) {
         self.reorder_with(|items| {
-            let keys: Vec<String> = items.iter().map(|item| key(item).to_lowercase()).collect();
-            let mut order: Vec<usize> = (0..items.len()).collect();
-            order.sort_by(|&left, &right| keys[left].cmp(&keys[right]));
-            order
+            let keys: Vec<Option<String>> = items
+                .iter()
+                .map(|item| Some(key(item).to_lowercase()))
+                .collect();
+            Self::sorted_indices(&keys, descending)
         });
+    }
+
+    /// Reorders the loaded rows by the ordering `key` returns, one-shot like
+    /// [`Self::sort_rows_by_text`]; a `None` key — a row with no reported
+    /// length, track number, or year — sorts last in either direction.
+    pub(in crate::ui) fn sort_rows_by_optional_key<K>(
+        &mut self,
+        key: impl Fn(&T) -> Option<K>,
+        descending: bool,
+    ) where
+        K: Ord,
+    {
+        self.reorder_with(|items| {
+            let keys: Vec<Option<K>> = items.iter().map(key).collect();
+            Self::sorted_indices(&keys, descending)
+        });
+    }
+
+    /// The stable index order of `keys`: entry `i` names the row that moves to
+    /// position `i`. A `None` key sorts last whichever way `descending` goes,
+    /// and equal keys keep their current (library) order.
+    fn sorted_indices<K: Ord>(keys: &[Option<K>], descending: bool) -> Vec<usize> {
+        let mut order: Vec<usize> = (0..keys.len()).collect();
+        if descending {
+            order.sort_by(|&left, &right| {
+                match (keys[left].as_ref(), keys[right].as_ref()) {
+                    // Both known: largest first. A missing key never outranks
+                    // a known one, so the missing rows stay at the end.
+                    (Some(left), Some(right)) => right.cmp(left),
+                    (Some(_), None) => std::cmp::Ordering::Less,
+                    (None, Some(_)) => std::cmp::Ordering::Greater,
+                    (None, None) => std::cmp::Ordering::Equal,
+                }
+            });
+        } else {
+            order.sort_by(
+                |&left, &right| match (keys[left].as_ref(), keys[right].as_ref()) {
+                    (Some(left), Some(right)) => left.cmp(right),
+                    (Some(_), None) => std::cmp::Ordering::Less,
+                    (None, Some(_)) => std::cmp::Ordering::Greater,
+                    (None, None) => std::cmp::Ordering::Equal,
+                },
+            );
+        }
+        order
     }
 
     /// Reverses the loaded rows in place, one-shot like [`Self::sort_rows_by`]:

@@ -25,7 +25,7 @@ const PANEL_ROW_SPACING: f32 = 10.0;
 
 /// Draws a modal panel's heading: `title` at [`PANEL_TEXT_SIZE`] in
 /// [`theme::TITLE_TAPE`], the tape-gold color every panel's title shares. All
-/// seven transient panels draw their heading through here: six of them via
+/// eight transient panels draw their heading through here: six of them via
 /// [`panel_column`] below, and the Options menu directly, since it keeps its
 /// own tighter row spacing and builds its [`Column`] around this text.
 pub(super) fn panel_heading(title: &str) -> Text<'_> {
@@ -39,7 +39,7 @@ pub(super) fn panel_heading(title: &str) -> Text<'_> {
 /// one [`panel_heading`]. Each panel pushes its own body onto what this
 /// returns; six panels start their content here — About, File info, Jump to
 /// time, Jump to File, and the two Save naming panels — while the Options menu
-/// shares [`panel_heading`] but not the spacing.
+/// and the Sort panel share [`panel_heading`] but not the spacing.
 pub(super) fn panel_column(title: &str) -> Column<'_, Message> {
     Column::new()
         .spacing(PANEL_ROW_SPACING)
