@@ -1,8 +1,9 @@
 //! The UI's app model: `WinampPlayer`, the state the iced loop reads and
-//! mutates, its construction and settings persistence, and its timer
-//! predicates. It owns the shared `AppState` handle and the loaded browse
-//! lists; `presentation` resolves those into the Now Playing strings and
-//! readout the views draw, and the root screen assembly lives in `screen`.
+//! mutates, and its construction. It owns the shared `AppState` handle and the
+//! loaded browse lists; `persist` writes and adopts the settings snapshot,
+//! `timers` decides which subscription timers must run, and `presentation`
+//! resolves the model into the Now Playing strings and readout the views draw.
+//! The root screen assembly lives in `screen`.
 
 use std::collections::HashMap;
 use std::sync::{Arc, atomic::AtomicU64};
@@ -22,7 +23,6 @@ use crate::equalizer::CustomPreset;
 use crate::library::{Album, Artist, Playlist, Song};
 use crate::settings::SavedPlaylist;
 use crate::settings::Settings;
-use crate::settings::library_view::LibraryView;
 use crate::settings::seam::SettingsWriter;
 use crate::state::AppState;
 
@@ -32,7 +32,9 @@ use super::genres::Genre;
 use super::years::Year;
 use super::{transport, views};
 
+mod persist;
 mod presentation;
+mod timers;
 
 /// How many LCD ticks a key or wheel nudge of a mixer level shows its readout:
 /// one second at `MARQUEE_TICK`.
@@ -573,206 +575,5 @@ impl WinampPlayer {
             || self.save_preset_open
             || self.save_list_open
             || self.jump_file_visible
-    }
-
-    /// Save the mixer and equalizer values when the current state differs from
-    /// the last saved snapshot. `update` calls this once after every message,
-    /// so a changed volume, balance, toggle, or equalizer value is written
-    /// without a save call in each handler; an unchanged snapshot writes
-    /// nothing, which keeps timer and backend poll messages from touching the
-    /// file. The snapshot also carries the player-owned readout mode,
-    /// visualizer choice, panel choices, always-on-top flag, shade mode, and window
-    /// position, and the saved `MusicKit` sign-in's user token — read from the
-    /// service's session, so a browser sign-in's first persist after it lands
-    /// records the token with no dedicated save call, while a no-session run
-    /// keeps the token the launch adopted from the settings file (so a
-    /// persist before the sign-in lands, or after it fails or is skipped,
-    /// cannot erase the saved line) and a seeded launch's snapshot equals the
-    /// saved one and rewrites nothing — so
-    /// a click on the LCD time, the strip's `V`, the LCD strip's `A`, or a shade
-    /// toggle saves exactly one new snapshot.
-    /// With no store attached (tests, and before `init_ui` attaches the
-    /// production one) this returns before taking the state lock.
-    pub(in crate::ui) fn persist_settings_if_changed(&mut self) {
-        if self.settings_store.is_none() {
-            return;
-        }
-        let mut snapshot = {
-            let state = self.state.blocking_lock();
-            Settings::from_state(&state)
-        };
-        snapshot.set_time_display_remaining(self.time_display == views::TimeDisplay::Remaining);
-        snapshot.set_visualizer_visible(self.visualizer_visible);
-        snapshot.set_autoscroll(self.marquee_autoscroll);
-        snapshot.set_eq_panel_visible(self.eq_panel_visible);
-        snapshot.set_library_panel_visible(self.library_panel_visible);
-        snapshot.set_always_on_top(self.always_on_top);
-        snapshot.set_shaded(self.shaded);
-        snapshot.set_window_position(self.window_position);
-        let token = self.apple_music_service.session_user_token().or_else(|| {
-            self.saved_settings
-                .music_kit_user_token()
-                .map(str::to_string)
-        });
-        snapshot.set_music_kit_user_token(token);
-        snapshot.set_library_view(self.library_view());
-        snapshot.set_eq_custom_presets(self.custom_eq_presets.clone());
-        snapshot.set_saved_playlists(self.saved_playlists.clone());
-        // The signed-out Recently Played rows while they are non-empty, or
-        // the launch's seed while they are not: the seed holds snapshot
-        // parity with the saved file until the boot restore answers, so the
-        // first persist writes nothing; a fully-answered restore then
-        // matches the seed again (no save), and partly-answered one
-        // shortens the file's list to what the library could still name.
-        // While the boot restore is in flight, the rows standing are the
-        // boot's own mid-flight plays — the save's newest rows next — so the
-        // true composition once the answer lands (the walk's answered rows
-        // under the re-recorded plays) is unknown only in which of the seed
-        // ids will still answer. Keep them all until then, with the play's
-        // ids on top: no pre-answer save erases a row the file already held,
-        // and an id the answer drops falls out at the next save, like a
-        // stale saved-playlist id does.
-        snapshot.set_recently_played(if self.played_songs.is_empty() {
-            self.recently_played_seeded.clone()
-        } else if self.recently_played_restore_pending {
-            // The eventual reply composes exactly this list when every seed
-            // id still answers (a replay of a seeded row keeps that row's
-            // newest-first slot, so the seed must not stand twice): the
-            // mid-flight plays newest first, then the seed rows the plays do
-            // not already name. An id the answer drops falls out at the next
-            // save, like a stale saved-playlist id does.
-            let plays = self.played_songs.newest_first_ids();
-            let mut ids = plays.clone();
-            ids.extend(
-                self.recently_played_seeded
-                    .iter()
-                    .filter(|id| !plays.contains(id))
-                    .cloned(),
-            );
-            ids
-        } else {
-            self.played_songs.newest_first_ids()
-        });
-        if snapshot == self.saved_settings {
-            return;
-        }
-        if let Some(store) = self.settings_store.as_deref() {
-            store.save(&snapshot);
-        }
-        self.saved_settings = snapshot;
-    }
-
-    /// The top-level browse list the current view belongs to, which the
-    /// settings file saves. An active search counts as Artists, because Back
-    /// from a search goes there; a Songs view counts as the list it was
-    /// opened from.
-    pub(in crate::ui) fn library_view(&self) -> LibraryView {
-        if self.search_active {
-            return LibraryView::Artists;
-        }
-        match self.current_view {
-            CurrentView::Artists | CurrentView::Albums => LibraryView::Artists,
-            CurrentView::AllSongs => LibraryView::AllSongs,
-            CurrentView::AllAlbums => LibraryView::AllAlbums,
-            CurrentView::RecentlyAdded => LibraryView::RecentlyAdded,
-            CurrentView::RecentlyPlayed => LibraryView::RecentlyPlayed,
-            CurrentView::Playlists => LibraryView::Playlists,
-            CurrentView::Genres => LibraryView::Genres,
-            CurrentView::Years => LibraryView::Years,
-            CurrentView::Composers => LibraryView::Composers,
-            CurrentView::Songs => match self.songs_origin {
-                SongsOrigin::Album => LibraryView::Artists,
-                SongsOrigin::AllAlbums => LibraryView::AllAlbums,
-                SongsOrigin::RecentlyAdded => LibraryView::RecentlyAdded,
-                SongsOrigin::Playlist => LibraryView::Playlists,
-                SongsOrigin::Genre => LibraryView::Genres,
-                SongsOrigin::Year => LibraryView::Years,
-                SongsOrigin::Composer => LibraryView::Composers,
-                SongsOrigin::UserPlaylist => LibraryView::Playlists,
-            },
-        }
-    }
-
-    /// Adopt the snapshot `main` loaded before the first view: restore the
-    /// player-owned readout mode, visualizer choice, panel choices,
-    /// always-on-top flag, shade mode, and window position and remember the snapshot so the
-    /// update loop's first comparison does not re-save it. The state-backed
-    /// values were already applied to `AppState` by `main`, so this touches
-    /// only those seven UI-owned values. The saved browse list is left alone:
-    /// `handlers::browse::lists::restore_view` opens it as a task, and the saved
-    /// sign-in token is left alone too: `main` passed it to `init_service` for
-    /// the seed, and the save path refreshes it from the service's session —
-    /// a session-less persist keeps the adopted value until a session lands
-    pub(in crate::ui) fn adopt_saved_settings(&mut self, saved: Settings) {
-        self.time_display = if saved.time_display_remaining() {
-            views::TimeDisplay::Remaining
-        } else {
-            views::TimeDisplay::Elapsed
-        };
-        self.visualizer_visible = saved.visualizer_visible();
-        self.marquee_autoscroll = saved.autoscroll();
-        self.eq_panel_visible = saved.eq_panel_visible();
-        self.library_panel_visible = saved.library_panel_visible();
-        self.always_on_top = saved.always_on_top();
-        self.shaded = saved.shaded();
-        self.window_position = saved.window_position();
-        self.custom_eq_presets = saved.eq_custom_presets().to_vec();
-        self.saved_playlists = saved.saved_playlists().to_vec();
-        self.recently_played_seeded = saved.recently_played().to_vec();
-        self.saved_settings = saved;
-    }
-
-    /// Whether the LCD timer must run: a mixer flash or a fade-out is counting
-    /// down, or the title has to scroll ([`Self::needs_marquee`]).
-    pub(in crate::ui) fn needs_lcd_tick(&self) -> bool {
-        self.mixer_flash_ticks > 0 || self.fade_out_ticks > 0 || self.needs_marquee()
-    }
-
-    /// Whether the Now Playing line is too long for the LCD's character
-    /// budget and so has to scroll: the playlist number prefix plus the
-    /// combined artist and title exceed `views::MARQUEE_WIDTH` characters.
-    ///
-    /// The marquee timer is subscribed only while this holds (see
-    /// [`super::subscriptions::subscriptions`]), so the bar is not rebuilt four times a second for
-    /// a line that fits whole. The label, artist, and number are resolved exactly as `view`
-    /// resolves them, so the timer scrolls precisely the lines the bar windows.
-    pub(in crate::ui) fn needs_marquee(&self) -> bool {
-        if self.mixer_drag.is_some() || self.seek_preview.is_some() || self.title_drag.is_some() {
-            return false;
-        }
-        // Autoscroll off leaves the timer out for a too-long line as well;
-        // the roller keeps its stopped offset so turning the row back on
-        // resumes from there.
-        if !self.marquee_autoscroll {
-            return false;
-        }
-        let state = self.state.blocking_lock();
-        let label = self.now_playing_label(state.current_track.as_deref());
-        let artist = self.now_playing_artist(state.current_track.as_deref());
-        let number = self.now_playing_number(state.current_track.as_deref());
-        views::needs_marquee(&label, &artist, &number)
-    }
-
-    /// Whether the position poll is needed: playback is running, the audio
-    /// backend still holds a preview (paused, even before its first position
-    /// reply, so a seek can still move it), or a stored position is still shown
-    /// because Pause kept it. A stopped player's view clears the current
-    /// track's time readout (except the `--:--` placeholder), so the poll stays
-    /// unsubscribed and the UI does not rebuild the whole visible screen, the
-    /// library panel included while it shows, twice a second to re-render an
-    /// unchanged readout (see [`super::subscriptions::subscriptions`]).
-    pub(in crate::ui) fn needs_position_poll(&self) -> bool {
-        if self.playback_position.is_some() || self.apple_music_service.has_loaded_preview() {
-            return true;
-        }
-        self.state.blocking_lock().is_playing
-    }
-
-    /// Whether the spectrum poll is needed: only while playback is running.
-    /// Pause and Stop drop the timer, so the bars freeze at their last levels
-    /// instead of repainting the whole screen four times a second for an
-    /// unchanged strip (see [`super::subscriptions::subscriptions`]).
-    pub(in crate::ui) fn needs_spectrum_poll(&self) -> bool {
-        self.state.blocking_lock().is_playing
     }
 }

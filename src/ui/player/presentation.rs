@@ -1,7 +1,8 @@
 //! The app model's presentation helpers: resolving what [`WinampPlayer`] holds
 //! into the window title and the Now Playing bar's labels, time readouts, and
-//! readout position. The views draw these; the model's own fields, construction,
-//! settings persistence, and timer predicates stay in [`super`].
+//! readout position. The views draw these; the model's own fields and
+//! construction stay in [`super`], where `persist` and `timers` hold the
+//! settings snapshot and the subscription predicates.
 
 use std::borrow::Cow;
 use std::time::Duration;
