@@ -71,21 +71,23 @@ fn scrollable_list_clips_an_overlong_title_to_its_column() {
 // reuse each row's cached button instead of constructing it again. Build the
 // real list twice, diff the second element into the first tree, and count
 // `row_button` calls: no new calls on an identical list, exactly the row a
-// selection change marks, and every row when the list epoch changes. A text
-// change rides an epoch bump, because `BrowseList` bumps the epoch whenever it
-// stores or reorders the cached titles and labels; the key therefore need not
-// rescan the text on every refresh.
+// selection change marks, every row when the list epoch changes, and exactly
+// the row whose playing flag changes. A text change rides an epoch bump,
+// because `BrowseList` bumps the epoch whenever it stores or reorders the
+// cached titles and labels; the key therefore need not rescan the text on
+// every refresh.
 #[test]
 fn scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys() {
     fn items(
         first_title: &'static str,
         first_label: &'static str,
+        first_is_current: bool,
     ) -> [(Cow<'static, str>, Cow<'static, str>, bool); 2] {
         [
             (
                 Cow::Borrowed(first_title),
                 Cow::Borrowed(first_label),
-                false,
+                first_is_current,
             ),
             (Cow::Borrowed("Second"), Cow::Borrowed("4:00"), true),
         ]
@@ -93,7 +95,7 @@ fn scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys() {
 
     let before = row_build_count();
     let first = scrollable_list(
-        items("First", "3:30"),
+        items("First", "3:30", false),
         &CurrentView::Songs,
         7,
         None,
@@ -107,7 +109,7 @@ fn scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys() {
     );
 
     let same = scrollable_list(
-        items("First", "3:30"),
+        items("First", "3:30", false),
         &CurrentView::Songs,
         7,
         None,
@@ -121,7 +123,7 @@ fn scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys() {
     );
 
     let selected = scrollable_list(
-        items("First", "3:30"),
+        items("First", "3:30", false),
         &CurrentView::Songs,
         7,
         Some(1),
@@ -135,7 +137,7 @@ fn scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys() {
     );
 
     let renamed = scrollable_list(
-        items("Renamed", "3:31"),
+        items("Renamed", "3:31", false),
         &CurrentView::Songs,
         8,
         Some(1),
@@ -149,7 +151,7 @@ fn scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys() {
     );
 
     let reloaded = scrollable_list(
-        items("Renamed", "3:31"),
+        items("Renamed", "3:31", false),
         &CurrentView::Songs,
         9,
         Some(1),
@@ -160,6 +162,22 @@ fn scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys() {
         row_build_count() - before,
         7,
         "a new list epoch rebuilds every row"
+    );
+
+    // The second row was already the playing row, so only the row whose `▶`
+    // marker and white text appear rebuilds.
+    let playing = scrollable_list(
+        items("Renamed", "3:31", true),
+        &CurrentView::Songs,
+        9,
+        Some(1),
+        "No songs",
+    );
+    tree.diff(playing.as_widget());
+    assert_eq!(
+        row_build_count() - before,
+        8,
+        "a changed playing flag rebuilds exactly the row it marks"
     );
 }
 

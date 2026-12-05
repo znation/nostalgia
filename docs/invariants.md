@@ -669,6 +669,7 @@ all follow the landed row.
 - `browse_row_height_matches_the_laid_out_row_pitch` (in `src/ui/tests/row_pitch_tests.rs`)
 - `a_hard_line_break_in_a_title_does_not_change_the_row_pitch` (in `src/ui/tests/row_pitch_tests.rs`)
 - `a_carriage_return_in_a_title_does_not_change_the_row_pitch` (in `src/ui/tests/row_pitch_tests.rs`)
+- `a_crlf_in_a_title_does_not_change_the_row_pitch` (in `src/ui/tests/row_pitch_tests.rs`)
 - `next_and_previous_reveal_the_landed_row_only_when_it_leaves_the_viewport` (in `src/ui/tests/stepping_tests.rs`)
 - `edge_jumps_scroll_the_showing_song_list` (in `src/ui/tests/stepping_tests.rs`)
 - `a_finished_preview_scrolls_the_song_list_to_the_advanced_row` (in `src/ui/tests/preview_end_tests.rs`)
@@ -896,6 +897,7 @@ size before its element is built, so `Column::push` sees the same hint the uncac
 - `browse_row_height_matches_the_laid_out_row_pitch` (in `src/ui/tests/row_pitch_tests.rs`)
 - `a_hard_line_break_in_a_title_does_not_change_the_row_pitch` (in `src/ui/tests/row_pitch_tests.rs`)
 - `a_carriage_return_in_a_title_does_not_change_the_row_pitch` (in `src/ui/tests/row_pitch_tests.rs`)
+- `a_crlf_in_a_title_does_not_change_the_row_pitch` (in `src/ui/tests/row_pitch_tests.rs`)
 
 ## Browse album running times
 
