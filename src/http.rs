@@ -181,3 +181,49 @@ mod tests {
         assert!(!config.http_status_as_error());
     }
 }
+
+#[cfg(test)]
+mod lossy_utf8_tests {
+    use super::*;
+
+    /// A text response body whose invalid bytes should be replaced with `?`,
+    /// since the REST transport reads with `lossy_utf8 = true`.
+    fn text_body(body: &[u8]) -> ureq::Body {
+        ureq::Body::builder()
+            .mime_type("text/html")
+            .data(body.to_vec())
+    }
+
+    /// With `lossy_utf8`, a text response whose bytes are not valid UTF-8 is
+    /// accepted with the bad run replaced by `?` bytes, instead of failing the
+    /// read — the REST transport relies on this so one stray byte cannot fail
+    /// a whole page.
+    #[test]
+    fn read_capped_body_replaces_invalid_utf8_in_a_text_response() {
+        let mut body = text_body(b"ok \xff\xfe broken");
+        let bytes = read_capped_body(&mut body, 64, true).unwrap();
+        assert_eq!(bytes, b"ok ?? broken");
+    }
+
+    /// Without `lossy_utf8`, the same bytes pass through unchanged — the
+    /// reader is byte-based, so the preview downloader (a binary body) gets a
+    /// byte-for-byte copy rather than a mangled one, and it is the decoder
+    /// downstream that reports a failure.
+    #[test]
+    fn read_capped_body_without_lossy_passes_invalid_utf8_through() {
+        let mut body = text_body(b"ok \xff\xfe broken");
+        let bytes = read_capped_body(&mut body, 64, false).unwrap();
+        assert_eq!(bytes, b"ok \xff\xfe broken");
+    }
+
+    /// The lossy path only applies to text responses; a binary (non-text) body
+    /// is passed through untouched even when asked to be lossy.
+    #[test]
+    fn read_capped_body_ignores_lossy_for_a_non_text_response() {
+        let mut body = ureq::Body::builder()
+            .mime_type("application/octet-stream")
+            .data(b"ok \xff\xfe broken".to_vec());
+        let bytes = read_capped_body(&mut body, 64, true).unwrap();
+        assert_eq!(bytes, b"ok \xff\xfe broken");
+    }
+}

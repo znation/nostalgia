@@ -3186,7 +3186,8 @@ matching the paging notices, because a followed `next` path is server-controlled
 limit and the decoded `take` and checks the decoded length; `request` maps the helper's
 `CappedBodyReadError::TooLong` to the cap message and `CappedBodyReadError::Io` to the read prefix
 before `String::from_utf8`. The shared sequence itself is pinned by `read_capped_body_accepts_up_to_cap_bytes`
-and `read_capped_body_refuses_a_body_one_byte_over_cap` (in `src/http.rs`).
+and `read_capped_body_refuses_a_body_one_byte_over_cap`, and the lossy-UTF-8 path is pinned by
+`read_capped_body_replaces_invalid_utf8_in_a_text_response` (in `src/http.rs`).
 
 **Pinned by.**
 - `a_response_of_exactly_the_cap_is_accepted` (in `src/apple_music/rest/tests/transport.rs`)
@@ -3280,7 +3281,8 @@ limit and the decoded `take` and checks the decoded length; `download_preview` m
 both naming the URL. `download_and_decode` composes the download with the decode. The download does
 not use `Body::read_to_vec`, whose limiter sits under `ureq`'s gzip decoder and so counts compressed
 bytes. The shared sequence itself is pinned by `read_capped_body_accepts_up_to_cap_bytes` and
-`read_capped_body_refuses_a_body_one_byte_over_cap` (in `src/http.rs`).
+`read_capped_body_refuses_a_body_one_byte_over_cap`, and the binary pass-through is pinned by
+`read_capped_body_ignores_lossy_for_a_non_text_response` (in `src/http.rs`).
 
 **Pinned by.**
 - `a_compressed_preview_larger_than_the_cap_is_rejected` (in `src/audio/tests/preview_download.rs`)
