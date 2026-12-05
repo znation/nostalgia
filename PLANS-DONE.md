@@ -5,6 +5,28 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Add the four reference captures the screenshots README still asks for (planned 2026-12-04 by the plan role) — retired 2026-12-05 by the plan role
+
+**Retired 2026-12-05 by the plan role: plan defect — the deliverable has no retrievable source, and it cannot be made in-repo either.** Re-checked here, not taken on trust: `https://archive.org/wayback/available?url=winamp.com/screenshots` returns `"archived_snapshots": {}`, and the CDX search for `media.winamp.com/screenshots` with `matchType=prefix&collapse=urlkey` returned an empty body (HTTP 200) — the "archived Winamp documentation screenshots page" this Approach cites was never captured. English Wikipedia's image index (`allimages aiprefix=Winamp`, `ailimit=50`) returns nine files — `Winamp 0.2a.jpg`, `Winamp1.006.PNG`, `Winamp2.PNG`, `Winamp3 Default W2CT.png`, `Winamp5.png`, `Winamp 5.621.PNG`, `Winamp 5.666 media player.png`, `Winampmain.png`, `Winamp media player logomark.png` — every one a main-window shot or a logotype, none showing a menu or a dialog; the community wikis that might host a menu shot refuse the API (`winamp.fandom.com` → HTTP 403). Making the captures ourselves is not available either: `winamp-screenshots/README.md` states these files are "screenshots of proprietary software (Winamp, © Nullsoft / AOL / Llama Group), kept as visual reference only; they are **not** covered by the repository's MIT license", and the directory's only non-archival entry (`winamp-2.95-docked-on-desktop.png`) is marked "a third-party capture, so treat it as context, not as a pixel-measurement source" — a Nostalgia render of our own chrome cannot be ground truth for the Winamp 2.x chrome it is measured against. No `requires part N/M landed` clause named this entry (`grep -c 'requires part' PLANS.md` → 0), so nothing needs re-pointing; `winamp-screenshots/README.md`'s `## Gaps` section is left as it was, since the four surfaces are still wanted — a future plan needs a named, retrievable source per surface before it can be authored.
+
+**Why:** `winamp-screenshots/README.md` names four surfaces with no capture in
+the directory: the skinned main menu (right-click on the main window), the
+playlist context menu, the EQ preset load/save dialog, and the file info (ID3)
+dialog. Every reference-comparison pass and every view test cites this
+directory as ground truth; these four surfaces are the only ones a future plan
+(context menu, preferences, media notes) cannot check a pixel against.
+
+**Approach:** source the four captures from the archived Winamp documentation
+(`media.winamp.com/screenshots` and its web.archive.org mirror, the same sources
+the README already cites), save them with the directory's
+`winamp-<version>-<surface>-<year>.<ext>` naming, and add a README paragraph
+for each naming the source URL and what the capture shows, exactly as the
+existing entries do.
+
+**Files touched:** `winamp-screenshots/` (four images), `winamp-screenshots/README.md`.
+
+**Acceptance:** the four files exist and open; the README's "Gaps still wanted"
+sentence is replaced by the four sourced entries; no other file changes.
 ### Sort menu with per-field keys and descending order (planned 2026-12-04 by the plan role) — done 2026-12-04 by the feature role
 
 **Why:** the Sort button runs exactly one sort — case-insensitive alphabetical
