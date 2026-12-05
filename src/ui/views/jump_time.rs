@@ -3,14 +3,15 @@
 
 use std::time::Duration;
 
-use iced::{
-    Element,
-    widget::{Column, Row, Text, TextInput},
-};
+use iced::Element;
+use iced::widget::{Row, Text, TextInput};
 
 use crate::ui::{Message, style, theme};
 
-use super::{format_track_time, labeled_button, modal::modal_overlay};
+use super::{
+    format_track_time, labeled_button,
+    modal::{modal_overlay, panel_column},
+};
 
 /// The Jump to time box's widget id, so Ctrl+J can focus it on opening.
 pub const JUMP_TIME_INPUT_ID: &str = "nostalgia-jump-time";
@@ -46,14 +47,7 @@ pub fn view_jump_time_overlay<'a>(
         .on_input(Message::JumpTimeChanged)
         .on_submit(Message::JumpTimeSubmitted)
         .style(|_theme, status| style::chrome_text_input_style(status));
-    let mut content = Column::new()
-        .spacing(10)
-        .align_x(iced::alignment::Horizontal::Center)
-        .push(
-            Text::new("JUMP TO TIME")
-                .size(super::PANEL_TEXT_SIZE)
-                .color(theme::TITLE_TAPE),
-        )
+    let mut content = panel_column("JUMP TO TIME")
         .push(
             Text::new(format!("Track length: {}", format_track_time(length_ms))).color(theme::TEXT),
         )

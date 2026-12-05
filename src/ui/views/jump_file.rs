@@ -9,7 +9,8 @@ use iced::{
 use crate::ui::{Message, style, theme};
 
 use super::browse::rows::LazyRow;
-use super::{PANEL_TEXT_SIZE, labeled_button, modal::modal_overlay};
+use super::modal::{modal_overlay, panel_column};
+use super::{PANEL_TEXT_SIZE, labeled_button};
 
 /// The Jump to File box's widget id, so `J` can focus it on opening.
 pub const JUMP_FILE_INPUT_ID: &str = "nostalgia-jump-file";
@@ -216,14 +217,7 @@ pub fn view_jump_file_overlay<'a>(
         .on_input(Message::JumpFileChanged)
         .on_submit(Message::JumpFileSubmitted)
         .style(|_theme, status| style::chrome_text_input_style(status));
-    let content = Column::new()
-        .spacing(10)
-        .align_x(iced::alignment::Horizontal::Center)
-        .push(
-            Text::new("JUMP TO FILE")
-                .size(PANEL_TEXT_SIZE)
-                .color(theme::TITLE_TAPE),
-        )
+    let content = panel_column("JUMP TO FILE")
         .push(input)
         .push(
             Scrollable::new(rows)

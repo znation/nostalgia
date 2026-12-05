@@ -2,14 +2,15 @@
 //! naming the app, its package version, the mockup's one-line description,
 //! and the library source currently answering browse queries.
 
-use iced::{
-    Element,
-    widget::{Column, Text},
-};
+use iced::Element;
+use iced::widget::Text;
 
 use crate::ui::{Message, theme};
 
-use super::{PANEL_TEXT_SIZE, labeled_button, modal::modal_overlay};
+use super::{
+    labeled_button,
+    modal::{modal_overlay, panel_column},
+};
 
 /// The About panel's version line, prefixed so it reads as a version rather
 /// than a bare number.
@@ -38,14 +39,7 @@ pub(super) fn library_source_label(signed_in: bool) -> &'static str {
 /// `signed_in` (see [`library_source_label`]); no state or playback is touched
 /// here.
 pub fn view_about_overlay<'a>(base: Element<'a, Message>, signed_in: bool) -> Element<'a, Message> {
-    let content = Column::new()
-        .spacing(10)
-        .align_x(iced::alignment::Horizontal::Center)
-        .push(
-            Text::new("ABOUT NOSTALGIA")
-                .size(PANEL_TEXT_SIZE)
-                .color(theme::TITLE_TAPE),
-        )
+    let content = panel_column("ABOUT NOSTALGIA")
         .push(Text::new(ABOUT_VERSION).color(theme::TEXT))
         .push(Text::new(ABOUT_TAGLINE).color(theme::TEXT))
         .push(Text::new(library_source_label(signed_in)).color(theme::TEXT))

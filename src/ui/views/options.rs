@@ -4,14 +4,15 @@
 //! About rows, each applying that choice and closing the menu like a Winamp menu item. Its
 //! highlight is layout-only and unpersisted.
 
-use iced::{
-    Element,
-    widget::{Column, Text},
-};
+use iced::Element;
+use iced::widget::Column;
 
 use crate::ui::{Message, OptionsRow, style, theme};
 
-use super::{labeled_button, modal::modal_overlay};
+use super::{
+    labeled_button,
+    modal::{modal_overlay, panel_heading},
+};
 
 /// The always-on-top row's label: `On` while the window is pinned above other
 /// windows, `Off` otherwise. Pure so the wording is testable without a
@@ -186,14 +187,12 @@ pub fn view_options_overlay<'a>(
     state: OptionsState,
     selected: usize,
 ) -> Element<'a, Message> {
+    // The Options menu keeps its own tighter 8-px row spacing, so it starts
+    // from a bare Column but shares the panels' tape heading.
     let mut content = Column::new()
         .spacing(8)
         .align_x(iced::alignment::Horizontal::Center)
-        .push(
-            Text::new("OPTIONS")
-                .size(super::PANEL_TEXT_SIZE)
-                .color(theme::TITLE_TAPE),
-        );
+        .push(panel_heading("OPTIONS"));
     for (index, row) in OptionsRow::ALL.into_iter().enumerate() {
         content = content.push(
             labeled_button(options_row_label(row, state), row.message())

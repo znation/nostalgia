@@ -1015,12 +1015,16 @@ and current-track id, and gates its Back, Retry, and flat-list buttons on `can_g
 `can_retry_artists`, and a `CurrentView::Artists` match. `views::view_title_band` and
 `views::title_bar::title_tape` in `src/ui/views/title_bar.rs` build the
 section bands and the app bar's tape/label row from `theme::TITLE_TAPE` and
-`theme::TITLE_TAPE_SHADOW`; `view_player_panels` in `src/ui/screen/player_panels.rs` and `view_library` in
+`theme::TITLE_TAPE_SHADOW`; the seven transient panels draw their own heading from the shared
+`views::modal::panel_heading` in that same tape gold, six of them through the shared
+`views::modal::panel_column` (`views::options::view_options_overlay` shares the heading but keeps
+its own tighter row spacing). `view_player_panels` in `src/ui/screen/player_panels.rs` and `view_library` in
 `src/ui/screen/library.rs` push their section bands into the normal-mode tree only. The harness records each drawn text fragment's absolute bounds with iced's headless
 tiny-skia renderer.
 
 **Pinned by.**
 - `browse_nav_buttons_place_sort_beside_top` (in `src/ui/tests/screen_tests.rs`)
+- `panel_headings_draw_in_tape_gold_not_the_chrome_text_color` (in `src/ui/views/tests/chrome.rs`)
 - `repeat_and_shuffle_toggles_stay_raised_in_either_state` (in `src/ui/views/tests/transport.rs`)
 - `eq_and_auto_toggles_sink_while_on` (in `src/ui/views/tests/equalizer.rs`)
 - `browse_nav_buttons_place_reload_beside_sort` (in `src/ui/tests/screen_tests.rs`)
@@ -2110,7 +2114,9 @@ like the title bar's (2026-10-30, bugfix role).
 - While the flag holds outside shade mode, `views::view_about_overlay` stacks the panel over the
   otherwise unchanged normal-mode base: `views::about::ABOUT_VERSION` (a `v`-prefixed
   `CARGO_PKG_VERSION`), `ABOUT NOSTALGIA`, the mockup tagline, the active library source from
-  `views::about::library_source_label`, and a `Close` button. The label reads `Library: Apple
+  `views::about::library_source_label`, and a `Close` button. The heading is the shared tape-gold
+  `views::modal::panel_heading` and the panel's content starts from the shared
+  `views::modal::panel_column` every modal panel except the Options menu opens with. The label reads `Library: Apple
   Music` when the service has a stored session and `Library: Sample library` otherwise, and the
   overlay assembly in `src/ui/screen/overlay.rs` passes the current `AppleMusicService::session()` result
   on every rebuild, so a sign-in that lands while the panel is open updates it without a new
@@ -2121,7 +2127,8 @@ like the title bar's (2026-10-30, bugfix role).
 
 **Enforced by.** `views::title_bar::view_title_bar`, `views::about::view_about_overlay` and
 `views::about::library_source_label` (over
-`views::modal::modal_overlay`), the `AppleMusicService::session()` read in the overlay assembly
+`views::modal::modal_overlay`, with the heading from `views::modal::panel_heading`), the
+`AppleMusicService::session()` read in the overlay assembly
 in `src/ui/screen/overlay.rs`, `Message::ToggleAbout`, `handlers::window::toggle_about`,
 `WinampPlayer::about_visible`, and the overlay selection in `src/ui/screen/overlay.rs`,
 which wraps the base tree only while `about_visible && !shaded` holds.
@@ -2130,6 +2137,7 @@ which wraps the base tree only while `about_visible && !shaded` holds.
 - `title_bar_m_button_publishes_toggle_about` (in `src/ui/views/tests/chrome.rs`)
 - `about_overlay_draws_the_name_version_tagline_and_library_source` (in `src/ui/views/tests/chrome.rs`)
 - `about_overlay_closes_from_close_and_backdrop_but_ignores_its_chrome` (in `src/ui/views/tests/chrome.rs`)
+- `panel_headings_draw_in_tape_gold_not_the_chrome_text_color` (in `src/ui/views/tests/chrome.rs`)
 - `library_source_label_names_the_signed_in_and_sample_libraries` (in `src/ui/views/about.rs`)
 - `message_for_maps_ctrl_f1_to_about` (in `src/ui/shortcuts/tests.rs`)
 - `toggle_about_shows_and_hides_the_panel_without_touching_playback` (in `src/ui/tests/window_tests.rs`)
@@ -2167,7 +2175,9 @@ Jump to file rows, File info, About, and Close:
   `toggle_window_shade`, so the window restores before the menu draws. The flag is layout-only and
   not persisted; the menu adds no setting.
 - `views::view_options_overlay` stacks an `OPTIONS` panel over the otherwise unchanged normal-mode
-  base through `views::modal::modal_overlay`. Its rows are `Always on Top: On/Off`, `Time:
+  base through `views::modal::modal_overlay`, its heading drawn by the shared
+  `views::modal::panel_heading` (the menu keeps its own tighter row spacing, so it builds its own
+  `Column` around that heading). Its rows are `Always on Top: On/Off`, `Time:
   Remaining/Elapsed`, `Autoscroll song name: On/Off`, `Visualizer: Shown/Hidden`, `Equalizer: Shown/Hidden`, `Library:
   Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5
   seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `File info`, `About Nostalgia`, and `Close`, with the labels resolved from the passed current

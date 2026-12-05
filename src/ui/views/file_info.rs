@@ -2,17 +2,15 @@
 //! track's title, artist, album, year, genre, track number, disc number, composer, content rating,
 //! length, and — while the loaded preview reports one — its format.
 
-use iced::{
-    Element,
-    widget::{Column, Text},
-};
+use iced::Element;
+use iced::widget::Text;
 
 use crate::audio::PlaybackFormat;
 use crate::ui::{Message, theme};
 
 use super::{
-    KnownTrack, PANEL_TEXT_SIZE, labeled_button,
-    modal::modal_overlay,
+    KnownTrack, labeled_button,
+    modal::{modal_overlay, panel_column},
     now_playing::{channel_mode_label, format_playback_prefix},
 };
 
@@ -68,14 +66,7 @@ pub fn view_file_info_overlay<'a>(
     track: KnownTrack,
     format: Option<PlaybackFormat>,
 ) -> Element<'a, Message> {
-    let mut content = Column::new()
-        .spacing(10)
-        .align_x(iced::alignment::Horizontal::Center)
-        .push(
-            Text::new("FILE INFO")
-                .size(PANEL_TEXT_SIZE)
-                .color(theme::TITLE_TAPE),
-        )
+    let mut content = panel_column("FILE INFO")
         .push(Text::new(format!("{TITLE_LABEL}{}", track.title)).color(theme::TEXT));
     if !track.artist.is_empty() {
         content =

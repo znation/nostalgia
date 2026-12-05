@@ -17,6 +17,36 @@ const BACKDROP: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.55);
 /// wide window.
 const PANEL_MAX_WIDTH: f32 = 420.0;
 
+/// The gap the modal panels leave between their rows: the six panels that
+/// start from [`panel_column`] share this one value, so only this line moves
+/// if the chrome is retuned. The Options menu keeps its own tighter 8-px
+/// spacing and does not use it.
+const PANEL_ROW_SPACING: f32 = 10.0;
+
+/// Draws a modal panel's heading: `title` at [`PANEL_TEXT_SIZE`] in
+/// [`theme::TITLE_TAPE`], the tape-gold color every panel's title shares. All
+/// seven transient panels draw their heading through here: six of them via
+/// [`panel_column`] below, and the Options menu directly, since it keeps its
+/// own tighter row spacing and builds its [`Column`] around this text.
+pub(super) fn panel_heading(title: &str) -> Text<'_> {
+    Text::new(title)
+        .size(PANEL_TEXT_SIZE)
+        .color(theme::TITLE_TAPE)
+}
+
+/// Starts the centered, tape-heading [`Column`] every modal panel opens with:
+/// rows spaced by [`PANEL_ROW_SPACING`], centered on the panel's axis, holding
+/// one [`panel_heading`]. Each panel pushes its own body onto what this
+/// returns; six panels start their content here — About, File info, Jump to
+/// time, Jump to File, and the two Save naming panels — while the Options menu
+/// shares [`panel_heading`] but not the spacing.
+pub(super) fn panel_column(title: &str) -> Column<'_, Message> {
+    Column::new()
+        .spacing(PANEL_ROW_SPACING)
+        .align_x(iced::alignment::Horizontal::Center)
+        .push(panel_heading(title))
+}
+
 /// Stacks a transient panel holding `content` over `base`.
 ///
 /// The panel is modal: a full-window [`MouseArea`] backdrop publishes `close`
@@ -107,21 +137,13 @@ pub(super) fn view_naming_panel<'a>(
         delete,
         close,
     } = panel;
-    let mut content = Column::new()
-        .spacing(10)
-        .align_x(iced::alignment::Horizontal::Center)
-        .push(
-            Text::new(heading)
-                .size(PANEL_TEXT_SIZE)
-                .color(theme::TITLE_TAPE),
-        )
-        .push(
-            TextInput::new(placeholder, name)
-                .id(input_id)
-                .on_input(on_input)
-                .on_submit(submit.clone())
-                .style(|_theme, status| style::chrome_text_input_style(status)),
-        );
+    let mut content = panel_column(heading).push(
+        TextInput::new(placeholder, name)
+            .id(input_id)
+            .on_input(on_input)
+            .on_submit(submit.clone())
+            .style(|_theme, status| style::chrome_text_input_style(status)),
+    );
     if let Some(note) = note {
         content = content.push(Text::new(note).color(theme::TEXT));
     }

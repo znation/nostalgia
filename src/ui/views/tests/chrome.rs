@@ -187,6 +187,49 @@ fn about_overlay_captures_the_wheel_from_the_base_beneath() {
     }
 }
 
+// Every modal panel's heading draws in the tape gold of `theme::TITLE_TAPE`,
+// not the `theme::TEXT` color its body lines use. The heading comes from one
+// shared builder (`views::modal::panel_heading`, reached by six panels through
+// `panel_column` and directly by the Options menu), so one pin here covers the
+// whole chrome: each sampled heading's pixels must carry the tape's red and
+// must stay under the tape's blue, which the ordinary chrome text exceeds. Five
+// panels are sampled here — four reach the heading through `panel_column`
+// (About, Jump to time, and the two Save naming panels) and Options shares only
+// the heading.
+#[test]
+fn panel_headings_draw_in_tape_gold_not_the_chrome_text_color() {
+    let mut renderer = layout_capture::headless_renderer();
+    let tape = theme::TITLE_TAPE.into_rgba8();
+    let chrome = theme::TEXT.into_rgba8();
+    // The pin only separates the two fills if their blue channels differ.
+    assert!(
+        tape[2] < chrome[2],
+        "tape {tape:?} vs chrome text {chrome:?}"
+    );
+    for (heading, mut element) in [
+        ("ABOUT NOSTALGIA", about_overlay_element(false)),
+        ("JUMP TO TIME", jump_time_element()),
+        ("SAVE PRESET", save_preset_element()),
+        ("SAVE LIST", save_list_element()),
+        ("OPTIONS", options_overlay_element(false)),
+    ] {
+        let (capture, pixels) = layout_capture::capture_text_and_pixels(
+            &mut element,
+            &mut renderer,
+            &iced::Theme::Dark,
+        );
+        let bounds = capture.find(heading);
+        assert!(
+            pixels.max_red_in(bounds) >= tape[0],
+            "the {heading} heading must draw in the tape gold {tape:?}"
+        );
+        assert!(
+            pixels.max_blue_in(bounds) <= tape[2],
+            "the {heading} heading must not draw in the chrome text color {chrome:?}"
+        );
+    }
+}
+
 // A section band must be exactly the title bar's height and carry only its
 // centered label between the two filler tapes. The root-view tests check where
 // the bands appear; this pins the band widget's own geometry and that no
