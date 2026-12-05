@@ -190,6 +190,17 @@ fn the_match_list_reuses_its_rows_until_the_filter_or_highlight_changes() {
         4,
         "a new list epoch rebuilds the list"
     );
+
+    // The title count is in the key so a list that changes length without
+    // bumping its epoch still rebuilds: `BrowseList::clear`/`fail` empty the
+    // titles that way, and the `No songs` wording depends on the rebuilt rows.
+    let shortened = overlay("ing", &titles[..2], 8, Some(2));
+    tree.diff(shortened.as_widget());
+    assert_eq!(
+        match_list_build_count() - before,
+        5,
+        "a changed title count rebuilds the list at an unchanged epoch"
+    );
 }
 
 #[test]

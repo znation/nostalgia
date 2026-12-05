@@ -11,8 +11,10 @@
 //! it while its dependency hashes the same.
 //!
 //! This is a small non-overlay copy of iced's `lazy` widget, which the crate
-//! does not enable. A browse row's element is a button with text, so it never
-//! opens an overlay; the `overlay` method returns `None` and documents that
+//! does not enable. Two lists share it: the browse list, whose rows are buttons
+//! with text, and the Jump to File panel's match list (see
+//! `views::jump_file`), whose element is a `Column` of such buttons. Neither
+//! opens an overlay, so the `overlay` method returns `None` and documents that
 //! restriction rather than carrying iced's self-referencing overlay support.
 
 use std::cell::RefCell;
