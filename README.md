@@ -19,13 +19,14 @@ Nostalgia's own captures, not the target.
 ## Status
 
 <!-- tumwater:status:start -->
-A 0.1.0 iced (0.14) desktop clone of the Winamp 2.x UI: a themed player (Now Playing LCD,
-transport with Repeat and Shuffle, volume and balance, equalizer with named custom presets) and an
-artist → album → song browser with library search, saved user playlists, and flat All Songs, All
-Albums, Playlists, Genres, Years, Composers, Recently Added, and Recently Played views. A settings
-file persists the last-played track, the saved lists and presets, and a MusicKit sign-in across
-relaunches; Apple Music browse/search and preview playback sit behind injectable seams and fall
-back to the sample library and silence.
+A 0.1.0 iced (0.14) desktop clone of the Winamp 2.x UI: a themed player (Now Playing LCD with a
+fine-grained spectrum analyzer, transport with Repeat and Shuffle, volume and balance, equalizer
+with named custom presets) and an artist → album → song browser with library search, one-shot
+per-field sorts, saved user playlists, and flat All Songs, All Albums, Playlists, Genres, Years,
+Composers, Recently Added, and Recently Played views. A settings file persists the last-played
+track, the saved lists and presets, and a MusicKit sign-in across relaunches; Apple Music
+browse/search and preview playback sit behind injectable seams and fall back to the sample library
+and silence.
 Open work lives in PLANS.md, BUGS.md, and QUESTIONS.md.
 <!-- tumwater:status:end -->
 
@@ -78,8 +79,8 @@ Albums, Genres, Years, Composers, Recently Added, and Recently Played views. Win
 rolls the whole thing down to the title bar plus a compact transport strip.
 
 [docs/usage.md](docs/usage.md) is the full reference — what each part of the window does, every
-keyboard and mouse binding, the transient panels (`Alt+3` File info, `Ctrl+J` Jump to time, `J`
-Jump to File, the `M` About panel), the options menu, and how settings, Apple Music sign-in, and
+keyboard and mouse binding, the transient panels (`Sort`, `Alt+3` File info, `Ctrl+J` Jump to time,
+`J` Jump to File, the `M` About panel), the options menu, and how settings, Apple Music sign-in, and
 playback behave.
 
 Two environment variables change how a launch behaves: `APPLE_MUSIC_DEVELOPER_TOKEN` starts the
