@@ -15,10 +15,7 @@ fn overlay<'a>(
     epoch: u64,
     selected: Option<usize>,
 ) -> Element<'a, Message> {
-    let base: Element<'a, Message> = iced::widget::Space::new()
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into();
+    let base: Element<'a, Message> = fill_base();
     view_jump_file_overlay(base, query, titles, epoch, selected)
 }
 

@@ -87,6 +87,21 @@ impl Operation for CapturedContainers {
     }
 }
 
+/// A blank `Space` that fills its parent, the base an overlay test lays its
+/// modal panel over.
+fn fill_space() -> iced::widget::Space {
+    iced::widget::Space::new()
+        .width(Length::Fill)
+        .height(Length::Fill)
+}
+
+/// The blank full-size base element an overlay test builds its panel over: it
+/// draws no text of its own, so every fragment a capture reports comes from the
+/// overlay, and its bounds are the overlay's backdrop.
+fn fill_base<'a>() -> Element<'a, Message> {
+    fill_space().into()
+}
+
 /// Lays out the Now Playing row for `elapsed`, `label`, `artist`, and the
 /// `number` prefix at `marquee_offset` in `mode` and returns the text fragments
 /// it would draw.

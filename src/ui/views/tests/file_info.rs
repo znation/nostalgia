@@ -1,10 +1,7 @@
 use super::*;
 
 fn file_info_element(track: &KnownTrack, format: Option<PlaybackFormat>) -> Element<'_, Message> {
-    let base: Element<'_, Message> = iced::widget::Space::new()
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into();
+    let base: Element<'_, Message> = fill_base();
     super::super::view_file_info_overlay(base, track.clone(), format)
 }
 

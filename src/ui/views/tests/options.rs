@@ -4,10 +4,7 @@ use super::*;
 /// against the same window limits as the root view. `all_on` selects the
 /// on/remaining/shown labels; `false` selects off/elapsed/hidden.
 pub(super) fn options_overlay_element(all_on: bool) -> Element<'static, Message> {
-    let base: Element<'static, Message> = iced::widget::Space::new()
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into();
+    let base: Element<'static, Message> = fill_base();
     let state = super::super::OptionsState {
         always_on_top: all_on,
         time_remaining: all_on,

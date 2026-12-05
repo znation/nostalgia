@@ -74,10 +74,7 @@ fn title_bar_m_button_publishes_toggle_about() {
 /// The About overlay over a blank full-space base, so its layout is measured
 /// against the same window limits as the root view.
 fn about_overlay_element(signed_in: bool) -> Element<'static, Message> {
-    let base: Element<'static, Message> = iced::widget::Space::new()
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into();
+    let base: Element<'static, Message> = fill_base();
     super::super::view_about_overlay(base, signed_in)
 }
 
@@ -156,13 +153,9 @@ fn about_overlay_closes_from_close_and_backdrop_but_ignores_its_chrome() {
 fn about_overlay_captures_the_wheel_from_the_base_beneath() {
     let mut renderer = layout_capture::headless_renderer();
     for over_panel in [false, true] {
-        let base: Element<'static, Message> = iced::widget::MouseArea::new(
-            iced::widget::Space::new()
-                .width(Length::Fill)
-                .height(Length::Fill),
-        )
-        .on_scroll(|_| Message::ToggleEqualizerPanel)
-        .into();
+        let base: Element<'static, Message> = iced::widget::MouseArea::new(fill_space())
+            .on_scroll(|_| Message::ToggleEqualizerPanel)
+            .into();
         let mut element = super::super::view_about_overlay(base, false);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let point = if over_panel {
@@ -255,26 +248,17 @@ fn title_band_centers_its_label_at_the_title_bar_height() {
 }
 
 fn jump_time_element() -> Element<'static, Message> {
-    let base: Element<'_, Message> = iced::widget::Space::new()
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into();
+    let base: Element<'_, Message> = fill_base();
     super::super::view_jump_time_overlay(base, "", std::time::Duration::from_secs(30), None)
 }
 
 fn save_preset_element() -> Element<'static, Message> {
-    let base: Element<'_, Message> = iced::widget::Space::new()
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into();
+    let base: Element<'_, Message> = fill_base();
     super::super::view_save_preset_overlay(base, "Very Fuzzed", Some(super::super::EMPTY_NAME_NOTE))
 }
 
 fn save_list_element() -> Element<'static, Message> {
-    let base: Element<'_, Message> = iced::widget::Space::new()
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into();
+    let base: Element<'_, Message> = fill_base();
     super::super::view_save_list_overlay(
         base,
         "Morning Drive",
@@ -301,10 +285,7 @@ fn save_list_overlay_draws_its_heading_note_and_buttons() {
 // shows only the heading, the box, and the buttons.
 #[test]
 fn save_list_overlay_without_a_note_draws_no_note() {
-    let base: Element<'_, Message> = iced::widget::Space::new()
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into();
+    let base: Element<'_, Message> = fill_base();
     let mut element = super::super::view_save_list_overlay(base, "", None);
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
     let texts: Vec<&str> = capture.texts().collect();
@@ -394,10 +375,7 @@ fn save_preset_overlay_draws_its_heading_note_and_buttons() {
 // panel shows only the heading, the box, and the buttons.
 #[test]
 fn save_preset_overlay_without_a_note_draws_no_note() {
-    let base: Element<'_, Message> = iced::widget::Space::new()
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into();
+    let base: Element<'_, Message> = fill_base();
     let mut element = super::super::view_save_preset_overlay(base, "", None);
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
     let texts: Vec<&str> = capture.texts().collect();
@@ -460,10 +438,7 @@ fn save_preset_overlay_buttons_and_backdrop_publish_their_messages() {
 // after a refused seek, which a just-opened panel (`None`) does not show.
 #[test]
 fn jump_time_overlay_draws_a_refused_seek_note() {
-    let base: Element<'_, Message> = iced::widget::Space::new()
-        .width(Length::Fill)
-        .height(Length::Fill)
-        .into();
+    let base: Element<'_, Message> = fill_base();
     let mut element = super::super::view_jump_time_overlay(
         base,
         "1:2x",
