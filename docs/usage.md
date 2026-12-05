@@ -216,8 +216,8 @@ first row; Up and Down move the highlight, stopping at either end, and Enter inv
 highlighted row even if the covered search box has focus, without submitting a search. Mouse
 clicks keep the same behavior. A
 plain or Shift-held Escape press closes whichever transient panel is open, like its `Close`
-button or the backdrop; with no panel open Escape keeps its existing behavior. Its
-shade button, a double-click on the bar, or a double-click on the rolled-up strip rolls the window
+button or the backdrop; with no panel open Escape keeps its existing behavior. The window's shade
+button, a double-click on the bar, or a double-click on the rolled-up strip rolls the window
 up to the base skin's single 14px shade bar — the title bar's own chrome with the compact transport
 on it, like the reference windowshade capture: the `M` menu button, Previous, Play, Pause, Stop,
 Next, the same elapsed-over-total time readout, a seek slider over the preview's own length, a
