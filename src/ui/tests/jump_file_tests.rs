@@ -225,7 +225,10 @@ fn a_highlight_move_reveals_only_the_landed_row_in_the_match_list() {
         0.0,
     ));
     assert_eq!(player.jump_file_selected, Some(5));
-    let expected = jump_file_row_top(5) + JUMP_FILE_ROW_HEIGHT - JUMP_FILE_LIST_HEIGHT;
+    // Worked out from the drawn geometry: row 5's top sits at the 4 px list
+    // padding plus five 34 px row pitches (32 px row + 2 px gap) = 174 px, its
+    // bottom at 174 + 32 = 206 px, 26 px past the 180 px viewport.
+    let expected = 26.0;
     assert_eq!(
         effects.scrolled,
         Some(AbsoluteOffset {
@@ -246,6 +249,22 @@ fn a_highlight_move_reveals_only_the_landed_row_in_the_match_list() {
     assert_eq!(effects.scrolled, None);
     assert_eq!(effects.snapped, None);
     assert_eq!(effects.scrolled_by, None);
+}
+
+#[test]
+fn a_move_with_no_matching_query_schedules_no_scroll() {
+    let (mut player, _state) = player_in_songs();
+    let _ = update(&mut player, Message::ToggleJumpFile);
+    assert_message_schedules_work(&mut player, Message::JumpFileSelectionDown);
+    assert_eq!(player.jump_file_selected, Some(1));
+
+    // A query that matches nothing leaves no row to land on, so a move clears
+    // the highlight and asks for no scroll at all.
+    let _ = update(&mut player, Message::JumpFileChanged("zzz".to_string()));
+    assert_message_schedules_no_work(&mut player, Message::JumpFileSelectionPageDown);
+    assert_eq!(player.jump_file_selected, None);
+    assert_message_schedules_no_work(&mut player, Message::JumpFileSelectionUp);
+    assert_eq!(player.jump_file_selected, None);
 }
 
 #[test]
