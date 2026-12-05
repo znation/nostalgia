@@ -12,6 +12,7 @@
 use super::begin_play;
 use crate::apple_music::AppleMusicService;
 use crate::library::Song;
+use crate::ui::loading::query_into;
 use crate::ui::loading::replay_failure_report;
 use crate::ui::{Message, WinampPlayer, views};
 use iced::Task;
@@ -92,14 +93,13 @@ pub(in crate::ui) fn resolve_current_track(player: &mut WinampPlayer) -> Task<Me
     if player.known_tracks.contains_key(&id) {
         return Task::none();
     }
-    // A clone shares the session handle, like the fetch handlers' clones.
-    let service = player.apple_music_service.clone();
     // The future must own its inputs, so iced can run it after this handler
-    // returns: move the service clone into the async block and give the
-    // reply builder its own copy of the id.
+    // returns: the query captures the id, and the reply builder keeps its own
+    // copy of the id it was issued for.
     let id_for_lookup = id.clone();
-    Task::perform(
-        async move { service.resolve_song(&id_for_lookup).await },
+    query_into(
+        &player.apple_music_service,
+        move |service| async move { service.resolve_song(&id_for_lookup).await },
         move |song| Message::CurrentTrackResolved {
             id: id.clone(),
             song,
@@ -174,12 +174,12 @@ pub(in crate::ui) fn resolve_recently_played(player: &mut WinampPlayer) -> Task<
     // erase the seed's rows while the walk decides what it can answer. The
     // reply clears the flag whatever it holds.
     player.recently_played_restore_pending = true;
-    // A clone shares the session handle, like the fetch handlers' clones;
-    // the seed is owned by the handler, so the future copies it.
-    let service = player.apple_music_service.clone();
+    // The seed is owned by the handler, so the future copies it; the service
+    // clone shares the session handle, like every fetch handler's clone.
     let ids = player.recently_played_seeded.clone();
-    Task::perform(
-        async move {
+    query_into(
+        &player.apple_music_service,
+        move |service| async move {
             let mut songs = Vec::with_capacity(ids.len());
             for id in &ids {
                 songs.push(service.resolve_song(id).await);

@@ -114,6 +114,27 @@ where
     })
 }
 
+/// Runs a read-only query in a task and maps its value onto a reply message.
+/// The clone-the-service-then-`Task::perform` shape the preview polls and the
+/// two restored-track lookups repeat, so the plumbing lives here once and each
+/// caller names only the service method and the reply it builds. The query
+/// closure is injected so a test can hang or fake it; the reply closure
+/// captures its own state (epoch, id) and maps the value into the message.
+pub(super) fn query_into<T, Fut>(
+    service: &AppleMusicService,
+    query: impl FnOnce(AppleMusicService) -> Fut + Send + 'static,
+    reply: impl FnOnce(T) -> Message + Send + 'static,
+) -> Task<Message>
+where
+    T: Send + 'static,
+    Fut: Future<Output = T> + Send + 'static,
+{
+    let service = service.clone();
+    Task::perform(async move { query(service).await }, move |value| {
+        reply(value)
+    })
+}
+
 /// The recovery hint the browse failure report appends when the fetch's
 /// error is an auth rejection — Apple Music answered a signed-in request with
 /// HTTP 401 or 403, meaning the stored `MusicKit` token has gone stale or

@@ -18,28 +18,7 @@ use crate::ui::{Message, WinampPlayer, views};
 
 use super::stepping::{forward_track_id, showing_songs};
 use super::stop;
-
-/// Runs one preview query in a task and maps its result onto a preview reply.
-/// Every position-poll query — position, format, length, finished state, and
-/// the live spectrum — repeats the same clone-the-service-then-`Task::perform`
-/// shape, differing only in the service method it calls and the message it is
-/// built into, so the boilerplate lives here once. The reply closure captures
-/// the epoch the query was issued under, which is what the reply handlers
-/// drop replies with.
-fn preview_query<T, Fut>(
-    service: &crate::apple_music::AppleMusicService,
-    query: impl FnOnce(crate::apple_music::AppleMusicService) -> Fut + Send + 'static,
-    reply: impl FnOnce(T) -> Message + Send + 'static,
-) -> Task<Message>
-where
-    T: Send + 'static,
-    Fut: std::future::Future<Output = T> + Send + 'static,
-{
-    let service = service.clone();
-    Task::perform(async move { query(service).await }, move |value| {
-        reply(value)
-    })
-}
+use crate::ui::loading::query_into;
 
 /// The position poll's tick: schedule a query of the loaded preview's
 /// position and of whether it has reached its end; while its sample rate and
@@ -62,7 +41,7 @@ pub(in crate::ui) fn position_tick(player: &mut WinampPlayer) -> Task<Message> {
         true
     };
     let epoch = player.position_epoch;
-    let mut queries = vec![preview_query(
+    let mut queries = vec![query_into(
         &player.apple_music_service,
         |service| async move { service.playback_position() },
         move |position| Message::PlaybackPosition { epoch, position },
@@ -77,20 +56,20 @@ pub(in crate::ui) fn position_tick(player: &mut WinampPlayer) -> Task<Message> {
     // them, leaves that value missing, so the next tick retries until the
     // backend can answer.
     if player.playback_format.is_none() {
-        queries.push(preview_query(
+        queries.push(query_into(
             &player.apple_music_service,
             |service| async move { service.playback_format() },
             move |format| Message::PlaybackFormat { epoch, format },
         ));
     }
     if player.playback_duration.is_none() {
-        queries.push(preview_query(
+        queries.push(query_into(
             &player.apple_music_service,
             |service| async move { service.playback_duration() },
             move |duration| Message::PlaybackDuration { epoch, duration },
         ));
     }
-    queries.push(preview_query(
+    queries.push(query_into(
         &player.apple_music_service,
         |service| async move { service.preview_finished() },
         move |finished| Message::PlaybackFinished { epoch, finished },
@@ -266,7 +245,7 @@ pub(in crate::ui) fn spectrum_tick(player: &mut WinampPlayer) -> Task<Message> {
         return Task::none();
     }
     let epoch = player.position_epoch;
-    preview_query(
+    query_into(
         &player.apple_music_service,
         |service| async move { service.playback_spectrum() },
         move |spectrum| Message::Spectrum { epoch, spectrum },
