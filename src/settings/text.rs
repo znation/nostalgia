@@ -39,12 +39,45 @@ fn push_joined_ids(text: &mut String, ids: &[String]) {
 }
 
 /// Parse a comma-separated id list, trimming each id and dropping empty
-/// tokens. Used by the saved-playlist and Recently Played settings rows.
+/// tokens. Used by the saved-playlist rows; the Recently Played row goes
+/// through [`parse_ids_capped`] instead, because its line is unbounded.
 fn parse_ids(value: &str) -> Vec<String> {
     value
         .split(',')
         .map(str::trim)
         .filter(|id| !id.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// The most ids one `recently_played=` line can contribute to a snapshot.
+///
+/// The list has no name and no count field, so a corrupted settings file — a
+/// bloated line from a half-edited record, a hand-edited file, a tail of
+/// repeated ids — would otherwise seed as many ids as the file's 1 MiB read cap
+/// allows. The player clones that whole list into the snapshot on every iced
+/// message while it holds the seed, and resolves every id one at a time at
+/// boot, so the UI crawls forever, and nothing ever rewrites the line shorter:
+/// a seed longer than the row cap can never be shown, so it keeps snapshot
+/// parity and saves nothing. Only the newest [`RECENTLY_PLAYED_LIMIT`] ids can
+/// ever be listed, so the parse drops the rest and stops splitting the line
+/// past them.
+///
+/// The cap sits above the Recently Played row cap the player applies while it
+/// restores the list (the transport's own history limit), so no file the player
+/// itself wrote is ever cut here — pinned by
+/// `a_full_recently_played_list_the_player_wrote_survives_the_parse`.
+pub(super) const RECENTLY_PLAYED_LIMIT: usize = 512;
+
+/// Comma-split `value` into at most `limit` trimmed, non-empty ids, keeping the
+/// leading ones. Splitting stops at the cap, so an overlong value costs no work
+/// past it.
+fn parse_ids_capped(value: &str, limit: usize) -> Vec<String> {
+    value
+        .split(',')
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .take(limit)
         .map(str::to_string)
         .collect()
 }
@@ -318,11 +351,13 @@ impl Settings {
     /// tokens' empty ones dropped, and the field keeps only what yet
     /// survived when at least one id survives. A line whose tokens are all
     /// empty is skipped like the other malformed-value lines, leaving the
-    /// field (and the other lines) alone. Ids arrived with by the player (an
-    /// id the library no longer answers is dropped at restore time) are kept
-    /// verbatim here.
+    /// field (and the other lines) alone. Ids the player wrote (an id the
+    /// library no longer answers is dropped at restore time) are kept
+    /// verbatim here, except that only the newest [`RECENTLY_PLAYED_LIMIT`]
+    /// survive: the file's ids are newest first, so a bloated line keeps its
+    /// leading run and drops the dead tail no view could ever list.
     fn parse_recently_played(&mut self, value: &str) {
-        let ids = parse_ids(value);
+        let ids = parse_ids_capped(value, RECENTLY_PLAYED_LIMIT);
         if !ids.is_empty() {
             self.recently_played = ids;
         }

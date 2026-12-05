@@ -322,7 +322,12 @@ answers — it shows the service seam's sample stand-in instead. A committed pla
 absent from the showing list feeds the play history only. The list is persisted in the settings
 file, one `recently_played=` line of ids newest first, written only when non-empty; a blank,
 whitespace-only, or empty-token line leaves the field and the other lines alone, and repeated
-valid lines replace the field. An id carrying a `\r` or `\n` is written flattened to spaces,
+valid lines replace the field. The parse keeps only the newest 512 ids of the line and stops
+splitting past them, so a corrupted overlong line (a hand-edited file, a repeated-id tail) cannot
+seed a list longer than the player can ever show: a seed that long is never listed, so it keeps
+snapshot parity and would rewrite nothing, leaving the UI cloning it on every message and
+resolving every id at boot forever. 512 sits above the 100-row cap the restore applies, so a file
+the player wrote is never cut, and the next save writes only the kept ids, shrinking the line. An id carrying a `\r` or `\n` is written flattened to spaces,
 keeping the line-based file whole (the play seams have no naming panel to refuse at). A relaunch restores it: with no stored session and a non-empty
 seed, the boot resolves each saved id through the read-only `resolve_song` (in save order, the
 reply's rows lining up with the ids) and records only the answerable rows through the same
@@ -372,6 +377,8 @@ bumped) when the service holds no session and the list is non-empty, and fetches
 - `played_songs_restore_honors_the_history_limit` (in `src/ui/transport/recently_played.rs`)
 - `recently_played_resolved_keeps_a_play_committed_mid_restore_newest` (in `src/ui/tests/recently_played_tests.rs`)
 - `recently_played_line_round_trips_and_skips_the_malformed_values` (in `src/settings/tests.rs`)
+- `a_bloated_recently_played_line_keeps_only_the_newest_ids` (in `src/settings/tests.rs`)
+- `a_full_recently_played_list_the_player_wrote_survives_the_parse` (in `src/settings/tests.rs`)
 - `a_line_broken_played_id_writes_one_whole_settings_line` (in `src/settings/tests.rs`)
 - `signed_out_recently_played_lists_this_runs_played_songs_newest_first` (in `src/ui/tests/recently_played_tests.rs`)
 - `replaying_a_song_moves_its_row_to_the_newest_played_position` (in `src/ui/tests/recently_played_tests.rs`)

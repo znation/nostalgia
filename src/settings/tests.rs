@@ -399,6 +399,71 @@ fn recently_played_line_round_trips_and_skips_the_malformed_values() {
 }
 
 #[test]
+fn a_bloated_recently_played_line_keeps_only_the_newest_ids() {
+    // A corrupted file can hold far more ids than the player could ever show:
+    // the line is unbounded, so a hand-edited or half-corrupted one carries as
+    // many ids as the 1 MiB read cap allows. The parse keeps the newest
+    // RECENTLY_PLAYED_LIMIT — the file's ids are newest first — and drops the
+    // dead tail no view could list, so the launch seed stays small.
+    let ids: Vec<String> = (0..text::RECENTLY_PLAYED_LIMIT + 25)
+        .map(|index| format!("song-{index}"))
+        .collect();
+    // Newest first, so the newest id leads and the tail is dead weight.
+    let newest_first: Vec<&str> = ids.iter().rev().map(String::as_str).collect();
+    let bloated = format!("recently_played={}\n", newest_first.join(","));
+
+    let settings = Settings::from_text(&bloated);
+    let kept = settings.recently_played();
+
+    assert_eq!(kept.len(), text::RECENTLY_PLAYED_LIMIT);
+    assert_eq!(kept.first().map(String::as_str), Some("song-536"));
+    // The oldest kept id is song-25, the 512th newest; song-24 and below are
+    // the tail that gets dropped.
+    assert_eq!(kept.last().map(String::as_str), Some("song-25"));
+    // Re-saving writes only the kept ids, so the file shrinks back.
+    let written = Settings::from_text(&settings.to_text()).to_text();
+    assert_eq!(
+        written
+            .lines()
+            .find(|line| line.starts_with("recently_played="))
+            .expect("the snapshot still carries the played ids")
+            .split(',')
+            .count(),
+        text::RECENTLY_PLAYED_LIMIT
+    );
+    assert!(!written.contains("song-24,"));
+    // A repeated-id corruption — one id over and over — is bounded the same
+    // way rather than seeding thousands of rows for the boot resolve to walk.
+    let repeated = format!(
+        "recently_played={}\n",
+        vec!["song-1"; text::RECENTLY_PLAYED_LIMIT + 40].join(",")
+    );
+    assert_eq!(
+        Settings::from_text(&repeated).recently_played().len(),
+        text::RECENTLY_PLAYED_LIMIT
+    );
+}
+
+#[test]
+fn a_full_recently_played_list_the_player_wrote_survives_the_parse() {
+    // The cap only trims a corrupted line. A list of exactly the cap's 512 ids
+    // survives whole, and the longest line the player itself can write is the
+    // row cap's worth (well under it), so a file it wrote is never cut.
+    let ids: Vec<String> = (0..512).map(|index| format!("song-{index}")).collect();
+    let line = format!("recently_played={}\n", ids.join(","));
+    let settings = Settings::from_text(&line);
+    assert_eq!(settings.recently_played().len(), 512);
+    assert_eq!(
+        settings.recently_played().first().map(String::as_str),
+        Some("song-0")
+    );
+    assert_eq!(
+        settings.recently_played().last().map(String::as_str),
+        Some("song-511")
+    );
+}
+
+#[test]
 fn eq_custom_preset_lines_round_trip_and_skip_the_malformed_ones() {
     let text = "eq_custom_preset=Very Fuzzed:2.5,1,2,3,4,5,6,7,8,9,10\n\
                 eq_custom_preset:missing=separator\n\
