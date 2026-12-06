@@ -225,7 +225,9 @@ the row that is already selected, the `Open` button, or a plain or Shift-held En
 dispatches the existing artist/album/track/playlist open action, so a double-click reaches the same
 drill-in or playback on its second press; with no selected row, Enter is a no-op that schedules no
 fetch or playback task. The search box's own Enter is captured by its `TextInput::on_submit` and
-remains `Message::SearchSubmitted` (the keyboard subscription receives only ignored events), so
+remains `Message::SearchSubmitted` (the keyboard subscription delivers a shortcut only when no
+widget captured its event, apart from Alt+O, which the root `OptionsShortcut` wrapper discards
+before any focused input can edit a query), so
 Enter in the box searches rather than opening a row. The selection is cleared whenever the rows are
 replaced, cleared, failed, sorted, reversed, shuffled, or restored to library order, because the
 stored index then names a different row.
@@ -2350,6 +2352,7 @@ flips `WinampPlayer::marquee_autoscroll`. `options_shortcut` and
 - `options_keyboard_selection_clamps_and_activates_each_row` (in `src/ui/tests/options_menu_tests.rs`)
 - `options_choice_applies_each_toggle_and_closes_the_panel` (in `src/ui/tests/options_menu_tests.rs`)
 - `options_overlay_draws_each_row_with_its_state` (in `src/ui/views/tests/options.rs`)
+- `options_overlay_highlights_only_the_selected_row` (in `src/ui/views/tests/options.rs`)
 - `options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop` (in `src/ui/views/tests/options.rs`)
 - `transport_options_button_publishes_toggle_options` (in `src/ui/views/tests/chrome.rs`)
 - `stop_after_current_label_mirrors_the_flag` (in `src/ui/views/options.rs`)
@@ -2579,8 +2582,9 @@ preview:
   `JumpFileSelectionPageUp`/`JumpFileSelectionPageDown`, and falls through to `message_for` for
   every other event; with the panel closed those keys keep their volume and browse-scroll
   mappings, and Home and End stay with the focused filter box. The panel's filter box holds
-  focus, so a focused `TextInput` captures printable keys (including `j`) and
-  `keyboard::listen`'s ignored-only feed never turns them into shortcuts; typing therefore
+  focus, so a focused `TextInput` captures printable keys (including `j`) and the
+  `ui::subscriptions` keyboard listener drops a shortcut whose event a focused widget captured;
+  typing therefore
   filters, and `Close` or the backdrop closes the panel.
 - `handlers::jump::song_list` names the cached titles and epoch of the showing list: the browsed
   Songs buffer, the flat All Songs buffer, or the flat Recently Played buffer, and no list on every other view. `toggle_jump_file`

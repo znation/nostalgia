@@ -2,8 +2,14 @@ use super::*;
 
 /// The options overlay over a blank full-space base, so its layout is measured
 /// against the same window limits as the root view. `all_on` selects the
-/// on/remaining/shown labels; `false` selects off/elapsed/hidden.
+/// on/remaining/shown labels; `false` selects off/elapsed/hidden. Row 0 is
+/// highlighted.
 pub(super) fn options_overlay_element(all_on: bool) -> Element<'static, Message> {
+    options_overlay_element_selected(all_on, 0)
+}
+
+/// Like [`options_overlay_element`], naming the highlighted row's index.
+fn options_overlay_element_selected(all_on: bool, selected: usize) -> Element<'static, Message> {
     let base: Element<'static, Message> = fill_base();
     let state = super::super::OptionsState {
         always_on_top: all_on,
@@ -17,7 +23,71 @@ pub(super) fn options_overlay_element(all_on: bool) -> Element<'static, Message>
         shuffle: all_on,
         manual_advance: all_on,
     };
-    super::super::view_options_overlay(base, state, 0)
+    super::super::view_options_overlay(base, state, selected)
+}
+
+// The `selected` argument must move the highlight to exactly that row: the two
+// highlighted rows draw differently between the two overlays, while every other
+// row draws identically. A label's glyph bounds are used so the comparison reads
+// the selected row's white text against an ordinary row's chrome text.
+#[test]
+fn options_overlay_highlights_only_the_selected_row() {
+    let rows = [
+        "Always on Top: Off",
+        "Time: Elapsed",
+        "Autoscroll song name: Off",
+        "Visualizer: Hidden",
+        "Equalizer: Hidden",
+        "Library: Hidden",
+        "Stop with fadeout",
+        "Stop after current: Off",
+        "Repeat: Off",
+        "Shuffle: Off",
+        "Manual playlist advance: Off",
+        "10 songs back",
+        "10 songs forward",
+        "Back 5 seconds",
+        "Fwd 5 seconds",
+        "Start of list",
+        "End of list",
+        "Jump to time",
+        "Jump to file",
+        "File info",
+        "About Nostalgia",
+        "Close",
+    ];
+    assert_eq!(rows.len(), OptionsRow::ALL.len());
+
+    let mut renderer = layout_capture::headless_renderer();
+    let mut first = options_overlay_element_selected(false, 0);
+    let (first_capture, first_pixels) =
+        layout_capture::capture_text_and_pixels(&mut first, &mut renderer, &iced::Theme::Dark);
+    let mut second = options_overlay_element_selected(false, rows.len() - 1);
+    let (second_capture, second_pixels) =
+        layout_capture::capture_text_and_pixels(&mut second, &mut renderer, &iced::Theme::Dark);
+
+    for (index, label) in rows.into_iter().enumerate() {
+        let first_bounds = first_capture.find(label);
+        let second_bounds = second_capture.find(label);
+        assert_eq!(
+            first_bounds, second_bounds,
+            "the highlight must not move or resize {label:?}"
+        );
+        let highlighted = index == 0 || index == rows.len() - 1;
+        if highlighted {
+            assert_ne!(
+                first_pixels.region(first_bounds),
+                second_pixels.region(second_bounds),
+                "row {index} ({label:?}) must draw differently when it is the selected row"
+            );
+        } else {
+            assert_eq!(
+                first_pixels.region(first_bounds),
+                second_pixels.region(second_bounds),
+                "row {index} ({label:?}) must draw identically while unselected in both overlays"
+            );
+        }
+    }
 }
 
 #[test]

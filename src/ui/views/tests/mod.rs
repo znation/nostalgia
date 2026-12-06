@@ -1,4 +1,4 @@
-use super::super::{CurrentView, Message, OptionsChoice, style, theme};
+use super::super::{CurrentView, Message, OptionsChoice, OptionsRow, style, theme};
 use super::browse::rows::text::{
     album_count_label, album_list_summary, album_row, artist_list_summary, artist_row,
     browse_placeholder, empty_list_label, list_count_summary, playlist_row, row_prefix,

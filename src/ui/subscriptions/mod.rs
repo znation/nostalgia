@@ -79,7 +79,7 @@ pub(super) use spectrum::{
 /// The Escape listener joins only while a transient panel is open, so Escape
 /// outside a panel rebuilds no screen. It uses the event-with-status form
 /// because the panel boxes hold focus and the focused `TextInput` captures
-/// Escape, which `keyboard::listen`'s ignored-only feed would drop.
+/// Escape, which an ignored-only keyboard feed would drop.
 ///
 /// The title-drag listener joins only while a hand-scroll drag of the LCD title is active, so
 /// cursor moves rebuild the screen only then.
