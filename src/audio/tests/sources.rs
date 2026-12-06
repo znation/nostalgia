@@ -845,3 +845,23 @@ fn playback_failure_report_names_the_url_and_the_cause() {
         "audio playback failed for \"https://example.com/preview?u=v\": download failed"
     );
 }
+
+// `clear` must keep the partial frame in phase: a stereo downmix interrupted
+// mid-frame by a clear must still pair its second channel with the first,
+// so the frame's phase is not shifted by the clear.
+#[test]
+fn meter_clear_keeps_the_partial_downmix_frame() {
+    let meter = SpectrumMeter::default();
+    meter.set_sample_rate(44_100);
+    meter.push(0.5, 2);
+
+    meter.clear();
+    assert!(meter.recorded().is_empty(), "clear must empty the ring");
+
+    meter.push(0.9, 2);
+    assert_eq!(
+        meter.recorded(),
+        vec![0.7],
+        "the frame spanning the clear must stay in phase"
+    );
+}
