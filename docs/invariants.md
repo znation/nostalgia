@@ -2339,7 +2339,7 @@ Jump to file rows, File info, About, and Close:
 **Enforced by.** `views::options::view_options_overlay`, its nine label helpers, and `Message::ToggleOptions`
 and `Message::OptionsChoice`; `handlers::window::toggle_options` and
 `handlers::window::options_choice`; `WinampPlayer::options_visible`; the LCD strip's `O`
-mapping and the transport row's `options_button`; the two `on_right_press` wrappers in `src/ui/screen/normal.rs` and `src/ui/screen/shade.rs`; and the normal-mode branch of
+mapping and the transport row's `options_button`; the two `on_right_press` wrappers in `src/ui/screen/normal.rs` and `src/ui/screen/shade.rs`; and the overlay assembly in
 `src/ui/screen/overlay.rs`. `OptionsRow::ALL` and `OptionsRow::message` share row order and messages;
 `options_row_label` and `options_row_style` draw them. `handlers::playback::toggle_autoscroll`
 flips `WinampPlayer::marquee_autoscroll`. `options_shortcut` and
