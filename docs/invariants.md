@@ -925,6 +925,7 @@ those labels through `BrowseList::store_with_labels`, so `artist_row` can borrow
 - `sample_library_artists_carry_their_album_counts` (in `src/sample_library/tests.rs`)
 - `get_favorite_artists_uses_the_rest_library_when_signed_in` (in `src/apple_music/tests/browse_rest.rs`)
 - `get_favorite_artists_counts_albums_by_artist_name_from_the_rest_library` (in `src/apple_music/tests/browse_rest.rs`)
+- `get_favorite_artists_skips_the_albums_request_for_an_empty_artist_list` (in `src/apple_music/tests/browse_rest.rs`)
 - `album_counts_by_artist_counts_non_empty_names` (in `src/library/tests.rs`)
 - `artist_album_count_is_not_serialized_and_defaults_to_zero` (in `src/library/tests.rs`)
 
@@ -974,7 +975,9 @@ signed-in service reads the album collection first and the whole-library songs c
 (one extra paginated request), groups the songs by exact `(album title, artist display name)`,
 and sums their durations with `saturating_add`; a song without a non-blank `albumName` is
 skipped, an album with no matching song is `0`, and a failure in either request surfaces as the
-existing album-load failure and its Retry path. An absent or unusable duration — negative,
+existing album-load failure and its Retry path. The songs read is skipped entirely when the
+album collection came back empty, because there is nothing to fill; a non-empty collection still
+pays the extra request. An absent or unusable duration — negative,
 fractional, or above `u64` — counts as `0` instead of failing the response. `Album::duration_ms`
 is derived data, not an Apple Music album field: it is skipped by serde and deserializes to `0`.
 When `Album::year` is known (from the album's `releaseDate`, or the sample albums' 2001, 2003 and
@@ -985,7 +988,9 @@ the time alone.
 `src/sample_library.rs` derives each sample album's total from its indexed songs;
 `RestLibrary::get_album_durations` in `src/apple_music/rest.rs` groups and sums the library songs;
 `browse::with_album_durations` in `src/apple_music/browse.rs` fetches the whole-library durations
-and fills both signed-in album lists. `views::browse::rows::text::album_row` in
+and fills the signed-in album lists, skipping the songs read when the list is empty;
+`get_favorite_artists` in `src/apple_music/browse.rs` likewise skips the whole albums read when
+there are no artists to count. `views::browse::rows::text::album_row` in
 `src/ui/views/browse/rows/text.rs` renders the
 formatted time or placeholder as the row's secondary text, built by `views::album_row_label` in
 `src/ui/views/mod.rs`. The loaded album lists cache each
@@ -1006,15 +1011,18 @@ refresh does not re-join and reformat every row.
 - `albums_carry_their_songs_total_durations` (in `src/sample_library/tests.rs`)
 - `album_duration_is_not_serialized_and_defaults_to_zero` (in `src/library/tests.rs`)
 - `get_all_albums_maps_the_release_year` (in `src/apple_music/rest/tests/library.rs`)
+- `get_all_albums_skips_the_songs_request_for_an_empty_album_list` (in `src/apple_music/tests/browse_rest.rs`)
 - `get_album_durations_groups_and_sums_library_songs` (in `src/apple_music/rest/tests/library.rs`)
 - `get_album_durations_counts_an_unusable_duration_as_zero` (in `src/apple_music/rest/tests/library.rs`)
 - `get_albums_by_artist_uses_the_rest_library_when_signed_in` (in `src/apple_music/tests/browse_rest.rs`)
+- `get_albums_by_artist_skips_the_songs_request_for_an_empty_album_list` (in `src/apple_music/tests/browse_rest.rs`)
 - `get_albums_by_artist_fails_when_the_albums_request_fails` (in `src/apple_music/tests/browse_rest.rs`)
 - `get_albums_by_artist_fails_when_the_album_durations_request_fails` (in `src/apple_music/tests/browse_rest.rs`)
 - `get_all_albums_uses_the_rest_library_when_signed_in` (in `src/apple_music/tests/browse_rest.rs`)
 - `get_all_albums_leaves_an_album_without_matching_songs_at_zero_duration` (in `src/apple_music/tests/browse_rest.rs`)
 - `get_all_albums_fails_when_the_albums_request_fails` (in `src/apple_music/tests/browse_rest.rs`)
 - `get_all_albums_fails_when_the_album_durations_request_fails` (in `src/apple_music/tests/browse_rest.rs`)
+- `get_recently_added_albums_skips_the_songs_request_for_an_empty_album_list` (in `src/apple_music/tests/browse_rest.rs`)
 
 ## UI layout
 

@@ -149,7 +149,7 @@ async fn get_favorite_artists_counts_albums_by_artist_name_from_the_rest_library
 // than an error.
 #[tokio::test]
 async fn get_favorite_artists_returns_no_artists_for_an_empty_signed_in_library() {
-    let stub = StubTransport::returning_bodies(&[EMPTY_DATA_BODY, EMPTY_DATA_BODY]);
+    let stub = StubTransport::returning(EMPTY_DATA_BODY);
     let service = signed_in_service(&stub);
 
     let artists = service.get_favorite_artists().await.unwrap();
@@ -158,12 +158,10 @@ async fn get_favorite_artists_returns_no_artists_for_an_empty_signed_in_library(
         artists.is_empty(),
         "an empty signed-in library must not fall back to the sample artists: {artists:?}"
     );
+    // No artists means no rows to fill, so the albums collection is not read.
     assert_call_urls(
         &stub,
-        &[
-            "https://api.music.apple.com/v1/me/library/artists",
-            "https://api.music.apple.com/v1/me/library/albums",
-        ],
+        &["https://api.music.apple.com/v1/me/library/artists"],
     );
 }
 
@@ -202,13 +200,14 @@ async fn get_all_songs_returns_no_songs_for_an_empty_signed_in_library() {
     assert_single_call(&stub, "https://api.music.apple.com/v1/me/library/songs");
 }
 
-// The All Albums twin: the load reads the album collection and then the songs
-// collection (for the running times), so both empty bodies prove an empty
-// signed-in library stays empty rather than falling back to the sample albums.
-// Both calls are pinned so a regression cannot skip the durations request.
+// The All Albums twin: the load reads the album collection, then — when there
+// are albums to fill — the songs collection for the running times. The empty
+// signed-in library stays empty rather than falling back to the sample albums,
+// and with no albums there is nothing to fill, so the songs request is not
+// made at all. The single pinned call pins the skip.
 #[tokio::test]
 async fn get_all_albums_returns_no_albums_for_an_empty_signed_in_library() {
-    let stub = StubTransport::returning_bodies(&[EMPTY_DATA_BODY, EMPTY_DATA_BODY]);
+    let stub = StubTransport::returning(EMPTY_DATA_BODY);
     let service = signed_in_service(&stub);
 
     let albums = service.get_all_albums().await.unwrap();
@@ -217,27 +216,18 @@ async fn get_all_albums_returns_no_albums_for_an_empty_signed_in_library() {
         albums.is_empty(),
         "an empty signed-in library must not fall back to the sample albums: {albums:?}"
     );
-    assert_call_urls(
-        &stub,
-        &[
-            "https://api.music.apple.com/v1/me/library/albums",
-            "https://api.music.apple.com/v1/me/library/songs",
-        ],
-    );
+    assert_call_urls(&stub, &["https://api.music.apple.com/v1/me/library/albums"]);
 }
 
-// The per-artist Albums view reads its albums and then the whole-library
-// songs collection for the running times. An empty signed-in album result is
-// an ordinary empty result, not the sample fallback: `artist-1` has two sample
-// albums, so a regression that fell back on an empty result would return them.
-// The second call pins that the durations request still runs for an empty
-// album list, matching the documented load.
+// The per-artist Albums view reads its albums, then — when there are albums to
+// fill — the whole-library songs collection for the running times. An empty
+// signed-in album result is an ordinary empty result, not the sample fallback:
+// `artist-1` has two sample albums, so a regression that fell back on an empty
+// result would return them. There are no rows to fill, so the songs request is
+// not made at all; the single pinned call pins the skip.
 #[tokio::test]
 async fn get_albums_by_artist_returns_no_albums_for_an_empty_signed_in_result() {
-    let stub = StubTransport::returning_bodies(&[
-        EMPTY_DATA_BODY,
-        r#"{"data":[{"id":"song-1","attributes":{"name":"Opening","artistName":"The Sample Band","albumName":"First Record","durationInMillis":210000}}]}"#,
-    ]);
+    let stub = StubTransport::returning(EMPTY_DATA_BODY);
     let service = signed_in_service(&stub);
 
     let albums = service.get_albums_by_artist("artist-1").await.unwrap();
@@ -248,10 +238,7 @@ async fn get_albums_by_artist_returns_no_albums_for_an_empty_signed_in_result() 
     );
     assert_call_urls(
         &stub,
-        &[
-            "https://api.music.apple.com/v1/me/library/artists/artist-1/albums",
-            "https://api.music.apple.com/v1/me/library/songs",
-        ],
+        &["https://api.music.apple.com/v1/me/library/artists/artist-1/albums"],
     );
 }
 
@@ -1004,4 +991,68 @@ async fn resolve_song_rejects_a_blank_or_control_id_as_none() {
     assert_eq!(blank, None);
     assert_eq!(control, None);
     assert!(stub.calls().is_empty());
+}
+
+// The per-artist Albums view's load reads the albums collection and then —
+// only when there are albums to fill — the whole-library songs collection for
+// the running times. An empty signed-in album result is an ordinary empty
+// result, not the sample fallback (`artist-9` has no sample albums), and it
+// must not pay for a paginated songs collection it cannot fill.
+#[tokio::test]
+async fn get_albums_by_artist_skips_the_songs_request_for_an_empty_album_list() {
+    let stub = StubTransport::returning(EMPTY_DATA_BODY);
+    let service = signed_in_service(&stub);
+
+    let albums = service.get_albums_by_artist("artist-9").await.unwrap();
+
+    assert!(albums.is_empty());
+    assert_call_urls(
+        &stub,
+        &["https://api.music.apple.com/v1/me/library/artists/artist-9/albums"],
+    );
+}
+
+// An empty All Albums load likewise skips the songs collection — the flat
+// view has no rows to fill. Pinned so a regression that always ran the
+// durations request would fail here, not only in the All Albums twin test.
+#[tokio::test]
+async fn get_all_albums_skips_the_songs_request_for_an_empty_album_list() {
+    let stub = StubTransport::returning(EMPTY_DATA_BODY);
+    let service = signed_in_service(&stub);
+
+    let albums = service.get_all_albums().await.unwrap();
+
+    assert!(albums.is_empty());
+    assert_call_urls(&stub, &["https://api.music.apple.com/v1/me/library/albums"]);
+}
+
+// An empty Recently Added load likewise skips the songs collection.
+#[tokio::test]
+async fn get_recently_added_albums_skips_the_songs_request_for_an_empty_album_list() {
+    let stub = StubTransport::returning(EMPTY_DATA_BODY);
+    let service = signed_in_service(&stub);
+
+    let albums = service.get_recently_added_albums().await.unwrap();
+
+    assert!(albums.is_empty());
+    assert_call_urls(
+        &stub,
+        &["https://api.music.apple.com/v1/me/library/recently-added"],
+    );
+}
+
+// An empty Artists load likewise skips the whole albums collection, which
+// exists only to count the albums each artist's display name owns.
+#[tokio::test]
+async fn get_favorite_artists_skips_the_albums_request_for_an_empty_artist_list() {
+    let stub = StubTransport::returning(EMPTY_DATA_BODY);
+    let service = signed_in_service(&stub);
+
+    let artists = service.get_favorite_artists().await.unwrap();
+
+    assert!(artists.is_empty());
+    assert_call_urls(
+        &stub,
+        &["https://api.music.apple.com/v1/me/library/artists"],
+    );
 }

@@ -20,11 +20,20 @@ use crate::sample_library::sample_library;
 /// groups by; a miss — no song reported that album — sets `0`, which the row
 /// renders as the `--:--` placeholder. The lookup clones the key's two parts
 /// because the map owns its strings while `albums` borrows its own.
+///
+/// The songs read is skipped entirely when `albums` is empty: nothing could be
+/// filled, so the paginated collection and its parse would be pure overhead.
 fn with_album_durations(
     rest: &rest::RestLibrary,
     session: &MusicKitSession,
     mut albums: Vec<Album>,
 ) -> Result<Vec<Album>, AppleMusicError> {
+    // Nothing to fill: skip the whole-library songs read entirely. A list of
+    // no albums would otherwise pay a paginated collection (up to
+    // `MAX_PAGES` requests) plus a full parse and map for zero rows.
+    if albums.is_empty() {
+        return Ok(albums);
+    }
     let durations = rest.get_album_durations(session)?;
     for album in &mut albums {
         album.duration_ms = durations
@@ -43,8 +52,10 @@ impl AppleMusicService {
     /// paginated request) and counts its albums by exact [`Album::artist`]
     /// display name, because `get_all_albums` deliberately leaves
     /// [`Album::artist_id`] empty. An artist whose name matches no album gets
-    /// a count of `0`. Either request failing surfaces as this query's
-    /// [`AppleMusicError`], which the UI's existing Retry path handles.
+    /// a count of `0`. With no artists to count the whole read is skipped, so
+    /// an empty library does not pay for it. Either request failing surfaces
+    /// as this query's [`AppleMusicError`], which the UI's existing Retry path
+    /// handles.
     ///
     /// # Errors
     ///
@@ -54,6 +65,11 @@ impl AppleMusicService {
         self.browse(
             |rest, session| {
                 let mut artists = rest.get_favorite_artists(session)?;
+                // Nothing to fill: skip the whole albums read, which exists
+                // only to count the albums each artist's display name owns.
+                if artists.is_empty() {
+                    return Ok(artists);
+                }
                 let albums = rest.get_all_albums(session)?;
                 let counts = album_counts_by_artist(&albums);
                 for artist in &mut artists {
@@ -80,8 +96,9 @@ impl AppleMusicService {
     /// A signed-in load also reads the whole-library songs collection (one
     /// extra paginated request) and fills each album's [`Album::duration_ms`]
     /// from the songs' summed durations; a failed songs request fails the
-    /// whole album load through the existing Retry path. The signed-out sample
-    /// library's albums already carry their durations.
+    /// whole album load through the existing Retry path. With no albums to fill
+    /// the songs request is skipped, so an empty result does not pay for it. The
+    /// signed-out sample library's albums already carry their durations.
     ///
     /// # Errors
     ///
@@ -269,8 +286,9 @@ impl AppleMusicService {
     /// songs collection second (one extra paginated request), then fills each
     /// album's [`Album::duration_ms`] from the songs' summed durations; a
     /// failed songs request fails the whole album load through the existing
-    /// Retry path. The signed-out sample library's albums already carry their
-    /// durations.
+    /// Retry path. With no albums to fill the songs request is skipped, so an
+    /// empty library does not pay for it. The signed-out sample library's
+    /// albums already carry their durations.
     ///
     /// # Errors
     ///
@@ -294,7 +312,8 @@ impl AppleMusicService {
     /// Like [`AppleMusicService::get_all_albums`], a signed-in load also reads the
     /// whole-library songs collection (one extra paginated request) to fill each
     /// album's [`Album::duration_ms`]; a failed songs request fails the whole load
-    /// through the existing Retry path.
+    /// through the existing Retry path. With no albums to fill the songs request
+    /// is skipped, so an empty library does not pay for it.
     ///
     /// # Errors
     ///
