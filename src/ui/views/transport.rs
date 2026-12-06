@@ -82,9 +82,17 @@ pub(super) fn transport_buttons(repeat: bool, shuffle: bool) -> [Element<'static
 /// pinned so neither the glyph nor the LED's color change can reflow the row.
 const REPEAT_WIDTH: f32 = 44.0;
 
-/// The Shuffle button's fixed width, in pixels, pinned like [`REPEAT_WIDTH`]: enough for its LED
-/// square and engraved label.
-const SHUFFLE_WIDTH: f32 = 92.0;
+/// The Shuffle button's fixed width, in pixels, pinned like [`REPEAT_WIDTH`]: room for its LED
+/// square, the gap, and the whole engraved `SHUFFLE` label inside iced's default 10 px button
+/// padding. The 92 px this pin carried from commit `0c37c545f` was narrower than the Silkscreen
+/// label that moved onto the chrome in commit `5ce598c92`: iced hands the label the leftover width
+/// and still draws it at its own 76 px advance, so its final `E` painted over the button's shadow
+/// column and the panel behind it (the qa capture of 2026-12-05, `BUGS.md`). 110 px is the
+/// minimum that fits the label (`8` LED + `6` gap + `76` advance + `2 ⋅ 10` padding), and it puts
+/// the last letter's ink 11 px inside the face, against the 9 px the reference keeps it
+/// (`docs/screenshots/player.png`, `winamp-screenshots/winamp-2.05-main.jpg`).
+/// `shuffle_led_toggle_label_fits_its_pinned_face` pins the fit.
+const SHUFFLE_WIDTH: f32 = 110.0;
 
 /// The Repeat button's face glyph after its LED square: a repeat loop icon
 /// like the base skin's repeat glyph (`docs/screenshots/player.png`'s repeat

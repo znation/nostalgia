@@ -1037,8 +1037,10 @@ refresh does not re-join and reformat every row.
   calls as the X and C keys; no drawn glyph dispatches `Message::PlayPause`. The five glyph
   buttons are pinned to fixed widths 34, 30, 30, 30, and 34 px, and the row is playback-independent,
   so it cannot reflow when playback starts. Repeat and Shuffle are LED-marked toggles built by
-  `repeat_toggle`/`shuffle_toggle` through the shared `led_toggle` builder, pinned to 44 and 92 px
-  (their state swap is an LED color change, not a label, so it cannot reflow the row); each
+  `repeat_toggle`/`shuffle_toggle` through the shared `led_toggle` builder, pinned to 44 and 110 px
+  (their state swap is an LED color change, not a label, so it cannot reflow the row; the 110 px
+  Shuffle pin is the smallest that keeps the whole `SHUFFLE` label inside the chrome, so a narrowing
+  pin fails `shuffle_led_toggle_label_fits_its_pinned_face`); each
   carries a square `LED_SIZE` ⋅ `LED_SIZE` fill block — `theme::LED_ON` while on,
   `theme::LED_OFF` while off — before its glyph (`↻` for Repeat) or engraved label (`SHUFFLE` for
   Shuffle), while the chrome stays raised `theme::BUTTON_FACE` at rest in either state (pressing
@@ -1162,6 +1164,7 @@ tiny-skia renderer.
 - `transport_glyphs_match_the_mockup_order_and_widths` (in `src/ui/views/tests/transport.rs`)
 - `transport_buttons_keep_a_fixed_width_across_label_changes` (in `src/ui/views/tests/transport.rs`)
 - `transport_buttons_keep_their_measured_face_widths` (in `src/ui/views/tests/transport.rs`)
+- `shuffle_led_toggle_label_fits_its_pinned_face` (in `src/ui/views/tests/transport.rs`)
 - `eq_panel_toggle_targets_the_visibility_flag` (in `src/ui/views/tests/transport.rs`)
 - `library_panel_toggle_targets_the_visibility_flag` (in `src/ui/views/tests/transport.rs`)
 - `main_transport_and_shade_strip_share_glyphs_order_and_widths` (in `src/ui/views/tests/shade.rs`)

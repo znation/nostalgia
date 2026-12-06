@@ -1,5 +1,9 @@
 use super::*;
 
+/// iced's own default button side padding (`iced_widget::button::DEFAULT_PADDING`),
+/// the room a pinned-width button leaves around its content row.
+const BUTTON_SIDE_PADDING: f32 = 10.0;
+
 // The `view_*` builders are the code that runs on every frame, and no
 // other test reaches them: the row tests stop at the (title, label,
 // message) tuples and the `update` tests stop before the view layer, so
@@ -16,7 +20,7 @@ use super::*;
 // fixed-width and that its width is independent of the repeat and shuffle
 // state; a zeroed, widened, or otherwise wrong width literal would clear it
 // while the glyph clipped or the row moved. Pin the face widths in row order:
-// Previous 34, Play 30, Pause 30, Stop 30, Next 34, Repeat 44, Shuffle 92.
+// Previous 34, Play 30, Pause 30, Stop 30, Next 34, Repeat 44, Shuffle 110.
 // Each is the width of that button's widest face — for Repeat and Shuffle
 // that face now carries the LED square and the short engraved label (set
 // when the toggles traded their `On/Off` text for the base skin's LED
@@ -36,7 +40,7 @@ fn transport_buttons_keep_their_measured_face_widths() {
             Length::Fixed(30.0),
             Length::Fixed(34.0),
             Length::Fixed(44.0),
-            Length::Fixed(92.0),
+            Length::Fixed(110.0),
         ]
     );
 }
@@ -454,23 +458,39 @@ fn repeat_face_glyph_measures_and_paints_the_loop_icon() {
 }
 
 // The pinned face width is only honest if the engraved label beside the LED
-// square actually fits inside it: a label wider than the pin minus the
-// padding, the LED square, and the gap wraps or clips, and the whole point
-// of the pin is that the face cannot reflow the row. Measure the laid-out
-// label: it must stay on one line inside the budget.
+// square fits inside it whole. A fixed-width button hands its content row the
+// pin minus iced's default 10 px side padding, and the text fragment that row
+// reports is its own box, not the word's advance: measured against the 92 px
+// pin this test used to check, the fragment read the leftover 58 px while iced
+// still painted `SHUFFLE` at its full 76 px advance, so the final `E` landed
+// outside the chrome (the qa capture filed in BUGS.md on 2026-12-05). So the
+// pin's fit is pinned two ways: the fragment must be the label's full
+// Silkscreen advance (76.0, the value
+// `transport_tooltip_words_and_shuffle_label_draw_the_silkscreen_face` pins),
+// which is only true when the pin leaves room for it, and the whole run must
+// end inside the button's own right padding.
 #[test]
 fn shuffle_led_toggle_label_fits_its_pinned_face() {
     let renderer = layout_capture::headless_renderer();
     let mut element: Element<'_, Message, iced::Theme, iced::Renderer> =
         shuffle_toggle(false).into();
+    let Length::Fixed(pin) = element.as_widget().size().width else {
+        panic!("the Shuffle button must keep a pinned fixed width");
+    };
     let capture = layout_capture::capture_text(&mut element, &renderer);
     let bounds = capture.find("SHUFFLE");
-    // The budget is the [`SHUFFLE_WIDTH`] pin minus the button's default
-    // 10px side padding and the LED square and its gap.
     assert!(
-        bounds.width <= 58.0,
-        "the SHUFFLE label must fit the pinned face, got width {}",
+        (bounds.width - 76.0).abs() < 0.01,
+        "the SHUFFLE label must lay out at its full 76px Silkscreen advance \n\
+         inside the pin, not a clipped box: pin {pin}, measured {}",
         bounds.width
+    );
+    assert!(
+        bounds.x + bounds.width <= pin - BUTTON_SIDE_PADDING + 0.01,
+        "the SHUFFLE label must end inside the button's {BUTTON_SIDE_PADDING}px \n\
+         right padding: pin {pin}, run ends {}, face ends {}",
+        bounds.x + bounds.width,
+        pin - BUTTON_SIDE_PADDING
     );
     assert!(
         bounds.height < 30.0,

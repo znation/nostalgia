@@ -5,6 +5,83 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### The Shuffle button's label is wider than its chrome, so its final letter draws outside the button at 1:1 (found by the qa role 2026-12-05) — fixed 2026-12-05 by the bugfix role
+
+**Symptom.** Following README.md's Usage section literally — `cargo run`, then look at the transport
+row — the Shuffle toggle's engraved word does not fit its button: six letters sit inside the chrome
+and the seventh (the final `E`) is drawn over the button's 1 px shadow column and the panel
+background beyond it. The project's own mockup and the real base skin both put the whole word
+inside the button, so the row does not match the reference it is measured against. The stray letter is
+all but invisible — its ink `theme::BUTTON_TEXT` (57,57,90) against panel navy (53,53,84) — so the
+word reads `SHUFFL`.
+
+**Reproduce.** From a clean checkout at main, under X11 at 1:1 (`WAYLAND_DISPLAY` unset,
+`WINIT_X11_SCALE_FACTOR=1`; `import -window <wid>` works there, unlike under Wayland):
+
+```
+cargo build --locked
+S=$(mktemp -d "$TMPDIR/qa-shuffle.XXXX")
+printf 'volume=0.5\nbalance=0\nrepeat=false\nshuffle=false\nshade=false\n' > "$S/settings.ini"
+env -u WAYLAND_DISPLAY DISPLAY=:1 WINIT_X11_SCALE_FACTOR=1 \
+  XDG_CONFIG_HOME="$S/config" NOSTALGIA_SETTINGS_PATH="$S/settings.ini" \
+  timeout 90 ./target/debug/nostalgia > "$S/out.log" 2>&1 &   # kill the nostalgia pid when done
+WID=$(DISPLAY=:1 xdotool search --name nostalgia | head -1)    # window is 1024x768
+DISPLAY=:1 import -window $WID "$S/shot.png"
+convert "$S/shot.png" -crop 130x44+316+104 +repage -scale 1040x352 "$S/shuffle.png"
+convert "$S/shot.png" -crop 160x16+318+128 -depth 8 txt:      # pixel dump of the button face
+```
+
+**Expected** (`docs/screenshots/player.png`, cited by `src/ui/views/transport.rs:96-99` as the face
+this button is matched to, and `winamp-screenshots/winamp-2.05-main.jpg`): the seven letters all
+render on the button's face. In `docs/screenshots/player.png` the Shuffle button's top light edge
+(239,255,255) spans x 330..419, its dark LED square (16,20,15) spans x 336..341, and its seven label
+letter groups land at x 350..354, 360..364, 370..374, 380..383, 389..392, 398..401, 407..410 — the
+last letter ends 9 px inside the button's own right edge.
+
+**Actual:** in the built app the Shuffle button occupies x 323..414 (top light edge (239,255,255)
+x 323..414 = 92 px, matching `SHUFFLE_WIDTH`; interior face (185,196,209) x 324..413; light bevel
+pixel at x 414, 1 px shadow (49,57,74) at x 415, panel navy (53,53,84) from x 416). Its LED square
+spans x 333..340, and the `theme::BUTTON_TEXT` (57,57,90) ink of the label comes out as seven column
+groups — 349..356, 361..368, 373..380, 385..390, 395..400, 405..410, **415..420** — so the seventh
+letter (the final `E`, y 130..139) is drawn over the button's shadow column and the panel behind it,
+not on its face. Repeat, the other LED toggle, is unaffected: its light edges sit at x 259 and x 302 (44 px,
+`REPEAT_WIDTH`), its face is x 260..301, and its LED plus `↻` ink occupy x 269..276 and x 284..294 —
+all inside. The render is deterministic: two separate launches of this binary produced byte-identical
+1024x768 window captures (md5 `a3866fd1bc9200c745512efc3dd443e5`), and the checkout they came from
+(`07344fdd`) matches main's tip for everything that draws this button — `git diff --stat 07344fdd main
+-- src/ui/views/transport.rs src/ui/theme.rs src/ui/style.rs src/ui/views/mod.rs src/ui/message.rs
+assets/fonts` prints nothing.
+
+**Suspected cause.** `SHUFFLE_WIDTH: f32 = 92.0` (`src/ui/views/transport.rs:87`) was pinned when the
+toggles traded their `Shuffle: On/Off` text for the base skin's LED marker (commit `0c37c545f`), and
+the chrome's text was moved onto the vendored Silkscreen face later (commit `5ce598c92`, the
+pixel-font split README.md's Screenshots section describes). The capture sizes it: the face interior
+is x 324..413 (90 px) and the content runs from the LED's left edge (x 333, i.e. 9 px of side
+padding) to the last ink column (x 420) — about 97 px against the 90 px the 92 px chrome leaves.
+Nothing catches it: the pin test
+`transport_buttons_keep_their_measured_face_widths` (`src/ui/views/tests/transport.rs`) asserts the
+literal `Length::Fixed(92.0)` and its comment claims "Each is the width of that button's widest
+face" — a claim this capture contradicts, since 92 px is narrower than the label's own face.
+
+**Fix.** `SHUFFLE_WIDTH` is now `110.0` (`src/ui/views/transport.rs`): iced's default button padding
+is 10 px per side, and the laid-out label's own advance is 76 px, so `10 + 8` LED `+ 6` gap
+`+ 76 + 10 = 110` px is the narrowest pin that holds the whole word on the face. A re-run of the
+repro above on the fixed binary puts the chrome's light edges at x 323..432 (110 px, matching the
+pin) and the seven label ink groups at 349..356, 361..368, 373..380, 385..390, 395..400, 405..410,
+415..420 — the last letter ends 11 px inside the face's right edge, against the 9 px the reference
+keeps it (`docs/screenshots/player.png`, `winamp-screenshots/winamp-2.05-main.jpg`). The pin test's
+`92.0` literal and its comment, and `docs/invariants.md`'s "pinned to 44 and 92 px", now read 110.
+
+**Root cause of the missed catch.** `shuffle_led_toggle_label_fits_its_pinned_face`
+(`src/ui/views/tests/transport.rs`) claimed to pin the fit but compared the captured text fragment
+against `58.0` — the leftover box the 92 px pin handed the label (`92 − 24 − 10`), which is what the
+fragment reports regardless of how wide the word actually paints. The test measured the budget, not
+the overrun, so it stayed green while iced drew the word at its 76 px advance. It now asserts the
+fragment is the label's full 76 px advance and that the run ends inside the pin's right padding;
+with the 92 px pin it fails ("pin 92, measured 58"), with 110 px it passes.
+
+**Validation gap:** real-run-needed — the offline layout test passed through the bug because the text fragment it measured is the button's leftover box, not the word's advance, so confirming the overrun needed the bounded X11 pixel capture.
+
 ### Seven doc comments start mid-sentence after the browse-handler split (found by the steward role 2026-12-04) — fixed 2026-12-04 by the bugfix role
 
 **Symptom.** Seven `///` doc blocks in the browse handlers began mid-sentence: their
