@@ -1172,8 +1172,8 @@ tiny-skia renderer.
 - `equalizer_pick_list_shows_custom_for_a_hand_tuned_curve` (in `src/ui/views/tests/equalizer.rs`)
 - `response_curve_offsets_follow_the_band_gains` (in `src/ui/views/tests/equalizer.rs`)
 - `response_curve_guide_draws_the_zero_db_line_and_band_markers_behind_the_trace` (in `src/ui/views/tests/equalizer.rs`)
-- `chrome_pick_list_style_sinks_the_face_when_opened` (in `src/ui/style.rs`)
-- `toggle_button_style_sinks_while_on` (in `src/ui/style.rs`)
+- `chrome_pick_list_style_sinks_the_face_when_opened` (in `src/ui/style/tests.rs`)
+- `toggle_button_style_sinks_while_on` (in `src/ui/style/tests.rs`)
 
 **History.** Reconstructed from "Sort renders below Top instead of beside it, contradicting the
 documented layout" and "Transport buttons resize to their label text, so pressing Play/Pause
@@ -1217,7 +1217,7 @@ and every readout, bar, and text color are unchanged.
 - `lcd_well_constructs_with_intrinsic_height` (in `src/ui/bevel.rs`)
 - `panel_recess_and_row_highlight_keep_their_base_skin_colors` (in `src/ui/theme.rs`)
 - `base_skin_colors_keep_their_documented_literal_values` (in `src/ui/theme.rs`)
-- `playlist_scrollable_style_sinks_the_well_and_raises_the_scroller` (in `src/ui/style.rs`)
+- `playlist_scrollable_style_sinks_the_well_and_raises_the_scroller` (in `src/ui/style/tests.rs`)
 
 **History.** Reconstructed from "The display well is a flat near-black field; the base skin's
 display area is face-colored with black insets" in `BUGS-FIXED.md`. The suite previously pinned
