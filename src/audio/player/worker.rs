@@ -8,6 +8,7 @@
 //! the production `RodioPlayer` and the guarded preview download.
 
 use std::collections::VecDeque;
+use std::fmt::Display;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
 
@@ -385,6 +386,16 @@ fn drain_pending(receiver: &Receiver<Command>, queued: &mut VecDeque<Command>) {
     }
 }
 
+/// The report for a rejected play download: names the URL that failed and
+/// the cause, so a failed play's stderr line says which asset failed rather
+/// than only that a download failed. `url` is echoed with `Debug` (matching
+/// the play log and the seek report) so a value with control characters reads
+/// as escaped text. Pure, like the other report helpers, so the contract is
+/// testable without capturing stderr.
+pub(in crate::audio) fn playback_failure_report(url: &str, error: &impl Display) -> String {
+    format!("audio playback failed for {url:?}: {error}")
+}
+
 /// Handles one [`Command::Play`]: fetch `url`, then install a player for the
 /// decoded preview unless a command that arrived during the download
 /// superseded the selection.
@@ -418,7 +429,7 @@ where
                 player.stop();
             }
             *player = None;
-            eprintln!("audio playback failed for {url:?}: {error}");
+            eprintln!("{}", playback_failure_report(url, &error));
             return true;
         }
     };

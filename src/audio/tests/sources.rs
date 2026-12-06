@@ -833,3 +833,15 @@ fn eq_source_follows_the_curve_changed_while_playing() {
     assert!((source.next().unwrap() - 2.0).abs() < 1e-4);
     assert!((source.next().unwrap() - 2.0).abs() < 1e-4);
 }
+
+// A rejected play download's report must name the URL it tried and the cause;
+// the URL is what distinguishes one failed selection from another. `{url:?}`
+// is `String`'s `Debug` form, so a URL with control characters reads as escaped
+// text.
+#[test]
+fn playback_failure_report_names_the_url_and_the_cause() {
+    assert_eq!(
+        playback_failure_report("https://example.com/preview?u=v", &"download failed"),
+        "audio playback failed for \"https://example.com/preview?u=v\": download failed"
+    );
+}

@@ -3278,7 +3278,10 @@ report says which asset failed and how.
 `crate::http::read_capped_body(response.body_mut(), MAX_PREVIEW_BYTES, false)`, which sets the wire
 limit and the decoded `take` and checks the decoded length; `download_preview` maps the helper's
 `CappedBodyReadError::TooLong` to the cap message and `CappedBodyReadError::Io` to the read prefix,
-both naming the URL. `download_and_decode` composes the download with the decode. The download does
+both naming the URL. The failed-download stderr line is
+`playback_failure_report` in `src/audio/player/worker.rs`, a named pure helper like the seek and
+fade report helpers, pinned by `playback_failure_report_names_the_url_and_the_cause`; it echoes the
+URL with `Debug` so a hostile value reads as escaped text. `download_and_decode` composes the download with the decode. The download does
 not use `Body::read_to_vec`, whose limiter sits under `ureq`'s gzip decoder and so counts compressed
 bytes. The shared sequence itself is pinned by `read_capped_body_accepts_up_to_cap_bytes` and
 `read_capped_body_refuses_a_body_one_byte_over_cap`, and the binary pass-through is pinned by
@@ -3289,11 +3292,16 @@ bytes. The shared sequence itself is pinned by `read_capped_body_accepts_up_to_c
 - `a_preview_with_more_wire_bytes_than_the_cap_is_rejected` (in `src/audio/tests/preview_download.rs`)
 - `a_preview_of_exactly_the_cap_reaches_the_decoder` (in `src/audio/tests/preview_download.rs`)
 - `a_downloaded_preview_decodes_and_reports_its_encoded_length` (in `src/audio/tests/preview_download.rs`)
+- `playback_failure_report_names_the_url_and_the_cause` (in `src/audio/tests/sources.rs`)
 
 **History.** Added 2026-10-23 after the wire-byte cap was found to let a small gzip body expand
 past 10 MiB before decoding; the decoded-byte fix keeps the original wire cap alongside it. The
 wire limit was later raised one byte above the cap so an exactly-at-cap preview is read instead
-of failing the limit on its last byte, the same boundary the REST transport raised.
+of failing the limit on its last byte, the same boundary the REST transport raised. Added 2026-12-05 with the
+playback failure report helper: the failed-download stderr line is a named pure helper
+(`playback_failure_report` in `src/audio/player/worker.rs`) pinned by
+`playback_failure_report_names_the_url_and_the_cause`, like the seek and fade report helpers, so a
+failed play's stderr line says which asset failed and how.
 
 ## Preview replay cache
 

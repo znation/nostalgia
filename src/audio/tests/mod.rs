@@ -12,7 +12,9 @@ use super::player::rodio_player::RodioPlayer;
 use super::player::seek::{
     SeekablePlayer, clamp_seek, seek_failure_report, seek_player, seek_target,
 };
-use super::player::worker::{Command, WorkerPlayer, await_device_ready, serve_commands};
+use super::player::worker::{
+    Command, WorkerPlayer, await_device_ready, playback_failure_report, serve_commands,
+};
 use super::player::{DEVICE_OPEN_TIMEOUT, WORKER_QUERY_TIMEOUT};
 use super::preview::{
     MAX_PREVIEW_BYTES, PREVIEW_TIMEOUT, PreviewCache, PublicAddressResolver, download_and_decode,
