@@ -278,6 +278,19 @@ impl AppleMusicService {
             .flatten()
     }
 
+    /// Resolves `ids` through [`AppleMusicService::resolve_song`] in order,
+    /// keeping one entry per id — `None` where the library cannot answer —
+    /// so a caller that pairs ids with songs (the signed-out Recently Played
+    /// restore, a saved list's rows) sees the answers line up with the ids
+    /// it passed. Every id is attempted, so a bad id cannot abort the walk.
+    pub async fn resolve_songs(&self, ids: &[String]) -> Vec<Option<Song>> {
+        let mut songs = Vec::with_capacity(ids.len());
+        for id in ids {
+            songs.push(self.resolve_song(id).await);
+        }
+        songs
+    }
+
     /// Every album in the library: the signed-in user's whole Apple Music
     /// library when a session is stored, and every sample-library album
     /// otherwise.

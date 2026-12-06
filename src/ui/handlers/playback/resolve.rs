@@ -179,13 +179,7 @@ pub(in crate::ui) fn resolve_recently_played(player: &mut WinampPlayer) -> Task<
     let ids = player.recently_played_seeded.clone();
     query_into(
         &player.apple_music_service,
-        move |service| async move {
-            let mut songs = Vec::with_capacity(ids.len());
-            for id in &ids {
-                songs.push(service.resolve_song(id).await);
-            }
-            songs
-        },
+        move |service| async move { service.resolve_songs(&ids).await },
         |songs| Message::RecentlyPlayedResolved { songs },
     )
 }

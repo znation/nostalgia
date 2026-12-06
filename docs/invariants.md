@@ -331,7 +331,7 @@ snapshot parity and would rewrite nothing, leaving the UI cloning it on every me
 resolving every id at boot forever. 512 sits above the 100-row cap the restore applies, so a file
 the player wrote is never cut, and the next save writes only the kept ids, shrinking the line. An id carrying a `\r` or `\n` is written flattened to spaces,
 keeping the line-based file whole (the play seams have no naming panel to refuse at). A relaunch restores it: with no stored session and a non-empty
-seed, the boot resolves each saved id through the read-only `resolve_song` (in save order, the
+seed, the boot resolves each saved id through the read-only `resolve_songs` (in save order, the
 reply's rows lining up with the ids) and records only the answerable rows through the same
 `record` the play path uses — the cap and replay dedupe apply during the merge, and a play that
 committed while the restore was in flight keeps its row and its newest position, even when the
@@ -2790,7 +2790,7 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   and the footer counts them. A failed fetch stores the report instead, so no sentinel exists
   against a list that never landed.
 - Opening a saved list clears the songs buffer, issues a songs-request generation, resolves each
-  id in saved order through `resolve_song`, drops the ids the library no longer answers, and
+  id in saved order through `resolve_songs`, drops the ids the library no longer answers, and
   stores the songs through the group path under `SongsOrigin::UserPlaylist`, wrapped in
   `BrowseReply` so a newer songs request supersedes the reply. The whole resolution is bounded by
   `SAVED_LIST_RESOLVE_TIMEOUT` (the browse fetches' `FETCH_TIMEOUT`): a resolution still running

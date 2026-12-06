@@ -239,7 +239,7 @@ pub(in crate::ui) fn user_playlist_selected(
 }
 
 /// One saved list's resolution as a task: resolve `song_ids` through
-/// `resolve_song` in saved order under `timeout`, and map the outcome to the
+/// `resolve_songs` in saved order under `timeout`, and map the outcome to the
 /// stamped browse reply — the songs on success, a `SongsLoadFailed` report
 /// naming `row_name` when the bound expires (after the report is echoed to
 /// stderr, as every fetch timeout's is). A resolution a newer songs request
@@ -260,13 +260,12 @@ pub(in crate::ui) fn resolve_into(
     Task::perform(
         async move {
             with_timeout(timeout, async move {
-                let mut songs = Vec::with_capacity(song_ids.len());
-                for id in song_ids {
-                    if let Some(song) = service.resolve_song(&id).await {
-                        songs.push(song);
-                    }
-                }
-                songs
+                service
+                    .resolve_songs(&song_ids)
+                    .await
+                    .into_iter()
+                    .flatten()
+                    .collect()
             })
             .await
         },

@@ -476,3 +476,26 @@ async fn get_song_by_id_answers_none_for_an_id_outside_the_library() {
         "a stale id must resolve to none: {found:?}"
     );
 }
+
+// The batch walker answers one entry per id, in order, even when an id is
+// blank or unknown to the library — the entry is None rather than an abort.
+#[tokio::test]
+async fn resolve_songs_keeps_one_entry_per_id_in_order() {
+    let service = test_service();
+
+    let songs = service
+        .resolve_songs(&[
+            "song-2".to_string(),
+            "song-999".to_string(),
+            "   ".to_string(),
+        ])
+        .await;
+
+    assert_eq!(songs.len(), 3);
+    assert_eq!(
+        songs[0].as_ref().map(|song| song.id.as_str()),
+        Some("song-2")
+    );
+    assert!(songs[1].is_none());
+    assert!(songs[2].is_none());
+}
