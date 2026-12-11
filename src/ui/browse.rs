@@ -141,6 +141,15 @@ impl<T> BrowseList<T> {
         RequestGeneration::issue(&self.generation)
     }
 
+    /// Makes any request already in flight for this level stale without
+    /// issuing a replacement. A caller that replaces the rows locally (see
+    /// `show_recently_played`'s signed-out store) has no fetch for the new
+    /// rows, but a reply for the old ones must still be dropped rather than
+    /// overwrite the replacement.
+    pub(super) fn cancel_fetch(&mut self) {
+        let _ = RequestGeneration::issue(&self.generation);
+    }
+
     /// Whether `generation` is still the latest request issued for this level.
     ///
     /// [`RequestGeneration::is_current`] makes the same comparison on iced's

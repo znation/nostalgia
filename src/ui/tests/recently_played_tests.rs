@@ -170,7 +170,8 @@ fn move_selected_row_reorders_only_recently_played() {
 // Signed out (the test player's service stores no session), a committed play
 // feeds the signed-out list, and reopening Recently Played shows the songs
 // the run committed, newest first, instead of the sample stand-in. The stored
-// list schedules no fetch: its rows are already there.
+// list schedules no fetch: its rows are already there, but the open still
+// snaps the browse list to its first row like every other list open.
 #[test]
 fn signed_out_recently_played_lists_this_runs_played_songs_newest_first() {
     let (mut player, state) = test_player();
@@ -179,7 +180,10 @@ fn signed_out_recently_played_lists_this_runs_played_songs_newest_first() {
     record_a_play(&mut player, &state, "song-1");
     record_a_play(&mut player, &state, "song-3");
 
-    assert_message_schedules_no_work(&mut player, Message::ShowRecentlyPlayed);
+    futures::executor::block_on(assert_task_snaps_browse_list_to_top(
+        update(&mut player, Message::ShowRecentlyPlayed),
+        "recently played",
+    ));
 
     assert_eq!(
         titles(&player),
@@ -201,7 +205,7 @@ fn replaying_a_song_moves_its_row_to_the_newest_played_position() {
     record_a_play(&mut player, &state, "song-2");
     record_a_play(&mut player, &state, "song-1");
 
-    assert_message_schedules_no_work(&mut player, Message::ShowRecentlyPlayed);
+    let _ = update(&mut player, Message::ShowRecentlyPlayed);
 
     // One row per id, with the replay newest and the middle play oldest.
     assert_eq!(
@@ -212,6 +216,34 @@ fn replaying_a_song_moves_its_row_to_the_newest_played_position() {
             .map(|song| &song.id)
             .collect::<Vec<_>>(),
         vec![&"song-1".to_string(), &"song-2".to_string()]
+    );
+}
+
+// A fetch issued for the list the signed-out store replaced cannot overwrite
+// the played rows when its reply lands later.
+#[test]
+fn a_superseded_recently_played_fetch_does_not_overwrite_the_played_rows() {
+    let (mut player, state) = test_player();
+    player.current_view = CurrentView::RecentlyPlayed;
+    let _ = update(&mut player, Message::RecentlyPlayedLoaded(stepping_songs()));
+    record_a_play(&mut player, &state, "song-1");
+    let stale = player.recently_played.begin_fetch().issued();
+
+    let _ = update(&mut player, Message::ShowRecentlyPlayed);
+    assert_eq!(titles(&player), vec!["One".to_string()]);
+
+    let _ = update(
+        &mut player,
+        Message::BrowseReply {
+            issued: stale,
+            reply: Box::new(Message::RecentlyPlayedLoaded(second_album_songs())),
+        },
+    );
+
+    assert_eq!(
+        titles(&player),
+        vec!["One".to_string()],
+        "a reply issued for the replaced list must be dropped"
     );
 }
 

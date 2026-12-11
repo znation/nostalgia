@@ -126,16 +126,19 @@ pub(in crate::ui) fn show_recently_played(player: &mut WinampPlayer) -> Task<Mes
     switch_view(player, CurrentView::RecentlyPlayed);
     if player.apple_music_service.session().is_none() && !player.played_songs.is_empty() {
         // The run's played rows replace the showing list immediately, with
-        // the same transition a fetched reply uses: clear the stale rows
-        // first, then store with the row text cached, so the epoch bump
-        // drops any press rendered from the old list and no fetch stays in
-        // flight for the media keys to play into.
+        // the same transition a fetched reply uses: clear the stale rows,
+        // supersede any request still in flight for them, then store with the
+        // row text cached, so the epoch bump drops any press rendered from
+        // the old list and the superseded reply cannot restore it.
         player.recently_played.clear();
+        player.recently_played.cancel_fetch();
         fetch::store_songs(
             &mut player.recently_played,
             player.played_songs.newest_first(),
         );
-        return Task::none();
+        // The replaced list still snaps to its first row like every other
+        // open, even though its rows are already here.
+        return fetch_at_top(Task::none());
     }
     // Clear the previous list before the new fetch lands, so a press
     // during the fetch cannot resolve against stale rows.

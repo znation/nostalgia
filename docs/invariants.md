@@ -473,7 +473,8 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 whose plays committed this run, newest first, numbered like every other song list, refreshed on
 every reopen; with nothing played yet — and after a relaunch until the saved list's restore
 answers — it shows the service seam's sample stand-in instead. A committed play whose track is
-absent from the showing list feeds the play history only. The list is persisted in the settings
+absent from the showing list feeds the play history only. A fetch issued for the list the signed-out
+store replaced cannot overwrite the played rows when its reply lands later. The list is persisted in the settings
 file, one `recently_played=` line of ids newest first, written only when non-empty; a blank,
 whitespace-only, or empty-token line leaves the field and the other lines alone, and repeated
 valid lines replace the field. The parse keeps only the newest 512 ids of the line and stops
@@ -519,7 +520,8 @@ the mid-flight plays' ids (the composition the reply reproduces when every seed 
 answers), so no pre-answer persist erases the saved line; and afterwards the persist carries
 `PlayedSongs::newest_first_ids`;
 `handlers::browse::lists::show_recently_played` stores the run's rows (clear-then-store, epoch
-bumped) when the service holds no session and the list is non-empty, and fetches otherwise.
+bumped, any in-flight request superseded) when the service holds no session and the list is
+non-empty, and fetches otherwise.
 
 **Pinned by.**
 - `played_songs_recording_a_song_again_moves_its_row_newest` (in `src/ui/transport/recently_played.rs`)
@@ -536,6 +538,8 @@ bumped) when the service holds no session and the list is non-empty, and fetches
 - `a_line_broken_played_id_writes_one_whole_settings_line` (in `src/settings/tests.rs`)
 - `signed_out_recently_played_lists_this_runs_played_songs_newest_first` (in `src/ui/tests/recently_played_tests.rs`)
 - `replaying_a_song_moves_its_row_to_the_newest_played_position` (in `src/ui/tests/recently_played_tests.rs`)
+- `a_played_track_absent_from_the_showing_list_adds_no_played_row` (in `src/ui/tests/recently_played_tests.rs`)
+- `a_superseded_recently_played_fetch_does_not_overwrite_the_played_rows` (in `src/ui/tests/recently_played_tests.rs`)
 - `signed_in_recently_played_still_fetches_the_service_list` (in `src/ui/tests/recently_played_tests.rs`)
 - `resolve_recently_played_is_a_no_op_with_a_session_or_nothing_restored` (in `src/ui/tests/recently_played_tests.rs`)
 - `resolve_recently_played_resolves_each_seeded_id_in_order` (in `src/ui/tests/recently_played_tests.rs`)
