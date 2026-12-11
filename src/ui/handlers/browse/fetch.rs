@@ -19,7 +19,7 @@ use crate::ui::loading::fetch_level;
 use crate::ui::song_groups::{SongGroup, group_row_label};
 use crate::ui::views;
 use crate::ui::years::Year;
-use crate::ui::{Message, SAVED_PLAYLIST_ROW_ID, WinampPlayer};
+use crate::ui::{Message, WinampPlayer};
 
 /// The artists level is fetched: `boot` schedules this for the initial load,
 /// and again once the startup sign-in stores a session; it is also the Retry
@@ -188,10 +188,7 @@ pub(in crate::ui) fn playlists_loaded(
     player
         .browse_cache
         .write_level(cache::LEVEL_PLAYLISTS, &rows);
-    rows.extend(player.saved_playlists.iter().map(|saved| Playlist {
-        id: SAVED_PLAYLIST_ROW_ID.to_string(),
-        name: saved.name.clone(),
-    }));
+    rows = super::playlist_rows_with_saved(player, rows);
     player.playlists.store(rows);
     Task::none()
 }

@@ -857,6 +857,34 @@ fn playlists_loaded_appends_a_sentinel_row_per_saved_list() {
     assert_eq!(player.playlists.items[1].name, "Morning Drive");
 }
 
+// Saving a list updates the cached Playlists rows too, so Back (which does
+// not refetch a parent list) still lists the new saved name beneath the
+// library's playlists.
+#[test]
+fn saving_a_list_updates_the_cached_playlists_rows() {
+    let (mut player, _state) = test_player();
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
+    player.current_view = CurrentView::Songs;
+    player.songs_origin = SongsOrigin::Playlist;
+
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(
+        &mut player,
+        Message::SaveListNameChanged("Morning Drive".to_string()),
+    );
+    let _ = update(&mut player, Message::SaveListSubmitted);
+    let _ = update(&mut player, Message::Back);
+
+    assert_eq!(player.current_view, CurrentView::Playlists);
+    assert_eq!(player.playlists.items.len(), 2);
+    assert_eq!(player.playlists.items[1].id, SAVED_PLAYLIST_ROW_ID);
+    assert_eq!(player.playlists.items[1].name, "Morning Drive");
+}
+
 // Pressing a saved list's sentinel row opens its songs under `SongsOrigin
 // ::UserPlaylist`: the ids resolve through `resolve_song` in saved order, so
 // the songs are stored on the reply like a genre's group. Back returns to
@@ -1083,6 +1111,9 @@ async fn renaming_a_list_with_a_pending_resolution_then_deleting_it_does_not_reo
 
 // Deleting one saved list must not cancel a different saved list's pending
 // resolution: only the reply for the list whose row was removed is stale.
+// The user did leave the Songs view with Back, so that kept resolution is
+// still dropped rather than reopening Songs, but the unrelated delete must
+// leave it in place instead of clearing it.
 #[tokio::test]
 async fn deleting_another_saved_list_keeps_a_pending_resolution() {
     let (mut player, _state) = player_showing_playlists(&["Morning Drive", "Evening Drive"]);
@@ -1096,10 +1127,49 @@ async fn deleting_another_saved_list_keeps_a_pending_resolution() {
     let _ = update(&mut player, Message::DeleteSelectedSavedList);
     assert_eq!(player.saved_playlists.len(), 1);
     assert_eq!(player.saved_playlists[0].name, "Evening Drive");
+    assert!(
+        player
+            .resolving_saved_list
+            .as_ref()
+            .is_some_and(|(name, _)| name == "Evening Drive"),
+        "deleting another list must not cancel Evening Drive's pending resolution"
+    );
 
     let _ = update(&mut player, reply);
-    assert_eq!(player.current_view, CurrentView::Songs);
-    assert_eq!(player.songs.items.len(), 1);
+    assert_eq!(player.current_view, CurrentView::Playlists);
+    assert!(player.songs.items.is_empty());
+}
+
+// A reply that lands after the user leaves the Songs view is dropped: Back
+// during the resolution returns to Playlists, and the late reply must not
+// switch the view back to the saved list's songs.
+#[test]
+fn a_saved_list_reply_after_back_does_not_reopen_the_songs_view() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists.push(crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-1".to_string()],
+    });
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+
+    let epoch = player.playlists.epoch;
+    let task = update(&mut player, Message::PlaylistSelected { epoch, index: 1 });
+    let reply = futures::executor::block_on(task_output(task, "saved-list resolution"));
+
+    // The user leaves the loading Songs view before the reply lands.
+    let _ = update(&mut player, Message::Back);
+    assert_eq!(player.current_view, CurrentView::Playlists);
+
+    let _ = update(&mut player, reply);
+    assert_eq!(
+        player.current_view,
+        CurrentView::Playlists,
+        "a late saved-list reply must not reopen the Songs view"
+    );
+    assert!(player.songs.items.is_empty());
 }
 
 // A Sort of the Playlists view can move each sentinel row, so the press

@@ -32,7 +32,7 @@ use crate::ui::views::{
 use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
 
 use super::browse::selection::show_group_songs;
-use super::browse::switch_view;
+use super::browse::{refresh_saved_playlist_rows, switch_view};
 use super::{focus_input, restore_window_before};
 
 fn saved_playlist_index(player: &WinampPlayer, name: &str) -> Option<usize> {
@@ -180,18 +180,27 @@ pub(in crate::ui) fn save_list_submitted(player: &mut WinampPlayer) -> Task<Mess
     if service.session().is_none() {
         player.save_list_open = false;
         player.save_list_note = None;
+        // The Playlists view may be a cached parent list the user returns to
+        // with Back, which does not refetch; update its sentinel rows now so
+        // the save is visible there without a reload.
+        refresh_saved_playlist_rows(player);
         return Task::none();
     }
     player.save_list_note = Some(SAVE_LIST_SYNC_SAVING_NOTE);
     // This save's reply is the panel's current one; an older in-flight save's
     // reply must not replace its note.
     player.save_list_sync_epoch += 1;
-    sync_into(
+    let task = sync_into(
         &service,
         player.save_list_sync_epoch,
         name.to_string(),
         song_ids,
-    )
+    );
+    // The Playlists view may be a cached parent list the user returns to with
+    // Back, which does not refetch; update its sentinel rows now so the save
+    // is visible there without a reload.
+    refresh_saved_playlist_rows(player);
+    task
 }
 
 /// The signed-in save's Apple Music half as a task: create a playlist named
@@ -697,6 +706,12 @@ pub(in crate::ui) fn resolve_into(
 /// or a year's group stores, where `name` is the pending resolution's saved
 /// list — the target Delete removes from. The rows play, sort, reverse,
 /// shuffle, and report through the ordinary song-list paths from here.
+///
+/// The reply is applied only while the Songs view is still showing: `Back`
+/// leaves a loading saved list for its Playlists rows without issuing a newer
+/// songs request, so the generation re-check alone cannot drop this reply.
+/// Storing it then would make `show_group_songs` switch the view back to Songs
+/// after the user left, so a reply that outlived its view is dropped here.
 pub(in crate::ui) fn user_playlist_loaded(
     player: &mut WinampPlayer,
     songs: Vec<crate::library::Song>,
@@ -705,5 +720,8 @@ pub(in crate::ui) fn user_playlist_loaded(
         .resolving_saved_list
         .take()
         .map_or_else(String::new, |(name, _)| name);
+    if player.current_view != CurrentView::Songs {
+        return Task::none();
+    }
     show_group_songs(player, songs, SongsOrigin::UserPlaylist(name))
 }

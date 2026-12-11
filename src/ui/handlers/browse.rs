@@ -15,9 +15,10 @@ use std::future::Future;
 use iced::Task;
 
 use crate::apple_music::{AppleMusicError, AppleMusicService};
+use crate::library::Playlist;
 use crate::ui::browse::BrowseList;
 use crate::ui::loading::fetch_level;
-use crate::ui::{CurrentView, Message, WinampPlayer};
+use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, WinampPlayer};
 
 pub(in crate::ui) mod context;
 pub(in crate::ui) mod fetch;
@@ -109,6 +110,48 @@ pub(super) fn switch_view(player: &mut WinampPlayer, view: CurrentView) {
     player.search_active = false;
     player.current_view = view;
     player.jump_file_visible = false;
+}
+
+/// The Playlists rows for the saved song lists, each carrying the sentinel id
+/// and the saved name, in saved order.
+fn saved_playlist_rows(player: &WinampPlayer) -> impl Iterator<Item = Playlist> + '_ {
+    player.saved_playlists.iter().map(|saved| Playlist {
+        id: SAVED_PLAYLIST_ROW_ID.to_string(),
+        name: saved.name.clone(),
+    })
+}
+
+/// The library's playlist rows followed by one sentinel row per saved list,
+/// the row set the Playlists view renders.
+fn playlist_rows_with_saved(
+    player: &WinampPlayer,
+    library: impl IntoIterator<Item = Playlist>,
+) -> Vec<Playlist> {
+    let mut rows: Vec<Playlist> = library.into_iter().collect();
+    rows.extend(saved_playlist_rows(player));
+    rows
+}
+
+/// Rebuild the cached Playlists rows after a save, so the Playlists view
+/// reached through Back (which does not refetch a parent list) lists the new
+/// saved name beneath the library's rows. A list that has not landed yet is
+/// left alone: its own reply appends the then-current saved lists.
+pub(super) fn refresh_saved_playlist_rows(player: &mut WinampPlayer) {
+    if player.playlists.loading || player.playlists.error.is_some() {
+        return;
+    }
+    let library_rows: Vec<Playlist> = player
+        .playlists
+        .items
+        .iter()
+        .filter(|row| row.id != SAVED_PLAYLIST_ROW_ID)
+        .cloned()
+        .collect();
+    let rows = playlist_rows_with_saved(player, library_rows);
+    if rows == player.playlists.items {
+        return;
+    }
+    player.playlists.store(rows);
 }
 
 /// Navigation replaces the visible list, so leaving the new level at the
