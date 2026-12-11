@@ -83,6 +83,8 @@ mod tests {
             "--prev",
             "--next-album",
             "--prev-album",
+            "--first-track",
+            "--last-track",
             "--shade",
             "--unshade",
             "--playlist-window",

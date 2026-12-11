@@ -96,7 +96,8 @@ stderr says so.
 `nostalgia --version` (or `-V`) prints the version and `nostalgia --help` (or `-h`) prints the
 flags and those two variables, each exiting without opening a window. A running player can also
 be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--prev`,
-`--next-album`, `--prev-album`, `--shade`, `--unshade`, `--playlist-window`,
+`--next-album`, `--prev-album`, `--first-track`, `--last-track`, `--shade`, `--unshade`,
+`--playlist-window`,
 `--visualization-window`, `--equalizer`, `--library`, `--repeat`, `--shuffle`, `--always-on-top`,
 `--time-display`, `--autoscroll`, `--stop-after-current`, `--manual-advance`, `--fade-stop`,
 `--volume <0-100>`,

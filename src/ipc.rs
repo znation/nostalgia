@@ -69,6 +69,12 @@ pub enum Command {
     NextAlbum,
     /// Step to the first track of the previous album in the showing list.
     PreviousAlbum,
+    /// Step to the first track of the showing list, like Ctrl+Z and the
+    /// OPTIONS `Start of list` row.
+    FirstTrack,
+    /// Step to the last track of the showing list, like Ctrl+B and the
+    /// OPTIONS `End of list` row.
+    LastTrack,
     /// Roll the window up into shade mode.
     Shade,
     /// Restore a shaded window.
@@ -124,7 +130,8 @@ pub enum Command {
 
 impl Command {
     /// The canonical wire line for this command: the listener parses exactly
-    /// this spelling, so a client never sends a form the listener would reject.
+    /// this spelling (such as `first-track` or `last-track`), so a client never
+    /// sends a form the listener would reject.
     #[must_use]
     pub fn line(&self) -> String {
         match self {
@@ -137,6 +144,8 @@ impl Command {
             Self::Previous => "prev".to_string(),
             Self::NextAlbum => "next-album".to_string(),
             Self::PreviousAlbum => "prev-album".to_string(),
+            Self::FirstTrack => "first-track".to_string(),
+            Self::LastTrack => "last-track".to_string(),
             Self::Shade => "shade".to_string(),
             Self::Unshade => "unshade".to_string(),
             Self::PlaylistWindow => "playlist-window".to_string(),
@@ -162,9 +171,9 @@ impl Command {
     }
 
     /// The [`Message`] this command delivers to the running player. The
-    /// transport, window, panel, and fade messages are the same ones the
-    /// on-screen controls and keyboard send, so a remote command cannot drift
-    /// from local behavior.
+    /// transport, window, panel, fade, and edge-jump messages are the same ones
+    /// the on-screen controls and keyboard send, so a remote command cannot
+    /// drift from local behavior.
     #[must_use]
     pub(crate) fn message(&self) -> Message {
         match self {
@@ -179,6 +188,8 @@ impl Command {
             Self::Previous => Message::PreviousTrack,
             Self::NextAlbum => Message::NextAlbum,
             Self::PreviousAlbum => Message::PreviousAlbum,
+            Self::FirstTrack => Message::FirstTrack,
+            Self::LastTrack => Message::LastTrack,
             Self::Shade => Message::SetWindowShade(true),
             Self::Unshade => Message::SetWindowShade(false),
             Self::PlaylistWindow => Message::TogglePlaylistWindow,
@@ -218,9 +229,10 @@ impl Command {
 /// [`Command::Visualizer`] one of the three mode words, and for
 /// [`Command::PlayUrl`] the whole remainder of the line after the name,
 /// trimmed, so a URL's own spaces and punctuation survive. The panel commands
-/// [`Command::EqualizerPanel`], [`Command::LibraryPanel`], and
-/// [`Command::FadeStop`], and the relative seeks [`Command::SeekBack`] and
-/// [`Command::SeekForward`], take no argument, like the other toggles. Surrounding
+/// [`Command::EqualizerPanel`], [`Command::LibraryPanel`], [`Command::FadeStop`],
+/// [`Command::FirstTrack`], [`Command::LastTrack`], and the relative seeks
+/// [`Command::SeekBack`] and [`Command::SeekForward`], take no argument, like
+/// the other toggles. Surrounding
 /// whitespace (including the client's trailing newline) is ignored, but a
 /// missing or extra argument is refused rather than guessed at, so a garbled
 /// line cannot act as a different command.
@@ -269,6 +281,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "prev" => Command::Previous,
         "next-album" => Command::NextAlbum,
         "prev-album" => Command::PreviousAlbum,
+        "first-track" => Command::FirstTrack,
+        "last-track" => Command::LastTrack,
         "shade" => Command::Shade,
         "unshade" => Command::Unshade,
         "playlist-window" => Command::PlaylistWindow,
@@ -839,6 +853,8 @@ mod tests {
             Command::Previous,
             Command::NextAlbum,
             Command::PreviousAlbum,
+            Command::FirstTrack,
+            Command::LastTrack,
             Command::Shade,
             Command::Unshade,
             Command::PlaylistWindow,
@@ -900,6 +916,8 @@ mod tests {
             Command::PreviousAlbum.message(),
             Message::PreviousAlbum
         ));
+        assert!(matches!(Command::FirstTrack.message(), Message::FirstTrack));
+        assert!(matches!(Command::LastTrack.message(), Message::LastTrack));
         assert!(matches!(
             Command::Shade.message(),
             Message::SetWindowShade(true)
@@ -1213,6 +1231,8 @@ mod tests {
             "autoscroll on",
             "seek-back now",
             "seek-forward 5",
+            "first-track now",
+            "last-track now",
         ] {
             assert!(parse_line(line).is_err(), "{line:?}");
         }
@@ -1234,6 +1254,8 @@ mod tests {
         );
         assert_eq!(refusal("ok time-display\n", &Command::TimeDisplay), None);
         assert_eq!(refusal("ok autoscroll\n", &Command::Autoscroll), None);
+        assert_eq!(refusal("ok first-track\n", &Command::FirstTrack), None);
+        assert_eq!(refusal("ok last-track\n", &Command::LastTrack), None);
         assert_eq!(refusal("ok seek 42\n", &Command::Seek(42)), None);
         assert_eq!(refusal("ok seek-back\n", &Command::SeekBack), None);
         assert_eq!(refusal("ok seek-forward\n", &Command::SeekForward), None);

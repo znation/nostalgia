@@ -4228,7 +4228,11 @@ persists through the same path as the local control: the `R`/`S`/`A` keys and th
 `Shuffle`, and `Always on Top` OPTIONS rows for the first, second, and last; Ctrl+V and the
 `Stop after current` row for the one-shot; and the `Manual playlist advance` row for the saved
 manual-advance flag, which goes through the same handler that row calls. An argument after any of
-those flags is refused by the same extra-argument check. The display toggles
+those flags is refused by the same extra-argument check. The edge jumps `first-track` and
+`last-track` take no argument, parse back from their wire lines, and map to `Message::FirstTrack`
+and `Message::LastTrack`, so a remote jump runs the same `jump_to_edge_track` path as Ctrl+Z,
+Ctrl+B, and the OPTIONS `Start of list` and `End of list` rows; an argument after either is refused
+by the same extra-argument check. The display toggles
 `time-display` and `autoscroll` follow the same rule: each takes no argument, parses back from its
 wire line, and maps to `Message::ToggleTimeDisplay` and `Message::ToggleAutoscroll`, so a remote
 toggle runs the same handler as the local control and persists through the existing settings
@@ -4337,6 +4341,7 @@ CLI flags.
 - `remote_fade_stop_starts_the_fade_like_shift_v` (in `src/ui/tests/fade_tests.rs`)
 - `remote_fade_stop_on_a_stopped_player_acts_as_stop` (in `src/ui/tests/fade_tests.rs`)
 - `remote_seek_steps_seek_like_the_arrows` (in `src/ui/tests/transport_tests.rs`)
+- `remote_first_and_last_track_jump_like_ctrl_z_and_ctrl_b` (in `src/ui/tests/stepping_tests.rs`)
 - `remote_always_on_top_command_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/window_tests.rs`)
 - `a_malformed_seek_is_refused` (in `src/ipc.rs`)
 - `visualizer_takes_one_of_the_three_saved_mode_words` (in `src/cli.rs`)

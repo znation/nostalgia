@@ -72,7 +72,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
 
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit
-  --next, --prev, --next-album, --prev-album
+  --next, --prev, --next-album, --prev-album, --first-track, --last-track
   --shade, --unshade
   --playlist-window, --visualization-window
   --equalizer, --library
@@ -114,6 +114,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--prev" => CliAction::Remote(Command::Previous),
         "--next-album" => CliAction::Remote(Command::NextAlbum),
         "--prev-album" => CliAction::Remote(Command::PreviousAlbum),
+        "--first-track" => CliAction::Remote(Command::FirstTrack),
+        "--last-track" => CliAction::Remote(Command::LastTrack),
         "--shade" => CliAction::Remote(Command::Shade),
         "--unshade" => CliAction::Remote(Command::Unshade),
         "--playlist-window" => CliAction::Remote(Command::PlaylistWindow),
@@ -481,6 +483,14 @@ mod tests {
             run(&["--prev-album"]),
             CliAction::Remote(Command::PreviousAlbum)
         );
+        assert_eq!(
+            run(&["--first-track"]),
+            CliAction::Remote(Command::FirstTrack)
+        );
+        assert_eq!(
+            run(&["--last-track"]),
+            CliAction::Remote(Command::LastTrack)
+        );
         assert_eq!(run(&["--shade"]), CliAction::Remote(Command::Shade));
         assert_eq!(run(&["--unshade"]), CliAction::Remote(Command::Unshade));
         assert_eq!(
@@ -786,6 +796,20 @@ mod tests {
             }
         );
         assert_eq!(
+            run(&["--first-track", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--first-track".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--last-track", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--last-track".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
             run(&["--equalizer", "on"]),
             CliAction::ExtraArgument {
                 flag: "--equalizer".into(),
@@ -900,6 +924,8 @@ mod tests {
             "--next",
             "--prev",
             "--prev-album",
+            "--first-track",
+            "--last-track",
             "--shade",
             "--unshade",
             "--playlist-window",

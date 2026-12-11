@@ -398,6 +398,18 @@ fn first_track_selects_the_first_song() {
 }
 
 #[test]
+fn remote_first_and_last_track_jump_like_ctrl_z_and_ctrl_b() {
+    use crate::ipc::Command;
+
+    let (mut player, _state) = player_stepping_from(Some("song-1"));
+
+    let task = update(&mut player, Command::FirstTrack.message());
+    assert_track_selected(task, 0, 0);
+    let task = update(&mut player, Command::LastTrack.message());
+    assert_track_selected(task, 0, stepping_songs().len() - 1);
+}
+
+#[test]
 fn last_track_selects_the_last_song() {
     let (mut player, _state) = player_stepping_from(Some("song-0"));
 
