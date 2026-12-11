@@ -5,6 +5,37 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Offline browse cache (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
+
+**Why:** every browse level refetches from Apple Music on every launch, so a
+run with a dead network or expired token shows only error reports even though
+the library's shape is stable. The library model types already derive
+`Serialize`/`Deserialize` (`src/library.rs`), so a cache is one file away.
+
+**Approach:** after each successful `*Loaded` arm, write that level's rows as
+JSON to a cache file beside the settings file (derive the path from the
+`FileStore`'s resolved settings path; `NOSTALGIA_SETTINGS_PATH` moves the cache
+with it; when no path resolves, skip the cache like the settings writer does).
+On a `*LoadFailed`, when the cache holds rows for that level, serve them
+through the existing `BrowseList::store` path and append a note line ("cached
+library — not refreshed") so the user never mistakes stale rows for live
+ones. Writes go through the existing `settings::atomic_write` seam.
+
+**Files touched:** `src/settings/file_store.rs` (cache path), a new
+`src/settings/cache.rs` (read/write rows per level), `src/ui/handlers/browse/`
+(loaded/failed arms), tests, `docs/usage.md`. Feature note: the note line
+renders through each level's list footer (`BrowseList::note` in
+`src/ui/browse.rs` threaded through `src/ui/views/browse/`, `src/ui/player.rs`,
+and `src/ui/screen/library.rs`), because `browse_placeholder` only renders for
+an empty list and a cached serve always carries rows; the grouped Genres,
+Years, and Composers rows (`src/ui/song_groups.rs`) gained the serde derives
+they lacked; `docs/invariants.md` gained an "Offline browse cache" section.
+
+**Acceptance:** a successful artists fetch writes the cache; a later failed
+fetch (injected transport error) renders the cached rows plus the note line;
+with no cache the failure report is unchanged; a corrupt cache file falls back
+to the report; `make check` passes.
+
 ### Browse-row right-click context menu (planned 2026-12-04 by the plan role — done 2026-12-05 by the feature role)
 
 **Why:** Winamp 2.x's playlist answers a right-click with its menu (Add, Load,

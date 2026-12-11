@@ -4,13 +4,17 @@
 
 use crate::library::Song;
 use crate::ui::views::format_minutes_seconds;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 /// The name a song with no key value is grouped under.
 const UNKNOWN: &str = "Unknown";
 
 /// One row of a grouped list: the group's name and the songs filed under it.
-#[derive(Debug, Clone, PartialEq)]
+/// `Serialize`/`Deserialize` back the offline browse cache, which stores the
+/// loaded Genres, Years, and Composers rows beside the settings file like the
+/// other levels'; the songs carry the serde derives, so the group does too.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub(in crate::ui) struct SongGroup {
     pub(in crate::ui) name: String,
     pub(in crate::ui) songs: Vec<Song>,

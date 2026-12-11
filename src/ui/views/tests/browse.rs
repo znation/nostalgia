@@ -195,19 +195,19 @@ fn switching_lists_at_the_same_epoch_rebuilds_cached_rows() {
     let titles = vec!["Shared title".to_string()];
     let labels = vec!["3:30".to_string()];
     let albums = [album];
-    let first = view_albums(&albums, &titles, &labels, 1, None, false, None);
+    let first = view_albums(&albums, &titles, &labels, 1, None, false, None, None);
     let mut tree = Tree::new(first.as_widget());
     assert_eq!(row_build_count() - before, 1);
 
     // Identical text must still invalidate the old list's cache. This also
     // fails with the original text-hashing key, which lacked list identity.
-    let flat = view_all_albums(&albums, &titles, &labels, 1, None, false, None);
+    let flat = view_all_albums(&albums, &titles, &labels, 1, None, false, None, None);
     tree.diff(flat.as_widget());
     assert_eq!(row_build_count() - before, 2);
 
     let renamed = vec!["Different title".to_string()];
     let relabeled = vec!["4:00".to_string()];
-    let back = view_albums(&albums, &renamed, &relabeled, 1, None, false, None);
+    let back = view_albums(&albums, &renamed, &relabeled, 1, None, false, None, None);
     tree.diff(back.as_widget());
     assert_eq!(row_build_count() - before, 3);
     tree.diff(back.as_widget());
@@ -467,9 +467,20 @@ fn construct_every_browse_view(
     epoch: u64,
     loading: bool,
 ) {
-    let _artists = view_artists(artists, &[], epoch, None, loading, None);
-    let _albums = view_albums(albums, &[], &[], epoch, None, loading, None);
-    let _songs = view_songs(songs, &[], &[], epoch, None, loading, None, None, false);
+    let _artists = view_artists(artists, &[], epoch, None, loading, None, None);
+    let _albums = view_albums(albums, &[], &[], epoch, None, loading, None, None);
+    let _songs = view_songs(
+        songs,
+        &[],
+        &[],
+        epoch,
+        None,
+        loading,
+        None,
+        None,
+        false,
+        None,
+    );
     let _songs_marked = view_songs(
         songs,
         &[],
@@ -480,14 +491,46 @@ fn construct_every_browse_view(
         None,
         Some("song-1"),
         false,
+        None,
     );
-    let _songs_selected = view_songs(songs, &[], &[], epoch, Some(0), loading, None, None, false);
-    let _songs_searched = view_songs(songs, &[], &[], epoch, None, loading, None, None, true);
-    let _all_songs = view_all_songs(songs, &[], &[], epoch, None, loading, None, None);
-    let _all_songs_marked =
-        view_all_songs(songs, &[], &[], epoch, None, loading, None, Some("song-1"));
-    let _all_albums = view_all_albums(albums, &[], &[], epoch, None, loading, None);
-    let _playlists = view_playlists(playlists, epoch, None, loading, None);
+    let _songs_selected = view_songs(
+        songs,
+        &[],
+        &[],
+        epoch,
+        Some(0),
+        loading,
+        None,
+        None,
+        false,
+        None,
+    );
+    let _songs_searched = view_songs(
+        songs,
+        &[],
+        &[],
+        epoch,
+        None,
+        loading,
+        None,
+        None,
+        true,
+        None,
+    );
+    let _all_songs = view_all_songs(songs, &[], &[], epoch, None, loading, None, None, None);
+    let _all_songs_marked = view_all_songs(
+        songs,
+        &[],
+        &[],
+        epoch,
+        None,
+        loading,
+        None,
+        Some("song-1"),
+        None,
+    );
+    let _all_albums = view_all_albums(albums, &[], &[], epoch, None, loading, None, None);
+    let _playlists = view_playlists(playlists, epoch, None, loading, None, None);
 }
 
 // The playing row is marked by its white text, not a selection bar; the

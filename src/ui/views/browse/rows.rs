@@ -28,7 +28,7 @@ pub(in crate::ui::views) use self::lazy::LazyRow;
 
 use self::text::{
     ROW_MARKER, album_list_summary, album_row, list_count_summary, row_number_prefix,
-    song_list_summary, song_row,
+    song_list_summary, song_row, with_cache_note,
 };
 
 /// The style for a browse row, colored by whether it is playing or selected.
@@ -341,7 +341,10 @@ fn row_button(
 /// [`scrollable_list`], so every row press selects and the selected row draws
 /// the blue bar. `placeholder` is the caller's [`text::browse_placeholder`] wording
 /// for an empty list. A non-empty list also appends its count-and-time footer
-/// ([`album_list_summary`]), which includes the selected album's running time.
+/// ([`album_list_summary`]), which includes the selected album's running time
+/// and, when `note` is present (the offline-cache serve), the cached-library
+/// wording.
+#[allow(clippy::too_many_arguments)]
 pub(in crate::ui::views) fn album_list<'a>(
     albums: &'a [Album],
     titles: &'a [String],
@@ -350,6 +353,7 @@ pub(in crate::ui::views) fn album_list<'a>(
     epoch: u64,
     selected: Option<usize>,
     placeholder: &'a str,
+    note: Option<&'a str>,
 ) -> Element<'a, Message> {
     let rows = scrollable_list(
         albums.iter().enumerate().map(|(index, album)| {
@@ -367,7 +371,10 @@ pub(in crate::ui::views) fn album_list<'a>(
     if albums.is_empty() {
         return rows;
     }
-    with_footer(rows, album_list_summary(albums, selected))
+    with_footer(
+        rows,
+        with_cache_note(album_list_summary(albums, selected), note),
+    )
 }
 
 /// Appends a loaded list's footer line beneath it, filling the browse panel.
@@ -404,11 +411,15 @@ pub(in crate::ui::views) fn list_with_count<'a>(
     count: usize,
     singular: &str,
     plural: &str,
+    note: Option<&'a str>,
 ) -> Element<'a, Message> {
     if count == 0 {
         return list;
     }
-    with_footer(list, list_count_summary(count, singular, plural))
+    with_footer(
+        list,
+        with_cache_note(list_count_summary(count, singular, plural), note),
+    )
 }
 
 /// Builds a song list: the shared body of [`super::view_songs`],
@@ -420,9 +431,10 @@ pub(in crate::ui::views) fn list_with_count<'a>(
 /// the blue bar. `placeholder` is the caller's [`text::browse_placeholder`]
 /// wording for an empty list; it differs between the callers because only a
 /// search reads as "no matches". A non-empty list also appends the count-and-time
-/// footer ([`song_list_summary`], which includes the selected row's length)
-/// beneath its rows; an empty list returns only the scrollable so its loading,
-/// error, or empty placeholder stays alone.
+/// footer ([`song_list_summary`], which includes the selected row's length,
+/// and the offline-cache note when `note` is present) beneath its rows; an
+/// empty list returns only the scrollable so its loading, error, or empty
+/// placeholder stays alone.
 #[allow(clippy::too_many_arguments)]
 pub(in crate::ui::views) fn song_list<'a>(
     songs: &'a [Song],
@@ -433,6 +445,7 @@ pub(in crate::ui::views) fn song_list<'a>(
     selected: Option<usize>,
     current_track: Option<&str>,
     placeholder: &'a str,
+    note: Option<&'a str>,
 ) -> Element<'a, Message> {
     let list = scrollable_list(
         songs.iter().enumerate().map(|(index, song)| {
@@ -451,7 +464,10 @@ pub(in crate::ui::views) fn song_list<'a>(
     if songs.is_empty() {
         return list;
     }
-    with_footer(list, song_list_summary(songs, selected))
+    with_footer(
+        list,
+        with_cache_note(song_list_summary(songs, selected), note),
+    )
 }
 
 /// The row text sizes are literals the builders consume and iced exposes no

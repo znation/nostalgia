@@ -28,6 +28,7 @@ pub(super) mod rows;
 
 use rows::text::{
     album_count_label, artist_list_summary, artist_row, browse_placeholder, playlist_row,
+    with_cache_note,
 };
 use rows::{album_list, list_with_count, scrollable_list, song_list, with_footer};
 
@@ -52,7 +53,8 @@ pub(crate) fn artist_album_count_label(artist: &Artist) -> Cow<'static, str> {
 /// failure wins. Built by [`scrollable_list`] from the [`artist_row`] mapping;
 /// a non-empty list also appends its artist-count and album-total footer
 /// ([`artist_list_summary`]), which puts the selected artist's album count
-/// before the total.
+/// before the total and, when `note` is present (the offline-cache serve),
+/// the cached-library wording.
 pub fn view_artists<'a>(
     artists: &'a [Artist],
     labels: &'a [String],
@@ -60,6 +62,7 @@ pub fn view_artists<'a>(
     selected: Option<usize>,
     loading: bool,
     error: Option<&'a str>,
+    note: Option<&'a str>,
 ) -> Element<'a, Message> {
     let list = scrollable_list(
         artists
@@ -74,7 +77,10 @@ pub fn view_artists<'a>(
     if artists.is_empty() {
         list
     } else {
-        with_footer(list, artist_list_summary(artists, selected))
+        with_footer(
+            list,
+            with_cache_note(artist_list_summary(artists, selected), note),
+        )
     }
 }
 
@@ -87,6 +93,7 @@ pub fn view_artists<'a>(
 /// duration. `selected` paints that row's blue bar. `loading` and `error`
 /// select the placeholder wording (see [`browse_placeholder`]); a fetch
 /// failure wins. Built by [`album_list`] from the [`rows::text::album_row`] mapping.
+#[allow(clippy::too_many_arguments)]
 pub fn view_albums<'a>(
     albums: &'a [Album],
     titles: &'a [String],
@@ -95,6 +102,7 @@ pub fn view_albums<'a>(
     selected: Option<usize>,
     loading: bool,
     error: Option<&'a str>,
+    note: Option<&'a str>,
 ) -> Element<'a, Message> {
     album_list(
         albums,
@@ -104,6 +112,7 @@ pub fn view_albums<'a>(
         epoch,
         selected,
         browse_placeholder(&CurrentView::Albums, loading, error, false),
+        note,
     )
 }
 
@@ -129,6 +138,7 @@ pub fn view_songs<'a>(
     error: Option<&'a str>,
     current_track: Option<&str>,
     search_active: bool,
+    note: Option<&'a str>,
 ) -> Element<'a, Message> {
     song_list(
         songs,
@@ -139,6 +149,7 @@ pub fn view_songs<'a>(
         selected,
         current_track,
         browse_placeholder(&CurrentView::Songs, loading, error, search_active),
+        note,
     )
 }
 
@@ -160,6 +171,7 @@ pub fn view_all_songs<'a>(
     loading: bool,
     error: Option<&'a str>,
     current_track: Option<&str>,
+    note: Option<&'a str>,
 ) -> Element<'a, Message> {
     song_list(
         songs,
@@ -170,6 +182,7 @@ pub fn view_all_songs<'a>(
         selected,
         current_track,
         browse_placeholder(&CurrentView::AllSongs, loading, error, false),
+        note,
     )
 }
 
@@ -186,6 +199,7 @@ pub fn view_recently_played<'a>(
     loading: bool,
     error: Option<&'a str>,
     current_track: Option<&str>,
+    note: Option<&'a str>,
 ) -> Element<'a, Message> {
     song_list(
         songs,
@@ -196,6 +210,7 @@ pub fn view_recently_played<'a>(
         selected,
         current_track,
         browse_placeholder(&CurrentView::RecentlyPlayed, loading, error, false),
+        note,
     )
 }
 
@@ -208,6 +223,7 @@ pub fn view_recently_played<'a>(
 /// `all_albums` and Back from the songs it opens returns to this list. It
 /// never shows the search wording, because the flat list is not a search's
 /// result. Built by [`album_list`] from the [`rows::text::album_row`] mapping.
+#[allow(clippy::too_many_arguments)]
 pub fn view_all_albums<'a>(
     albums: &'a [Album],
     titles: &'a [String],
@@ -216,6 +232,7 @@ pub fn view_all_albums<'a>(
     selected: Option<usize>,
     loading: bool,
     error: Option<&'a str>,
+    note: Option<&'a str>,
 ) -> Element<'a, Message> {
     album_list(
         albums,
@@ -225,12 +242,14 @@ pub fn view_all_albums<'a>(
         epoch,
         selected,
         browse_placeholder(&CurrentView::AllAlbums, loading, error, false),
+        note,
     )
 }
 
 /// The Recently Added browse view: one row per recently added album, newest
 /// first as given. It mirrors [`view_all_albums`] over its own
 /// `recently_added` list, so Back from the songs it opens returns here.
+#[allow(clippy::too_many_arguments)]
 pub fn view_recently_added<'a>(
     albums: &'a [Album],
     titles: &'a [String],
@@ -239,6 +258,7 @@ pub fn view_recently_added<'a>(
     selected: Option<usize>,
     loading: bool,
     error: Option<&'a str>,
+    note: Option<&'a str>,
 ) -> Element<'a, Message> {
     album_list(
         albums,
@@ -248,6 +268,7 @@ pub fn view_recently_added<'a>(
         epoch,
         selected,
         browse_placeholder(&CurrentView::RecentlyAdded, loading, error, false),
+        note,
     )
 }
 
@@ -263,6 +284,7 @@ pub fn view_playlists<'a>(
     selected: Option<usize>,
     loading: bool,
     error: Option<&'a str>,
+    note: Option<&'a str>,
 ) -> Element<'a, Message> {
     list_with_count(
         scrollable_list(
@@ -275,6 +297,7 @@ pub fn view_playlists<'a>(
         playlists.len(),
         "playlist",
         "playlists",
+        note,
     )
 }
 
@@ -291,6 +314,7 @@ fn grouped_list<'a>(
     view: &CurrentView,
     (epoch, selected): (u64, Option<usize>),
     (loading, error): (bool, Option<&'a str>),
+    note: Option<&'a str>,
     (singular, plural): (&'static str, &'static str),
 ) -> Element<'a, Message> {
     let list = scrollable_list(
@@ -309,7 +333,10 @@ fn grouped_list<'a>(
     if groups.is_empty() {
         return list;
     }
-    with_footer(list, group_list_summary(groups, selected, singular, plural))
+    with_footer(
+        list,
+        with_cache_note(group_list_summary(groups, selected, singular, plural), note),
+    )
 }
 
 /// The Genres browse view: one row per genre, in the order given, each
@@ -324,6 +351,7 @@ pub fn view_genres<'a>(
     selected: Option<usize>,
     loading: bool,
     error: Option<&'a str>,
+    note: Option<&'a str>,
 ) -> Element<'a, Message> {
     grouped_list(
         genres,
@@ -331,6 +359,7 @@ pub fn view_genres<'a>(
         &CurrentView::Genres,
         (epoch, selected),
         (loading, error),
+        note,
         ("genre", "genres"),
     )
 }
@@ -344,6 +373,7 @@ pub fn view_years<'a>(
     selected: Option<usize>,
     loading: bool,
     error: Option<&'a str>,
+    note: Option<&'a str>,
 ) -> Element<'a, Message> {
     grouped_list(
         years,
@@ -351,6 +381,7 @@ pub fn view_years<'a>(
         &CurrentView::Years,
         (epoch, selected),
         (loading, error),
+        note,
         ("year", "years"),
     )
 }
@@ -484,6 +515,7 @@ pub fn view_composers<'a>(
     selected: Option<usize>,
     loading: bool,
     error: Option<&'a str>,
+    note: Option<&'a str>,
 ) -> Element<'a, Message> {
     grouped_list(
         composers,
@@ -491,6 +523,7 @@ pub fn view_composers<'a>(
         &CurrentView::Composers,
         (epoch, selected),
         (loading, error),
+        note,
         ("composer", "composers"),
     )
 }

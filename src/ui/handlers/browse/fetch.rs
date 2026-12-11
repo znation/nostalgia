@@ -10,11 +10,13 @@
 use iced::Task;
 
 use crate::library::{Album, Artist, Playlist, Song};
+use crate::settings::cache;
+use crate::settings::cache::{BrowseCache, CACHED_LIBRARY_NOTE};
 use crate::ui::browse::BrowseList;
 use crate::ui::composers::Composer;
 use crate::ui::genres::Genre;
 use crate::ui::loading::fetch_level;
-use crate::ui::song_groups::group_row_label;
+use crate::ui::song_groups::{SongGroup, group_row_label};
 use crate::ui::views;
 use crate::ui::years::Year;
 use crate::ui::{Message, SAVED_PLAYLIST_ROW_ID, WinampPlayer};
@@ -35,11 +37,11 @@ pub(in crate::ui) fn load_artists(player: &mut WinampPlayer) -> Task<Message> {
     )
 }
 
-/// The artists fetch landed: store the rows in the artists list, caching each
-/// row's album-count label (see `BrowseList::store_with_labels`) so a view
-/// refresh borrows it instead of formatting the same `"N albums"` text again.
-/// The artist names stay borrowed from the rows, so only the label cache is
-/// populated.
+/// The artists fetch landed: store the rows in the artists list, write them
+/// to the offline browse cache, and cache each row's album-count label (see
+/// `BrowseList::store_with_labels`) so a view refresh borrows it instead of
+/// formatting the same `"N albums"` text again. The artist names stay
+/// borrowed from the rows, so only the label cache is populated.
 pub(in crate::ui) fn artists_loaded(
     player: &mut WinampPlayer,
     artists: Vec<Artist>,
@@ -47,12 +49,19 @@ pub(in crate::ui) fn artists_loaded(
     player.artists.store_with_labels(artists, |artist| {
         views::artist_album_count_label(artist).into_owned()
     });
+    player
+        .browse_cache
+        .write_level(cache::LEVEL_ARTISTS, &player.artists.items);
     Task::none()
 }
 
-/// The albums fetch landed: store the rows in the albums list, caching each
-/// row's display title and formatted running time (see [`store_albums`]).
+/// The albums fetch landed: store the rows in the albums list, write them to
+/// the offline browse cache, then cache each row's display title and
+/// formatted running time (see [`store_albums`]).
 pub(in crate::ui) fn albums_loaded(player: &mut WinampPlayer, albums: Vec<Album>) -> Task<Message> {
+    player
+        .browse_cache
+        .write_level(cache::LEVEL_ALBUMS, &albums);
     store_albums(&mut player.albums, albums);
     Task::none()
 }
@@ -61,7 +70,16 @@ pub(in crate::ui) fn albums_loaded(player: &mut WinampPlayer, albums: Vec<Album>
 /// running time once (see `BrowseList::store_with_row_text`), the album twin
 /// of [`store_songs`]. Without the cache a view refresh re-joins every album's
 /// artist and title and reformats every running time, and the flat All Albums
-/// list can hold the whole library.
+/// list can hold the whole library. Shared by the album levels' success and
+/// failure handlers' cached serve.
+/// Store a loaded grouped list (Genres, Years, or Composers), caching each
+/// row's song-count and playing-time label. Shared by the three group
+/// levels' success and failure handlers' cached serve; the group rows are
+/// all [`SongGroup`]s.
+fn store_grouped(list: &mut BrowseList<SongGroup>, rows: Vec<SongGroup>) {
+    list.store_with_labels(rows, group_row_label);
+}
+
 fn store_albums(list: &mut BrowseList<Album>, albums: Vec<Album>) {
     list.store_with_row_text(
         albums,
@@ -70,12 +88,13 @@ fn store_albums(list: &mut BrowseList<Album>, albums: Vec<Album>) {
     );
 }
 
-/// The songs fetch landed: store the rows in the songs list. Cache each
-/// row's display title and formatted length once, when the list loads, so a
-/// view refresh borrows them instead of re-joining every artist and title
-/// and formatting every row's duration again (see
-/// `BrowseList::store_with_row_text`).
+/// The songs fetch landed: store the rows in the songs list, write them to
+/// the offline browse cache, then cache each row's display title and
+/// formatted length once, when the list loads, so a view refresh borrows
+/// them instead of re-joining every artist and title and formatting every
+/// row's duration again (see `BrowseList::store_with_row_text`).
 pub(in crate::ui) fn songs_loaded(player: &mut WinampPlayer, songs: Vec<Song>) -> Task<Message> {
+    player.browse_cache.write_level(cache::LEVEL_SONGS, &songs);
     store_songs(&mut player.songs, songs);
     Task::none()
 }
@@ -83,7 +102,7 @@ pub(in crate::ui) fn songs_loaded(player: &mut WinampPlayer, songs: Vec<Song>) -
 /// Store a loaded song list, caching each row's display title and formatted
 /// length once (see `BrowseList::store_with_row_text`). Shared by
 /// [`songs_loaded`], [`all_songs_loaded`] and [`recently_played_loaded`] so they stay in
-/// sync.
+/// sync, and by the same levels' cached serve in the failure handlers.
 pub(super) fn store_songs(list: &mut BrowseList<Song>, songs: Vec<Song>) {
     list.store_with_row_text(
         songs,
@@ -98,6 +117,9 @@ pub(in crate::ui) fn all_songs_loaded(
     player: &mut WinampPlayer,
     songs: Vec<Song>,
 ) -> Task<Message> {
+    player
+        .browse_cache
+        .write_level(cache::LEVEL_ALL_SONGS, &songs);
     store_songs(&mut player.all_songs, songs);
     Task::none()
 }
@@ -108,6 +130,9 @@ pub(in crate::ui) fn all_albums_loaded(
     player: &mut WinampPlayer,
     albums: Vec<Album>,
 ) -> Task<Message> {
+    player
+        .browse_cache
+        .write_level(cache::LEVEL_ALL_ALBUMS, &albums);
     store_albums(&mut player.all_albums, albums);
     Task::none()
 }
@@ -118,6 +143,9 @@ pub(in crate::ui) fn recently_added_loaded(
     player: &mut WinampPlayer,
     albums: Vec<Album>,
 ) -> Task<Message> {
+    player
+        .browse_cache
+        .write_level(cache::LEVEL_RECENTLY_ADDED, &albums);
     store_albums(&mut player.recently_added, albums);
     Task::none()
 }
@@ -128,6 +156,9 @@ pub(in crate::ui) fn recently_played_loaded(
     player: &mut WinampPlayer,
     songs: Vec<Song>,
 ) -> Task<Message> {
+    player
+        .browse_cache
+        .write_level(cache::LEVEL_RECENTLY_PLAYED, &songs);
     store_songs(&mut player.recently_played, songs);
     Task::none()
 }
@@ -135,14 +166,20 @@ pub(in crate::ui) fn recently_played_loaded(
 /// The playlists fetch landed: store the rows in the playlists list, then
 /// append one sentinel row per saved song list, so the Playlists view renders
 /// them after the library's own rows with continued row numbering through
-/// the ordinary row builder and the footer counts them. The failure view is
-/// unchanged: a failed fetch stores the report instead, so a saved list row
-/// cannot be pressed against a list that never landed.
+/// the ordinary row builder and the footer counts them. The cached rows hold
+/// the library's own playlists alone; a failed fetch serves them through
+/// [`fail_serving_cache`] without the sentinels, so a saved list row is
+/// never pressed against a list the cache never carried.
 pub(in crate::ui) fn playlists_loaded(
     player: &mut WinampPlayer,
     playlists: Vec<Playlist>,
 ) -> Task<Message> {
     let mut rows = playlists;
+    // The cache holds the library's own playlists only: the saved sentinel
+    // rows below come from the settings snapshot, which is already persisted.
+    player
+        .browse_cache
+        .write_level(cache::LEVEL_PLAYLISTS, &rows);
     rows.extend(player.saved_playlists.iter().map(|saved| Playlist {
         id: SAVED_PLAYLIST_ROW_ID.to_string(),
         name: saved.name.clone(),
@@ -151,126 +188,230 @@ pub(in crate::ui) fn playlists_loaded(
     Task::none()
 }
 
-/// Record a fetch failure on one browse list and leave the UI task-free.
-/// The per-list handlers below differ only in which list they name, so the
-/// shared body — `BrowseList::fail` plus the empty task — lives here once.
-fn fail_list<T>(list: &mut BrowseList<T>, report: String) -> Task<Message> {
+/// Record a fetch failure on one browse list, or serve the offline browse
+/// cache instead. When `cache` holds non-empty rows for `level`, they are
+/// stored through the same store call the level's success handler uses (the
+/// `serve` closure, so cached rows render exactly like live ones) and the
+/// note [`CACHED_LIBRARY_NOTE`] is appended for the view's footer; when the
+/// cache holds nothing usable — no file, a corrupt one, or no rows — the
+/// plain `report` is recorded and the buffer stays empty, unchanged from the
+/// pre-cache behavior. Leave the UI task-free either way.
+fn fail_serving_cache<T: serde::de::DeserializeOwned>(
+    cache: &BrowseCache,
+    level: &str,
+    list: &mut BrowseList<T>,
+    report: String,
+    serve: impl FnOnce(&mut BrowseList<T>, Vec<T>),
+) -> Task<Message> {
+    if let Some(rows) = cache.read_level(level).filter(|rows| !rows.is_empty()) {
+        serve(list, rows);
+        list.note = Some(CACHED_LIBRARY_NOTE.to_string());
+        return Task::none();
+    }
     list.fail(report);
     Task::none()
 }
 
 /// The artists fetch failed: record the report so the browse panel can show
 /// why the list is empty instead of misreading the failure as an empty
-/// library.
+/// library — or, when the offline cache holds the artists rows, serve them
+/// with [`CACHED_LIBRARY_NOTE`] appended (see [`fail_serving_cache`]).
 pub(in crate::ui) fn artists_load_failed(
     player: &mut WinampPlayer,
     report: String,
 ) -> Task<Message> {
-    fail_list(&mut player.artists, report)
+    fail_serving_cache(
+        &player.browse_cache,
+        cache::LEVEL_ARTISTS,
+        &mut player.artists,
+        report,
+        |list, rows| {
+            list.store_with_labels(rows, |artist| {
+                views::artist_album_count_label(artist).into_owned()
+            })
+        },
+    )
 }
 
-/// The albums fetch failed: record the report on the albums list.
+/// The albums fetch failed: record the report on the albums list, or serve
+/// the cached rows (see [`fail_serving_cache`]).
 pub(in crate::ui) fn albums_load_failed(
     player: &mut WinampPlayer,
     report: String,
 ) -> Task<Message> {
-    fail_list(&mut player.albums, report)
+    fail_serving_cache(
+        &player.browse_cache,
+        cache::LEVEL_ALBUMS,
+        &mut player.albums,
+        report,
+        store_albums,
+    )
 }
 
-/// The songs fetch failed: record the report on the songs list.
+/// The songs fetch failed: record the report on the songs list, or serve the
+/// cached rows (see [`fail_serving_cache`]).
 pub(in crate::ui) fn songs_load_failed(player: &mut WinampPlayer, report: String) -> Task<Message> {
-    fail_list(&mut player.songs, report)
+    fail_serving_cache(
+        &player.browse_cache,
+        cache::LEVEL_SONGS,
+        &mut player.songs,
+        report,
+        store_songs,
+    )
 }
 
 /// The flat whole-library songs fetch failed: record the report on the All
-/// Songs list.
+/// Songs list, or serve the cached rows (see [`fail_serving_cache`]).
 pub(in crate::ui) fn all_songs_load_failed(
     player: &mut WinampPlayer,
     report: String,
 ) -> Task<Message> {
-    fail_list(&mut player.all_songs, report)
+    fail_serving_cache(
+        &player.browse_cache,
+        cache::LEVEL_ALL_SONGS,
+        &mut player.all_songs,
+        report,
+        store_songs,
+    )
 }
 
 /// The flat whole-library albums fetch failed: record the report on the All
-/// Albums list.
+/// Albums list, or serve the cached rows (see [`fail_serving_cache`]).
 pub(in crate::ui) fn all_albums_load_failed(
     player: &mut WinampPlayer,
     report: String,
 ) -> Task<Message> {
-    fail_list(&mut player.all_albums, report)
+    fail_serving_cache(
+        &player.browse_cache,
+        cache::LEVEL_ALL_ALBUMS,
+        &mut player.all_albums,
+        report,
+        store_albums,
+    )
 }
 
 /// The recently added albums fetch failed: record the report on the Recently
-/// Added list.
+/// Added list, or serve the cached rows (see [`fail_serving_cache`]).
 pub(in crate::ui) fn recently_added_load_failed(
     player: &mut WinampPlayer,
     report: String,
 ) -> Task<Message> {
-    fail_list(&mut player.recently_added, report)
+    fail_serving_cache(
+        &player.browse_cache,
+        cache::LEVEL_RECENTLY_ADDED,
+        &mut player.recently_added,
+        report,
+        store_albums,
+    )
 }
 
 /// The genres grouping landed: store the rows in the genres list, caching
-/// each row's song-count and playing-time label.
+/// each row's song-count and playing-time label, and write them to the
+/// offline browse cache.
 pub(in crate::ui) fn genres_loaded(player: &mut WinampPlayer, genres: Vec<Genre>) -> Task<Message> {
+    player
+        .browse_cache
+        .write_level(cache::LEVEL_GENRES, &genres);
     player.genres.store_with_labels(genres, group_row_label);
     Task::none()
 }
 
 /// The years grouping landed: store the rows in the years list, caching each
-/// row's song-count and playing-time label.
+/// row's song-count and playing-time label, and write them to the offline
+/// browse cache.
 pub(in crate::ui) fn years_loaded(player: &mut WinampPlayer, years: Vec<Year>) -> Task<Message> {
+    player.browse_cache.write_level(cache::LEVEL_YEARS, &years);
     player.years.store_with_labels(years, group_row_label);
     Task::none()
 }
 
 /// The years fetch failed: record the report on the years list.
 pub(in crate::ui) fn years_load_failed(player: &mut WinampPlayer, report: String) -> Task<Message> {
-    fail_list(&mut player.years, report)
+    fail_serving_cache(
+        &player.browse_cache,
+        cache::LEVEL_YEARS,
+        &mut player.years,
+        report,
+        store_grouped,
+    )
 }
 
 /// The composers grouping landed: store the rows in the composers list,
-/// caching each row's song-count and playing-time label.
+/// caching each row's song-count and playing-time label, and write them to
+/// the offline browse cache.
 pub(in crate::ui) fn composers_loaded(
     player: &mut WinampPlayer,
     composers: Vec<Composer>,
 ) -> Task<Message> {
+    player
+        .browse_cache
+        .write_level(cache::LEVEL_COMPOSERS, &composers);
     player
         .composers
         .store_with_labels(composers, group_row_label);
     Task::none()
 }
 
-/// The composers fetch failed: record the report on the composers list.
+/// The composers fetch failed: record the report on the composers list, or
+/// serve the cached rows (see [`fail_serving_cache`]).
 pub(in crate::ui) fn composers_load_failed(
     player: &mut WinampPlayer,
     report: String,
 ) -> Task<Message> {
-    fail_list(&mut player.composers, report)
+    fail_serving_cache(
+        &player.browse_cache,
+        cache::LEVEL_COMPOSERS,
+        &mut player.composers,
+        report,
+        store_grouped,
+    )
 }
 
 /// The recently played songs fetch failed: record the report on the Recently
-/// Played list.
+/// Played list, or serve the cached rows (see [`fail_serving_cache`]).
 pub(in crate::ui) fn recently_played_load_failed(
     player: &mut WinampPlayer,
     report: String,
 ) -> Task<Message> {
-    fail_list(&mut player.recently_played, report)
+    fail_serving_cache(
+        &player.browse_cache,
+        cache::LEVEL_RECENTLY_PLAYED,
+        &mut player.recently_played,
+        report,
+        store_songs,
+    )
 }
 
-/// The playlists fetch failed: record the report on the playlists list.
+/// The playlists fetch failed: record the report on the playlists list, or
+/// serve the cached rows (see [`fail_serving_cache`]). The serve is the
+/// plain `store` path: the cache holds the library's own playlists, and the
+/// saved sentinel rows the success handler appends are not cached rows.
 pub(in crate::ui) fn playlists_load_failed(
     player: &mut WinampPlayer,
     report: String,
 ) -> Task<Message> {
-    fail_list(&mut player.playlists, report)
+    fail_serving_cache(
+        &player.browse_cache,
+        cache::LEVEL_PLAYLISTS,
+        &mut player.playlists,
+        report,
+        BrowseList::store,
+    )
 }
 
-/// The genres fetch failed: record the report on the genres list.
+/// The genres fetch failed: record the report on the genres list, or serve
+/// the cached rows (see [`fail_serving_cache`]).
 pub(in crate::ui) fn genres_load_failed(
     player: &mut WinampPlayer,
     report: String,
 ) -> Task<Message> {
-    fail_list(&mut player.genres, report)
+    fail_serving_cache(
+        &player.browse_cache,
+        cache::LEVEL_GENRES,
+        &mut player.genres,
+        report,
+        store_grouped,
+    )
 }
 
 /// A browse reply stamped with the generation that produced it. The

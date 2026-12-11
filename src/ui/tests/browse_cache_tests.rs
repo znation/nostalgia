@@ -1,0 +1,374 @@
+//! The offline browse cache's UI wiring: a successful `*Loaded` fetch writes
+//! its level's rows beside the settings file, and a `*LoadFailed` fetch
+//! serves those rows with the cached-library note instead of the report —
+//! unless the cache holds nothing usable, which leaves the report unchanged.
+//! The file format, path derivation, and corrupt-file fallback are pinned in
+//! `src/settings/cache.rs`; these tests pin the handlers around them.
+
+use crate::settings::cache::{self, BrowseCache, CACHED_LIBRARY_NOTE};
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use super::*;
+use support::test_player;
+
+/// A unique scratch directory the cache can be pointed at, removed by the
+/// caller after its test.
+fn scratch_root(label: &str) -> PathBuf {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root = std::env::temp_dir().join(format!(
+        "nostalgia-ui-cache-{label}-{}-{nanos}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&root).unwrap();
+    root
+}
+
+fn player_cached_at(root: &Path) -> WinampPlayer {
+    let (mut player, _state) = test_player();
+    player.browse_cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    player
+}
+
+// A successful artists fetch writes its rows beside the settings file; a
+// later failed fetch serves them with the note appended, so a dead network
+// still shows the library's shape — never mistaken for live rows.
+#[test]
+fn a_loaded_artists_fetch_writes_the_cache_and_a_later_failure_serves_it() {
+    let root = scratch_root("serve");
+    let mut player = player_cached_at(&root);
+
+    let mut artist = sample_artist();
+    artist.album_count = 2;
+    let _ = update(&mut player, Message::ArtistsLoaded(vec![artist]));
+    assert!(
+        root.join(cache::CACHE_FILE_NAME).exists(),
+        "the loaded fetch wrote the cache file"
+    );
+
+    let _ = update(&mut player, Message::ArtistsLoadFailed("boom".to_string()));
+
+    // The rows come back through the artists store path (album counts are
+    // derived display data the file skips, so they read back zeroed and the
+    // labels are recomposed from that), and the note marks them stale.
+    assert_eq!(
+        player
+            .artists
+            .items
+            .iter()
+            .map(|artist| artist.id.as_str())
+            .collect::<Vec<_>>(),
+        ["artist-1"]
+    );
+    assert_eq!(player.artists.note.as_deref(), Some(CACHED_LIBRARY_NOTE));
+    assert!(!player.artists.loading);
+    assert!(
+        player.artists.error.is_none(),
+        "a served cache is not a failure: the report does not replace the rows"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// Without a cache (none written, disabled, or a corrupt file) the failure
+// report is unchanged: empty buffer, report stored, no note.
+#[test]
+fn a_failure_without_usable_cache_keeps_the_report() {
+    // Disabled entirely (the pre-cache behavior every other test still runs
+    // through `test_player`).
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Message::ArtistsLoadFailed("boom".to_string()));
+    assert!(player.artists.items.is_empty());
+    assert_eq!(player.artists.error.as_deref(), Some("boom"));
+    assert_eq!(player.artists.note, None);
+
+    // An empty cached level counts as no cache: an empty fetch is written,
+    // and the failure still reads as the report, not as an empty library.
+    let root = scratch_root("empty");
+    let mut player = player_cached_at(&root);
+    let _ = update(&mut player, Message::ArtistsLoaded(Vec::new()));
+    let _ = update(&mut player, Message::ArtistsLoadFailed("boom".to_string()));
+    assert!(player.artists.items.is_empty());
+    assert_eq!(player.artists.error.as_deref(), Some("boom"));
+    assert_eq!(player.artists.note, None);
+    std::fs::remove_dir_all(&root).unwrap();
+
+    // A corrupt cache file falls back to the report too.
+    let root = scratch_root("corrupt");
+    std::fs::write(root.join(cache::CACHE_FILE_NAME), "not json").unwrap();
+    let mut player = player_cached_at(&root);
+    let _ = update(&mut player, Message::ArtistsLoadFailed("boom".to_string()));
+    assert!(player.artists.items.is_empty());
+    assert_eq!(player.artists.error.as_deref(), Some("boom"));
+    assert_eq!(player.artists.note, None);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A successful load after a cached serve drops the note with the rows, so a
+// refreshed live list does not keep the stale marker.
+#[test]
+fn a_successful_load_after_a_cached_serve_clears_the_note() {
+    let root = scratch_root("clear");
+    let mut player = player_cached_at(&root);
+    let _ = update(&mut player, Message::ArtistsLoaded(vec![sample_artist()]));
+    let _ = update(&mut player, Message::ArtistsLoadFailed("boom".to_string()));
+    assert_eq!(player.artists.note.as_deref(), Some(CACHED_LIBRARY_NOTE));
+
+    let _ = update(&mut player, Message::ArtistsLoaded(vec![sample_artist()]));
+    assert_eq!(player.artists.note, None);
+    assert_eq!(player.artists.error, None);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// The playlists cache holds the library's own playlists alone: the saved
+// sentinel rows the success handler appends are not cached rows, so a cached
+// serve after a failure shows only the library's rows with the note.
+#[test]
+fn a_cached_playlists_serve_carries_no_saved_sentinel_rows() {
+    let root = scratch_root("playlists");
+    let mut player = player_cached_at(&root);
+    player.saved_playlists.push(crate::settings::SavedPlaylist {
+        name: "My list".to_string(),
+        song_ids: vec!["song-1".to_string()],
+    });
+
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    assert_eq!(
+        player.playlists.items.len(),
+        2,
+        "the live load appends the saved sentinel row"
+    );
+
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoadFailed("boom".to_string()),
+    );
+    assert_eq!(
+        player.playlists.items,
+        vec![sample_playlist()],
+        "the cached serve stores the library's rows alone"
+    );
+    assert_eq!(player.playlists.note.as_deref(), Some(CACHED_LIBRARY_NOTE));
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// The note reaches the screen through the list's footer, appended to its
+// count summary, so a cached list reads as stale at a glance.
+#[test]
+fn a_cached_serve_appends_the_note_to_the_list_footer() {
+    let root = scratch_root("footer");
+    let mut player = player_cached_at(&root);
+    let mut artist = sample_artist();
+    artist.album_count = 2;
+    let _ = update(&mut player, Message::ArtistsLoaded(vec![artist]));
+    let _ = update(&mut player, Message::ArtistsLoadFailed("boom".to_string()));
+    player.current_view = crate::ui::CurrentView::Artists;
+
+    let capture = support::captured_root_view_text_bounds(&player);
+    assert!(
+        capture
+            .texts()
+            .any(|text| text == format!("1 artist ({CACHED_LIBRARY_NOTE})")),
+        "the cached-library note is missing from the laid-out footer: {:?}",
+        capture.fragments()
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// The failure handlers and their level keys are eleven copy-paste pairs: a
+// swapped key (say, the albums failure serving the songs cache) compiles and
+// serves the wrong rows. Loading every level with distinguishable rows and
+// failing every level in turn pins each handler to its own cache.
+#[test]
+fn each_failure_level_serves_its_own_cached_rows() {
+    let root = scratch_root("pairs");
+    let mut player = player_cached_at(&root);
+
+    let artist = {
+        let mut artist = sample_artist();
+        artist.name = "Cached artist".to_string();
+        artist
+    };
+    let album = |title: &str| {
+        let mut album = sample_album();
+        album.title = title.to_string();
+        album
+    };
+    let song = |title: &str| {
+        let mut song = sample_song();
+        song.title = title.to_string();
+        song
+    };
+    let playlist = |name: &str| Playlist {
+        id: format!("playlist-{name}"),
+        name: name.to_string(),
+    };
+    let group = |name: &str| crate::ui::song_groups::SongGroup {
+        name: name.to_string(),
+        songs: vec![song("group song")],
+    };
+
+    let _ = update(&mut player, Message::ArtistsLoaded(vec![artist]));
+    let _ = update(
+        &mut player,
+        Message::AlbumsLoaded(vec![album("cached albums")]),
+    );
+    let _ = update(
+        &mut player,
+        Message::SongsLoaded(vec![song("cached songs")]),
+    );
+    let _ = update(
+        &mut player,
+        Message::AllSongsLoaded(vec![song("cached all songs")]),
+    );
+    let _ = update(
+        &mut player,
+        Message::AllAlbumsLoaded(vec![album("cached all albums")]),
+    );
+    let _ = update(
+        &mut player,
+        Message::RecentlyAddedLoaded(vec![album("cached recently added")]),
+    );
+    let _ = update(
+        &mut player,
+        Message::RecentlyPlayedLoaded(vec![song("cached recently played")]),
+    );
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![playlist("cached playlists")]),
+    );
+    let _ = update(
+        &mut player,
+        Message::GenresLoaded(vec![group("cached genres")]),
+    );
+    let _ = update(
+        &mut player,
+        Message::YearsLoaded(vec![group("cached years")]),
+    );
+    let _ = update(
+        &mut player,
+        Message::ComposersLoaded(vec![group("cached composers")]),
+    );
+
+    for message in [
+        Message::ArtistsLoadFailed("a".to_string()),
+        Message::AlbumsLoadFailed("a".to_string()),
+        Message::SongsLoadFailed("a".to_string()),
+        Message::AllSongsLoadFailed("a".to_string()),
+        Message::AllAlbumsLoadFailed("a".to_string()),
+        Message::RecentlyAddedLoadFailed("a".to_string()),
+        Message::RecentlyPlayedLoadFailed("a".to_string()),
+        Message::PlaylistsLoadFailed("a".to_string()),
+        Message::GenresLoadFailed("a".to_string()),
+        Message::YearsLoadFailed("a".to_string()),
+        Message::ComposersLoadFailed("a".to_string()),
+    ] {
+        let _ = update(&mut player, message);
+    }
+
+    assert_eq!(
+        player
+            .artists
+            .items
+            .iter()
+            .map(|a| a.name.as_str())
+            .collect::<Vec<_>>(),
+        ["Cached artist"]
+    );
+    assert_eq!(
+        player
+            .albums
+            .items
+            .iter()
+            .map(|a| a.title.as_str())
+            .collect::<Vec<_>>(),
+        ["cached albums"]
+    );
+    assert_eq!(
+        player
+            .songs
+            .items
+            .iter()
+            .map(|s| s.title.as_str())
+            .collect::<Vec<_>>(),
+        ["cached songs"]
+    );
+    assert_eq!(
+        player
+            .all_songs
+            .items
+            .iter()
+            .map(|s| s.title.as_str())
+            .collect::<Vec<_>>(),
+        ["cached all songs"]
+    );
+    assert_eq!(
+        player
+            .all_albums
+            .items
+            .iter()
+            .map(|a| a.title.as_str())
+            .collect::<Vec<_>>(),
+        ["cached all albums"]
+    );
+    assert_eq!(
+        player
+            .recently_added
+            .items
+            .iter()
+            .map(|a| a.title.as_str())
+            .collect::<Vec<_>>(),
+        ["cached recently added"]
+    );
+    assert_eq!(
+        player
+            .recently_played
+            .items
+            .iter()
+            .map(|s| s.title.as_str())
+            .collect::<Vec<_>>(),
+        ["cached recently played"]
+    );
+    assert_eq!(
+        player
+            .playlists
+            .items
+            .iter()
+            .map(|p| p.name.as_str())
+            .collect::<Vec<_>>(),
+        ["cached playlists"]
+    );
+    assert_eq!(
+        player
+            .genres
+            .items
+            .iter()
+            .map(|g| g.name.clone())
+            .collect::<Vec<_>>(),
+        ["cached genres"]
+    );
+    assert_eq!(
+        player
+            .years
+            .items
+            .iter()
+            .map(|g| g.name.clone())
+            .collect::<Vec<_>>(),
+        ["cached years"]
+    );
+    assert_eq!(
+        player
+            .composers
+            .items
+            .iter()
+            .map(|g| g.name.clone())
+            .collect::<Vec<_>>(),
+        ["cached composers"]
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}

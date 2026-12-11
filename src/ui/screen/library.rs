@@ -23,6 +23,7 @@ pub(super) fn view_library<'a>(
             player.artists.selected(),
             player.artists.loading,
             player.artists.error.as_deref(),
+            player.artists.note.as_deref(),
         ),
         CurrentView::Albums => views::view_albums(
             &player.albums.items,
@@ -32,6 +33,7 @@ pub(super) fn view_library<'a>(
             player.albums.selected(),
             player.albums.loading,
             player.albums.error.as_deref(),
+            player.albums.note.as_deref(),
         ),
         // A second short lock (like the label block above) hands the current
         // track's id to the Songs view so it can mark the playing row. The
@@ -50,6 +52,7 @@ pub(super) fn view_library<'a>(
                 player.songs.error.as_deref(),
                 state.current_track.as_deref(),
                 player.search_active,
+                player.songs.note.as_deref(),
             )
         }
         // The flat whole-library view marks its playing row from the same
@@ -65,6 +68,7 @@ pub(super) fn view_library<'a>(
                 player.all_songs.loading,
                 player.all_songs.error.as_deref(),
                 state.current_track.as_deref(),
+                player.all_songs.note.as_deref(),
             )
         }
         // The flat album list renders like the per-artist Albums view: album
@@ -78,6 +82,7 @@ pub(super) fn view_library<'a>(
             player.all_albums.selected(),
             player.all_albums.loading,
             player.all_albums.error.as_deref(),
+            player.all_albums.note.as_deref(),
         ),
         CurrentView::RecentlyAdded => views::view_recently_added(
             &player.recently_added.items,
@@ -87,6 +92,7 @@ pub(super) fn view_library<'a>(
             player.recently_added.selected(),
             player.recently_added.loading,
             player.recently_added.error.as_deref(),
+            player.recently_added.note.as_deref(),
         ),
         // Like All Songs, the flat recently played list marks its playing row.
         CurrentView::RecentlyPlayed => {
@@ -100,6 +106,7 @@ pub(super) fn view_library<'a>(
                 player.recently_played.loading,
                 player.recently_played.error.as_deref(),
                 state.current_track.as_deref(),
+                player.recently_played.note.as_deref(),
             )
         }
         CurrentView::Genres => views::view_genres(
@@ -109,6 +116,7 @@ pub(super) fn view_library<'a>(
             player.genres.selected(),
             player.genres.loading,
             player.genres.error.as_deref(),
+            player.genres.note.as_deref(),
         ),
         CurrentView::Years => views::view_years(
             &player.years.items,
@@ -117,6 +125,7 @@ pub(super) fn view_library<'a>(
             player.years.selected(),
             player.years.loading,
             player.years.error.as_deref(),
+            player.years.note.as_deref(),
         ),
         CurrentView::Composers => views::view_composers(
             &player.composers.items,
@@ -125,6 +134,7 @@ pub(super) fn view_library<'a>(
             player.composers.selected(),
             player.composers.loading,
             player.composers.error.as_deref(),
+            player.composers.note.as_deref(),
         ),
         CurrentView::Playlists => views::view_playlists(
             &player.playlists.items,
@@ -132,6 +142,7 @@ pub(super) fn view_library<'a>(
             player.playlists.selected(),
             player.playlists.loading,
             player.playlists.error.as_deref(),
+            player.playlists.note.as_deref(),
         ),
     };
 

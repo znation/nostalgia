@@ -624,3 +624,25 @@ fn sorting_or_restoring_rows_drops_the_selection() {
     list.restore_library_order();
     assert_eq!(list.selected(), None);
 }
+
+// The offline-cache serve sets `note` beside the rows; every transition that
+// replaces the rows or records a failure drops it, like `error`, so a stale
+// "cached library" marker can never survive onto a later list.
+#[test]
+fn replacing_or_clearing_or_failing_a_list_drops_the_cache_note() {
+    use crate::settings::cache::CACHED_LIBRARY_NOTE;
+
+    let mut list = loaded(&["a", "b"]);
+    list.note = Some(CACHED_LIBRARY_NOTE.to_string());
+
+    list.store(vec!["live".to_string()]);
+    assert_eq!(list.note, None, "a fresh live load is not a cached serve");
+
+    list.note = Some(CACHED_LIBRARY_NOTE.to_string());
+    list.clear();
+    assert_eq!(list.note, None, "a navigation starts a fresh fetch");
+
+    list.note = Some(CACHED_LIBRARY_NOTE.to_string());
+    list.fail("boom".to_string());
+    assert_eq!(list.note, None, "a failure without a cache has no note");
+}

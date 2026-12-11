@@ -95,6 +95,23 @@ impl FileStore {
         })
     }
 
+    /// The offline browse cache file's path: [`cache::CACHE_FILE_NAME`] beside
+    /// this store's resolved settings path, so `NOSTALGIA_SETTINGS_PATH` moves
+    /// the cache with it and the XDG locations keep it next to the settings
+    /// file. `None` when persistence is disabled (no path resolved) or the
+    /// settings path has no parent directory to sit the cache in — the caller
+    /// then skips the cache exactly as this store skips every save.
+    ///
+    /// [`cache::CACHE_FILE_NAME`]: crate::settings::cache::CACHE_FILE_NAME
+    #[must_use]
+    pub fn cache_path(&self) -> Option<PathBuf> {
+        self.path
+            .as_deref()
+            .and_then(Path::parent)
+            .filter(|dir| !dir.as_os_str().is_empty())
+            .map(|dir| dir.join(crate::settings::cache::CACHE_FILE_NAME))
+    }
+
     /// A store over an explicit path, for tests and callers that already know
     /// where the file belongs.
     #[must_use]

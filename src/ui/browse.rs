@@ -103,6 +103,13 @@ pub(super) struct BrowseList<T> {
     /// (see `views::browse::rows::text::browse_placeholder`), so a backend failure is not
     /// mistaken for an empty library.
     pub(super) error: Option<String>,
+    /// The note the offline-cache serve appended when this level's rows came
+    /// from `crate::settings::cache` after a failed fetch, or `None` while the
+    /// rows are live. The view appends it to the list's footer, so the user
+    /// never mistakes stale rows for live ones. Set only by the cached-serve
+    /// path in `handlers::browse::fetch`; every transition that replaces the
+    /// rows or records a failure drops it, like `error`.
+    pub(super) note: Option<String>,
     /// This level's browse-request counter, shared (`Arc`) with its fetch
     /// tasks so a reply that completes after a newer request for the same
     /// level is recognized as stale (see [`RequestGeneration`]) and does not
@@ -123,6 +130,7 @@ impl<T> BrowseList<T> {
             library_positions: None,
             loading,
             error: None,
+            note: None,
             generation: Arc::new(AtomicU64::new(0)),
         }
     }
@@ -267,6 +275,7 @@ impl<T> BrowseList<T> {
         self.epoch = self.epoch.wrapping_add(1);
         self.loading = false;
         self.error = None;
+        self.note = None;
     }
 
     /// Empties the rows and marks the list loading before a new fetch for this
@@ -286,12 +295,16 @@ impl<T> BrowseList<T> {
         self.library_positions = None;
         self.loading = true;
         self.error = None;
+        self.note = None;
     }
 
     /// Records a failed fetch's report: clears the rows (a navigation already
     /// emptied them via [`Self::clear`], but a failure must never leave stale
     /// rows behind), marks the list not-loading, and stores the report so the
     /// view can show it (see `views::browse::rows::text::browse_placeholder`).
+    /// The offline-cache serve in `handlers::browse::fetch` stores rows through
+    /// [`Self::store`] and sets [`Self::note`] instead, so it must drop any
+    /// earlier note here too.
     pub(super) fn fail(&mut self, report: String) {
         self.items.clear();
         self.titles.clear();
@@ -300,6 +313,7 @@ impl<T> BrowseList<T> {
         self.library_positions = None;
         self.loading = false;
         self.error = Some(report);
+        self.note = None;
     }
 }
 

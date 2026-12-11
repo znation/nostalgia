@@ -315,6 +315,51 @@ that rendered it is still current: a press that outlived its list is a no-op.
 **History.** Reconstructed from "A browse reply is stored after a newer request was issued, so a
 navigation shows the previous level's rows" in `BUGS-FIXED.md`.
 
+## Offline browse cache
+
+**Guarantee.** Every successful `*Loaded` browse fetch writes that level's rows to the offline
+browse cache beside the settings file (`browse-cache.json`, derived from the resolved settings
+path, moved by `NOSTALGIA_SETTINGS_PATH`, and skipped entirely when no settings path resolves —
+like the settings writer). When a level's `*LoadFailed` fetch arrives and the cache holds
+non-empty rows for that level, the failure handler serves those rows through the level's ordinary
+store path instead of clearing to the report, and appends the note `cached library — not
+refreshed`, which the view appends to the list's footer, so stale rows are never mistaken for
+live ones. When the cache holds nothing usable for the level — no file, a corrupt file, or no
+rows — the report behavior is unchanged: the buffer empties and the report is stored. The note is
+dropped by every later store, clear, or fail, so a refreshed live list never keeps the stale
+marker. Writes go through `settings::atomic_write`, so a crash mid-write leaves the previous
+cache intact; the cached Playlists rows hold the library's own playlists alone (the saved
+sentinel rows are not cached rows), and derived display data the model types mark `#[serde(skip)]`
+(album counts, album running times) read back zeroed, with the serving store recomposing the
+labels from that shape.
+
+**Enforced by.** `crate::settings::cache::BrowseCache` in `src/settings/cache.rs` (the JSON map
+read/rewrite, best-effort on both sides) and `FileStore::cache_path` in
+`src/settings/file_store.rs` (the path derivation). The `*Loaded` handlers in
+`src/ui/handlers/browse/fetch.rs` call `BrowseCache::write_level` after storing; the
+`*LoadFailed` handlers call `fail_serving_cache`, which reads the level and either serves it
+through the same store closure the success handler uses — setting `BrowseList::note` in
+`src/ui/browse.rs` — or calls `BrowseList::fail` as before. `init_ui` in `src/ui/mod.rs`
+attaches the cache to the player beside the settings store; `WinampPlayer::new` leaves it
+disabled, which makes every write and cached serve a no-op. The view reads the note through
+text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each level's footer.
+
+**Pinned by.**
+- `a_loaded_artists_fetch_writes_the_cache_and_a_later_failure_serves_it` (in `src/ui/tests/browse_cache_tests.rs`)
+- `a_failure_without_usable_cache_keeps_the_report` (in `src/ui/tests/browse_cache_tests.rs`)
+- `a_successful_load_after_a_cached_serve_clears_the_note` (in `src/ui/tests/browse_cache_tests.rs`)
+- `a_cached_playlists_serve_carries_no_saved_sentinel_rows` (in `src/ui/tests/browse_cache_tests.rs`)
+- `a_cached_serve_appends_the_note_to_the_list_footer` (in `src/ui/tests/browse_cache_tests.rs`)
+- `each_failure_level_serves_its_own_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
+- `replacing_or_clearing_or_failing_a_list_drops_the_cache_note` (in `src/ui/browse/tests.rs`)
+- `a_written_level_reads_back_through_the_same_key` (in `src/settings/cache.rs`)
+- `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write` (in `src/settings/cache.rs`)
+- `writing_one_level_preserves_the_others` (in `src/settings/cache.rs`)
+- `a_disabled_cache_reads_and_writes_nothing` (in `src/settings/cache.rs`)
+- `the_cache_file_sits_beside_the_settings_file_and_carries_every_level` (in `src/settings/cache.rs`)
+- `the_cache_path_follows_the_settings_path_or_is_disabled` (in `src/settings/cache.rs`)
+- `the_file_store_names_the_cache_file_beside_the_settings_file` (in `src/settings/cache.rs`)
+
 ## Signed-out Recently Played
 
 **Guarantee.** While no MusicKit session is stored, the Recently Played button shows the songs

@@ -257,6 +257,18 @@ pub(in crate::ui::views) fn list_count_summary(
     format!("{count} {noun}")
 }
 
+/// Appends the offline-cache note to a loaded list's footer summary, so a
+/// list served from the offline browse cache reads as stale beside its rows
+/// (see `crate::settings::cache::CACHED_LIBRARY_NOTE`, which the failure
+/// handlers set into the list). `None` — a live list — returns the summary
+/// unchanged. Pure, like the summaries it appends to.
+pub(in crate::ui::views) fn with_cache_note(summary: String, note: Option<&str>) -> String {
+    match note {
+        Some(note) => format!("{summary} ({note})"),
+        None => summary,
+    }
+}
+
 /// The count-and-time footer beneath a loaded album list: `"<count> album(s) -
 /// <total>"`, or `"<count> album(s) - <selected>/<total>"` while `selected`
 /// indexes an album in the list (an index past the list falls back to the plain

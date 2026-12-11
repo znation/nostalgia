@@ -44,6 +44,7 @@ pub(in crate::ui) use screen::view;
 use subscriptions::subscriptions;
 
 use crate::settings::Settings;
+use crate::settings::cache::BrowseCache;
 use crate::settings::file_store::FileStore;
 use crate::settings::writer::BackgroundWriter;
 use crate::{apple_music::AppleMusicService, state::AppState};
@@ -76,6 +77,10 @@ pub fn init_ui(
         move || {
             let (mut player, task) = boot(state.clone(), service.clone());
             player.settings_store = Some(Box::new(BackgroundWriter::new(store.clone())));
+            // The offline browse cache sits beside the same settings file the
+            // writer resolved, so it follows `NOSTALGIA_SETTINGS_PATH` too;
+            // with no path it stays disabled and nothing is cached.
+            player.browse_cache = BrowseCache::beside_settings(store.cache_path().as_deref());
             player.adopt_saved_settings(saved.clone());
             let restore = handlers::browse::lists::restore_view(&mut player, saved.library_view());
             (player, Task::batch([task, restore]))

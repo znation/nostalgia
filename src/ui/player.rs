@@ -23,6 +23,7 @@ use crate::equalizer::CustomPreset;
 use crate::library::{Album, Artist, Playlist, Song};
 use crate::settings::SavedPlaylist;
 use crate::settings::Settings;
+use crate::settings::cache::BrowseCache;
 use crate::settings::seam::SettingsWriter;
 use crate::state::AppState;
 
@@ -433,6 +434,12 @@ pub(in crate::ui) struct WinampPlayer {
     /// resolved. `None` in tests and before boot attaches it, which makes
     /// [`Self::persist_settings_if_changed`] a no-op.
     pub(in crate::ui) settings_store: Option<Box<dyn SettingsWriter>>,
+    /// The offline browse cache, attached by `init_ui` beside the settings
+    /// store's path. A `disabled` cache until then (and always in tests):
+    /// every `*Loaded` write and every `*LoadFailed` cached serve becomes a
+    /// no-op, so the failure report the fetch would otherwise show is
+    /// unchanged. See `crate::settings::cache`.
+    pub(in crate::ui) browse_cache: BrowseCache,
     /// The mixer and equalizer snapshot last loaded or saved. `update` compares
     /// the state's current snapshot against it after every message, so only a
     /// message that actually changed one of those values writes the file.
@@ -564,6 +571,7 @@ impl WinampPlayer {
             recently_played_seeded: Vec::new(),
             recently_played_restore_pending: false,
             settings_store: None,
+            browse_cache: BrowseCache::disabled(),
             saved_settings: Settings::default(),
         }
     }

@@ -24,6 +24,7 @@
 //! and the window's size are deliberately not persisted.
 
 pub mod atomic_write;
+pub mod cache;
 pub mod file_store;
 pub mod library_view;
 pub mod seam;

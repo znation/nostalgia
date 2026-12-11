@@ -369,7 +369,17 @@ Unix, so the token is not exposed to other accounts on the machine, and the
 settings directory the player creates for it is made owner-only at creation
 too) — delete the line to
 force the browser flow — and the developer token itself is never saved: it keeps coming from the
-environment, so a saved-token relaunch with the variable unset skips sign-in as today. Playback plays the selected song's Apple Music preview through
+environment, so a saved-token relaunch with the variable unset skips sign-in as today. A browse
+level whose fetch fails while an earlier fetch of the same level succeeded (this run or a previous
+one) shows that level's last fetched rows instead of only the failure report, with the
+rows' footer naming them stale — `cached library — not refreshed` appended after the usual count —
+so a dead network or expired token still shows the library's shape without it passing for live
+rows. The cache is the file `browse-cache.json` beside the settings file (moving the settings file
+with `NOSTALGIA_SETTINGS_PATH` moves the cache with it; with no settings path resolved nothing is
+cached), rewritten after every successful fetch of each level and served only when it holds rows
+for that level: a missing, empty, or corrupt cache — or a level never fetched successfully —
+leaves the plain failure report, and the next successful fetch of a level replaces its cached
+rows. Playback plays the selected song's Apple Music preview through
 `rodio` when the library supplies one, and updates the UI state either way. Pause and Stop silence
 the preview through the audio backend; a pause with no loaded preview stops the transport instead,
 since there is nothing to pause. Play resumes a paused preview, restarts a stopped one from the
