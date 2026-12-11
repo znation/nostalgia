@@ -416,11 +416,12 @@ pub(in crate::ui::views) fn with_footer<'a>(
         .into()
 }
 
-/// Wraps a playlist list in a footer naming how many rows it holds; the other
-/// lists use their count-and-total or count-and-time footers instead. A zero count
-/// returns `list` unchanged: the list is then showing its loading, error, or
-/// empty placeholder, and a `0 artists` footer beneath that wording would
-/// describe rows the panel does not have.
+/// Wraps a playlist list in a footer naming how many rows it holds; the artists
+/// list builds its own count-and-album footer ([`super::view_artists`]) and the
+/// other lists use their count-and-total or count-and-time footers instead. A
+/// zero count returns `list` unchanged: the list is then showing its loading,
+/// error, or empty placeholder, and a `0 playlists` footer beneath that wording
+/// would describe rows the panel does not have.
 pub(in crate::ui::views) fn list_with_count<'a>(
     list: Element<'a, Message>,
     count: usize,
