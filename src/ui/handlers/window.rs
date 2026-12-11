@@ -302,24 +302,59 @@ pub(in crate::ui) fn clamp_into_monitor(
     }
 }
 
+/// A saved launch point stashed where a `Position::SpecificWith` `fn` pointer
+/// can reach it. A window that can open again after a move replaces the slot
+/// every time it opens; an unset (or poisoned) slot clamps the origin.
+struct LaunchSlot(std::sync::Mutex<Option<(f32, f32)>>);
+
+impl LaunchSlot {
+    const fn new() -> Self {
+        Self(std::sync::Mutex::new(None))
+    }
+
+    /// Replace the stored point with `saved`.
+    fn store(&self, saved: (f32, f32)) {
+        if let Ok(mut slot) = self.0.lock() {
+            *slot = Some(saved);
+        }
+    }
+
+    /// The stored point clamped into a `monitor`-sized monitor for a window of
+    /// `window` size.
+    fn clamped(&self, window: iced::Size, monitor: iced::Size) -> iced::Point {
+        let (x, y) = self
+            .0
+            .lock()
+            .ok()
+            .and_then(|saved| *saved)
+            .unwrap_or((0.0, 0.0));
+        clamp_into_monitor(iced::Point::new(x, y), window, monitor)
+    }
+}
+
+/// Where a window opens: the clamped saved point when one is saved, or the
+/// window system's choice when none is. `clamp` reads the saved point out of
+/// its own [`LaunchSlot`] (or [`SAVED_LAUNCH_POSITION`]).
+fn launch_position_with(
+    saved: Option<(f32, f32)>,
+    clamp: fn(iced::Size, iced::Size) -> iced::Point,
+) -> iced::window::Position {
+    match saved {
+        Some(_) => iced::window::Position::SpecificWith(clamp),
+        None => iced::window::Position::Default,
+    }
+}
+
 fn clamped_saved_position(window: iced::Size, monitor: iced::Size) -> iced::Point {
     let (x, y) = SAVED_LAUNCH_POSITION.get().copied().unwrap_or((0.0, 0.0));
     clamp_into_monitor(iced::Point::new(x, y), window, monitor)
 }
 
-/// The playlist editor window's launch position, stashed where its plain `fn`
-/// pointer can reach it (a `fn` cannot close over the saved point). The
-/// playlist window can open again after a move, so `playlist_launch_position`
-/// replaces the slot each time; a poisoned lock falls back to the origin.
-static PLAYLIST_LAUNCH_POSITION: std::sync::Mutex<Option<(f32, f32)>> = std::sync::Mutex::new(None);
+/// The playlist editor window's saved launch point.
+static PLAYLIST_LAUNCH_POSITION: LaunchSlot = LaunchSlot::new();
 
 fn clamped_playlist_position(window: iced::Size, monitor: iced::Size) -> iced::Point {
-    let (x, y) = PLAYLIST_LAUNCH_POSITION
-        .lock()
-        .ok()
-        .and_then(|saved| *saved)
-        .unwrap_or((0.0, 0.0));
-    clamp_into_monitor(iced::Point::new(x, y), window, monitor)
+    PLAYLIST_LAUNCH_POSITION.clamped(window, monitor)
 }
 
 /// Where the playlist editor window opens: its saved screen position, or the
@@ -328,31 +363,17 @@ fn clamped_playlist_position(window: iced::Size, monitor: iced::Size) -> iced::P
 /// time, so a point saved for a monitor that is no longer there reopens on
 /// screen.
 pub(in crate::ui) fn playlist_launch_position(saved: Option<(f32, f32)>) -> iced::window::Position {
-    if let Some((x, y)) = saved {
-        if let Ok(mut slot) = PLAYLIST_LAUNCH_POSITION.lock() {
-            *slot = Some((x, y));
-        }
-        iced::window::Position::SpecificWith(clamped_playlist_position)
-    } else {
-        iced::window::Position::Default
+    if let Some(point) = saved {
+        PLAYLIST_LAUNCH_POSITION.store(point);
     }
+    launch_position_with(saved, clamped_playlist_position)
 }
 
-/// The visualization window's launch position, stashed where its plain `fn`
-/// pointer can reach it (a `fn` cannot close over the saved point). The
-/// visualization window can open again after a move, so
-/// `visualization_launch_position` replaces the slot each time; a poisoned
-/// lock falls back to the origin.
-static VISUALIZATION_LAUNCH_POSITION: std::sync::Mutex<Option<(f32, f32)>> =
-    std::sync::Mutex::new(None);
+/// The visualization window's saved launch point.
+static VISUALIZATION_LAUNCH_POSITION: LaunchSlot = LaunchSlot::new();
 
 fn clamped_visualization_position(window: iced::Size, monitor: iced::Size) -> iced::Point {
-    let (x, y) = VISUALIZATION_LAUNCH_POSITION
-        .lock()
-        .ok()
-        .and_then(|saved| *saved)
-        .unwrap_or((0.0, 0.0));
-    clamp_into_monitor(iced::Point::new(x, y), window, monitor)
+    VISUALIZATION_LAUNCH_POSITION.clamped(window, monitor)
 }
 
 /// Where the visualization window opens: its saved screen position, or the
@@ -363,14 +384,10 @@ fn clamped_visualization_position(window: iced::Size, monitor: iced::Size) -> ic
 pub(in crate::ui) fn visualization_launch_position(
     saved: Option<(f32, f32)>,
 ) -> iced::window::Position {
-    if let Some((x, y)) = saved {
-        if let Ok(mut slot) = VISUALIZATION_LAUNCH_POSITION.lock() {
-            *slot = Some((x, y));
-        }
-        iced::window::Position::SpecificWith(clamped_visualization_position)
-    } else {
-        iced::window::Position::Default
+    if let Some(point) = saved {
+        VISUALIZATION_LAUNCH_POSITION.store(point);
     }
+    launch_position_with(saved, clamped_visualization_position)
 }
 
 /// Where the window opens: the saved screen position, or the window
@@ -382,12 +399,10 @@ pub(in crate::ui) fn visualization_launch_position(
 /// origin is not queried: the clamp is anchored to whatever monitor the
 /// window system picks for the launch.
 pub(in crate::ui) fn launch_position(saved: Option<(f32, f32)>) -> iced::window::Position {
-    if let Some((x, y)) = saved {
-        let _ = SAVED_LAUNCH_POSITION.set((x, y));
-        iced::window::Position::SpecificWith(clamped_saved_position)
-    } else {
-        iced::window::Position::Default
+    if let Some(point) = saved {
+        let _ = SAVED_LAUNCH_POSITION.set(point);
     }
+    launch_position_with(saved, clamped_saved_position)
 }
 
 /// The app window's id, resolved once at boot by the main window's
