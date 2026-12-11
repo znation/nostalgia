@@ -6,6 +6,7 @@
 
 mod output;
 pub(super) mod play;
+pub(super) mod url;
 
 use std::time::Duration;
 
