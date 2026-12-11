@@ -1310,6 +1310,40 @@ fn an_older_save_sync_does_not_replace_a_newer_saves_note() {
     );
 }
 
+// The Rename list row opens the same naming panel, so it starts a fresh sync
+// session too: a save reply issued before the rename panel opened must not
+// write its note there, just as it must not into a reopened Save list panel.
+#[test]
+fn a_save_sync_from_before_a_rename_panel_opened_changes_no_note() {
+    let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
+        crate::test_support::EMPTY_DATA_BODY,
+    ));
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
+    let task = update(&mut player, Message::SaveListSubmitted);
+    let synced = futures::executor::block_on(task_output(task, "save list sync"));
+
+    // The save left a saved list; show the Playlists view and open Rename on
+    // its sentinel row (index 1, after the fetched library playlist).
+    player.current_view = CurrentView::Playlists;
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let _ = update(&mut player, Message::RenameSelectedSavedList);
+    assert!(player.save_list_open);
+    assert_eq!(player.rename_list_target, Some("Mix".to_string()));
+    assert_eq!(player.save_list_note, None, "a rename panel starts clean");
+
+    let _ = update(&mut player, synced);
+    assert_eq!(
+        player.save_list_note, None,
+        "a reply from before the rename panel opened must not write its note"
+    );
+}
+
 // A 401 (a developer token without the write scope) is reported on the
 // panel's note line and never retried — exactly one POST — while the local
 // save stands and the panel stays open.

@@ -4057,9 +4057,10 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   (Apple Music answering 401/403), or `Apple Music save failed` otherwise, the verbatim failure
   logged on stderr. A note stored after the panel closed is cleared by the next open.
   A sync reply writes that note only while its `save_list_sync_epoch` is still current:
-  opening the panel and each accepted save bump the epoch, so a reply from a save issued
-  before the panel was closed and reopened, or superseded by a newer save, changes the
-  note line not at all (a failure is still logged on stderr).
+  opening the panel (the `Save list` toggle or the Playlists `Rename list` row) and each
+  accepted save bump the epoch, so a reply from a save issued before the panel was closed
+  and reopened, superseded by a newer save, or issued before a rename panel opened, changes
+  the note line not at all (a failure is still logged on stderr).
 - `delete_list_submitted` (the panel's `Delete` button) removes the saved list matching the
   trimmed typed name case-insensitively, exactly that entry in stored position, and persists via
   the shared persist sweep; it refuses like the save flow — an empty name shows `Type a name`, a
@@ -4087,7 +4088,9 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   a saved list still carries the row's name; no selection, a library playlist row, or another
   view changes nothing. Opening closes every other transient panel, seeds the box with the row's
   exact stored name (selected so typing replaces it), records that name as
-  `WinampPlayer::rename_list_target`, and schedules only the focus/select work.
+  `WinampPlayer::rename_list_target`, starts a fresh Apple Music sync session
+  (`save_list_sync_epoch` bumps, so a save reply issued before this panel opened changes no
+  note), and schedules only the focus/select work.
 - `rename_list_submitted` commits rename mode: it is a no-op with the panel closed or no target,
   and refuses like the save flow — an empty name (`Type a name`), a name containing `:`
   (`Use it without a colon`), and a line-break name (`Use one line`) each keep the panel open and
@@ -4181,6 +4184,7 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `a_signed_in_save_posts_once_and_reports_the_created_playlist` (in `src/ui/tests/save_list_tests.rs`)
 - `a_save_sync_from_a_closed_and_reopened_panel_changes_no_note` (in `src/ui/tests/save_list_tests.rs`)
 - `an_older_save_sync_does_not_replace_a_newer_saves_note` (in `src/ui/tests/save_list_tests.rs`)
+- `a_save_sync_from_before_a_rename_panel_opened_changes_no_note` (in `src/ui/tests/save_list_tests.rs`)
 - `a_401_save_reports_the_auth_failure_and_keeps_the_local_save` (in `src/ui/tests/save_list_tests.rs`)
 - `the_sync_failure_report_names_the_playlist_and_carries_the_error` (in `src/ui/tests/save_list_tests.rs`)
 

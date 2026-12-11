@@ -5,6 +5,34 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A Rename list panel shows an old Apple Music sync's note (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** Signed in, save a list to Apple Music (the panel keeps its `Saving to Apple
+Music…` note while the POST runs), close the panel, then open the shared naming panel through
+the Playlists context menu's `Rename list` row. When the old POST answers, the rename panel's
+note line changes to that old save's outcome (`Saved to Apple Music`, or a failure note) even
+though the rename panel has issued no save. The saved lists themselves are correct; only the
+visible note is stale.
+
+**Reproduce.** `signed_in_player_showing_songs`, open the Save list panel, name it `Mix`,
+submit, capture the `Message::SaveListSynced` the task produces, show the Playlists view with
+that saved list's sentinel row, open `Rename list` on it, then feed that message to `update`:
+the note becomes `Some("Saved to Apple Music")` instead of `None`. The pinned test is
+`a_save_sync_from_before_a_rename_panel_opened_changes_no_note` in
+`src/ui/tests/save_list_tests.rs`; it failed before the fix with that stale success note.
+
+**Cause.** The earlier sync-epoch fix bumped `save_list_sync_epoch` in `toggle_save_list`'s
+open path only. `rename_list_selected` opens the same panel directly, so an in-flight reply
+from before the rename panel opened still matched the epoch.
+
+**Fix.** `rename_list_selected` bumps `save_list_sync_epoch` when it opens the panel, so the
+rename panel starts a fresh sync session like the Save list toggle's open. `docs/invariants.md`'s
+Saved playlists guarantee names both opening paths.
+
+**Validation gap:** unclear-invariant — the guarantee that every path opening the naming panel
+starts a fresh sync session had to be reconstructed from the epoch fix's intent and written into
+`docs/invariants.md`, since the invariant only named the toggle's open.
+
 ### A Save list panel's in-flight Apple Music sync writes its note into a reopened panel (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** With Apple Music signed in, save the showing song list (the panel

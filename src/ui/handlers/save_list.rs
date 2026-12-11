@@ -312,6 +312,9 @@ pub(in crate::ui) fn rename_list_selected(player: &mut WinampPlayer) -> Task<Mes
     }
     player.close_transient_panels();
     player.save_list_open = true;
+    // A fresh panel session, like the Save list toggle's open: a reply to a
+    // save issued before this panel opened is stale.
+    player.save_list_sync_epoch += 1;
     player.save_list_name = row_name.clone();
     player.save_list_note = None;
     player.rename_list_target = Some(row_name);
