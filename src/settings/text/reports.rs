@@ -156,13 +156,13 @@ pub(super) fn unusable_key_binding_report(
         KeyBindingProblem::MalformedKeysym => format!(
             "ignoring settings line {number}: the '{key}' value '{value}' is not a valid \
              keysym (one character or a named key, optionally prefixed by ctrl+, shift+, \
-             alt+, and logo+), so that action keeps its classic binding; the other \
+             alt+, and logo+), so that action keeps the binding it already had; the other \
              settings lines still load"
         ),
-        KeyBindingProblem::AlreadyClaimed => format!(
+        KeyBindingProblem::AlreadyClaimed { action } => format!(
             "ignoring settings line {number}: the '{key}' value '{value}' is already \
-             claimed by another action's override, so that action keeps its classic \
-             binding; the other settings lines still load"
+             claimed by the '{action}' override, so that action keeps the binding it \
+             already had; the other settings lines still load"
         ),
     }
 }

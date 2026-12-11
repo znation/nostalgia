@@ -354,15 +354,19 @@ pub(crate) enum KeyBindingProblem {
     /// The non-empty value is not a chord [`KeyChord::parse`] accepts.
     MalformedKeysym,
     /// Another action's override already claims this value's chord.
-    AlreadyClaimed,
+    AlreadyClaimed {
+        /// The action whose saved override holds the refused chord.
+        action: &'static str,
+    },
 }
 
 impl Keymap {
     /// Apply one `key-<action>=<keysym>` value to the map. Returns the
     /// [`KeyBindingProblem`] for an unknown action, a malformed keysym, or a
-    /// keysym another action's override already claims (the refused binding
-    /// falls back to this action's default, like every other unusable settings
-    /// value); an empty value is valid and unbinds the action.
+    /// keysym another action's override already claims. A refused binding
+    /// leaves this action with the binding it already had — its classic one
+    /// unless an earlier row moved it — like every other unusable settings
+    /// value; an empty value is valid and unbinds the action.
     pub(crate) fn set(&mut self, action: &str, value: &str) -> Result<(), KeyBindingProblem> {
         let Some(definition) = ACTIONS.iter().find(|entry| entry.name == action) else {
             return Err(KeyBindingProblem::UnknownAction);
@@ -373,12 +377,13 @@ impl Keymap {
             Some(KeyChord::parse(value).ok_or(KeyBindingProblem::MalformedKeysym)?)
         };
         if let Some(chord) = binding
-            && self
+            && let Some(action) = self
                 .overrides
                 .iter()
-                .any(|(other, saved)| *other != definition.name && *saved == Some(chord))
+                .find(|&(other, saved)| *other != definition.name && *saved == Some(chord))
+                .map(|(other, _)| *other)
         {
-            return Err(KeyBindingProblem::AlreadyClaimed);
+            return Err(KeyBindingProblem::AlreadyClaimed { action });
         }
         self.overrides.insert(definition.name, binding);
         Ok(())
@@ -523,7 +528,18 @@ mod tests {
         assert_eq!(keymap.set("next", "j"), Ok(()));
         assert_eq!(
             keymap.set("play", "j"),
-            Err(KeyBindingProblem::AlreadyClaimed)
+            Err(KeyBindingProblem::AlreadyClaimed { action: "next" })
         );
+    }
+
+    #[test]
+    fn an_already_claimed_refusal_names_the_claiming_action() {
+        let mut keymap = Keymap::default();
+        assert_eq!(keymap.set("next", "j"), Ok(()));
+        assert_eq!(
+            keymap.set("stop", "j"),
+            Err(KeyBindingProblem::AlreadyClaimed { action: "next" })
+        );
+        assert_eq!(keymap.override_for("stop"), None);
     }
 }

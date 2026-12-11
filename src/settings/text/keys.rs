@@ -162,7 +162,7 @@ impl Settings {
     /// action, a malformed keysym, or a keysym another override already
     /// claims leaves the map alone and returns that [`KeyBindingProblem`] so
     /// the caller can report both the line and the broken rule; the action
-    /// keeps its classic binding.
+    /// keeps whatever binding it already had.
     pub(super) fn parse_key_binding(
         &mut self,
         key: &str,

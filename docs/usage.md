@@ -579,7 +579,8 @@ optionally prefixed by `ctrl+`, `shift+`, `alt+`, and `logo+` (for example `key-
 `key-volume-up=ctrl+shift+k`); a moved action stops answering its old key, an empty value unbinds
 it (`key-next=`), and an unknown action, malformed keysym, or keysym another override already
 claims is skipped like every other malformed line, with its stderr line naming which rule it
-broke, leaving that action's classic binding in place.
+broke (and, for an already-claimed keysym, the action that holds it), leaving that action with
+the binding it already had — its classic one unless an earlier line moved it.
 Bindings matched by physical key position (Alt+E, Alt+G, Alt+O, Alt+3, Ctrl+Shift+1), the keypad
 digits, and the system media keys stay fixed, as do the menu's own Up/Down/Enter keys while a
 transient panel is open. The saved song lists survive relaunches too: the Playlists view lists them

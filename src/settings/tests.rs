@@ -1214,8 +1214,9 @@ fn keymap_lines_round_trip_and_report_their_bad_forms() {
         "the overrides must survive the round trip"
     );
 
-    let (loaded, reports) =
-        Settings::from_text_with_reports("key-next=hyper+j\nkey-nope=j\nkey-next=j\nkey-play=j\n");
+    let (loaded, reports) = Settings::from_text_with_reports(
+        "key-next=hyper+j\nkey-nope=j\nkey-next=j\nkey-stop=z\nkey-stop=hyper+z\nkey-play=j\n",
+    );
     let report_for = |key: &str| {
         reports
             .iter()
@@ -1233,8 +1234,13 @@ fn keymap_lines_round_trip_and_report_their_bad_forms() {
         report_for("key-nope")
     );
     assert!(
-        report_for("key-play").contains("already claimed"),
-        "a duplicate keysym says so: {:?}",
+        report_for("key-stop").contains("keeps the binding it already had"),
+        "a refused row keeps an earlier moved binding, not the classic one: {:?}",
+        report_for("key-stop")
+    );
+    assert!(
+        report_for("key-play").contains("the 'next' override"),
+        "a duplicate keysym names the action that claimed it: {:?}",
         report_for("key-play")
     );
     assert_eq!(
@@ -1243,6 +1249,13 @@ fn keymap_lines_round_trip_and_report_their_bad_forms() {
             crate::settings::keymap::KeyChord::parse("j").unwrap()
         )),
         "the valid later line still applies"
+    );
+    assert_eq!(
+        loaded.keymap().override_for("stop"),
+        Some(&Some(
+            crate::settings::keymap::KeyChord::parse("z").unwrap()
+        )),
+        "a later refused row leaves the earlier binding in place"
     );
 }
 

@@ -946,8 +946,10 @@ character or a named key (`enter`, `backspace`, `delete`, `home`, `end`, `pageup
 prefixes. An override wins a collision with another action's untouched default, and once an
 action is moved its old default chord publishes nothing. With no rows, every classic binding
 stays exactly as before. An unknown action, malformed keysym, or keysym another override already
-claims leaves that action's classic binding in place and reports the line, like every other
-unusable settings value, with the report naming which of the three rules it broke. Bindings the
+claims leaves that action with the binding it already had — its classic one unless an earlier
+row moved it — and reports the line, like every other unusable settings value, with the report
+naming which of the three rules it broke (and, for an already-claimed keysym, the action whose
+override holds it). Bindings the
 mapper matches by physical key position (Alt+E, Alt+G,
 Alt+O, Alt+3, Ctrl+Shift+1), the top-row percent digits (`1`–`9` and `0`), keypad digits, media
 keys, and the transient panels' own Up/Down/Enter captures stay fixed.
@@ -965,6 +967,7 @@ changed table is a new subscription.
 - `an_empty_value_unbinds_and_a_bad_action_is_rejected` (in `src/settings/keymap.rs`)
 - `a_second_override_for_the_same_keysym_is_rejected` (in `src/settings/keymap.rs`)
 - `set_reports_which_rule_refused_the_binding` (in `src/settings/keymap.rs`)
+- `an_already_claimed_refusal_names_the_claiming_action` (in `src/settings/keymap.rs`)
 - `keymap_lines_round_trip_and_report_their_bad_forms` (in `src/settings/tests.rs`)
 - `a_saved_keymap_rebinds_and_unbinds_next_without_changing_the_default_table` (in `src/ui/shortcuts/tests.rs`)
 - `a_saved_visualization_window_chord_replaces_ctrl_shift_e` (in `src/ui/shortcuts/tests.rs`)
@@ -977,7 +980,9 @@ changed table is a new subscription.
 **History.** Added with the configurable-keymap plan on 2026-12-11; before it the classic table
 was hardcoded and only the settings file could edit it. The refused-row report was changed on
 2026-12-11 to name the broken rule (unknown action, malformed keysym, or an already-claimed
-keysym) instead of the generic unusable-value wording.
+keysym) instead of the generic unusable-value wording. Later that day the already-claimed report
+began naming the action whose override holds the chord, and the refused-row guarantee was
+corrected to say the action keeps the binding it already had (not necessarily its classic one).
 
 ## Media keys
 
