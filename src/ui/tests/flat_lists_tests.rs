@@ -50,6 +50,9 @@ pub(super) fn assert_group_opens_its_songs_and_back_unwinds(
         .map(|song| song.id.as_str())
         .collect();
     assert_eq!(ids, ["song-1", "song-3"]);
+    // The Songs view paints each row from the cached title, so the group's
+    // two rows must cache two titles beside them.
+    assert_eq!(player.songs.titles.len(), 2);
 
     let _ = update(&mut player, Message::Back);
     assert_view(&player, view);
