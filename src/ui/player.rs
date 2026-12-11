@@ -66,6 +66,11 @@ pub(in crate::ui) struct WinampPlayer {
     /// and cleared with [`Self::playlist_window`], saved with the settings,
     /// and restored at boot so a relaunch reopens the window.
     pub(in crate::ui) playlist_window_visible: bool,
+    /// Whether the playlist editor window is rolled up into its 14px shade
+    /// strip. Layout state only, like [`Self::shaded`] but for the separate
+    /// window: it is not saved with the settings, and opening the window
+    /// always starts it unshaded.
+    pub(in crate::ui) playlist_window_shaded: bool,
     /// The visualization window's id while it is open, `None` while it is
     /// closed. `Message::ToggleVisualizationWindow` opens one with
     /// `iced::window::open` and stores the returned id;
@@ -670,6 +675,7 @@ impl WinampPlayer {
             window_id: None,
             playlist_window: None,
             playlist_window_visible: false,
+            playlist_window_shaded: false,
             visualization_window: None,
             visualization_fullscreen: false,
             shaded: false,

@@ -1408,6 +1408,18 @@ docked library, from the same `WinampPlayer` state:
   state and then asks the window system to close that window. `Message::WindowClosed` then
   clears the stored id, exactly as the window manager's close does; clearing the flag in the
   close message keeps that message's save point from recording the window as open.
+- The window rolls up to the base skin's 14px strip. Its title bar's `□` button and a double-click
+  on its drag band publish `Message::TogglePlaylistWindowShade`, as do the strip's own `□` and
+  double-click; `handlers::window::toggle_playlist_window_shade` flips
+  `WinampPlayer::playlist_window_shaded` and, while the playlist id is stored, resizes that window
+  to `playlist_window_target_size(shaded)` — `PLAYLIST_WINDOW_SIZE` (550×320) unshaded, the same
+  width at `views::SHADED_HEIGHT` (550×14) shaded. While the flag holds, `view_playlist` draws only
+  `views::view_playlist_shade_strip` with the current track's number, artist, label, and total
+  time, so the browse rows and footer are dropped. The strip's `✕` closes through
+  `Message::ClosePlaylistWindow`. Opening the window — through `toggle_playlist_window`,
+  `restore_playlist_window`, or a `WindowClosed` reset — clears `playlist_window_shaded`, so a
+  reopened window starts unshaded; unlike the open state and position, the shade flag is layout
+  state only and is not saved.
 - The window's open state and position survive a relaunch: `playlist_window_visible` is saved as
   `playlist_window_visible=<bool>` and `playlist_window_position` as
   `playlist_window_position=<x>,<y>` (no line until a position is known). Opening or closing the
@@ -1431,13 +1443,26 @@ playlist id to `view_playlist`. `handlers::window::window_moved` routes the play
 `playlist_window_position`; `handlers::window::restore_playlist_window` opens the window at boot
 through `playlist_window_settings(playlist_launch_position(saved))`, and `init_ui` batches it with
 the boot tasks; `playlist_launch_position` clamps through the same `clamp_into_monitor` as
-`launch_position`.
+`launch_position`. `views::playlist::view_playlist_shade_strip` builds the 14px strip inside
+`MouseArea::on_press(Message::PlaylistWindowDragged)` and
+`on_double_click(Message::TogglePlaylistWindowShade)` with `□` and `✕` glyph buttons;
+`handlers::window::toggle_playlist_window_shade` flips the flag and resizes through
+`playlist_window_target_size`; `screen::playlist::view_playlist` swaps the strip in while
+`playlist_window_shaded` holds.
 
 **Pinned by.**
 - `playlist_title_bar_names_the_playlist_window` (in `src/ui/views/tests/playlist.rs`)
 - `playlist_title_bar_close_button_publishes_close_message` (in `src/ui/views/tests/playlist.rs`)
 - `playlist_title_bar_drag_publishes_drag_message` (in `src/ui/views/tests/playlist.rs`)
+- `playlist_title_bar_shade_button_publishes_shade_toggle` (in `src/ui/views/tests/playlist.rs`)
+- `playlist_title_bar_double_click_toggles_shade` (in `src/ui/views/tests/playlist.rs`)
+- `playlist_shade_strip_draws_the_track_and_its_length` (in `src/ui/views/tests/playlist.rs`)
+- `playlist_shade_strip_publishes_drag_restore_and_close` (in `src/ui/views/tests/playlist.rs`)
 - `playlist_window_view_draws_the_shared_browse_list_and_footer` (in `src/ui/tests/playlist_window_tests.rs`)
+- `shaded_playlist_window_draws_the_strip_and_no_browse_rows` (in `src/ui/tests/playlist_window_tests.rs`)
+- `playlist_window_target_size_keeps_the_width_and_shades_to_14px` (in `src/ui/tests/window_tests.rs`)
+- `toggle_playlist_window_shade_flips_the_flag_and_resizes_only_when_open` (in `src/ui/tests/window_tests.rs`)
+- `closing_and_reopening_the_playlist_window_resets_the_shade` (in `src/ui/tests/window_tests.rs`)
 - `main_window_view_keeps_the_main_title_bar` (in `src/ui/tests/playlist_window_tests.rs`)
 - `playlist_window_drag_schedules_work_only_with_an_open_playlist_id` (in `src/ui/tests/playlist_window_tests.rs`)
 - `close_playlist_window_schedules_work_only_with_an_open_playlist_id` (in `src/ui/tests/playlist_window_tests.rs`)

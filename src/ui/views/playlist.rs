@@ -1,42 +1,140 @@
-//! The playlist editor window's title bar: the `NOSTALGIA PLAYLIST` label
-//! between the base skin's gold tapes, draggable to move the window, with a
-//! close button at the right.
+//! The playlist editor window's chrome: its title bar — the `NOSTALGIA
+//! PLAYLIST` label between the base skin's gold tapes, draggable to move the
+//! window, with shade and close buttons at the right — and its rolled-up 14px
+//! shade strip carrying the current track.
+
+use std::borrow::Cow;
 
 use iced::Element;
 use iced::Length;
-use iced::widget::{Container, MouseArea, Row};
+use iced::alignment::Vertical;
+use iced::widget::{Container, MouseArea, Row, Space, Text};
 
 use crate::ui::handlers::window::PLAYLIST_WINDOW_TITLE;
 use crate::ui::{Message, bevel, style, theme};
 
+use super::SHADED_HEIGHT;
+use super::title_bar::{TITLE_BAR_BUTTON_WIDTH, TITLE_BAR_HEIGHT, title_bar_glyph_button};
+
+/// The shade strip's text size in pixels: the title bar's own 8px grid, so the
+/// embedded faces draw crisp in the 14px strip.
+const PLAYLIST_SHADE_TEXT_SIZE: f32 = 8.0;
+
 /// The playlist editor window's title bar: the app bar's tape/label/tape row
-/// inside a raised 12px [`theme::title_bar_fill()`] band, with a `✕` close
-/// button pinned at the right.
+/// inside a raised 12px [`theme::title_bar_fill()`] band, with `□` and `✕`
+/// buttons pinned at the right.
 ///
-/// The band except the close button is a [`MouseArea`], so a press anywhere on
-/// it emits [`Message::PlaylistWindowDragged`] and the update loop begins the
-/// OS window drag; the close button emits [`Message::ClosePlaylistWindow`].
-/// The bar paints [`style::title_bar_style`], so it carries the same raised
-/// bevel and gold tape as the main window's title bar.
+/// The band except the buttons is a [`MouseArea`], so a press anywhere on it
+/// emits [`Message::PlaylistWindowDragged`] and the update loop begins the OS
+/// window drag, while a double-click emits
+/// [`Message::TogglePlaylistWindowShade`] and rolls the window up. The shade
+/// button (`□`) emits the same toggle and the close button (`✕`) emits
+/// [`Message::ClosePlaylistWindow`]. The bar paints
+/// [`style::title_bar_style`], so it carries the same raised bevel and gold
+/// tape as the main window's title bar.
 pub fn view_playlist_title_bar() -> Element<'static, Message> {
     let drag_region = MouseArea::new(
         Container::new(super::title_bar::title_band_content(PLAYLIST_WINDOW_TITLE))
             .width(Length::Fill)
             .height(Length::Fill),
     )
-    .on_press(Message::PlaylistWindowDragged);
+    .on_press(Message::PlaylistWindowDragged)
+    .on_double_click(Message::TogglePlaylistWindowShade);
 
     bevel::raised_panel(
-        Container::new(Row::new().push(drag_region).push(
-            super::title_bar::title_bar_glyph_button(
-                "✕",
-                super::title_bar::TITLE_BAR_BUTTON_WIDTH,
-                theme::shape_font(),
-                Message::ClosePlaylistWindow,
-            ),
-        ))
+        Container::new(
+            Row::new()
+                .push(drag_region)
+                .push(title_bar_glyph_button(
+                    "□",
+                    TITLE_BAR_BUTTON_WIDTH,
+                    theme::shape_font(),
+                    Message::TogglePlaylistWindowShade,
+                ))
+                .push(title_bar_glyph_button(
+                    "✕",
+                    TITLE_BAR_BUTTON_WIDTH,
+                    theme::shape_font(),
+                    Message::ClosePlaylistWindow,
+                )),
+        )
         .width(Length::Fill)
-        .height(Length::Fixed(super::title_bar::TITLE_BAR_HEIGHT))
+        .height(Length::Fixed(TITLE_BAR_HEIGHT))
         .style(|_theme| style::title_bar_style()),
+    )
+}
+
+/// The rolled-up playlist editor window: the base skin's single 14px strip,
+/// carrying the current track's `number`, `artist`, and `label` beside its
+/// total `time` in LCD green, with `□` (restore) and `✕` (close) buttons.
+///
+/// The text and the time sit in a [`MouseArea`] drag region that moves the
+/// playlist window on press and publishes
+/// [`Message::TogglePlaylistWindowShade`] on a double-click, so the strip
+/// restores exactly as the title bar's double-click does. A press on `□`
+/// publishes the same restore and a press on `✕` publishes
+/// [`Message::ClosePlaylistWindow`]. Empty parts (an unselected track's number
+/// and artist) are dropped so they leave no blank gap.
+pub fn view_playlist_shade_strip<'a>(
+    number: Cow<'a, str>,
+    artist: Cow<'a, str>,
+    label: Cow<'a, str>,
+    time: Cow<'a, str>,
+) -> Element<'a, Message> {
+    let mut track = Row::new().align_y(Vertical::Center).spacing(4);
+    for part in [number, artist, label] {
+        if !part.is_empty() {
+            track = track.push(
+                Text::new(part)
+                    .size(PLAYLIST_SHADE_TEXT_SIZE)
+                    .font(theme::ui_font())
+                    .color(theme::title_text()),
+            );
+        }
+    }
+    let time = Text::new(time)
+        .size(PLAYLIST_SHADE_TEXT_SIZE)
+        .font(theme::ui_font())
+        .color(theme::lcd_green());
+    let drag_region = MouseArea::new(
+        Container::new(
+            Row::new()
+                .width(Length::Fill)
+                .align_y(Vertical::Center)
+                .push(track)
+                .push(Space::new().width(Length::Fill))
+                .push(time),
+        )
+        .width(Length::Fill)
+        .height(Length::Fill),
+    )
+    .on_press(Message::PlaylistWindowDragged)
+    .on_double_click(Message::TogglePlaylistWindowShade);
+
+    // The buttons are `'static`; shortening each to the borrowed text's
+    // lifetime lets the track strings share the row.
+    let restore: Element<'static, Message> = title_bar_glyph_button(
+        "□",
+        TITLE_BAR_BUTTON_WIDTH,
+        theme::shape_font(),
+        Message::TogglePlaylistWindowShade,
+    )
+    .into();
+    let restore: Element<'a, Message> = restore;
+    let close: Element<'static, Message> = title_bar_glyph_button(
+        "✕",
+        TITLE_BAR_BUTTON_WIDTH,
+        theme::shape_font(),
+        Message::ClosePlaylistWindow,
+    )
+    .into();
+    let close: Element<'a, Message> = close;
+
+    bevel::raised_panel(
+        Container::new(Row::new().push(drag_region).push(restore).push(close))
+            .width(Length::Fill)
+            .height(Length::Fixed(SHADED_HEIGHT))
+            .padding([0, 6])
+            .style(|_theme| style::title_bar_style()),
     )
 }

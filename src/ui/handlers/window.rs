@@ -17,6 +17,11 @@ use crate::ui::{Message, OptionsChoice, OptionsRow, WinampPlayer};
 /// [`window_title`] and `screen::playlist` so the two cannot drift.
 pub(in crate::ui) const PLAYLIST_WINDOW_TITLE: &str = "NOSTALGIA PLAYLIST";
 
+/// The playlist editor window's unshaded size. [`playlist_window_settings`]
+/// opens it at this size, and [`playlist_window_target_size`] pins the shade
+/// strip's width to it so the rolled-up window keeps the window it replaces.
+pub(in crate::ui) const PLAYLIST_WINDOW_SIZE: iced::Size = iced::Size::new(550.0, 320.0);
+
 /// The visualization window's title and title-band label, shared by
 /// [`window_title`] and `screen::visualization` so the two cannot drift.
 pub(in crate::ui) const VISUALIZATION_WINDOW_TITLE: &str = "NOSTALGIA VISUALIZATION";
@@ -54,8 +59,8 @@ pub(in crate::ui) fn window_moved(
 }
 
 /// The playlist editor window's settings: an undecorated, unresizable
-/// 550×320 window titled by [`window_title`], at `position`. A window-manager
-/// close is forwarded to `Message::WindowCloseRequested`
+/// [`PLAYLIST_WINDOW_SIZE`] window titled by [`window_title`], at `position`.
+/// A window-manager close is forwarded to `Message::WindowCloseRequested`
 /// (`exit_on_close_request: false`), whose handler clears the pressed state
 /// before asking the window system to close it; the resulting
 /// `Message::WindowClosed` clears the stored id.
@@ -63,7 +68,7 @@ pub(in crate::ui) fn playlist_window_settings(
     position: iced::window::Position,
 ) -> iced::window::Settings {
     iced::window::Settings {
-        size: iced::Size::new(550.0, 320.0),
+        size: PLAYLIST_WINDOW_SIZE,
         position,
         decorations: false,
         resizable: false,
@@ -86,6 +91,7 @@ pub(in crate::ui) fn restore_playlist_window(player: &mut WinampPlayer) -> Task<
         player.playlist_window_position,
     )));
     player.playlist_window = Some(id);
+    player.playlist_window_shaded = false;
     open.map(Message::WindowOpened)
 }
 
@@ -105,6 +111,7 @@ pub(in crate::ui) fn toggle_playlist_window(player: &mut WinampPlayer) -> Task<M
     )));
     player.playlist_window = Some(id);
     player.playlist_window_visible = true;
+    player.playlist_window_shaded = false;
     open.map(Message::WindowOpened)
 }
 
@@ -245,6 +252,7 @@ pub(in crate::ui) fn window_closed(
     if player.playlist_window == Some(id) {
         player.playlist_window = None;
         player.playlist_window_visible = false;
+        player.playlist_window_shaded = false;
     } else if player.visualization_window == Some(id) {
         player.visualization_window = None;
         player.visualization_fullscreen = false;
@@ -388,6 +396,35 @@ pub(in crate::ui) fn close_playlist_window(player: &mut WinampPlayer) -> Task<Me
             iced::window::close(id)
         }
         None => Task::none(),
+    }
+}
+
+/// The playlist editor window's shade toggle: the title bar's `□` button, its
+/// band's double-click, and the shade strip's `□` and double-click all land
+/// here. The flag flips first, so the next view draws the strip even when there
+/// is no open window to resize; with an open playlist id it also resizes that
+/// window to [`playlist_window_target_size`], and without one it only flips the
+/// flag, exactly like the main window's title-bar shade before its id lands.
+pub(in crate::ui) fn toggle_playlist_window_shade(player: &mut WinampPlayer) -> Task<Message> {
+    player.playlist_window_shaded = !player.playlist_window_shaded;
+    match player.playlist_window {
+        Some(id) => iced::window::resize(
+            id,
+            playlist_window_target_size(player.playlist_window_shaded),
+        ),
+        None => Task::none(),
+    }
+}
+
+/// The playlist editor window's size while shaded or unshaded: the full
+/// [`PLAYLIST_WINDOW_SIZE`] when unshaded, or that width at
+/// [`views::SHADED_HEIGHT`] when shaded. Pure, so the resize target is pinned
+/// by a test rather than only observing that a toggle schedules some work.
+pub(in crate::ui) fn playlist_window_target_size(shaded: bool) -> iced::Size {
+    if shaded {
+        iced::Size::new(PLAYLIST_WINDOW_SIZE.width, views::SHADED_HEIGHT)
+    } else {
+        PLAYLIST_WINDOW_SIZE
     }
 }
 

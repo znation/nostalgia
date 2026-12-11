@@ -476,6 +476,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::WindowDragged => handlers::window::window_dragged(player),
         Message::PlaylistWindowDragged => handlers::window::playlist_window_dragged(player),
         Message::ClosePlaylistWindow => handlers::window::close_playlist_window(player),
+        Message::TogglePlaylistWindowShade => {
+            handlers::window::toggle_playlist_window_shade(player)
+        }
         Message::VisualizationWindowDragged => {
             handlers::window::visualization_window_dragged(player)
         }

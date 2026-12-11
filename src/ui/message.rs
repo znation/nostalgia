@@ -568,6 +568,11 @@ pub(crate) enum Message {
     // playlist window id, so they schedule no work while none is open.
     PlaylistWindowDragged,
     ClosePlaylistWindow,
+    // The playlist editor window's shade toggle: the title bar's `□` button,
+    // its drag band's double-click, and the shade strip's `□` and
+    // double-click all publish it. It flips `playlist_window_shaded` and, with
+    // an open playlist id, resizes that window to the strip or back.
+    TogglePlaylistWindowShade,
     // The visualization window's title band was pressed: begin the OS window
     // drag for that window. A no-op while no visualization window is open.
     VisualizationWindowDragged,

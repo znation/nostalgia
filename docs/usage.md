@@ -92,7 +92,11 @@ directly beside `EQ` opens and closes the separate playlist editor window — an
 docked library. It shows the same browse controls, search box, list, and transport footer as the
 docked library, and selections and playback are shared with the main window. Drag its title bar
 to move it, and press its `✕` button (or `PL` again, or close it through the window manager) to
-close it and raise the button. The window remembers whether it was open and where it sat: the next
+close it and raise the button. Press its `□` button (or double-click the title bar) to roll it up
+to a 14px strip carrying the current track's number, artist, title, and length in LCD green;
+press the strip's `□` (or double-click the strip) to restore the full 550×320 window, and its
+`✕` closes the window. A playlist window reopened after closing starts unshaded. The window
+remembers whether it was open and where it sat: the next
 launch reopens it when it was open, at its saved spot clamped on screen, and moving it leaves the
 main window's saved position alone (and vice versa). The options menu's `Visualization window: Shown/Hidden` row opens
 or closes a separate undecorated 480×270 visualization window titled `NOSTALGIA VISUALIZATION`,

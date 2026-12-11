@@ -961,3 +961,49 @@ fn window_title_renders_unknown_tokens_and_percents_verbatim() {
     state.blocking_lock().current_track = None;
     assert_eq!(player.window_title(), "nostalgia");
 }
+
+#[test]
+fn playlist_window_target_size_keeps_the_width_and_shades_to_14px() {
+    use crate::ui::handlers::window::{PLAYLIST_WINDOW_SIZE, playlist_window_target_size};
+
+    assert_eq!(PLAYLIST_WINDOW_SIZE, iced::Size::new(550.0, 320.0));
+    assert_eq!(
+        playlist_window_target_size(false),
+        iced::Size::new(550.0, 320.0)
+    );
+    assert_eq!(
+        playlist_window_target_size(true),
+        iced::Size::new(550.0, views::SHADED_HEIGHT)
+    );
+}
+
+#[test]
+fn toggle_playlist_window_shade_flips_the_flag_and_resizes_only_when_open() {
+    let (mut player, _state) = test_player();
+    assert!(!player.playlist_window_shaded);
+
+    assert_message_schedules_no_work(&mut player, Message::TogglePlaylistWindowShade);
+    assert!(player.playlist_window_shaded);
+
+    player.playlist_window = Some(iced::window::Id::unique());
+    player.playlist_window_visible = true;
+    assert_message_schedules_work(&mut player, Message::TogglePlaylistWindowShade);
+    assert!(!player.playlist_window_shaded);
+}
+
+#[test]
+fn closing_and_reopening_the_playlist_window_resets_the_shade() {
+    let (mut player, _state) = test_player();
+    let playlist = iced::window::Id::unique();
+    player.playlist_window = Some(playlist);
+    player.playlist_window_visible = true;
+    player.playlist_window_shaded = true;
+
+    let _ = update(&mut player, Message::WindowClosed(playlist));
+    assert!(!player.playlist_window_shaded);
+
+    player.playlist_window_shaded = true;
+    assert_message_schedules_work(&mut player, Message::TogglePlaylistWindow);
+    assert!(!player.playlist_window_shaded);
+    assert!(player.playlist_window_visible);
+}

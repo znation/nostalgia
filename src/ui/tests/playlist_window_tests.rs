@@ -73,3 +73,30 @@ fn close_playlist_window_schedules_work_only_with_an_open_playlist_id() {
     player.playlist_window_visible = true;
     assert_message_schedules_work(&mut player, Message::ClosePlaylistWindow);
 }
+
+// Shade mode replaces the browse surface with the 14px strip alone, and the
+// strip carries the shared current track's title and length.
+#[test]
+fn shaded_playlist_window_draws_the_strip_and_no_browse_rows() {
+    let (mut player, state) = test_player();
+    seed_browse_lists(&mut player);
+    seed_current_title(&mut player, &state, "Sample Song");
+    let playlist = iced::window::Id::unique();
+    player.playlist_window = Some(playlist);
+    player.playlist_window_visible = true;
+    player.playlist_window_shaded = true;
+
+    let texts = captured_view_for_texts(&player, playlist);
+    for expected in ["Sample Song", "3:30"] {
+        assert!(
+            texts.iter().any(|text| text == expected),
+            "the shaded playlist window must draw {expected:?}: {texts:?}"
+        );
+    }
+    for absent in ["NOSTALGIA PLAYLIST", "NOSTALGIA LIBRARY"] {
+        assert!(
+            !texts.iter().any(|text| text == absent),
+            "the shaded playlist window must drop {absent:?}: {texts:?}"
+        );
+    }
+}
