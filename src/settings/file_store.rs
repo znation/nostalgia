@@ -560,11 +560,17 @@ pub(crate) fn settings_directory_is_private(_directory: &Path) -> io::Result<boo
     Ok(true)
 }
 
-/// The directory a save writes `path` into, or `None` for a bare file name
-/// whose parent is the empty path and which belongs to the current directory.
+/// The directory a save writes `path` into, or `None` when `path` has no
+/// parent at all (the empty path). A bare relative file name such as
+/// `settings.ini` has the empty path as its textual parent but lives in the
+/// current directory, so it is checked there: a working directory another
+/// account can write is no safer than any other settings directory.
 fn settings_parent(path: &Path) -> Option<&Path> {
-    path.parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
+    match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => Some(parent),
+        Some(_) => Some(Path::new(".")),
+        None => None,
+    }
 }
 
 /// How long a save waits for another process's settings lock before it

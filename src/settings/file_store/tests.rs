@@ -6,6 +6,19 @@ use crate::settings::VisualizerMode;
 use std::time::{Duration, SystemTime};
 
 #[test]
+fn settings_parent_checks_a_bare_file_name_in_the_current_directory() {
+    assert_eq!(
+        settings_parent(Path::new("settings.ini")),
+        Some(Path::new("."))
+    );
+    assert_eq!(
+        settings_parent(Path::new("/settings.ini")),
+        Some(Path::new("/"))
+    );
+    assert_eq!(settings_parent(Path::new("")), None);
+}
+
+#[test]
 fn settings_path_resolves_override_then_xdg_then_home_then_none() {
     let override_path = Some(OsString::from("/custom/settings.ini"));
     // `/xdg` is rooted but not absolute on Windows, so use a drive path there.
@@ -835,35 +848,102 @@ fn the_merge_base_advances_when_a_published_write_fails_its_directory_sync() {
 
 // A save path with no directory component (`settings.ini`, say) belongs to
 // the process's current directory, whose `Path::parent` is the empty path.
-// The store must skip creating that empty parent and stage, rename, and
-// sync beside the bare name rather than fail before writing. The sweep's
-// bare-name path is pinned separately; this covers the save side.
+// The store treats that as `.` and checks it like any other parent; it must
+// still stage, rename, and sync beside the bare name rather than fail before
+// writing. The sweep's bare-name path is pinned separately; this covers the
+// save side.
 #[test]
 fn file_store_saves_and_loads_a_bare_file_name_in_the_current_directory() {
-    let name = format!("{}.ini", temporary_name("bare-save"));
-    let store = FileStore::at(PathBuf::from(&name));
+    let root = temporary_root("bare-save-cwd");
+    with_current_directory(&root, || {
+        let name = format!("{}.ini", temporary_name("bare-save"));
+        let store = FileStore::at(PathBuf::from(&name));
 
-    let settings = varied_settings();
-    store.save(&settings);
+        let settings = varied_settings();
+        store.save(&settings);
 
-    assert_eq!(store.load(), Some(settings));
-    assert!(
-        Path::new(&name).is_file(),
-        "the bare save must land in the current directory"
-    );
-    let temp_prefix = format!(".{name}.tmp-");
-    assert!(
-        !std::fs::read_dir(".").unwrap().flatten().any(|entry| entry
-            .file_name()
-            .to_string_lossy()
-            .starts_with(&temp_prefix)),
-        "the bare save must not leave its staged temp file behind"
-    );
+        assert_eq!(store.load(), Some(settings));
+        assert!(
+            Path::new(&name).is_file(),
+            "the bare save must land in the current directory"
+        );
+        let temp_prefix = format!(".{name}.tmp-");
+        assert!(
+            !std::fs::read_dir(".").unwrap().flatten().any(|entry| entry
+                .file_name()
+                .to_string_lossy()
+                .starts_with(&temp_prefix)),
+            "the bare save must not leave its staged temp file behind"
+        );
 
-    std::fs::remove_file(&name).unwrap();
-    // The save's cross-process lock is a sibling of the bare name and is
-    // intentionally left in place, so the test removes it too.
-    std::fs::remove_file(format!("{name}.lock")).unwrap();
+        std::fs::remove_file(&name).unwrap();
+        // The save's cross-process lock is a sibling of the bare name and is
+        // intentionally left in place, so the test removes it too.
+        std::fs::remove_file(format!("{name}.lock")).unwrap();
+    });
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A bare relative settings name resolves to the current directory, but its
+// `Path::parent` is the empty path. Treating that as "no parent" skipped the
+// directory privacy check, so an override run from a group-writable working
+// directory read or published the token-bearing file there. The current
+// directory must be checked exactly like an explicit parent: a save stages
+// nothing and a load returns no settings.
+#[cfg(unix)]
+#[test]
+fn file_store_refuses_a_bare_file_name_in_a_group_writable_current_directory() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = temporary_root("bare-unsafe-cwd");
+    let mut permissions = std::fs::metadata(&root).unwrap().permissions();
+    permissions.set_mode(0o777);
+    std::fs::set_permissions(&root, permissions).unwrap();
+    with_current_directory(&root, || {
+        let name = format!("{}.ini", temporary_name("bare-unsafe"));
+        let store = FileStore::at(PathBuf::from(&name));
+        let mut settings = varied_settings();
+        settings.set_music_kit_user_token(Some("x.y.z".to_string()));
+
+        store.save(&settings);
+        assert!(
+            !Path::new(&name).exists(),
+            "a bare save into a group-writable current directory must write nothing"
+        );
+        assert_eq!(
+            std::fs::read_dir(&root).unwrap().count(),
+            0,
+            "the refused save must stage nothing in the working directory"
+        );
+        assert_eq!(store.load(), None, "a bare load must refuse that directory");
+    });
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// `settings_parent` checks a bare name against `.`. Tests that need a bare
+// file must change the process's working directory, which is global, so they
+// hold this lock to keep their working directory stable while they run.
+fn with_current_directory<T>(directory: &Path, body: impl FnOnce() -> T) -> T {
+    use std::sync::Mutex;
+
+    static CURRENT_DIRECTORY: Mutex<()> = Mutex::new(());
+    let _guard = CURRENT_DIRECTORY
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let previous = std::env::current_dir().unwrap();
+    std::env::set_current_dir(directory).unwrap();
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(body));
+    let restored = std::env::set_current_dir(&previous);
+    match outcome {
+        Ok(value) => {
+            restored.unwrap();
+            value
+        }
+        Err(payload) => {
+            restored.ok();
+            std::panic::resume_unwind(payload);
+        }
+    }
 }
 
 fn temporary_root(label: &str) -> PathBuf {
@@ -1356,21 +1436,25 @@ fn the_sweep_follows_a_symlink_to_the_targets_directory() {
 // temp lives in the current directory, so the sweep must look there too.
 #[test]
 fn the_sweep_covers_a_bare_file_name_in_the_current_directory() {
-    let name = format!("nostalgia-bare-{}.ini", std::process::id());
-    let stale = PathBuf::from(format!(".{name}.tmp-999-0"));
-    let fresh = PathBuf::from(format!(".{name}.tmp-999-1"));
-    std::fs::write(&stale, "x").unwrap();
-    age_file(&stale, 1200);
-    std::fs::write(&fresh, "x").unwrap();
+    let root = temporary_root("bare-sweep-cwd");
+    with_current_directory(&root, || {
+        let name = format!("nostalgia-bare-{}.ini", std::process::id());
+        let stale = PathBuf::from(format!(".{name}.tmp-999-0"));
+        let fresh = PathBuf::from(format!(".{name}.tmp-999-1"));
+        std::fs::write(&stale, "x").unwrap();
+        age_file(&stale, 1200);
+        std::fs::write(&fresh, "x").unwrap();
 
-    sweep_stale_temporaries(Path::new(&name));
+        sweep_stale_temporaries(Path::new(&name));
 
-    let stale_gone = !stale.exists();
-    let fresh_kept = fresh.exists();
-    std::fs::remove_file(&stale).ok();
-    std::fs::remove_file(&fresh).ok();
-    assert!(stale_gone);
-    assert!(fresh_kept);
+        let stale_gone = !stale.exists();
+        let fresh_kept = fresh.exists();
+        std::fs::remove_file(&stale).ok();
+        std::fs::remove_file(&fresh).ok();
+        assert!(stale_gone);
+        assert!(fresh_kept);
+    });
+    std::fs::remove_dir_all(&root).unwrap();
 }
 
 // A parent that is an existing regular file cannot be turned into a

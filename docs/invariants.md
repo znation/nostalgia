@@ -2130,6 +2130,14 @@ owned by another account is writable by that account even with mode `0755`
 `settings_directory_is_private_refuses_a_directory_owned_by_another_account`,
 `directory_privacy_requires_the_effective_owner_and_no_group_or_other_write`, and
 `unsafe_settings_dir_report_names_the_directory_and_the_recovery` in
+`src/settings/file_store/tests.rs`). A bare relative settings name with no
+directory component — `NOSTALGIA_SETTINGS_PATH=settings.ini`, say — lives in
+the process's current directory, so that directory is checked exactly like an
+explicit parent rather than skipped as an empty one: a load or save in a
+working directory owned by another account or writable by group or other
+accounts is refused (`settings_parent`; tests
+`settings_parent_checks_a_bare_file_name_in_the_current_directory` and
+`file_store_refuses_a_bare_file_name_in_a_group_writable_current_directory` in
 `src/settings/file_store/tests.rs`). A settings symlink whose owner is not this
 process's effective user is refused the same way, with a report naming the link
 and the removal recovery, so a link another account planted — including the

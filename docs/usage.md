@@ -698,14 +698,16 @@ being loaded whole. Repair or remove that file and restart to save settings agai
 file in a directory writable by group or other accounts, or one that is a symlink another account
 owns, is not read at all — its values could be another account's — so the launch uses defaults,
 prints one line naming the reason, and refuses to save until that directory is owner-only (or the
-link removed) and the player restarted. Each save
+link removed) and the player restarted. A bare `NOSTALGIA_SETTINGS_PATH` such as
+`settings.ini` is checked against the directory the player was started in the same way, so a
+working directory other accounts can write is refused too. Each save
 replaces the file atomically; a symlinked settings file in a private directory stays a link, with the write going to
 the file it points at, which is republished owner-only (any group or world access cleared).
 A save whose existing settings directory is writable by group or other accounts is refused,
 printing one line naming the directory, the reason, and the `chmod 700` recovery, because
 another account with those rights could plant a `settings.ini` symlink and redirect the
 token there; make that directory owner-only and restart to save settings again. A
-settings-file symlink whose owner differs from the settings directory's owner is refused
+settings-file symlink owned by an account other than the one running the player is refused
 the same way, with a line naming the link and the remove-and-restart recovery, so a link
 planted before the directory was tightened cannot redirect a later save.
 A save that cannot create its settings directory
