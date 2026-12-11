@@ -35,8 +35,9 @@ const MAX_REPLY_BYTES: u64 = 256;
 /// One remote-control command a second invocation can send to a running
 /// player. The set mirrors the transport and window controls Winamp 2.x's
 /// `/PLAY`, `/NEXT`, … switches drive; the two window commands toggle their
-/// separate window open or closed, and the repeat, shuffle, and
-/// always-on-top commands toggle their flags, exactly as the local controls do.
+/// separate window open or closed, and the repeat, shuffle, stop-after-current,
+/// manual-advance, and always-on-top commands toggle their flags, exactly as the
+/// local controls do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
     /// Start or resume playback.
@@ -65,6 +66,10 @@ pub enum Command {
     Repeat,
     /// Toggle the Shuffle flag, like the transport button and its key.
     Shuffle,
+    /// Arm or disarm "Stop after current", like Ctrl+V and its OPTIONS row.
+    StopAfterCurrent,
+    /// Toggle the Manual playlist advance flag, like its OPTIONS row.
+    ManualAdvance,
     /// Toggle whether the window stays above other windows.
     AlwaysOnTop,
     /// Set the volume, as a percentage from 0 (silent) to 100 (full).
@@ -95,6 +100,8 @@ impl Command {
             Self::VisualizationWindow => "visualization-window".to_string(),
             Self::Repeat => "repeat".to_string(),
             Self::Shuffle => "shuffle".to_string(),
+            Self::StopAfterCurrent => "stop-after-current".to_string(),
+            Self::ManualAdvance => "manual-advance".to_string(),
             Self::AlwaysOnTop => "always-on-top".to_string(),
             Self::Volume(level) => format!("volume {level}"),
             Self::Balance(level) => format!("balance {level}"),
@@ -121,6 +128,8 @@ impl Command {
             Self::VisualizationWindow => Message::ToggleVisualizationWindow,
             Self::Repeat => Message::ToggleRepeat,
             Self::Shuffle => Message::ToggleShuffle,
+            Self::StopAfterCurrent => Message::ToggleStopAfterCurrent,
+            Self::ManualAdvance => Message::ToggleManualAdvance,
             Self::AlwaysOnTop => Message::ToggleAlwaysOnTop,
             // The player's volume is a 0.0–1.0 fraction; the wire uses the
             // same 0–100 percentage the slider shows.
@@ -167,6 +176,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "visualization-window" => Command::VisualizationWindow,
         "repeat" => Command::Repeat,
         "shuffle" => Command::Shuffle,
+        "stop-after-current" => Command::StopAfterCurrent,
+        "manual-advance" => Command::ManualAdvance,
         "always-on-top" => Command::AlwaysOnTop,
         "volume" => {
             let Some(value) = parts.next() else {
@@ -620,6 +631,8 @@ mod tests {
             Command::VisualizationWindow,
             Command::Repeat,
             Command::Shuffle,
+            Command::StopAfterCurrent,
+            Command::ManualAdvance,
             Command::AlwaysOnTop,
             Command::Volume(0),
             Command::Volume(42),
@@ -668,6 +681,14 @@ mod tests {
         ));
         assert!(matches!(Command::Repeat.message(), Message::ToggleRepeat));
         assert!(matches!(Command::Shuffle.message(), Message::ToggleShuffle));
+        assert!(matches!(
+            Command::StopAfterCurrent.message(),
+            Message::ToggleStopAfterCurrent
+        ));
+        assert!(matches!(
+            Command::ManualAdvance.message(),
+            Message::ToggleManualAdvance
+        ));
         assert!(matches!(
             Command::AlwaysOnTop.message(),
             Message::ToggleAlwaysOnTop
@@ -733,7 +754,16 @@ mod tests {
 
     #[test]
     fn an_unknown_or_malformed_line_is_refused() {
-        for line in ["", "  ", "PLAY", "play now", "nextt", "shade on"] {
+        for line in [
+            "",
+            "  ",
+            "PLAY",
+            "play now",
+            "nextt",
+            "shade on",
+            "stop-after-current on",
+            "manual-advance now",
+        ] {
             assert!(parse_line(line).is_err(), "{line:?}");
         }
     }
@@ -743,6 +773,11 @@ mod tests {
         assert_eq!(refusal("ok next\n", Command::Next), None);
         assert_eq!(refusal("  ok volume 25\r\n", Command::Volume(25)), None);
         assert_eq!(refusal("ok balance 50\n", Command::Balance(50)), None);
+        assert_eq!(
+            refusal("ok stop-after-current\n", Command::StopAfterCurrent),
+            None
+        );
+        assert_eq!(refusal("ok manual-advance\n", Command::ManualAdvance), None);
         assert_eq!(refusal("ok seek 42\n", Command::Seek(42)), None);
     }
 

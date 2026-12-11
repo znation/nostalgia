@@ -87,6 +87,8 @@ mod tests {
             "--visualization-window",
             "--repeat",
             "--shuffle",
+            "--stop-after-current",
+            "--manual-advance",
             "--always-on-top",
             "--volume",
             "--balance",

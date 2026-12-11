@@ -64,6 +64,9 @@ pub(crate) enum Message {
     // The Shuffle toggle: with it on, a forward step picks a random
     // non-current song from the loaded song list instead of the next in order.
     ToggleShuffle,
+    /// The Manual playlist advance toggle: flips only the shared manual-advance
+    /// flag (persisted like Repeat and Shuffle) and schedules no work.
+    ToggleManualAdvance,
     /// A left press on the overlong scrolling LCD title: starts a hand-scroll drag.
     TitleDragPressed,
     /// The cursor's window-space x during a title drag; scrolls the title by the distance moved.

@@ -233,6 +233,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::ToggleStopAfterCurrent => handlers::playback::toggle_stop_after_current(player),
         Message::ToggleRepeat => handlers::playback::toggle_repeat(player),
         Message::ToggleShuffle => handlers::playback::toggle_shuffle(player),
+        Message::ToggleManualAdvance => handlers::playback::toggle_manual_advance(player),
         Message::MixerReleased => handlers::mixer::mixer_released(player),
         Message::VolumeChange(volume) => handlers::mixer::volume_change(player, volume),
         Message::BalanceChange(balance) => handlers::mixer::balance_change(player, balance),

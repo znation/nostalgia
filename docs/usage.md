@@ -610,7 +610,8 @@ be running with an environment this shell does not share — and exits with stat
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
 `--next`, `--prev`, `--next-album`, `--prev-album`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--repeat`, `--shuffle`, `--always-on-top`,
-`--volume <0-100>`, `--balance <0-100>`, and `--seek <seconds>` each
+`--stop-after-current`, `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`, and
+`--seek <seconds>` each
 send one command and exit with status 0. When no
 player answers, the
 command's one error line names the socket and the connection failure and exits with status 1.
@@ -625,11 +626,15 @@ toggle their window exactly like the `PL` button and `Playlist window` row and t
 `Visualization window` row — opening at the remembered position or closing the open window —
 `repeat`, `shuffle`, and `always-on-top` toggle the same flags as the `R`/`S`/`A` keys and the
 `Repeat: On/Off`, `Shuffle: On/Off`, and `Always on Top: On/Off` OPTIONS rows, and the setting is
-saved like the local toggles, `volume` sets the same 0–100 level the
+saved like the local toggles, `stop-after-current` arms or disarms the one-shot Stop after current
+flag exactly like Ctrl+V and its OPTIONS row (the one-shot is not saved), `manual-advance` toggles
+the OPTIONS row's Manual playlist advance flag and is saved like Repeat and Shuffle, `volume` sets
+the same 0–100 level the
 slider shows, `balance` sets the same balance the slider shows with 0 hard
 left, 50 center, and 100 hard right, and `seek` moves the loaded preview to that many whole seconds from its start
 exactly as releasing the seek bar does. `playlist-window`, `visualization-window`, `repeat`,
-`shuffle`, and `always-on-top` take no argument and refuse one in the same usage-error style as a
+`shuffle`, `always-on-top`, `stop-after-current`, and `manual-advance` take no argument and refuse
+one in the same usage-error style as a
 malformed `volume` level. A seek past
 the preview's length clamps to its end,
 a seek with no preview loaded does nothing, and a seek issued while any transport transition (a

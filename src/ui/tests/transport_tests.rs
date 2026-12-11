@@ -45,6 +45,30 @@ fn remote_shuffle_command_flips_the_shuffle_flag() {
     });
 }
 
+// Stop after current is a one-shot on the player, not shared state, so this
+// checks the field directly: the command flips it on then off, schedules no
+// work, and leaves playback alone.
+#[test]
+fn remote_stop_after_current_command_flips_the_flag() {
+    let (mut player, state) = test_player();
+    assert!(!player.stop_after_current);
+
+    let task = update(&mut player, crate::ipc::Command::StopAfterCurrent.message());
+    assert!(player.stop_after_current);
+    assert!(iced_runtime::task::into_stream(task).is_none());
+
+    let _ = update(&mut player, crate::ipc::Command::StopAfterCurrent.message());
+    assert!(!player.stop_after_current);
+    assert!(!state.blocking_lock().is_playing);
+}
+
+#[test]
+fn remote_manual_advance_command_flips_the_shared_flag() {
+    assert_toggles_shared_state(crate::ipc::Command::ManualAdvance.message(), |state| {
+        state.manual_advance
+    });
+}
+
 // `Message::Stop` drives the audio backend through a `Task`, so it needs the
 // async runtime and `drive_task`.
 #[tokio::test]

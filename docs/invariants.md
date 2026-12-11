@@ -3985,11 +3985,15 @@ socket is resolved, exactly as `--volume` does. The window commands `playlist-wi
 `visualization-window` take no argument; each parses back from its wire line and maps to the
 shared toggle message (`Message::TogglePlaylistWindow`, `Message::ToggleVisualizationWindow`), so
 a remote toggle runs the same path as the local control, and an argument after either is refused
-by the same extra-argument check. The flag toggles `repeat`, `shuffle`, and `always-on-top` follow
-the same rule: each takes no argument, parses back from its wire line, and maps to
-`Message::ToggleRepeat`, `Message::ToggleShuffle`, and `Message::ToggleAlwaysOnTop`, so a remote
-toggle redraws and persists through the same path as the `R`/`S`/`A` keys and the OPTIONS rows,
-and an argument after any of them is refused by the same extra-argument check. The `balance`
+by the same extra-argument check. The flag toggles `repeat`, `shuffle`, `stop-after-current`, `manual-advance`, and `always-on-top`
+follow the same rule: each takes no argument, parses back from its wire line, and maps to
+`Message::ToggleRepeat`, `Message::ToggleShuffle`, `Message::ToggleStopAfterCurrent`,
+`Message::ToggleManualAdvance`, and `Message::ToggleAlwaysOnTop`, so a remote toggle redraws and
+persists through the same path as the local control: the `R`/`S`/`A` keys and the `Repeat`,
+`Shuffle`, and `Always on Top` OPTIONS rows for the first, second, and last; Ctrl+V and the
+`Stop after current` row for the one-shot; and the `Manual playlist advance` row for the saved
+manual-advance flag, which goes through the same handler that row calls. An argument after any of
+them is refused by the same extra-argument check. The `balance`
 command takes one whole number from 0 to 100 (0 hard left, 50 center, 100 hard right), parses back
 from its wire line `balance <level>`, and maps to `Message::BalanceChange` with the level scaled as
 `f32::from(level) / 50.0 - 1.0`, the same message the balance slider sends, so a remote balance
@@ -4035,6 +4039,8 @@ CLI flags.
 - `remote_window_commands_toggle_the_separate_windows` (in `src/ui/tests/window_tests.rs`)
 - `remote_repeat_command_flips_the_repeat_flag` (in `src/ui/tests/transport_tests.rs`)
 - `remote_shuffle_command_flips_the_shuffle_flag` (in `src/ui/tests/transport_tests.rs`)
+- `remote_stop_after_current_command_flips_the_flag` (in `src/ui/tests/transport_tests.rs`)
+- `remote_manual_advance_command_flips_the_shared_flag` (in `src/ui/tests/transport_tests.rs`)
 - `remote_always_on_top_command_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/window_tests.rs`)
 - `a_malformed_seek_is_refused` (in `src/ipc.rs`)
 - `remote_seek_seeks_a_loaded_preview_once` (in `src/ui/tests/seek_preview_tests.rs`)

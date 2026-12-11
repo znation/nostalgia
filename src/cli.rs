@@ -63,6 +63,7 @@ Remote control (sent to the running player):
   --shade, --unshade
   --playlist-window, --visualization-window
   --repeat, --shuffle, --always-on-top
+  --stop-after-current, --manual-advance
   --volume <0-100>
   --balance <0-100>
   --seek <seconds>
@@ -98,6 +99,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--visualization-window" => CliAction::Remote(Command::VisualizationWindow),
         "--repeat" => CliAction::Remote(Command::Repeat),
         "--shuffle" => CliAction::Remote(Command::Shuffle),
+        "--stop-after-current" => CliAction::Remote(Command::StopAfterCurrent),
+        "--manual-advance" => CliAction::Remote(Command::ManualAdvance),
         "--always-on-top" => CliAction::Remote(Command::AlwaysOnTop),
         "--volume" => return volume_action(&first, args),
         "--balance" => return balance_action(&first, args),
@@ -352,6 +355,14 @@ mod tests {
         assert_eq!(run(&["--repeat"]), CliAction::Remote(Command::Repeat));
         assert_eq!(run(&["--shuffle"]), CliAction::Remote(Command::Shuffle));
         assert_eq!(
+            run(&["--stop-after-current"]),
+            CliAction::Remote(Command::StopAfterCurrent)
+        );
+        assert_eq!(
+            run(&["--manual-advance"]),
+            CliAction::Remote(Command::ManualAdvance)
+        );
+        assert_eq!(
             run(&["--always-on-top"]),
             CliAction::Remote(Command::AlwaysOnTop)
         );
@@ -456,6 +467,13 @@ mod tests {
                 extra: "now".into(),
             }
         );
+        assert_eq!(
+            run(&["--stop-after-current", "on"]),
+            CliAction::ExtraArgument {
+                flag: "--stop-after-current".into(),
+                extra: "on".into(),
+            }
+        );
     }
 
     #[test]
@@ -511,6 +529,8 @@ mod tests {
             "--visualization-window",
             "--repeat",
             "--shuffle",
+            "--stop-after-current",
+            "--manual-advance",
             "--always-on-top",
             "--volume",
             "--balance",
