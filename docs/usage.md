@@ -677,7 +677,8 @@ seconds: a missing value, a clock-style `1:35`, a negative number, or a value fo
 extra argument prints a usage error and exits with status 2 without contacting the player.
 `--visualizer` needs exactly one of `spectrum`, `scope`, or `off`: a missing or unknown word, or a
 word followed by an extra argument, prints the same usage error and exits with status 2 without
-contacting the player. `--play-url` needs one non-blank URL: a missing or whitespace-only value, or
-a value followed by an extra argument, prints the same usage error and exits with status 2 without
-contacting the player; surrounding whitespace is trimmed, so a quoted URL with padding reaches the
-player as the URL itself.
+contacting the player. `--play-url` needs one non-blank URL with no control characters: a missing
+or whitespace-only value, a value with an embedded control character such as a newline (the socket
+carries one command per line), or a value followed by an extra argument, prints the same usage
+error and exits with status 2 without contacting the player; surrounding whitespace is trimmed, so
+a quoted URL with padding reaches the player as the URL itself.

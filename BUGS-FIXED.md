@@ -5,6 +5,29 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### CLI `--play-url` accepts an embedded newline and plays a prefix while reporting the command refused (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** `nostalgia --play-url $'https://example.com/live\nstop'` delivered a play-url command
+for the text before the newline — the player played `https://example.com/live` — while the client
+printed `the player answered "ok play-url https://example.com/live", not an acceptance` and exited
+with status 1.
+
+**Cause.** `cli::play_url_action` accepted every non-blank trimmed value, including an embedded
+control character. The socket protocol carries one command per line: `ipc::parse_line` trims the
+listener's first line and echoes `ok play-url <prefix>`, but `ipc::refusal` compares that reply
+with `Command::line()`, which still carried the newline and the text after it, so the acceptance
+looked like a different answer. Other embedded control characters survive the line intact, but the
+same rule refuses them so none can reach the player from the CLI.
+
+**Fix.** `play_url_action` now refuses a trimmed value containing any control character, reported
+by the existing `--play-url` usage error with the typed value `Debug`-escaped; surrounding
+whitespace is still trimmed away as before. `docs/usage.md` states the new rule. The regression
+test `play_url_refuses_control_characters_inside_the_url` covers a newline, carriage return,
+tab, and DEL, and fails before the fix (the newline case returned
+`Remote(PlayUrl("https://example.com/a\nb"))` instead of `PlayUrlArgument`).
+
+**Validation gap:** none — closest fit: no existing test fed a control character through the CLI, so the suite never saw the mismatch; the new CLI test reproduces it deterministically.
+
 ### CLI `--play-url` with surrounding whitespace plays the URL but reports the command refused (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** `nostalgia --play-url "  https://example.com/live.mp3  "` started the stream but

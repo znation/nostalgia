@@ -225,19 +225,22 @@ fn visualizer_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> Cl
 
 /// Parses `--play-url` and the argument after it: a non-blank value is a
 /// [`CliAction::Remote`] play-url command carrying the URL with its surrounding
-/// whitespace trimmed, a missing or whitespace-only value is
-/// [`CliAction::PlayUrlArgument`], and an argument after the URL is the same
-/// extra-argument error every other flag reports. The trim matches the socket
-/// parser and the Play URL panel, both of which also trim, so the listener's
-/// `ok` echo names the same URL the client sent; otherwise a padded URL would
-/// play while the client reported it as refused.
+/// whitespace trimmed, a missing, whitespace-only, or control-character-bearing
+/// value is [`CliAction::PlayUrlArgument`], and an argument after the URL is the
+/// same extra-argument error every other flag reports. The trim matches the
+/// socket parser and the Play URL panel, both of which also trim, so the
+/// listener's `ok` echo names the same URL the client sent; otherwise a padded
+/// URL would play while the client reported it as refused. A control character
+/// inside the trimmed value is refused too: the socket protocol carries one
+/// command per line, so an embedded newline would play only the part before it
+/// while the client called the reply a refusal.
 fn play_url_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
     let Some(value) = args.next() else {
         return CliAction::PlayUrlArgument(None);
     };
     let value = value.to_string_lossy().into_owned();
     let url = value.trim();
-    if url.is_empty() {
+    if url.is_empty() || url.chars().any(char::is_control) {
         return CliAction::PlayUrlArgument(Some(value));
     }
     match args.next() {
@@ -326,7 +329,9 @@ pub fn visualizer_argument_text(value: &Option<String>) -> String {
 pub fn play_url_argument_text(value: &Option<String>) -> String {
     match value {
         None => error_text("--play-url needs a URL"),
-        Some(value) => error_text(&format!("--play-url takes one URL, not {value:?}")),
+        Some(value) => error_text(&format!(
+            "--play-url takes one non-blank URL with no control characters, not {value:?}"
+        )),
     }
 }
 
@@ -564,6 +569,26 @@ mod tests {
             run(&["--play-url", "\thttps://example.com/a b\t\n"]),
             CliAction::Remote(Command::PlayUrl("https://example.com/a b".to_string()))
         );
+    }
+
+    // The socket protocol carries one command per line, so a URL containing a
+    // control character (a newline especially) cannot round-trip: the listener
+    // would act on the part before the newline while the client compared the
+    // whole URL with the echoed `ok` and reported the command refused.
+    #[test]
+    fn play_url_refuses_control_characters_inside_the_url() {
+        for value in [
+            "https://example.com/a\nb",
+            "https://example.com/a\rb",
+            "https://example.com/a\tb",
+            "https://example.com/a\u{7f}b",
+        ] {
+            assert_eq!(
+                run(&["--play-url", value]),
+                CliAction::PlayUrlArgument(Some(value.to_string())),
+                "{value:?}"
+            );
+        }
     }
 
     #[test]
