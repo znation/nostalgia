@@ -78,6 +78,7 @@ Remote control (sent to the running player):
   --playlist-window, --visualization-window
   --equalizer, --library
   --file-info, --preferences
+  --jump-time, --jump-file, --about
   --repeat, --shuffle, --always-on-top
   --stop-after-current, --manual-advance
   --time-display, --autoscroll
@@ -128,6 +129,9 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--library" => CliAction::Remote(Command::LibraryPanel),
         "--file-info" => CliAction::Remote(Command::FileInfo),
         "--preferences" => CliAction::Remote(Command::Preferences),
+        "--jump-time" => CliAction::Remote(Command::JumpTime),
+        "--jump-file" => CliAction::Remote(Command::JumpFile),
+        "--about" => CliAction::Remote(Command::About),
         "--repeat" => CliAction::Remote(Command::Repeat),
         "--shuffle" => CliAction::Remote(Command::Shuffle),
         "--stop-after-current" => CliAction::Remote(Command::StopAfterCurrent),
@@ -525,6 +529,9 @@ mod tests {
             run(&["--preferences"]),
             CliAction::Remote(Command::Preferences)
         );
+        assert_eq!(run(&["--jump-time"]), CliAction::Remote(Command::JumpTime));
+        assert_eq!(run(&["--jump-file"]), CliAction::Remote(Command::JumpFile));
+        assert_eq!(run(&["--about"]), CliAction::Remote(Command::About));
         assert_eq!(run(&["--repeat"]), CliAction::Remote(Command::Repeat));
         assert_eq!(run(&["--shuffle"]), CliAction::Remote(Command::Shuffle));
         assert_eq!(
@@ -861,6 +868,27 @@ mod tests {
             }
         );
         assert_eq!(
+            run(&["--jump-time", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--jump-time".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--jump-file", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--jump-file".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--about", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--about".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
             run(&["--stop-after-current", "on"]),
             CliAction::ExtraArgument {
                 flag: "--stop-after-current".into(),
@@ -973,6 +1001,9 @@ mod tests {
             "--library",
             "--file-info",
             "--preferences",
+            "--jump-time",
+            "--jump-file",
+            "--about",
             "--repeat",
             "--shuffle",
             "--stop-after-current",

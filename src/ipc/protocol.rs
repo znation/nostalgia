@@ -21,6 +21,7 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// `/PLAY`, `/NEXT`, … switches drive; the two window commands toggle their
 /// separate window open or closed, the equalizer and library panel commands
 /// toggle their docked main-window sections, the file-info and preferences
+/// commands toggle their transient panels, the jump-time, jump-file, and about
 /// commands toggle their transient panels, and the repeat, shuffle,
 /// stop-after-current, manual-advance, always-on-top, time-display, and
 /// autoscroll commands toggle their flags, the fade-stop command runs the
@@ -83,6 +84,12 @@ pub enum Command {
     /// Toggle the transient Preferences panel, like Ctrl+P and the OPTIONS
     /// `Preferences...` row.
     Preferences,
+    /// Toggle the Jump to time panel open or closed, like Ctrl+J.
+    JumpTime,
+    /// Toggle the Jump to File panel open or closed, like J.
+    JumpFile,
+    /// Toggle the About panel open or closed, like the title bar's `M` button.
+    About,
     /// Toggle the Repeat flag, like the transport button and its key.
     Repeat,
     /// Toggle the Shuffle flag, like the transport button and its key.
@@ -151,6 +158,9 @@ impl Command {
             Self::LibraryPanel => "library".to_string(),
             Self::FileInfo => "file-info".to_string(),
             Self::Preferences => "preferences".to_string(),
+            Self::JumpTime => "jump-time".to_string(),
+            Self::JumpFile => "jump-file".to_string(),
+            Self::About => "about".to_string(),
             Self::Repeat => "repeat".to_string(),
             Self::Shuffle => "shuffle".to_string(),
             Self::StopAfterCurrent => "stop-after-current".to_string(),
@@ -170,9 +180,9 @@ impl Command {
     }
 
     /// The [`Message`] this command delivers to the running player. The
-    /// transport, window, panel, fade, edge-jump, and ten-song jump messages are
-    /// the same ones the on-screen controls and keyboard send, so a remote
-    /// command cannot drift from local behavior.
+    /// transport, window, panel, transient-panel, fade, edge-jump, and ten-song
+    /// jump messages are the same ones the on-screen controls and keyboard send,
+    /// so a remote command cannot drift from local behavior.
     #[must_use]
     pub(crate) fn message(&self) -> Message {
         match self {
@@ -199,6 +209,9 @@ impl Command {
             Self::LibraryPanel => Message::ToggleLibraryPanel,
             Self::FileInfo => Message::ToggleFileInfo,
             Self::Preferences => Message::TogglePreferences,
+            Self::JumpTime => Message::ToggleJumpTime,
+            Self::JumpFile => Message::ToggleJumpFile,
+            Self::About => Message::ToggleAbout,
             Self::Repeat => Message::ToggleRepeat,
             Self::Shuffle => Message::ToggleShuffle,
             Self::StopAfterCurrent => Message::ToggleStopAfterCurrent,
@@ -232,8 +245,9 @@ impl Command {
 /// [`Command::Visualizer`] one of the three mode words, and for
 /// [`Command::PlayUrl`] the whole remainder of the line after the name,
 /// trimmed, so a URL's own spaces and punctuation survive. The panel commands
-/// [`Command::EqualizerPanel`], [`Command::LibraryPanel`], [`Command::FileInfo`],
-/// [`Command::Preferences`], [`Command::FadeStop`],
+/// [`Command::EqualizerPanel`] and [`Command::LibraryPanel`], the transient
+/// panels [`Command::FileInfo`], [`Command::Preferences`], [`Command::JumpTime`],
+/// [`Command::JumpFile`], and [`Command::About`], [`Command::FadeStop`],
 /// [`Command::FirstTrack`], [`Command::LastTrack`], the relative seeks
 /// [`Command::SeekBack`] and [`Command::SeekForward`], and the ten-song jumps
 /// [`Command::BackTen`] and [`Command::ForwardTen`], take no argument, like
@@ -298,6 +312,9 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "library" => Command::LibraryPanel,
         "file-info" => Command::FileInfo,
         "preferences" => Command::Preferences,
+        "jump-time" => Command::JumpTime,
+        "jump-file" => Command::JumpFile,
+        "about" => Command::About,
         "repeat" => Command::Repeat,
         "shuffle" => Command::Shuffle,
         "stop-after-current" => Command::StopAfterCurrent,

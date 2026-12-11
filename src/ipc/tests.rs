@@ -33,6 +33,9 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::LibraryPanel,
         Command::FileInfo,
         Command::Preferences,
+        Command::JumpTime,
+        Command::JumpFile,
+        Command::About,
         Command::Repeat,
         Command::Shuffle,
         Command::StopAfterCurrent,
@@ -128,6 +131,15 @@ fn each_command_maps_to_its_player_message() {
         Command::Preferences.message(),
         Message::TogglePreferences
     ));
+    assert!(matches!(
+        Command::JumpTime.message(),
+        Message::ToggleJumpTime
+    ));
+    assert!(matches!(
+        Command::JumpFile.message(),
+        Message::ToggleJumpFile
+    ));
+    assert!(matches!(Command::About.message(), Message::ToggleAbout));
     assert!(matches!(Command::Repeat.message(), Message::ToggleRepeat));
     assert!(matches!(Command::Shuffle.message(), Message::ToggleShuffle));
     assert!(matches!(
@@ -415,6 +427,9 @@ fn an_unknown_or_malformed_line_is_refused() {
         "library on",
         "file-info now",
         "preferences now",
+        "jump-time now",
+        "jump-file now",
+        "about now",
         "time-display remaining",
         "autoscroll on",
         "seek-back now",
@@ -450,6 +465,9 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok forward-10\n", &Command::ForwardTen), None);
     assert_eq!(refusal("ok file-info\n", &Command::FileInfo), None);
     assert_eq!(refusal("ok preferences\n", &Command::Preferences), None);
+    assert_eq!(refusal("ok jump-time\n", &Command::JumpTime), None);
+    assert_eq!(refusal("ok jump-file\n", &Command::JumpFile), None);
+    assert_eq!(refusal("ok about\n", &Command::About), None);
     assert_eq!(refusal("ok seek 42\n", &Command::Seek(42)), None);
     assert_eq!(refusal("ok seek-back\n", &Command::SeekBack), None);
     assert_eq!(refusal("ok seek-forward\n", &Command::SeekForward), None);
