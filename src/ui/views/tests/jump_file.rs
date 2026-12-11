@@ -1,7 +1,9 @@
 //! The Jump to File overlay: its filter, its rows, and the messages each
 //! control publishes.
 
-use super::super::jump_file::{JUMP_FILE_LIST_HEIGHT, match_list_build_count};
+use super::super::jump_file::{
+    JUMP_FILE_LIST_HEIGHT, match_list_build_count, match_row_build_count,
+};
 use super::super::{
     JUMP_FILE_LIST_PADDING, JUMP_FILE_PAGE_ROWS, JUMP_FILE_ROW_HEIGHT, JUMP_FILE_ROW_SPACING,
     jump_file_highlighted, jump_file_matches, jump_file_row_label, jump_file_row_style,
@@ -200,6 +202,40 @@ fn the_match_list_reuses_its_rows_until_the_filter_or_highlight_changes() {
         match_list_build_count() - before,
         5,
         "a changed title count rebuilds the list at an unchanged epoch"
+    );
+}
+
+// Moving the highlight changes the style of only the row it leaves and the
+// row it lands on. Each match row is cached by its own key, so a move must not
+// rebuild the rest of a long match list.
+#[test]
+fn a_moved_highlight_rebuilds_only_the_rows_whose_highlight_changed() {
+    let titles: Vec<String> = (0..100).map(|index| format!("Track {index}")).collect();
+    let before = match_row_build_count();
+    let first = overlay("", &titles, 7, None);
+    let mut tree = Tree::new(first.as_widget());
+    assert_eq!(
+        match_row_build_count() - before,
+        100,
+        "the first view builds one row per match"
+    );
+
+    let same = overlay("", &titles, 7, None);
+    tree.diff(same.as_widget());
+    assert_eq!(
+        match_row_build_count() - before,
+        100,
+        "an unchanged highlight reuses every row"
+    );
+
+    // With no explicit selection the first match draws highlighted. Moving
+    // the highlight to the last row changes only those two rows.
+    let moved = overlay("", &titles, 7, Some(99));
+    tree.diff(moved.as_widget());
+    assert_eq!(
+        match_row_build_count() - before,
+        102,
+        "a moved highlight rebuilds only the row it left and the row it landed on"
     );
 }
 

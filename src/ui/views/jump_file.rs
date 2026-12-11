@@ -96,17 +96,25 @@ pub(crate) fn jump_file_row_style(
     super::browse::rows::browse_row_style(status, false, highlighted)
 }
 
-// Counts match-list builds on the current test thread, so a test can prove
-// the panel reuses its built rows across view refreshes.
+// Counts match-list and match-row builds on the current test thread, so a
+// test can prove the panel reuses its built rows across view refreshes and
+// rebuilds only the rows a moved highlight changes.
 #[cfg(test)]
 thread_local! {
     static MATCH_LIST_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static MATCH_ROW_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// How many Jump to File match lists the current test thread has built.
 #[cfg(test)]
 pub(super) fn match_list_build_count() -> usize {
     MATCH_LIST_BUILDS.with(std::cell::Cell::get)
+}
+
+/// How many Jump to File match rows the current test thread has built.
+#[cfg(test)]
+pub(super) fn match_row_build_count() -> usize {
+    MATCH_ROW_BUILDS.with(std::cell::Cell::get)
 }
 
 /// The cached match list's dependency: everything that changes the rows it
@@ -133,11 +141,41 @@ fn query_hash(query: &str) -> u64 {
     hasher.finish()
 }
 
+/// The cache key for one match row: what changes the widget it builds. The
+/// list epoch revises the title cache, `index` names the source row, and
+/// `highlighted` is the only thing a highlight move changes for all but two
+/// rows, so a move rebuilds those two instead of every match.
+#[derive(Clone, Copy, Hash)]
+struct MatchRowKey {
+    epoch: u64,
+    index: usize,
+    highlighted: bool,
+}
+
+/// Builds one match row button from its label and key. [`LazyRow`] calls this
+/// only when the row's [`MatchRowKey`] changes, so a view refresh or a
+/// highlight move that leaves a row alone reuses that row's built button.
+fn match_row(label: String, key: &MatchRowKey) -> Element<'static, Message> {
+    #[cfg(test)]
+    MATCH_ROW_BUILDS.with(|count| count.set(count.get() + 1));
+
+    let highlighted = key.highlighted;
+    Button::new(Text::new(label).size(PANEL_TEXT_SIZE))
+        .width(Length::Fill)
+        .height(Length::Fixed(JUMP_FILE_ROW_HEIGHT))
+        .on_press(Message::JumpFileRowSelected {
+            epoch: key.epoch,
+            index: key.index,
+        })
+        .style(move |_theme, status| jump_file_row_style(highlighted, status))
+        .into()
+}
+
 /// Builds one row per title matching `query`, numbered by its source position,
 /// with the row [`jump_file_highlighted`] resolves from `key.selected` drawn
-/// highlighted. Called by the row cache only when [`MatchListKey`] changes, so
-/// the labels are formatted once per filter or highlight change rather than
-/// once per view refresh.
+/// highlighted. Called by the list cache only when [`MatchListKey`] changes;
+/// each row is itself cached by [`MatchRowKey`], so a moved highlight rebuilds
+/// only the row it left and the row it landed on, not every match.
 fn match_rows(query: &str, titles: &[String], key: &MatchListKey) -> Column<'static, Message> {
     #[cfg(test)]
     MATCH_LIST_BUILDS.with(|count| count.set(count.get() + 1));
@@ -149,18 +187,14 @@ fn match_rows(query: &str, titles: &[String], key: &MatchListKey) -> Column<'sta
         .padding(JUMP_FILE_LIST_PADDING);
     for index in matches {
         let label = jump_file_row_label(index, &titles[index]);
-        rows = rows.push(
-            Button::new(Text::new(label).size(PANEL_TEXT_SIZE))
-                .width(Length::Fill)
-                .height(Length::Fixed(JUMP_FILE_ROW_HEIGHT))
-                .on_press(Message::JumpFileRowSelected {
-                    epoch: key.epoch,
-                    index,
-                })
-                .style(move |_theme, status| {
-                    jump_file_row_style(highlighted == Some(index), status)
-                }),
-        );
+        let row_key = MatchRowKey {
+            epoch: key.epoch,
+            index,
+            highlighted: highlighted == Some(index),
+        };
+        rows = rows.push(LazyRow::new(row_key, move |key: &MatchRowKey| {
+            match_row(label.clone(), key)
+        }));
     }
     if titles.is_empty() {
         rows = rows.push(
@@ -192,9 +226,10 @@ fn match_rows(query: &str, titles: &[String], key: &MatchListKey) -> Column<'sta
 /// with no match reads `No matching songs`. No state or playback is touched
 /// here.
 ///
-/// The rows are wrapped in a [`LazyRow`] keyed by [`MatchListKey`], so the
-/// panel's own rows — the heaviest part of this overlay — are reused across
-/// view refreshes whose filter, list epoch, and highlight are unchanged.
+/// The rows are wrapped in a [`LazyRow`] keyed by [`MatchListKey`], and each
+/// match row is cached by its own [`MatchRowKey`], so view refreshes whose
+/// filter, list epoch, and highlight are unchanged reuse every row, and a
+/// moved highlight rebuilds only the two rows it changes.
 pub fn view_jump_file_overlay<'a>(
     base: Element<'a, Message>,
     query: &'a str,

@@ -3243,10 +3243,12 @@ preview:
   list with no match reads `No matching songs`, and neither draws a row. `Close` and the backdrop
   publish `ToggleJumpFile`, `Jump` publishes `JumpFileSubmitted`, and each row publishes
   `JumpFileRowSelected`. The shade branch never draws it. The match rows are built through
-  `views::browse::rows::lazy::LazyRow`, keyed by `MatchListKey` (list epoch, hash of the typed
-  query, title count, and the highlighted selection), so a view rebuild caused by a playback poll
-  or marquee tick reuses the built rows instead of re-filtering every title and formatting every
-  row; a changed filter, list epoch, or highlight rebuilds the list.
+  `views::browse::rows::lazy::LazyRow`: the list is keyed by `MatchListKey` (list epoch, hash of
+  the typed query, title count, and the highlighted selection), so a view rebuild caused by a
+  playback poll or marquee tick reuses the built rows instead of re-filtering every title and
+  formatting every row; a changed filter or list epoch rebuilds the list. Each match row is itself
+  keyed by `MatchRowKey` (epoch, source index, and whether it is highlighted), so a moved highlight
+  rebuilds only the row it left and the row it landed on, not every match.
 
 **Enforced by.** `handlers::jump`, `handlers::browse`,
 `handlers::browse::scroll::reveal_offset`, `ui::subscriptions`,
@@ -3265,6 +3267,7 @@ jump-file branch of `ui::screen::view`.
 - `row_and_buttons_publish_their_messages` (in `src/ui/views/tests/jump_file.rs`)
 - `empty_and_no_match_lists_have_their_own_wording` (in `src/ui/views/tests/jump_file.rs`)
 - `the_match_list_reuses_its_rows_until_the_filter_or_highlight_changes` (in `src/ui/views/tests/jump_file.rs`)
+- `a_moved_highlight_rebuilds_only_the_rows_whose_highlight_changed` (in `src/ui/views/tests/jump_file.rs`)
 - `message_for_maps_j_to_jump_file` (in `src/ui/shortcuts/tests.rs`)
 - `message_for_maps_ctrl_j_to_jump_time` (in `src/ui/shortcuts/tests.rs`)
 - `message_for_jump_file_maps_up_and_down_and_falls_back` (in `src/ui/shortcuts/tests.rs`)
