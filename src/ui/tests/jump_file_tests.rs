@@ -374,6 +374,7 @@ fn every_navigation_that_replaces_the_showing_list_closes_the_panel() {
     assert_navigation_closes_the_panel(|_| {}, Message::ReloadLibrary);
     assert_navigation_closes_the_panel(|_| {}, Message::Back);
     assert_navigation_closes_the_panel(|_| {}, Message::ShowAllSongs);
+    assert_navigation_closes_the_panel(|_| {}, Message::ShowRecentlyPlayed);
     assert_navigation_closes_the_panel(|_| {}, Message::ShowAllAlbums);
     assert_navigation_closes_the_panel(|_| {}, Message::ShowPlaylists);
     assert_navigation_closes_the_panel(
@@ -491,4 +492,26 @@ fn the_root_view_draws_no_jump_file_panel_without_a_song_list_or_when_shaded() {
     player.shaded = true;
     let capture = captured_root_view_text_bounds(&player);
     assert!(!capture.texts().any(|text| text == "JUMP TO FILE"));
+}
+
+// The panel names rows from the list the current view draws from, so it must
+// switch with the Recently Played view too: the same filtered row drawn from
+// `recently_played` rather than the browsed songs.
+#[test]
+fn the_root_view_draws_the_recently_played_panel_rows() {
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Message::RecentlyPlayedLoaded(stepping_songs()));
+    player.current_view = CurrentView::RecentlyPlayed;
+    // The base browse list is hidden so the capture names only the panel's
+    // rows; the panel itself still filters the recently played list's titles.
+    player.library_panel_visible = false;
+    player.jump_file_visible = true;
+    player.jump_file_query = "two".to_string();
+
+    let capture = captured_root_view_text_bounds(&player);
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(texts.contains(&"JUMP TO FILE"), "{texts:?}");
+    assert!(texts.contains(&"2. The Sample Band - Two"), "{texts:?}");
+    assert!(!texts.contains(&"1. The Sample Band - One"), "{texts:?}");
+    assert!(!texts.contains(&"3. The Sample Band - Three"), "{texts:?}");
 }

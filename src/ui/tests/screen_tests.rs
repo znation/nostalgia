@@ -476,6 +476,9 @@ fn root_view_draws_the_current_browse_levels_own_rows() {
     let mut all_song = sample_song();
     all_song.title = "All Songs Item Title".to_string();
     all_song.duration_ms = 95_000;
+    let mut recently_played_song = sample_song();
+    recently_played_song.title = "Recently Played Item Title".to_string();
+    recently_played_song.duration_ms = 125_000;
     let mut playlist = sample_playlist();
     playlist.name = "Playlist Level Row".to_string();
 
@@ -487,9 +490,12 @@ fn root_view_draws_the_current_browse_levels_own_rows() {
     player.all_songs.items = vec![all_song];
     player.all_songs.titles = vec!["All Songs Cached Row".to_string()];
     player.all_songs.labels = vec!["9:02".to_string()];
+    player.recently_played.items = vec![recently_played_song];
+    player.recently_played.titles = vec!["Recently Played Cached Row".to_string()];
+    player.recently_played.labels = vec!["9:03".to_string()];
     player.all_albums.items = vec![all_album];
     player.playlists.items = vec![playlist];
-    // Both song lists hold the playing track, so each arm must pass the
+    // All three song lists hold the playing track, so each arm must pass the
     // current id through to mark its own row.
     state.blocking_lock().current_track = Some("song-1".to_string());
 
@@ -525,6 +531,13 @@ fn root_view_draws_the_current_browse_levels_own_rows() {
             true,
         ),
         (
+            CurrentView::RecentlyPlayed,
+            "Recently Played Cached Row",
+            "1 song - 2:05",
+            "9:03",
+            true,
+        ),
+        (
             CurrentView::AllAlbums,
             "The Sample Band - All Albums Level Row",
             "1 album - 0:00+",
@@ -544,6 +557,7 @@ fn root_view_draws_the_current_browse_levels_own_rows() {
         "The Sample Band - Album Level Row",
         "Songs Cached Row",
         "All Songs Cached Row",
+        "Recently Played Cached Row",
         "The Sample Band - All Albums Level Row",
         "Playlist Level Row",
     ];

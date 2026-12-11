@@ -614,6 +614,10 @@ fn empty_list_label_names_the_empty_browse_level() {
     assert_eq!(empty_list_label(&CurrentView::Songs), "No songs");
     assert_eq!(empty_list_label(&CurrentView::AllSongs), "No songs");
     assert_eq!(empty_list_label(&CurrentView::AllAlbums), "No albums");
+    assert_eq!(
+        empty_list_label(&CurrentView::RecentlyPlayed),
+        "No recently played songs"
+    );
     assert_eq!(empty_list_label(&CurrentView::Playlists), "No playlists");
 }
 
