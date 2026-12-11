@@ -394,9 +394,9 @@ the panel opened appears or disappears; it clears a failed-enumeration note and 
 pick and any pending switch alone, while a failed refresh shows the same enumeration note. A
 refused name keeps the current device playing,
 draws the backend's error as the row's note, and leaves the saved pick unchanged. When no
-output device opened at startup, the launch notes that it fell back to silence; every device
-pick is then refused with that reason instead of reporting a switch, so fix the audio device
-and restart. A switch the
+output device opened at startup, the launch notes that it fell back to silence, that playback
+will be silent, and that fixing the audio device and restarting recovers sound; every device
+pick is then refused with that reason instead of reporting a switch. A switch the
 backend cannot answer within its bound — typically a pick queued behind a preview still loading —
 saves the pick and notes `The output device change is pending; the audio backend has not answered
 yet`; the row says the same while the answer is in flight, and the rest of the window keeps

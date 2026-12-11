@@ -1,6 +1,7 @@
 //! The silent stand-in for the audio-output seam: [`SilentOutput`] and the
 //! [`audio_with_fallback`] opener that substitutes it when no device opens.
 
+use std::fmt::Display;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -91,8 +92,19 @@ pub(crate) fn audio_with_fallback(
     match open() {
         Ok(output) => output,
         Err(error) => {
-            eprintln!("audio output unavailable, falling back to silence: {error}");
+            eprintln!("{}", fallback_report(&error));
             Arc::new(SilentOutput)
         }
     }
+}
+
+/// The one-line stderr report for a startup that fell back to [`SilentOutput`]:
+/// the opener's cause, that playback will be silent, and the recovery (check
+/// the audio device and restart). Pure, like the other report helpers, so the
+/// wording is testable without capturing stderr.
+pub(crate) fn fallback_report(error: &impl Display) -> String {
+    format!(
+        "audio output unavailable, falling back to silence: {error}; playback will be silent \
+         until you check the audio device and restart"
+    )
 }

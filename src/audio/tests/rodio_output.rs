@@ -1,4 +1,5 @@
 use super::*;
+use crate::audio::silent::fallback_report;
 use crate::music_error::AppleMusicErrorKind;
 
 #[test]
@@ -125,6 +126,19 @@ fn audio_with_fallback_falls_back_to_silence_when_open_fails() {
             );
         }
     }
+}
+
+// The startup fallback is reported once, and a user who sees only the opener's
+// cause cannot tell that playback will be silent or how to recover. Pin the
+// whole line: the cause, the silence, and the check-device/restart advice.
+#[test]
+fn the_startup_fallback_report_names_the_cause_silence_and_restart() {
+    let report = fallback_report(&AppleMusicError::new("no device"));
+    assert_eq!(
+        report,
+        "audio output unavailable, falling back to silence: no device; playback will be silent \
+         until you check the audio device and restart"
+    );
 }
 
 #[test]

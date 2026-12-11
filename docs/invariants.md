@@ -5904,8 +5904,11 @@ timeout does not prove the device was refused: the command may still be queued b
 download. The default-device open that misses its startup bound carries the same kind. A refused
 device logs
 `set_device_failure_report(name, error)` and leaves the current player sounding; picking the
-current device answers `Ok` and changes nothing. The silent startup fallback has no worker to
-relay a switch, so `SilentOutput::set_output_device` refuses one with a plain `Other` error naming
+current device answers `Ok` and changes nothing. A startup device open that fails for any cause
+logs `fallback_report(error)` — the opener's cause, that playback will be silent, and the
+check-the-device-and-restart recovery — and substitutes `SilentOutput`. The silent startup
+fallback has no worker to relay a switch, so `SilentOutput::set_output_device` refuses one with a
+plain `Other` error naming
 the silence and the restart (never `Timeout`, which the row would save as pending); a Preferences
 pick therefore draws that refusal and leaves the saved pick unchanged instead of claiming a
 switch that never happened. A `Stop` clears the remembered URL, and a failed
@@ -5957,6 +5960,7 @@ preferences_devices_settled, preferences_device_picked, preferences_device_settl
 - `set_device_reopens_the_named_device_and_restarts_the_current_preview` (in `src/audio/tests/worker.rs`)
 - `a_refused_device_keeps_the_current_player_playing` (in `src/audio/tests/worker.rs`)
 - `rodio_output_relays_the_workers_device_switch_answer` (in `src/audio/tests/rodio_output.rs`)
+- `the_startup_fallback_report_names_the_cause_silence_and_restart` (in `src/audio/tests/rodio_output.rs`)
 - `silent_output_refuses_a_device_switch_it_cannot_make` (in `src/audio/tests/rodio_output.rs`)
 - `rodio_output_bounds_a_device_switch_that_is_never_answered` (in `src/audio/tests/rodio_output.rs`)
 - `a_device_open_that_never_reports_is_bounded_by_the_timeout` (in `src/audio/tests/rodio_output.rs`)
@@ -5999,6 +6003,8 @@ ineffective pick.
 Updated 2026-12-11: a `Refresh` button re-enumerates the device row in place, clearing only an
 enumeration-failure note and leaving the saved pick, a pending switch, and a refused pick's note
 alone.
+Updated 2026-12-11: the startup fallback's stderr line now names the cause, that playback will be
+silent, and the check-the-device-and-restart recovery.
 
 ## Sign out
 
