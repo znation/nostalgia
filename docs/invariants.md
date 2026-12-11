@@ -4270,7 +4270,13 @@ to `Message::ToggleJumpTime`, `Message::ToggleJumpFile`, and `Message::ToggleAbo
 remote toggle runs the same handler as Ctrl+J, J, and the title bar's `M` button, including its
 guard (a known preview length, a showing song list, or none), its close of every other transient
 panel, and its shade restore; an argument after any of them is refused by the same
-extra-argument check. The flag toggles `repeat`, `shuffle`, `stop-after-current`, `manual-advance`, and `always-on-top`
+extra-argument check. The naming-panel commands `save-list` and `save-preset` take no argument,
+parse back from their wire lines, and map to `Message::ToggleSaveList` and
+`Message::ToggleSavePreset`, so each remote toggle runs the local handler: `save-list` opens only
+while the shared Songs view shows a loaded, failed-free, non-empty list and does nothing
+otherwise, `save-preset` always opens, and both start with an empty name box, close every other
+transient panel, restore a shaded window first, and save nothing on open; an argument after
+either is refused by the same extra-argument check. The flag toggles `repeat`, `shuffle`, `stop-after-current`, `manual-advance`, and `always-on-top`
 follow the same rule: each takes no argument, parses back from its wire line, and maps to
 `Message::ToggleRepeat`, `Message::ToggleShuffle`, `Message::ToggleStopAfterCurrent`,
 `Message::ToggleManualAdvance`, and `Message::ToggleAlwaysOnTop`, so a remote toggle redraws and
@@ -4398,6 +4404,8 @@ CLI flags.
 - `remote_menu_commands_toggle_options_and_sort` (in `src/ui/tests/remote_menus_tests.rs`)
 - `remote_panel_commands_toggle_file_info_and_preferences` (in `src/ui/tests/panels_tests.rs`)
 - `remote_jump_and_about_commands_toggle_their_panels` (in `src/ui/tests/remote_panels_tests.rs`)
+- `remote_save_list_toggles_like_ctrl_s` (in `src/ui/tests/save_list_tests.rs`)
+- `remote_save_preset_opens_and_closes_the_naming_panel` (in `src/ui/tests/save_preset_panel_tests.rs`)
 - `remote_fade_stop_starts_the_fade_like_shift_v` (in `src/ui/tests/fade_tests.rs`)
 - `remote_fade_stop_on_a_stopped_player_acts_as_stop` (in `src/ui/tests/fade_tests.rs`)
 - `remote_seek_steps_seek_like_the_arrows` (in `src/ui/tests/transport_tests.rs`)

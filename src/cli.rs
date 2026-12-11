@@ -78,6 +78,7 @@ Remote control (sent to the running player):
   --playlist-window, --visualization-window
   --equalizer, --library
   --options, --sort-menu
+  --save-list, --save-preset
   --file-info, --preferences
   --jump-time, --jump-file, --about
   --repeat, --shuffle, --always-on-top
@@ -130,6 +131,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--library" => CliAction::Remote(Command::LibraryPanel),
         "--options" => CliAction::Remote(Command::OptionsMenu),
         "--sort-menu" => CliAction::Remote(Command::SortMenu),
+        "--save-list" => CliAction::Remote(Command::SaveList),
+        "--save-preset" => CliAction::Remote(Command::SavePreset),
         "--file-info" => CliAction::Remote(Command::FileInfo),
         "--preferences" => CliAction::Remote(Command::Preferences),
         "--jump-time" => CliAction::Remote(Command::JumpTime),
@@ -529,6 +532,11 @@ mod tests {
         );
         assert_eq!(run(&["--options"]), CliAction::Remote(Command::OptionsMenu));
         assert_eq!(run(&["--sort-menu"]), CliAction::Remote(Command::SortMenu));
+        assert_eq!(run(&["--save-list"]), CliAction::Remote(Command::SaveList));
+        assert_eq!(
+            run(&["--save-preset"]),
+            CliAction::Remote(Command::SavePreset)
+        );
         assert_eq!(run(&["--file-info"]), CliAction::Remote(Command::FileInfo));
         assert_eq!(
             run(&["--preferences"]),
@@ -873,6 +881,20 @@ mod tests {
             }
         );
         assert_eq!(
+            run(&["--save-list", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--save-list".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--save-preset", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--save-preset".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
             run(&["--file-info", "now"]),
             CliAction::ExtraArgument {
                 flag: "--file-info".into(),
@@ -1020,6 +1042,8 @@ mod tests {
             "--library",
             "--options",
             "--sort-menu",
+            "--save-list",
+            "--save-preset",
             "--file-info",
             "--preferences",
             "--jump-time",

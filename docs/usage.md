@@ -657,7 +657,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--fade-stop`, `--next`, `--prev`, `--next-album`, `--prev-album`, `--first-track`,
 `--last-track`, `--back-10`, `--forward-10`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--options`,
-`--sort-menu`, `--file-info`,
+`--sort-menu`, `--save-list`, `--save-preset`, `--file-info`,
 `--preferences`, `--jump-time`, `--jump-file`, `--about`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
@@ -709,7 +709,13 @@ a shaded window first, take no value, and are not saved as settings. `jump-time`
 `about` open and close the same transient panels as Ctrl+J, J, and the title bar's `M` button:
 Jump to time only while a preview with a known length is loaded, Jump to File only while a song
 list is showing, and About always. Opening one closes any other transient panel and restores a
-shaded window first, and none of the three changes a setting or is saved. `repeat`, `shuffle`, and
+shaded window first, and none of the three changes a setting or is saved. `save-list` toggles the
+Save list naming panel exactly like the browse row's `Save list` button, Ctrl+S, and the row
+context menu — opening only while the shared Songs view shows a loaded, failed-free, non-empty
+list and doing nothing otherwise — while `save-preset` toggles the preset naming panel exactly
+like the pick list's `Save preset…` row and always opens. Both start with an empty name box, close
+any other transient panel, restore a shaded window first, take no value, and change no setting;
+neither saves anything by itself, because a name still has to be typed and submitted in the panel. `repeat`, `shuffle`, and
 `always-on-top` toggle the same flags as the `R`/`S`/`A` keys and the
 `Repeat: On/Off`, `Shuffle: On/Off`, and `Always on Top: On/Off` OPTIONS rows, and the setting is
 saved like the local toggles, `time-display` switches the large readout between elapsed and
@@ -735,7 +741,9 @@ closing any other transient panel first — and the URL plays through the panel'
 closes the panel with an empty box while a refusal (a non-`https` URL, an internal host, or a backend failure)
 leaves it open with the same inline report a typed URL gets; the command still exits 0 because the player
 accepted it before the play resolved. `playlist-window`, `visualization-window`, `equalizer`,
-`library`, `options`, `sort-menu`, `file-info`, `preferences`, `jump-time`, `jump-file`, `about`, `repeat`, `shuffle`, `always-on-top`, `time-display`, `autoscroll`,
+`library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `preferences`,
+`jump-time`, `jump-file`, `about`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
+`autoscroll`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
 `last-track`, `back-10`, and `forward-10` take no argument and refuse one in the same usage-error style as a
 malformed `volume` level. `--fade-out` needs one whole number of seconds from 1 to 10: a missing

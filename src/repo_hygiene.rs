@@ -95,6 +95,8 @@ mod tests {
             "--library",
             "--options",
             "--sort-menu",
+            "--save-list",
+            "--save-preset",
             "--file-info",
             "--preferences",
             "--jump-time",

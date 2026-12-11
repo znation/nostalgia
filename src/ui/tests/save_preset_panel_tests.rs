@@ -128,3 +128,26 @@ fn a_custom_choice_applies_the_whole_curve_and_keeps_the_selection_none() {
     assert_eq!(state.eq_bands(), bands);
     assert_eq!(state.eq_preset(), None);
 }
+
+// The remote `save-preset` command is the pick list's `Save preset…` row:
+// over any player it opens the naming panel, closing the other transient
+// panels, and a second invocation closes it.
+#[test]
+fn remote_save_preset_opens_and_closes_the_naming_panel() {
+    use crate::ipc::Command;
+
+    let (mut player, _state) = test_player();
+    player.jump_time_visible = true;
+
+    let _ = update(&mut player, Command::SavePreset.message());
+
+    assert!(player.save_preset_open);
+    assert!(
+        !player.jump_time_visible,
+        "the remote save panel must close Jump to time on opening"
+    );
+    assert_eq!(player.save_preset_name, "");
+
+    let _ = update(&mut player, Command::SavePreset.message());
+    assert!(!player.save_preset_open);
+}

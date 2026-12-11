@@ -845,3 +845,22 @@ fn the_sync_failure_report_names_the_playlist_and_carries_the_error() {
         "saving playlist \"Mix\" to Apple Music failed: HTTP 401 Unauthorized: Invalid developer token"
     );
 }
+
+// The remote `save-list` command is Ctrl+S's route: over a loaded songs list
+// it opens the empty naming panel, a second invocation closes it, and with no
+// saveable Songs list showing it does nothing.
+#[test]
+fn remote_save_list_toggles_like_ctrl_s() {
+    use crate::ipc::Command;
+
+    let (mut player, _state) = player_showing_songs();
+    let _ = update(&mut player, Command::SaveList.message());
+    assert!(player.save_list_open);
+    assert_eq!(player.save_list_name, "");
+    let _ = update(&mut player, Command::SaveList.message());
+    assert!(!player.save_list_open);
+
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Command::SaveList.message());
+    assert!(!player.save_list_open);
+}

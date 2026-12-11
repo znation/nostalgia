@@ -5,6 +5,96 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Remote control: toggle the Save list and Save preset naming panels with `--save-list` and `--save-preset` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** The browse row's `Save list` button (also Ctrl+S and the row context menu) and the
+equalizer pick list's `Save preset…` row open the two naming panels, but no remote command opens
+either. Add `--save-list` and `--save-preset`, two no-argument commands that map to the existing
+`Message::ToggleSaveList` and `Message::ToggleSavePreset`, so a script opens and closes each panel
+exactly as its local control does. Neither flag saves anything by itself — a name still has to be
+typed in the panel — changes a setting, or is persisted. Opening keeps each panel's existing
+guard: Save list opens only while the shared Songs view shows a loaded, failed-free, non-empty
+list and does nothing otherwise, while Save preset always opens; both close every other transient
+panel, start with an empty name box, and restore a shaded window first.
+
+**Approach.**
+
+- `src/ipc/protocol.rs`: add `Command::SaveList` and `Command::SavePreset` after
+  `Command::PlayUrl` at the end of the enum, a stable position away from the panel commands the
+  in-flight jump and pending menu entries extend; `line()` returns `"save-list"` and
+  `"save-preset"`, and `message()` returns the existing `Message::ToggleSaveList` and
+  `Message::ToggleSavePreset`. `src/ui/mod.rs` already routes those to
+  `handlers::save_list::toggle_save_list` and `handlers::save_preset::toggle_save_preset`, the
+  latter also the handler the pick list's `Save preset…` row reaches through
+  `Message::EqPresetSelected(PresetChoice::Save)`. `parse_line` gets one-word `"save-list"` and
+  `"save-preset"` arms after `"forward-10"`, and the existing trailing extra-argument check
+  refuses an argument after either. Update the enum, `line`, `message`, and `parse_line` doc
+  comments to name both commands (the last one's no-argument list).
+- No new message, handler, setting, or persistence change: the two existing handlers are the whole
+  behavior. `toggle_save_list` closes a panel already open before checking
+  `can_save_showing_list`, and `toggle_save_preset` has no guard; neither handler saves on open.
+- `src/cli.rs`: map `--save-list` and `--save-preset` to those commands in `parse`, beside
+  `--library`; add the line `  --save-list, --save-preset` to `HELP_TEXT` after
+  `  --equalizer, --library`.
+- Tests: `src/ipc/tests.rs` adds both to `every_command_parses_back_from_its_wire_line`, adds
+  their message mappings to `each_command_maps_to_its_player_message` after `Command::PlayUrl`,
+  adds `"save-list now"` and `"save-preset now"` to `an_unknown_or_malformed_line_is_refused`,
+  and adds `"ok save-list\n"` and `"ok save-preset\n"` to `an_accepted_reply_is_not_a_refusal`.
+  `src/cli.rs` adds both to `remote_flags_parse_to_their_commands` after `--library`, adds
+  `["--save-list", "now"]` and `["--save-preset", "now"]` to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`, and both to
+  `help_text_names_every_flag_and_variable`. `src/repo_hygiene.rs` adds both to
+  `the_readme_documents_the_cli_flags`'s flag list after `--library`.
+  `src/ui/tests/save_list_tests.rs` adds `remote_save_list_toggles_like_ctrl_s`: over
+  `player_showing_songs()` dispatch `Command::SaveList.message()` and assert `save_list_open` turns
+  true with an empty `save_list_name`; dispatch it again and assert it turns false; then over
+  `test_player()` (no saveable list) dispatch it and assert the panel stays closed. Use `update`,
+  not `assert_message_schedules_no_work`, because opening returns focus and select-all tasks and
+  a shaded open adds the shade restore. `src/ui/tests/save_preset_panel_tests.rs` adds
+  `remote_save_preset_opens_and_closes_the_naming_panel`: over `test_player`, set
+  `player.jump_time_visible = true`, dispatch `Command::SavePreset.message()` and assert
+  `save_preset_open` turns true and `jump_time_visible` turns false (pinning the shared
+  `close_transient_panels` path through the remote message), dispatch it again and assert it turns
+  false.
+- `docs/usage.md` `## Remote control`: add both to the command list after `--library` and to the
+  no-argument paragraph's list, and say `save-list` toggles the naming panel exactly like the
+  browse row's `Save list` button and Ctrl+S — opening only while the shared Songs view shows a
+  loaded, failed-free, non-empty list and doing nothing otherwise — while `save-preset` toggles
+  the preset naming panel exactly like the pick list's `Save preset…` row and always opens; both
+  close any other transient panel, restore a shaded window first, take no value, refuse one in the
+  existing usage-error style, and change no setting.
+- `docs/invariants.md` `## Command line`: after the `equalizer`/`library` panel sentence, record
+  that `save-list` and `save-preset` take no argument, parse back from their wire lines, and map
+  to `Message::ToggleSaveList` and `Message::ToggleSavePreset`, so a remote toggle runs the local
+  handler (including Save list's Songs-view guard and both panels' transient-panel close and
+  shade restore); add `remote_save_list_toggles_like_ctrl_s` and
+  `remote_save_preset_opens_and_closes_the_naming_panel` to `Pinned by`. `README.md`'s Usage
+  remote-flag list gets both flags after `--library`.
+
+**Files touched.** `src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`, `src/repo_hygiene.rs`,
+`src/ui/tests/save_list_tests.rs`, `src/ui/tests/save_preset_panel_tests.rs`, `docs/usage.md`,
+`docs/invariants.md`, `README.md`.
+
+**Acceptance criteria.**
+
+- With the shared Songs view showing a loaded, non-empty list, `nostalgia --save-list` exits 0 and
+  opens the Save list naming panel with an empty name box, closing any other transient panel; a
+  second `nostalgia --save-list` exits 0 and closes it. With no saveable Songs list showing, the
+  command exits 0 and no panel opens. With the player shaded, either open restores the window
+  first, exactly like Ctrl+S.
+- `nostalgia --save-preset` exits 0 and opens the Save preset naming panel with an empty name box,
+  closing any other transient panel, whether or not the equalizer section is shown; a second
+  invocation closes it. With the player shaded, the open restores the window first, exactly like
+  the pick list's `Save preset…` row. Neither command saves a list or preset, changes a setting,
+  or is persisted.
+- `--save-list` or `--save-preset` followed by another argument prints the usual two-line usage
+  error and exits 2 without contacting the player; the wire lines `save-list now` and
+  `save-preset now` are refused by the listener with the unexpected-argument error, while
+  `save-list` and `save-preset` alone are accepted and echoed as `ok save-list` and
+  `ok save-preset`.
+- `docs/usage.md` lists both flags with their panels and controls, `--help` and `README.md` name
+  both, and `make check` passes.
+
 ### Remote control: open the OPTIONS and Sort menus with `--options` and `--sort-menu` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** The remote control can toggle the separate windows, the docked sections, and the transient

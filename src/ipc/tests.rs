@@ -61,6 +61,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::Visualizer(VisualizerMode::Scope),
         Command::Visualizer(VisualizerMode::Off),
         Command::PlayUrl("https://example.com/live.mp3?token=a&format=%20raw".to_string()),
+        Command::SaveList,
+        Command::SavePreset,
     ];
     for command in commands {
         assert_eq!(
@@ -210,6 +212,14 @@ fn each_command_maps_to_its_player_message() {
         Message::PlayUrlRemote(selected) => assert_eq!(selected, url),
         other => panic!("play-url mapped to {other:?}"),
     }
+    assert!(matches!(
+        Command::SaveList.message(),
+        Message::ToggleSaveList
+    ));
+    assert!(matches!(
+        Command::SavePreset.message(),
+        Message::ToggleSavePreset
+    ));
 }
 
 #[test]
@@ -450,6 +460,8 @@ fn an_unknown_or_malformed_line_is_refused() {
         "last-track now",
         "back-10 now",
         "forward-10 3",
+        "save-list now",
+        "save-preset now",
     ] {
         assert!(parse_line(line).is_err(), "{line:?}");
     }
@@ -482,6 +494,8 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok jump-time\n", &Command::JumpTime), None);
     assert_eq!(refusal("ok jump-file\n", &Command::JumpFile), None);
     assert_eq!(refusal("ok about\n", &Command::About), None);
+    assert_eq!(refusal("ok save-list\n", &Command::SaveList), None);
+    assert_eq!(refusal("ok save-preset\n", &Command::SavePreset), None);
     assert_eq!(refusal("ok seek 42\n", &Command::Seek(42)), None);
     assert_eq!(refusal("ok seek-back\n", &Command::SeekBack), None);
     assert_eq!(refusal("ok seek-forward\n", &Command::SeekForward), None);

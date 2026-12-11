@@ -23,7 +23,8 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// toggle their docked main-window sections, the options and sort-menu
 /// commands open their transient menus, the file-info and preferences
 /// commands toggle their transient panels, the jump-time, jump-file, and about
-/// commands toggle their transient panels, and the repeat, shuffle,
+/// commands toggle their transient panels, the save-list and save-preset
+/// commands toggle their naming panels, and the repeat, shuffle,
 /// stop-after-current, manual-advance, always-on-top, time-display, and
 /// autoscroll commands toggle their flags, the fade-stop command runs the
 /// player's graceful fade-out and stop, the fade-out command stores a chosen
@@ -135,6 +136,12 @@ pub enum Command {
     /// Open the Play URL panel seeded with a URL and play it through the same
     /// `AppleMusicService::play_url` path the panel's `Save` uses.
     PlayUrl(String),
+    /// Toggle the Save list naming panel, like Ctrl+S, the browse row's
+    /// `Save list` button, and the row context menu's `Save list`.
+    SaveList,
+    /// Toggle the Save preset naming panel, like the equalizer pick list's
+    /// `Save preset…` row.
+    SavePreset,
 }
 
 impl Command {
@@ -185,6 +192,8 @@ impl Command {
             Self::FadeOut(seconds) => format!("fade-out {seconds}"),
             Self::Visualizer(mode) => format!("visualizer {}", mode.key()),
             Self::PlayUrl(url) => format!("play-url {url}"),
+            Self::SaveList => "save-list".to_string(),
+            Self::SavePreset => "save-preset".to_string(),
         }
     }
 
@@ -242,6 +251,8 @@ impl Command {
             Self::FadeOut(seconds) => Message::RemoteFadeOut(*seconds),
             Self::Visualizer(mode) => Message::SetVisualizerMode(*mode),
             Self::PlayUrl(url) => Message::PlayUrlRemote(url.clone()),
+            Self::SaveList => Message::ToggleSaveList,
+            Self::SavePreset => Message::ToggleSavePreset,
         }
     }
 }
@@ -257,7 +268,8 @@ impl Command {
 /// [`Command::PlayUrl`] the whole remainder of the line after the name,
 /// trimmed, so a URL's own spaces and punctuation survive. The panel commands
 /// [`Command::EqualizerPanel`] and [`Command::LibraryPanel`],
-/// [`Command::OptionsMenu`], [`Command::SortMenu`], the transient
+/// [`Command::OptionsMenu`], [`Command::SortMenu`], the naming panels
+/// [`Command::SaveList`] and [`Command::SavePreset`], the transient
 /// panels [`Command::FileInfo`], [`Command::Preferences`], [`Command::JumpTime`],
 /// [`Command::JumpFile`], and [`Command::About`], [`Command::FadeStop`],
 /// [`Command::FirstTrack`], [`Command::LastTrack`], the relative seeks
@@ -329,6 +341,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "jump-time" => Command::JumpTime,
         "jump-file" => Command::JumpFile,
         "about" => Command::About,
+        "save-list" => Command::SaveList,
+        "save-preset" => Command::SavePreset,
         "repeat" => Command::Repeat,
         "shuffle" => Command::Shuffle,
         "stop-after-current" => Command::StopAfterCurrent,
