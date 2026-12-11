@@ -10,8 +10,13 @@
 //! replaced list goes through live here: the switch that leaves the search
 //! behind, and the scroll that follows each replaced list.
 
+use std::future::Future;
+
 use iced::Task;
 
+use crate::apple_music::{AppleMusicError, AppleMusicService};
+use crate::ui::browse::BrowseList;
+use crate::ui::loading::fetch_level;
 use crate::ui::{CurrentView, Message, WinampPlayer};
 
 pub(in crate::ui) mod context;
@@ -38,4 +43,29 @@ pub(super) fn switch_view(player: &mut WinampPlayer, view: CurrentView) {
 /// scroll with the fetch keeps the two one operation from the update loop.
 pub(super) fn fetch_at_top(task: Task<Message>) -> Task<Message> {
     Task::batch([task, scroll::scroll_browse_to_top()])
+}
+
+/// Fetches one browse level and lands the replaced list scrolled to its first
+/// row: [`fetch_level`]'s clear-then-issue-then-fetch, batched with
+/// [`fetch_at_top`]'s scroll as one update-loop operation. Every navigation
+/// and search arm that replaces the visible level repeats exactly this
+/// composition — twelve call sites: the artist/album/playlist opens in
+/// [`selection`], the Artist-view flat and grouped lists in [`lists`], and the
+/// library search's submit in [`search`] — so the ordering lives here once.
+/// The Artists-level load (`fetch::load_artists`) stays unwrapped: boot and
+/// Retry fill a list that is already showing, and only `Reload`, which also
+/// switches the view, batches the scroll itself.
+pub(super) fn fetch_level_at_top<T, Fut>(
+    list: &mut BrowseList<T>,
+    service: &AppleMusicService,
+    context: String,
+    fetch: impl FnOnce(AppleMusicService) -> Fut + Send + 'static,
+    loaded: impl Fn(Vec<T>) -> Message + Send + 'static,
+    failed: impl Fn(String) -> Message + Send + 'static,
+) -> Task<Message>
+where
+    T: Send + 'static,
+    Fut: Future<Output = Result<Vec<T>, AppleMusicError>> + Send + 'static,
+{
+    fetch_at_top(fetch_level(list, service, context, fetch, loaded, failed))
 }

@@ -14,12 +14,11 @@ use iced::Task;
 use crate::settings::library_view::LibraryView;
 use crate::ui::composers::group_by_composer;
 use crate::ui::genres::group_by_genre;
-use crate::ui::loading::fetch_level;
 use crate::ui::years::group_by_year;
 use crate::ui::{CurrentView, Message, SongsOrigin, WinampPlayer};
 
 use super::super::playback::resolve::resolve_current_track;
-use super::{fetch, fetch_at_top, scroll, switch_view};
+use super::{fetch, fetch_at_top, fetch_level_at_top, scroll, switch_view};
 
 /// Step back up the browse hierarchy: the browse hierarchy is navigable both
 /// ways — `ArtistSelected`, `AlbumSelected`, and `PlaylistSelected` step down
@@ -96,14 +95,14 @@ pub(in crate::ui) fn show_all_songs(player: &mut WinampPlayer) -> Task<Message> 
     // Clear the previous flat list before the new fetch lands, so a
     // press during the fetch cannot resolve against stale rows (the
     // same clear-before-fetch the navigation handlers do).
-    fetch_at_top(fetch_level(
+    fetch_level_at_top(
         &mut player.all_songs,
         &player.apple_music_service,
         "loading all library songs".to_string(),
         |service| async move { service.get_all_songs().await },
         Message::AllSongsLoaded,
         Message::AllSongsLoadFailed,
-    ))
+    )
 }
 
 /// The Artists view's All Albums button: fetch every library album flat and
@@ -114,14 +113,14 @@ pub(in crate::ui) fn show_all_albums(player: &mut WinampPlayer) -> Task<Message>
     switch_view(player, CurrentView::AllAlbums);
     // Clear the previous flat list before the new fetch lands, so a
     // press during the fetch cannot resolve against stale rows.
-    fetch_at_top(fetch_level(
+    fetch_level_at_top(
         &mut player.all_albums,
         &player.apple_music_service,
         "loading all library albums".to_string(),
         |service| async move { service.get_all_albums().await },
         Message::AllAlbumsLoaded,
         Message::AllAlbumsLoadFailed,
-    ))
+    )
 }
 
 /// The Artists view's Recently Played button: fetch the user's recently
@@ -149,14 +148,14 @@ pub(in crate::ui) fn show_recently_played(player: &mut WinampPlayer) -> Task<Mes
     }
     // Clear the previous list before the new fetch lands, so a press
     // during the fetch cannot resolve against stale rows.
-    fetch_at_top(fetch_level(
+    fetch_level_at_top(
         &mut player.recently_played,
         &player.apple_music_service,
         "loading recently played songs".to_string(),
         |service| async move { service.get_recently_played_songs().await },
         Message::RecentlyPlayedLoaded,
         Message::RecentlyPlayedLoadFailed,
-    ))
+    )
 }
 
 /// The Artists view's Recently Added button: fetch the library's recently
@@ -167,14 +166,14 @@ pub(in crate::ui) fn show_recently_added(player: &mut WinampPlayer) -> Task<Mess
     switch_view(player, CurrentView::RecentlyAdded);
     // Clear the previous list before the new fetch lands, so a press
     // during the fetch cannot resolve against stale rows.
-    fetch_at_top(fetch_level(
+    fetch_level_at_top(
         &mut player.recently_added,
         &player.apple_music_service,
         "loading recently added albums".to_string(),
         |service| async move { service.get_recently_added_albums().await },
         Message::RecentlyAddedLoaded,
         Message::RecentlyAddedLoadFailed,
-    ))
+    )
 }
 
 /// The Artists view's Playlists button: fetch the library's playlists and
@@ -185,42 +184,42 @@ pub(in crate::ui) fn show_playlists(player: &mut WinampPlayer) -> Task<Message> 
     switch_view(player, CurrentView::Playlists);
     // Clear the previous list before the new fetch lands, so a press
     // during the fetch cannot resolve against stale rows.
-    fetch_at_top(fetch_level(
+    fetch_level_at_top(
         &mut player.playlists,
         &player.apple_music_service,
         "loading library playlists".to_string(),
         |service| async move { service.get_playlists().await },
         Message::PlaylistsLoaded,
         Message::PlaylistsLoadFailed,
-    ))
+    )
 }
 
 /// The Artists view's Years button: group the library's songs by release year
 /// and show them under the Years view, hanging off the artists list like Genres.
 pub(in crate::ui) fn show_years(player: &mut WinampPlayer) -> Task<Message> {
     switch_view(player, CurrentView::Years);
-    fetch_at_top(fetch_level(
+    fetch_level_at_top(
         &mut player.years,
         &player.apple_music_service,
         "loading library years".to_string(),
         |service| async move { service.get_all_songs().await.map(group_by_year) },
         Message::YearsLoaded,
         Message::YearsLoadFailed,
-    ))
+    )
 }
 
 /// The Artists view's Composers button: group the library's songs by composer
 /// and show them under the Composers view, hanging off the artists list like Years.
 pub(in crate::ui) fn show_composers(player: &mut WinampPlayer) -> Task<Message> {
     switch_view(player, CurrentView::Composers);
-    fetch_at_top(fetch_level(
+    fetch_level_at_top(
         &mut player.composers,
         &player.apple_music_service,
         "loading library composers".to_string(),
         |service| async move { service.get_all_songs().await.map(group_by_composer) },
         Message::ComposersLoaded,
         Message::ComposersLoadFailed,
-    ))
+    )
 }
 
 /// The Artists view's Genres button: group the library's songs by genre and
@@ -228,14 +227,14 @@ pub(in crate::ui) fn show_composers(player: &mut WinampPlayer) -> Task<Message> 
 /// artists list: leave an active search behind and let Back return to Artists.
 pub(in crate::ui) fn show_genres(player: &mut WinampPlayer) -> Task<Message> {
     switch_view(player, CurrentView::Genres);
-    fetch_at_top(fetch_level(
+    fetch_level_at_top(
         &mut player.genres,
         &player.apple_music_service,
         "loading library genres".to_string(),
         |service| async move { service.get_all_songs().await.map(group_by_genre) },
         Message::GenresLoaded,
         Message::GenresLoadFailed,
-    ))
+    )
 }
 
 /// The Reload button was pressed: refetch the top-level artists list and show

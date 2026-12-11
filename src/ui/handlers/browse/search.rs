@@ -10,10 +10,9 @@ use std::future::Future;
 use iced::Task;
 
 use super::lists::back;
-use super::{fetch_at_top, switch_view};
+use super::{fetch_level_at_top, switch_view};
 use crate::apple_music::{AppleMusicError, AppleMusicService};
 use crate::library::Song;
-use crate::ui::loading::fetch_level;
 use crate::ui::views;
 use crate::ui::{CurrentView, Message, WinampPlayer};
 
@@ -89,12 +88,12 @@ where
     player.search_query = query.clone();
     switch_view(player, CurrentView::Songs);
     player.search_active = true;
-    fetch_at_top(fetch_level(
+    fetch_level_at_top(
         &mut player.songs,
         &player.apple_music_service,
         format!("{what} {query:?}"),
         move |service| call(service, query),
         Message::SongsLoaded,
         Message::SongsLoadFailed,
-    ))
+    )
 }

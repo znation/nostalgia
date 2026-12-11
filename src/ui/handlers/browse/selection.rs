@@ -14,11 +14,10 @@ use iced::Task;
 
 use crate::library::Song;
 use crate::ui::browse::BrowseList;
-use crate::ui::loading::fetch_level;
 use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
 
 use super::super::save_list::user_playlist_selected;
-use super::{fetch, fetch_at_top, scroll, switch_view};
+use super::{fetch, fetch_level_at_top, scroll, switch_view};
 
 /// The context a browse fetch's failure report carries: the action, the row's
 /// human-readable name, and the id the request used. The id alone told the user
@@ -49,14 +48,14 @@ pub(in crate::ui) fn artist_selected(
     // Drop the previous artist's albums before the new fetch lands:
     // otherwise the Albums view renders them, and a press during the
     // fetch resolves against the wrong artist's list.
-    fetch_at_top(fetch_level(
+    fetch_level_at_top(
         &mut player.albums,
         &player.apple_music_service,
         context,
         move |service| async move { service.get_albums_by_artist(&artist_id).await },
         Message::AlbumsLoaded,
         Message::AlbumsLoadFailed,
-    ))
+    )
 }
 
 /// An album's row was pressed: step down to the Songs level and fetch that
@@ -100,14 +99,14 @@ pub(in crate::ui) fn album_selected(
     // The songs twin of the artist handler above: clear the previous
     // album's songs so they cannot be shown or pressed while the new
     // album's fetch is in flight.
-    fetch_at_top(fetch_level(
+    fetch_level_at_top(
         &mut player.songs,
         &player.apple_music_service,
         context,
         move |service| async move { service.get_songs_from_album(&album_id).await },
         Message::SongsLoaded,
         Message::SongsLoadFailed,
-    ))
+    )
 }
 
 /// A browse row was pressed once. Select it in the showing list; only a
@@ -242,14 +241,14 @@ pub(in crate::ui) fn playlist_selected(
     // Clear the previous list before the fetch lands, as the album handler
     // does, so a press during the fetch cannot resolve against stale
     // rows.
-    fetch_at_top(fetch_level(
+    fetch_level_at_top(
         &mut player.songs,
         &player.apple_music_service,
         context,
         move |service| async move { service.get_songs_from_playlist(&playlist_id).await },
         Message::SongsLoaded,
         Message::SongsLoadFailed,
-    ))
+    )
 }
 
 /// Show an in-memory song group (a genre's or a year's) in the shared songs
