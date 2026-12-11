@@ -1738,8 +1738,9 @@ closed by pinning the replay end-to-end, its superseded and stale-id drops, and 
   `PLANS.md` and the merge picked it up.
 - Fix: delete the file and guard against a recurrence with
   `repo_hygiene::tests::no_backup_artifacts_ship_in_the_repository`
-  (`src/repo_hygiene.rs`), which fails while any `*.bak`/`*.orig`/`*.rej`/`*~`
-  artifact sits in the checkout (`.git` and `target` excluded).
+  (`src/repo_hygiene.rs`), which fails while any
+  `*.bak`/`*.orig`/`*.rej`/`*.swp`/`*.swo`/`*~` artifact sits in the checkout
+  (`.git` and `target` excluded).
 
 **Validation gap:** no-observability — the stray file broke no build or test and
 left no trace, so a tree-hygiene test was needed to surface it at all.
