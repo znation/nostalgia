@@ -2942,6 +2942,14 @@ library does not name, such as an internet radio stream:
   `Task::perform` mapped to `Message::PlayUrlSettled(Result<(), String>)` — the error's `Display`
   text — echoing a failure to stderr first through `loading::play_url_failure_report` (the same
   report shape the transport failures use).
+- A non-blank submit takes the readout steps a row selection takes before its play: it resets the
+  position readout through `reset_position_readout` (bumping `position_epoch`, so in-flight poll
+  replies the previous source issued cannot land, and clearing position, format, duration,
+  spectrum, and seek preview) and begins a position transition (`pending_position_transitions`),
+  so the one-second poll waits out the play. `play_url_settled` ends that transition
+  unconditionally, refusal or success or superseded panel, so the count cannot stick above zero;
+  a refusal's readout then re-fills from whatever the backend still plays within one tick, the
+  same self-healing a refused row selection's readout gets.
 - On `PlayUrlSettled(Ok(()))` the panel closes with an empty box; on `PlayUrlSettled(Err(..))` it
   stays open with the error text as its inline note, the browse panel's show-the-report behavior.
   A settled result for a panel the user closed while the task ran changes nothing: it reopens no
@@ -2958,6 +2966,9 @@ and the overlay assembly in `src/ui/screen/overlay.rs`.
 - `play_url_row_publishes_toggle_between_jump_file_and_file_info` (in `src/ui/tests/play_url_tests.rs`)
 - `play_url_changed_stores_the_text_and_clears_the_note` (in `src/ui/tests/play_url_tests.rs`)
 - `blank_submit_keeps_the_panel_open_and_plays_nothing` (in `src/ui/tests/play_url_tests.rs`)
+- `a_played_url_resets_the_position_readout_the_previous_song_filled` (in `src/ui/tests/play_url_tests.rs`)
+- `a_blank_submit_leaves_the_position_readout_alone` (in `src/ui/tests/play_url_tests.rs`)
+- `http_submit_keeps_the_panel_open_with_play_url_s_wording` (in `src/ui/tests/play_url_tests.rs`)
 - `submitted_with_the_panel_closed_is_a_noop` (in `src/ui/tests/play_url_tests.rs`)
 - `https_submit_plays_and_the_settled_success_closes_the_panel` (in `src/ui/tests/play_url_tests.rs`)
 - `http_submit_keeps_the_panel_open_with_play_url_s_wording` (in `src/ui/tests/play_url_tests.rs`)

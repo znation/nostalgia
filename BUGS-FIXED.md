@@ -5,6 +5,39 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Playing a URL keeps the previous song's elapsed/total, status row, and seek bar for the whole URL playback (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** With a song playing, opening the OPTIONS menu's `Play URL...` panel and submitting
+an `https://` URL switches the audio to the URL but leaves the Now Playing readout holding the
+previous song's data: the large elapsed readout keeps the old song's position until the next
+one-second poll, the seek bar and the `elapsed/total` readout span the old song's length for the
+entire URL playback, and the LCD's status row shows the old preview's sample rate, channels, and
+bitrate. The poll only re-queries format and duration while they read `None`
+(`handlers::playback::preview::position_tick`), and a URL play cleared neither, so the stale
+values never refresh; in-flight poll replies from the old source could also land, since the
+submit never bumped the readout's epoch.
+
+**Reproduce.** From a clean checkout, open the Play URL panel while a sample-library song is
+playing, submit `https://example.com/song.mp3`, and watch the readout: the total stays the
+song's length and the status row stays the song's format while the URL plays. Pinned by the
+`a_played_url_resets_the_position_readout_the_previous_song_filled` test (in
+`src/ui/tests/play_url_tests.rs`), which failed on the unfixed code (`position_epoch` stayed 3,
+readout values stayed filled, no transition hold).
+
+**Cause.** `handlers::play_url::play_url_submitted` issued `AppleMusicService::play_url` without
+the readout steps every row selection takes in `begin_play` (`reset_position_readout` +
+`begin_position_transition`, ended by the play's completion). The URL path had no counterpart,
+so the readout the previous source's poll filled survived the source switch.
+
+**Fix.** A non-blank submit now resets the readout and begins the poll hold before scheduling
+the play, and `play_url_settled` ends the hold unconditionally — refusal, success, or superseded
+panel — so a refusal's readout re-fills from whatever the backend still plays within one tick.
+A blank submit still touches nothing.
+
+**Validation gap:** unclear-invariant — the readout-reset guarantee lived in the selection path
+(`begin_play`) and nothing stated that a URL play follows it; the reconstructed guarantee is now
+pinned in the Play URL panel section of `docs/invariants.md` in this same change.
+
 ### The Shuffle button's label is wider than its chrome, so its final letter draws outside the button at 1:1 (found by the qa role 2026-12-05) — fixed 2026-12-05 by the bugfix role
 
 **Symptom.** Following README.md's Usage section literally — `cargo run`, then look at the transport

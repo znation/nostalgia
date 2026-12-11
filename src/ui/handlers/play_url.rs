@@ -19,6 +19,7 @@ use crate::ui::views::PLAY_URL_EMPTY_NOTE;
 use crate::ui::views::PLAY_URL_INPUT_ID;
 use crate::ui::{Message, WinampPlayer};
 
+use super::playback::{begin_position_transition, end_position_transition, reset_position_readout};
 use super::window::toggle_window_shade;
 
 /// The OPTIONS menu's `Play URL...` row: flip the Play URL panel. Opening
@@ -61,6 +62,13 @@ pub(in crate::ui) fn play_url_changed(player: &mut WinampPlayer, text: String) -
 /// mapping closure echoes a failure to stderr in the transport failures'
 /// report shape before the settled message carries the same text to the
 /// panel.
+///
+/// The play replaces the loaded preview exactly as a row selection does, so
+/// it takes the readout steps the selection's `begin_play` takes: reset the
+/// position readout (bumping its epoch, so in-flight replies the previous
+/// source issued cannot land) and hold the one-second poll for the play;
+/// [`play_url_settled`] ends the hold either way, so a refusal's readout
+/// re-fills from whatever the backend still plays within a tick.
 pub(in crate::ui) fn play_url_submitted(player: &mut WinampPlayer) -> Task<Message> {
     if !player.play_url_open {
         return Task::none();
@@ -70,6 +78,8 @@ pub(in crate::ui) fn play_url_submitted(player: &mut WinampPlayer) -> Task<Messa
         player.play_url_note = Some(PLAY_URL_EMPTY_NOTE.to_string());
         return Task::none();
     }
+    reset_position_readout(player);
+    begin_position_transition(player);
     let service = player.apple_music_service.clone();
     let log_url = url.clone();
     Task::perform(
@@ -83,15 +93,18 @@ pub(in crate::ui) fn play_url_submitted(player: &mut WinampPlayer) -> Task<Messa
     )
 }
 
-/// One settled `play_url` call. On `Ok` the panel closes and the box clears;
-/// on `Err` the panel stays open with the error's text as its inline note.
-/// A result for a panel the user already closed (the backdrop or `Close`
-/// while the task ran) changes nothing — it must not reopen the panel or
-/// clear a later session's state.
+/// One settled `play_url` call. It ends the poll hold the submit began —
+/// unconditionally, like the play completion's own transition end, so a
+/// settle the user superseded cannot leave the count stuck above zero. On
+/// `Ok` the panel closes and the box clears; on `Err` the panel stays open
+/// with the error's text as its inline note. A result for a panel the user
+/// already closed (the backdrop or `Close` while the task ran) changes
+/// nothing — it must not reopen the panel or clear a later session's state.
 pub(in crate::ui) fn play_url_settled(
     player: &mut WinampPlayer,
     settled: Result<(), String>,
 ) -> Task<Message> {
+    end_position_transition(player);
     if !player.play_url_open {
         return Task::none();
     }

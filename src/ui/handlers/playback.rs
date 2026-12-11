@@ -431,7 +431,7 @@ pub(in crate::ui) fn transport_settled(player: &mut WinampPlayer) -> Task<Messag
 /// player's frozen position, format, bars, and seek bar stay on screen. The
 /// caller pairs it with [`begin_position_transition`], so the polls also wait
 /// until the backend has stopped or replaced the player.
-fn reset_position_readout(player: &mut WinampPlayer) {
+pub(super) fn reset_position_readout(player: &mut WinampPlayer) {
     player.position_epoch = player.position_epoch.wrapping_add(1);
     player.playback_position = None;
     player.playback_format = None;
@@ -449,12 +449,12 @@ fn reset_position_readout(player: &mut WinampPlayer) {
 /// player. Every handler that schedules a transport call begins one, and the
 /// completion that reports that transition ends it: the pairing keeps the
 /// count above zero for exactly as long as some transition is outstanding.
-fn begin_position_transition(player: &mut WinampPlayer) {
+pub(super) fn begin_position_transition(player: &mut WinampPlayer) {
     player.pending_position_transitions = player.pending_position_transitions.saturating_add(1);
 }
 
 /// Ends the transition [`begin_position_transition`] began.
-fn end_position_transition(player: &mut WinampPlayer) {
+pub(super) fn end_position_transition(player: &mut WinampPlayer) {
     player.pending_position_transitions = player.pending_position_transitions.saturating_sub(1);
 }
 

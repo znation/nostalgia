@@ -158,7 +158,9 @@ fn https_submit_plays_and_the_settled_success_closes_the_panel() {
 
 // An `http://` submit leaves the panel open with the same wording `play_url`
 // reports for an invalid preview URL — the error's `Display` text as the
-// note — and the backend records no call.
+// note — and the backend records no call. The submit still holds the poll
+// for the play it attempted, and the refusal's settle ends that hold: the
+// transition count must come back to zero either way.
 #[test]
 fn http_submit_keeps_the_panel_open_with_play_url_s_wording() {
     let (recording, mut player, _state) = player_with_play_url_open();
@@ -166,6 +168,11 @@ fn http_submit_keeps_the_panel_open_with_play_url_s_wording() {
     let _ = update(&mut player, Message::PlayUrlChanged(url.clone()));
 
     let task = update(&mut player, Message::PlayUrlSubmitted);
+    assert_eq!(
+        player.pending_position_transitions, 1,
+        "the submit holds the position poll while the play is in flight"
+    );
+
     let settled = futures::executor::block_on(task_output(task, "play url"));
     let Message::PlayUrlSettled(Err(ref report)) = settled else {
         panic!("an http:// URL must be refused: {settled:?}")
@@ -187,6 +194,83 @@ fn http_submit_keeps_the_panel_open_with_play_url_s_wording() {
         "a refused URL must reach no backend: {:?}",
         recording.calls()
     );
+    assert_eq!(
+        player.pending_position_transitions, 0,
+        "the refusal's settle must end the hold the submit began"
+    );
+}
+
+// A played URL replaces the loaded preview exactly as a row selection does:
+// the submit bumps the readout's epoch — so in-flight replies the previous
+// source issued cannot land — clears the position, format, and duration its
+// poll filled, and holds the one-second poll while the play is in flight;
+// the settle ends the hold. Without the reset the URL's elapsed time would
+// read against the previous song's total, and its status row would show the
+// previous preview's sample rate and bitrate until they were queried again —
+// which, with both values already filled, the poll never does.
+#[test]
+fn a_played_url_resets_the_position_readout_the_previous_song_filled() {
+    let (recording, mut player, state) = player_with_play_url_open();
+    player.playback_position = Some(Duration::from_secs(94));
+    player.playback_duration = Some(Duration::from_secs(213));
+    player.playback_format = Some(PlaybackFormat {
+        sample_rate_hz: 44_100,
+        channels: 2,
+        bitrate_kbps: Some(128),
+    });
+    player.position_epoch = 3;
+    let url = "https://example.com/live".to_string();
+    let _ = update(&mut player, Message::PlayUrlChanged(url.clone()));
+
+    let task = update(&mut player, Message::PlayUrlSubmitted);
+    assert_eq!(
+        player.position_epoch, 4,
+        "the submit must bump the readout's epoch like a selection does"
+    );
+    assert_eq!(player.playback_position, None);
+    assert_eq!(player.playback_duration, None);
+    assert_eq!(player.playback_format, None);
+    assert_eq!(
+        player.pending_position_transitions, 1,
+        "the submit holds the position poll while the play is in flight"
+    );
+
+    let settled = futures::executor::block_on(task_output(task, "play url"));
+    assert!(matches!(settled, Message::PlayUrlSettled(Ok(()))));
+    let _ = update(&mut player, settled);
+    assert_eq!(
+        player.pending_position_transitions, 0,
+        "the settle must end the hold the submit began"
+    );
+    assert!(
+        recording
+            .calls()
+            .iter()
+            .any(|call| call == &AudioCall::Play(url.clone())),
+        "the backend must be asked to play the submitted URL: {:?}",
+        recording.calls()
+    );
+    let state = state.blocking_lock();
+    assert_eq!(
+        state.current_track.as_deref(),
+        Some("url:https://example.com/live")
+    );
+}
+
+// A blank submit acts on nothing: no hold on the poll, no readout reset, and
+// no backend call — the previous playback's readout stays exactly as it was.
+#[test]
+fn a_blank_submit_leaves_the_position_readout_alone() {
+    let (_recording, mut player, _state) = player_with_play_url_open();
+    player.playback_position = Some(Duration::from_secs(94));
+    player.playback_duration = Some(Duration::from_secs(213));
+    player.position_epoch = 3;
+
+    assert_message_schedules_no_work(&mut player, Message::PlayUrlSubmitted);
+    assert_eq!(player.position_epoch, 3);
+    assert_eq!(player.playback_position, Some(Duration::from_secs(94)));
+    assert_eq!(player.playback_duration, Some(Duration::from_secs(213)));
+    assert_eq!(player.pending_position_transitions, 0);
 }
 
 // A settled result for a panel the user closed while the task ran changes
