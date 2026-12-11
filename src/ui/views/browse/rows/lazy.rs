@@ -102,10 +102,54 @@ where
     }
 }
 
-/// The element and dependency hash kept in the widget tree between views.
+// Counts row layouts the current test thread resolves, so a test can prove an
+// unchanged row reuses the node it already laid out instead of measuring its
+// text again.
+#[cfg(test)]
+thread_local! {
+    static LAYOUT_COMPUTATIONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many row layouts the current test thread has resolved. Test-only.
+#[cfg(test)]
+pub(in crate::ui::views) fn layout_computation_count() -> usize {
+    LAYOUT_COMPUTATIONS.with(std::cell::Cell::get)
+}
+
+/// The element, dependency hash, and last layout kept in the widget tree
+/// between views.
 struct Internal<Message, Theme, Renderer> {
     element: CachedElement<Message, Theme, Renderer>,
     hash: u64,
+    layout: Option<CachedLayout>,
+}
+
+/// The limits a cached layout was resolved under: a row's layout depends only
+/// on its built element (which the dependency hash covers) and the limits the
+/// parent hands it. A browse list's rows all receive the same limits on every
+/// refresh of an unchanged viewport, so the resolved node can be reused
+/// without laying the row's text out again.
+#[derive(Clone, Copy, PartialEq)]
+struct LimitsKey {
+    min: Size,
+    max: Size,
+    compression: Size<bool>,
+}
+
+impl LimitsKey {
+    fn of(limits: &layout::Limits) -> Self {
+        Self {
+            min: limits.min(),
+            max: limits.max(),
+            compression: limits.compression(),
+        }
+    }
+}
+
+/// A row's resolved layout and the limits it was resolved under.
+struct CachedLayout {
+    limits: LimitsKey,
+    node: layout::Node,
 }
 
 impl<Message, Theme, Renderer, Dependency, Build> Widget<Message, Theme, Renderer>
@@ -130,6 +174,7 @@ where
         tree::State::new(Internal {
             element,
             hash: self.hash(),
+            layout: None,
         })
     }
 
@@ -148,6 +193,8 @@ where
             return;
         }
         current.hash = hash;
+        // The built element changed, so its previous layout no longer applies.
+        current.layout = None;
         let element = Rc::new(RefCell::new(Some((self.view)(&self.dependency))));
         current.element = element.clone();
         *self.element.borrow_mut() = Some(element);
@@ -176,12 +223,32 @@ where
         renderer: &Renderer,
         limits: &layout::Limits,
     ) -> layout::Node {
-        self.with_element_mut(|element| {
-            element
-                .as_widget_mut()
-                .layout(&mut tree.children[0], renderer, limits)
-        })
-        .unwrap_or_else(|| layout::Node::new(Size::ZERO))
+        let limits_key = LimitsKey::of(limits);
+        let cached = tree
+            .state
+            .downcast_ref::<Internal<Message, Theme, Renderer>>();
+        if let Some(cached_layout) = cached.layout.as_ref()
+            && cached_layout.limits == limits_key
+        {
+            return cached_layout.node.clone();
+        }
+        let node = self
+            .with_element_mut(|element| {
+                element
+                    .as_widget_mut()
+                    .layout(&mut tree.children[0], renderer, limits)
+            })
+            .unwrap_or_else(|| layout::Node::new(Size::ZERO));
+        #[cfg(test)]
+        LAYOUT_COMPUTATIONS.with(|count| count.set(count.get() + 1));
+        let cached = tree
+            .state
+            .downcast_mut::<Internal<Message, Theme, Renderer>>();
+        cached.layout = Some(CachedLayout {
+            limits: limits_key,
+            node: node.clone(),
+        });
+        node
     }
 
     fn operate(

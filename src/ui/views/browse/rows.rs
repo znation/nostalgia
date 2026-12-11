@@ -26,6 +26,8 @@ pub(in crate::ui::views) mod text;
 // Shared with the Jump to File panel's match list, so both heavy row lists use
 // the same build-on-key-change cache.
 pub(in crate::ui::views) use self::lazy::LazyRow;
+#[cfg(test)]
+pub(in crate::ui::views) use self::lazy::layout_computation_count;
 
 use self::text::{
     ROW_MARKER, album_list_summary, album_row, list_count_summary, row_number_prefix,

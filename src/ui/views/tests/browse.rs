@@ -218,6 +218,56 @@ fn switching_lists_at_the_same_epoch_rebuilds_cached_rows() {
     );
 }
 
+#[test]
+fn an_unchanged_row_reuses_its_resolved_layout() {
+    fn list(selected: Option<usize>) -> iced::Element<'static, Message> {
+        scrollable_list(
+            [(Cow::Borrowed("First"), Cow::Borrowed("3:30"), false)],
+            &CurrentView::Songs,
+            7,
+            selected,
+            "No songs",
+        )
+    }
+
+    let before = layout_computation_count();
+    let mut first = list(None);
+    let mut tree = Tree::new(first.as_widget());
+    let renderer = layout_capture::headless_renderer();
+    let node = first
+        .as_widget_mut()
+        .layout(&mut tree, &renderer, &layout_capture::limits());
+    assert_eq!(
+        layout_computation_count() - before,
+        1,
+        "the first view lays the row out once"
+    );
+
+    let mut same = list(None);
+    tree.diff(same.as_widget());
+    let refreshed = same
+        .as_widget_mut()
+        .layout(&mut tree, &renderer, &layout_capture::limits());
+    assert_eq!(
+        layout_computation_count() - before,
+        1,
+        "an unchanged row reuses its resolved layout"
+    );
+    assert_eq!(refreshed.size(), node.size());
+
+    let mut selected = list(Some(0));
+    tree.diff(selected.as_widget());
+    let changed = selected
+        .as_widget_mut()
+        .layout(&mut tree, &renderer, &layout_capture::limits());
+    assert_eq!(
+        layout_computation_count() - before,
+        2,
+        "a changed selection lays out only the row it marks"
+    );
+    assert_eq!(changed.size(), node.size());
+}
+
 // The mockup puts the album count at the artist row's right edge, not
 // directly after the name. Lay the real list out and require the count to
 // reach the right of the row while the name stays on the left.

@@ -1104,7 +1104,9 @@ those labels through `BrowseList::store_with_labels`, so `artist_row` can borrow
 
 **Guarantee.** Each browse row's built widget is reused across view rebuilds while its browse level, list epoch,
 position, playing flag, and selected flag stay the same, so a playback poll reply that changes none
-of them does not rebuild the row's button, text, or containers. The epoch is the list's row-text
+of them does not rebuild the row's button, text, or containers. A reused row also keeps its
+resolved layout when the parent hands it the same limits, so an unchanged row does not measure its
+text again on every refresh. The epoch is the list's row-text
 revision as well: `BrowseList` bumps it on every store and reorder, together with the cached titles
 and labels, so stored text changes revise the key within that list. A changed key rebuilds that row, so
 the rendered text, layout, press message, and style remain the ones the current list and selection
@@ -1118,7 +1120,9 @@ building the column and drops the cached rows with it.
 
 **Enforced by.** `views::browse::rows::scrollable_list` wraps every row in
 `views::browse::rows::lazy::LazyRow`, keyed by `RowKey` (browse-level discriminant, epoch, position, playing and selected
-flags); `LazyRow` builds its element from that key and keeps it while the key hashes the same. The
+flags); `LazyRow` builds its element from that key and keeps it while the key hashes the same, and
+keeps the element's resolved `layout::Node` alongside it, reusing the node while the element is
+unchanged and the parent's `layout::Limits` match. The
 key deliberately does not hash the row's title and label: doing so rescanned the whole list's text
 on every refresh even though `BrowseList::replace_rows` and the reorder methods already bump the
 epoch whenever cached text changes. A row reports the browse button's full-width, content-height
@@ -1126,6 +1130,7 @@ size before its element is built, so `Column::push` sees the same hint the uncac
 
 **Pinned by.**
 - `scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys` (in `src/ui/views/tests/browse.rs`)
+- `an_unchanged_row_reuses_its_resolved_layout` (in `src/ui/views/tests/browse.rs`)
 - `switching_lists_at_the_same_epoch_rebuilds_cached_rows` (in `src/ui/views/tests/browse.rs`)
 - `reuses_the_element_until_the_dependency_changes` (in `src/ui/views/browse/rows/lazy.rs`)
 - `an_unbuilt_row_reports_a_full_width_content_height_hint` (in `src/ui/views/browse/rows/lazy.rs`)
