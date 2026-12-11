@@ -5,6 +5,37 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A Save list panel's in-flight Apple Music sync writes its note into a reopened panel (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** With Apple Music signed in, save the showing song list (the panel
+shows `Saving to Apple Music…`), close the panel, and reopen it. When the
+earlier create request answers, its `Saved to Apple Music` (or failure) note
+lands in the fresh panel even though no save was made there. Two saves from
+one open panel likewise let the first reply overwrite the second's in-flight
+note. The saved lists themselves were always correct; only the visible note
+went stale.
+
+**Reproduce.** In `src/ui/tests/save_list_tests.rs`,
+`a_save_sync_from_a_closed_and_reopened_panel_changes_no_note` captures the
+first save's `SaveListSynced` reply, toggles the panel closed and open, then
+applies the reply: before the fix the reopened panel's note was
+`Saved to Apple Music` instead of `None`. `an_older_save_sync_does_not_replace_a_newer_saves_note`
+captures a first save's reply, makes a second save, then applies the first
+reply: before the fix it replaced `Saving to Apple Music…` with
+`Saved to Apple Music`.
+
+**Cause and fix.** `save_list_synced` wrote the note unconditionally; the
+reply carried no identity for the panel session that issued it. The player now
+has `save_list_sync_epoch`, bumped when the panel opens and after each accepted
+signed-in save; `sync_into` and `Message::SaveListSynced` carry the captured
+id, and the handler writes a note only while it still matches. A stale failure
+is still logged to stderr; a stale success is dropped.
+
+**Validation gap:** unclear-invariant — the doc comment claimed a playlist
+create request could not be superseded, so it had to be reconstructed that a
+settled sync must be bound to the panel session that issued it; the guarantee
+is now recorded in `docs/invariants.md`.
+
 ### A re-opened Save list panel shows an old Apple Music sync's note (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Signed in, save a list to Apple Music (the panel keeps its `Saving to Apple
