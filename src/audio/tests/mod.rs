@@ -16,7 +16,9 @@ use super::player::worker::{
     Command, WorkerPlayer, await_device_ready, playback_failure_report, preload_failure_report,
     serve_commands as run_commands,
 };
-use super::player::{DEVICE_OPEN_TIMEOUT, WORKER_QUERY_TIMEOUT};
+use super::player::{
+    DEVICE_OPEN_TIMEOUT, DEVICE_QUERY_TIMEOUT, WORKER_QUERY_TIMEOUT, output_devices_timeout_error,
+};
 use super::preview::{
     FetchedAudio, MAX_PREVIEW_BYTES, PREVIEW_TIMEOUT, PreviewCache, PublicAddressResolver,
     fetch_audio_cached, preview_agent, preview_agent_with_timeout, stream_agent,

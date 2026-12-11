@@ -120,6 +120,24 @@ fn a_device_open_that_never_reports_is_bounded_by_the_timeout() {
         error.to_string(),
         "opening the default audio device timed out after 50ms"
     );
+    assert_eq!(
+        error.kind(),
+        AppleMusicErrorKind::Timeout,
+        "a missed bound must stay distinct from a worker-side refusal"
+    );
+}
+
+// The device-list query shares that contract: a missed `DEVICE_QUERY_TIMEOUT`
+// names the bound in the Preferences row's failure note and carries the
+// timeout kind, so a deadline is not reported as an enumeration refusal.
+#[test]
+fn an_output_device_query_timeout_names_its_bound_and_kind() {
+    let error = output_devices_timeout_error(DEVICE_QUERY_TIMEOUT);
+    assert_eq!(error.kind(), AppleMusicErrorKind::Timeout);
+    assert_eq!(
+        error.to_string(),
+        format!("listing the output devices timed out after {DEVICE_QUERY_TIMEOUT:?}")
+    );
 }
 
 // The reporting half: a worker that reports the device opened must yield

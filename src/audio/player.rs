@@ -60,6 +60,20 @@ pub(super) const WORKER_QUERY_TIMEOUT: Duration = Duration::from_millis(100);
 /// query but must not stall the Preferences panel indefinitely.
 pub(super) const DEVICE_QUERY_TIMEOUT: Duration = Duration::from_secs(2);
 
+/// The error for [`RodioOutput::output_devices`] missing its
+/// [`DEVICE_QUERY_TIMEOUT`] bound.
+///
+/// The bound is named the way the other timed device waits name theirs, and
+/// the error carries
+/// [`AppleMusicErrorKind::Timeout`](crate::music_error::AppleMusicErrorKind),
+/// because a missed deadline is not a refusal: the worker may still answer
+/// later, and opening the Preferences panel again asks anew.
+pub(super) fn output_devices_timeout_error(timeout: Duration) -> AppleMusicError {
+    AppleMusicError::new_timeout(format!(
+        "listing the output devices timed out after {timeout:?}"
+    ))
+}
+
 /// The production [`AudioOutput`], backed by `rodio`.
 ///
 /// The default output device and the current `rodio` player live on a worker
@@ -192,7 +206,7 @@ impl AudioOutput for RodioOutput {
         self.send(Command::OutputDevices(reply))?;
         replies
             .recv_timeout(DEVICE_QUERY_TIMEOUT)
-            .map_err(|_| AppleMusicError::new("listing the output devices timed out"))?
+            .map_err(|_| output_devices_timeout_error(DEVICE_QUERY_TIMEOUT))?
             .map_err(AppleMusicError::new)
     }
 

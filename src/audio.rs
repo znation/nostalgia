@@ -257,7 +257,8 @@ pub trait AudioOutput: Send + Sync {
     /// # Errors
     ///
     /// Returns an [`AppleMusicError`] when the host enumeration fails or the
-    /// backend cannot answer before its bound.
+    /// backend cannot answer before its bound; a missed bound carries
+    /// [`AppleMusicErrorKind::Timeout`](crate::music_error::AppleMusicErrorKind::Timeout).
     fn output_devices(&self) -> Result<Vec<String>, AppleMusicError> {
         Ok(Vec::new())
     }
@@ -282,7 +283,7 @@ pub trait AudioOutput: Send + Sync {
     /// Returns an [`AppleMusicError`] when the backend cannot accept the
     /// request (see [`AudioOutput::play`]), refuses the named device, or
     /// misses its bound before the switch is answered (with
-    /// [`AppleMusicErrorKind::Timeout`](crate::music_error::AppleMusicErrorKind::Timeout).
+    /// [`AppleMusicErrorKind::Timeout`](crate::music_error::AppleMusicErrorKind::Timeout)).
     fn set_output_device(&self, name: &str) -> Result<(), AppleMusicError> {
         let _ = name;
         Ok(())

@@ -147,7 +147,7 @@ pub(in crate::audio) fn await_device_ready(
     match ready.recv_timeout(timeout) {
         Ok(Ok(())) => Ok(()),
         Ok(Err(error)) => Err(error),
-        Err(RecvTimeoutError::Timeout) => Err(AppleMusicError::new(format!(
+        Err(RecvTimeoutError::Timeout) => Err(AppleMusicError::new_timeout(format!(
             "opening the default audio device timed out after {timeout:?}"
         ))),
         Err(RecvTimeoutError::Disconnected) => Err(AppleMusicError::new(
