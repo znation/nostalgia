@@ -42,6 +42,23 @@ fn saved_playlist_index(player: &WinampPlayer, name: &str) -> Option<usize> {
         .position(|saved| saved.name.eq_ignore_ascii_case(name))
 }
 
+/// The Playlists context menu's selected row when it names a saved list:
+/// returns the saved list's index and the row's name. A no-op view, no
+/// selection, a row that is not a saved list's sentinel, or a stale sentinel
+/// whose saved list is gone all yield `None`.
+fn selected_saved_list(player: &WinampPlayer) -> Option<(usize, String)> {
+    if player.current_view != CurrentView::Playlists {
+        return None;
+    }
+    let index = player.playlists.selected()?;
+    let row = player.playlists.items.get(index)?;
+    if row.id != SAVED_PLAYLIST_ROW_ID {
+        return None;
+    }
+    let saved_index = saved_playlist_index(player, &row.name)?;
+    Some((saved_index, row.name.clone()))
+}
+
 /// Cancels the pending saved-list resolution for the saved list named `name`
 /// when the shared songs buffer still holds that resolution: bumps the songs
 /// request generation, empties the hidden buffer, and forgets the pending
@@ -343,22 +360,9 @@ pub(in crate::ui) fn delete_list_submitted(player: &mut WinampPlayer) -> Task<Me
 /// button, a shaded window is restored first. Returns only the focus/select
 /// task: no fetch and no Apple Music request is scheduled.
 pub(in crate::ui) fn rename_list_selected(player: &mut WinampPlayer) -> Task<Message> {
-    if player.current_view != CurrentView::Playlists {
-        return Task::none();
-    }
-    let Some(index) = player.playlists.selected() else {
+    let Some((_, row_name)) = selected_saved_list(player) else {
         return Task::none();
     };
-    let Some(row) = player.playlists.items.get(index) else {
-        return Task::none();
-    };
-    if row.id != SAVED_PLAYLIST_ROW_ID {
-        return Task::none();
-    }
-    let row_name = row.name.clone();
-    if saved_playlist_index(player, &row_name).is_none() {
-        return Task::none();
-    }
     let task = open_naming_panel(player, &row_name);
     player.rename_list_target = Some(row_name);
     task
@@ -538,28 +542,15 @@ pub(in crate::ui) fn close_add_to_list(player: &mut WinampPlayer) -> Task<Messag
 /// [`delete_list_submitted`] does. The showing songs, playback, and every
 /// other saved list are untouched.
 pub(in crate::ui) fn delete_selected_saved_list(player: &mut WinampPlayer) -> Task<Message> {
-    if player.current_view != CurrentView::Playlists {
-        return Task::none();
-    }
-    let Some(index) = player.playlists.selected() else {
+    let Some((saved_index, row_name)) = selected_saved_list(player) else {
         return Task::none();
     };
-    let Some(row) = player.playlists.items.get(index) else {
-        return Task::none();
-    };
-    if row.id != SAVED_PLAYLIST_ROW_ID {
-        return Task::none();
-    }
     // A resolution for this row may still be in flight after the user backed
     // out to Playlists. Its reply belongs to a saved list that is about to be
     // gone, so cancel it and leave the hidden songs buffer empty; applying it
     // would switch back to Songs and show the deleted list. The saved-list
     // name and generation checks keep a superseded or other list's resolution
     // untouched.
-    let Some(saved_index) = saved_playlist_index(player, &row.name) else {
-        return Task::none();
-    };
-    let row_name = row.name.clone();
     cancel_pending_resolution(player, &row_name);
     let removed = player.saved_playlists.remove(saved_index);
     player.saved_playlist_remotes.remove(&removed.name);
