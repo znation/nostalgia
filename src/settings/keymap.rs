@@ -223,6 +223,10 @@ pub(crate) const ACTIONS: &[ActionDef] = &[
         defaults: &[chord(named("enter"))],
     },
     ActionDef {
+        name: "open-browse-context",
+        defaults: &[shifted(named("f10"))],
+    },
+    ActionDef {
         name: "back",
         defaults: &[chord(named("backspace"))],
     },

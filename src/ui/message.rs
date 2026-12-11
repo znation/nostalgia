@@ -297,6 +297,12 @@ pub(crate) enum Message {
     // Close the browse context menu without running an action: the menu's
     // `Close` row, its backdrop, and Escape.
     CloseBrowseContext,
+    // The keyboard route to a browse row's context menu: Shift+F10 opens the
+    // same menu a right press opens for the row the showing list already has
+    // selected. It carries no epoch or index because it names no row — it acts
+    // on the selection the showing list holds now — and it selects, fetches,
+    // and plays nothing. With no selected row it is a no-op.
+    OpenBrowseContext,
     // The selection messages carry a row's index into the list that rendered
     // it, plus that list's epoch. Building a row therefore never clones the
     // entry's `String` id (the view rebuilds on every message, so that clone

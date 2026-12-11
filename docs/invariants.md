@@ -836,7 +836,12 @@ over the showing list; it plays nothing, fetches nothing, and changes no view. T
 guard rejects a press rendered from a replaced list or an out-of-range row, and then selects nothing
 and opens nothing (it schedules no task). The menu is a transient panel: opening it closes every
 other transient panel, a right press on another row moves it, opening any other panel closes it, and
-Escape, its `Close` row, and a backdrop click close it without running an action.
+Escape, its `Close` row, and a backdrop click close it without running an action. The keyboard route,
+`Message::OpenBrowseContext` (Shift+F10 by default through the `open-browse-context` action), reads
+the showing list's current selection and epoch and hands them to the same `browse_row_context` arm,
+so it opens the same menu for the selected row on every level, closes another panel first, and is a
+no-op scheduling no task when the list has no selected row; because the chord can fire while shaded,
+its arm restores the window before the menu draws.
 
 The rows it lists come from `handlers::browse::context::context_rows_for` and the panel draws
 exactly that list through the same function, so a row on screen is always an action that does
@@ -877,8 +882,8 @@ the same messages behave the same way. The menu is layout-only and is never pers
 `iced::widget::MouseArea` whose `on_right_press` publishes `Message::BrowseRowContext` from the row's
 cached `RowKey` epoch and position; iced only asks a widget that did not capture the event, so the
 left press still reaches the `Button` and the area sees the right press. `handlers::browse::context`
-holds the three arms (`browse_row_context`, `browse_context_action`, `close_browse_context`) and
-`context_rows_for`; `views::browse_context::view_browse_context_overlay` draws the panel through
+holds the four arms (`browse_row_context`, `open_browse_context`, `browse_context_action`,
+`close_browse_context`) and `context_rows_for`; `views::browse_context::view_browse_context_overlay` draws the panel through
 `views::modal::modal_overlay` and `panel_heading`; `handlers::save_list::delete_selected_saved_list`
 is the `Delete list` row's handler, `handlers::save_list::rename_list_selected` is the
 `Rename list` row's handler, and `handlers::save_list::open_add_to_list` is the `Add to list`
@@ -891,6 +896,12 @@ row's handler; `WinampPlayer::browse_context_open` is the flag
 - `a_right_press_rejects_a_stale_epoch_and_an_out_of_range_row` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_right_press_replaces_the_menu_from_another_and_closes_the_other_panels` (in `src/ui/tests/browse_context_tests.rs`)
 - `the_close_row_and_escape_close_the_menu_without_running_an_action` (in `src/ui/tests/browse_context_tests.rs`)
+- `shift_f10_maps_to_the_browse_context_menu` (in `src/ui/tests/shortcuts_tests.rs`)
+- `open_browse_context_opens_the_menu_for_the_selected_row_without_navigating` (in `src/ui/tests/browse_context_tests.rs`)
+- `open_browse_context_follows_the_moved_selection` (in `src/ui/tests/browse_context_tests.rs`)
+- `open_browse_context_with_no_selection_opens_no_menu` (in `src/ui/tests/browse_context_tests.rs`)
+- `open_browse_context_closes_another_panel_before_opening` (in `src/ui/tests/browse_context_tests.rs`)
+- `open_browse_context_restores_a_shaded_window` (in `src/ui/tests/browse_context_tests.rs`)
 - `context_rows_for_lists_each_levels_actions` (in `src/ui/tests/browse_context_tests.rs`)
 - `context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_delete_list_row_removes_the_selected_saved_playlist_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)

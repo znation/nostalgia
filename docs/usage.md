@@ -190,7 +190,9 @@ Recently Added returns to Recently Added, Back
 from songs opened through Playlists returns to Playlists, Back from a genre's songs returns to Genres, Back from a year's songs returns to Years, Back from a composer's songs returns to Composers, and Next/Previous step through the flat
 song list (All Songs or Recently Played) while it is showing. A `Top` button above every browse list returns it to its first row,
 and opening a list starts it at the top. A right-click on any browse row selects that row and opens a
-transient context menu over the list — Winamp's playlist right-click, on Nostalgia's lists: the menu
+transient context menu over the list; Shift+F10 opens the same menu for the row the showing list
+already has selected, on every browse level, and does nothing when no row is selected — Winamp's
+playlist right-click, on Nostalgia's lists: the menu
 headings read `BROWSE`, and its rows are the browse button row's own actions. Every level offers
 `Open`, `Sort`, and `Reload`. The song lists (`Songs`, `All Songs`, and Recently Played) also offer
 `File info`, which opens the File info panel for the row you right-clicked — the same panel Alt+3
@@ -466,7 +468,9 @@ seek five seconds back or forward. Ctrl+Up and Ctrl+Down step the browse selecti
 over the showing list, Winamp's playlist editor's selection keys, scrolling the list only as far as needed
 to keep the newly selected row in view; like the Alt+Up/Alt+Down row moves the step is a no-op with no
 selection, at the first or last row, or on a loading or failed list, and it reorders nothing, so reopening
-or backing out of the list still shows its library order. With NumLock on, keypad 4, 5, and 6 play the previous,
+or backing out of the list still shows its library order. Shift+F10 opens the browse row context menu
+for the selected row, closing any other transient panel first, restoring a shaded window before the
+menu draws, and doing nothing when the showing list has no selected row. With NumLock on, keypad 4, 5, and 6 play the previous,
 current, and next song, 7 and 9 seek five seconds back or forward, and 8 and 2 nudge the volume,
 and 1 and 3 jump ten songs back or forward through the same list, stopping at its ends, like Winamp.
 The top-row digits above the letters seek through the loaded preview: `1` through `9` jump to
@@ -656,7 +660,7 @@ the action names follow the classic keys — `next`, `previous`, `play`, `pause`
 `repeat`, `shuffle`, `always-on-top`, `time-display`, `equalizer-panel`, `library-panel`, `preferences`, `jump-file`,
 `play-url`, `save-list`,
 `visualization-window`,
-`open-selected`, `back`, `remove-selected`, `scroll-top`, `scroll-bottom`, `scroll-page-down`,
+`open-selected`, `open-browse-context`, `back`, `remove-selected`, `scroll-top`, `scroll-bottom`, `scroll-page-down`,
 `scroll-page-up`, `reload-library`, `volume-up`, `volume-down`, `seek-backward`, `seek-forward`,
 `search`, `first-track`, `last-track`, `reverse-browse`, `randomize-browse`, `window-shade`,
 `jump-time`, `stop-after-current`, `remove-all`, `move-browse-selection-up`,

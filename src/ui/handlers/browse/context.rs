@@ -13,6 +13,7 @@ use crate::ui::message::{BrowseContextAction, BrowseContextRow};
 use crate::ui::{CurrentView, Message, PlayNext, WinampPlayer};
 
 use super::showing_list;
+use crate::ui::handlers::restore_window_before;
 use crate::ui::handlers::save_list::saveable_songs;
 
 /// Whether the showing level's rows are songs: the three lists
@@ -130,6 +131,26 @@ pub(in crate::ui) fn browse_row_context(
     player.close_transient_panels();
     player.browse_context_open = true;
     Task::none()
+}
+
+/// The keyboard route to a browse row's context menu: Shift+F10 opens the same
+/// menu a right press on the selected row opens. It reads the showing list's
+/// current selection and epoch, so it needs no row of its own, and hands them
+/// to `browse_row_context` so both routes share the epoch guard, the selection,
+/// the transient-panel closer, and the open flag. A list with no selected row
+/// opens nothing and schedules no task. Unlike a right press — impossible while
+/// shaded because the shaded strip draws no browse rows — the chord can fire
+/// while shaded, so the open task restores the window before the menu draws.
+pub(in crate::ui) fn open_browse_context(player: &mut WinampPlayer) -> Task<Message> {
+    let (epoch, index) = {
+        let list = showing_list(player);
+        match list.selected() {
+            Some(index) => (list.epoch(), index),
+            None => return Task::none(),
+        }
+    };
+    let task = browse_row_context(player, epoch, index);
+    restore_window_before(player, task)
 }
 
 /// The context menu's `Close` row and its backdrop: close the menu and change

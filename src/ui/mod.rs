@@ -338,6 +338,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         }
         Message::PlayNextSelected => handlers::browse::context::play_next_selected(player),
         Message::CloseBrowseContext => handlers::browse::context::close_browse_context(player),
+        Message::OpenBrowseContext => handlers::browse::context::open_browse_context(player),
         Message::ArtistSelected { epoch, index } => {
             handlers::browse::selection::artist_selected(player, epoch, index)
         }

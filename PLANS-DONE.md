@@ -5,6 +5,79 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Open the browse row context menu from the keyboard with Shift+F10 (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** Every browse row's context menu opens only from a mouse right press, so a keyboard-only
+user cannot reach any menu action — `Open`, `File info`, `Remove`, `Clear`, `Save list`,
+`Add to list`, `Rename list`, `Delete list`, `Sort`, or `Reload`. Add Windows' context-menu chord,
+`Shift+F10`, as the keyboard route: it opens the same `BROWSE` menu for the row the showing list
+already has selected, on every browse level, exactly as a right press on that row would. With no
+selected row it does nothing; while another transient panel is open it closes that panel first, and
+while the window is shaded it restores the window so the menu is visible. The chord is a normal
+configurable action, so a `key-open-browse-context=` row in the settings file can move or unbind it.
+
+**Approach.**
+
+- `src/settings/keymap.rs`: add an `ActionDef` named `open-browse-context` beside `open-selected`,
+  with `defaults: &[shifted(named("f10"))]`. Joining `ACTIONS` gives it the standard override,
+  move, and unbind behavior and the keysym parser already knows `shift+f10`.
+- `src/ui/shortcuts.rs`: add `"open-browse-context" => Some(Message::OpenBrowseContext)` to
+  `action_message`, beside the `open-selected` arm. The binding then reaches the message through
+  the existing default-chord table; no arm in `shortcut` or a physical-key helper is needed.
+- `src/ui/message.rs`: add `Message::OpenBrowseContext`, documented as the keyboard route to the
+  row context menu: it carries no epoch or index because it acts on the showing list's current
+  selection, and it selects, fetches, and plays nothing.
+- `src/ui/handlers/browse/context.rs`: add
+  `pub(in crate::ui) fn open_browse_context(player: &mut WinampPlayer) -> Task<Message>`. Resolve
+  `showing_list(player).selected()` and that list's `epoch()`; with no selection return
+  `Task::none()`. Otherwise hand the pair to the existing `browse_row_context`, so the keyboard and
+  right-press paths share the epoch guard, the selection set, `close_transient_panels`, and the
+  `browse_context_open` flag, and wrap its task in `restore_window_before` so a shaded window is
+  restored before the menu draws.
+- `src/ui/mod.rs`: route `Message::OpenBrowseContext` to
+  `handlers::browse::context::open_browse_context(player)` beside the `BrowseRowContext` arm.
+- Tests. `src/ui/tests/shortcuts_tests.rs`: a `Shift+F10` key event maps to
+  `Message::OpenBrowseContext`; the same event with `Ctrl`, `Alt`, or `Logo` held maps to nothing,
+  and plain `F10` maps to nothing. `src/ui/tests/browse_context_tests.rs`: with a row selected by
+  `Message::SelectRow`, `Message::OpenBrowseContext` opens the menu, keeps that selection, and
+  changes no view or fetch; after `Message::MoveBrowseSelectionDown` it opens the menu for the
+  newly selected row; with nothing selected it schedules no task and opens nothing; with another
+  panel open it closes that panel and opens the menu; and using the `player_with_window_id` fixture
+  plus `shade_with_known_size`, it restores a shaded window before opening. Reuse the existing
+  `test_player`, `songs_view`, and `assert_no_task` helpers.
+- `docs/usage.md`: in the browse context-menu paragraph, say `Shift+F10` opens the same menu for the
+  selected row, does nothing without a selection, closes any other panel, and restores a shaded
+  window; in the keyboard paragraph beside `Ctrl+Up`/`Ctrl+Down`, name the chord and its no-selection
+  rule; add `open-browse-context` to the settings-file action list.
+- `docs/invariants.md` `## Browse row context menu`: add the keyboard route to the guarantee (reads
+  the showing list's selection and epoch, reuses `browse_row_context`, no-op without a selection,
+  restores shade), add `open_browse_context` to `**Enforced by.**`, and add the new test names to
+  `**Pinned by.**`.
+- No `README.md` change: the README does not enumerate keyboard chords; `docs/usage.md` is its
+  reference. The menu's rows, labels, and chrome do not change, so no screenshot comparison is
+  needed beyond the existing overlay.
+
+**Files touched.** `src/settings/keymap.rs`, `src/ui/shortcuts.rs`, `src/ui/message.rs`,
+`src/ui/handlers/browse/context.rs`, `src/ui/mod.rs`, `src/ui/tests/shortcuts_tests.rs`,
+`src/ui/tests/browse_context_tests.rs`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With the second row of a loaded `Songs` list selected, pressing `Shift+F10` opens the `BROWSE`
+  menu, leaves that row selected, and lists the same rows a right press on that row lists; the
+  view, loading state, and playback are unchanged.
+- After `Ctrl+Down` moves the selection to the next row, `Shift+F10` opens the menu for that newly
+  selected row, so an action such as `File info` names that row's song.
+- With no selected row — a freshly loaded list or an empty, loading, or failed list — `Shift+F10`
+  opens no menu and schedules no task.
+- While another transient panel is open, `Shift+F10` closes it and opens the context menu; while
+  the window is shaded, `Shift+F10` restores the window before the menu draws.
+- `Shift+F10` maps to `Message::OpenBrowseContext`; plain `F10`, `Ctrl+F10`, `Alt+F10`, and
+  `Logo+F10` map to no message. The action appears in the settings-file action list as
+  `open-browse-context`, and a `key-open-browse-context=` override moves or unbinds it through the
+  existing keymap path.
+- `make check` passes, and `docs/usage.md` plus `docs/invariants.md` describe the keyboard route.
+
 ### Show each saved list's song count on its Playlists row (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** The Playlists view lists the library's playlists and, beneath them, the user's saved

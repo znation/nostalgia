@@ -592,3 +592,37 @@ fn the_shortcut_module_doc_names_what_alt_e_and_alt_g_toggle() {
         "the module doc must name the playlist editor window Alt+E opens"
     );
 }
+
+// Shift+F10 is the keyboard route to a browse row's context menu. It is the
+// action `open-browse-context`'s default chord; every other modifier on F10
+// must leave the key unanswered.
+#[test]
+fn shift_f10_maps_to_the_browse_context_menu() {
+    use iced::keyboard::{Event, Key, Modifiers, key};
+
+    let f10 = |modifiers| Event::KeyPressed {
+        key: Key::Named(key::Named::F10),
+        modified_key: Key::Named(key::Named::F10),
+        physical_key: key::Physical::Code(key::Code::F10),
+        location: iced::keyboard::Location::Standard,
+        modifiers,
+        text: None,
+        repeat: false,
+    };
+
+    let message = super::shortcuts::message_for(f10(Modifiers::SHIFT))
+        .expect("Shift+F10 must map to a message");
+    assert!(matches!(message, Message::OpenBrowseContext));
+
+    for modifiers in [
+        Modifiers::NONE,
+        Modifiers::CTRL,
+        Modifiers::ALT,
+        Modifiers::LOGO,
+    ] {
+        assert!(
+            super::shortcuts::message_for(f10(modifiers)).is_none(),
+            "{modifiers:?}+F10 must map to no message",
+        );
+    }
+}

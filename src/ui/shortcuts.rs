@@ -313,6 +313,7 @@ fn action_message(action: &str) -> Option<Message> {
         "save-list" => Some(Message::ToggleSaveList),
         "visualization-window" => Some(Message::ToggleVisualizationWindow),
         "open-selected" => Some(Message::OpenSelected),
+        "open-browse-context" => Some(Message::OpenBrowseContext),
         "back" => Some(Message::Back),
         "remove-selected" => Some(Message::RemoveSelectedBrowse),
         "scroll-top" => Some(Message::ScrollBrowseToTop),
