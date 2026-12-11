@@ -336,12 +336,17 @@ pub(in crate::ui) fn playlist_window_dragged(player: &mut WinampPlayer) -> Task<
 }
 
 /// The playlist editor window's title-bar close button: ask the window system
-/// to close the open playlist window. `Message::WindowClosed` then clears the
-/// stored id and the PL button's pressed state; with no playlist id stored the
-/// arm is a no-op.
+/// to close the open playlist window. Like the PL toggle and the window
+/// manager's close request, it clears the PL button's pressed state at once,
+/// so this message's save point records the window closed even if the process
+/// exits before `Message::WindowClosed` arrives; that confirmation then clears
+/// the stored id. With no playlist id stored the arm is a no-op.
 pub(in crate::ui) fn close_playlist_window(player: &mut WinampPlayer) -> Task<Message> {
     match player.playlist_window {
-        Some(id) => iced::window::close(id),
+        Some(id) => {
+            player.playlist_window_visible = false;
+            iced::window::close(id)
+        }
         None => Task::none(),
     }
 }

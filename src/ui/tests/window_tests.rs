@@ -163,6 +163,37 @@ fn a_close_request_for_the_playlist_window_closes_only_it() {
     assert!(!player.playlist_window_visible);
 }
 
+// The title-bar close button is a close request like the toggle and the window
+// manager's: it must clear the open flag in the same message, because the save
+// point follows that message. Waiting for `WindowClosed` would save the window
+// as open, and an exit before the confirmation would reopen it at the next
+// launch.
+#[test]
+fn the_playlist_close_button_saves_the_window_closed_at_once() {
+    let (mut player, _state) = player_with_window_id();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    let playlist = iced::window::Id::unique();
+    player.playlist_window = Some(playlist);
+    player.playlist_window_visible = true;
+    // The last save recorded the window open, as every prior save point does.
+    player.saved_settings.set_playlist_window_visible(true);
+
+    assert_message_schedules_work(&mut player, Message::ClosePlaylistWindow);
+    assert!(
+        !player.playlist_window_visible,
+        "the close button must clear the open flag before WindowClosed arrives"
+    );
+    let snapshots = store.snapshots();
+    let last = snapshots
+        .last()
+        .expect("the close message saves a snapshot");
+    assert!(
+        !last.playlist_window_visible(),
+        "the close message's snapshot must not record the window as open"
+    );
+}
+
 #[test]
 fn the_playlist_window_is_titled_for_its_id_only() {
     use crate::ui::handlers::window::{PLAYLIST_WINDOW_TITLE, window_title};

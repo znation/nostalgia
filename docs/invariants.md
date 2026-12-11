@@ -1404,9 +1404,10 @@ docked library, from the same `WinampPlayer` state:
 - The playlist window's title bar draws `NOSTALGIA PLAYLIST` between the same gold tapes as the
   app bar. A press on it publishes `Message::PlaylistWindowDragged`, which drags the playlist
   window through `iced::window::drag` only while `WinampPlayer::playlist_window` holds an id; its
-  `✕` button publishes `Message::ClosePlaylistWindow`, which asks the window system to close that
-  window. `Message::WindowClosed` clears the stored id and the PL button's pressed state, exactly
-  as the window manager's close does.
+  `✕` button publishes `Message::ClosePlaylistWindow`, which clears the PL button's pressed
+  state and then asks the window system to close that window. `Message::WindowClosed` then
+  clears the stored id, exactly as the window manager's close does; clearing the flag in the
+  close message keeps that message's save point from recording the window as open.
 - The window's open state and position survive a relaunch: `playlist_window_visible` is saved as
   `playlist_window_visible=<bool>` and `playlist_window_position` as
   `playlist_window_position=<x>,<y>` (no line until a position is known). Opening or closing the
@@ -1437,6 +1438,7 @@ the boot tasks; `playlist_launch_position` clamps through the same `clamp_into_m
 - `main_window_view_keeps_the_main_title_bar` (in `src/ui/tests/playlist_window_tests.rs`)
 - `playlist_window_drag_schedules_work_only_with_an_open_playlist_id` (in `src/ui/tests/playlist_window_tests.rs`)
 - `close_playlist_window_schedules_work_only_with_an_open_playlist_id` (in `src/ui/tests/playlist_window_tests.rs`)
+- `the_playlist_close_button_saves_the_window_closed_at_once` (in `src/ui/tests/window_tests.rs`)
 - `playlist_window_restore_opens_only_when_the_saved_flag_holds` (in `src/ui/tests/window_tests.rs`)
 - `saved_playlist_window_state_is_adopted_at_boot` (in `src/ui/tests/window_tests.rs`)
 - `window_moved_stores_the_playlist_and_main_positions_independently` (in `src/ui/tests/window_tests.rs`)

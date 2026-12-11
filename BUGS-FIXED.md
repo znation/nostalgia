@@ -5,6 +5,29 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### The playlist title-bar close button saves the window as open (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** Clicking the playlist editor's title-bar `✕` leaves `playlist_window_visible` true
+for the message's save point, so the settings file records the window as open; if the process
+exits before `Message::WindowClosed` arrives, the next launch reopens a window the user just
+closed.
+
+**Reproduce.** Open the playlist window, move it so a save records `playlist_window_visible=true`,
+then drive `Message::ClosePlaylistWindow`: the close message's saved snapshot still says the
+window is open. The new test failed on that flag before the fix.
+
+**Cause.** `close_playlist_window` only asked the window system to close and left the flag for
+`Message::WindowClosed`. The update loop saves after every message, so the close message itself
+captured the window as open, unlike the PL toggle and the window manager's close request, which
+clear the flag immediately.
+
+**Fix.** `close_playlist_window` clears `playlist_window_visible` before returning the close
+task; `Message::WindowClosed` still clears the stored id. The Playlist window section of
+`docs/invariants.md` now names that close-message guarantee and its test.
+
+**Validation gap:** none — a focused test reproduced it with the existing player and memory
+settings store; the suite had no title-bar close-button case, but no harness was missing.
+
 ### A remote seek that races a Stop reaches the discarded preview and restores the readout (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Running `nostalgia --stop` and then immediately `nostalgia --seek 42` while the Stop
