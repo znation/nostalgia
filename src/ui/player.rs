@@ -5,7 +5,7 @@
 //! resolves the model into the Now Playing strings and readout the views draw.
 //! The root screen assembly lives in `screen`.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, atomic::AtomicU64};
 use std::time::Duration;
 
@@ -620,6 +620,14 @@ pub(in crate::ui) struct WinampPlayer {
     /// [`Self::adopt_saved_settings`] and re-saved by
     /// [`Self::persist_settings_if_changed`]. Not held in [`AppState`].
     pub(in crate::ui) saved_playlists: Vec<SavedPlaylist>,
+    /// The Apple Music playlist id each saved list's signed-in save created,
+    /// keyed by the list's current stored name. A create reply that lands
+    /// while its panel sync session is still current records the id here;
+    /// renaming a list moves its entry and deleting it removes the entry. The
+    /// settings file carries the map through its `user_playlist_remote=`
+    /// lines, reloaded by [`Self::adopt_saved_settings`] and re-saved by
+    /// [`Self::persist_settings_if_changed`]. Not held in [`AppState`].
+    pub(in crate::ui) saved_playlist_remotes: BTreeMap<String, String>,
     /// The Jump to File panel's highlighted match, as the source index of the
     /// showing list. `None` means the first match, as on opening or after
     /// typing a new filter; Up and Down move it within the filtered matches.
@@ -872,6 +880,7 @@ impl WinampPlayer {
             preferences_skin_note: None,
             skin_path: None,
             saved_playlists: Vec::new(),
+            saved_playlist_remotes: BTreeMap::new(),
             jump_file_visible: false,
             jump_file_query: String::new(),
             jump_file_selected: None,

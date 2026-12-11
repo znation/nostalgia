@@ -110,6 +110,13 @@ pub struct Settings {
     eq_preset: Option<Preset>,
     eq_custom_presets: Vec<CustomPreset>,
     saved_playlists: Vec<SavedPlaylist>,
+    /// The Apple Music playlist id each saved list's signed-in save created,
+    /// keyed by the list's current stored name. A list with no successful
+    /// signed-in create has no entry; renaming a list moves its entry and
+    /// deleting it removes the entry. The player owns this map, so it
+    /// overwrites it on its fresh snapshot before saving and restores it from
+    /// the loaded snapshot at boot, like [`Self::saved_playlists`].
+    saved_playlist_remotes: BTreeMap<String, String>,
     /// The signed-out Recently Played list's song ids in play order, newest
     /// first — the order the Recently Played view shows — so a relaunch
     /// picks the list up where the last signed-out run left it.
@@ -240,6 +247,7 @@ impl Default for Settings {
             eq_preset: None,
             eq_custom_presets: Vec::new(),
             saved_playlists: Vec::new(),
+            saved_playlist_remotes: BTreeMap::new(),
             recently_played: Vec::new(),
             time_display_remaining: false,
             visualizer_mode: VisualizerMode::Spectrum,
@@ -313,6 +321,7 @@ impl Settings {
             // The player's saved song lists and played ids: same UI-owned
             // rule as the saved curves above.
             saved_playlists: Vec::new(),
+            saved_playlist_remotes: BTreeMap::new(),
             recently_played: Vec::new(),
             time_display_remaining: false,
             visualizer_mode: VisualizerMode::Spectrum,
@@ -794,9 +803,19 @@ impl Settings {
         &self.saved_playlists
     }
 
-    /// Returns whether every setting except the three list fields the player
-    /// owns (`eq_custom_presets`, `saved_playlists` and `recently_played`)
-    /// matches `other`.
+    /// The Apple Music playlist id each saved list's signed-in save created,
+    /// keyed by the list's current stored name. The player owns this value,
+    /// so it overwrites it on its fresh snapshot before saving and restores
+    /// it from the loaded snapshot at boot; [`Self::apply_to`] deliberately
+    /// leaves it alone.
+    #[must_use]
+    pub fn saved_playlist_remotes(&self) -> &BTreeMap<String, String> {
+        &self.saved_playlist_remotes
+    }
+
+    /// Returns whether every setting except the four player-owned list
+    /// fields (`eq_custom_presets`, `saved_playlists`,
+    /// `saved_playlist_remotes` and `recently_played`) matches `other`.
     ///
     /// The caller compares those lists by reference first, so a message that
     /// changes no scalar and no list decides without cloning any of them. The
@@ -832,6 +851,7 @@ impl Settings {
             eq_preset,
             eq_custom_presets: _,
             saved_playlists: _,
+            saved_playlist_remotes: _,
             recently_played: _,
             time_display_remaining,
             visualizer_mode,
@@ -940,6 +960,11 @@ impl Settings {
                 &self.saved_playlists,
                 &base.saved_playlists,
                 &theirs.saved_playlists,
+            ),
+            saved_playlist_remotes: merged_field(
+                &self.saved_playlist_remotes,
+                &base.saved_playlist_remotes,
+                &theirs.saved_playlist_remotes,
             ),
             recently_played: merged_field(
                 &self.recently_played,
@@ -1058,6 +1083,13 @@ impl Settings {
     /// before saving; [`Self::apply_to`] deliberately leaves the list alone.
     pub fn set_saved_playlists(&mut self, playlists: Vec<SavedPlaylist>) {
         self.saved_playlists = playlists;
+    }
+
+    /// Set the saved lists' remote Apple Music playlist ids. The player calls
+    /// this on its fresh snapshot before saving; [`Self::apply_to`]
+    /// deliberately leaves the map alone.
+    pub fn set_saved_playlist_remotes(&mut self, remotes: BTreeMap<String, String>) {
+        self.saved_playlist_remotes = remotes;
     }
 
     /// The signed-out Recently Played list's song ids, newest first — the

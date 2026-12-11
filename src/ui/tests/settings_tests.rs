@@ -222,6 +222,48 @@ fn a_saved_song_list_reaches_the_saved_snapshot() {
     assert_eq!(store.snapshots().len(), 1);
 }
 
+// A saved list's remote Apple Music id reaches the same snapshot and file:
+// the map is copied onto the snapshot, the `user_playlist_remote=` line names
+// the created playlist, and an unchanged map writes nothing more.
+#[test]
+fn a_saved_lists_remote_id_reaches_the_saved_snapshot() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-0".to_string()],
+    }];
+    player.saved_playlist_remotes =
+        BTreeMap::from([("Morning Drive".to_string(), "p.1".to_string())]);
+
+    let _ = update(&mut player, Message::Ignored);
+
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(
+        snapshots[0]
+            .saved_playlist_remotes()
+            .get("Morning Drive")
+            .map(String::as_str),
+        Some("p.1")
+    );
+    assert!(
+        snapshots[0].to_text().contains(
+            "user_playlist=Morning Drive:song-0\nuser_playlist_remote=Morning Drive:p.1\n"
+        ),
+        "got {:?}",
+        snapshots[0].to_text()
+    );
+
+    let _ = update(&mut player, Message::Ignored);
+    assert_eq!(
+        store.snapshots().len(),
+        1,
+        "an unchanged map writes nothing"
+    );
+}
+
 #[test]
 fn saved_song_lists_are_restored_on_boot() {
     let (mut player, _state) = test_player();

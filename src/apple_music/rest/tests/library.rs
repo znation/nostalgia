@@ -1009,13 +1009,14 @@ fn create_playlist_posts_the_name_and_ids_to_the_library_playlists_endpoint() {
     let stub = StubTransport::returning(r#"{"data":[{"id":"p.1"}]}"#);
     let library = library_over(&stub);
 
-    library
+    let id = library
         .create_playlist(
             &rest_session(),
             "Road trip",
             &["song-1".to_string(), "song-2".to_string()],
         )
-        .expect("a successful create reply maps to Ok");
+        .expect("a successful create reply maps to the created id");
+    assert_eq!(id, "p.1");
 
     let posts = stub.posts();
     assert_eq!(posts.len(), 1);
@@ -1089,4 +1090,49 @@ fn create_playlist_surfaces_a_transport_failure_verbatim() {
     });
 
     assert_eq!(error, "network down");
+}
+
+// The create reply's documented shape names the playlist the write created;
+// the parser hands that id to the caller so the save can remember it.
+#[test]
+fn parse_created_playlist_id_reads_the_created_playlists_id() {
+    let id = parse_created_playlist_id(r#"{"data":[{"id":"p.1"}]}"#)
+        .expect("the documented reply carries an id");
+
+    assert_eq!(id, "p.1");
+}
+
+// A reply that parses but names no usable playlist — an empty `data` array or
+// a blank id — is refused with the same distinct message rather than an empty
+// id the save would remember as if it were real.
+#[test]
+fn parse_created_playlist_id_refuses_replies_without_a_playlist_id() {
+    for body in [r#"{"data":[]}"#, r#"{"data":[{"id":""}]}"#] {
+        let error = parse_created_playlist_id(body).unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "created playlist reply carried no playlist id",
+            "body {body:?}"
+        );
+    }
+}
+
+// Bytes that are not JSON at all, and valid JSON that is not the create
+// envelope, are reported as parse failures — never a panic — under their own
+// wording so the two shapes stay distinguishable.
+#[test]
+fn parse_created_playlist_id_reports_a_parse_failure() {
+    let not_json = parse_created_playlist_id("not json")
+        .unwrap_err()
+        .to_string();
+    assert!(not_json.contains("not valid JSON"), "got {not_json:?}");
+
+    let wrong_shape = parse_created_playlist_id(r#"{"nope":1}"#)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        wrong_shape.contains("created playlist envelope"),
+        "got {wrong_shape:?}"
+    );
 }

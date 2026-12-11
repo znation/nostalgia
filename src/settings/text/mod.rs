@@ -150,6 +150,14 @@ impl Settings {
                 "user_playlist" => {
                     reports.applied(settings.parse_user_playlist(value), number, key)
                 }
+                // The Apple Music playlist id a signed-in save created for a
+                // saved list. A value naming no saved list already parsed
+                // from a `user_playlist=` line is skipped like a malformed
+                // line; the writer emits every `user_playlist=` line first,
+                // so a file it wrote reads back.
+                "user_playlist_remote" => {
+                    reports.applied(settings.parse_user_playlist_remote(value), number, key)
+                }
                 // Ids only, no `:`-split name: blank or all-empty id tokens
                 // skip, and any surviving ids are stored verbatim, order
                 // kept. An empty or all-empty line leaves the default empty

@@ -1267,10 +1267,11 @@ async fn create_playlist_posts_through_the_rest_library_when_signed_in() {
     let stub = StubTransport::returning(r#"{"data":[{"id":"p.1"}]}"#);
     let service = signed_in_service(&stub);
 
-    service
+    let id = service
         .create_playlist("Road trip", &["song-1".to_string()])
         .await
-        .expect("a successful create reply maps to Ok");
+        .expect("a successful create reply maps to the created id");
+    assert_eq!(id, "p.1");
 
     let posts = stub.posts();
     assert_eq!(posts.len(), 1);

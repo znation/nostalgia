@@ -294,7 +294,8 @@ impl AppleMusicService {
     }
 
     /// Creates a playlist named `name` holding `song_ids` in the signed-in
-    /// user's Apple Music library — the one write the service offers.
+    /// user's Apple Music library — the one write the service offers — and
+    /// returns the created playlist's id.
     ///
     /// The UI's Save list panel calls this after it has already committed the
     /// save to the settings file, so a failure here changes no local state.
@@ -306,14 +307,14 @@ impl AppleMusicService {
     ///
     /// Returns an [`AppleMusicError`] when no session is stored (the caller
     /// normally checks [`Self::session`] first and skips the call — signed
-    /// out there is no library to write to) or when the create request
-    /// fails, including the `Auth` kind a developer token without the write
-    /// scope draws.
+    /// out there is no library to write to), when the create request fails,
+    /// including the `Auth` kind a developer token without the write scope
+    /// draws, or when a successful reply names no playlist id.
     pub async fn create_playlist(
         &self,
         name: &str,
         song_ids: &[String],
-    ) -> Result<(), AppleMusicError> {
+    ) -> Result<String, AppleMusicError> {
         let Some(session) = self.session() else {
             return Err(AppleMusicError::new_auth(
                 "no Apple Music session is stored; sign in first",

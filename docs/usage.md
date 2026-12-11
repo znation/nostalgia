@@ -649,7 +649,11 @@ again after the library's playlists, and opening one shows the saved order (ids 
 longer answers are dropped); the whole list resolves within the same 30 seconds a browse fetch is
 given, and a list still unresolved when that bound expires shows the songs panel's failure report
 naming the list instead of loading forever; a `user_playlist=` line without a `:`, with a blank name, or with an
-empty id list is skipped like every other malformed line, and the other lines still load. The signed-out Recently Played list is restored
+empty id list is skipped like every other malformed line, and the other lines still load. A saved list whose
+signed-in save created an Apple Music playlist also carries a
+`user_playlist_remote=<name>:<playlist-id>` line, written only after that create succeeded, moved
+when the list is renamed and dropped when it is deleted; a line with no `:`, a blank name or id,
+or a name no saved list carries is skipped like every other malformed line. The signed-out Recently Played list is restored
 at the next launch too, instead of starting over from the sample stand-in: the saved ids are
 re-resolved at launch and the list reopens with those songs, ids the library no longer answers
 being dropped like a saved list's stale ids; with a saved sign-in session the view keeps fetching

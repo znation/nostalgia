@@ -4129,6 +4129,17 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   accepted save bump the epoch, so a reply from a save issued before the panel was closed
   and reopened, superseded by a newer save, or issued before a rename panel opened, changes
   the note line not at all (a failure is still logged on stderr).
+- A successful signed-in save's create reply names the Apple Music playlist it made:
+  `wire::parse_created_playlist_id` decodes the documented `{"data":[{"id":"…"}]}` reply
+  into that id, while an empty `data` array, a blank id, or a body that is not that envelope is
+  an `AppleMusicError` rather than an empty id. `save_list_synced` stores the id as
+  `WinampPlayer::saved_playlist_remotes` under the saved list's stored name, and only while
+  its `save_list_sync_epoch` is still current and a saved list still carries the submitted
+  name: a reply from a closed-and-reopened panel or a superseded save, and a reply whose list
+  was deleted or renamed away before it landed, stores no id. A successful save over an
+  existing list replaces its id; a failed create leaves the prior id in place. Renaming a
+  list moves its entry to the new name, and deleting it through the panel or the Playlists
+  context menu removes its entry, so no remote-id line survives for a list that is gone.
 - `open_add_to_list` (the browse context menu's `Add to list` row) opens the `ADD TO LIST`
   naming panel for the selected row of `CurrentView::Songs`, `CurrentView::AllSongs`, or
   `CurrentView::RecentlyPlayed`, capturing that row's `Song::id` as `add_to_list_song`; it is a
@@ -4204,7 +4215,13 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   file's 1 MiB read cap, so a damaged or hand-edited row could otherwise seed hundreds of
   thousands of ids; 4,096 sits above the 1,000 rows a full browse fetch can read (`MAX_PAGES` ×
   Apple's 100-item page cap), so no list the player wrote is ever cut, and the next save writes
-  only the kept ids.
+  only the kept ids. Each saved list whose signed-in save created a playlist also has a
+  `user_playlist_remote=<name>:<playlist-id>` line, written after every `user_playlist=` line
+  in the map's name order and only for a non-empty name and id; both halves are flattened
+  through `one_line`. Parsing skips a line without a `:`, a blank name or id, or a name no
+  already-parsed `user_playlist=` line carries — so a remote line placed before its saved-list
+  line is skipped, and a file the writer produced reads back — and a later line for the same
+  name replaces an earlier one.
 - Every Playlists fetch that lands appends one sentinel row (`id: SAVED_PLAYLIST_ROW_ID`, the
   saved name) per saved list after the library's rows; the rows render with continued numbering
   and the footer counts them. A failed fetch stores the report instead, so no sentinel exists
@@ -4233,8 +4250,10 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   the list and the next launch show the shortened list. A search result over the list, every
   other origin, and Ctrl+Shift+Delete leave every saved list's ids untouched.
 
-**Enforced by.** `Settings::saved_playlists` and `settings::text`'s `user_playlist` line
-handling (`parse_user_playlist`, capped by `parse_ids_capped`),
+**Enforced by.** `Settings::saved_playlists` and `Settings::saved_playlist_remotes` (with their
+`set_` setters) and `settings::text`'s `user_playlist` and `user_playlist_remote` line handling
+(`parse_user_playlist`, `parse_user_playlist_remote`, capped by `parse_ids_capped`),
+`wire::parse_created_playlist_id`, `WinampPlayer::saved_playlist_remotes`,
 `naming::checked_name`, `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
 sync_into, save_list_synced, sync_failure_report, delete_list_submitted,
 delete_selected_saved_list, rename_list_selected, rename_list_submitted,
@@ -4281,11 +4300,19 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `a_hung_saved_list_resolution_reports_a_failed_songs_list` (in `src/ui/tests/save_list_tests.rs`)
 - `the_saved_list_resolution_shares_the_browse_fetch_bound` (in `src/ui/tests/save_list_tests.rs`)
 - `user_playlist_lines_round_trip_and_skip_the_malformed_ones` (in `src/settings/tests.rs`)
+- `user_playlist_remote_lines_round_trip_and_skip_the_malformed_ones` (in `src/settings/tests.rs`)
+- `parse_created_playlist_id_reads_the_created_playlists_id` (in `src/apple_music/rest/tests/library.rs`)
+- `parse_created_playlist_id_refuses_replies_without_a_playlist_id` (in `src/apple_music/rest/tests/library.rs`)
+- `parse_created_playlist_id_reports_a_parse_failure` (in `src/apple_music/rest/tests/library.rs`)
+- `a_save_sync_for_a_deleted_list_stores_no_remote_id` (in `src/ui/tests/save_list_tests.rs`)
+- `a_resave_replaces_the_remote_id_and_a_failed_resave_keeps_it` (in `src/ui/tests/save_list_tests.rs`)
+- `adopting_saved_settings_restores_the_remote_ids` (in `src/ui/tests/save_list_tests.rs`)
 - `a_bloated_user_playlist_line_keeps_only_the_leading_ids` (in `src/settings/tests.rs`)
 - `a_player_sized_user_playlist_survives_the_parse` (in `src/settings/tests.rs`)
 - `a_line_broken_playlist_name_writes_one_whole_settings_line` (in `src/settings/tests.rs`)
 - `a_line_broken_playlist_song_id_writes_one_whole_settings_line` (in `src/settings/tests.rs`)
 - `a_saved_song_list_reaches_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
+- `a_saved_lists_remote_id_reaches_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
 - `removing_a_saved_list_song_reaches_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
 - `saved_song_lists_are_restored_on_boot` (in `src/ui/tests/settings_tests.rs`)
 - `removing_a_row_from_a_saved_lists_songs_drops_its_id_from_that_list` (in `src/ui/tests/removal_tests.rs`)

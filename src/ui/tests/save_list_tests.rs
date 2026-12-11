@@ -449,6 +449,10 @@ fn delete_list_submitted_removes_the_named_saved_list() {
             song_ids: vec!["song-2".to_string(), "song-3".to_string()],
         },
     ];
+    player.saved_playlist_remotes = std::collections::BTreeMap::from([
+        ("Morning Drive".to_string(), "p.1".to_string()),
+        ("Evening Drive".to_string(), "p.2".to_string()),
+    ]);
     let _ = update(&mut player, Message::ToggleSaveList);
     let _ = update(
         &mut player,
@@ -466,6 +470,11 @@ fn delete_list_submitted_removes_the_named_saved_list() {
         kept.song_ids,
         vec!["song-2".to_string(), "song-3".to_string()]
     );
+    // The deleted list's remote id goes with it; the survivor's stays.
+    assert_eq!(
+        player.saved_playlist_remotes,
+        std::collections::BTreeMap::from([("Evening Drive".to_string(), "p.2".to_string())])
+    );
 }
 
 // The Playlists context menu's `Delete list` row removes the selected saved
@@ -475,6 +484,10 @@ fn delete_list_submitted_removes_the_named_saved_list() {
 #[test]
 fn delete_selected_saved_list_removes_the_row_and_the_saved_entry() {
     let (mut player, _state) = player_showing_playlists(&["Morning Drive", "Evening Drive"]);
+    player.saved_playlist_remotes = std::collections::BTreeMap::from([
+        ("Morning Drive".to_string(), "p.1".to_string()),
+        ("Evening Drive".to_string(), "p.2".to_string()),
+    ]);
     let epoch = player.playlists.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 2 });
     let library_row = player.playlists.items[0].clone();
@@ -494,6 +507,11 @@ fn delete_selected_saved_list_removes_the_row_and_the_saved_entry() {
     assert_eq!(player.playlists.items[1].name, "Morning Drive");
     assert!(player.playlists.selected().is_none());
     assert_eq!(player.current_view, CurrentView::Playlists);
+    // The deleted list's remote id goes with it.
+    assert_eq!(
+        player.saved_playlist_remotes,
+        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.1".to_string())])
+    );
 }
 
 // The context row is a no-op with no selection, on a library playlist row
@@ -573,6 +591,8 @@ fn rename_list_submitted_renames_in_place_keeping_ids_and_order() {
     let (mut player, _state) = player_showing_playlists(&["Morning Drive", "Evening Drive"]);
     player.saved_playlists[0].song_ids = vec!["song-a".to_string(), "song-b".to_string()];
     player.saved_playlists[1].song_ids = vec!["song-c".to_string()];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.1".to_string())]);
     let library_row = player.playlists.items[0].clone();
     let evening_row = player.playlists.items[2].clone();
     let epoch = player.playlists.epoch;
@@ -605,6 +625,11 @@ fn rename_list_submitted_renames_in_place_keeping_ids_and_order() {
     assert_eq!(player.save_list_note, None);
     assert_eq!(player.rename_list_target, None);
     assert_eq!(player.current_view, CurrentView::Playlists);
+    // The remote id follows the list to its new stored name.
+    assert_eq!(
+        player.saved_playlist_remotes,
+        std::collections::BTreeMap::from([("Commute".to_string(), "p.1".to_string())])
+    );
 }
 
 // Renaming a list to its own name in another casing is accepted, stores the
@@ -1413,7 +1438,7 @@ fn a_signed_out_save_closes_the_panel_and_issues_no_post() {
 #[test]
 fn a_signed_in_save_posts_once_and_reports_the_created_playlist() {
     let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(
-        crate::test_support::EMPTY_DATA_BODY,
+        crate::test_support::CREATED_PLAYLIST_BODY,
     ));
     let _ = update(&mut player, Message::ToggleSaveList);
     let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
@@ -1439,6 +1464,11 @@ fn a_signed_in_save_posts_once_and_reports_the_created_playlist() {
         Some(views::SAVE_LIST_SYNC_SUCCESS_NOTE)
     );
     assert!(player.save_list_open);
+    assert_eq!(
+        player.saved_playlist_remotes.get("Mix").map(String::as_str),
+        Some("p.1"),
+        "the success reply's playlist id is remembered against the saved list"
+    );
 
     let posts = stub.posts();
     assert_eq!(posts.len(), 1);
@@ -1452,12 +1482,113 @@ fn a_signed_in_save_posts_once_and_reports_the_created_playlist() {
     assert_eq!(body["relationships"]["tracks"]["data"][1]["id"], "song-1");
 }
 
+// A create reply for a list deleted before it landed has no saved list to
+// name, so it stores no remote id: no `user_playlist_remote=` line can survive
+// for a list that is gone.
+#[test]
+fn a_save_sync_for_a_deleted_list_stores_no_remote_id() {
+    let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
+        crate::test_support::CREATED_PLAYLIST_BODY,
+    ));
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
+    let task = update(&mut player, Message::SaveListSubmitted);
+    let synced = futures::executor::block_on(task_output(task, "save list sync"));
+
+    // Delete the list through the still-open panel before the reply lands.
+    let _ = update(&mut player, Message::DeleteListSubmitted);
+    assert!(player.saved_playlists.is_empty());
+
+    let _ = update(&mut player, synced);
+    assert!(
+        player.saved_playlist_remotes.is_empty(),
+        "a reply for a list deleted before it landed must store no id"
+    );
+}
+
+// Saving over an existing list with a new successful create replaces its
+// remote id; a failed create leaves the prior id — and the local save — in
+// place.
+#[test]
+fn a_resave_replaces_the_remote_id_and_a_failed_resave_keeps_it() {
+    let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
+        crate::test_support::CREATED_PLAYLIST_BODY,
+    ));
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: vec!["song-0".to_string()],
+    }];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Mix".to_string(), "p.0".to_string())]);
+
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
+    let task = update(&mut player, Message::SaveListSubmitted);
+    let synced = futures::executor::block_on(task_output(task, "save list sync"));
+    let _ = update(&mut player, synced);
+
+    assert_eq!(
+        player.saved_playlist_remotes.get("Mix").map(String::as_str),
+        Some("p.1"),
+        "a new successful create replaces the old remote id"
+    );
+
+    let (mut player, _stub) =
+        signed_in_player_showing_songs(StubTransport::returning_results(&[Err(
+            crate::apple_music::AppleMusicError::new_auth(
+                "HTTP 401 Unauthorized: Invalid developer token",
+            ),
+        )]));
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: vec!["song-0".to_string()],
+    }];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Mix".to_string(), "p.0".to_string())]);
+
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
+    let task = update(&mut player, Message::SaveListSubmitted);
+    let synced = futures::executor::block_on(task_output(task, "save list sync"));
+    let _ = update(&mut player, synced);
+
+    assert_eq!(
+        player.saved_playlist_remotes.get("Mix").map(String::as_str),
+        Some("p.0"),
+        "a failed create leaves the prior remote id in place"
+    );
+    assert_eq!(player.saved_playlists.len(), 1, "the local save stands");
+}
+
+// Adopting a saved snapshot at boot restores the remote-id map beside the
+// saved lists, so the next save rewrites the lines a past run stored.
+#[test]
+fn adopting_saved_settings_restores_the_remote_ids() {
+    let (mut player, _state) = player_showing_songs();
+    let mut saved = crate::settings::Settings::default();
+    saved.set_saved_playlists(vec![crate::settings::SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: vec!["song-1".to_string()],
+    }]);
+    saved.set_saved_playlist_remotes(std::collections::BTreeMap::from([(
+        "Mix".to_string(),
+        "p.1".to_string(),
+    )]));
+
+    player.adopt_saved_settings(saved);
+
+    assert_eq!(
+        player.saved_playlist_remotes.get("Mix").map(String::as_str),
+        Some("p.1")
+    );
+}
+
 // A sync reply from a panel session that was closed and reopened names no
 // save in the fresh panel, so it must not write its note there.
 #[test]
 fn a_save_sync_from_a_closed_and_reopened_panel_changes_no_note() {
     let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
-        crate::test_support::EMPTY_DATA_BODY,
+        crate::test_support::CREATED_PLAYLIST_BODY,
     ));
     let _ = update(&mut player, Message::ToggleSaveList);
     let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
@@ -1473,6 +1604,10 @@ fn a_save_sync_from_a_closed_and_reopened_panel_changes_no_note() {
         player.save_list_note, None,
         "a reply from the previous panel session must not write this panel's note"
     );
+    assert!(
+        player.saved_playlist_remotes.is_empty(),
+        "a stale reply stores no remote id"
+    );
 }
 
 // Two saves issued from one open panel: the older create request's reply must
@@ -1480,7 +1615,7 @@ fn a_save_sync_from_a_closed_and_reopened_panel_changes_no_note() {
 #[test]
 fn an_older_save_sync_does_not_replace_a_newer_saves_note() {
     let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
-        crate::test_support::EMPTY_DATA_BODY,
+        crate::test_support::CREATED_PLAYLIST_BODY,
     ));
     let _ = update(&mut player, Message::ToggleSaveList);
     let _ = update(&mut player, Message::SaveListNameChanged("First".into()));
@@ -1497,12 +1632,23 @@ fn an_older_save_sync_does_not_replace_a_newer_saves_note() {
         Some(views::SAVE_LIST_SYNC_SAVING_NOTE),
         "the first save's reply is stale while the second is in flight"
     );
+    assert!(
+        !player.saved_playlist_remotes.contains_key("First"),
+        "the superseded save's reply stores no remote id"
+    );
 
     let _ = update(&mut player, second_synced);
     assert_eq!(
         player.save_list_note,
         Some(views::SAVE_LIST_SYNC_SUCCESS_NOTE),
         "the current save's reply still lands"
+    );
+    assert_eq!(
+        player
+            .saved_playlist_remotes
+            .get("Second")
+            .map(String::as_str),
+        Some("p.1")
     );
 }
 
@@ -1512,7 +1658,7 @@ fn an_older_save_sync_does_not_replace_a_newer_saves_note() {
 #[test]
 fn a_save_sync_from_before_a_rename_panel_opened_changes_no_note() {
     let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
-        crate::test_support::EMPTY_DATA_BODY,
+        crate::test_support::CREATED_PLAYLIST_BODY,
     ));
     let _ = update(&mut player, Message::ToggleSaveList);
     let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));

@@ -247,12 +247,12 @@ pub(in crate::ui) fn save_list_synced(
     player: &mut WinampPlayer,
     epoch: u64,
     name: &str,
-    result: Result<(), AppleMusicError>,
+    result: Result<String, AppleMusicError>,
 ) -> Task<Message> {
     // A failed create request is worth logging even when its panel session is
     // gone; only the live session's note line changes.
     let note = match &result {
-        Ok(()) => Some(SAVE_LIST_SYNC_SUCCESS_NOTE),
+        Ok(_) => Some(SAVE_LIST_SYNC_SUCCESS_NOTE),
         Err(err) => {
             eprintln!("{}", sync_failure_report(name, err));
             Some(match err.kind() {
@@ -263,6 +263,17 @@ pub(in crate::ui) fn save_list_synced(
     };
     if epoch == player.save_list_sync_epoch {
         player.save_list_note = note;
+        // The created playlist is recorded against the saved list as it is
+        // stored, which may differ in casing from the typed name. A list
+        // deleted or renamed away before this reply landed finds no entry, so
+        // no remote id is stored for a list that is gone; a failed create
+        // leaves any earlier id in place.
+        if let Ok(id) = &result
+            && let Some(index) = saved_playlist_index(player, name)
+        {
+            let stored = player.saved_playlists[index].name.clone();
+            player.saved_playlist_remotes.insert(stored, id.clone());
+        }
     }
     Task::none()
 }
@@ -312,7 +323,8 @@ pub(in crate::ui) fn delete_list_submitted(player: &mut WinampPlayer) -> Task<Me
     if let Some(index) = saved_playlist_index(player, name) {
         let stored_name = player.saved_playlists[index].name.clone();
         cancel_pending_resolution(player, &stored_name);
-        player.saved_playlists.remove(index);
+        let removed = player.saved_playlists.remove(index);
+        player.saved_playlist_remotes.remove(&removed.name);
         player.save_list_open = false;
         player.save_list_note = None;
     } else {
@@ -393,6 +405,11 @@ pub(in crate::ui) fn rename_list_submitted(player: &mut WinampPlayer) -> Task<Me
         return Task::none();
     }
     player.saved_playlists[target_index].name = name.clone();
+    // The list's remote Apple Music id follows it to the new name, so the
+    // `user_playlist_remote=` line keeps naming a list that exists.
+    if let Some(remote) = player.saved_playlist_remotes.remove(&target) {
+        player.saved_playlist_remotes.insert(name.clone(), remote);
+    }
     // The pending resolution, if any, is recorded under the list's name so
     // deleting the list can invalidate exactly that reply. Keep it named after
     // the list it resolves, or a delete after this rename would miss it and
@@ -544,7 +561,8 @@ pub(in crate::ui) fn delete_selected_saved_list(player: &mut WinampPlayer) -> Ta
     };
     let row_name = row.name.clone();
     cancel_pending_resolution(player, &row_name);
-    player.saved_playlists.remove(saved_index);
+    let removed = player.saved_playlists.remove(saved_index);
+    player.saved_playlist_remotes.remove(&removed.name);
     player.playlists.remove_selected_row();
     Task::none()
 }

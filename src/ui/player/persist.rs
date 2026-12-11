@@ -78,13 +78,14 @@ impl WinampPlayer {
         } else {
             self.played_songs.newest_first_ids()
         };
-        // The three list fields the player owns are compared against the last
+        // The four player-owned list fields are compared against the last
         // saved snapshot by reference, so an unchanged message decides without
         // copying the lists. A saved list's id vector grows with every row of
         // the browse page it was saved from, and `update` calls this after
         // every message, including every timer and backend poll.
         let lists_match = self.saved_settings.eq_custom_presets() == self.custom_eq_presets
             && self.saved_settings.saved_playlists() == self.saved_playlists
+            && self.saved_settings.saved_playlist_remotes() == &self.saved_playlist_remotes
             && self.saved_settings.recently_played() == recently_played.as_slice();
         let mut snapshot = {
             let mut state = self.state.blocking_lock();
@@ -186,6 +187,7 @@ impl WinampPlayer {
         };
         snapshot.set_eq_custom_presets(self.custom_eq_presets.clone());
         snapshot.set_saved_playlists(self.saved_playlists.clone());
+        snapshot.set_saved_playlist_remotes(self.saved_playlist_remotes.clone());
         snapshot.set_recently_played(recently_played);
         if let Some(store) = self.settings_store.as_deref() {
             store.save(&snapshot);
@@ -277,6 +279,7 @@ impl WinampPlayer {
         }
         self.custom_eq_presets = saved.eq_custom_presets().to_vec();
         self.saved_playlists = saved.saved_playlists().to_vec();
+        self.saved_playlist_remotes = saved.saved_playlist_remotes().clone();
         self.recently_played_seeded = saved.recently_played().to_vec();
         self.saved_settings = saved;
     }

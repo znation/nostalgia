@@ -805,12 +805,12 @@ pub(crate) enum Message {
     // this only updates the panel's note line — the saved list stays local
     // either way. `epoch` is the panel sync session the submit captured, so a
     // reply from a closed-and-reopened panel or an older save changes no note.
-    // `result` is the write's outcome; `Ok` means Apple Music created the
-    // playlist.
+    // `result` is the write's outcome; `Ok` carries the created playlist's
+    // Apple Music id.
     SaveListSynced {
         epoch: u64,
         name: String,
-        result: Result<(), crate::apple_music::AppleMusicError>,
+        result: Result<String, crate::apple_music::AppleMusicError>,
     },
     // The panel's `Delete` button: removes the saved song list matching the
     // typed name (reprompting inline on an empty name or a colon, and showing

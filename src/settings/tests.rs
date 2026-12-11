@@ -481,6 +481,52 @@ fn user_playlist_lines_round_trip_and_skip_the_malformed_ones() {
     assert!(!Settings::default().to_text().contains("user_playlist"));
 }
 
+// The remote Apple Music id a signed-in save created is a
+// `user_playlist_remote=<name>:<playlist-id>` line after the saved-list lines.
+// A line without a `:`, a blank name or id, or a name no saved list carries
+// is skipped; a later line for the same name replaces an earlier one; and the
+// whole map round-trips through `to_text` → `from_text`.
+#[test]
+fn user_playlist_remote_lines_round_trip_and_skip_the_malformed_ones() {
+    let text = "user_playlist=Mix:song-1\n\
+                user_playlist_remote=Mix:p.1\n\
+                user_playlist_remote=no-colon\n\
+                user_playlist_remote=:p.2\n\
+                user_playlist_remote=Mix:\n\
+                user_playlist_remote=Gone:p.3\n\
+                user_playlist_remote=Mix:p.9\n\
+                ignore-me=x\n";
+    let settings = Settings::from_text(text);
+
+    assert_eq!(settings.saved_playlists().len(), 1);
+    assert_eq!(
+        settings
+            .saved_playlist_remotes()
+            .get("Mix")
+            .map(String::as_str),
+        Some("p.9"),
+        "a later line for the same name replaces the earlier one"
+    );
+    assert_eq!(settings.saved_playlist_remotes().len(), 1);
+    assert_eq!(Settings::from_text(&settings.to_text()), settings);
+    assert!(
+        settings
+            .to_text()
+            .contains("user_playlist=Mix:song-1\nuser_playlist_remote=Mix:p.9\n")
+    );
+    assert!(
+        !Settings::default()
+            .to_text()
+            .contains("user_playlist_remote")
+    );
+
+    // A remote line before its saved-list line names no list yet, so it is
+    // skipped; the writer's order (saved lists first) never produces that.
+    let out_of_order =
+        Settings::from_text("user_playlist_remote=Mix:p.1\nuser_playlist=Mix:song-1\n");
+    assert!(out_of_order.saved_playlist_remotes().is_empty());
+}
+
 // A saved list's line is as unbounded as the Recently Played line: a damaged
 // or hand-edited 1 MiB file can carry hundreds of thousands of comma-split
 // ids on one `user_playlist=` row. The parse keeps only the leading

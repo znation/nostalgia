@@ -152,6 +152,30 @@ impl Settings {
         true
     }
 
+    /// Apply a `user_playlist_remote` line as `<name>:<playlist-id>`: the
+    /// Apple Music playlist a signed-in save created for the saved list named
+    /// `name`. A line without a `:`, a blank name, a blank id, or a name no
+    /// saved list already parsed from a `user_playlist=` line carries is
+    /// skipped like the other malformed-value lines, and the return says
+    /// which: `true` only when the map gained an entry, so the caller can
+    /// report the skipped forms. A later line for the same name replaces an
+    /// earlier one. The writer emits every `user_playlist=` line before the
+    /// remote lines, so a file it wrote reads back in one pass.
+    pub(super) fn parse_user_playlist_remote(&mut self, value: &str) -> bool {
+        let Some((name, id)) = value.split_once(':') else {
+            return false;
+        };
+        if name.trim().is_empty() || id.trim().is_empty() {
+            return false;
+        }
+        if !self.saved_playlists.iter().any(|saved| saved.name == name) {
+            return false;
+        }
+        self.saved_playlist_remotes
+            .insert(name.to_string(), id.to_string());
+        true
+    }
+
     /// Apply a `recently_played` line as `<id>,<id>,…,<id>` — the signed-out
     /// Recently Played list, newest first. There is no name, so no `:`
     /// parsing: the value is comma-split like a saved list's ids, trimmed

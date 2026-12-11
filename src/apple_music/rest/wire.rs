@@ -89,6 +89,40 @@ fn parse_search_songs(
         None => (Vec::new(), None),
     })
 }
+
+/// Parses the playlist id out of a successful create-playlist reply: the
+/// documented `{ "data": [{ "id": "p.1" }] }` shape.
+///
+/// A body that does not match that envelope is reported by
+/// [`describe_parse_failure`] under the name `"created playlist"`; a body
+/// whose `data` array is empty or whose first entry's id is blank carries no
+/// id to remember and is refused with the same distinct message either way.
+/// Only the first entry is read: the endpoint creates one playlist, so a
+/// reply with extra entries still names the one this write created.
+pub(super) fn parse_created_playlist_id(body: &str) -> Result<String, AppleMusicError> {
+    let CreatedPlaylistEnvelope { data } = serde_json::from_str(body).map_err(|error| {
+        AppleMusicError::new(describe_parse_failure(&error, "created playlist"))
+    })?;
+    match data.into_iter().next() {
+        Some(CreatedPlaylist { id }) if !id.trim().is_empty() => Ok(id),
+        _ => Err(AppleMusicError::new(
+            "created playlist reply carried no playlist id",
+        )),
+    }
+}
+
+/// The create-playlist reply's `{ "data": [ ... ] }` envelope.
+#[derive(Deserialize)]
+struct CreatedPlaylistEnvelope {
+    data: Vec<CreatedPlaylist>,
+}
+
+/// One entry in a create-playlist reply: the created playlist's id.
+#[derive(Deserialize)]
+struct CreatedPlaylist {
+    id: String,
+}
+
 /// The `{ "data": [ ... ] }` envelope every Apple Music collection response carries. Apple caps a
 /// page at 100 items and links the next page in `next`;
 /// [`RestLibrary::fetch`](super::RestLibrary::fetch) follows that link (up to

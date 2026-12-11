@@ -92,6 +92,24 @@ impl Settings {
             push_joined_ids(&mut text, &saved.song_ids);
             text.push('\n');
         }
+        // One line per saved list whose signed-in save created an Apple Music
+        // playlist, after the `user_playlist=` lines they belong to: the
+        // list's name, a `:`, and the created playlist's id. A `BTreeMap`
+        // keeps the lines in name order so a rewritten file is stable.
+        // Conditional, like `recently_played=`: a list with no successful
+        // create writes no line. Both halves are free text in principle and
+        // go through `one_line`, though the name came from the naming panel
+        // and the id from the API's reply.
+        for (name, remote) in &self.saved_playlist_remotes {
+            if name.is_empty() || remote.is_empty() {
+                continue;
+            }
+            text.push_str("user_playlist_remote=");
+            text.push_str(&one_line(name));
+            text.push(':');
+            text.push_str(&one_line(remote));
+            text.push('\n');
+        }
         // One line per saved resume position, beside the id rows above: the
         // key is `resume-` plus the song id, so a later play of that song
         // starts where the last one stopped. The map holds at most the
