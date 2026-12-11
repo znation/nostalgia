@@ -5802,7 +5802,11 @@ enumeration clears the row and shows `PREFERENCES_DEVICE_FAILURE_NOTE` with the 
 and a query that misses `DEVICE_QUERY_TIMEOUT` names the bound in its error and carries
 `AppleMusicErrorKind::Timeout`, so a deadline is not reported as an enumeration refusal, while a
 refused pick keeps the old device, leaves the saved pick unchanged, and shows the backend's error
-as the row's note. A timed-out pick instead saves the pick and shows
+as the row's note. A `Refresh` press asks again while the panel is open (a no-op while it is
+closed): a success replaces the row's names and clears only a note that starts with
+`PREFERENCES_DEVICE_FAILURE_NOTE`, so a pending-switch or refused-pick note stays, and a failure
+clears the row and shows that same note with the backend's error; the saved pick and any in-flight
+switch are untouched. A timed-out pick instead saves the pick and shows
 `PREFERENCES_DEVICE_PENDING_NOTE`, so the row does not deny a device the worker switches to when
 the queued command runs. The pick's forward runs as a task on iced's executor, not inside
 `update`, because the backend's answer is bounded by `DEVICE_OPEN_TIMEOUT` and the command can sit
@@ -5823,7 +5827,8 @@ plus `SilentOutput::set_output_device` in `src/audio/silent.rs`;
 `src/apple_music/playback/output.rs`; `Settings::{audio_device, set_audio_device}` and the
 `audio_device=` codec; `WinampPlayer::{audio_device, preferences_devices,
 preferences_device_note, preferences_device_epoch}`, `handlers::preferences::{toggle_preferences,
-preferences_device_picked, preferences_device_settled}`, and `views::view_preferences_overlay`; and
+refresh_preferences_devices, preferences_device_picked, preferences_device_settled}`, and
+`views::view_preferences_overlay`; and
 `adopt_saved_settings`.
 
 **Pinned by.**
@@ -5838,6 +5843,11 @@ preferences_device_picked, preferences_device_settled}`, and `views::view_prefer
 - `an_output_device_query_timeout_names_its_bound_and_kind` (in `src/audio/tests/rodio_output.rs`)
 - `preferences_lists_devices_and_a_pick_is_forwarded_and_saved` (in `src/ui/tests/preferences_tests.rs`)
 - `toggle_preferences_reports_a_failed_device_enumeration` (in `src/ui/tests/preferences_tests.rs`)
+- `refresh_preferences_devices_replaces_the_row_without_touching_the_saved_pick` (in `src/ui/tests/preferences_tests.rs`)
+- `refresh_preferences_devices_recovers_from_a_failed_enumeration` (in `src/ui/tests/preferences_tests.rs`)
+- `refresh_preferences_devices_reports_a_failed_enumeration` (in `src/ui/tests/preferences_tests.rs`)
+- `refresh_preferences_devices_keeps_pending_and_refused_notes` (in `src/ui/tests/preferences_tests.rs`)
+- `refresh_preferences_devices_is_a_noop_while_closed` (in `src/ui/tests/preferences_tests.rs`)
 - `a_timed_out_pick_is_saved_as_pending_instead_of_refused` (in `src/ui/tests/preferences_tests.rs`)
 - `a_device_pick_does_not_block_the_update_thread` (in `src/ui/tests/preferences_tests.rs`)
 - `a_superseded_device_pick_reply_cannot_overwrite_a_newer_pick` (in `src/ui/tests/preferences_tests.rs`)
@@ -5859,6 +5869,9 @@ pick.
 Updated 2026-12-11: `SilentOutput::set_output_device` refuses a switch it cannot make instead of
 reporting success, so the Preferences row shows the silent fallback rather than saving an
 ineffective pick.
+Updated 2026-12-11: a `Refresh` button re-enumerates the device row in place, clearing only an
+enumeration-failure note and leaving the saved pick, a pending switch, and a refused pick's note
+alone.
 
 ## Sign out
 

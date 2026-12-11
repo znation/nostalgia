@@ -46,15 +46,49 @@ pub(in crate::ui) fn toggle_preferences(player: &mut WinampPlayer) -> Task<Messa
     player.preferences_note = None;
     player.preferences_skin_note = None;
     player.preferences_device_note = None;
+    load_output_devices(player);
+    restore_window_before(player, focus_input(PREFERENCES_FADE_INPUT_ID))
+}
+
+/// Asks the backend for the host's output-device names and fills the
+/// Preferences device row from the answer: a success replaces the row's names
+/// and clears an enumeration-failure note (only that note, so a pending-switch
+/// or refused-pick note stays), while a failure clears the row and draws
+/// [`PREFERENCES_DEVICE_FAILURE_NOTE`] with the backend's error. The saved pick
+/// and any in-flight switch are untouched.
+fn load_output_devices(player: &mut WinampPlayer) {
     match player.apple_music_service.output_devices() {
-        Ok(devices) => player.preferences_devices = devices,
+        Ok(devices) => {
+            player.preferences_devices = devices;
+            if player
+                .preferences_device_note
+                .as_deref()
+                .is_some_and(|note| note.starts_with(PREFERENCES_DEVICE_FAILURE_NOTE))
+            {
+                player.preferences_device_note = None;
+            }
+        }
         Err(error) => {
             player.preferences_devices.clear();
             player.preferences_device_note =
                 Some(format!("{PREFERENCES_DEVICE_FAILURE_NOTE}: {error}"));
         }
     }
-    restore_window_before(player, focus_input(PREFERENCES_FADE_INPUT_ID))
+}
+
+/// A press on the Preferences panel's `Refresh` button: ask the backend for
+/// the host's output-device names again and redraw the device row in place, so
+/// a device connected or removed since the panel opened appears or disappears
+/// without closing it. The press touches only the row's names and an
+/// enumeration-failure note: the saved pick, a pending switch, a refused
+/// pick's note, playback, and every other row stay as they are. A no-op while
+/// the panel is closed.
+pub(in crate::ui) fn refresh_preferences_devices(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.preferences_open {
+        return Task::none();
+    }
+    load_output_devices(player);
+    Task::none()
 }
 
 /// A press on the Preferences panel's `Sign out` row: clear the stored session

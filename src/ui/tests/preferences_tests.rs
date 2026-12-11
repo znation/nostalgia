@@ -766,6 +766,147 @@ fn toggle_preferences_reports_a_failed_device_enumeration() {
     );
 }
 
+// A refresh re-lists the backend's devices in place: it replaces the row,
+// picks up a device added since the panel opened, and leaves the saved device,
+// the panel's other rows, and the settings snapshot alone. It requests no
+// device switch.
+#[test]
+fn refresh_preferences_devices_replaces_the_row_without_touching_the_saved_pick() {
+    let (recording, mut player, _state) = player_with_recording();
+    recording.set_output_devices(vec!["Speakers".to_string()]);
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player.audio_device = Some("Speakers".to_string());
+    let _ = update(&mut player, Message::TogglePreferences);
+    let saved_before = store.snapshots().len();
+    let fade_before = player.preferences_fade_text.clone();
+
+    let _ = update(&mut player, Message::RefreshPreferencesDevices);
+    assert_eq!(player.preferences_devices, vec!["Speakers".to_string()]);
+    assert!(player.preferences_device_note.is_none());
+
+    recording.set_output_devices(vec!["Speakers".to_string(), "Headphones".to_string()]);
+    let _ = update(&mut player, Message::RefreshPreferencesDevices);
+
+    assert_eq!(
+        player.preferences_devices,
+        vec!["Speakers".to_string(), "Headphones".to_string()],
+        "a refresh must pick up a device connected since the panel opened"
+    );
+    assert_eq!(player.audio_device.as_deref(), Some("Speakers"));
+    assert_eq!(player.preferences_fade_text, fade_before);
+    assert!(player.preferences_device_note.is_none());
+    assert!(
+        recording
+            .calls()
+            .iter()
+            .all(|call| !matches!(call, AudioCall::SetDevice(_))),
+        "a refresh must not request a device switch: {:?}",
+        recording.calls()
+    );
+    assert_eq!(
+        store.snapshots().len(),
+        saved_before,
+        "a refresh must not write a settings snapshot"
+    );
+}
+
+// A failed enumeration's note is cleared by a later successful refresh: the
+// row fills with the recovered names and the failure note disappears.
+#[test]
+fn refresh_preferences_devices_recovers_from_a_failed_enumeration() {
+    let (recording, mut player, _state) = player_with_recording();
+    recording.set_output_devices_error("the host refused enumeration");
+    let _ = update(&mut player, Message::TogglePreferences);
+    assert!(player.preferences_devices.is_empty());
+    assert!(player.preferences_device_note.is_some());
+
+    recording.set_output_devices(vec!["Speakers".to_string(), "Headphones".to_string()]);
+    let _ = update(&mut player, Message::RefreshPreferencesDevices);
+
+    assert_eq!(
+        player.preferences_devices,
+        vec!["Speakers".to_string(), "Headphones".to_string()]
+    );
+    assert!(
+        player.preferences_device_note.is_none(),
+        "a recovered enumeration must clear the failure note"
+    );
+}
+
+// A refresh whose enumeration fails clears the row and draws the same
+// failure note the open path draws, naming the backend's error.
+#[test]
+fn refresh_preferences_devices_reports_a_failed_enumeration() {
+    let (recording, mut player, _state) = player_with_recording();
+    recording.set_output_devices(vec!["Speakers".to_string()]);
+    let _ = update(&mut player, Message::TogglePreferences);
+    assert_eq!(player.preferences_devices, vec!["Speakers".to_string()]);
+
+    recording.set_output_devices_error("the host refused enumeration");
+    let _ = update(&mut player, Message::RefreshPreferencesDevices);
+
+    assert!(player.preferences_devices.is_empty());
+    let expected = format!("{PREFERENCES_DEVICE_FAILURE_NOTE}: the host refused enumeration");
+    assert_eq!(
+        player.preferences_device_note.as_deref(),
+        Some(expected.as_str())
+    );
+}
+
+// A refresh replaces only the row's names and an enumeration-failure note: a
+// pending switch and a refused pick keep their notes, because neither is an
+// enumeration failure and the refresh says nothing about the device.
+#[test]
+fn refresh_preferences_devices_keeps_pending_and_refused_notes() {
+    let (recording, mut player, _state) = player_with_recording();
+    recording.set_output_devices(vec!["Headphones".to_string()]);
+    let _ = update(&mut player, Message::TogglePreferences);
+    recording.set_device_timeout(true);
+    pick_device(&mut player, "Headphones");
+    assert_eq!(
+        player.preferences_device_note.as_deref(),
+        Some(PREFERENCES_DEVICE_PENDING_NOTE)
+    );
+
+    let _ = update(&mut player, Message::RefreshPreferencesDevices);
+    assert_eq!(
+        player.preferences_device_note.as_deref(),
+        Some(PREFERENCES_DEVICE_PENDING_NOTE),
+        "a refresh must keep a pending switch's note"
+    );
+
+    let (_audio, mut player, _state) = player_with_failing_audio(FailingAudio::failing_device());
+    let _ = update(&mut player, Message::TogglePreferences);
+    pick_device(&mut player, "Broken");
+    assert_eq!(
+        player.preferences_device_note.as_deref(),
+        Some("the audio device is gone")
+    );
+
+    let _ = update(&mut player, Message::RefreshPreferencesDevices);
+    assert_eq!(
+        player.preferences_device_note.as_deref(),
+        Some("the audio device is gone"),
+        "a refresh must keep a refused pick's note"
+    );
+}
+
+// A refresh while the panel is closed changes neither the device row nor its
+// note, so it cannot fetch a list no one can see.
+#[test]
+fn refresh_preferences_devices_is_a_noop_while_closed() {
+    let (recording, mut player, _state) = player_with_recording();
+    recording.set_output_devices(vec!["Speakers".to_string()]);
+    player.preferences_devices = vec!["Stale".to_string()];
+    player.preferences_device_note = Some("keep me".to_string());
+
+    assert_message_schedules_no_work(&mut player, Message::RefreshPreferencesDevices);
+
+    assert_eq!(player.preferences_devices, vec!["Stale".to_string()]);
+    assert_eq!(player.preferences_device_note.as_deref(), Some("keep me"));
+}
+
 // A pick the backend could not answer within its bound is queued behind a
 // preview download, not refused: it is saved and the row notes the switch is
 // pending rather than denying a device the worker will move to.

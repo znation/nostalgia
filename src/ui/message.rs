@@ -885,6 +885,13 @@ pub(crate) enum Message {
     // length box from the saved value, and while shaded first restores the
     // window, exactly like the other panel toggles. The flag is not persisted.
     TogglePreferences,
+    // A press on the Preferences panel's `Refresh` button: asks the audio
+    // backend for the host's output-device names again and redraws the device
+    // row in place, without closing the panel or changing the saved pick. A
+    // success clears an enumeration-failure note (but no pending-switch or
+    // refused-pick note); a failure clears the row and draws that note with the
+    // backend's error. A no-op while the panel is closed.
+    RefreshPreferencesDevices,
     // A keystroke in the Preferences fade-length box: stores the typed text
     // and clears the panel's inline note.
     PreferencesFadeChanged(String),

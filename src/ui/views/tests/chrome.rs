@@ -488,7 +488,8 @@ fn the_title_token_hint_names_the_composer_disc_and_rating_tokens() {
 #[test]
 fn preferences_overlay_draws_its_heading_label_and_close() {
     let mut element = preferences_element();
-    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    let mut renderer = layout_capture::headless_renderer();
+    let capture = layout_capture::capture_text(&mut element, &renderer);
     let texts: Vec<&str> = capture.texts().collect();
     for expected in [
         "PREFERENCES",
@@ -497,6 +498,7 @@ fn preferences_overlay_draws_its_heading_label_and_close() {
         super::super::preferences::PREFERENCES_TITLE_HINT,
         "Preview: The Sample Band - Opening",
         "Output device:",
+        "Refresh",
         "Default",
         "Close",
     ] {
@@ -508,6 +510,14 @@ fn preferences_overlay_draws_its_heading_label_and_close() {
     assert!(
         !texts.contains(&"Save"),
         "the Preferences overlay saves on Enter, not a Save button: {texts:?}"
+    );
+
+    let bounds = capture.find(super::super::preferences::PREFERENCES_DEVICE_REFRESH_LABEL);
+    let point = iced::Point::new(bounds.center_x(), bounds.center_y());
+    let messages = layout_capture::click_at(element, &mut renderer, point);
+    assert!(
+        matches!(messages.as_slice(), [Message::RefreshPreferencesDevices]),
+        "the Refresh button must publish RefreshPreferencesDevices: {messages:?}"
     );
 }
 

@@ -120,9 +120,12 @@ impl RecordingAudio {
     }
 
     /// Sets the names [`AudioOutput::output_devices`] reports, so a UI test
-    /// can fill the Preferences device row from a fixed list.
+    /// can fill the Preferences device row from a fixed list. Clears any
+    /// previously set enumeration failure, so a test can model a backend whose
+    /// enumeration recovers after an error.
     pub(crate) fn set_output_devices(&self, devices: Vec<String>) {
         *self.devices.lock().unwrap() = devices;
+        *self.devices_error.lock().unwrap() = None;
     }
 
     /// Makes [`AudioOutput::output_devices`] report `message` as a failure

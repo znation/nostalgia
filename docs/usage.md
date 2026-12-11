@@ -373,7 +373,11 @@ and `SelectedBG` row colors and its `NormalBG` list-well fill, so `NormalBG` rep
 skin's pure-black browse and playlist well. The panel's `Output device:` row lists the host's
 output devices and highlights the saved one; clicking a name routes playback there and restarts
 the current preview from its beginning (a button reads `Default` when the host reports no names,
-and selecting it returns to the default device). A refused name keeps the current device playing,
+and selecting it returns to the default device). A `Refresh` button beside the row's label
+re-lists the host's devices without closing the panel, so a device connected or removed since
+the panel opened appears or disappears; it clears a failed-enumeration note and leaves the saved
+pick and any pending switch alone, while a failed refresh shows the same enumeration note. A
+refused name keeps the current device playing,
 draws the backend's error as the row's note, and leaves the saved pick unchanged. When no
 output device opened at startup, the launch notes that it fell back to silence; every device
 pick is then refused with that reason instead of reporting a switch, so fix the audio device

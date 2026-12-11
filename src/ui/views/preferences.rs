@@ -53,6 +53,9 @@ pub const PREFERENCES_TITLE_PREVIEW_LABEL: &str = "Preview:";
 /// The device row's label and the button that selects the host default when
 /// the host reports no enumerated names.
 pub const PREFERENCES_DEVICE_LABEL: &str = "Output device:";
+/// The button beside the device row's label that re-lists the host's output
+/// devices in place, without closing the panel.
+pub const PREFERENCES_DEVICE_REFRESH_LABEL: &str = "Refresh";
 /// The device button's label when the host default is selected.
 pub const PREFERENCES_DEFAULT_DEVICE: &str = "Default";
 
@@ -135,8 +138,10 @@ pub struct PreferencesState<'a> {
 /// publish [`Message::TogglePreferences`], Enter in the fade-length box
 /// publishes [`Message::PreferencesFadeSubmitted`], Enter in the
 /// title-format box publishes [`Message::PreferencesTitleSubmitted`], Enter
-/// in the skin-file box publishes [`Message::PreferencesSkinSubmitted`], and
-/// a device button publishes [`Message::PreferencesDevicePicked`]. The boxes
+/// in the skin-file box publishes [`Message::PreferencesSkinSubmitted`], a
+/// device button publishes [`Message::PreferencesDevicePicked`], and the
+/// `Refresh` button beside the device label publishes
+/// [`Message::RefreshPreferencesDevices`]. The boxes
 /// show [`PreferencesState::fade_text`], [`PreferencesState::title_text`], and
 /// [`PreferencesState::skin_text`]; `skin_note` draws under the skin box when
 /// present; a non-empty [`PreferencesState::title_preview`] draws a `Preview:`
@@ -194,7 +199,14 @@ pub fn view_preferences_overlay<'a>(
     if let Some(skin_note) = state.skin_note {
         content = content.push(Text::new(skin_note).color(theme::text()));
     }
-    content = content.push(Text::new(PREFERENCES_DEVICE_LABEL).color(theme::text()));
+    content = content.push(
+        Row::new()
+            .push(Text::new(PREFERENCES_DEVICE_LABEL).color(theme::text()))
+            .push(labeled_button(
+                PREFERENCES_DEVICE_REFRESH_LABEL,
+                Message::RefreshPreferencesDevices,
+            )),
+    );
     let mut device_rows = Column::new().spacing(4);
     if state.devices.is_empty() {
         device_rows = device_rows.push(device_button("", state.audio_device.is_none()));
