@@ -139,6 +139,39 @@ fn toggle_playlist_window_opens_then_closes() {
     assert!(!player.playlist_window_visible);
 }
 
+// The remote-control commands deliver the same toggle messages the local
+// controls do, so a second invocation opens and closes each separate window
+// through the path the PL button, OPTIONS rows, and keyboard already use.
+#[test]
+fn remote_window_commands_toggle_the_separate_windows() {
+    let (mut player, _state) = test_player();
+
+    let _ = update(&mut player, crate::ipc::Command::PlaylistWindow.message());
+    assert!(player.playlist_window_visible);
+    let playlist = player
+        .playlist_window
+        .expect("opening must store the playlist window id at once");
+
+    let _ = update(&mut player, crate::ipc::Command::PlaylistWindow.message());
+    assert!(!player.playlist_window_visible);
+    let _ = update(&mut player, Message::WindowClosed(playlist));
+    assert_eq!(player.playlist_window, None);
+
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::VisualizationWindow.message(),
+    );
+    assert!(player.visualization_window.is_some());
+    player.visualization_fullscreen = true;
+
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::VisualizationWindow.message(),
+    );
+    assert_eq!(player.visualization_window, None);
+    assert!(!player.visualization_fullscreen);
+}
+
 // Closing asks the window system to close the stored id and keeps that id
 // until `WindowClosed` confirms it. A press in that interval must reopen the
 // editor rather than close the already-closing id again: the PL button, Alt+E

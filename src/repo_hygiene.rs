@@ -83,6 +83,8 @@ mod tests {
             "--prev-album",
             "--shade",
             "--unshade",
+            "--playlist-window",
+            "--visualization-window",
             "--volume",
             "--seek",
         ] {

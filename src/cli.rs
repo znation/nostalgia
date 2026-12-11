@@ -57,6 +57,7 @@ Remote control (sent to the running player):
   --play, --pause, --stop
   --next, --prev, --next-album, --prev-album
   --shade, --unshade
+  --playlist-window, --visualization-window
   --volume <0-100>
   --seek <seconds>
 
@@ -87,6 +88,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--prev-album" => CliAction::Remote(Command::PreviousAlbum),
         "--shade" => CliAction::Remote(Command::Shade),
         "--unshade" => CliAction::Remote(Command::Unshade),
+        "--playlist-window" => CliAction::Remote(Command::PlaylistWindow),
+        "--visualization-window" => CliAction::Remote(Command::VisualizationWindow),
         "--volume" => return volume_action(&first, args),
         "--seek" => return seek_action(&first, args),
         _ => return CliAction::Unrecognized(first),
@@ -292,6 +295,14 @@ mod tests {
         );
         assert_eq!(run(&["--shade"]), CliAction::Remote(Command::Shade));
         assert_eq!(run(&["--unshade"]), CliAction::Remote(Command::Unshade));
+        assert_eq!(
+            run(&["--playlist-window"]),
+            CliAction::Remote(Command::PlaylistWindow)
+        );
+        assert_eq!(
+            run(&["--visualization-window"]),
+            CliAction::Remote(Command::VisualizationWindow)
+        );
     }
 
     #[test]
@@ -395,6 +406,8 @@ mod tests {
             "--prev-album",
             "--shade",
             "--unshade",
+            "--playlist-window",
+            "--visualization-window",
             "--volume",
             "--seek",
             "APPLE_MUSIC_DEVELOPER_TOKEN",

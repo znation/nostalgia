@@ -1441,7 +1441,8 @@ docked library, from the same `WinampPlayer` state:
   `WinampPlayer::playlist_window_visible` — the pressed-state flag the `PL` button draws — through
   `OptionsState::playlist_window_visible`, so a close reads `Hidden` at once even while the window
   system is still confirming it, and publishes the same shared
-  `Message::TogglePlaylistWindow` as the `PL` button and Alt+E. Opening and closing the window
+  `Message::TogglePlaylistWindow` as the `PL` button, Alt+E, and the remote `playlist-window`
+  command. Opening and closing the window
   keeps the shade flag: neither `toggle_playlist_window`, `restore_playlist_window`, nor a
   `WindowClosed` reset clears `playlist_window_shaded`, so closing a rolled-up window and
   reopening it brings back the strip, and the strip's `□` restores the full window.
@@ -1529,9 +1530,10 @@ would close directly and leave the close request's save point recording it open.
 every other id, and `handlers::window::window_title` names that id `NOSTALGIA VISUALIZATION`. The
 options menu's `Visualization window: Shown/Hidden` row reads the id through
 `OptionsState::visualization_window_visible` and applies the same
-`Message::ToggleVisualizationWindow` toggle. The configurable `visualization-window` action
+`Message::ToggleVisualizationWindow` toggle as the local controls and the remote
+`visualization-window` command. The configurable `visualization-window` action
 (`shortcuts::action_message`) binds Ctrl+Shift+E by default and publishes the same
-`Message::ToggleVisualizationWindow`, so the chord and the row run the one handler. The window's open state is persisted (see
+`Message::ToggleVisualizationWindow`, so the chord, the row, and the remote command run the one handler. The window's open state is persisted (see
 `## Settings persistence`): the boot closure calls
 `handlers::window::restore_visualization_window` with the loaded
 `visualization_window_visible` value, which opens the window through
@@ -3897,7 +3899,11 @@ in-flight guard is needed because
 otherwise queue a seek for the preview being discarded and restore the position Stop had just
 cleared, where no position poll runs to clear it again. `--seek` parses its argument as a
 non-negative whole number of seconds, and a missing or unusable one exits with status 2 before the
-socket is resolved, exactly as `--volume` does. When a client cannot resolve a socket path at all,
+socket is resolved, exactly as `--volume` does. The window commands `playlist-window` and
+`visualization-window` take no argument; each parses back from its wire line and maps to the
+shared toggle message (`Message::TogglePlaylistWindow`, `Message::ToggleVisualizationWindow`), so
+a remote toggle runs the same path as the local control, and an argument after either is refused
+by the same extra-argument check. When a client cannot resolve a socket path at all,
 its one line reports that no player is reachable and names `XDG_RUNTIME_DIR`,
 `NOSTALGIA_SETTINGS_PATH`, `XDG_CONFIG_HOME`, and `HOME` as the variables that resolve one; it
 does not claim no player is running, since the player may be running with an environment this
@@ -3931,6 +3937,8 @@ CLI flags.
 - `seek_takes_a_non_negative_whole_number_of_seconds` (in `src/cli.rs`)
 - `seek_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
 - `every_command_parses_back_from_its_wire_line` (in `src/ipc.rs`)
+- `each_command_maps_to_its_player_message` (in `src/ipc.rs`)
+- `remote_window_commands_toggle_the_separate_windows` (in `src/ui/tests/window_tests.rs`)
 - `a_malformed_seek_is_refused` (in `src/ipc.rs`)
 - `remote_seek_seeks_a_loaded_preview_once` (in `src/ui/tests/seek_preview_tests.rs`)
 - `remote_seek_without_a_loaded_preview_does_nothing` (in `src/ui/tests/seek_preview_tests.rs`)

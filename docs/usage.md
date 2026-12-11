@@ -603,7 +603,8 @@ be running with an environment this shell does not share — and exits with stat
 
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
 `--next`, `--prev`, `--next-album`, `--prev-album`, `--shade`, `--unshade`,
-`--volume <0-100>`, and `--seek <seconds>` each send one command and exit with status 0. When no
+`--playlist-window`, `--visualization-window`, `--volume <0-100>`, and `--seek <seconds>` each
+send one command and exit with status 0. When no
 player answers, the
 command's one error line names the socket and the connection failure and exits with status 1.
 When a player answers but refuses the command (or closes without a reply), the line names the
@@ -612,9 +613,14 @@ status 1. The commands behave
 exactly like their local controls: `play` and `pause` are the transport's explicit Play and
 Pause, `prev` follows the Previous button's three-second restart rule, `next-album`/`prev-album`
 step to the first song of the next/previous album in the showing list, `shade`/`unshade` do
-nothing when the window is already in that mode, `volume` sets the same 0–100 level the
+nothing when the window is already in that mode, `playlist-window` and `visualization-window`
+toggle their window exactly like the `PL` button and `Playlist window` row and the
+`Visualization window` row — opening at the remembered position or closing the open window —
+`volume` sets the same 0–100 level the
 slider shows, and `seek` moves the loaded preview to that many whole seconds from its start
-exactly as releasing the seek bar does. A seek past the preview's length clamps to its end,
+exactly as releasing the seek bar does. `playlist-window` and `visualization-window` take no
+argument and refuse one in the same usage-error style as a malformed `volume` level. A seek past
+the preview's length clamps to its end,
 a seek with no preview loaded does nothing, and a seek issued while any transport transition (a
 Play, Pause, Stop, track selection, or URL play) is still reaching the backend is ignored so it
 cannot revive a readout the Stop just cleared. `--seek` needs one non-negative whole number of

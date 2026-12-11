@@ -34,7 +34,8 @@ const MAX_REPLY_BYTES: u64 = 256;
 
 /// One remote-control command a second invocation can send to a running
 /// player. The set mirrors the transport and window controls Winamp 2.x's
-/// `/PLAY`, `/NEXT`, … switches drive.
+/// `/PLAY`, `/NEXT`, … switches drive; the two window commands toggle their
+/// separate window open or closed, exactly as the local controls do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
     /// Start or resume playback.
@@ -55,6 +56,10 @@ pub enum Command {
     Shade,
     /// Restore a shaded window.
     Unshade,
+    /// Toggle the separate playlist editor window open or closed.
+    PlaylistWindow,
+    /// Toggle the separate visualization window open or closed.
+    VisualizationWindow,
     /// Set the volume, as a percentage from 0 (silent) to 100 (full).
     Volume(u8),
     /// Seek the loaded preview to a whole number of seconds from its start.
@@ -76,6 +81,8 @@ impl Command {
             Self::PreviousAlbum => "prev-album".to_string(),
             Self::Shade => "shade".to_string(),
             Self::Unshade => "unshade".to_string(),
+            Self::PlaylistWindow => "playlist-window".to_string(),
+            Self::VisualizationWindow => "visualization-window".to_string(),
             Self::Volume(level) => format!("volume {level}"),
             Self::Seek(seconds) => format!("seek {seconds}"),
         }
@@ -96,6 +103,8 @@ impl Command {
             Self::PreviousAlbum => Message::PreviousAlbum,
             Self::Shade => Message::SetWindowShade(true),
             Self::Unshade => Message::SetWindowShade(false),
+            Self::PlaylistWindow => Message::TogglePlaylistWindow,
+            Self::VisualizationWindow => Message::ToggleVisualizationWindow,
             // The player's volume is a 0.0–1.0 fraction; the wire uses the
             // same 0–100 percentage the slider shows.
             Self::Volume(level) => Message::VolumeChange(f32::from(level) / 100.0),
@@ -134,6 +143,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "prev-album" => Command::PreviousAlbum,
         "shade" => Command::Shade,
         "unshade" => Command::Unshade,
+        "playlist-window" => Command::PlaylistWindow,
+        "visualization-window" => Command::VisualizationWindow,
         "volume" => {
             let Some(value) = parts.next() else {
                 return Err("volume needs a level from 0 to 100".to_string());
@@ -549,6 +560,8 @@ mod tests {
             Command::PreviousAlbum,
             Command::Shade,
             Command::Unshade,
+            Command::PlaylistWindow,
+            Command::VisualizationWindow,
             Command::Volume(0),
             Command::Volume(42),
             Command::Volume(100),
@@ -582,6 +595,14 @@ mod tests {
         assert!(matches!(
             Command::Unshade.message(),
             Message::SetWindowShade(false)
+        ));
+        assert!(matches!(
+            Command::PlaylistWindow.message(),
+            Message::TogglePlaylistWindow
+        ));
+        assert!(matches!(
+            Command::VisualizationWindow.message(),
+            Message::ToggleVisualizationWindow
         ));
         match Command::Volume(25).message() {
             Message::VolumeChange(volume) => assert_eq!(volume, 0.25),
