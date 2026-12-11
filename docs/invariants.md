@@ -1560,6 +1560,7 @@ through `Message::TogglePlaylistWindow`.
 - `close_playlist_window_schedules_work_only_with_an_open_playlist_id` (in `src/ui/tests/playlist_window_tests.rs`)
 - `the_playlist_close_button_saves_the_window_closed_at_once` (in `src/ui/tests/window_tests.rs`)
 - `window_opened_ignores_a_stale_playlist_id` (in `src/ui/tests/window_tests.rs`)
+- `window_opened_pins_a_playlist_window_only_while_always_on_top_holds` (in `src/ui/tests/window_tests.rs`)
 - `playlist_window_restore_opens_only_when_the_saved_flag_holds` (in `src/ui/tests/window_tests.rs`)
 - `saved_playlist_window_state_is_adopted_at_boot` (in `src/ui/tests/window_tests.rs`)
 - `window_moved_stores_the_playlist_and_main_positions_independently` (in `src/ui/tests/window_tests.rs`)
@@ -1683,6 +1684,7 @@ scope_column_for, peak_marker_color}`;
 - `message_for_maps_ctrl_shift_e_to_the_visualization_window` (in `src/ui/shortcuts/tests.rs`)
 - `ctrl_shift_e_opens_and_closes_the_visualization_window` (in `src/ui/tests/shortcuts_tests.rs`)
 - `visualization_window_opened_ignores_a_stale_id` (in `src/ui/tests/visualization_window_tests.rs`)
+- `visualization_window_opened_pins_it_only_while_always_on_top_holds` (in `src/ui/tests/window_tests.rs`)
 - `window_closed_clears_the_visualization_id_and_ignores_foreign_ids` (in `src/ui/tests/visualization_window_tests.rs`)
 - `a_close_request_for_the_visualization_window_closes_only_it` (in `src/ui/tests/visualization_window_tests.rs`)
 - `the_close_button_closes_only_the_visualization_window` (in `src/ui/tests/visualization_window_tests.rs`)
@@ -2020,9 +2022,15 @@ zero; the monitor's own origin is not queried). At boot `init_ui` batches
 restored `visualization_window_visible` flag holds the second opens the visualization window at
 `visualization_launch_position(visualization_window_position)`, and otherwise leaves it closed.
 Wayland reports no moves, so none of these position lines is written there. The classic `A` key and Winamp's Ctrl+A reach
-the same `Message::ToggleAlwaysOnTop` arm through `shortcuts::message_for`, so they flip the flag
-and schedule the same window-level call as the on-screen A controls. The saved always-on-top level
-waits for the window id every other window action uses: `window_id_resolved` stores the id, then
+`Message::ToggleAlwaysOnTop` through `shortcuts::message_for`, so they flip the flag and schedule
+the same `set_always_on_top_levels` batch as the on-screen A controls: one `iced::window::set_level`
+for the main window while its id is resolved, for the playlist editor while
+`playlist_window_visible` holds and its id is stored (an id only waiting for its close confirmation
+is skipped), and for the visualization window while its id is stored. `window_opened` and
+`visualization_window_opened` apply the saved level when their matching open confirms while
+`always_on_top` holds, so a playlist editor or visualization window opened later is pinned as it
+opens; a stale confirmation is left alone. The saved always-on-top level still
+waits for the main window's id: `window_id_resolved` stores the id, then
 schedules `iced::window::set_level` when the restored flag holds. A restored shade mode waits for
 the same id: no pre-shade size was captured at boot, so `window_id_resolved` also schedules
 `iced::window::size`, and the resulting measurement stores the launch size before rolling the
@@ -2220,6 +2228,9 @@ arm those controls press.
 - `saved_eq_auto_is_restored_through_apply_to` (in `src/ui/tests/settings_tests.rs`)
 - `window_level_selects_always_on_top` (in `src/ui/tests/window_tests.rs`)
 - `window_id_resolved_applies_a_saved_always_on_top_level` (in `src/ui/tests/window_tests.rs`)
+- `toggle_always_on_top_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/window_tests.rs`)
+- `one_toggle_sets_the_level_of_every_open_window` (in `src/ui/tests/window_tests.rs`)
+- `one_toggle_skips_a_playlist_window_waiting_for_its_close_confirmation` (in `src/ui/tests/window_tests.rs`)
 - `a_toggles_always_on_top_from_the_keyboard` (in `src/ui/tests/shortcuts_tests.rs`)
 - `message_for_maps_ctrl_a_and_ctrl_t_to_the_classic_toggles` (in `src/ui/shortcuts/tests.rs`)
 - `title_format_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)

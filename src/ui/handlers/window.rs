@@ -272,6 +272,9 @@ pub(in crate::ui) fn visualization_window_opened(
     // resolves with that same id, so re-storing a matching id is idempotent.
     if player.visualization_window == Some(id) {
         player.visualization_window = Some(id);
+        if player.always_on_top {
+            return iced::window::set_level(id, window_level(true));
+        }
     }
     Task::none()
 }
@@ -368,6 +371,9 @@ pub(in crate::ui) fn window_opened(
     // resolves with that same id, so re-storing a matching id is idempotent.
     if player.playlist_window_visible && player.playlist_window == Some(id) {
         player.playlist_window = Some(id);
+        if player.always_on_top {
+            return iced::window::set_level(id, window_level(true));
+        }
     }
     Task::none()
 }
@@ -929,8 +935,35 @@ pub(in crate::ui) fn toggle_file_info(player: &mut WinampPlayer) -> Task<Message
 /// flips so the view redraws the toggle.
 pub(in crate::ui) fn toggle_always_on_top(player: &mut WinampPlayer) -> Task<Message> {
     player.always_on_top = !player.always_on_top;
-    let level = window_level(player.always_on_top);
-    with_window_id(player, move |id| iced::window::set_level(id, level))
+    set_always_on_top_levels(player, window_level(player.always_on_top))
+}
+
+/// Pin or unpin every open player window at `level`: the main window while its
+/// id is resolved, the playlist editor while it is open and not just waiting
+/// for its close confirmation, and the visualization window while its id is
+/// stored. Each window gets its own `iced::window::set_level` in one batch; with
+/// no open window it schedules nothing.
+pub(in crate::ui) fn set_always_on_top_levels(
+    player: &WinampPlayer,
+    level: iced::window::Level,
+) -> Task<Message> {
+    let mut levels = Vec::new();
+    if let Some(id) = player.window_id {
+        levels.push(iced::window::set_level(id, level));
+    }
+    if player.playlist_window_visible
+        && let Some(id) = player.playlist_window
+    {
+        levels.push(iced::window::set_level(id, level));
+    }
+    if let Some(id) = player.visualization_window {
+        levels.push(iced::window::set_level(id, level));
+    }
+    if levels.is_empty() {
+        Task::none()
+    } else {
+        Task::batch(levels)
+    }
 }
 
 /// The window level for `always_on_top`: pinned above other windows when set,

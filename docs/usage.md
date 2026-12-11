@@ -356,8 +356,8 @@ With the window focused, the classic Winamp keys drive playback: Z and B step ba
 X plays, C pauses (or resumes while paused), V stops, Shift+V fades the playing song out over the saved fade length (two seconds by default) and then stops (the volume setting is left unchanged; while paused or stopped it acts as Stop; a Shift-held click on the Stop button, in the transport row, the shade strip, or the library footer, and the options menu's `Stop with fadeout` row do the same, while a plain click stops at once), Ctrl+V arms (or disarms) Stop after current — the playing song then
 plays to its natural end and playback stops instead of advancing, once, shown only by the
 options-menu row (`Stop after current: On/Off`), R toggles Repeat and S toggles Shuffle, A (or Ctrl+A) toggles
-always-on-top and T (or Ctrl+T) switches the large readout between elapsed and remaining time (the
-same actions as the on-screen A
+always-on-top for the main window, the playlist editor, and the visualization window, and T (or
+Ctrl+T) switches the large readout between elapsed and remaining time (the same actions as the on-screen A
 controls and a readout click), E shows or hides the equalizer panel exactly like the `EQ` button
 beside the balance slider (Alt+E opens or closes the playlist editor window exactly like the `PL`
 button, and Alt+G the equalizer panel like `EQ`, as Winamp's Alt+E and Alt+G toggle its playlist editor and
@@ -594,8 +594,10 @@ A save that cannot create its settings directory
 or replace the file prints one line naming the path, the error, what is lost (settings return to
 their defaults at the next launch, or the changes since the last saved file are), and how to
 recover: make that path writable, or point `NOSTALGIA_SETTINGS_PATH` at a writable file path. The always-on-top choice
-(the LCD strip's `A` or the `A` key) is remembered for the next launch, and a saved-on launch starts
-with the window pinned once boot resolves its window id. The shade mode (the title bar's shade
+(the LCD strip's `A` or the `A` key) applies to the main window, the playlist editor, and the
+visualization window and is remembered for the next launch: a saved-on launch pins the main window
+once boot resolves its id and pins the playlist editor and visualization windows as their opens
+confirm, and a playlist editor or visualization window opened later is pinned as it opens. The shade mode (the title bar's shade
 button, a double-click on the bar or the rolled-up strip, or Ctrl+W) is remembered too: a
 saved-shaded launch opens rolled up and the same controls unroll it to the size the window opened
 at. The library reopens on its saved top-level list, and a list showing when sign-in completes is
