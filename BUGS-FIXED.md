@@ -5,6 +5,36 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A re-opened Save list panel shows an old Apple Music sync's note (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** Signed in, save a list to Apple Music (the panel keeps its `Saving to Apple
+Music…` note while the POST runs), close the panel, and reopen it. When the old POST answers,
+the fresh panel's note line changes to that old save's outcome (`Saved to Apple Music`, or a
+failure note) even though the reopened panel has issued no save. Two saves from one open panel
+have the same fault: the first reply replaces the second save's in-flight note. The saved lists
+themselves are correct; only the visible note is stale.
+
+**Reproduce.** `signed_in_player_showing_songs`, open the panel, name it `Mix`, submit, capture
+the `Message::SaveListSynced` the task produces, close and reopen the panel, then feed that
+message to `update`: the note becomes `Some("Saved to Apple Music")` instead of `None`. The
+pinned tests are `a_save_sync_from_a_closed_and_reopened_panel_changes_no_note` and
+`an_older_save_sync_does_not_replace_a_newer_saves_note` in `src/ui/tests/save_list_tests.rs`;
+both failed before the fix with that stale success note.
+
+**Cause.** `save_list::sync_into`'s reply carried only the list name and result, and
+`save_list_synced` wrote the note unconditionally. `sync_into`'s own doc claimed a playlist
+creation could not be superseded, which is false once the panel session or a newer save replaces
+it.
+
+**Fix.** `WinampPlayer::save_list_sync_epoch` is bumped when the panel opens and on each accepted
+signed-in save; `Message::SaveListSynced` carries the epoch and `save_list_synced` writes the note
+only while it still matches. A stale failure is still logged on stderr; a stale success is
+dropped. `docs/invariants.md`'s Saved playlists guarantee records the binding.
+
+**Validation gap:** unclear-invariant — the code and its doc asserted a create request could not
+be superseded, so the guarantee that a sync reply binds to the panel session it was issued from
+had to be reconstructed and written into `docs/invariants.md`.
+
 ### A deleted saved list's in-flight resolution reopens it after its row is gone (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Open a saved list from the Playlists view, press Back to Playlists

@@ -545,9 +545,11 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         }
         Message::SaveListSubmitted => handlers::save_list::save_list_submitted(player),
         Message::RenameListSubmitted => handlers::save_list::rename_list_submitted(player),
-        Message::SaveListSynced { name, result } => {
-            handlers::save_list::save_list_synced(player, &name, result)
-        }
+        Message::SaveListSynced {
+            epoch,
+            name,
+            result,
+        } => handlers::save_list::save_list_synced(player, epoch, &name, result),
         Message::DeleteListSubmitted => handlers::save_list::delete_list_submitted(player),
         Message::DeleteSelectedSavedList => handlers::save_list::delete_selected_saved_list(player),
         Message::RenameSelectedSavedList => handlers::save_list::rename_list_selected(player),

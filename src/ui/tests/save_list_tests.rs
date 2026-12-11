@@ -641,9 +641,9 @@ fn rename_list_submitted_refuses_blank_colon_line_break_and_taken_names() {
     let _ = update(&mut player, Message::RenameSelectedSavedList);
 
     for (name, note) in [
-        ("", views::SAVE_LIST_EMPTY_NAME_NOTE),
-        ("A:name", views::SAVE_LIST_COLON_NAME_NOTE),
-        ("Morning\nDrive", views::SAVE_LIST_LINE_BREAK_NAME_NOTE),
+        ("", crate::ui::naming::EMPTY_NAME_NOTE),
+        ("A:name", crate::ui::naming::COLON_NAME_NOTE),
+        ("Morning\nDrive", crate::ui::naming::LINE_BREAK_NAME_NOTE),
         ("Evening Drive", views::SAVE_LIST_TAKEN_NAME_NOTE),
     ] {
         let _ = update(&mut player, Message::SaveListNameChanged(name.to_string()));
@@ -1231,7 +1231,7 @@ fn a_signed_in_save_posts_once_and_reports_the_created_playlist() {
     assert_eq!(player.saved_playlists.len(), 1);
 
     let synced = futures::executor::block_on(task_output(task, "save list sync"));
-    let Message::SaveListSynced { name, result } = &synced else {
+    let Message::SaveListSynced { name, result, .. } = &synced else {
         panic!("the sync task must map onto SaveListSynced, got {synced:?}");
     };
     assert_eq!(name, "Mix");
@@ -1254,6 +1254,60 @@ fn a_signed_in_save_posts_once_and_reports_the_created_playlist() {
     assert_eq!(body["attributes"]["name"], "Mix");
     assert_eq!(body["relationships"]["tracks"]["data"][0]["id"], "song-0");
     assert_eq!(body["relationships"]["tracks"]["data"][1]["id"], "song-1");
+}
+
+// A sync reply from a panel session that was closed and reopened names no
+// save in the fresh panel, so it must not write its note there.
+#[test]
+fn a_save_sync_from_a_closed_and_reopened_panel_changes_no_note() {
+    let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
+        crate::test_support::EMPTY_DATA_BODY,
+    ));
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
+    let task = update(&mut player, Message::SaveListSubmitted);
+    let synced = futures::executor::block_on(task_output(task, "save list sync"));
+
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::ToggleSaveList);
+    assert_eq!(player.save_list_note, None, "a reopened panel starts clean");
+
+    let _ = update(&mut player, synced);
+    assert_eq!(
+        player.save_list_note, None,
+        "a reply from the previous panel session must not write this panel's note"
+    );
+}
+
+// Two saves issued from one open panel: the older create request's reply must
+// not replace the newer save's in-flight note.
+#[test]
+fn an_older_save_sync_does_not_replace_a_newer_saves_note() {
+    let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
+        crate::test_support::EMPTY_DATA_BODY,
+    ));
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::SaveListNameChanged("First".into()));
+    let first = update(&mut player, Message::SaveListSubmitted);
+    let first_synced = futures::executor::block_on(task_output(first, "first save sync"));
+
+    let _ = update(&mut player, Message::SaveListNameChanged("Second".into()));
+    let second = update(&mut player, Message::SaveListSubmitted);
+    let second_synced = futures::executor::block_on(task_output(second, "second save sync"));
+
+    let _ = update(&mut player, first_synced);
+    assert_eq!(
+        player.save_list_note,
+        Some(views::SAVE_LIST_SYNC_SAVING_NOTE),
+        "the first save's reply is stale while the second is in flight"
+    );
+
+    let _ = update(&mut player, second_synced);
+    assert_eq!(
+        player.save_list_note,
+        Some(views::SAVE_LIST_SYNC_SUCCESS_NOTE),
+        "the current save's reply still lands"
+    );
 }
 
 // A 401 (a developer token without the write scope) is reported on the

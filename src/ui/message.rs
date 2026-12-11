@@ -772,9 +772,12 @@ pub(crate) enum Message {
     // The Save list panel's Apple Music sync settled: the create request for
     // `name` answered (or failed) after the local save already committed, so
     // this only updates the panel's note line — the saved list stays local
-    // either way. `result` is the write's outcome; `Ok` means Apple Music
-    // created the playlist.
+    // either way. `epoch` is the panel sync session the submit captured, so a
+    // reply from a closed-and-reopened panel or an older save changes no note.
+    // `result` is the write's outcome; `Ok` means Apple Music created the
+    // playlist.
     SaveListSynced {
+        epoch: u64,
         name: String,
         result: Result<(), crate::apple_music::AppleMusicError>,
     },

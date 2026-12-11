@@ -504,6 +504,11 @@ pub(in crate::ui) struct WinampPlayer {
     /// a name` or `Use it without a colon`), cleared when the panel opens or
     /// the name changes. Layout-only and not persisted.
     pub(in crate::ui) save_list_note: Option<&'static str>,
+    /// The Save list panel's Apple Music sync session id. Opening the panel and
+    /// each accepted save bump it; a settled create request carries the id its
+    /// submit captured, so a reply from a panel that was closed and reopened,
+    /// or from an older save still in flight, changes no panel state.
+    pub(in crate::ui) save_list_sync_epoch: u64,
     /// Whether the transient Play URL panel is drawn over the normal-mode
     /// screen. `Message::TogglePlayUrl` — the OPTIONS menu's `Play URL...`
     /// row — flips it; it is closed at launch and deliberately not persisted.
@@ -799,6 +804,7 @@ impl WinampPlayer {
             rename_list_target: None,
             save_list_name: String::new(),
             save_list_note: None,
+            save_list_sync_epoch: 0,
             play_url_open: false,
             play_url_url: String::new(),
             last_play_url: None,

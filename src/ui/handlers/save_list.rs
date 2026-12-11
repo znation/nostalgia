@@ -62,6 +62,8 @@ pub(in crate::ui) fn toggle_save_list(player: &mut WinampPlayer) -> Task<Message
     player.save_list_open = true;
     player.save_list_name.clear();
     player.save_list_note = None;
+    // A fresh panel session: a reply to a save issued before this open is stale.
+    player.save_list_sync_epoch += 1;
     let focus = Task::batch([
         iced::widget::operation::focus(SAVE_LIST_INPUT_ID),
         iced::widget::operation::select_all(SAVE_LIST_INPUT_ID),
@@ -158,19 +160,29 @@ pub(in crate::ui) fn save_list_submitted(player: &mut WinampPlayer) -> Task<Mess
         return Task::none();
     }
     player.save_list_note = Some(SAVE_LIST_SYNC_SAVING_NOTE);
-    sync_into(&service, name.to_string(), song_ids)
+    // This save's reply is the panel's current one; an older in-flight save's
+    // reply must not replace its note.
+    player.save_list_sync_epoch += 1;
+    sync_into(
+        &service,
+        player.save_list_sync_epoch,
+        name.to_string(),
+        song_ids,
+    )
 }
 
 /// The signed-in save's Apple Music half as a task: create a playlist named
 /// `name` holding `song_ids` through
 /// [`AppleMusicService::create_playlist`](crate::apple_music::AppleMusicService::create_playlist)
-/// and map the outcome onto [`Message::SaveListSynced`] — the handler only
-/// updates the panel's note line, so no generation stamps it (a playlist
-/// creation cannot be superseded) and no extra timeout bounds it (the
-/// transport's own request bound already limits it, as with the
-/// no-timeout transport actions).
+/// and map the outcome onto [`Message::SaveListSynced`] carrying `epoch`.
+/// The handler only updates the panel's note line, and only while `epoch` is
+/// still the current session id: a reply from a save issued before the panel
+/// was closed and reopened, or before a newer save, changes nothing. No extra
+/// timeout bounds it (the transport's own request bound already limits it, as
+/// with the no-timeout transport actions).
 pub(in crate::ui) fn sync_into(
     service: &crate::apple_music::AppleMusicService,
+    epoch: u64,
     name: String,
     song_ids: Vec<String>,
 ) -> Task<Message> {
@@ -178,34 +190,48 @@ pub(in crate::ui) fn sync_into(
     let request_name = name.clone();
     Task::perform(
         async move { service.create_playlist(&request_name, &song_ids).await },
-        move |result| Message::SaveListSynced { name, result },
+        move |result| Message::SaveListSynced {
+            epoch,
+            name,
+            result,
+        },
     )
 }
 
-/// The panel's Apple Music sync settled: put the outcome on the note line.
-/// Success names the created playlist's destination; a failure is logged
-/// verbatim — named after the list it was about — and shows a kind-specific note —
+/// The panel's Apple Music sync settled: put the outcome on the note line when
+/// `epoch` is still the panel's current sync session. Success names the
+/// created playlist's destination; a failure is logged
+/// verbatim — named after the list it was about — even when its session is
+/// gone, and shows a kind-specific note —
 /// the `Auth` kind points at signing in again, because a developer token
 /// without the write scope answers 401 and the failure is reported, not
-/// retried — while the local save stands either way. The panel stays open
+/// retried — while the local save stands either way. A reply from an older
+/// save, or from a panel that was closed and reopened, leaves the note line
+/// alone. The panel stays open
 /// whether it was still open or not: a note set while the panel is closed
 /// is cleared by the next open, and the user closes, saves again, or
 /// deletes from here.
 pub(in crate::ui) fn save_list_synced(
     player: &mut WinampPlayer,
+    epoch: u64,
     name: &str,
     result: Result<(), AppleMusicError>,
 ) -> Task<Message> {
-    player.save_list_note = Some(match &result {
-        Ok(()) => SAVE_LIST_SYNC_SUCCESS_NOTE,
+    // A failed create request is worth logging even when its panel session is
+    // gone; only the live session's note line changes.
+    let note = match &result {
+        Ok(()) => Some(SAVE_LIST_SYNC_SUCCESS_NOTE),
         Err(err) => {
             eprintln!("{}", sync_failure_report(name, err));
-            match err.kind() {
+            Some(match err.kind() {
                 AppleMusicErrorKind::Auth => SAVE_LIST_SYNC_AUTH_NOTE,
                 _ => SAVE_LIST_SYNC_FAILED_NOTE,
-            }
+            })
         }
-    });
+    };
+    if epoch == player.save_list_sync_epoch {
+        player.save_list_note = note;
+    }
     Task::none()
 }
 
@@ -323,15 +349,15 @@ pub(in crate::ui) fn rename_list_submitted(player: &mut WinampPlayer) -> Task<Me
     };
     let name = player.save_list_name.trim().to_string();
     if name.is_empty() {
-        player.save_list_note = Some(SAVE_LIST_EMPTY_NAME_NOTE);
+        player.save_list_note = Some(naming::EMPTY_NAME_NOTE);
         return Task::none();
     }
     if name.contains(':') {
-        player.save_list_note = Some(SAVE_LIST_COLON_NAME_NOTE);
+        player.save_list_note = Some(naming::COLON_NAME_NOTE);
         return Task::none();
     }
     if name.contains(['\n', '\r']) {
-        player.save_list_note = Some(SAVE_LIST_LINE_BREAK_NAME_NOTE);
+        player.save_list_note = Some(naming::LINE_BREAK_NAME_NOTE);
         return Task::none();
     }
     let Some(target_index) = saved_playlist_index(player, &target) else {
