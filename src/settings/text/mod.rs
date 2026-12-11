@@ -13,10 +13,7 @@ mod encode;
 mod keys;
 mod reports;
 
-use reports::{
-    MAX_LINE_REPORTS, line_reports_capped_report, not_a_key_value_line_report, record_report,
-    unknown_key_report, unusable_value, unusable_value_report,
-};
+use reports::{Reports, unknown_key_report, unusable_value_report};
 
 /// The most ids one `recently_played=` line can contribute to a snapshot.
 ///
@@ -69,7 +66,7 @@ impl Settings {
     /// malformed rather than a number: `f32::from_str` accepts it, but it is
     /// not a value the player can hold, so the line is skipped like any other
     /// malformed value. At
-    /// most [`MAX_LINE_REPORTS`] individual reports are returned; a file
+    /// most [`reports::MAX_LINE_REPORTS`] individual reports are returned; a file
     /// with more unusable lines ends with one summary line naming how many
     /// further lines were not reported. Visible crate-wide so the file store
     /// can print the reports at load, and the round-trip tests can drive the
@@ -77,84 +74,47 @@ impl Settings {
     pub(crate) fn from_text_with_reports(text: &str) -> (Self, Vec<String>) {
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let mut settings = Self::default();
-        let mut reports = Vec::new();
-        let mut beyond_cap = 0usize;
+        let mut reports = Reports::default();
         for (index, line) in text.lines().enumerate() {
             let number = index + 1;
             let Some((key, value)) = line.split_once('=') else {
                 if !line.trim().is_empty() {
-                    record_report(
-                        &mut reports,
-                        &mut beyond_cap,
-                        Some(not_a_key_value_line_report(number, line)),
-                    );
+                    reports.not_a_key_value(number, line);
                 }
                 continue;
             };
             let key = key.trim();
             let value = value.trim();
             match key {
-                "volume" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(parse_number_into(&mut settings.volume, value), number, key),
-                ),
-                "balance" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(parse_number_into(&mut settings.balance, value), number, key),
-                ),
-                "repeat" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(parse_into(&mut settings.repeat, value), number, key),
-                ),
-                "shuffle" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(parse_into(&mut settings.shuffle, value), number, key),
-                ),
+                "volume" => {
+                    reports.applied(parse_number_into(&mut settings.volume, value), number, key)
+                }
+                "balance" => {
+                    reports.applied(parse_number_into(&mut settings.balance, value), number, key)
+                }
+                "repeat" => reports.applied(parse_into(&mut settings.repeat, value), number, key),
+                "shuffle" => reports.applied(parse_into(&mut settings.shuffle, value), number, key),
                 // A malformed value leaves the default advance-along list.
-                "manual_advance" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(parse_into(&mut settings.manual_advance, value), number, key),
-                ),
-                "eq_enabled" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(parse_into(&mut settings.eq_enabled, value), number, key),
-                ),
+                "manual_advance" => {
+                    reports.applied(parse_into(&mut settings.manual_advance, value), number, key)
+                }
+                "eq_enabled" => {
+                    reports.applied(parse_into(&mut settings.eq_enabled, value), number, key)
+                }
                 // A malformed value leaves the default AUTO off.
-                "eq_auto" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(parse_into(&mut settings.eq_auto, value), number, key),
+                "eq_auto" => reports.applied(parse_into(&mut settings.eq_auto, value), number, key),
+                "eq_preamp" => reports.applied(
+                    parse_number_into(&mut settings.eq_preamp, value),
+                    number,
+                    key,
                 ),
-                "eq_preamp" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(
-                        parse_number_into(&mut settings.eq_preamp, value),
-                        number,
-                        key,
-                    ),
-                ),
-                "eq_custom_preset" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(settings.parse_eq_custom_preset(value), number, key),
-                ),
-                "eq_preset" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(settings.parse_eq_preset(value), number, key),
-                ),
-                "user_playlist" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(settings.parse_user_playlist(value), number, key),
-                ),
+                "eq_custom_preset" => {
+                    reports.applied(settings.parse_eq_custom_preset(value), number, key)
+                }
+                "eq_preset" => reports.applied(settings.parse_eq_preset(value), number, key),
+                "user_playlist" => {
+                    reports.applied(settings.parse_user_playlist(value), number, key)
+                }
                 // Ids only, no `:`-split name: blank or all-empty id tokens
                 // skip, and any surviving ids are stored verbatim, order
                 // kept. An empty or all-empty line leaves the default empty
@@ -165,88 +125,54 @@ impl Settings {
                 "time_display" => match value {
                     "remaining" => settings.time_display_remaining = true,
                     "elapsed" => settings.time_display_remaining = false,
-                    _ => record_report(
-                        &mut reports,
-                        &mut beyond_cap,
-                        Some(unusable_value_report(number, key)),
-                    ),
+                    _ => reports.unusable(number, key),
                 },
                 // A malformed word leaves the default spectrum mode.
                 "visualizer_mode" => match VisualizerMode::from_key(value) {
                     Some(mode) => settings.visualizer_mode = mode,
-                    None => record_report(
-                        &mut reports,
-                        &mut beyond_cap,
-                        Some(unusable_value_report(number, key)),
-                    ),
+                    None => reports.unusable(number, key),
                 },
                 // The old boolean line, written before the three-state mode
                 // replaced it: `true` was the spectrum's bars and `false` was
                 // hidden. A file holding both lines takes the later one.
                 "visualizer_visible" => match VisualizerMode::from_legacy_visible(value) {
                     Some(mode) => settings.visualizer_mode = mode,
-                    None => record_report(
-                        &mut reports,
-                        &mut beyond_cap,
-                        Some(unusable_value_report(number, key)),
-                    ),
+                    None => reports.unusable(number, key),
                 },
                 // A malformed value leaves the default autoscrolling title.
-                "autoscroll" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(parse_into(&mut settings.autoscroll, value), number, key),
-                ),
+                "autoscroll" => {
+                    reports.applied(parse_into(&mut settings.autoscroll, value), number, key)
+                }
                 // A malformed value leaves the default shown panel.
-                "eq_panel_visible" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(
-                        parse_into(&mut settings.eq_panel_visible, value),
-                        number,
-                        key,
-                    ),
+                "eq_panel_visible" => reports.applied(
+                    parse_into(&mut settings.eq_panel_visible, value),
+                    number,
+                    key,
                 ),
-                "library_panel_visible" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(
-                        parse_into(&mut settings.library_panel_visible, value),
-                        number,
-                        key,
-                    ),
+                "library_panel_visible" => reports.applied(
+                    parse_into(&mut settings.library_panel_visible, value),
+                    number,
+                    key,
                 ),
                 // A malformed value leaves the default closed playlist window.
-                "playlist_window_visible" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(
-                        parse_into(&mut settings.playlist_window_visible, value),
-                        number,
-                        key,
-                    ),
+                "playlist_window_visible" => reports.applied(
+                    parse_into(&mut settings.playlist_window_visible, value),
+                    number,
+                    key,
                 ),
                 // A malformed value leaves the default unshaded playlist
                 // window.
-                "playlist_window_shaded" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(
-                        parse_into(&mut settings.playlist_window_shaded, value),
-                        number,
-                        key,
-                    ),
+                "playlist_window_shaded" => reports.applied(
+                    parse_into(&mut settings.playlist_window_shaded, value),
+                    number,
+                    key,
                 ),
                 // A malformed value leaves the default hidden visualization
                 // window.
-                "visualization_window_visible" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(
-                        parse_into(&mut settings.visualization_window_visible, value),
-                        number,
-                        key,
-                    ),
+                "visualization_window_visible" => reports.applied(
+                    parse_into(&mut settings.visualization_window_visible, value),
+                    number,
+                    key,
                 ),
                 // An empty or missing value leaves no token; any other text is
                 // the token verbatim (`split_once` stops at the first `=`).
@@ -257,79 +183,49 @@ impl Settings {
                     settings.music_kit_user_token.set(non_empty(value));
                 }
                 // A malformed value leaves the default unpinned window.
-                "always_on_top" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(parse_into(&mut settings.always_on_top, value), number, key),
-                ),
+                "always_on_top" => {
+                    reports.applied(parse_into(&mut settings.always_on_top, value), number, key)
+                }
                 // A malformed value leaves the default unshaded window.
-                "shade" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(parse_into(&mut settings.shade, value), number, key),
-                ),
+                "shade" => reports.applied(parse_into(&mut settings.shade, value), number, key),
                 // A malformed pair leaves the position unset.
-                "window_position" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(
-                        parse_window_position(&mut settings.window_position, value),
-                        number,
-                        key,
-                    ),
+                "window_position" => reports.applied(
+                    parse_window_position(&mut settings.window_position, value),
+                    number,
+                    key,
                 ),
                 // A malformed pair leaves the playlist position unset.
-                "playlist_window_position" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(
-                        parse_window_position(&mut settings.playlist_window_position, value),
-                        number,
-                        key,
-                    ),
+                "playlist_window_position" => reports.applied(
+                    parse_window_position(&mut settings.playlist_window_position, value),
+                    number,
+                    key,
                 ),
                 // A malformed pair, a zero, or a negative half leaves the
                 // saved playlist size unset.
-                "playlist_window_size" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(
-                        parse_window_size(&mut settings.playlist_window_size, value),
-                        number,
-                        key,
-                    ),
+                "playlist_window_size" => reports.applied(
+                    parse_window_size(&mut settings.playlist_window_size, value),
+                    number,
+                    key,
                 ),
                 // A malformed pair leaves the visualization position unset.
-                "visualization_window_position" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(
-                        parse_window_position(&mut settings.visualization_window_position, value),
-                        number,
-                        key,
-                    ),
+                "visualization_window_position" => reports.applied(
+                    parse_window_position(&mut settings.visualization_window_position, value),
+                    number,
+                    key,
                 ),
                 // A malformed pair, a zero, or a negative half leaves the
                 // saved visualization size unset.
-                "visualization_window_size" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(
-                        parse_window_size(&mut settings.visualization_window_size, value),
-                        number,
-                        key,
-                    ),
+                "visualization_window_size" => reports.applied(
+                    parse_window_size(&mut settings.visualization_window_size, value),
+                    number,
+                    key,
                 ),
                 // A whole number outside 1..=10 leaves the default fade
                 // length, like any other malformed value.
-                "fade_out_secs" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(
-                        parse_fade_out_secs(&mut settings.fade_out_secs, value),
-                        number,
-                        key,
-                    ),
+                "fade_out_secs" => reports.applied(
+                    parse_fade_out_secs(&mut settings.fade_out_secs, value),
+                    number,
+                    key,
                 ),
                 // An empty value leaves the host default; any other text is
                 // the device name verbatim (`split_once` stops at the first
@@ -362,43 +258,33 @@ impl Settings {
                 // An unrecognized word leaves the default Artists list.
                 "library_view" => match LibraryView::from_key(value) {
                     Some(view) => settings.library_view = view,
-                    None => record_report(
-                        &mut reports,
-                        &mut beyond_cap,
-                        Some(unusable_value_report(number, key)),
-                    ),
+                    None => reports.unusable(number, key),
                 },
                 // A `key-<action>` row: the user's replacement keysym for one
                 // configurable keyboard action (an empty value unbinds it). An
                 // unknown action, malformed keysym, or a keysym another
                 // override already claims is unusable and is reported; that
                 // action keeps its classic binding.
-                _ if key.starts_with("key-") => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(settings.parse_key_binding(key, value), number, key),
-                ),
+                _ if key.starts_with("key-") => {
+                    reports.applied(settings.parse_key_binding(key, value), number, key)
+                }
                 // A `note-<id>` row: the user's one-line note for that song.
                 // An empty note or an id-less key is unusable and is
                 // reported; the id is seam text kept verbatim (empty is
                 // kept too, like `resume-`'s, and can never match a real
                 // track id). A repeated id is the later row, like the
                 // resume rows.
-                _ if key.starts_with("note-") => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(settings.parse_note(key, value), number, key),
-                ),
+                _ if key.starts_with("note-") => {
+                    reports.applied(settings.parse_note(key, value), number, key)
+                }
                 // A `resume-<id>` row: the seconds the song had reached. A
                 // non-number (or empty) value is unusable and is reported;
                 // the id is seam text kept verbatim (empty is kept too, like
                 // `current_track`'s, and can never match a real track id).
                 // A repeated id is the later row, like the preset rows.
-                _ if key.starts_with("resume-") => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(settings.parse_resume_position(key, value), number, key),
-                ),
+                _ if key.starts_with("resume-") => {
+                    reports.applied(settings.parse_resume_position(key, value), number, key)
+                }
                 // A `eq_band_<index>` line whose index is a number past the
                 // last band is a value problem; any other unknown key is the
                 // key's own problem, and both report instead of resetting
@@ -415,14 +301,11 @@ impl Settings {
                     } else {
                         Some(unknown_key_report(number, key))
                     };
-                    record_report(&mut reports, &mut beyond_cap, report);
+                    reports.push(report);
                 }
             }
         }
-        if beyond_cap > MAX_LINE_REPORTS {
-            reports.push(line_reports_capped_report(beyond_cap - MAX_LINE_REPORTS));
-        }
-        (settings, reports)
+        (settings, reports.finish())
     }
 }
 

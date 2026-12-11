@@ -13,24 +13,56 @@ pub(super) const MAX_LINE_REPORTS: usize = 20;
 /// recognizable; a bloated id-list line must not fill a report with its tail.
 const REPORT_ECHO_LIMIT: usize = 80;
 
-/// `Some(report)` when the line was not applied, `None` when it was: the
-/// shape [`record_report`] collects, so an applied line costs no report.
-pub(super) fn unusable_value(applied: bool, number: usize, key: &str) -> Option<String> {
-    (!applied).then(|| unusable_value_report(number, key))
+/// Collects the reports one [`crate::settings::Settings::from_text_with_reports`]
+/// call returns, under [`MAX_LINE_REPORTS`]: the reports it shows and a count
+/// of the ones past the cap, so every unusable line still counts toward the
+/// closing summary when it is not printed individually. The parse function
+/// records each line through this type, so it never threads the shown list and
+/// the hidden count separately.
+#[derive(Default)]
+pub(super) struct Reports {
+    shown: Vec<String>,
+    beyond_cap: usize,
 }
 
-/// Collect one report unless the per-file cap is reached, counting every
-/// unusable line either way so the closing summary names the rest.
-pub(super) fn record_report(
-    reports: &mut Vec<String>,
-    beyond_cap: &mut usize,
-    report: Option<String>,
-) {
-    if let Some(report) = report {
-        *beyond_cap += 1;
-        if reports.len() < MAX_LINE_REPORTS {
-            reports.push(report);
+impl Reports {
+    /// Record a line's outcome: `applied` costs no report, while a skipped
+    /// line is reported against its `number` and `key`.
+    pub(super) fn applied(&mut self, applied: bool, number: usize, key: &str) {
+        self.push((!applied).then(|| unusable_value_report(number, key)));
+    }
+
+    /// Record a recognized key whose value cannot be used, so the setting
+    /// keeps the value it already had.
+    pub(super) fn unusable(&mut self, number: usize, key: &str) {
+        self.push(Some(unusable_value_report(number, key)));
+    }
+
+    /// Record a non-blank line with no `=`.
+    pub(super) fn not_a_key_value(&mut self, number: usize, line: &str) {
+        self.push(Some(not_a_key_value_line_report(number, line)));
+    }
+
+    /// Collect `report` unless the per-file cap is reached, counting every
+    /// unusable line either way so the closing summary names the rest.
+    pub(super) fn push(&mut self, report: Option<String>) {
+        if let Some(report) = report {
+            self.beyond_cap += 1;
+            if self.shown.len() < MAX_LINE_REPORTS {
+                self.shown.push(report);
+            }
         }
+    }
+
+    /// The reports to return, with the closing summary appended when lines
+    /// past [`MAX_LINE_REPORTS`] were hidden.
+    pub(super) fn finish(mut self) -> Vec<String> {
+        if self.beyond_cap > MAX_LINE_REPORTS {
+            self.shown.push(line_reports_capped_report(
+                self.beyond_cap - MAX_LINE_REPORTS,
+            ));
+        }
+        self.shown
     }
 }
 
