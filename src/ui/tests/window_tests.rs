@@ -99,26 +99,43 @@ fn playlist_window_restore_opens_only_when_the_saved_flag_holds() {
 }
 
 #[test]
-fn playlist_window_settings_are_undecorated_and_fixed_size() {
-    use crate::ui::handlers::window::playlist_window_settings;
+fn playlist_window_settings_size_to_the_saved_window_while_the_visualization_stays_fixed() {
+    use crate::ui::handlers::window::{
+        PLAYLIST_WINDOW_SIZE, playlist_window_settings, visualization_window_settings,
+    };
 
-    let settings = playlist_window_settings(iced::window::Position::Default, false);
-    assert_eq!(settings.size, iced::Size::new(550.0, 320.0));
+    let size = iced::Size::new(700.0, 500.0);
+    let settings = playlist_window_settings(iced::window::Position::Default, false, size);
+    assert_eq!(settings.size, size);
     assert!(!settings.decorations);
-    assert!(!settings.resizable);
+    assert!(
+        settings.resizable,
+        "the unshaded playlist window must resize from its corner grip"
+    );
+    assert_eq!(
+        settings.min_size,
+        Some(PLAYLIST_WINDOW_SIZE),
+        "the unshaded playlist window must never shrink below its original size"
+    );
     assert!(
         !settings.exit_on_close_request,
         "a window-manager close must reach the update loop to clear the saved open state"
     );
 
-    let shaded = playlist_window_settings(iced::window::Position::Default, true);
+    let shaded = playlist_window_settings(iced::window::Position::Default, true, size);
     assert_eq!(
         shaded.size,
-        iced::Size::new(550.0, views::SHADED_HEIGHT),
-        "a saved rolled-up window must open as the strip"
+        iced::Size::new(700.0, views::SHADED_HEIGHT),
+        "a rolled-up resized window must keep its width at the strip height"
     );
     assert!(!shaded.decorations);
     assert!(!shaded.resizable);
+    assert_eq!(shaded.min_size, None, "the strip is a fixed-size window");
+
+    let visualization = visualization_window_settings(iced::window::Position::Default);
+    assert!(!visualization.resizable);
+    assert_eq!(visualization.min_size, None);
+    assert_eq!(visualization.size, iced::Size::new(480.0, 270.0));
 }
 
 #[test]
@@ -1183,13 +1200,86 @@ fn playlist_window_target_size_keeps_the_width_and_shades_to_14px() {
 
     assert_eq!(PLAYLIST_WINDOW_SIZE, iced::Size::new(550.0, 320.0));
     assert_eq!(
-        playlist_window_target_size(false),
+        playlist_window_target_size(false, PLAYLIST_WINDOW_SIZE),
         iced::Size::new(550.0, 320.0)
     );
     assert_eq!(
-        playlist_window_target_size(true),
+        playlist_window_target_size(true, PLAYLIST_WINDOW_SIZE),
         iced::Size::new(550.0, views::SHADED_HEIGHT)
     );
+    let resized = iced::Size::new(700.0, 500.0);
+    assert_eq!(playlist_window_target_size(false, resized), resized);
+    assert_eq!(
+        playlist_window_target_size(true, resized),
+        iced::Size::new(700.0, views::SHADED_HEIGHT)
+    );
+    let undersized = iced::Size::new(400.0, 200.0);
+    assert_eq!(
+        playlist_window_target_size(false, undersized),
+        PLAYLIST_WINDOW_SIZE,
+        "an unshaded target must be clamped to the minimum size"
+    );
+    assert_eq!(
+        playlist_window_target_size(true, undersized),
+        iced::Size::new(550.0, views::SHADED_HEIGHT),
+        "the strip must keep the minimum width"
+    );
+}
+
+// A resize report changes the stored size only for the unshaded playlist
+// window: the main window, the visualization window, and the shade strip have
+// no user resizing of their own, and the strip's size is just the rolled-up
+// form of the stored unshaded size.
+#[test]
+fn window_resized_stores_only_the_unshaded_playlist_size() {
+    use crate::ui::handlers::window::PLAYLIST_WINDOW_SIZE;
+
+    let (mut player, _state) = player_with_window_id();
+    let main = player.window_id.expect("the player has a main window id");
+    let playlist = iced::window::Id::unique();
+    let visualization = iced::window::Id::unique();
+    player.playlist_window = Some(playlist);
+    player.visualization_window = Some(visualization);
+    assert_eq!(player.playlist_window_size, PLAYLIST_WINDOW_SIZE);
+
+    assert_message_schedules_no_work(
+        &mut player,
+        Message::WindowResized(main, iced::Size::new(800.0, 600.0)),
+    );
+    assert_eq!(player.playlist_window_size, PLAYLIST_WINDOW_SIZE);
+
+    assert_message_schedules_no_work(
+        &mut player,
+        Message::WindowResized(visualization, iced::Size::new(900.0, 700.0)),
+    );
+    assert_eq!(player.playlist_window_size, PLAYLIST_WINDOW_SIZE);
+
+    let resized = iced::Size::new(700.0, 500.0);
+    assert_message_schedules_no_work(&mut player, Message::WindowResized(playlist, resized));
+    assert_eq!(player.playlist_window_size, resized);
+
+    player.playlist_window_shaded = true;
+    assert_message_schedules_no_work(
+        &mut player,
+        Message::WindowResized(playlist, iced::Size::new(700.0, views::SHADED_HEIGHT)),
+    );
+    assert_eq!(
+        player.playlist_window_size, resized,
+        "the shade strip's resize must not replace the unshaded size"
+    );
+}
+
+#[test]
+fn playlist_window_resize_dragged_schedules_work_only_for_an_open_unshaded_id() {
+    let (mut player, _state) = test_player();
+
+    assert_message_schedules_no_work(&mut player, Message::PlaylistWindowResizeDragged);
+
+    player.playlist_window = Some(iced::window::Id::unique());
+    assert_message_schedules_work(&mut player, Message::PlaylistWindowResizeDragged);
+
+    player.playlist_window_shaded = true;
+    assert_message_schedules_no_work(&mut player, Message::PlaylistWindowResizeDragged);
 }
 
 #[test]

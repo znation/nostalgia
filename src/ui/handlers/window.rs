@@ -84,12 +84,29 @@ pub(in crate::ui) fn window_move_checked(
     Task::none()
 }
 
-/// The shared settings for a secondary window of `size` at `position`: an
-/// undecorated, unresizable window titled by [`window_title`], whose
+/// The window system resized a window: remember the unshaded playlist editor
+/// window's size so shading, closing, and reopening it in the same run keep
+/// it. A resize of the main window, the visualization window, or the 14px
+/// shade strip changes nothing; the strip's size is only the rolled-up form of
+/// the stored unshaded size.
+pub(in crate::ui) fn window_resized(
+    player: &mut WinampPlayer,
+    id: iced::window::Id,
+    size: iced::Size,
+) -> Task<Message> {
+    if player.playlist_window == Some(id) && !player.playlist_window_shaded {
+        player.playlist_window_size = size;
+    }
+    Task::none()
+}
+
+/// The shared base settings for a secondary window of `size` at `position`:
+/// an undecorated, unresizable window titled by [`window_title`], whose
 /// window-manager close is forwarded to `Message::WindowCloseRequested`
 /// (`exit_on_close_request: false`) so the close request's save point cannot
-/// persist the window as open. [`playlist_window_settings`] and
-/// [`visualization_window_settings`] differ only in the size they pass.
+/// persist the window as open. [`playlist_window_settings`] overrides the
+/// resizability and minimum size; [`visualization_window_settings`] takes the
+/// base settings unchanged.
 fn secondary_window_settings(
     size: iced::Size,
     position: iced::window::Position,
@@ -106,17 +123,24 @@ fn secondary_window_settings(
     }
 }
 
-/// The playlist editor window's settings: the shared
-/// [`secondary_window_settings`] at [`playlist_window_target_size`], at
-/// `position`. A window-manager close is forwarded to
+/// The playlist editor window's settings: [`secondary_window_settings`] at
+/// [`playlist_window_target_size`] for the stored `size`, at `position`. The
+/// unshaded window is resizable with [`PLAYLIST_WINDOW_SIZE`] as its minimum,
+/// so its bottom-right grip can only enlarge it; the shaded strip is fixed
+/// size with no minimum. A window-manager close is forwarded to
 /// `Message::WindowCloseRequested`, whose handler clears the pressed state
 /// before asking the window system to close it; the resulting
 /// `Message::WindowClosed` clears the stored id.
 pub(in crate::ui) fn playlist_window_settings(
     position: iced::window::Position,
     shaded: bool,
+    size: iced::Size,
 ) -> iced::window::Settings {
-    secondary_window_settings(playlist_window_target_size(shaded), position)
+    iced::window::Settings {
+        resizable: !shaded,
+        min_size: (!shaded).then_some(PLAYLIST_WINDOW_SIZE),
+        ..secondary_window_settings(playlist_window_target_size(shaded, size), position)
+    }
 }
 
 /// Reopen the playlist editor window at boot when the saved flag says it was
@@ -130,6 +154,7 @@ pub(in crate::ui) fn restore_playlist_window(player: &mut WinampPlayer) -> Task<
     let (id, open) = iced::window::open(playlist_window_settings(
         playlist_launch_position(player.playlist_window_position),
         player.playlist_window_shaded,
+        player.playlist_window_size,
     ));
     player.playlist_window = Some(id);
     open.map(Message::WindowOpened)
@@ -154,6 +179,7 @@ pub(in crate::ui) fn toggle_playlist_window(player: &mut WinampPlayer) -> Task<M
     let (id, open) = iced::window::open(playlist_window_settings(
         playlist_launch_position(player.playlist_window_position),
         player.playlist_window_shaded,
+        player.playlist_window_size,
     ));
     player.playlist_window = Some(id);
     player.playlist_window_visible = true;
@@ -484,6 +510,19 @@ pub(in crate::ui) fn playlist_window_dragged(player: &mut WinampPlayer) -> Task<
     }
 }
 
+/// The playlist editor window's bottom-right resize grip: begin the OS resize
+/// in [`iced::window::Direction::SouthEast`] when an unshaded playlist window
+/// is open. A shaded window draws no grip, and with no playlist id stored
+/// there is nothing to resize, so both are no-ops.
+pub(in crate::ui) fn playlist_window_resize_dragged(player: &mut WinampPlayer) -> Task<Message> {
+    match player.playlist_window {
+        Some(id) if !player.playlist_window_shaded => {
+            iced::window::drag_resize(id, iced::window::Direction::SouthEast)
+        }
+        _ => Task::none(),
+    }
+}
+
 /// The playlist editor window's title-bar close button: ask the window system
 /// to close the open playlist window. Like the PL toggle and the window
 /// manager's close request, it clears the PL button's pressed state at once,
@@ -504,28 +543,46 @@ pub(in crate::ui) fn close_playlist_window(player: &mut WinampPlayer) -> Task<Me
 /// band's double-click, and the shade strip's `□` and double-click all land
 /// here. The flag flips first, so the next view draws the strip even when there
 /// is no open window to resize; with an open playlist id it also resizes that
-/// window to [`playlist_window_target_size`], and without one it only flips the
-/// flag, exactly like the main window's title-bar shade before its id lands.
+/// window to [`playlist_window_target_size`] and swaps its resizability, and
+/// without one it only flips the flag, exactly like the main window's
+/// title-bar shade before its id lands.
+///
+/// Shading clears the minimum before the resize and removes resizability after
+/// it, so the old 320px minimum cannot clamp the 14px strip. Unshading resizes
+/// first, then restores the minimum and resizability, so a restored shaded
+/// window becomes resizable and its new minimum cannot clamp the strip.
 pub(in crate::ui) fn toggle_playlist_window_shade(player: &mut WinampPlayer) -> Task<Message> {
     player.playlist_window_shaded = !player.playlist_window_shaded;
-    match player.playlist_window {
-        Some(id) => iced::window::resize(
-            id,
-            playlist_window_target_size(player.playlist_window_shaded),
-        ),
-        None => Task::none(),
+    let Some(id) = player.playlist_window else {
+        return Task::none();
+    };
+    let shaded = player.playlist_window_shaded;
+    let target = playlist_window_target_size(shaded, player.playlist_window_size);
+    if shaded {
+        Task::batch([
+            iced::window::set_min_size(id, None),
+            iced::window::resize(id, target),
+            iced::window::set_resizable(id, false),
+        ])
+    } else {
+        Task::batch([
+            iced::window::resize(id, target),
+            iced::window::set_min_size(id, Some(PLAYLIST_WINDOW_SIZE)),
+            iced::window::set_resizable(id, true),
+        ])
     }
 }
 
-/// The playlist editor window's size while shaded or unshaded: the full
-/// [`PLAYLIST_WINDOW_SIZE`] when unshaded, or that width at
+/// The playlist editor window's size while shaded or unshaded: `size` clamped
+/// to at least [`PLAYLIST_WINDOW_SIZE`], or that width at
 /// [`views::SHADED_HEIGHT`] when shaded. Pure, so the resize target is pinned
 /// by a test rather than only observing that a toggle schedules some work.
-pub(in crate::ui) fn playlist_window_target_size(shaded: bool) -> iced::Size {
+pub(in crate::ui) fn playlist_window_target_size(shaded: bool, size: iced::Size) -> iced::Size {
+    let width = size.width.max(PLAYLIST_WINDOW_SIZE.width);
     if shaded {
-        iced::Size::new(PLAYLIST_WINDOW_SIZE.width, views::SHADED_HEIGHT)
+        iced::Size::new(width, views::SHADED_HEIGHT)
     } else {
-        PLAYLIST_WINDOW_SIZE
+        iced::Size::new(width, size.height.max(PLAYLIST_WINDOW_SIZE.height))
     }
 }
 

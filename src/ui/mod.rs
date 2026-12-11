@@ -480,6 +480,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::TogglePlaylistWindowShade => {
             handlers::window::toggle_playlist_window_shade(player)
         }
+        Message::PlaylistWindowResizeDragged => {
+            handlers::window::playlist_window_resize_dragged(player)
+        }
         Message::VisualizationWindowDragged => {
             handlers::window::visualization_window_dragged(player)
         }
@@ -500,6 +503,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::WindowMoveChecked(id, point, minimized) => {
             handlers::window::window_move_checked(player, id, point, minimized)
         }
+        Message::WindowResized(id, size) => handlers::window::window_resized(player, id, size),
         Message::ToggleAbout => handlers::window::toggle_about(player),
         Message::ToggleOptions => handlers::window::toggle_options(player),
         Message::OptionsSelectionUp => handlers::window::options_selection_up(player),

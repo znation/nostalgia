@@ -109,9 +109,10 @@ pub(in crate::ui) fn modifiers_message(
 }
 
 /// Always subscribed: reports which window the window system moved and where,
-/// so the main window's screen position can be saved. Every other event sends
-/// nothing.
-pub(in crate::ui) fn window_moved_message(
+/// or resized and to what, so the main window's screen position can be saved
+/// and the playlist editor window's resized size remembered. Every other event
+/// sends nothing.
+pub(in crate::ui) fn window_event_message(
     event: iced::Event,
     _status: iced::event::Status,
     window: iced::window::Id,
@@ -119,6 +120,9 @@ pub(in crate::ui) fn window_moved_message(
     match event {
         iced::Event::Window(iced::window::Event::Moved(point)) => {
             Some(Message::WindowMoved(window, point))
+        }
+        iced::Event::Window(iced::window::Event::Resized(size)) => {
+            Some(Message::WindowResized(window, size))
         }
         _ => None,
     }

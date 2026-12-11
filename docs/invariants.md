@@ -1367,7 +1367,7 @@ tiny-skia renderer.
 - `alt_g_toggles_the_equalizer_panel` (in `src/ui/tests/shortcuts_tests.rs`)
 - `toggle_playlist_window_opens_then_closes` (in `src/ui/tests/window_tests.rs`)
 - `toggle_playlist_window_reopens_before_the_close_confirmation` (in `src/ui/tests/window_tests.rs`)
-- `playlist_window_settings_are_undecorated_and_fixed_size` (in `src/ui/tests/window_tests.rs`)
+- `playlist_window_settings_size_to_the_saved_window_while_the_visualization_stays_fixed` (in `src/ui/tests/window_tests.rs`)
 - `the_playlist_window_is_titled_for_its_id_only` (in `src/ui/tests/window_tests.rs`)
 - `view_for_routes_the_playlist_window_to_its_own_tree` (in `src/ui/tests/window_tests.rs`)
 - `shaded_root_view_draws_no_section_title_bands` (in `src/ui/tests/shade_tests.rs`)
@@ -1417,7 +1417,20 @@ docked library, from the same `WinampPlayer` state:
   row, the rows, and the compact transport footer. The footer comes from
   `screen::player_panels::view_library_footer`, which resolves the readout from the shared state
   the same way the docked library does, so a selection or playback in either window appears in
-  the other on the next view.
+  the other on the next view. A `Row` places `views::view_playlist_resize_grip` after the footer,
+  so the 12px grip sits at the window's bottom-right and the volume slider ends just left of it.
+  The grip is a `MouseArea` over `theme::window_background()` whose press publishes
+  `Message::PlaylistWindowResizeDragged`; `handlers::window::playlist_window_resize_dragged`
+  turns that into `iced::window::drag_resize(id, Direction::SouthEast)` only while the playlist
+  id is stored and the window is unshaded, and returns `Task::none()` otherwise.
+- The unshaded playlist window is resizable with a 550×320 minimum. `WinampPlayer::playlist_window_size`
+  starts at `PLAYLIST_WINDOW_SIZE`; `handlers::window::window_resized` replaces it only when the
+  resized id is the stored playlist window and `playlist_window_shaded` is false, so the main
+  window's, the visualization window's, and the shade strip's resize reports change nothing.
+  `playlist_window_target_size(shaded, size)` clamps the stored size to at least 550×320 when
+  unshaded and uses that width at `views::SHADED_HEIGHT` when shaded, and
+  `playlist_window_settings(position, shaded, size)` opens the unshaded window `resizable: true`
+  with `min_size: Some(PLAYLIST_WINDOW_SIZE)` and the strip `resizable: false` with no minimum.
 - The playlist window's title bar draws `NOSTALGIA PLAYLIST` between the same gold tapes as the
   app bar. A press on it publishes `Message::PlaylistWindowDragged`, which drags the playlist
   window through `iced::window::drag` only while `WinampPlayer::playlist_window` holds an id; its
@@ -1433,8 +1446,11 @@ docked library, from the same `WinampPlayer` state:
   on its drag band publish `Message::TogglePlaylistWindowShade`, as do the strip's own `□` and
   double-click; `handlers::window::toggle_playlist_window_shade` flips
   `WinampPlayer::playlist_window_shaded` and, while the playlist id is stored, resizes that window
-  to `playlist_window_target_size(shaded)` — `PLAYLIST_WINDOW_SIZE` (550×320) unshaded, the same
-  width at `views::SHADED_HEIGHT` (550×14) shaded. While the flag holds, `view_playlist` draws only
+  to `playlist_window_target_size(shaded, playlist_window_size)` — the stored size (never below
+  550×320) unshaded, that width at `views::SHADED_HEIGHT` shaded. The shade batch clears the
+  minimum before resizing and removes resizability after, and the unshade batch resizes before
+  restoring the minimum and resizability, so the old 320px minimum cannot clamp the 14px strip.
+  While the flag holds, `view_playlist` draws only
   `views::view_playlist_shade_strip` with the current track's number, artist, label, and total
   time, so the browse rows and footer are dropped. The strip's `✕` closes through
   `Message::ClosePlaylistWindow`. The OPTIONS menu's `Playlist window: Shown/Hidden` row reads
@@ -1452,9 +1468,11 @@ docked library, from the same `WinampPlayer` state:
   `playlist_window_position=<x>,<y>` (no line until a position is known). Opening, closing, or
   shading the window keeps those flags in sync, and boot restores them through
   `adopt_saved_settings`, then `restore_playlist_window` reopens the window at
-  `playlist_window_settings(playlist_launch_position, saved shade)`, whose position is clamped
-  inside the monitor like the main window's and whose size is `playlist_window_target_size`: the
-  550×320 list or the 550×14 strip. A move of the playlist window stores only
+  `playlist_window_settings(playlist_launch_position, saved shade, playlist_window_size)`, whose
+  position is clamped inside the monitor like the main window's and whose size is
+  `playlist_window_target_size`: the stored list size (never below 550×320) or its width at the
+  14px strip. The resized size itself survives a close and reopen in the same run because
+  `playlist_window_size` is player state, not yet a saved setting. A move of the playlist window stores only
   `playlist_window_position`; a move of the main window stores only `window_position`.
   `playlist_window_settings` sets `exit_on_close_request: false`, so a window-manager close
   reaches `window_close_requested`, which clears the pressed state before the close task runs;
@@ -1462,23 +1480,31 @@ docked library, from the same `WinampPlayer` state:
 
 **Enforced by.** `screen::playlist::view_playlist` in `src/ui/screen/playlist.rs` stacks
 `views::view_playlist_title_bar` over `screen::library::view_library` with the footer from
-`screen::player_panels::view_library_footer`; `views::playlist::view_playlist_title_bar` in
+`screen::player_panels::view_library_footer` followed by `views::view_playlist_resize_grip` in a
+`Row`; `views::playlist::view_playlist_title_bar` in
 `src/ui/views/playlist.rs` builds the band from `views::title_bar::title_band_content` inside
 `MouseArea::on_press(Message::PlaylistWindowDragged)` with a
-`views::title_bar::title_bar_glyph_button` publishing `Message::ClosePlaylistWindow`;
+`views::title_bar::title_bar_glyph_button` publishing `Message::ClosePlaylistWindow`.
+`views::playlist::view_playlist_resize_grip` builds the 12px resize corner inside
+`MouseArea::on_press(Message::PlaylistWindowResizeDragged)`;
+`handlers::window::playlist_window_resize_dragged` calls
+`iced::window::drag_resize(id, Direction::SouthEast)` only for a stored unshaded playlist id and
+`handlers::window::window_resized` stores the reported size only for that same window.
 `handlers::window::playlist_window_dragged` and `handlers::window::close_playlist_window` act on
 the stored playlist id and return `Task::none()` with none open; `screen::view_for` routes the
 playlist id to `view_playlist`. `handlers::window::window_moved` routes the playlist id to
 `playlist_window_position`; `handlers::window::restore_playlist_window` opens the window at boot
-through `playlist_window_settings(playlist_launch_position(saved), saved_shaded)`, and `init_ui`
-batches it with the boot tasks; `playlist_launch_position` clamps through the same `clamp_into_monitor` as
+through `playlist_window_settings(playlist_launch_position(saved), saved_shaded, playlist_window_size)`,
+and `init_ui` batches it with the boot tasks; `playlist_launch_position` clamps through the same `clamp_into_monitor` as
 `launch_position`. `views::playlist::view_playlist_shade_strip` builds the 14px strip inside
 `MouseArea::on_press(Message::PlaylistWindowDragged)` and
 `on_double_click(Message::TogglePlaylistWindowShade)` with `□` and `✕` glyph buttons;
-`handlers::window::toggle_playlist_window_shade` flips the flag and resizes through
-`playlist_window_target_size`; `screen::playlist::view_playlist` swaps the strip in while
-`playlist_window_shaded` holds; `OptionsChoice::PlaylistWindow`, `OptionsRow::PlaylistWindow`, and
-`views::options::playlist_window_label` route the menu row through `Message::TogglePlaylistWindow`.
+`handlers::window::toggle_playlist_window_shade` flips the flag, resizes through
+`playlist_window_target_size`, and batches `iced::window::set_min_size` and
+`iced::window::set_resizable` around the resize; `screen::playlist::view_playlist` swaps the strip
+in while `playlist_window_shaded` holds; `OptionsChoice::PlaylistWindow`,
+`OptionsRow::PlaylistWindow`, and `views::options::playlist_window_label` route the menu row
+through `Message::TogglePlaylistWindow`.
 
 **Pinned by.**
 - `playlist_title_bar_names_the_playlist_window` (in `src/ui/views/tests/playlist.rs`)
@@ -1488,6 +1514,10 @@ batches it with the boot tasks; `playlist_launch_position` clamps through the sa
 - `playlist_title_bar_double_click_toggles_shade` (in `src/ui/views/tests/playlist.rs`)
 - `playlist_shade_strip_draws_the_track_and_its_length` (in `src/ui/views/tests/playlist.rs`)
 - `playlist_shade_strip_publishes_drag_restore_and_close` (in `src/ui/views/tests/playlist.rs`)
+- `playlist_resize_grip_press_publishes_the_resize_drag` (in `src/ui/views/tests/playlist.rs`)
+- `playlist_window_settings_size_to_the_saved_window_while_the_visualization_stays_fixed` (in `src/ui/tests/window_tests.rs`)
+- `window_resized_stores_only_the_unshaded_playlist_size` (in `src/ui/tests/window_tests.rs`)
+- `playlist_window_resize_dragged_schedules_work_only_for_an_open_unshaded_id` (in `src/ui/tests/window_tests.rs`)
 - `playlist_window_view_draws_the_shared_browse_list_and_footer` (in `src/ui/tests/playlist_window_tests.rs`)
 - `shaded_playlist_window_draws_the_strip_and_no_browse_rows` (in `src/ui/tests/playlist_window_tests.rs`)
 - `playlist_window_target_size_keeps_the_width_and_shades_to_14px` (in `src/ui/tests/window_tests.rs`)
@@ -1908,7 +1938,7 @@ line as spectrum or hidden), a missing or malformed `autoscroll`, `eq_panel_visi
 closed respectively. The main window's screen position (`WinampPlayer::window_position`), the
 playlist editor window's (`WinampPlayer::playlist_window_position`), and the visualization
 window's (`WinampPlayer::visualization_window_position`) are UI-owned values restored
-by `adopt_saved_settings`: `Message::WindowMoved`, fed by `window_moved_message` from iced's
+by `adopt_saved_settings`: `Message::WindowMoved`, fed by `window_event_message` from iced's
 `Moved` window event, stores the main position when the moved window is the main window's id, the
 playlist position when it is the playlist window's id, and the visualization position when it is
 the visualization window's id and that window is not fullscreen (a fullscreen placement report is
@@ -2032,7 +2062,7 @@ arm those controls press.
 - `saved_playlist_window_state_is_adopted_at_boot` (in `src/ui/tests/window_tests.rs`)
 - `playlist_window_restore_opens_only_when_the_saved_flag_holds` (in `src/ui/tests/window_tests.rs`)
 - `saved_window_position_is_restored_on_boot` (in `src/ui/tests/window_tests.rs`)
-- `window_moved_message_maps_only_move_events` (in `src/ui/tests/ctrl_click_tests.rs`)
+- `window_event_message_maps_move_and_resize_events` (in `src/ui/tests/ctrl_click_tests.rs`)
 - `launch_position_clamps_the_saved_point_or_uses_the_default` (in `src/ui/tests/window_tests.rs`)
 - `clamp_into_monitor_passes_an_in_bounds_point_through` (in `src/ui/tests/window_tests.rs`)
 - `clamp_into_monitor_snaps_points_beyond_each_edge_independently` (in `src/ui/tests/window_tests.rs`)

@@ -88,18 +88,22 @@ count beneath theirs. An `EQ` button beside the balance slider shows and
 hides the equalizer panel, which is open on a first launch and then reopens as last left;
 hiding it gives its height to the browse list without changing EQ processing. A `PL` button
 directly beside `EQ` opens and closes the separate playlist editor window — an undecorated
-550×320 window with its own `NOSTALGIA PLAYLIST` title bar — without disturbing the main window or its
+window that opens at 550×320 with its own `NOSTALGIA PLAYLIST` title bar — without disturbing the main window or its
 docked library. It shows the same browse controls, search box, list, and transport footer as the
 docked library, and selections and playback are shared with the main window. Drag its title bar
 to move it, and press its `✕` button (or `PL` again, or close it through the window manager) to
 close it and raise the button. Press its `□` button (or double-click the title bar) to roll it up
 to a 14px strip carrying the current track's number, artist, title, and length in LCD green;
-press the strip's `□` (or double-click the strip) to restore the full 550×320 window, and its
+press the strip's `□` (or double-click the strip) to restore the full window at its resized size,
+and its
 `✕` closes the window. The window remembers whether it was open, where it sat, and whether it
 was rolled up: the next launch reopens it when it was open, at its saved spot clamped on screen,
 and rolled up as the 14px strip when it was left that way; closing it and reopening it in the
-same run also keeps the rolled-up state. Moving it leaves the main window's saved position alone
-(and vice versa). The options menu's `Visualization window: Shown/Hidden` row opens
+same run also keeps the rolled-up state, and reopening it keeps a resized window's size too. The
+bottom-right corner carries the base skin's diagonal resize grip: drag it to make the window
+larger, never smaller than 550×320; the browse rows and footer reflow to fill the new size, and
+shading a wider window rolls it up to that width × 14px. Moving it leaves the main window's saved
+position alone (and vice versa). The options menu's `Visualization window: Shown/Hidden` row opens
 or closes a separate undecorated 480×270 visualization window titled `NOSTALGIA VISUALIZATION`,
 leaving the main window and its saved position alone; pressing the row again, the window's `✕`
 title-bar button, or Ctrl+Shift+E (the rebindable `visualization-window` action) closes it. The window remembers whether it was open and where it sat: the next

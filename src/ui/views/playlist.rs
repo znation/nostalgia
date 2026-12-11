@@ -5,20 +5,89 @@
 
 use std::borrow::Cow;
 
+use iced::Color;
 use iced::Element;
 use iced::Length;
 use iced::alignment::Vertical;
-use iced::widget::{Container, MouseArea, Row, Space, Text};
+use iced::widget::{Column, Container, MouseArea, Row, Space, Text, container};
 
 use crate::ui::handlers::window::PLAYLIST_WINDOW_TITLE;
 use crate::ui::{Message, bevel, style, theme};
 
-use super::SHADED_HEIGHT;
 use super::title_bar::{TITLE_BAR_BUTTON_WIDTH, TITLE_BAR_HEIGHT, title_bar_glyph_button};
+use super::{MINI_TRANSPORT_HEIGHT, SHADED_HEIGHT};
 
 /// The shade strip's text size in pixels: the title bar's own 8px grid, so the
 /// embedded faces draw crisp in the 14px strip.
 const PLAYLIST_SHADE_TEXT_SIZE: f32 = 8.0;
+
+/// The resize grip's width in px: narrow enough to sit beside the footer's
+/// volume slider without moving it far from the window edge.
+const PLAYLIST_RESIZE_GRIP_WIDTH: f32 = 12.0;
+
+/// One 1px square of the resize grip's diagonal stroke.
+fn grip_pixel(color: Color) -> Element<'static, Message> {
+    Container::new(Space::new())
+        .width(Length::Fixed(1.0))
+        .height(Length::Fixed(1.0))
+        .style(move |_theme| container::Style {
+            background: Some(color.into()),
+            ..container::Style::default()
+        })
+        .into()
+}
+
+/// One short diagonal stroke of the base skin's grip, built from four 1px
+/// steps so the 12px corner carries three parallel light/dark ridges.
+fn grip_stroke(color: Color) -> Element<'static, Message> {
+    let mut stroke = Column::new()
+        .width(Length::Fixed(4.0))
+        .height(Length::Fixed(4.0));
+    for row in 0..4 {
+        stroke = stroke.push(
+            Row::new()
+                .height(Length::Fixed(1.0))
+                .push(Space::new().width(Length::Fixed(row as f32)))
+                .push(grip_pixel(color)),
+        );
+    }
+    stroke.into()
+}
+
+/// The playlist editor window's bottom-right resize grip: a 12px-wide,
+/// [`MINI_TRANSPORT_HEIGHT`]-tall [`MouseArea`] on the raised window face whose
+/// press publishes [`Message::PlaylistWindowResizeDragged`]. The three short
+/// diagonal light/dark strokes in its corner match the base skin's grip in
+/// `winamp-screenshots/winamp-2.95-stack.png`.
+pub fn view_playlist_resize_grip() -> Element<'static, Message> {
+    let strokes = Column::new()
+        .spacing(1)
+        .push(grip_stroke(theme::panel_edge_light()))
+        .push(grip_stroke(theme::panel_edge_dark()))
+        .push(grip_stroke(theme::panel_edge_light()));
+    let face = Container::new(
+        Container::new(strokes)
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .align_x(iced::alignment::Horizontal::Right)
+            .align_y(Vertical::Bottom)
+            .padding(iced::Padding {
+                top: 0.0,
+                right: 1.0,
+                bottom: 1.0,
+                left: 0.0,
+            }),
+    )
+    .width(Length::Fixed(PLAYLIST_RESIZE_GRIP_WIDTH))
+    .height(Length::Fixed(MINI_TRANSPORT_HEIGHT))
+    .style(|_theme| container::Style {
+        background: Some(theme::window_background().into()),
+        ..container::Style::default()
+    });
+    MouseArea::new(face)
+        .on_press(Message::PlaylistWindowResizeDragged)
+        .into()
+}
 
 /// The playlist editor window's title bar: the app bar's tape/label/tape row
 /// inside a raised 12px [`theme::title_bar_fill()`] band, with `□` and `✕`

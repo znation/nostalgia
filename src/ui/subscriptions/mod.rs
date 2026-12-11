@@ -31,7 +31,7 @@ use spectrum::spectrum_ticks;
 
 pub(super) use listeners::{
     escape_key_message, mixer_key_message, mixer_wheel_message, modifiers_message,
-    title_drag_message, visualization_escape_message, window_moved_message,
+    title_drag_message, visualization_escape_message, window_event_message,
 };
 
 // The timer internals are exercised by `ui::tests`, so only a test build needs
@@ -210,7 +210,7 @@ pub(super) fn subscriptions(
         keyboard_listener,
         iced::event::listen_with(mixer_key_message),
         iced::event::listen_with(modifiers_message),
-        iced::event::listen_with(window_moved_message),
+        iced::event::listen_with(window_event_message),
         iced::window::close_requests().map(Message::WindowCloseRequested),
         iced::window::close_events().map(Message::WindowClosed),
     ];

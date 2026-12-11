@@ -114,21 +114,30 @@ fn modifiers_message_tracks_control_and_focus_loss() {
 }
 
 #[test]
-fn window_moved_message_maps_only_move_events() {
+fn window_event_message_maps_move_and_resize_events() {
     use iced::event::Status;
     let id = iced::window::Id::unique();
     let point = iced::Point::new(12.0, 34.0);
+    let size = iced::Size::new(700.0, 500.0);
 
     assert!(matches!(
-        window_moved_message(
+        window_event_message(
             iced::Event::Window(iced::window::Event::Moved(point)),
             Status::Ignored,
             id
         ),
         Some(Message::WindowMoved(moved_id, moved)) if moved_id == id && moved == point
     ));
+    assert!(matches!(
+        window_event_message(
+            iced::Event::Window(iced::window::Event::Resized(size)),
+            Status::Ignored,
+            id
+        ),
+        Some(Message::WindowResized(resized_id, resized)) if resized_id == id && resized == size
+    ));
     assert!(
-        window_moved_message(
+        window_event_message(
             iced::Event::Window(iced::window::Event::Focused),
             Status::Ignored,
             id
@@ -144,7 +153,7 @@ fn window_moved_message_maps_only_move_events() {
             iced::keyboard::key::NativeCode::Unidentified,
         ),
     });
-    assert!(window_moved_message(key, Status::Ignored, id).is_none());
+    assert!(window_event_message(key, Status::Ignored, id).is_none());
 }
 
 #[test]

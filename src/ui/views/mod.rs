@@ -82,6 +82,7 @@ pub(crate) use jump_file::{jump_file_highlighted, jump_file_matches};
 pub use jump_time::{
     JUMP_TIME_BAD_TIME_NOTE, JUMP_TIME_EMPTY_NOTE, JUMP_TIME_INPUT_ID, view_jump_time_overlay,
 };
+pub(crate) use mini_transport::MINI_TRANSPORT_HEIGHT;
 pub use mini_transport::view_library_strip;
 pub use now_playing::{
     IndicatorModes, KnownTrack, MixerDrag, TimeDisplay, dragged_marquee_offset, marquee_cycle_len,
@@ -91,7 +92,7 @@ pub use now_playing::{
 };
 pub use options::{OptionsState, view_options_overlay};
 pub use play_url::{PLAY_URL_EMPTY_NOTE, PLAY_URL_INPUT_ID, view_play_url_overlay};
-pub use playlist::{view_playlist_shade_strip, view_playlist_title_bar};
+pub use playlist::{view_playlist_resize_grip, view_playlist_shade_strip, view_playlist_title_bar};
 pub use preferences::{
     PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_FADE_INPUT_ID,
     PREFERENCES_INVALID_NOTE, PREFERENCES_SIGNED_OUT_NOTE, PREFERENCES_SKIN_FAILURE_NOTE,

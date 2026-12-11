@@ -269,3 +269,35 @@ fn playlist_shade_strip_publishes_drag_restore_and_close() {
          {messages:?}"
     );
 }
+
+// The resize grip sits at the playlist window's bottom-right and is the only
+// control that starts the OS resize, so its press must publish that message
+// and nothing else.
+#[test]
+fn playlist_resize_grip_press_publishes_the_resize_drag() {
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element = view_playlist_resize_grip();
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    assert_eq!(capture.size(), iced::Size::new(12.0, MINI_TRANSPORT_HEIGHT));
+
+    let messages = layout_capture::click_at(
+        element,
+        &mut renderer,
+        iced::Point::new(6.0, MINI_TRANSPORT_HEIGHT / 2.0),
+    );
+    assert_eq!(
+        messages
+            .iter()
+            .filter(|message| matches!(message, Message::PlaylistWindowResizeDragged))
+            .count(),
+        1,
+        "a press on the resize grip must publish exactly one \
+         PlaylistWindowResizeDragged: {messages:?}"
+    );
+    assert!(
+        !messages
+            .iter()
+            .any(|message| matches!(message, Message::PlaylistWindowDragged)),
+        "the resize grip must not start a window move: {messages:?}"
+    );
+}

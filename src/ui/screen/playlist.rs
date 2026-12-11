@@ -6,7 +6,7 @@
 use crate::ui::{message::Message, player::WinampPlayer, views};
 use iced::Element;
 use iced::Length;
-use iced::widget::Column;
+use iced::widget::{Column, Row};
 
 /// The playlist editor window: the `NOSTALGIA PLAYLIST` title bar above the
 /// shared browse level for [`WinampPlayer::current_view`], with the same
@@ -32,7 +32,13 @@ pub(super) fn view_playlist(player: &WinampPlayer) -> Element<'_, Message> {
         };
         return views::view_playlist_shade_strip(number, artist, label, time);
     }
-    let footer = super::player_panels::view_library_footer(player);
+    // The resize grip rides beside the footer's right edge, so the footer's
+    // volume slider ends just left of the window's bottom-right corner.
+    let footer = Row::new()
+        .width(Length::Fill)
+        .push(super::player_panels::view_library_footer(player))
+        .push(views::view_playlist_resize_grip())
+        .into();
     Column::new()
         .width(Length::Fill)
         .height(Length::Fill)

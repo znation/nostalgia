@@ -592,6 +592,10 @@ pub(crate) enum Message {
     // double-click all publish it. It flips `playlist_window_shaded` and, with
     // an open playlist id, resizes that window to the strip or back.
     TogglePlaylistWindowShade,
+    // The playlist editor window's resize grip was pressed: begin the OS
+    // resize in its bottom-right corner. `handlers::window::playlist_window_resize_dragged`
+    // publishes nothing while no playlist window is open or while it is shaded.
+    PlaylistWindowResizeDragged,
     // The visualization window's title band was pressed: begin the OS window
     // drag for that window. A no-op while no visualization window is open.
     VisualizationWindowDragged,
@@ -849,4 +853,9 @@ pub(crate) enum Message {
     // The minimized check for a reported move came back: whether the window is
     // minimized, so the arm can drop a parked position instead of saving it.
     WindowMoveChecked(iced::window::Id, iced::Point, Option<bool>),
+    // The window system reported a window's new size. The arm stores it only
+    // for the unshaded playlist editor window, the one window that can be
+    // resized; the main and visualization windows and the shade strip ignore
+    // it.
+    WindowResized(iced::window::Id, iced::Size),
 }
