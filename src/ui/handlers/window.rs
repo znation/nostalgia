@@ -90,16 +90,24 @@ pub(in crate::ui) fn window_move_checked(
 /// shade strip changes nothing; the strip's size is only the rolled-up form of
 /// the stored unshaded size. The height check matters even when the flag is
 /// already clear: a strip resize still in flight when an unshade flips the
-/// flag can report its 14px size afterwards, and the unshaded minimum is
-/// 320px, so no unshaded window can legitimately be the strip's height.
+/// flag can report its 14px size afterwards. It compares against the unshaded
+/// minimum rather than the strip's 14px because a fractional DPI scale makes
+/// the strip report slightly more than 14: at 125% a 14px strip is 17.5
+/// physical pixels, rounded to 18 and converted back to 14.4 logical pixels.
+/// One pixel of slack absorbs that rounding; a real unshaded window cannot be
+/// shorter than [`PLAYLIST_WINDOW_SIZE`]'s height.
 pub(in crate::ui) fn window_resized(
     player: &mut WinampPlayer,
     id: iced::window::Id,
     size: iced::Size,
 ) -> Task<Message> {
+    /// Sub-pixel slack for a size rounded through physical pixels at a
+    /// fractional scale factor.
+    const DPI_ROUNDING_SLACK: f32 = 1.0;
+
     if player.playlist_window == Some(id)
         && !player.playlist_window_shaded
-        && size.height > views::SHADED_HEIGHT
+        && size.height + DPI_ROUNDING_SLACK >= PLAYLIST_WINDOW_SIZE.height
     {
         player.playlist_window_size = size;
     }

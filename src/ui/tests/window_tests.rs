@@ -1326,6 +1326,34 @@ fn a_late_strip_resize_after_unshade_keeps_the_unshaded_size() {
     );
 }
 
+// Requesting a 14px strip at a fractional DPI scale converts it to physical
+// pixels and back: iced asks for 17.5 physical pixels at 125%, the window
+// system rounds that to 18, and the resize report comes back as 14.4 logical
+// pixels. The report is still the strip, not a user resize, so it must not
+// replace the unshaded size with a 14.4px height.
+#[test]
+fn a_strip_resize_rounded_up_by_fractional_scaling_keeps_the_unshaded_size() {
+    let (mut player, _state) = test_player();
+    let playlist = iced::window::Id::unique();
+    player.playlist_window = Some(playlist);
+    player.playlist_window_visible = true;
+    let resized = iced::Size::new(700.0, 500.0);
+    player.playlist_window_size = resized;
+
+    let _ = update(&mut player, Message::TogglePlaylistWindowShade);
+    let _ = update(&mut player, Message::TogglePlaylistWindowShade);
+    assert!(!player.playlist_window_shaded);
+
+    let _ = update(
+        &mut player,
+        Message::WindowResized(playlist, iced::Size::new(700.0, 14.4)),
+    );
+    assert_eq!(
+        player.playlist_window_size, resized,
+        "a strip height rounded up by a fractional scale must not replace the unshaded size"
+    );
+}
+
 #[test]
 fn playlist_window_resize_dragged_schedules_work_only_for_an_open_unshaded_id() {
     let (mut player, _state) = test_player();
