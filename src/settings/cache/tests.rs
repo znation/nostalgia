@@ -1,0 +1,515 @@
+use super::reports::{
+    cache_serialize_failure_report, cache_write_failure_report, foreign_cache_symlink_report,
+    unsafe_cache_dir_report,
+};
+use super::*;
+use crate::library::{Album, Artist, Song};
+use crate::test_support::{sample_album, sample_artist, sample_song};
+use std::collections::BTreeMap;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+fn scratch_dir(label: &str) -> PathBuf {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root = std::env::temp_dir().join(format!(
+        "nostalgia-cache-{label}-{}-{nanos}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&root).unwrap();
+    // The settings-directory guard refuses a group- or world-writable
+    // parent; this host's umask can make a fresh temp directory 0775, so
+    // tests whose parent is the scratch root need it private.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(&root, permissions).unwrap();
+    }
+    root
+}
+
+fn artists() -> Vec<Artist> {
+    vec![sample_artist()]
+}
+
+// `Artist::album_count` is derived display data serde skips, so a cached
+// row reads back with it zeroed: the cache keeps the library's shape, and
+// the serving handler recomposes the labels from that shape.
+fn uncached_artist_count() -> Artist {
+    Artist {
+        album_count: 0,
+        ..sample_artist()
+    }
+}
+
+fn songs() -> Vec<Song> {
+    vec![sample_song()]
+}
+
+#[test]
+fn a_written_level_reads_back_through_the_same_key() {
+    let root = scratch_dir("roundtrip");
+    let settings = root.join("settings.ini");
+    let cache = BrowseCache::beside_settings(Some(&settings));
+
+    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level(LEVEL_SONGS, &songs());
+
+    let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists cached");
+    assert_eq!(read, vec![uncached_artist_count()]);
+    let read: Vec<Song> = cache.read_level(LEVEL_SONGS).expect("songs cached");
+    assert_eq!(read, songs());
+    assert_eq!(
+        cache.read_level::<Artist>(LEVEL_ALBUMS),
+        None,
+        "a level never written reads as no cache"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn the_cache_file_sits_beside_the_settings_file_and_carries_every_level() {
+    let root = scratch_dir("path");
+    let settings = root.join("settings.ini");
+    let cache = BrowseCache::beside_settings(Some(&settings));
+
+    cache.write_level(LEVEL_ARTISTS, &artists());
+
+    assert_eq!(
+        std::fs::read_to_string(root.join(CACHE_FILE_NAME)).unwrap(),
+        format!(
+            r#"{{"{}":[{{"id":"artist-1","name":"The Sample Band"}}]}}"#,
+            LEVEL_ARTISTS
+        ),
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn writing_one_level_preserves_the_others() {
+    let root = scratch_dir("preserve");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    cache.write_level(LEVEL_ARTISTS, &artists());
+
+    let mut album = sample_album();
+    album.title = "Second".to_string();
+    cache.write_level(LEVEL_ALBUMS, &[album]);
+
+    let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists kept");
+    assert_eq!(read, vec![uncached_artist_count()]);
+    let read: Vec<Album> = cache.read_level(LEVEL_ALBUMS).expect("albums written");
+    assert_eq!(
+        read.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(),
+        ["Second"]
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// Every write used to read and re-serialize the whole file, so a small
+// level update paid for every other level's rows. The cache keeps the
+// serialized levels from its first write: deleting the file in between
+// must not lose the level that first write stored.
+#[test]
+fn a_later_write_keeps_the_levels_an_earlier_write_stored() {
+    let root = scratch_dir("in-memory-levels");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    cache.write_level(LEVEL_ARTISTS, &artists());
+    std::fs::remove_file(root.join(CACHE_FILE_NAME)).unwrap();
+
+    let mut album = sample_album();
+    album.title = "Second".to_string();
+    cache.write_level(LEVEL_ALBUMS, &[album]);
+
+    let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists kept");
+    assert_eq!(read, vec![uncached_artist_count()]);
+    let read: Vec<Album> = cache.read_level(LEVEL_ALBUMS).expect("albums written");
+    assert_eq!(
+        read.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(),
+        ["Second"]
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// Two players can run against one settings directory: the second's
+// remote-control bind fails, but it still browses and caches. Each cache
+// loads the file once and keeps its snapshot, so the first writer used to
+// clobber the level the second stored. A file rewritten since the
+// snapshot was loaded must be re-read before the new level is spliced in.
+#[test]
+fn a_write_after_another_cache_rewrote_the_file_keeps_its_levels() {
+    let root = scratch_dir("two-writers");
+    let settings = root.join("settings.ini");
+    let first = BrowseCache::beside_settings(Some(&settings));
+    let second = BrowseCache::beside_settings(Some(&settings));
+
+    first.write_level(LEVEL_ARTISTS, &artists());
+
+    let mut album = sample_album();
+    album.title = "Second".to_string();
+    second.write_level(LEVEL_ALBUMS, &[album]);
+
+    first.write_level(LEVEL_SONGS, &songs());
+
+    let read: Vec<Album> = first.read_level(LEVEL_ALBUMS).expect("albums kept");
+    assert_eq!(
+        read.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(),
+        ["Second"]
+    );
+    let read: Vec<Artist> = first.read_level(LEVEL_ARTISTS).expect("artists kept");
+    assert_eq!(read, vec![uncached_artist_count()]);
+    let read: Vec<Song> = first.read_level(LEVEL_SONGS).expect("songs written");
+    assert_eq!(read, songs());
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// Two players can write the cache at the same instant: the stamp check
+// only notices a rewrite that already finished, so the first writer's
+// snapshot could be published over the second's level. The write holds a
+// cross-process lock from the snapshot read through the rename, so the
+// second writer waits and then merges the first's level instead.
+#[cfg(unix)]
+#[test]
+fn a_write_racing_another_cache_keeps_both_levels() {
+    use std::sync::{Arc, Mutex, mpsc};
+
+    let root = scratch_dir("racing-writers");
+    let settings = root.join("settings.ini");
+    let first = BrowseCache::beside_settings(Some(&settings));
+    let second = Arc::new(BrowseCache::beside_settings(Some(&settings)));
+    let writer = Arc::new(Mutex::new(None));
+    let (reached, reached_rx) = mpsc::channel();
+    let writer_for_hook = Arc::clone(&writer);
+
+    first.write_level_with(LEVEL_ARTISTS, &artists(), move || {
+        // The second writer starts only once the first holds the lock.
+        // Without the lock it reaches this hook with its own (empty)
+        // snapshot before the first write lands, then publishes that
+        // snapshot last and drops the artists level; with the lock it is
+        // still waiting, so the timeout fires and the first write wins.
+        let second = Arc::clone(&second);
+        let handle = std::thread::spawn(move || {
+            let mut album = sample_album();
+            album.title = "Second".to_string();
+            second.write_level_with(LEVEL_ALBUMS, &[album], move || {
+                let _ = reached.send(());
+            });
+        });
+        *writer_for_hook.lock().unwrap() = Some(handle);
+        let _ = reached_rx.recv_timeout(std::time::Duration::from_millis(100));
+    });
+    let writer = writer.lock().unwrap().take().expect("the hook ran");
+    writer.join().unwrap();
+
+    let read: Vec<Artist> = first.read_level(LEVEL_ARTISTS).expect("artists kept");
+    assert_eq!(read, vec![uncached_artist_count()]);
+    let read: Vec<Album> = first.read_level(LEVEL_ALBUMS).expect("albums kept");
+    assert_eq!(
+        read.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(),
+        ["Second"]
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write() {
+    let root = scratch_dir("corrupt");
+    let path = root.join(CACHE_FILE_NAME);
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(&path, "not json at all").unwrap();
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+
+    assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
+
+    cache.write_level(LEVEL_ARTISTS, &artists());
+    let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("rewritten");
+    assert_eq!(read, vec![uncached_artist_count()]);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// Both cache reads run on the UI thread, and the cache can sit in a
+// settings directory another account wrote while a legacy install left it
+// group-writable, or still hold a file it planted before the directory was
+// tightened. Trailing whitespace is valid JSON, so before the cap this file
+// parsed and its rows were served; the fix refuses it unread.
+#[test]
+fn read_level_refuses_a_cache_file_larger_than_the_cap() {
+    use std::io::Write;
+
+    let root = scratch_dir("oversized");
+    let path = root.join(CACHE_FILE_NAME);
+    let mut file = std::fs::File::create(&path).unwrap();
+    let valid = format!(
+        r#"{{"{}":[{{"id":"artist-1","name":"The Sample Band"}}]}}"#,
+        LEVEL_ARTISTS
+    );
+    file.write_all(valid.as_bytes()).unwrap();
+    let padding = (MAX_CACHE_BYTES as usize + 1).saturating_sub(valid.len());
+    file.write_all(&vec![b' '; padding]).unwrap();
+    drop(file);
+    assert!(path.metadata().unwrap().len() > MAX_CACHE_BYTES);
+
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A FIFO planted at the cache path used to make `read_to_string` wait for a
+// writer forever, freezing iced's update thread on the next browse load.
+// The read must refuse the non-regular file on the opened handle instead.
+#[cfg(unix)]
+#[test]
+fn read_level_refuses_a_non_regular_cache_file_without_blocking() {
+    let root = scratch_dir("fifo");
+    let path = root.join(CACHE_FILE_NAME);
+    rustix::fs::mkfifoat(
+        rustix::fs::CWD,
+        &path,
+        rustix::fs::Mode::from_raw_mode(0o600),
+    )
+    .unwrap();
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = sender.send(cache.read_level::<Artist>(LEVEL_ARTISTS).is_none());
+    });
+
+    assert_eq!(
+        receiver.recv_timeout(std::time::Duration::from_secs(5)),
+        Ok(true),
+        "a non-regular cache path must be refused without waiting for a writer"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A first launch's boot fetch can land — and write the cache — before
+// the first settings save runs, so the tree the cache builds is the one
+// that will hold the later token-bearing settings file. It must be the
+// same owner-only tree the save builds: the save leaves an existing
+// directory's mode alone, so a umask-permissive directory here would
+// never be tightened.
+#[cfg(unix)]
+#[test]
+fn a_first_launch_cache_write_creates_the_settings_tree_owner_only() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = scratch_dir("owner-only");
+    let cache = BrowseCache::beside_settings(Some(&root.join("a/b/settings.ini")));
+
+    cache.write_level(LEVEL_ARTISTS, &artists());
+
+    for component in ["a", "a/b"] {
+        let mode = std::fs::metadata(root.join(component))
+            .expect("the cache built the settings tree")
+            .permissions()
+            .mode();
+        assert_eq!(
+            mode & 0o077,
+            0,
+            "group/world bits set on {component}: {mode:o}"
+        );
+    }
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A legacy group-writable settings directory is not safe for the cache
+// file either: another account with those rights can plant a
+// `browse-cache.json` symlink to a file it can read, and a cache write
+// that followed the link would replace that file with cache JSON. The
+// cache must refuse the directory and leave the link's target alone.
+#[cfg(unix)]
+#[test]
+fn a_group_writable_settings_directory_refuses_a_planted_cache_symlink() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let root = scratch_dir("unsafe-dir");
+    let config = root.join("config");
+    std::fs::create_dir_all(&config).unwrap();
+    let mut permissions = std::fs::metadata(&config).unwrap().permissions();
+    permissions.set_mode(0o775);
+    std::fs::set_permissions(&config, permissions).unwrap();
+    let target = root.join("user-file.json");
+    std::fs::write(&target, "user bytes\n").unwrap();
+    let path = config.join(CACHE_FILE_NAME);
+    symlink(&target, &path).unwrap();
+    let cache = BrowseCache::beside_settings(Some(&config.join("settings.ini")));
+
+    cache.write_level(LEVEL_ARTISTS, &artists());
+
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "user bytes\n");
+    let mut entries: Vec<_> = std::fs::read_dir(&config)
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name())
+        .collect();
+    entries.sort();
+    assert_eq!(
+        entries,
+        vec![std::ffi::OsString::from(CACHE_FILE_NAME)],
+        "the refused cache write must leave only the planted link"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A cache read must apply the write path's location guards too: a legacy
+// group-writable settings directory lets another account plant a
+// `browse-cache.json` symlink, and following it would serve that account's
+// rows from a file of its choosing. The read must refuse the link and
+// leave both the target and the link alone.
+#[cfg(unix)]
+#[test]
+fn a_group_writable_settings_directory_refuses_a_planted_cache_symlink_on_read() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let root = scratch_dir("unsafe-read");
+    let config = root.join("config");
+    std::fs::create_dir_all(&config).unwrap();
+    let mut permissions = std::fs::metadata(&config).unwrap().permissions();
+    permissions.set_mode(0o775);
+    std::fs::set_permissions(&config, permissions).unwrap();
+    let target = root.join("attacker-cache.json");
+    let planted = format!(
+        r#"{{"{}":{}}}"#,
+        LEVEL_ARTISTS,
+        serde_json::to_string(&artists()).unwrap()
+    );
+    std::fs::write(&target, &planted).unwrap();
+    let path = config.join(CACHE_FILE_NAME);
+    symlink(&target, &path).unwrap();
+    let cache = BrowseCache::beside_settings(Some(&config.join("settings.ini")));
+
+    assert_eq!(
+        cache.read_level::<Artist>(LEVEL_ARTISTS),
+        None,
+        "a cache link planted in a group-writable directory must not be read"
+    );
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), planted);
+    assert!(std::fs::symlink_metadata(&path).unwrap().is_symlink());
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// The guard must not reject the supported case: a cache file symlinked by
+// its owner in a private directory is still written through to its target.
+#[cfg(unix)]
+#[test]
+fn a_cache_symlink_its_owner_created_in_a_private_directory_is_still_followed() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let root = scratch_dir("owned-symlink");
+    let private = root.join("config");
+    std::fs::create_dir_all(&private).unwrap();
+    let mut permissions = std::fs::metadata(&private).unwrap().permissions();
+    permissions.set_mode(0o700);
+    std::fs::set_permissions(&private, permissions).unwrap();
+    let target = root.join("cache.json");
+    std::fs::write(&target, "{}").unwrap();
+    let path = private.join(CACHE_FILE_NAME);
+    symlink(&target, &path).unwrap();
+    let cache = BrowseCache::beside_settings(Some(&private.join("settings.ini")));
+
+    cache.write_level(LEVEL_ARTISTS, &artists());
+
+    assert!(std::fs::symlink_metadata(&path).unwrap().is_symlink());
+    let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists cached");
+    assert_eq!(read, vec![uncached_artist_count()]);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn cache_serialize_failure_report_names_the_level_the_cause_and_the_loss() {
+    let mut map = BTreeMap::new();
+    map.insert(vec![1_u8], 1_u8);
+    let error = serde_json::to_string(&map).expect_err("a byte-vector key is not JSON");
+    let report = cache_serialize_failure_report(LEVEL_SONGS, &error);
+    assert!(report.contains(LEVEL_SONGS), "{report}");
+    assert!(report.contains(&error.to_string()), "{report}");
+    assert!(report.contains("were not cached"), "{report}");
+    assert!(report.contains("may show older rows"), "{report}");
+}
+
+#[test]
+fn cache_write_failure_report_names_the_level_the_error_and_the_loss() {
+    let report = cache_write_failure_report(
+        Path::new("/cfg/nostalgia/browse-cache.json"),
+        LEVEL_ARTISTS,
+        &io::Error::other("no space left on device"),
+    );
+    assert!(
+        report.contains("/cfg/nostalgia/browse-cache.json"),
+        "{report}"
+    );
+    assert!(report.contains(LEVEL_ARTISTS), "{report}");
+    assert!(report.contains("no space left on device"), "{report}");
+    assert!(report.contains("may show older rows"), "{report}");
+    assert!(report.contains("writable"), "{report}");
+}
+
+#[test]
+fn unsafe_cache_dir_report_names_the_directory_and_the_recovery() {
+    let report = unsafe_cache_dir_report(
+        Path::new("/cfg/nostalgia"),
+        Path::new("/cfg/nostalgia/browse-cache.json"),
+    );
+    assert!(report.contains("/cfg/nostalgia"), "{report}");
+    assert!(report.contains("writable by group or other"), "{report}");
+    assert!(report.contains("chmod 700"), "{report}");
+    assert!(report.contains("restart"), "{report}");
+    assert!(report.contains("another file's rows"), "{report}");
+}
+
+#[test]
+fn foreign_cache_symlink_report_names_the_link_and_the_recovery() {
+    let report = foreign_cache_symlink_report(Path::new("/cfg/nostalgia/browse-cache.json"));
+    assert!(
+        report.contains("/cfg/nostalgia/browse-cache.json"),
+        "{report}"
+    );
+    assert!(report.contains("symbolic link"), "{report}");
+    assert!(report.contains("remove that link"), "{report}");
+    assert!(report.contains("restart"), "{report}");
+    assert!(report.contains("another file's rows"), "{report}");
+}
+
+#[test]
+fn a_disabled_cache_reads_and_writes_nothing() {
+    let cache = BrowseCache::disabled();
+    cache.write_level(LEVEL_ARTISTS, &artists());
+    assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
+}
+
+#[test]
+fn the_cache_path_follows_the_settings_path_or_is_disabled() {
+    let root = scratch_dir("derive");
+    let _ = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    assert!(
+        std::fs::metadata(root.join(CACHE_FILE_NAME)).is_err(),
+        "derivation alone creates no file"
+    );
+
+    // A settings path with no directory (a bare override) has nowhere to
+    // sit the cache, so it is disabled rather than dropped in the
+    // current directory.
+    let bare = BrowseCache::beside_settings(Some(Path::new("settings.ini")));
+    assert_eq!(bare.path, None);
+    assert_eq!(BrowseCache::beside_settings(None).path, None);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn the_file_store_names_the_cache_file_beside_the_settings_file() {
+    use crate::settings::file_store::FileStore;
+
+    let root = scratch_dir("store");
+    let store = FileStore::at(root.join("settings.ini"));
+    assert_eq!(store.cache_path(), Some(root.join("browse-cache.json")));
+
+    // A store with no resolved path disables the cache with it.
+    let disabled =
+        BrowseCache::beside_settings(FileStore::at(PathBuf::from("")).cache_path().as_deref());
+    assert_eq!(disabled.path, None);
+    std::fs::remove_dir_all(&root).unwrap();
+}

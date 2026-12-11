@@ -1,0 +1,63 @@
+//! The filesystem guards the cache applies before staging a write and
+//! before every read: create a missing settings tree owner-only, refuse a
+//! directory writable by group or other accounts, and refuse a cache-file
+//! symlink owned by another account.
+
+use std::io;
+use std::path::Path;
+
+use super::reports::{foreign_cache_symlink_report, unsafe_cache_dir_report};
+
+/// Applies the write path's directory and link guards before anything is
+/// staged or locked: creates a missing settings tree owner-only, refuses a
+/// directory writable by group or other accounts, and refuses a
+/// `browse-cache.json` symlink owned by another account. Returns `Ok(false)`
+/// when a guard refused the write (after reporting it) and the caller must
+/// stop.
+///
+/// The cache write also applies the settings save's two link guards before
+/// staging anything. A group- or world-writable directory can hold a
+/// `browse-cache.json` symlink another account planted, and a private
+/// directory can still hold one planted before it was tightened; following
+/// either would replace the link's target with cache JSON. Refusing the
+/// write leaves the target alone; the cache is best-effort, so a refused
+/// update merely falls back to no cache for that level.
+pub(super) fn prepare_cache_write(path: &Path) -> io::Result<bool> {
+    let Some(dir) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) else {
+        return Ok(true);
+    };
+    crate::settings::file_store::create_owner_only_dir(dir)?;
+    cache_location_is_safe(path)
+}
+
+/// Applies the settings save's directory and link guards to a cache path:
+/// refuses a directory writable by group or other accounts and a cache file
+/// symlinked by another account, reporting each refusal and returning
+/// `Ok(false)`. A missing cache path is normal (no file to read yet) and the
+/// link check allows it; the directory check still runs, so a cache that does
+/// not exist yet cannot be raced in through a writable directory. Shared by
+/// the write path (after it builds the tree) and both read paths, so a cache
+/// write cannot be redirected to overwrite a file and a cache read cannot be
+/// fed rows from a file another account chose.
+pub(super) fn cache_location_is_safe(path: &Path) -> io::Result<bool> {
+    let Some(dir) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) else {
+        return Ok(true);
+    };
+    match crate::settings::file_store::settings_directory_is_private(dir) {
+        Ok(true) => {}
+        Ok(false) => {
+            eprintln!("{}", unsafe_cache_dir_report(dir, path));
+            return Ok(false);
+        }
+        Err(error) => return Err(error),
+    }
+    match crate::settings::file_store::settings_symlink_is_foreign(path, dir) {
+        Ok(false) => {}
+        Ok(true) => {
+            eprintln!("{}", foreign_cache_symlink_report(path));
+            return Ok(false);
+        }
+        Err(error) => return Err(error),
+    }
+    Ok(true)
+}

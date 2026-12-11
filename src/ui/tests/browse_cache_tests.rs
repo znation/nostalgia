@@ -3,7 +3,7 @@
 //! serves those rows with the cached-library note instead of the report —
 //! unless the cache holds nothing usable, which leaves the report unchanged.
 //! The file format, path derivation, and corrupt-file fallback are pinned in
-//! `src/settings/cache.rs`; these tests pin the handlers around them.
+//! `src/settings/cache/tests.rs`; these tests pin the handlers around them.
 
 use crate::settings::cache::{self, BrowseCache, CACHED_LIBRARY_NOTE};
 use std::path::{Path, PathBuf};

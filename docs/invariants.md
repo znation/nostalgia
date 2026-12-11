@@ -422,13 +422,14 @@ sentinel rows are not cached rows), and derived display data the model types mar
 labels from that shape.
 
 **Enforced by.** `crate::settings::cache::BrowseCache` in `src/settings/cache.rs` (the JSON map
-read/rewrite, best-effort on both sides; the bounded regular-file read in `read_cache_file`; the
-owner-only tree build through
-`FileStore`'s `create_owner_only_dir`; the directory-privacy and foreign-symlink refusals through
-`FileStore`'s `settings_directory_is_private` and `settings_symlink_is_foreign`, reported by
-`unsafe_cache_dir_report` and `foreign_cache_symlink_report`, and a generic write failure by
-`cache_write_failure_report`, a lock failure by `cache_lock_failure_report`, and the advisory
-lock by `CacheLock::acquire`) and `FileStore::cache_path` in
+read/rewrite and the bounded regular-file read in `read_cache_file`, best-effort on both sides;
+the owner-only tree build and the directory-privacy and foreign-symlink refusals in
+`src/settings/cache/safety.rs`, which call `FileStore`'s `create_owner_only_dir`,
+`settings_directory_is_private`, and `settings_symlink_is_foreign` and report through
+`unsafe_cache_dir_report` and `foreign_cache_symlink_report` in `src/settings/cache/reports.rs`,
+along with a generic write failure by `cache_write_failure_report` and a lock failure by
+`cache_lock_failure_report`; and the advisory lock by `CacheLock::acquire` in
+`src/settings/cache/lock.rs`) and `FileStore::cache_path` in
 `src/settings/file_store.rs` (the path derivation). The `*Loaded` handlers in
 `src/ui/handlers/browse/fetch.rs` call `BrowseCache::write_level` after storing; the
 `*LoadFailed` handlers call `fail_serving_cache`, which reads the level and either serves it
@@ -446,25 +447,25 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_cached_serve_appends_the_note_to_the_list_footer` (in `src/ui/tests/browse_cache_tests.rs`)
 - `each_failure_level_serves_its_own_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
 - `replacing_or_clearing_or_failing_a_list_drops_the_cache_note` (in `src/ui/browse/tests.rs`)
-- `a_written_level_reads_back_through_the_same_key` (in `src/settings/cache.rs`)
-- `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write` (in `src/settings/cache.rs`)
-- `read_level_refuses_a_cache_file_larger_than_the_cap` (in `src/settings/cache.rs`)
-- `read_level_refuses_a_non_regular_cache_file_without_blocking` (in `src/settings/cache.rs`)
-- `a_first_launch_cache_write_creates_the_settings_tree_owner_only` (in `src/settings/cache.rs`)
-- `a_group_writable_settings_directory_refuses_a_planted_cache_symlink` (in `src/settings/cache.rs`)
-- `a_group_writable_settings_directory_refuses_a_planted_cache_symlink_on_read` (in `src/settings/cache.rs`)
-- `a_cache_symlink_its_owner_created_in_a_private_directory_is_still_followed` (in `src/settings/cache.rs`)
-- `unsafe_cache_dir_report_names_the_directory_and_the_recovery` (in `src/settings/cache.rs`)
-- `foreign_cache_symlink_report_names_the_link_and_the_recovery` (in `src/settings/cache.rs`)
-- `cache_write_failure_report_names_the_level_the_error_and_the_loss` (in `src/settings/cache.rs`)
-- `writing_one_level_preserves_the_others` (in `src/settings/cache.rs`)
-- `a_later_write_keeps_the_levels_an_earlier_write_stored` (in `src/settings/cache.rs`)
-- `a_write_after_another_cache_rewrote_the_file_keeps_its_levels` (in `src/settings/cache.rs`)
-- `a_write_racing_another_cache_keeps_both_levels` (in `src/settings/cache.rs`)
-- `a_disabled_cache_reads_and_writes_nothing` (in `src/settings/cache.rs`)
-- `the_cache_file_sits_beside_the_settings_file_and_carries_every_level` (in `src/settings/cache.rs`)
-- `the_cache_path_follows_the_settings_path_or_is_disabled` (in `src/settings/cache.rs`)
-- `the_file_store_names_the_cache_file_beside_the_settings_file` (in `src/settings/cache.rs`)
+- `a_written_level_reads_back_through_the_same_key` (in `src/settings/cache/tests.rs`)
+- `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write` (in `src/settings/cache/tests.rs`)
+- `read_level_refuses_a_cache_file_larger_than_the_cap` (in `src/settings/cache/tests.rs`)
+- `read_level_refuses_a_non_regular_cache_file_without_blocking` (in `src/settings/cache/tests.rs`)
+- `a_first_launch_cache_write_creates_the_settings_tree_owner_only` (in `src/settings/cache/tests.rs`)
+- `a_group_writable_settings_directory_refuses_a_planted_cache_symlink` (in `src/settings/cache/tests.rs`)
+- `a_group_writable_settings_directory_refuses_a_planted_cache_symlink_on_read` (in `src/settings/cache/tests.rs`)
+- `a_cache_symlink_its_owner_created_in_a_private_directory_is_still_followed` (in `src/settings/cache/tests.rs`)
+- `unsafe_cache_dir_report_names_the_directory_and_the_recovery` (in `src/settings/cache/tests.rs`)
+- `foreign_cache_symlink_report_names_the_link_and_the_recovery` (in `src/settings/cache/tests.rs`)
+- `cache_write_failure_report_names_the_level_the_error_and_the_loss` (in `src/settings/cache/tests.rs`)
+- `writing_one_level_preserves_the_others` (in `src/settings/cache/tests.rs`)
+- `a_later_write_keeps_the_levels_an_earlier_write_stored` (in `src/settings/cache/tests.rs`)
+- `a_write_after_another_cache_rewrote_the_file_keeps_its_levels` (in `src/settings/cache/tests.rs`)
+- `a_write_racing_another_cache_keeps_both_levels` (in `src/settings/cache/tests.rs`)
+- `a_disabled_cache_reads_and_writes_nothing` (in `src/settings/cache/tests.rs`)
+- `the_cache_file_sits_beside_the_settings_file_and_carries_every_level` (in `src/settings/cache/tests.rs`)
+- `the_cache_path_follows_the_settings_path_or_is_disabled` (in `src/settings/cache/tests.rs`)
+- `the_file_store_names_the_cache_file_beside_the_settings_file` (in `src/settings/cache/tests.rs`)
 
 ## Signed-out Recently Played
 
@@ -2050,10 +2051,10 @@ umask cannot make the directory holding the token-bearing file and its staged
 replacements group- or world-accessible. The offline browse cache's write
 builds a missing settings tree the same way, because on a first launch the
 boot fetch's cache write can land before the first save
-(`src/settings/cache.rs`'s `write_cache` calls the same
+(`src/settings/cache/safety.rs`'s `prepare_cache_write` calls the same
 `create_owner_only_dir`; test
 `a_first_launch_cache_write_creates_the_settings_tree_owner_only` in
-`src/settings/cache.rs`). The remote-control listener builds its fallback socket
+`src/settings/cache/tests.rs`). The remote-control listener builds its fallback socket
 directory the same way: when the socket sits beside the settings file, the listener can start
 before the first save, so an umask-default directory it created would leave the later
 save's owner-only guard refusing to write (`src/ipc/unix.rs`'s `bind` calls the same

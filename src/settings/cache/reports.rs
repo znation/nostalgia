@@ -1,0 +1,74 @@
+//! The stderr diagnostics for a cache update or read that was skipped.
+
+use std::io;
+use std::path::Path;
+
+/// The diagnostic for a cache update that could not take the cross-process
+/// lock: names the file, the level whose rows were being written, the OS
+/// error, and what the skip costs, so a cache that stops refreshing while
+/// another player holds the lock is diagnosable.
+pub(super) fn cache_lock_failure_report(path: &Path, level: &str, error: &io::Error) -> String {
+    format!(
+        "could not lock the offline browse cache at {}: {error}; the {level} rows were not \
+         cached, so a later failed fetch of that level may show older rows (close any other \
+         player using the same settings directory, or check that the cache directory is \
+         writable, then try again)",
+        path.display()
+    )
+}
+
+/// The diagnostic for a cache update whose rows could not be serialized:
+/// names the level and the serializer's cause, and what the skip costs, so a
+/// cache that stops refreshing says why even though the cache file itself was
+/// never touched. Serialization happens before any cache path is read or
+/// written, so there is no path to name.
+pub(super) fn cache_serialize_failure_report(level: &str, error: &serde_json::Error) -> String {
+    format!(
+        "could not serialize the {level} rows for the offline browse cache: {error}; the {level} \
+         rows were not cached, so a later failed fetch of that level may show older rows"
+    )
+}
+
+/// The diagnostic for a cache update that failed for any reason other than a
+/// link guard: names the file, the level whose rows were being written, the
+/// OS error, what the failure costs — that level's rows may still be the older
+/// cached ones — and where to look, so a cache that silently stops refreshing
+/// is diagnosable.
+pub(super) fn cache_write_failure_report(path: &Path, level: &str, error: &io::Error) -> String {
+    format!(
+        "could not update the offline browse cache at {}: {error}; the {level} rows may not \
+         have been cached, so a later failed fetch of that level may show older rows (check that \
+         the cache file and its directory are writable and that the disk has space)",
+        path.display()
+    )
+}
+
+/// The diagnostic for a cache read or update refused because the settings
+/// directory is writable by group or other accounts: names the directory, why
+/// the read or update stopped, and the mode fix, so a cache that stops being
+/// used says what to change instead of failing silently.
+pub(super) fn unsafe_cache_dir_report(directory: &Path, path: &Path) -> String {
+    format!(
+        "refusing to use the offline browse cache {}: its directory {} is writable by group or \
+         other accounts, which could replace the cache file with a link and feed the player \
+         another file's rows or overwrite the file that link names; make that directory \
+         owner-only (for example chmod 700 {}) and restart to use the cache again",
+        path.display(),
+        directory.display(),
+        directory.display()
+    )
+}
+
+/// The diagnostic for a cache read or update refused because the cache path is
+/// a symlink some other account created: names the link, why the read or
+/// update stopped, and the recovery, so a planted link left behind after its
+/// directory was tightened cannot redirect the cache read or write.
+pub(super) fn foreign_cache_symlink_report(path: &Path) -> String {
+    format!(
+        "refusing to use the offline browse cache {}: it is a symbolic link created by another \
+         account, which could feed the player another file's rows or make the cache overwrite a \
+         file that account chose; remove that link (the next cache update then writes a regular \
+         file) and restart to use the cache again",
+        path.display()
+    )
+}
