@@ -66,6 +66,41 @@ impl WinampPlayer {
         }
     }
 
+    /// The song id of the track [`Self::file_info_track`] names, resolved the
+    /// same way — the selected row's `Song::id` when one is picked, otherwise
+    /// the current track id — so the Edit note box's submit and the File info
+    /// panel's `Notes:` line key the note to the song the panel names.
+    pub(in crate::ui) fn file_info_track_id(&self) -> Option<String> {
+        let selected_id = match self.current_view {
+            CurrentView::Songs => self
+                .songs
+                .selected()
+                .and_then(|index| self.songs.items.get(index))
+                .map(|song| song.id.clone()),
+            CurrentView::AllSongs => self
+                .all_songs
+                .selected()
+                .and_then(|index| self.all_songs.items.get(index))
+                .map(|song| song.id.clone()),
+            CurrentView::RecentlyPlayed => self
+                .recently_played
+                .selected()
+                .and_then(|index| self.recently_played.items.get(index))
+                .map(|song| song.id.clone()),
+            _ => None,
+        };
+        selected_id.or_else(|| self.state.blocking_lock().current_track.clone())
+    }
+
+    /// The saved note of the track [`Self::file_info_track`] names, or `None`
+    /// when the track has none (or the panel names no track). The File info
+    /// branch of `ui::screen::overlay` passes this to
+    /// `views::view_file_info_overlay` for its `Notes:` line.
+    pub(in crate::ui) fn file_info_note(&self) -> Option<String> {
+        let id = self.file_info_track_id()?;
+        self.state.blocking_lock().notes.get(&id).cloned()
+    }
+
     /// The title iced gives the application window. It follows the Now Playing
     /// bar: the current track's number, artist, and title, resolved against
     /// [`Self::known_tracks`], then ` - nostalgia`. With no current track or an

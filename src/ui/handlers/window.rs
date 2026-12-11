@@ -307,6 +307,11 @@ pub(in crate::ui) fn escape_pressed(player: &mut WinampPlayer) -> Task<Message> 
 pub(in crate::ui) fn toggle_file_info(player: &mut WinampPlayer) -> Task<Message> {
     if player.file_info_visible {
         player.file_info_visible = false;
+        // A close from the shortcut while the Edit note box is over the panel
+        // hides both (the overlay branch draws the box only over an open File
+        // info); clear the box's flag and text so a reopen starts clean.
+        player.note_edit_open = false;
+        player.note_edit_text.clear();
         return Task::none();
     }
     if player.file_info_track().is_none() {

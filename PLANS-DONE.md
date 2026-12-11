@@ -5,6 +5,28 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Media notes (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
+
+**Why:** Winamp 2.x stores a per-song note (the ID3 comment) and shows it in
+the file info dialog; Nostalgia's File info panel is read-only and Apple's
+metadata cannot carry a user note, so the note has nowhere to live.
+
+**Approach:** settings lines `note-<song-id>=<one line>` (the writer already
+flattens line breaks; `Settings` gains a `BTreeMap<String, String>` and
+`settings/text/` parses/renders the lines like `eq_custom_preset=`). The
+File info overlay (`src/ui/views/file_info.rs::view_file_info_overlay`) takes
+an optional note and draws a `Notes:` line when present, plus an `Edit note`
+button opening the naming-panel text input; submitting publishes
+`Message::SaveNote(id, text)` (empty text deletes the line).
+
+**Files touched:** `src/settings.rs`, `src/settings/text/`,
+`src/ui/views/file_info.rs`, `src/ui/handlers/` (file-info arm), `src/ui/message.rs`,
+tests, `docs/usage.md`.
+
+**Acceptance:** saving a note for the current track draws the `Notes:` line in
+File info and persists it through a settings round-trip; empty text removes it;
+a song with no note draws no line and no stale note; `make check` passes.
+
 ### Gapless preview advance (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
 
 **Why:** every advance pays a full download-and-decode gap: `handle_play`

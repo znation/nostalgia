@@ -7,7 +7,7 @@ use crate::ui::{message::Message, player::WinampPlayer, views};
 use iced::Element;
 
 /// Draws at most one panel over `base`. The first visible panel in this order
-/// wins — About, the options menu, File info, Jump to time, Save list, Save
+/// wins — About, the options menu, the Edit note box, File info, Jump to time, Save list, Save
 /// preset, Play URL, Sort, the browse context menu, Jump to File — and every
 /// panel is
 /// skipped while `player.shaded`
@@ -41,9 +41,16 @@ pub(super) fn apply_overlays<'a>(
             },
             player.options_selected,
         )
+    } else if player.note_edit_open && player.file_info_visible && !player.shaded {
+        views::view_note_edit_overlay(base, &player.note_edit_text)
     } else if player.file_info_visible && !player.shaded {
         match player.file_info_track() {
-            Some((track, format)) => views::view_file_info_overlay(base, track, format),
+            Some((track, format)) => views::view_file_info_overlay(
+                base,
+                track,
+                format,
+                player.file_info_note().as_deref(),
+            ),
             None => base,
         }
     } else if player.jump_time_visible && !player.shaded {

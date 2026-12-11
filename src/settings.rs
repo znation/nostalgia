@@ -108,6 +108,13 @@ pub struct Settings {
     /// straight through, so the file keeps the `resume-<song-id>=<seconds>`
     /// line and the boot `apply_to` replays it into the next launch's state.
     resume_positions: BTreeMap<String, u64>,
+    /// The user's per-song notes, keyed by song id — the file's
+    /// `note-<song-id>=<one line>` rows, shown by the File info panel and
+    /// written by its `Edit note` box. Held in [`AppState`] like
+    /// [`AppState::resume_positions`], so the snapshot carries the whole map
+    /// straight through and `apply_to` restores it into the next launch's
+    /// state.
+    notes: BTreeMap<String, String>,
     /// The user's track-name format from the file's `title_format=` line, or
     /// `None` for the built-in `<number><artist> - <title>` naming. Free
     /// text; the tokens (`%a`, `%t`, `%n`, `%l`, `%%`) are the presentation
@@ -154,6 +161,7 @@ impl Default for Settings {
             window_position: None,
             library_view: LibraryView::Artists,
             resume_positions: BTreeMap::new(),
+            notes: BTreeMap::new(),
             title_format: None,
             music_kit_user_token: Secret::none(),
         }
@@ -195,6 +203,7 @@ impl Settings {
             window_position: None,
             library_view: LibraryView::Artists,
             resume_positions: state.resume_positions.clone(),
+            notes: state.notes.clone(),
             // The player's title format: same UI-owned rule as the flags
             // below, `apply_to` deliberately leaves it alone.
             title_format: None,
@@ -390,6 +399,7 @@ impl Settings {
         state.set_balance(self.balance);
         state.current_track = self.current_track.clone();
         state.resume_positions = self.resume_positions.clone();
+        state.notes = self.notes.clone();
         state.repeat = self.repeat;
         state.shuffle = self.shuffle;
         state.manual_advance = self.manual_advance;
@@ -432,6 +442,16 @@ impl Settings {
     #[must_use]
     pub fn resume_positions(&self) -> &BTreeMap<String, u64> {
         &self.resume_positions
+    }
+
+    /// The user's per-song notes, keyed by song id, in id order. Held in
+    /// [`AppState`] like the resume positions, so the snapshot carries the
+    /// whole map straight through [`Self::from_state`] and [`Self::apply_to`]
+    /// restores it into the next launch's state; the File info panel reads it
+    /// for its `Notes:` line and its `Edit note` box.
+    #[must_use]
+    pub fn notes(&self) -> &BTreeMap<String, String> {
+        &self.notes
     }
 
     /// The song lists the player saved through the browse `Save list`
@@ -478,6 +498,7 @@ impl Settings {
             window_position,
             library_view,
             resume_positions,
+            notes,
             title_format,
             music_kit_user_token,
         } = self;
@@ -502,6 +523,7 @@ impl Settings {
             && *window_position == other.window_position
             && *library_view == other.library_view
             && *resume_positions == other.resume_positions
+            && *notes == other.notes
             && *title_format == other.title_format
             && *music_kit_user_token == other.music_kit_user_token
     }

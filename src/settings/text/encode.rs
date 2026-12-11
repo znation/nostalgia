@@ -105,6 +105,21 @@ impl Settings {
             text.push_str(&one_line(id));
             text.push_str(&format!("={seconds}\n"));
         }
+        // One line per user note, beside the resume rows above: the key is
+        // `note-` plus the song id, and the value is the note's one whole
+        // row (the Edit note box submits one line, and `one_line` keeps any
+        // other producer honest). Unlike the resume map, every entry is
+        // kept, so a rewritten file carries one row per noted song; a
+        // `BTreeMap` keeps the lines in id order so the file is stable. A
+        // conditional line, like `resume-<id>=`: an empty map writes none,
+        // so its absence is the no-notes documentation.
+        for (id, note) in &self.notes {
+            text.push_str("note-");
+            text.push_str(&one_line(id));
+            text.push('=');
+            text.push_str(&one_line(note));
+            text.push('\n');
+        }
         // One line for the signed-out Recently Played list, beside the saved
         // lists it shares the id-list shape with: ids only (an id is a
         // catalog id or a `song-N`-shaped sample id), no name, so no `:`

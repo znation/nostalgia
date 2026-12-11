@@ -9,6 +9,7 @@
 //! `playback::preview`; the track-id-to-song resolutions through the service
 //! seam in `playback::resolve`; the volume, balance, seek nudges, and equalizer audio
 //! controls in `mixer`; the Save preset naming panel in `save_preset`; the
+//! File info panel's Edit note box and its note write in `file_info`; the
 //! OPTIONS menu's `Play URL...` row and its panel in `play_url`; the
 //! browse row presses in `browse::selection`, the
 //! Artist-view lists and the Back/Reload navigation in `browse::lists`, and
@@ -21,6 +22,7 @@
 //! never reaches into another's code.
 
 pub(super) mod browse;
+pub(super) mod file_info;
 pub(super) mod jump;
 pub(super) mod mixer;
 pub(super) mod play_url;

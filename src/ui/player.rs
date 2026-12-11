@@ -306,6 +306,16 @@ pub(in crate::ui) struct WinampPlayer {
     /// [`Self::jump_time_visible`], [`Self::jump_file_visible`], and
     /// [`Self::play_url_open`] holds.
     pub(in crate::ui) file_info_visible: bool,
+    /// Whether the transient Edit note naming panel is drawn over the File
+    /// info panel. `Message::ToggleNoteEdit` — the File info panel's `Edit
+    /// note` button — flips it; the File info flag stays up underneath, so
+    /// closing the box lands back on the panel. It is closed at launch and
+    /// deliberately not persisted, like the panel it serves.
+    pub(in crate::ui) note_edit_open: bool,
+    /// The Edit note box's typed text, prefilled with the named track's saved
+    /// note (an empty box when none is saved) each time it opens. Cleared
+    /// when the File info panel closes; not persisted.
+    pub(in crate::ui) note_edit_text: String,
     /// Whether the transient Jump to time panel is drawn over the normal-mode
     /// tree. `Message::ToggleJumpTime` flips it; it is closed at launch and
     /// deliberately not persisted. At most one of this,
@@ -586,6 +596,8 @@ impl WinampPlayer {
             options_visible: false,
             options_selected: 0,
             file_info_visible: false,
+            note_edit_open: false,
+            note_edit_text: String::new(),
             jump_time_visible: false,
             jump_time_query: String::new(),
             jump_time_note: None,
@@ -633,6 +645,8 @@ impl WinampPlayer {
         self.about_visible = false;
         self.options_visible = false;
         self.file_info_visible = false;
+        self.note_edit_open = false;
+        self.note_edit_text.clear();
         self.jump_time_visible = false;
         self.save_preset_open = false;
         self.save_list_open = false;
@@ -651,6 +665,7 @@ impl WinampPlayer {
         self.about_visible
             || self.options_visible
             || self.file_info_visible
+            || self.note_edit_open
             || self.jump_time_visible
             || self.save_preset_open
             || self.save_list_open

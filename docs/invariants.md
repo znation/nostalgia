@@ -1422,7 +1422,17 @@ nothing. The writer flattens a `\r`/`\n` in the saved id to spaces, keeping the
 line-based file whole, like the `recently_played=` ids above. A `resume-<id>=` line's codec: the
 seconds value is a non-negative whole number, a non-number (or empty) value and an id-less key
 are unusable lines reported like every other, a repeated id loads as the later row, and a file
-without the line boots with no resume position. The restored id is resolved into a `known_tracks` entry at launch
+without the line boots with no resume position. Each user note rides beside it as another
+`AppState`-held value (`notes`): the File info panel's `Edit note` box dispatches
+`Message::SaveNote { id, text }`, whose handler (`handlers::file_info::save_note`) stores the
+trimmed text for that song's id under the shared state lock — an empty or blank text removes
+the entry — and the persist after the message saves the map as `note-<song-id>=<one line>` rows,
+one per noted song, in id order (a note equal to the saved one writes nothing, like every
+unchanged message). Unlike the resume position, the map keeps every entry when the play moves.
+A `note-<id>=` line's codec: the value is the note text kept verbatim (the writer flattens a
+line break to spaces, like the id rows), an empty value and an id-less key are unusable lines
+reported like every other, a repeated id loads as the later row, and a file without the rows
+boots with no notes. The restored id is resolved into a `known_tracks` entry at launch
 (`Message::ResolveCurrentTrack` →
 `handlers::playback::resolve::resolve_current_track` and
 `current_track_resolved`; `AppleMusicService::resolve_song` answers a sample-library id
@@ -1550,6 +1560,8 @@ arm those controls press.
 
 **Pinned by.**
 - `resume_position_lines_round_trip_and_skip_the_malformed_values` (in `src/settings/tests.rs`)
+- `note_lines_round_trip_and_skip_the_malformed_values` (in `src/settings/tests.rs`)
+- `a_later_note_line_replaces_an_earlier_one_for_the_same_id` (in `src/settings/tests.rs`)
 - `a_later_resume_line_replaces_an_earlier_one_for_the_same_id` (in `src/settings/tests.rs`)
 - `a_saved_resume_position_seeks_the_fresh_preview_once` (in `src/apple_music/tests/play_track.rs`)
 - `a_saved_position_for_another_song_seeks_nothing` (in `src/apple_music/tests/play_track.rs`)
@@ -2605,15 +2617,41 @@ and the `autoscroll=` settings line added 2026-10-29 by the feature role.
   or `44 KHZ MONO` when the backend reports no bitrate) only while
   `WinampPlayer::playback_format` is `Some`, formatted from
   `views::now_playing::format_playback_prefix` and `views::now_playing::channel_mode_label`;
-  with `None` the panel draws no format line. `Close` and the backdrop each publish one
+  with `None` the panel draws no format line. Between the format line (or the length, when no
+  format draws) and the button row, it also draws one `Notes: …` line only while
+  `WinampPlayer::file_info_note()` answers a saved note for the track the panel names; with none
+  the panel draws no note line, so a noteless track never shows a stale one. The button row
+  holds an `Edit note` button beside `Close`.
+- The `Edit note` button publishes one `Message::ToggleNoteEdit`, which
+  `handlers::file_info::toggle_note_edit` maps to a flip of `WinampPlayer::note_edit_open` (the
+  File info flag stays up underneath, so closing the box lands back on File info). Opening
+  needs the id `WinampPlayer::file_info_track_id` resolves — the same selection-or-current-track
+  resolution `file_info_track` names — and without one the flag stays as it was. Opening
+  prefills `WinampPlayer::note_edit_text` with the named track's saved note (an empty box when
+  none is saved) and focuses and selects the box. A keystroke stores the text through
+  `Message::NoteEditChanged`. While the flag holds, `views::view_note_edit_overlay` — the shared
+  naming panel (`EDIT NOTE` heading, no `Delete` row, since a cleared box submitted is the
+  deletion) — stacks over the panel: `Close` and the backdrop each publish one
+  `Message::ToggleNoteEdit`, and `Save` and Enter in the box publish one
+  `Message::NoteEditSubmitted`. The submit closes the box, resolves the track's id, and
+  dispatches `Message::SaveNote { id, text }`, whose handler
+  (`handlers::file_info::save_note`) stores the trimmed text as that song's note under the
+  shared state lock or removes the song's note when the text is empty or blank; the persist
+  after the message writes the file's `note-<song-id>=` row (see `## Settings persistence`).
+  Closing File info itself (`Alt+3` again, or Escape through `close_transient_panels`) also
+  clears the box's flag and text.
+- `Close` and the backdrop each publish one
   `Message::ToggleFileInfo`; a press on the panel's
   chrome publishes `Message::Ignored`. The shade branch never draws the panel.
 
 **Enforced by.** `shortcuts::file_info_shortcut`,
 `views::now_playing::indicator::lcd_indicator_message`, `handlers::window::toggle_file_info`,
-`views::file_info::view_file_info_overlay`, `views::modal::modal_overlay`,
-`views::now_playing::format_playback_prefix`, `views::now_playing::channel_mode_label`, and the
-overlay branch of `ui::screen::view`.
+`WinampPlayer::file_info_track_id`, `WinampPlayer::file_info_note`,
+`views::file_info::view_file_info_overlay`, `views::file_info::view_note_edit_overlay`,
+`views::modal::modal_overlay`, `views::modal::view_naming_panel`,
+`views::now_playing::format_playback_prefix`, `views::now_playing::channel_mode_label`,
+`handlers::file_info::{toggle_note_edit, note_edit_changed, note_edit_submitted, save_note}`, and
+the overlay branch of `ui::screen::view`.
 
 **Pinned by.**
 - `message_for_maps_alt_3_to_file_info` (in `src/ui/shortcuts/tests.rs`)
@@ -2624,6 +2662,11 @@ overlay branch of `ui::screen::view`.
 - `file_info_and_about_close_each_other` (in `src/ui/tests/window_tests.rs`)
 - `toggle_file_info_while_shaded_restores_the_window_first` (in `src/ui/tests/window_tests.rs`)
 - `file_info_overlay_draws_the_title_artist_album_and_length` (in `src/ui/views/tests/file_info.rs`)
+- `file_info_overlay_draws_the_saved_note_and_omits_it_without_one` (in `src/ui/views/tests/file_info.rs`)
+- `note_edit_overlay_draws_its_heading_and_row` (in `src/ui/views/tests/file_info.rs`)
+- `edit_note_saves_and_draws_the_note` (in `src/ui/tests/file_info_tests.rs`)
+- `edit_note_prefills_the_saved_note_and_a_blank_submit_removes_it` (in `src/ui/tests/file_info_tests.rs`)
+- `closing_the_note_edit_box_returns_to_the_file_info_panel` (in `src/ui/tests/file_info_tests.rs`)
 - `file_info_overlay_omits_the_album_line_when_the_source_supplied_none` (in `src/ui/views/tests/file_info.rs`)
 - `file_info_overlay_draws_the_tracks_year` (in `src/ui/views/tests/file_info.rs`)
 - `file_info_overlay_omits_the_year_line_without_one` (in `src/ui/views/tests/file_info.rs`)

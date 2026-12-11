@@ -5,6 +5,9 @@ fn state_with_every_field_set() -> AppState {
     state.set_volume(0.8);
     state.current_track = Some("song-1".to_string());
     state.resume_positions.insert("song-1".to_string(), 37);
+    state
+        .notes
+        .insert("song-1".to_string(), "Great take".to_string());
     state.set_balance(-0.35);
     state.repeat = true;
     state.shuffle = true;
@@ -879,6 +882,67 @@ fn resume_position_lines_round_trip_and_skip_the_malformed_values() {
     let (loaded, reports) = Settings::from_text_with_reports("resume-song-1=\nresume-=5\n");
     assert_eq!(loaded.resume_positions, BTreeMap::new());
     assert_eq!(reports.len(), 2, "{reports:?}");
+}
+
+// The note rows round-trip like the resume rows beside them, and their two
+// unusable forms — an empty note and an id-less key — report instead of
+// resetting silently.
+#[test]
+fn note_lines_round_trip_and_skip_the_malformed_values() {
+    let none = Settings::default();
+    assert_eq!(none.notes.len(), 0);
+    assert!(
+        !none.to_text().contains("note-"),
+        "an empty map writes no note line"
+    );
+    assert_eq!(
+        Settings::from_text("volume=0.5\n").notes,
+        BTreeMap::new(),
+        "a missing note line must fall back to no note"
+    );
+
+    let mut saved = none.clone();
+    saved
+        .notes
+        .insert("song-1".to_string(), "Great take".to_string());
+    saved
+        .notes
+        .insert("album-9".to_string(), "Buy this one".to_string());
+    let text = saved.to_text();
+    assert!(text.contains("note-song-1=Great take"), "{text}");
+    assert!(text.contains("note-album-9=Buy this one"), "{text}");
+    assert_eq!(
+        Settings::from_text(&text),
+        saved,
+        "both rows must survive the round trip"
+    );
+
+    // An empty note is unusable (the file cannot tell it from a deleted
+    // note) and an id-less key is unusable too; both are reported, and the
+    // other lines still load.
+    let (loaded, reports) =
+        Settings::from_text_with_reports("note-song-1=\nnote-=5\nvolume=0.25\n");
+    assert_eq!(loaded.notes, BTreeMap::new());
+    assert_eq!(loaded.volume, 0.25);
+    assert_eq!(reports.len(), 2, "{reports:?}");
+    assert!(
+        reports.iter().any(|report| report.contains("line 1")),
+        "the empty note's line number must be reported: {reports:?}"
+    );
+}
+
+// The note rows behave like the resume rows below: a repeated id is the
+// file's later row, so a hand-appended correction wins over the row above it.
+#[test]
+fn a_later_note_line_replaces_an_earlier_one_for_the_same_id() {
+    let (loaded, reports) =
+        Settings::from_text_with_reports("note-song-1=First\nnote-song-1=Second\n");
+    assert!(reports.is_empty(), "{reports:?}");
+    assert_eq!(
+        loaded.notes.get("song-1"),
+        Some(&"Second".to_string()),
+        "the later row must win"
+    );
 }
 
 // Repeated rows for one id are the file's later row, like the preset rows:

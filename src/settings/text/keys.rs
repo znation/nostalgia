@@ -79,6 +79,23 @@ impl Settings {
         }
     }
 
+    /// Apply a `note-<id>` line: the id between the prefix and the `=` is
+    /// the song id (kept verbatim, like `resume-`'s) and `value` is the
+    /// note's text. An empty id or an empty value leaves the map alone and
+    /// returns `false` so the caller reports the line — an empty value is
+    /// unusable here because the file cannot distinguish it from a deleted
+    /// note, and deleting goes through the `Edit note` box instead.
+    pub(super) fn parse_note(&mut self, key: &str, value: &str) -> bool {
+        let Some(id) = key.strip_prefix("note-").filter(|id| !id.is_empty()) else {
+            return false;
+        };
+        if value.is_empty() {
+            return false;
+        }
+        self.notes.insert(id.to_string(), value.to_string());
+        true
+    }
+
     /// Apply a `resume-<id>` line: the id between the prefix and the `=` is
     /// the song id (kept verbatim, like `current_track`'s value) and `value`
     /// is the seconds it had reached. An empty id or a non-number value

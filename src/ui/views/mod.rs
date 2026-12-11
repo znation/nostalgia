@@ -65,7 +65,7 @@ pub use browse::{
 };
 pub use browse_context::view_browse_context_overlay;
 pub use equalizer::view_equalizer;
-pub use file_info::view_file_info_overlay;
+pub use file_info::{NOTE_EDIT_INPUT_ID, view_file_info_overlay, view_note_edit_overlay};
 pub use jump_file::{
     JUMP_FILE_INPUT_ID, JUMP_FILE_LIST_ID, JUMP_FILE_LIST_PADDING, JUMP_FILE_PAGE_ROWS,
     JUMP_FILE_ROW_HEIGHT, JUMP_FILE_ROW_SPACING, view_jump_file_overlay,

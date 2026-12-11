@@ -410,3 +410,89 @@ fn resolve_current_track_skips_the_work_an_already_known_track_needs() {
     let task = super::handlers::playback::resolve::resolve_current_track(&mut player);
     assert_no_task(task);
 }
+
+// The Edit note flow saves the typed note for the File info panel's track and
+// the panel then draws it: open the box (empty prefill — no note is saved),
+// type, submit, and the state map carries the note and the root view draws
+// the `Notes:` line.
+#[test]
+fn edit_note_saves_and_draws_the_note() {
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Opening");
+    player.file_info_visible = true;
+
+    let _ = update(&mut player, Message::ToggleNoteEdit);
+    assert!(player.note_edit_open);
+    assert!(player.note_edit_text.is_empty(), "no note is saved");
+
+    let _ = update(&mut player, Message::NoteEditChanged("Great take".into()));
+    let _ = update(&mut player, Message::NoteEditSubmitted);
+    assert!(!player.note_edit_open, "the submit closes the box");
+    assert!(player.file_info_visible, "the File info panel stays open");
+    assert_eq!(
+        state
+            .blocking_lock()
+            .notes
+            .get("song-1")
+            .map(String::as_str),
+        Some("Great take")
+    );
+
+    let texts: Vec<String> = captured_root_view_text_bounds(&player)
+        .texts()
+        .map(str::to_owned)
+        .collect();
+    assert!(
+        texts.iter().any(|text| text == "Notes: Great take"),
+        "the panel must draw the saved note: {texts:?}"
+    );
+}
+
+// Opening the box prefills it with the saved note, and a blank submit deletes
+// the note — the state map entry is gone and the panel draws no `Notes:`
+// line.
+#[test]
+fn edit_note_prefills_the_saved_note_and_a_blank_submit_removes_it() {
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Opening");
+    state
+        .blocking_lock()
+        .notes
+        .insert("song-1".to_string(), "Great take".to_string());
+    player.file_info_visible = true;
+
+    let _ = update(&mut player, Message::ToggleNoteEdit);
+    assert_eq!(player.note_edit_text, "Great take");
+
+    let _ = update(&mut player, Message::NoteEditChanged("   ".into()));
+    let _ = update(&mut player, Message::NoteEditSubmitted);
+    assert!(!state.blocking_lock().notes.contains_key("song-1"));
+
+    let capture = captured_root_view_text_bounds(&player);
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.iter().all(|text| !text.starts_with("Notes:")),
+        "a deleted note must draw no line: {texts:?}"
+    );
+}
+
+// Closing the Edit note box lands back on the File info panel — the box's
+// flag clears but the File info flag stays up, and the panel keeps drawing.
+#[test]
+fn closing_the_note_edit_box_returns_to_the_file_info_panel() {
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Opening");
+    player.file_info_visible = true;
+    let _ = update(&mut player, Message::ToggleNoteEdit);
+
+    let _ = update(&mut player, Message::ToggleNoteEdit);
+    assert!(!player.note_edit_open);
+    assert!(player.file_info_visible);
+    let capture = captured_root_view_text_bounds(&player);
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(texts.contains(&"Title: Opening"), "{texts:?}");
+    assert!(
+        texts.iter().all(|text| *text != "EDIT NOTE"),
+        "the closed box must not draw: {texts:?}"
+    );
+}

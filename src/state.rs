@@ -85,6 +85,14 @@ pub struct AppState {
     /// every other id when it records a new one. Kept in a `BTreeMap` so the
     /// file line order is deterministic.
     pub resume_positions: BTreeMap<String, u64>,
+    /// The user's per-song notes, keyed by song id — the File info panel's
+    /// `Notes:` line and its `Edit note` box (`SaveNote` is the only writer;
+    /// an empty submitted text removes the entry). Unlike the resume
+    /// positions above, every entry is kept: a note belongs to its song
+    /// wherever the play moved, and the settings file carries one
+    /// `note-<song-id>=<line>` row per entry. Kept in a `BTreeMap` so the
+    /// file line order is deterministic.
+    pub notes: BTreeMap<String, String>,
 }
 
 /// The three states the transport can be in, resolved from [`AppState`] by
@@ -129,6 +137,7 @@ impl Default for AppState {
             eq_bands: [0.0; equalizer::BAND_COUNT],
             eq_preset: None,
             resume_positions: BTreeMap::new(),
+            notes: BTreeMap::new(),
         }
     }
 }

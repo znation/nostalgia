@@ -551,6 +551,28 @@ pub(in crate::ui) enum Message {
     // Options; opening while shaded first restores the window. The flag is not
     // persisted.
     ToggleFileInfo,
+    // The File info panel's `Edit note` button: flips the transient Edit note
+    // naming panel over the File info panel, prefilled with the named track's
+    // saved note (an empty box when none is saved). Opening needs the File
+    // info panel to have a track (it can only be opened from that panel); the
+    // File info flag stays up, so closing the Edit note panel lands back on
+    // the File info panel. The flag is not persisted.
+    ToggleNoteEdit,
+    // A keystroke in the Edit note box: stores the typed text.
+    NoteEditChanged(String),
+    // Enter or the `Save` button in the Edit note box: stores the typed note
+    // for the File info panel's track through `Message::SaveNote` and closes
+    // the Edit note panel, landing back on the File info panel.
+    NoteEditSubmitted,
+    // The note write itself: stores `text` as song `id`'s note (an empty or
+    // blank text deletes the song's line, mirroring Winamp's clearing the
+    // comment) and lets the persist write the file's `note-<id>=` row. The
+    // Edit note box's submit resolves `id` on the spot and dispatches this,
+    // so the write stays a named message.
+    SaveNote {
+        id: String,
+        text: String,
+    },
     // Ctrl+J: flips the transient Jump to time panel. Opening it needs a
     // loaded preview with a known length, closes About, Options, and File info,
     // and while shaded first restores the window. The flag is not persisted.

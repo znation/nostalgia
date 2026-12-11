@@ -3,14 +3,14 @@
 //! length, and — while the loaded preview reports one — its format.
 
 use iced::Element;
-use iced::widget::Text;
+use iced::widget::{Row, Text};
 
 use crate::audio::PlaybackFormat;
 use crate::ui::{Message, theme};
 
 use super::{
     KnownTrack, labeled_button,
-    modal::{modal_overlay, panel_column},
+    modal::{NamingPanel, modal_overlay, panel_column, view_naming_panel},
     now_playing::{channel_mode_label, format_playback_prefix},
 };
 
@@ -46,6 +46,41 @@ const LENGTH_LABEL: &str = "Length: ";
 /// The label before the loaded preview's format.
 const FORMAT_LABEL: &str = "Format: ";
 
+/// The label before the track's saved user note.
+const NOTES_LABEL: &str = "Notes: ";
+
+/// The Edit note box's widget id, so the panel can focus it on opening.
+pub const NOTE_EDIT_INPUT_ID: &str = "nostalgia-note-edit";
+
+/// The Edit note panel's wording and messages, as the shared naming panel
+/// draws them. It is the File info panel's own naming panel: no `Delete`
+/// row, because a cleared box submitted is the deletion (an empty text
+/// removes the saved line).
+const NOTE_EDIT_NAMING: NamingPanel = NamingPanel {
+    heading: "EDIT NOTE",
+    placeholder: "Note",
+    input_id: NOTE_EDIT_INPUT_ID,
+    on_input: Message::NoteEditChanged,
+    submit: Message::NoteEditSubmitted,
+    delete: None,
+    close: Message::ToggleNoteEdit,
+};
+
+/// Stacks the transient Edit note naming panel over `base`, prefilled with
+/// `text`.
+///
+/// The panel is modal (see [`view_naming_panel`]): `Close` and the backdrop
+/// each publish [`Message::ToggleNoteEdit`] — the File info flag stays up
+/// underneath, so the panel lands back on File info — while `Save` and Enter
+/// in the box publish [`Message::NoteEditSubmitted`] (an empty text deletes
+/// the note). No state or playback is touched here.
+pub fn view_note_edit_overlay<'a>(
+    base: Element<'a, Message>,
+    text: &'a str,
+) -> Element<'a, Message> {
+    view_naming_panel(NOTE_EDIT_NAMING, base, text, None)
+}
+
 /// Stacks the transient File info panel for `track` over `base`.
 ///
 /// The panel is modal (see [`modal_overlay`]): `Close` and the backdrop each publish
@@ -54,7 +89,12 @@ const FORMAT_LABEL: &str = "Format: ";
 /// when the source supplied none), the length, which is `--:--` for an unknown duration, and —
 /// after the length and only while the loaded preview reports one (`format` is `Some`) — the format
 /// line built from the LCD status row's prefix and channel label, for example
-/// `Format: 256 KBPS  44 KHZ STEREO`. No state or playback is touched here.
+/// `Format: 256 KBPS  44 KHZ STEREO`, and — between the format line (or the
+/// length, when `format` is `None`) and the button row, only when `note` is
+/// `Some` — the `Notes:` line carrying the track's saved user note. The
+/// button row holds `Edit note` (publishing [`Message::ToggleNoteEdit`], the
+/// Edit note naming panel) beside `Close`. No state or playback is touched
+/// here.
 ///
 /// `track` is taken by value, not by reference, because one caller — the File info branch of
 /// `ui::screen::overlay` — resolves an ephemeral selected-row entry on the spot; the element it
@@ -65,6 +105,7 @@ pub fn view_file_info_overlay<'a>(
     base: Element<'a, Message>,
     track: KnownTrack,
     format: Option<PlaybackFormat>,
+    note: Option<&str>,
 ) -> Element<'a, Message> {
     let mut content = panel_column("FILE INFO")
         .push(Text::new(format!("{TITLE_LABEL}{}", track.title)).color(theme::TEXT));
@@ -101,6 +142,9 @@ pub fn view_file_info_overlay<'a>(
         );
     }
     content = content.push(Text::new(format!("{LENGTH_LABEL}{}", track.time)).color(theme::TEXT));
+    if let Some(note) = note {
+        content = content.push(Text::new(format!("{NOTES_LABEL}{note}")).color(theme::TEXT));
+    }
     if let Some(format) = format {
         content = content.push(
             Text::new(format!(
@@ -111,6 +155,11 @@ pub fn view_file_info_overlay<'a>(
             .color(theme::TEXT),
         );
     }
-    content = content.push(labeled_button("Close", Message::ToggleFileInfo));
+    content = content.push(
+        Row::new()
+            .spacing(10)
+            .push(labeled_button("Edit note", Message::ToggleNoteEdit))
+            .push(labeled_button("Close", Message::ToggleFileInfo)),
+    );
     modal_overlay(base, content, Message::ToggleFileInfo)
 }

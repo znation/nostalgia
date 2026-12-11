@@ -1,8 +1,12 @@
 use super::*;
 
-fn file_info_element(track: &KnownTrack, format: Option<PlaybackFormat>) -> Element<'_, Message> {
+fn file_info_element(
+    track: &KnownTrack,
+    format: Option<PlaybackFormat>,
+    note: Option<&'static str>,
+) -> Element<'static, Message> {
     let base: Element<'_, Message> = fill_base();
-    super::super::view_file_info_overlay(base, track.clone(), format)
+    super::super::view_file_info_overlay(base, track.clone(), format, note)
 }
 
 fn sample_known_track(artist: &str) -> KnownTrack {
@@ -23,7 +27,15 @@ fn sample_known_track(artist: &str) -> KnownTrack {
 }
 
 fn file_info_texts(track: &KnownTrack, format: Option<PlaybackFormat>) -> Vec<String> {
-    let mut element = file_info_element(track, format);
+    file_info_texts_with_note(track, format, None)
+}
+
+fn file_info_texts_with_note(
+    track: &KnownTrack,
+    format: Option<PlaybackFormat>,
+    note: Option<&'static str>,
+) -> Vec<String> {
+    let mut element = file_info_element(track, format, note);
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
     capture.texts().map(str::to_owned).collect()
 }
@@ -242,12 +254,68 @@ fn file_info_overlay_omits_the_format_line_without_a_loaded_preview() {
     assert_no_file_info_line(&texts, "Format:");
 }
 
+// The saved user note draws one `Notes:` line between the length and the
+// button row, and a track with no note draws no line — the absence must not
+// leave a stale note from a previously opened panel.
+#[test]
+fn file_info_overlay_draws_the_saved_note_and_omits_it_without_one() {
+    let track = sample_known_track("The Sample Band");
+    let texts = file_info_texts_with_note(&track, None, Some("Great take"));
+    assert!(
+        texts.iter().any(|text| text == "Notes: Great take"),
+        "the panel must draw the saved note: {texts:?}"
+    );
+    let length_at = texts
+        .iter()
+        .position(|text| text == "Length: 3:30")
+        .unwrap();
+    let notes_at = texts
+        .iter()
+        .position(|text| text == "Notes: Great take")
+        .unwrap();
+    assert!(
+        length_at < notes_at,
+        "the note must draw after the length: {texts:?}"
+    );
+
+    let texts = file_info_texts_with_note(&track, None, None);
+    assert_no_file_info_line(&texts, "Notes:");
+}
+
+// The Edit note naming panel draws its heading and the `Save`/`Close` row,
+// and no `Delete` row — a cleared box submitted is the deletion. The box's
+// value renders through the input widget, not the text capture (the headless
+// renderer shows the placeholder only when the box is empty), so the prefill
+// itself is pinned by the handler test
+// `edit_note_prefills_the_saved_note_and_a_blank_submit_removes_it`.
+#[test]
+fn note_edit_overlay_draws_its_heading_and_row() {
+    let base: Element<'_, Message> = fill_base();
+    let mut element = super::super::view_note_edit_overlay(base, "Great take");
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    let texts: Vec<String> = capture.texts().map(str::to_owned).collect();
+    for expected in ["EDIT NOTE", "Save", "Close"] {
+        assert!(
+            texts.iter().any(|text| text == expected),
+            "the Edit note panel must draw {expected:?}: {texts:?}"
+        );
+    }
+    assert!(
+        texts.iter().all(|text| text != "Delete"),
+        "the Edit note panel must draw no Delete row: {texts:?}"
+    );
+}
+
+// The File info panel's `Edit note` button publishes `Message::ToggleNoteEdit`
+// (the shared naming panel's `Close`/backdrop chrome publishes it too), while
+// `Close` keeps publishing `ToggleFileInfo` and the panel's chrome stays
+// inert.
 #[test]
 fn file_info_overlay_closes_from_close_and_backdrop_but_ignores_its_chrome() {
     let track = sample_known_track("The Sample Band");
     let mut renderer = layout_capture::headless_renderer();
     for target in ["Close", "Title: Opening", "BACKDROP"] {
-        let mut element = file_info_element(&track, None);
+        let mut element = file_info_element(&track, None, None);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let point = if target == "BACKDROP" {
             iced::Point::new(2.0, capture.size().height - 2.0)
