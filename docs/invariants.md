@@ -1432,6 +1432,8 @@ the launch from drawing.
 - `from_skin_with_only_main_bmp_keeps_the_base_fallbacks` (in `src/ui/theme.rs`)
 - `boot_colors_without_a_path_is_the_base_palette` (in `src/ui/theme.rs`)
 - `boot_colors_reports_a_missing_pack_and_keeps_the_base_palette` (in `src/ui/theme.rs`)
+- `boot_colors_reports_an_unparseable_pack_and_keeps_the_base_palette` (in `src/ui/theme.rs`)
+- `boot_colors_maps_a_readable_pack_without_a_report` (in `src/ui/theme.rs`)
 - `reads_a_pack_from_the_path_it_is_given` (in `src/skin.rs`)
 - `load_file_names_a_missing_path` (in `src/skin.rs`)
 - `skin_path_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)

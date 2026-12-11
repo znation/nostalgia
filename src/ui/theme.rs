@@ -963,14 +963,7 @@ mod tests {
 
     #[test]
     fn boot_colors_reports_a_missing_pack_and_keeps_the_base_palette() {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let path = std::env::temp_dir().join(format!(
-            "nostalgia-missing-skin-{}-{nanos}.wsz",
-            std::process::id()
-        ));
+        let path = temp_path("missing-skin");
         let _ = std::fs::remove_file(&path);
         let path = path.display().to_string();
 
@@ -981,6 +974,83 @@ mod tests {
         assert!(report.contains(&path), "{report}");
         assert!(report.contains("could not read"), "{report}");
         assert!(report.contains("base skin"), "{report}");
+    }
+
+    // The missing-pack test above pins the read failure. A saved path that
+    // reads but is not a zip is the other documented reject arm: it must
+    // fall back to the base palette with a report naming the reason, not
+    // panic or install a partial palette.
+    #[test]
+    fn boot_colors_reports_an_unparseable_pack_and_keeps_the_base_palette() {
+        let path = temp_path("unparseable-skin");
+        std::fs::write(&path, b"definitely not a zip archive").unwrap();
+        let path = path.display().to_string();
+
+        let (colors, report) = boot_colors(Some(&path));
+        let _ = std::fs::remove_file(&path);
+
+        assert_eq!(colors, Colors::base());
+        let report = report.expect("an unparseable pack must be reported");
+        assert!(report.contains(&path), "{report}");
+        assert!(report.contains("could not load skin"), "{report}");
+        assert!(report.contains("not a zip archive"), "{report}");
+        assert!(report.contains("using the base skin"), "{report}");
+    }
+
+    // A readable pack is the launch path's success arm, and the only one
+    // that turns a file into the live palette. Build a minimal one-file
+    // pack and pin that `boot_colors` maps its dominant color into the
+    // window face and derived button face while keeping the base glyph
+    // color for the missing `numbers.bmp`, with no report. The expected
+    // shades are `Colors::from_skin`'s documented fractions over the face.
+    #[test]
+    fn boot_colors_maps_a_readable_pack_without_a_report() {
+        let face = [0x10, 0x10, 0x20];
+        let path = temp_path("readable-skin");
+        std::fs::write(&path, pack_with_main(face)).unwrap();
+        let path = path.display().to_string();
+
+        let (colors, report) = boot_colors(Some(&path));
+        let _ = std::fs::remove_file(&path);
+
+        assert_eq!(report, None);
+        assert_eq!(colors.window_background, color(face));
+        assert_eq!(colors.button_face, lighten(color(face), 0.35));
+        assert_eq!(colors.lcd_green, Colors::base().lcd_green);
+    }
+
+    fn temp_path(label: &str) -> std::path::PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!("nostalgia-{label}-{}-{nanos}", std::process::id()))
+    }
+
+    /// A stored zip whose only entry is a 1×1 24-bpp `main.bmp` of `face`.
+    fn pack_with_main(face: [u8; 3]) -> Vec<u8> {
+        use std::io::Write;
+
+        let mut bmp = vec![0u8; 58];
+        bmp[0..2].copy_from_slice(b"BM");
+        bmp[2..6].copy_from_slice(&58u32.to_le_bytes());
+        bmp[10..14].copy_from_slice(&54u32.to_le_bytes());
+        bmp[14..18].copy_from_slice(&40u32.to_le_bytes());
+        bmp[18..22].copy_from_slice(&1i32.to_le_bytes());
+        bmp[22..26].copy_from_slice(&1i32.to_le_bytes());
+        bmp[26..28].copy_from_slice(&1u16.to_le_bytes());
+        bmp[28..30].copy_from_slice(&24u16.to_le_bytes());
+        bmp[34..38].copy_from_slice(&4u32.to_le_bytes());
+        bmp[54] = face[2];
+        bmp[55] = face[1];
+        bmp[56] = face[0];
+
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        writer.start_file("main.bmp", options).unwrap();
+        writer.write_all(&bmp).unwrap();
+        writer.finish().unwrap().into_inner()
     }
 
     #[test]
