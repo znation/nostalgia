@@ -1757,10 +1757,10 @@ reproduced the split write before the fix and passes after, in the same manner a
 ### The Save list panel's `Delete` shows `No such playlist` for a pasted line-break name instead of the save flow's `Use one line` — fixed 2026-10-29 by the bugfix role
 
 **Symptom.** With the Save list panel open, pasting a multi-line name into the box and pressing
-`Delete` showed the inline `No such playlist` note and removed nothing — misleading, since the
-panel does hold the name's first line as a saved list; the Save preset panel's `Delete` shows the
-correct inline `Use one line` note for the same input, and the save-list delete's own contract
-casts it as mirroring `save_list_submitted`'s refusals.
+`Delete` showed the inline `No such playlist` note and removed nothing — misleading, since a
+saved list can hold that same name with the break flattened to a space; the Save preset panel's
+`Delete` shows the correct inline `Use one line` note for the same input, and the save-list
+delete's own contract casts it as mirroring `save_list_submitted`'s refusals.
 
 **Reproduce.** Open the Save list panel, paste a name containing `\n` (e.g. `Morning\nDrive`),
 press `Delete`: the note read `No such playlist` instead of `Use one line`.
