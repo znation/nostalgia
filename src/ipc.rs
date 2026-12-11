@@ -57,6 +57,8 @@ pub enum Command {
     Unshade,
     /// Set the volume, as a percentage from 0 (silent) to 100 (full).
     Volume(u8),
+    /// Seek the loaded preview to a whole number of seconds from its start.
+    Seek(u64),
 }
 
 impl Command {
@@ -75,6 +77,7 @@ impl Command {
             Self::Shade => "shade".to_string(),
             Self::Unshade => "unshade".to_string(),
             Self::Volume(level) => format!("volume {level}"),
+            Self::Seek(seconds) => format!("seek {seconds}"),
         }
     }
 
@@ -96,14 +99,16 @@ impl Command {
             // The player's volume is a 0.0–1.0 fraction; the wire uses the
             // same 0–100 percentage the slider shows.
             Self::Volume(level) => Message::VolumeChange(f32::from(level) / 100.0),
+            Self::Seek(seconds) => Message::RemoteSeek(seconds),
         }
     }
 }
 
 /// Parses one socket line into a [`Command`].
 ///
-/// The grammar is one command per line: a lower-case command name, and for
-/// [`Command::Volume`] one whole-number level from 0 to 100. Surrounding
+/// The grammar is one command per line: a lower-case command name, for
+/// [`Command::Volume`] one whole-number level from 0 to 100, and for
+/// [`Command::Seek`] one non-negative whole number of seconds. Surrounding
 /// whitespace (including the client's trailing newline) is ignored, but a
 /// missing or extra argument is refused rather than guessed at, so a garbled
 /// line cannot act as a different command.
@@ -112,8 +117,8 @@ impl Command {
 ///
 /// Returns the reason the line is not a command, ready to send back to the
 /// client: an empty line, an unknown command name, a volume level that is not
-/// a whole number from 0 to 100, or an argument after a command that takes
-/// none.
+/// a whole number from 0 to 100, a seek position that is not a non-negative
+/// whole number of seconds, or an argument after a command that takes none.
 pub fn parse_line(line: &str) -> Result<Command, String> {
     let mut parts = line.split_whitespace();
     let Some(name) = parts.next() else {
@@ -142,6 +147,15 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
                 ));
             }
             Command::Volume(level)
+        }
+        "seek" => {
+            let Some(value) = parts.next() else {
+                return Err("seek needs a position in whole seconds".to_string());
+            };
+            let seconds: u64 = value.parse().map_err(|_| {
+                format!("seek position {value:?} is not a non-negative whole number of seconds")
+            })?;
+            Command::Seek(seconds)
         }
         other => return Err(format!("unknown command {other:?}")),
     };
@@ -471,6 +485,8 @@ mod tests {
             Command::Volume(0),
             Command::Volume(42),
             Command::Volume(100),
+            Command::Seek(0),
+            Command::Seek(42),
         ];
         for command in commands {
             assert_eq!(parse_line(&command.line()), Ok(command), "{command:?}");
@@ -504,6 +520,10 @@ mod tests {
             Message::VolumeChange(volume) => assert_eq!(volume, 0.25),
             other => panic!("volume mapped to {other:?}"),
         }
+        match Command::Seek(42).message() {
+            Message::RemoteSeek(seconds) => assert_eq!(seconds, 42),
+            other => panic!("seek mapped to {other:?}"),
+        }
     }
 
     #[test]
@@ -528,6 +548,13 @@ mod tests {
     }
 
     #[test]
+    fn a_malformed_seek_is_refused() {
+        for line in ["seek", "seek -1", "seek 1.5", "seek 42 43", "seek soon"] {
+            assert!(parse_line(line).is_err(), "{line:?}");
+        }
+    }
+
+    #[test]
     fn an_unknown_or_malformed_line_is_refused() {
         for line in ["", "  ", "PLAY", "play now", "nextt", "shade on"] {
             assert!(parse_line(line).is_err(), "{line:?}");
@@ -538,6 +565,7 @@ mod tests {
     fn an_accepted_reply_is_not_a_refusal() {
         assert_eq!(refusal("ok next\n", Command::Next), None);
         assert_eq!(refusal("  ok volume 25\r\n", Command::Volume(25)), None);
+        assert_eq!(refusal("ok seek 42\n", Command::Seek(42)), None);
     }
 
     #[test]

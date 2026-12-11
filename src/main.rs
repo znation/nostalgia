@@ -107,6 +107,10 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::volume_argument_text(&value));
             std::process::exit(2);
         }
+        cli::CliAction::SeekArgument(value) => {
+            eprintln!("{}", cli::seek_argument_text(&value));
+            std::process::exit(2);
+        }
         cli::CliAction::Remote(command) => {
             let settings_path = settings::file_store::FileStore::environment_path();
             let Some(path) = ipc::socket_path(

@@ -97,3 +97,40 @@ fn seek_preview_released_backend_failure_leaves_the_position_alone() {
     );
     assert_eq!(player.playback_position, Some(Duration::from_secs(4)));
 }
+
+// A remote seek moves a loaded preview to the requested whole second, records
+// the position optimistically, and bumps the epoch exactly as the seek bar's
+// release does, so a position reply already in flight is dropped.
+#[test]
+fn remote_seek_seeks_a_loaded_preview_once() {
+    let recording = Arc::new(RecordingAudio::default());
+    let (mut player, _state) =
+        futures::executor::block_on(player_playing_preview(Arc::clone(&recording)));
+    player.playback_position = Some(Duration::from_secs(3));
+    let epoch = player.position_epoch;
+
+    assert_message_schedules_no_work(&mut player, Message::RemoteSeek(42));
+
+    assert_preview_calls(
+        &recording.calls(),
+        &[AudioCall::SeekTo(Duration::from_secs(42))],
+    );
+    assert_eq!(player.playback_position, Some(Duration::from_secs(42)));
+    assert_eq!(player.position_epoch, epoch.wrapping_add(1));
+}
+
+// Without a loaded preview a remote seek is a no-op: it neither reaches the
+// backend nor touches the readout or the epoch, so it cannot start a stopped
+// player.
+#[test]
+fn remote_seek_without_a_loaded_preview_does_nothing() {
+    let (recording, mut player, _state) = player_with_recording();
+    player.playback_position = Some(Duration::from_secs(3));
+    let epoch = player.position_epoch;
+
+    assert_message_schedules_no_work(&mut player, Message::RemoteSeek(42));
+
+    assert_eq!(recording.calls(), vec![]);
+    assert_eq!(player.playback_position, Some(Duration::from_secs(3)));
+    assert_eq!(player.position_epoch, epoch);
+}

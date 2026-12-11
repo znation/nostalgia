@@ -26,6 +26,10 @@ pub enum CliAction {
     /// from 0 to 100. `value` is the argument as typed, lossily rendered, or
     /// `None` when the flag ended the line.
     VolumeArgument(Option<String>),
+    /// `--seek` without a position, or with one that is not a non-negative
+    /// whole number of seconds. `value` is the argument as typed, lossily
+    /// rendered, or `None` when the flag ended the line.
+    SeekArgument(Option<String>),
     /// An argument that is not a recognized flag.
     Unrecognized(String),
     /// A recognized flag followed by another argument, which this program
@@ -54,6 +58,7 @@ Remote control (sent to the running player):
   --next, --prev, --next-album, --prev-album
   --shade, --unshade
   --volume <0-100>
+  --seek <seconds>
 
 Environment:
   APPLE_MUSIC_DEVELOPER_TOKEN  Starts MusicKit sign-in when set
@@ -83,6 +88,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--shade" => CliAction::Remote(Command::Shade),
         "--unshade" => CliAction::Remote(Command::Unshade),
         "--volume" => return volume_action(&first, args),
+        "--seek" => return seek_action(&first, args),
         _ => return CliAction::Unrecognized(first),
     };
     // A recognized flag takes the rest of the line with it. Naming the second
@@ -121,6 +127,27 @@ fn volume_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAct
     }
 }
 
+/// Parses `--seek` and the argument after it: a non-negative whole number of
+/// seconds is a [`CliAction::Remote`] seek command, a missing or unusable
+/// position is [`CliAction::SeekArgument`], and an argument after the position
+/// is the same extra-argument error every other flag reports.
+fn seek_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::SeekArgument(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let Ok(seconds) = value.parse::<u64>() else {
+        return CliAction::SeekArgument(Some(value));
+    };
+    match args.next() {
+        Some(extra) => CliAction::ExtraArgument {
+            flag: flag.to_string(),
+            extra: extra.to_string_lossy().into_owned(),
+        },
+        None => CliAction::Remote(Command::Seek(seconds)),
+    }
+}
+
 /// The two-line error printed for an unrecognized argument.
 ///
 /// The argument is the process's own command line, echoed to the terminal
@@ -156,6 +183,17 @@ pub fn volume_argument_text(value: &Option<String>) -> String {
         None => error_text("--volume needs a whole number from 0 to 100"),
         Some(value) => error_text(&format!(
             "--volume takes a whole number from 0 to 100, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--seek` without a usable position, with its
+/// typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn seek_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--seek needs a non-negative whole number of seconds"),
+        Some(value) => error_text(&format!(
+            "--seek takes a non-negative whole number of seconds, not {value:?}"
         )),
     }
 }
@@ -277,6 +315,24 @@ mod tests {
     }
 
     #[test]
+    fn seek_takes_a_non_negative_whole_number_of_seconds() {
+        assert_eq!(run(&["--seek", "0"]), CliAction::Remote(Command::Seek(0)));
+        assert_eq!(run(&["--seek", "42"]), CliAction::Remote(Command::Seek(42)));
+        assert_eq!(
+            run(&["--seek", "18446744073709551615"]),
+            CliAction::Remote(Command::Seek(u64::MAX))
+        );
+        for value in ["1:35", "-1", "loud", "12.5"] {
+            assert_eq!(
+                run(&["--seek", value]),
+                CliAction::SeekArgument(Some(value.to_string())),
+                "{value}"
+            );
+        }
+        assert_eq!(run(&["--seek"]), CliAction::SeekArgument(None));
+    }
+
+    #[test]
     fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         assert_eq!(
             run(&["--next", "now"]),
@@ -292,6 +348,13 @@ mod tests {
                 extra: "60".into(),
             }
         );
+        assert_eq!(
+            run(&["--seek", "42", "43"]),
+            CliAction::ExtraArgument {
+                flag: "--seek".into(),
+                extra: "43".into(),
+            }
+        );
     }
 
     #[test]
@@ -302,6 +365,17 @@ mod tests {
         let refused = volume_argument_text(&Some("101".to_string()));
         assert!(refused.contains("\"101\""), "{refused}");
         assert!(refused.contains("0 to 100"));
+        assert_eq!(refused.lines().count(), 2);
+    }
+
+    #[test]
+    fn seek_argument_text_names_the_rule_and_the_typed_value() {
+        let missing = seek_argument_text(&None);
+        assert!(missing.contains("--seek"));
+        assert!(missing.contains("whole number of seconds"));
+        let refused = seek_argument_text(&Some("1:35".to_string()));
+        assert!(refused.contains("\"1:35\""), "{refused}");
+        assert!(refused.contains("whole number of seconds"));
         assert_eq!(refused.lines().count(), 2);
     }
 
@@ -322,6 +396,7 @@ mod tests {
             "--shade",
             "--unshade",
             "--volume",
+            "--seek",
             "APPLE_MUSIC_DEVELOPER_TOKEN",
             "NOSTALGIA_SETTINGS_PATH",
         ] {

@@ -145,6 +145,9 @@ pub(crate) enum Message {
     SeekPreviewChanged(f32),
     // The seek bar's release: seeks to the stored drag and clears it.
     SeekPreviewReleased,
+    // A remote-control seek to a whole number of seconds from the preview's
+    // start. It does nothing when no preview is loaded.
+    RemoteSeek(u64),
     // The large left-hand LCD readout's mode toggle: flips between elapsed and
     // remaining time. It changes no playback state and leaves the right-edge
     // total alone.

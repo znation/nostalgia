@@ -329,10 +329,22 @@ pub(in crate::ui) fn seek_preview_released(player: &mut WinampPlayer) -> Task<Me
     Task::none()
 }
 
+/// The remote-control seek: seeks a loaded preview to `seconds` from its start
+/// and does nothing when no preview is loaded, so a second invocation cannot
+/// start playback or touch a stopped player. It shares [`seek_preview_to`]
+/// with the seek bar's release and the Jump to time panel, so the readout and
+/// any in-flight position reply behave the same.
+pub(in crate::ui) fn remote_seek(player: &mut WinampPlayer, seconds: u64) -> Task<Message> {
+    if player.apple_music_service.has_loaded_preview() {
+        seek_preview_to(player, Duration::from_secs(seconds));
+    }
+    Task::none()
+}
+
 /// Seeks the preview to `position`, records it optimistically, and invalidates
 /// any position or duration reply already in flight. A backend failure is
 /// logged and leaves the recorded position alone. Shared by the seek bar's
-/// release and the Jump to time panel.
+/// release, the Jump to time panel, and the remote-control seek.
 pub(in crate::ui) fn seek_preview_to(player: &mut WinampPlayer, position: Duration) {
     match player.apple_music_service.seek_output_to(position) {
         Ok(()) => {

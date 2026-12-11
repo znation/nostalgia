@@ -5,6 +5,65 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Remote control: seek within the playing preview with --seek (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Why:** The CLI remote control (`src/cli.rs`, `src/ipc.rs`) drives play, pause,
+stop, stepping, shade, and volume, but it cannot move within the loaded
+preview, while the app already has a seek seam (`seek_preview_to`) and a
+Jump to time panel. A second invocation should be able to seek like it can
+set the volume.
+
+**Approach:**
+
+- `src/ipc.rs`: add `Command::Seek(u64)` for whole seconds. Its `line()` is
+  `seek <seconds>` and its `message()` is `Message::RemoteSeek(seconds)`.
+  Extend `parse_line` with a `seek` arm that requires exactly one
+  non-negative whole-number argument (`u64`), refusing a missing value, a
+  non-numeric value, or an extra argument with the same one-line style the
+  `volume` arm uses. No artificial upper bound: the backend clamps or rejects
+  a position past the loaded preview, and the handler logs its refusal.
+- `src/cli.rs`: recognize `--seek` beside `--volume`, parsing its argument
+  with a `seek_action` mirroring `volume_action`; add
+  `CliAction::SeekArgument(Option<String>)` and `seek_argument_text`, and add
+  `--seek <seconds>` to `HELP_TEXT`.
+- `src/main.rs`: handle `CliAction::SeekArgument` before resolving the socket;
+  print `cli::seek_argument_text` and exit with status 2, exactly as
+  `VolumeArgument` does.
+- `src/ui/message.rs`: add `RemoteSeek(u64)` with a doc comment saying it
+  carries whole seconds.
+- `src/ui/mod.rs`: route `Message::RemoteSeek(seconds)` to
+  `handlers::playback::remote_seek`.
+- `src/ui/handlers/playback/preview.rs`: add
+  `remote_seek(player, seconds)`. It returns `Task::none()`, changes nothing
+  when `player.apple_music_service.has_loaded_preview()` is false, and
+  otherwise calls the existing `seek_preview_to(player,
+  Duration::from_secs(seconds))`, so the readout and in-flight position reply
+  behave exactly as the seek bar's release and Jump to time do.
+- `src/repo_hygiene.rs`: add `--seek` to the flag list the README must name.
+- `README.md`: add `--seek <seconds>` to the remote-control flag sentence.
+  `docs/usage.md`: add it to the `## Remote control` command list and say it
+  seeks the loaded preview like the seek bar, doing nothing when no preview is
+  loaded. `docs/invariants.md`: extend `## Command line` with the new argument
+  rules and add the new tests to its Pinned-by list.
+
+**Files touched:** `src/ipc.rs`, `src/cli.rs`, `src/main.rs`,
+`src/ui/message.rs`, `src/ui/mod.rs`, `src/ui/handlers/playback/preview.rs`,
+`src/ui/tests/seek_preview_tests.rs`, `src/repo_hygiene.rs`, `README.md`,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance:**
+
+- `nostalgia --seek 42` against a running player with a loaded preview seeks
+  to 42 seconds, the large elapsed readout shows that position, and the
+  command exits 0.
+- `nostalgia --seek 42` against a running player with no loaded preview exits
+  0 and changes no playback state.
+- `--seek` with no value, `--seek 1:35`, `--seek -1`, and `--seek 42 extra`
+  each print the usage error and exit 2 without connecting to the player.
+- The socket grammar accepts `seek 42` and refuses `seek`, `seek -1`,
+  `seek 1.5`, and `seek 42 43`; an accepted seek answers `ok seek 42`.
+- `make check` passes.
+
 ### Playlist editor window, part 3/4: the playlist surface (requires part 2/4 landed) (planned 2026-12-11 by the plan role; split 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
 
 **Why:** part 2 opens an empty shell. The playlist window should show the same

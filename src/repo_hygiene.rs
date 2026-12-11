@@ -84,6 +84,7 @@ mod tests {
             "--shade",
             "--unshade",
             "--volume",
+            "--seek",
         ] {
             assert!(
                 readme.contains(flag),

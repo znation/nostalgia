@@ -3573,11 +3573,18 @@ rather than panicking, because `main` reads `std::env::args_os()`. A remote-cont
 failure line distinguishes the two cases: a socket no player answered (the connection error is
 named) from a player that answered and refused the command (the listener's reason is named). A
 refusal is never reported as an absent player, and an empty or unexpected reply is a refusal with
-an unexpected reply `Debug`-escaped. When a client cannot resolve a socket path at all, its one
-line reports that no player is reachable and names `XDG_RUNTIME_DIR`, `NOSTALGIA_SETTINGS_PATH`,
-and `HOME` as the variables that resolve one; it does not claim no player is running, since the
-player may be running with an environment this process does not share. README.md's usage prose documents
-those two flags and never claims the program takes no CLI flags.
+an unexpected reply `Debug`-escaped. A remote `seek` takes one non-negative whole number of
+seconds with no artificial upper bound; a missing, negative, fractional, or extra argument is
+refused in the same one-line style as a malformed `volume` level, and an accepted seek answers
+`ok seek <seconds>`. It seeks only a loaded preview, through the same path as the seek bar's
+release; with no preview loaded it changes nothing. `--seek` parses its argument as a
+non-negative whole number of seconds, and a missing or unusable one exits with status 2 before the
+socket is resolved, exactly as `--volume` does. When a client cannot resolve a socket path at all,
+its one line reports that no player is reachable and names `XDG_RUNTIME_DIR`,
+`NOSTALGIA_SETTINGS_PATH`, and `HOME` as the variables that resolve one; it does not claim no
+player is running, since the player may be running with an environment this process does not
+share. README.md's usage prose documents those two flags and never claims the program takes no CLI
+flags.
 
 **Enforced by.** `cli::parse` and `main` (`src/cli.rs`, `src/main.rs`), and `ipc::send`,
 `ipc::refusal`, `SendFailure::report`, and `ipc::unresolved_socket_path_report`
@@ -3597,6 +3604,12 @@ for remote-control failures (`src/ipc.rs`).
 - `extra_argument_text_names_the_extra_argument_and_the_flag` (in `src/cli.rs`)
 - `unrecognized_text_escapes_control_and_format_characters` (in `src/cli.rs`)
 - `the_readme_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
+- `seek_takes_a_non_negative_whole_number_of_seconds` (in `src/cli.rs`)
+- `seek_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
+- `every_command_parses_back_from_its_wire_line` (in `src/ipc.rs`)
+- `a_malformed_seek_is_refused` (in `src/ipc.rs`)
+- `remote_seek_seeks_a_loaded_preview_once` (in `src/ui/tests/seek_preview_tests.rs`)
+- `remote_seek_without_a_loaded_preview_does_nothing` (in `src/ui/tests/seek_preview_tests.rs`)
 - `an_accepted_reply_is_not_a_refusal` (in `src/ipc.rs`)
 - `a_reply_other_than_acceptance_is_reported_as_refused` (in `src/ipc.rs`)
 - `a_refusal_report_does_not_claim_no_player_answered` (in `src/ipc.rs`)

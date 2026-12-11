@@ -553,8 +553,9 @@ reachable and names the variables to set instead of claiming no player is runnin
 be running with an environment this shell does not share — and exits with status 1.
 
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
-`--next`, `--prev`, `--next-album`, `--prev-album`, `--shade`, `--unshade`, and
-`--volume <0-100>` each send one command and exit with status 0. When no player answers, the
+`--next`, `--prev`, `--next-album`, `--prev-album`, `--shade`, `--unshade`,
+`--volume <0-100>`, and `--seek <seconds>` each send one command and exit with status 0. When no
+player answers, the
 command's one error line names the socket and the connection failure and exits with status 1.
 When a player answers but refuses the command (or closes without a reply), the line names the
 refusal instead, so a running player is never reported as absent; either failure exits with
@@ -562,5 +563,9 @@ status 1. The commands behave
 exactly like their local controls: `play` and `pause` are the transport's explicit Play and
 Pause, `prev` follows the Previous button's three-second restart rule, `next-album`/`prev-album`
 step to the first song of the next/previous album in the showing list, `shade`/`unshade` do
-nothing when the window is already in that mode, and `volume` sets the same 0–100 level the
-slider shows.
+nothing when the window is already in that mode, `volume` sets the same 0–100 level the
+slider shows, and `seek` moves the loaded preview to that many whole seconds from its start
+exactly as releasing the seek bar does. A seek past the preview's length clamps to its end, and
+a seek with no preview loaded does nothing. `--seek` needs one non-negative whole number of
+seconds: a missing value, a clock-style `1:35`, a negative number, or a value followed by an
+extra argument prints a usage error and exits with status 2 without contacting the player.
