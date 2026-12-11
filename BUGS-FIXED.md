@@ -5,6 +5,34 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### The keyboard module doc calls Alt+E a library toggle (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** The module doc at the top of `src/ui/shortcuts.rs` said "Alt+E and
+Alt+G to show or hide the library and equalizer panels". The table binds Alt+E
+to `Message::TogglePlaylistWindow` (the separate playlist editor window) and
+Alt+G to `Message::ToggleEqualizerPanel`; `docs/usage.md` and the
+`panel_shortcut` doc already described that mapping, so the module doc — the
+first reference a maintainer reads — sent Alt+E to the wrong panel.
+
+**Reproduction.** `grep -n 'show or hide the library' src/ui/shortcuts.rs`
+matched the module doc before the fix while the `panel_shortcut` mapping and
+`docs/usage.md:386-387` named the playlist editor window. The new
+`the_shortcut_module_doc_names_what_alt_e_and_alt_g_toggle` test joins the
+module-doc lines and reads them; it failed on the stale wording before the fix
+and passes now.
+
+**Cause.** The doc sentence predates the separate playlist editor window (the
+Alt+E binding was documented when that panel was still the library) and was not
+re-synced when `panel_shortcut` and `docs/usage.md` changed.
+
+**Fix.** The module doc now says Alt+E and Alt+G open or close the playlist
+editor window and show or hide the equalizer panel, matching `panel_shortcut`
+and the usage reference. No behavior changed.
+
+**Validation gap:** no-observability (closest) — a stale module-doc sentence
+leaves no runtime trace; the new source scan is what observes it, and it failed
+on the old wording before the fix.
+
 ### An `eq_custom_preset=` line splits its whole comma tail before rejecting the count (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** A damaged or hand-edited `eq_custom_preset=` line can carry as many

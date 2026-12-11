@@ -37,9 +37,9 @@ use crate::settings::keymap::{ACTIONS, ChordKey, KeyChord, Keymap};
 /// Ctrl+Down to step the browse selection bar, Ctrl+F1 to open the About panel,
 /// plain J to flip the Jump to File panel, Ctrl+Shift+1 to sort it by title
 /// (see [`playlist_sort_shortcut`]), Alt+3 to flip the File info panel (see
-/// [`file_info_shortcut`]), Alt+E and Alt+G to show or hide the library and
-/// equalizer panels (see [`panel_shortcut`]), Alt+O to open and close the
-/// options menu (see [`options_shortcut`]), and the system media keys
+/// [`file_info_shortcut`]), Alt+E and Alt+G to open or close the playlist editor
+/// window and show or hide the equalizer panel (see [`panel_shortcut`]), Alt+O
+/// to open and close the options menu (see [`options_shortcut`]), and the system media keys
 /// (Play/Pause, Play, Pause, Stop, Next track, and Previous track) to their
 /// transport messages: Play, Pause, Stop, Next, and Previous match the
 /// on-screen controls and classic letters, while Play/Pause is its own toggle.

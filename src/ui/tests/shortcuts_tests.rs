@@ -565,3 +565,30 @@ fn alt_g_toggles_the_equalizer_panel() {
     assert_message_schedules_no_work(&mut player, message);
     assert!(!player.eq_panel_visible);
 }
+
+// The module doc is the shortcut reference a maintainer reads first, and it
+// drifted once to say Alt+E and Alt+G show or hide the library and equalizer
+// panels. `panel_shortcut` opens the separate playlist editor window on Alt+E
+// and toggles the equalizer on Alt+G, as `docs/usage.md` states. Pin the doc
+// sentence to the mapping so it cannot drift back without a failure.
+#[test]
+fn the_shortcut_module_doc_names_what_alt_e_and_alt_g_toggle() {
+    let source = include_str!("../shortcuts.rs");
+    let module_doc = source
+        .split("pub(super) fn message_for")
+        .next()
+        .expect("the module doc precedes the first function");
+    let doc = module_doc
+        .lines()
+        .map(|line| line.trim_start_matches("///").trim())
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(
+        !doc.contains("to show or hide the library and"),
+        "the module doc still calls Alt+E a library toggle"
+    );
+    assert!(
+        doc.contains("open or close the playlist editor window"),
+        "the module doc must name the playlist editor window Alt+E opens"
+    );
+}
