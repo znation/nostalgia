@@ -694,8 +694,6 @@ fn ctrl_shift_1_needs_exactly_control_and_shift() {
     let one = || Key::Character("1".into());
     for modifiers in [
         Modifiers::CTRL,
-        Modifiers::SHIFT,
-        Modifiers::NONE,
         Modifiers::CTRL | Modifiers::SHIFT | Modifiers::ALT,
         Modifiers::CTRL | Modifiers::SHIFT | Modifiers::LOGO,
     ] {
@@ -991,7 +989,6 @@ fn message_for_maps_alt_3_to_file_info() {
         Modifiers::CTRL | Modifiers::ALT,
         Modifiers::SHIFT | Modifiers::ALT,
         Modifiers::LOGO | Modifiers::ALT,
-        Modifiers::NONE,
     ] {
         let event = digit_pressed(three(), key::Code::Digit3, Location::Standard, modifiers);
         assert!(message_for(event).is_none(), "3 with {modifiers:?}");
@@ -1141,14 +1138,44 @@ fn message_for_maps_the_numpad_transport_digits() {
 }
 
 #[test]
+fn message_for_maps_top_row_digits_to_percent_seeks() {
+    let digits = [
+        ("1", 10),
+        ("2", 20),
+        ("3", 30),
+        ("4", 40),
+        ("5", 50),
+        ("6", 60),
+        ("7", 70),
+        ("8", 80),
+        ("9", 90),
+        ("0", 100),
+    ];
+    for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
+        for (digit, percent) in digits {
+            let event = key_pressed(Key::Character(digit.into()), modifiers);
+            assert!(
+                matches!(message_for(event), Some(Message::SeekToPercent(mapped)) if mapped == percent),
+                "{digit} with {modifiers:?}"
+            );
+        }
+    }
+    for modifiers in [Modifiers::CTRL, Modifiers::ALT, Modifiers::LOGO] {
+        for (digit, _) in digits {
+            let event = key_pressed(Key::Character(digit.into()), modifiers);
+            assert!(
+                message_for(event).is_none(),
+                "{digit} with {modifiers:?} must not map"
+            );
+        }
+    }
+}
+
+#[test]
 fn message_for_leaves_other_digits_unbound() {
     for key in ["0", "+"] {
         let event = numpad_pressed(Key::Character(key.into()), Modifiers::NONE);
         assert!(message_for(event).is_none(), "keypad {key}");
-    }
-    for key in ["1", "2", "3", "4", "5", "6", "7", "8", "9"] {
-        let event = key_pressed(Key::Character(key.into()), Modifiers::NONE);
-        assert!(message_for(event).is_none(), "top-row {key}");
     }
 }
 

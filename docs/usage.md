@@ -388,6 +388,10 @@ selection, at the first or last row, or on a loading or failed list, and it reor
 or backing out of the list still shows its library order. With NumLock on, keypad 4, 5, and 6 play the previous,
 current, and next song, 7 and 9 seek five seconds back or forward, and 8 and 2 nudge the volume,
 and 1 and 3 jump ten songs back or forward through the same list, stopping at its ends, like Winamp.
+The top-row digits above the letters seek through the loaded preview: `1` through `9` jump to
+10% through 90% of its length and `0` jumps to its end, doing nothing while no length is known
+or while a transport transition is still reaching the backend, while keypad digits keep their
+transport bindings.
 Ctrl+Z plays the first song of the list Z and B step through
 and Ctrl+B plays its last song. A Ctrl-held click on the Previous or Next button, in the
 transport row, the shade strip, or the library footer, does the same, while a plain click steps one

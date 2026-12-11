@@ -342,10 +342,33 @@ pub(in crate::ui) fn remote_seek(player: &mut WinampPlayer, seconds: u64) -> Tas
     Task::none()
 }
 
+/// The top-row percent seek: seeks the loaded preview to `percent` (1–100) of
+/// its known length, using exact integer `Duration` arithmetic (a 3:20
+/// preview's 10% is 0:20). It does nothing while a transport transition is
+/// still reaching the backend, for the reason [`remote_seek`] guards against,
+/// and with no known length or a zero length, since Stop and a new selection
+/// clear `playback_duration`. It shares [`seek_preview_to`] with the seek bar's
+/// release, the Jump to time panel, and the remote-control seek.
+pub(in crate::ui) fn seek_to_percent(player: &mut WinampPlayer, percent: u8) -> Task<Message> {
+    if player.pending_position_transitions > 0 {
+        return Task::none();
+    }
+    let Some(duration) = player.playback_duration else {
+        return Task::none();
+    };
+    if duration.is_zero() {
+        return Task::none();
+    }
+    let position = duration * u32::from(percent.min(100)) / 100;
+    seek_preview_to(player, position);
+    Task::none()
+}
+
 /// Seeks the preview to `position`, records it optimistically, and invalidates
 /// any position or duration reply already in flight. A backend failure is
 /// logged and leaves the recorded position alone. Shared by the seek bar's
-/// release, the Jump to time panel, and the remote-control seek.
+/// release, the Jump to time panel, the remote-control seek, and the top-row
+/// percent seek.
 pub(in crate::ui) fn seek_preview_to(player: &mut WinampPlayer, position: Duration) {
     match player.apple_music_service.seek_output_to(position) {
         Ok(()) => {

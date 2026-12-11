@@ -948,8 +948,8 @@ stays exactly as before. An unknown action, malformed keysym, or keysym another 
 claims leaves that action's classic binding in place and reports the line, like every other
 unusable settings value, with the report naming which of the three rules it broke. Bindings the
 mapper matches by physical key position (Alt+E, Alt+G,
-Alt+O, Alt+3, Ctrl+Shift+1), keypad digits, media keys, and the transient panels' own
-Up/Down/Enter captures stay fixed.
+Alt+O, Alt+3, Ctrl+Shift+1), the top-row percent digits (`1`–`9` and `0`), keypad digits, media
+keys, and the transient panels' own Up/Down/Enter captures stay fixed.
 
 **Enforced by.** `src/settings/keymap.rs` parses and stores the overrides;
 `shortcuts::message_for_with` in `src/ui/shortcuts.rs` checks saved overrides first, then the
@@ -1071,9 +1071,9 @@ schedules the selection and scroll.
 or with Shift) map to `PreviousTrack`, `Play`, `NextTrack`, `SeekBackward`, `SeekForward`,
 `VolumeUp`, `VolumeDown`, `JumpTracksBack`, and `JumpTracksForward` — the first seven are the
 messages Z, X, B, and the arrows send, so they follow those messages' rules (see `## Ten-song jumps`
-for the last two). Top-row digits, keypad 0 and the keypad operators, and Ctrl/Alt/Logo chords with
-the keypad stay unbound. With NumLock off the keypad sends arrow keys, which keep their arrow
-bindings.
+for the last two). Keypad 0 and the keypad operators, and Ctrl/Alt/Logo chords with the keypad stay
+unbound; top-row digits seek instead (see `## Percent seek keys`). With NumLock off the keypad sends
+arrow keys, which keep their arrow bindings.
 
 **Enforced by.** `shortcuts::numpad_shortcut` in `src/ui/shortcuts.rs` matches on
 `Location::Numpad`, and `shortcuts::message_for` tries it before `shortcut`.
@@ -1085,6 +1085,32 @@ bindings.
 - `message_for_maps_numpad_arrows_like_the_arrow_keys` (in `src/ui/shortcuts/tests.rs`)
 
 **History.** Added with the Winamp numpad bindings.
+
+## Percent seek keys
+
+**Guarantee.** With the window focused, the top-row digits `1` through `9` seek the loaded preview
+to 10% through 90% of its known length, and `0` seeks to its end (100%). A digit is a no-op while
+no preview length is known, when the known length is zero, or while a transport transition (a
+Play, Pause, Stop, track selection, or URL play) is still reaching the backend, so a press racing
+a Stop cannot revive the discarded preview. Control, Alt, or Logo with a top-row digit maps to
+nothing; Shift is allowed, and Ctrl+Shift+1 keeps its sort binding. Keypad digits keep their own
+transport bindings.
+
+**Enforced by.** `shortcuts::seek_percent_shortcut` in `src/ui/shortcuts.rs` matches
+`Location::Standard` and is tried after `numpad_shortcut`;
+`handlers::playback::preview::seek_to_percent` scales `player.playback_duration` with integer
+`Duration` arithmetic and shares `seek_preview_to` with the seek bar's release.
+
+**Pinned by.**
+- `message_for_maps_top_row_digits_to_percent_seeks` (in `src/ui/shortcuts/tests.rs`)
+- `seek_to_percent_seeks_to_the_requested_fraction` (in `src/ui/tests/seek_preview_tests.rs`)
+- `seek_to_percent_one_hundred_seeks_to_the_end` (in `src/ui/tests/seek_preview_tests.rs`)
+- `seek_to_percent_without_a_known_length_does_nothing` (in `src/ui/tests/seek_preview_tests.rs`)
+- `seek_to_percent_with_a_zero_length_does_nothing` (in `src/ui/tests/seek_preview_tests.rs`)
+- `seek_to_percent_during_a_transport_transition_does_nothing` (in `src/ui/tests/seek_preview_tests.rs`)
+- `seek_to_percent_invalidates_an_in_flight_position_reply` (in `src/ui/tests/seek_preview_tests.rs`)
+
+**History.** Added with the top-row percent seek keys.
 
 ## Browse row labels
 

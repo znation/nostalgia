@@ -45,7 +45,9 @@ use crate::settings::keymap::{ACTIONS, ChordKey, KeyChord, Keymap};
 /// [`message_for_with`], which consults this table for every action the user
 /// did not rebind, so the classic key-to-message table lives here once. With
 /// `NumLock` on, the keypad digits 4, 5, 6, 7, 9, 8, and 2 also drive the
-/// transport and volume (see [`numpad_shortcut`]), and Alt+Up and Alt+Down move
+/// transport and volume (see [`numpad_shortcut`]), the top-row digits 1–9 seek
+/// to 10%–90% of the loaded preview and 0 seeks to its end (see
+/// [`seek_percent_shortcut`]), and Alt+Up and Alt+Down move
 /// the selected browse row one place while Shift+Alt+Up and Shift+Alt+Down take
 /// it to the list's start or end (see [`move_row_shortcut`]).
 pub(super) fn message_for(event: Event) -> Option<Message> {
@@ -85,6 +87,7 @@ fn classic_message_for(event: Event) -> Option<Message> {
             .or_else(|| options_shortcut(&physical_key, modifiers))
             .or_else(|| move_row_shortcut(&key, modifiers))
             .or_else(|| numpad_shortcut(&key, location, modifiers))
+            .or_else(|| seek_percent_shortcut(&key, location, modifiers))
             .or_else(|| shortcut(&key, modifiers)),
         Event::KeyReleased { .. } | Event::ModifiersChanged(_) => None,
     }
@@ -418,7 +421,8 @@ fn move_row_shortcut(key: &Key, modifiers: Modifiers) -> Option<Message> {
 /// messages as Z, X, B, and the arrows. Shift is allowed; Control, Alt, or Logo
 /// yields `None`. Keypad 1 and 3 jump ten songs back or forward. Keypad 0 and
 /// the operators stay unbound, and top-row
-/// digits never reach this function's bindings. With `NumLock` off the keypad
+/// digits never reach this function's bindings (see [`seek_percent_shortcut`]).
+/// With `NumLock` off the keypad
 /// sends arrow keys, which `shortcut` already handles.
 fn numpad_shortcut(key: &Key, location: Location, modifiers: Modifiers) -> Option<Message> {
     if location != Location::Numpad || modifiers.control() || modifiers.alt() || modifiers.logo() {
@@ -437,6 +441,34 @@ fn numpad_shortcut(key: &Key, location: Location, modifiers: Modifiers) -> Optio
         "2" => Some(Message::VolumeDown),
         "1" => Some(Message::JumpTracksBack),
         "3" => Some(Message::JumpTracksForward),
+        _ => None,
+    }
+}
+
+/// Winamp's top-row number keys: `1` through `9` seek to 10% through 90% of
+/// the loaded preview's length, and `0` seeks to its end (100%). It matches
+/// `Location::Standard` only, so a keypad digit keeps its transport binding,
+/// and allows Shift like the letter bindings; Control, Alt, or Logo yields
+/// `None`, which leaves Ctrl+Shift+1 to [`playlist_sort_shortcut`].
+fn seek_percent_shortcut(key: &Key, location: Location, modifiers: Modifiers) -> Option<Message> {
+    if location != Location::Standard || modifiers.control() || modifiers.alt() || modifiers.logo()
+    {
+        return None;
+    }
+    let Key::Character(character) = key else {
+        return None;
+    };
+    match character.as_str() {
+        "1" => Some(Message::SeekToPercent(10)),
+        "2" => Some(Message::SeekToPercent(20)),
+        "3" => Some(Message::SeekToPercent(30)),
+        "4" => Some(Message::SeekToPercent(40)),
+        "5" => Some(Message::SeekToPercent(50)),
+        "6" => Some(Message::SeekToPercent(60)),
+        "7" => Some(Message::SeekToPercent(70)),
+        "8" => Some(Message::SeekToPercent(80)),
+        "9" => Some(Message::SeekToPercent(90)),
+        "0" => Some(Message::SeekToPercent(100)),
         _ => None,
     }
 }
@@ -471,8 +503,8 @@ fn numpad_shortcut(key: &Key, location: Location, modifiers: Modifiers) -> Optio
 /// exactly like Z and Ctrl+Shift+F focuses the box too. Plain J opens the
 /// transient Jump to File panel. Alt+F and Logo+F stay unbound because they are
 /// chords for the window manager, not the player. Keypad digits are handled by
-/// [`numpad_shortcut`], so top-row digits stay unbound here (Ctrl+Shift+1 is
-/// handled by [`playlist_sort_shortcut`]).
+/// [`numpad_shortcut`] and top-row digits by [`seek_percent_shortcut`]
+/// (Ctrl+Shift+1 is handled by [`playlist_sort_shortcut`]).
 fn shortcut(key: &Key, modifiers: Modifiers) -> Option<Message> {
     // Ctrl+F focuses the search box; Alt or Logo held with the chord stays a
     // window-manager chord, so only plain Control (plus optional Shift)

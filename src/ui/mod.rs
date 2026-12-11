@@ -247,6 +247,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         }
         Message::SeekBackward => handlers::mixer::seek_backward(player),
         Message::SeekForward => handlers::mixer::seek_forward(player),
+        Message::SeekToPercent(percent) => {
+            handlers::playback::preview::seek_to_percent(player, percent)
+        }
         Message::ToggleEqualizerPanel => handlers::window::toggle_equalizer_panel(player),
         Message::ToggleLibraryPanel => handlers::window::toggle_library_panel(player),
         Message::TogglePlaylistWindow => handlers::window::toggle_playlist_window(player),

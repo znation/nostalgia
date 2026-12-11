@@ -104,6 +104,11 @@ pub(crate) enum Message {
     // Arrow-key seek nudges: one `views::SEEK_STEP_SECS` back or forward.
     SeekBackward,
     SeekForward,
+    // The top-row percent seek: `percent` (1–100) of the loaded preview's
+    // known length. It is a no-op without a known length or while any
+    // transport transition (a Play, Pause, Stop, track selection, or URL play)
+    // is still reaching the backend.
+    SeekToPercent(u8),
     // The marquee timer's tick: while a volume flash counts down, spend the
     // tick on the flash and hold the title window; otherwise advance the Now
     // Playing title window by one character. The timer runs while the line is
