@@ -2,57 +2,109 @@
 
 ## Planned
 
-### Play a URL (Add URL) (planned 2026-12-04 by the plan role)
+### Play-a-URL, part 1/2: the OPTIONS row and Play URL panel (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing)
 
-**Why:** the audio worker already downloads and decodes any https preview URL,
-so the machinery for Winamp 2.x's internet-radio/stream playback exists; only
-the entry point is missing. Users cannot play anything the library does not
-name.
+**Why:** the service entry point is already merged —
+`AppleMusicService::play_url` (`src/apple_music/playback/url.rs`) validates
+the URL through the preview seam, commits the synthetic current track
+`url:<url>`, and plays it through the audio backend, rolling the playing flag
+back on backend failure. Only the user-facing entry point is missing, so a
+user cannot play anything the library does not name.
 
-**Approach:** add a `Play URL...` row to the OPTIONS overlay opening a naming-
-panel-style text input (`views::modal::NamingPanel` pattern). Submitting
-publishes `Message::PlayUrl(url)`; the handler validates through the existing
-seam (`apple_music::validation::ensure_preview_url_is_valid` — https, no
-internal host) and calls the `AudioOutput::play` seam directly, recording a
-synthetic current track (`url:<url>`) in `AppState` and a `KnownTrack` titled
-with the URL so the LCD and window title name it. Part 2: live streams — the
-preview path buffers the whole body under `MAX_PREVIEW_BYTES`
-(`src/audio/preview.rs:38`), which ends a never-ending stream; add a streaming
-decode path (`rodio::Decoder` over the response reader) used when the response
-has no `Content-Length`, so Shoutcast-style streams play.
+**Approach:** add an `OptionsRow::PlayUrl` variant to `src/ui/message/options.rs`,
+between `JumpFile` and `FileInfo`, labeled `Play URL...`, publishing
+`Message::TogglePlayUrl` so the row closes the options menu and opens the
+panel. The panel is a new `src/ui/views/play_url.rs` on
+`views::modal::view_naming_panel`: generalize the shared naming panel's
+`delete` field and its `Delete` button in `src/ui/views/modal.rs` to
+`Option<Message>` (drawn only when present), wrap the two Save panels'
+existing values in `Some` (`src/ui/views/save_list.rs`,
+`src/ui/views/save_preset.rs`), and give the Play URL panel none — heading
+`PLAY URL`, placeholder `https:// URL`, on_input
+`Message::PlayUrlChanged`, submit `Message::PlayUrlSubmitted`, close
+`Message::TogglePlayUrl`. The panel's open flag and typed URL live beside the
+save-list panel's in `src/ui/player.rs`; the overlay arm stacks
+`view_play_url_overlay` like `view_save_list_overlay`. Submit: a blank box
+shows the panel's inline note `Type a URL` and calls nothing; otherwise the
+handler runs `play_url` through `Task::perform` mapped to a
+`Message::PlayUrlSettled(Result<(), String>)` (the error's `Display` text) —
+on `Ok` it closes the panel and clears the box, on `Err` it keeps the panel
+open with that text as the note (the browse panel's show-the-report
+behavior) and logs it to stderr in the shape the transport failures use
+(`src/ui/loading.rs`).
 
-**Files touched:** `src/ui/message.rs`, `src/ui/views/options.rs`,
-`src/ui/handlers/playback/` (new url arm), `src/apple_music/playback/`
-(new `play_url`), `src/audio/preview.rs` (Part 2), tests, `docs/usage.md`.
+**Files touched:** `src/ui/message/options.rs`, `src/ui/message.rs`,
+`src/ui/views/options.rs`, `src/ui/views/modal.rs`, `src/ui/views/play_url.rs`
+(new), `src/ui/views/mod.rs`, `src/ui/player.rs`, the message arms in
+`src/ui/handlers/`, a focused `src/ui/tests/play_url_tests.rs` (registered in
+`src/ui/tests/mod.rs`), `docs/usage.md`.
 
-**Acceptance:** a submitted `https://` URL reaches `AudioOutput::play` (test
-fake records it); an `http://` or internal-host URL is rejected with the same
-report wording as an invalid preview URL; the LCD names the URL as the current
-track; Part 2: a chunked test stream plays without waiting for EOF;
-`make check` passes.
+**Acceptance:**
+- With the options menu open a `Play URL...` row sits between Jump file and
+  File info; activating it closes the menu and opens the PLAY URL panel,
+  and `docs/usage.md` names the row in the same change.
+- A blank submit leaves the panel open showing `Type a URL` and the test
+  service records no play call.
+- An `https://` submit reaches `play_url` (test fake records the URL) and a
+  success closes the panel with an empty box.
+- An `http://` submit leaves the panel open with the same wording `play_url`
+  reports for an invalid preview URL (the error's `Display` text as the note).
+- The two Save panels still draw the Save / Delete / Close row (their
+  `delete` messages are `Some`), and Close or the backdrop closes the Play
+  URL panel without playing.
+- `make check` passes.
 
-**Needs review 2026-12-11 by feature: too large for one run**
+### Play-a-URL, part 2/2: streaming decode so an open-ended stream plays (requires part 1/2 landed) (planned 2026-12-04 by the plan role; re-split and re-anchored 2026-12-11 by the plan role after a needs-review sizing)
 
-- Part 1 (the UI entry point) alone is a full run: the OPTIONS row, the
-  naming-panel-style panel over `views::modal::NamingPanel` (whose `delete`
-  field would need generalizing — both existing panels always draw Delete),
-  three `Message` variants, the panel flags plus overlay arm, the handler
-  that reaches `AppleMusicService::play_url` (`src/apple_music/playback/url.rs`,
-  already merged), and tests across those seams.
-- Part 2's anchor does not compile as written: `rodio::Decoder<R>` requires
-  `R: Read + Seek` (rodio 0.22.2 `src/decoder/mod.rs:84`), and every built-in
-  format decoder keeps that bound — including the `mp3` feature's
-  minimp3-based decoder (`rodio-0.22.2/src/decoder/mp3.rs:25-27`). A live
-  response reader is not `Seek`, so the streaming path needs a redesign: a
-  forward-buffering `Read + Seek` adapter over the response reader (seeks
-  only within already-read bytes), rodio's `mp3` feature enabled (adds
-  `minimp3_fixed`, absent from Cargo.lock today), a second agent whose
-  timeouts do not cap the whole stream (`PREVIEW_TIMEOUT` is a 30 s global
-  bound that would end a never-ending stream), and new loopback fixtures
-  serving a body with no `Content-Length` that never closes.
-- Suggest re-splitting: Part 1 as its own entry; Part 2 rewritten around the
-  adapter + `mp3`-feature approach with its acceptance test named against a
-  loopback fixture.
+**Why:** part 1/2 plays only finite bodies. The worker's play path
+downloads and buffers the whole body under `MAX_PREVIEW_BYTES`
+(`src/audio/preview.rs`, through `download_and_decode_cached` and
+`read_capped_body`), so a Shoutcast-style live stream — chunked or
+connection-close, no `Content-Length`, never ending — can never play: the
+download waits on a body that never ends and the 10 MiB cap cuts what does.
+And `rodio::Decoder` is generic over `R: Read + Seek` (rodio 0.22.2,
+`src/decoder/mod.rs`), so a bare response reader cannot be a source; every
+built-in decoder, including the `mp3` feature's, keeps that bound.
+
+**Approach:** in `src/audio/preview.rs`, branch the worker's fetch on the
+response: keep `download_and_decode_cached` when `Content-Length` is present,
+and add a streaming path when it is not. The streaming path wraps the
+response reader in a forward-buffering adapter implementing `Read + Seek`:
+`Read` pulls from the network and keeps every consumed byte in an in-memory
+buffer; `Seek` resolves only within already-read bytes and is refused beyond
+them without touching the network (rodio's decoder probes by seeking at
+open, which the buffer satisfies). Enable rodio's `mp3` feature in
+`Cargo.toml` (minimp3-based decode, absent from `Cargo.lock` today) so the
+adapter decodes as mp3 — the format a radio fixture serves. Build the
+stream agent on `config_builder_with_timeout`'s choices but with
+`.timeout_global(None)` and a bounded `.timeout_connect(...)`, because
+`PREVIEW_TIMEOUT`'s 30 s global bound would cut an open-ended stream; it
+keeps the redirect refusal and `PublicAddressResolver` guard. In
+`src/audio/player/worker.rs` the play handler builds the player over the
+streaming decoded source instead of a `DecodedPreview` when the stream path
+was taken, widening the `WorkerPlayer` source seam; `duration` and
+`playback_format` report `None` for a stream (no known length) and spectrum
+flows from the appended source as today.
+
+**Files touched:** `src/audio/preview.rs`, `src/audio/player/worker.rs`,
+`src/audio/player/rodio_player.rs`, `Cargo.toml` (+ the `Cargo.lock` entry
+the new feature adds), a fixture and tests in `src/audio/tests/`.
+
+**Acceptance:**
+- A loopback fixture (like `src/audio/tests/preview_download.rs`'s
+  `loopback_listener`) serves a chunked mp3 body with no `Content-Length`
+  and never closes the connection; driving the worker with it plays: the
+  streaming path is taken (no `read_capped_body`/`MAX_PREVIEW_BYTES` cap on
+  this response), decoded samples reach the test player, and playback is
+  not ended by any 30 s global bound.
+- The stream agent's config keeps `timeout_global` unset with
+  `timeout_connect` bounded and the same redirect and internal-host guards —
+  asserted through `ureq`'s `Config::timeouts()` in a unit test.
+- A body with `Content-Length` still plays through the download path:
+  the existing preview-download tests pass unchanged.
+- A seek beyond the adapter's already-read bytes is refused without a
+  network read (unit test on the adapter alone).
+- `make check` passes.
 
 ### Re-authenticate without a restart after an auth failure (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
 
