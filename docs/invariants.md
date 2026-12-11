@@ -3693,7 +3693,7 @@ to a plain failure's format, draw no button, and never carry the auth hint.
 `src/apple_music/rest/transport.rs` (the 401/403 → `AppleMusicError::new_auth` classification)
 and `fetch_failure_report`/`report_names_auth_failure` in `src/ui/loading.rs` (the hint, held
 in `AUTH_RECOVERY_HINT`, and the suffix predicate the placeholder button keys on);
-`AppleMusicService::sign_in_again`/`sign_in_again_with` in `src/apple_music.rs` with
+`AppleMusicService::sign_in_again`/`sign_in_again_with` in `src/apple_music/session.rs` with
 `threads::sign_in_on_thread` in `src/apple_music/threads.rs` (the repeated flow and its
 session store); `handlers::browse::sign_in` in `src/ui/handlers/browse/sign_in.rs` (the press
 and reply arms).
@@ -4414,9 +4414,9 @@ The success-path progress lines ("session stored", the playback transitions) and
 UI output are not service failures and stay direct calls.
 
 **Enforced by.** `ReportChannel`, the `Reporter` trait, `StdReporter`, and the `reporter` field
-on `AppleMusicService` in `src/apple_music.rs`; the report routes in `init_service_with` and
-`sign_in` (`src/apple_music.rs`), `saved_seed_refusal_line` (`src/apple_music.rs`),
-`start_sign_in_with` (`src/apple_music/threads.rs`), and
+on `AppleMusicService` in `src/apple_music.rs`; the report routes in `init_service_with`
+(`src/apple_music.rs`), `sign_in` (`src/apple_music/session.rs`), `saved_seed_refusal_line`
+(`src/apple_music.rs`), `start_sign_in_with` (`src/apple_music/threads.rs`), and
 `resume_locked` (`src/apple_music/playback.rs`). The recording stub lives in
 `src/test_support/reporter.rs`.
 
