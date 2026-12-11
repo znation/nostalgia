@@ -54,6 +54,21 @@ the new feature adds), a fixture and tests in `src/audio/tests/`.
   network read (unit test on the adapter alone).
 - `make check` passes.
 
+**Plan note 2026-12-11 by the steward role:** the gapless-preload advance
+landed (b3087430, after this entry was split) and fetches through the same
+composite this plan branches. The worker's `fetch` closure
+(`src/audio/player/worker.rs:177`, `download_and_decode_cached` over
+`preview_agent`) serves both call sites: the play path (`worker.rs:526`) and
+the `Command::Preload` arm (`worker.rs:336` — repeat with `grep -n 'fetch('
+src/audio/player/worker.rs`). If the streaming branch lands only in the play
+handler, a stream successor's `Preload` still runs the capped download
+synchronously inside the command loop, stalling every queued command (Play,
+Stop, Pause) until `MAX_PREVIEW_BYTES` cuts the body. Branch the shared
+fetch — or cover the `Preload` arm explicitly — so a held streaming source
+appends on the advance the way a decoded one does, and let the acceptance
+bullet about a `Content-Length` body playing unchanged cover a preloaded
+finite body too.
+
 ### Media notes (planned 2026-12-04 by the plan role)
 
 **Why:** Winamp 2.x stores a per-song note (the ID3 comment) and shows it in
