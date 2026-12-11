@@ -997,6 +997,46 @@ async fn a_deleted_saved_lists_in_flight_resolution_does_not_reopen_it() {
     assert!(player.songs.items.is_empty());
 }
 
+// Renaming a saved list while its ids are resolving keeps the pending
+// resolution named after the list, so deleting the renamed list still cancels
+// that reply. Otherwise the delete's name-based check misses the old name and
+// the late reply switches back to Songs showing a list whose row is gone.
+#[tokio::test]
+async fn renaming_a_list_with_a_pending_resolution_then_deleting_it_does_not_reopen_it() {
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive"]);
+    let epoch = player.playlists.epoch;
+    let task = update(&mut player, Message::PlaylistSelected { epoch, index: 1 });
+    let reply = task_output(task, "saved-list resolution").await;
+    assert!(
+        player.songs.loading,
+        "the resolution must still be in flight"
+    );
+
+    // Back to Playlists without draining the reply, rename the row, then
+    // delete it.
+    let _ = update(&mut player, Message::Back);
+    assert_eq!(player.current_view, CurrentView::Playlists);
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let _ = update(&mut player, Message::RenameSelectedSavedList);
+    let _ = update(
+        &mut player,
+        Message::SaveListNameChanged("Evening Drive".to_string()),
+    );
+    let _ = update(&mut player, Message::RenameListSubmitted);
+    assert_eq!(player.saved_playlists[0].name, "Evening Drive");
+    let _ = update(&mut player, Message::DeleteSelectedSavedList);
+    assert!(player.saved_playlists.is_empty());
+
+    let _ = update(&mut player, reply);
+    assert_eq!(
+        player.current_view,
+        CurrentView::Playlists,
+        "a renamed and deleted saved list's late reply must not reopen Songs"
+    );
+    assert!(player.songs.items.is_empty());
+}
+
 // Deleting one saved list must not cancel a different saved list's pending
 // resolution: only the reply for the list whose row was removed is stale.
 #[tokio::test]

@@ -4129,7 +4129,9 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   renamed while library rows are left alone; renaming to the target's own name in a new casing is
   accepted. The panel then closes with the target cleared; no task is scheduled (no fetch, no
   Apple Music request), so a previously mirrored playlist keeps its remote name, and the shared
-  persist sweep stores the renamed `user_playlist=` line.
+  persist sweep stores the renamed `user_playlist=` line. If the renamed list's ids are still
+  resolving, the pending resolution is re-recorded under the new name, so deleting the renamed
+  list still cancels that reply.
 - The persisted form is a `user_playlist=<name>:<id>,<id,…` line per saved list; the file is
   line-based, so the writer flattens `\r`/`\n` to spaces in both a saved list's name and its
   song ids (the naming panel refuses a line-break name outright; the ids are copied verbatim
@@ -4151,7 +4153,8 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   stores the songs through the group path under `SongsOrigin::UserPlaylist`, wrapped in
   `BrowseReply` so a newer songs request supersedes the reply. The list's name and that
   generation are recorded as the pending resolution while it runs and cleared when its reply is
-  stored, so deleting the list can invalidate exactly that reply. The whole resolution is bounded by
+  stored, so deleting the list can invalidate exactly that reply; renaming the list updates the
+  recorded name once the stored list is renamed, so the delete check still matches after a rename. The whole resolution is bounded by
   `SAVED_LIST_RESOLVE_TIMEOUT` (the browse fetches' `FETCH_TIMEOUT`): a resolution still running
   when the bound expires maps to `Message::SongsLoadFailed` carrying the fetch timeout's report
   naming the saved list, echoed to stderr, so the songs panel shows a failed list instead of

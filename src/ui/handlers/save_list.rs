@@ -341,7 +341,9 @@ pub(in crate::ui) fn rename_list_selected(player: &mut WinampPlayer) -> Task<Mes
 /// renaming to the target's own name in a new casing is accepted. On success
 /// the entry keeps its song ids and stored position, the showing Playlists
 /// sentinel row is renamed with it (library rows are left alone), and the
-/// panel closes with the target cleared. Returns no task: the shared persist
+/// panel closes with the target cleared. A pending resolution of the renamed
+/// list's ids is re-recorded under the new name, so deleting the list after the
+/// rename still cancels that reply. Returns no task: the shared persist
 /// sweep stores the renamed `saved_playlists`, and no Apple Music request or
 /// fetch is scheduled — a previously mirrored playlist keeps its remote name.
 pub(in crate::ui) fn rename_list_submitted(player: &mut WinampPlayer) -> Task<Message> {
@@ -369,6 +371,15 @@ pub(in crate::ui) fn rename_list_submitted(player: &mut WinampPlayer) -> Task<Me
         return Task::none();
     }
     player.saved_playlists[target_index].name = name.clone();
+    // The pending resolution, if any, is recorded under the list's name so
+    // deleting the list can invalidate exactly that reply. Keep it named after
+    // the list it resolves, or a delete after this rename would miss it and
+    // the late reply would reopen the deleted list.
+    if let Some((resolving, _)) = player.resolving_saved_list.as_mut()
+        && resolving == &target
+    {
+        *resolving = name.clone();
+    }
     if let Some(row) = player
         .playlists
         .items
