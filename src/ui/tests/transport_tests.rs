@@ -231,6 +231,27 @@ fn seek_messages_drive_the_audio_backend() {
     assert_eq!(*state.blocking_lock(), AppState::default());
 }
 
+// The remote seek-back and seek-forward commands must take the arrows' path,
+// not a second seek implementation: dispatching their messages forwards the
+// same signed five-second offsets the arrows do, schedules no work, and leaves
+// shared state alone. Like `seek_messages_drive_the_audio_backend` above, the
+// expected offsets are literals because docs/usage.md promises five seconds.
+#[test]
+fn remote_seek_steps_seek_like_the_arrows() {
+    use crate::ipc::Command;
+
+    let (recording, mut player, state) = player_with_recording();
+
+    assert_message_schedules_no_work(&mut player, Command::SeekBack.message());
+    assert_message_schedules_no_work(&mut player, Command::SeekForward.message());
+
+    assert_eq!(
+        recording.calls(),
+        vec![AudioCall::SeekBy(-5), AudioCall::SeekBy(5)]
+    );
+    assert_eq!(*state.blocking_lock(), AppState::default());
+}
+
 // The options menu's Back 5 seconds and Fwd 5 seconds rows must reuse the
 // arrow arms exactly: choosing either by mouse or by Enter closes the menu,
 // schedules no work, and forwards the same signed five-second offset to the

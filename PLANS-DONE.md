@@ -5,6 +5,68 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Remote control: seek five seconds back or forward with `--seek-back` and `--seek-forward` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** The remote control can seek to an absolute position with `--seek`, but the Left and
+Right arrows, the OPTIONS `Back 5 seconds` and `Fwd 5 seconds` rows, and keypad 7 and 9 all step
+the playing preview by five seconds, and no remote command does. Add `--seek-back` and
+`--seek-forward`, two no-argument commands that map to the existing `Message::SeekBackward` and
+`Message::SeekForward`, so a script steps exactly as the local controls do. With no preview
+loaded they change nothing; they are not saved and change no setting.
+
+**Approach.**
+
+- `src/ipc.rs`: add `Command::SeekBack` and `Command::SeekForward` beside `Command::Seek`;
+  `line()` returns `"seek-back"` and `"seek-forward"`, and `message()` returns the existing
+  `Message::SeekBackward` and `Message::SeekForward`, which `src/ui/mod.rs` already routes to
+  `handlers::mixer::seek_backward` and `handlers::mixer::seek_forward`; those forward a signed
+  `views::SEEK_STEP_SECS` (five-second) offset to the audio backend. `parse_line` gets one-word
+  `"seek-back"` and `"seek-forward"` arms taking no value, and the existing trailing
+  extra-argument check refuses an argument after either. Update the enum, `line`, `message`, and
+  `parse_line` doc comments to name both commands.
+- No new message, handler, settings, or persistence change: the arrows' existing path is the
+  whole behavior.
+- `src/cli.rs`: map `--seek-back` and `--seek-forward` to those commands in `parse`, beside
+  `--seek`; add both to `HELP_TEXT`'s remote-control block beside `--seek <seconds>`.
+- Tests: `src/ipc.rs` adds both to `every_command_parses_back_from_its_wire_line`, adds their
+  message mappings to `each_command_maps_to_its_player_message`, adds `"seek-back now"` and
+  `"seek-forward 5"` to `an_unknown_or_malformed_line_is_refused`, and adds
+  `"ok seek-back\n"` and `"ok seek-forward\n"` to `an_accepted_reply_is_not_a_refusal`.
+  `src/cli.rs` adds both to `remote_flags_parse_to_their_commands`, to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized` (say `["--seek-back", "5"]`),
+  and to `help_text_names_every_flag_and_variable`. `src/repo_hygiene.rs` adds both to
+  `the_readme_documents_the_cli_flags`'s flag list. `src/ui/tests/transport_tests.rs` adds
+  `remote_seek_steps_seek_like_the_arrows`: over `player_with_recording`, dispatch
+  `Command::SeekBack.message()` then `Command::SeekForward.message()`, assert
+  `AudioCall::SeekBy(-5)` then `AudioCall::SeekBy(5)`, no scheduled work, and shared state left
+  at `AppState::default()`.
+- `docs/usage.md` `## Remote control`: add both to the command list and say they step the
+  playing preview five seconds back or forward exactly like the Left and Right arrows and the
+  OPTIONS `Back 5 seconds` and `Fwd 5 seconds` rows, changing nothing when no preview is loaded;
+  they take no value and refuse one in the existing usage-error style. Add them to the
+  no-argument paragraph's list.
+- `docs/invariants.md` `## Command line`: record that `seek-back` and `seek-forward` take no
+  argument, parse back from their wire lines, and map to `Message::SeekBackward` and
+  `Message::SeekForward`, so a remote step forwards the same signed five-second offset as the
+  arrows; add `remote_seek_steps_seek_like_the_arrows` to `Pinned by`. `README.md`'s Usage
+  remote-flag list gets both flags.
+
+**Files touched.** `src/ipc.rs`, `src/cli.rs`, `src/repo_hygiene.rs`,
+`src/ui/tests/transport_tests.rs`, `docs/usage.md`, `docs/invariants.md`, `README.md`.
+
+**Acceptance criteria.**
+
+- With a running player playing a preview, `nostalgia --seek-forward` exits 0 and the backend
+  receives a five-second forward seek, so the readout resumes five seconds later; a following
+  `nostalgia --seek-back` receives a five-second backward seek, exactly like pressing Right then
+  Left. With no preview loaded, either command exits 0 and changes nothing.
+- `--seek-back` or `--seek-forward` followed by another argument prints the usual two-line usage
+  error and exits 2 without contacting the player; the wire lines `seek-back now` and
+  `seek-forward 5` are refused by the listener with the unexpected-argument error, while
+  `seek-back` and `seek-forward` alone are accepted and echoed.
+- `docs/usage.md` lists both flags with their five-second step, `--help` and `README.md` name
+  both, and `make check` passes.
+
 ### Remote control: fade the playing song out over a chosen length with `--fade-out <seconds>` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** The remote control can start the same fade-and-stop Shift+V does, and can set the

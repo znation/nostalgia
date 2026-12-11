@@ -654,7 +654,8 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
-`--seek <seconds>`, `--fade-out <seconds>`, `--visualizer <spectrum|scope|off>`, and `--play-url <url>` each
+`--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
+`--visualizer <spectrum|scope|off>`, and `--play-url <url>` each
 send one command and exit with status 0. `--quit` also takes no argument: it exits the
 running player through the title bar's `✕` close path, after the player's `ok quit` reply
 is written, so a script that started a player can stop it without a PID. When no
@@ -695,7 +696,10 @@ the OPTIONS row's Manual playlist advance flag and is saved like Repeat and Shuf
 the same 0–100 level the
 slider shows, `balance` sets the same balance the slider shows with 0 hard
 left, 50 center, and 100 hard right, `seek` moves the loaded preview to that many whole seconds from its start
-exactly as releasing the seek bar does, and `visualizer` selects the LCD's drawing exactly like clicking
+exactly as releasing the seek bar does, `seek-back` and `seek-forward` step the playing preview five
+seconds back or forward exactly like the Left and Right arrows, keypad 7 and 9, and the OPTIONS
+`Back 5 seconds` and `Fwd 5 seconds` rows — changing nothing when no preview is loaded — and
+`visualizer` selects the LCD's drawing exactly like clicking
 the visualizer row through its modes: `spectrum` for the analyzer bars, `scope` for the oscilloscope,
 and `off` for a hidden row that keeps the stored spectrum and its poll running. The choice is saved as
 the same `visualizer_mode=` value the row's click writes, so the next launch reopens on it. `play-url` behaves
@@ -705,7 +709,8 @@ closes the panel with an empty box while a refusal (a non-`https` URL, an intern
 leaves it open with the same inline report a typed URL gets; the command still exits 0 because the player
 accepted it before the play resolved. `playlist-window`, `visualization-window`, `equalizer`,
 `library`, `repeat`, `shuffle`, `always-on-top`, `time-display`, `autoscroll`,
-`stop-after-current`, `manual-advance`, and `fade-stop` take no argument and refuse
+`stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, and `seek-forward` take no
+argument and refuse
 one in the same usage-error style as a
 malformed `volume` level. `--fade-out` needs one whole number of seconds from 1 to 10: a missing
 value, zero, a value above 10, a fractional or non-numeric value, or a value followed by an extra
@@ -722,6 +727,7 @@ contacting the player. `--play-url` needs one non-blank URL with no control char
 or whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument, prints the same usage
 error and exits with status 2 without contacting the player; surrounding whitespace is trimmed, so
-a quoted URL with padding reaches the player as the URL itself. `--quit` needs no value and follows
-the same no-argument rule as the toggle flags: a value after it prints the same usage error and
+a quoted URL with padding reaches the player as the URL itself. `--seek-back`, `--seek-forward`, and
+`--quit` need no value and follow
+the same no-argument rule as the toggle flags: a value after one prints the same usage error and
 exits with status 2 without contacting the player.

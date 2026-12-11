@@ -4246,8 +4246,13 @@ and maps to `Message::RemoteFadeOut(seconds)`. Its handler stores that value as 
 and then runs the same `fade_out_and_stop` handler, so a remote fade uses the stored length and
 leaves a running fade's total alone. A missing value, a value outside 1 to 10, a fractional or
 non-numeric value, or an argument after the value is refused, and an accepted command answers
-`ok fade-out <seconds>`. The `quit` command takes no argument, parses back
-from its wire line `quit`, and maps to `Message::CloseWindow` — the same message the title bar's
+`ok fade-out <seconds>`. The `seek-back` and `seek-forward` commands take no argument, parse back
+from their wire lines `seek-back` and `seek-forward`, and map to `Message::SeekBackward` and
+`Message::SeekForward` — the same messages the Left and Right arrows, keypad 7 and 9, and the
+OPTIONS `Back 5 seconds` and `Fwd 5 seconds` rows publish — so a remote step forwards the same
+signed five-second offset as the arrows and changes nothing with no preview loaded. An argument
+after either is refused by the same extra-argument check. The `quit` command takes no argument,
+parses back from its wire line `quit`, and maps to `Message::CloseWindow` — the same message the title bar's
 `✕` publishes — so a remote quit exits through the existing close path. Its `ok quit` reply is
 written before `Message::CloseWindow` is queued, so a client never reports a refusal for a player
 that is already exiting; every other command keeps the queued-then-reply order, so no reply accepts
@@ -4331,6 +4336,7 @@ CLI flags.
 - `remote_display_toggles_flip_the_readout_and_autoscroll` (in `src/ui/tests/panels_tests.rs`)
 - `remote_fade_stop_starts_the_fade_like_shift_v` (in `src/ui/tests/fade_tests.rs`)
 - `remote_fade_stop_on_a_stopped_player_acts_as_stop` (in `src/ui/tests/fade_tests.rs`)
+- `remote_seek_steps_seek_like_the_arrows` (in `src/ui/tests/transport_tests.rs`)
 - `remote_always_on_top_command_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/window_tests.rs`)
 - `a_malformed_seek_is_refused` (in `src/ipc.rs`)
 - `visualizer_takes_one_of_the_three_saved_mode_words` (in `src/cli.rs`)

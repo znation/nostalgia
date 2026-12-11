@@ -42,9 +42,10 @@ const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// toggle their docked main-window sections, and the repeat, shuffle,
 /// stop-after-current, manual-advance, always-on-top, time-display, and
 /// autoscroll commands toggle their flags, the fade-stop command runs the
-/// player's graceful fade-out and stop exactly as the local controls do, and
-/// the fade-out command stores a chosen fade length and then runs that same
-/// stop.
+/// player's graceful fade-out and stop, the fade-out command stores a chosen
+/// fade length and then runs that same stop, and the seek-back and seek-forward
+/// commands step the preview by the arrows' five seconds, exactly as the local
+/// controls do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// Start or resume playback.
@@ -104,6 +105,12 @@ pub enum Command {
     Balance(u8),
     /// Seek the loaded preview to a whole number of seconds from its start.
     Seek(u64),
+    /// Seek the loaded preview five seconds back, like the Left arrow, keypad
+    /// 7, and the OPTIONS `Back 5 seconds` row.
+    SeekBack,
+    /// Seek the loaded preview five seconds forward, like the Right arrow,
+    /// keypad 9, and the OPTIONS `Fwd 5 seconds` row.
+    SeekForward,
     /// Store a fade length from 1 to 10 seconds and then fade the playing
     /// preview out over it and stop, like Shift+V.
     FadeOut(u8),
@@ -146,6 +153,8 @@ impl Command {
             Self::Volume(level) => format!("volume {level}"),
             Self::Balance(level) => format!("balance {level}"),
             Self::Seek(seconds) => format!("seek {seconds}"),
+            Self::SeekBack => "seek-back".to_string(),
+            Self::SeekForward => "seek-forward".to_string(),
             Self::FadeOut(seconds) => format!("fade-out {seconds}"),
             Self::Visualizer(mode) => format!("visualizer {}", mode.key()),
             Self::PlayUrl(url) => format!("play-url {url}"),
@@ -190,6 +199,8 @@ impl Command {
             // the wire uses 0–100 with 50 as the center the slider snaps to.
             Self::Balance(level) => Message::BalanceChange(f32::from(*level) / 50.0 - 1.0),
             Self::Seek(seconds) => Message::RemoteSeek(*seconds),
+            Self::SeekBack => Message::SeekBackward,
+            Self::SeekForward => Message::SeekForward,
             Self::FadeOut(seconds) => Message::RemoteFadeOut(*seconds),
             Self::Visualizer(mode) => Message::SetVisualizerMode(*mode),
             Self::PlayUrl(url) => Message::PlayUrlRemote(url.clone()),
@@ -208,7 +219,8 @@ impl Command {
 /// [`Command::PlayUrl`] the whole remainder of the line after the name,
 /// trimmed, so a URL's own spaces and punctuation survive. The panel commands
 /// [`Command::EqualizerPanel`], [`Command::LibraryPanel`], and
-/// [`Command::FadeStop`] take no argument, like the other toggles. Surrounding
+/// [`Command::FadeStop`], and the relative seeks [`Command::SeekBack`] and
+/// [`Command::SeekForward`], take no argument, like the other toggles. Surrounding
 /// whitespace (including the client's trailing newline) is ignored, but a
 /// missing or extra argument is refused rather than guessed at, so a garbled
 /// line cannot act as a different command.
@@ -307,6 +319,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             })?;
             Command::Seek(seconds)
         }
+        "seek-back" => Command::SeekBack,
+        "seek-forward" => Command::SeekForward,
         "fade-out" => {
             let Some(value) = parts.next() else {
                 return Err("fade-out needs a length from 1 to 10 seconds".to_string());
@@ -844,6 +858,10 @@ mod tests {
             Command::Balance(100),
             Command::Seek(0),
             Command::Seek(42),
+            Command::Seek(0),
+            Command::Seek(42),
+            Command::SeekBack,
+            Command::SeekForward,
             Command::FadeOut(1),
             Command::FadeOut(10),
             Command::Visualizer(VisualizerMode::Spectrum),
@@ -944,6 +962,11 @@ mod tests {
             Message::RemoteFadeOut(seconds) => assert_eq!(seconds, 3),
             other => panic!("fade-out mapped to {other:?}"),
         }
+        assert!(matches!(Command::SeekBack.message(), Message::SeekBackward));
+        assert!(matches!(
+            Command::SeekForward.message(),
+            Message::SeekForward
+        ));
         for mode in [
             VisualizerMode::Spectrum,
             VisualizerMode::Scope,
@@ -1186,6 +1209,8 @@ mod tests {
             "library on",
             "time-display remaining",
             "autoscroll on",
+            "seek-back now",
+            "seek-forward 5",
         ] {
             assert!(parse_line(line).is_err(), "{line:?}");
         }
@@ -1208,6 +1233,8 @@ mod tests {
         assert_eq!(refusal("ok time-display\n", &Command::TimeDisplay), None);
         assert_eq!(refusal("ok autoscroll\n", &Command::Autoscroll), None);
         assert_eq!(refusal("ok seek 42\n", &Command::Seek(42)), None);
+        assert_eq!(refusal("ok seek-back\n", &Command::SeekBack), None);
+        assert_eq!(refusal("ok seek-forward\n", &Command::SeekForward), None);
         assert_eq!(refusal("ok fade-out 3\n", &Command::FadeOut(3)), None);
         assert_eq!(
             refusal(

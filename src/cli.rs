@@ -82,6 +82,7 @@ Remote control (sent to the running player):
   --volume <0-100>
   --balance <0-100>
   --seek <seconds>
+  --seek-back, --seek-forward
   --fade-out <seconds>
   --visualizer <spectrum|scope|off>
   --play-url <url>
@@ -129,6 +130,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--volume" => return volume_action(&first, args),
         "--balance" => return balance_action(&first, args),
         "--seek" => return seek_action(&first, args),
+        "--seek-back" => CliAction::Remote(Command::SeekBack),
+        "--seek-forward" => CliAction::Remote(Command::SeekForward),
         "--fade-out" => return fade_out_action(&first, args),
         "--visualizer" => return visualizer_action(&first, args),
         "--play-url" => return play_url_action(&first, args),
@@ -518,6 +521,11 @@ mod tests {
             run(&["--autoscroll"]),
             CliAction::Remote(Command::Autoscroll)
         );
+        assert_eq!(run(&["--seek-back"]), CliAction::Remote(Command::SeekBack));
+        assert_eq!(
+            run(&["--seek-forward"]),
+            CliAction::Remote(Command::SeekForward)
+        );
     }
 
     #[test]
@@ -729,6 +737,20 @@ mod tests {
             }
         );
         assert_eq!(
+            run(&["--seek-back", "5"]),
+            CliAction::ExtraArgument {
+                flag: "--seek-back".into(),
+                extra: "5".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--seek-forward", "5"]),
+            CliAction::ExtraArgument {
+                flag: "--seek-forward".into(),
+                extra: "5".into(),
+            }
+        );
+        assert_eq!(
             run(&["--play-url", "https://example.com/live", "extra"]),
             CliAction::ExtraArgument {
                 flag: "--play-url".into(),
@@ -894,6 +916,9 @@ mod tests {
             "--volume",
             "--balance",
             "--seek",
+            "--seek",
+            "--seek-back",
+            "--seek-forward",
             "--fade-out",
             "--visualizer",
             "--play-url",
