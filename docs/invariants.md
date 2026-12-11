@@ -4430,9 +4430,10 @@ an unrecognized argument is handled at the top of `main`, before settings load, 
 window; an unrecognized argument exits with status 2. An argument after a recognized flag exits
 with status 2 too and is reported as an unexpected argument naming both it and the flag, never as
 an unrecognized one — `HELP_TEXT` lists that word as a flag, so calling it unrecognized sends the
-reader to fix the wrong argument. Both messages echo the offending argument `Debug`-escaped, so a
-control or Unicode format character in an argument cannot forge an output line or rewrite terminal
-state, and the message stays two lines. A non-UTF-8 argument is reported lossily
+reader to fix the wrong argument. Both messages echo the offending argument through
+`unrecognized_text`, which `Debug`-escapes it, so a control character (a newline that would forge a
+second output line, an escape sequence) or a Unicode format character in an argument cannot
+rewrite the terminal or split the message, which stays two lines. A non-UTF-8 argument is reported lossily
 rather than panicking, because `main` reads `std::env::args_os()`. A remote-control command's
 failure line distinguishes the two cases: a socket no player answered (the connection error is
 named) from a player that answered and refused the command (the listener's reason is named). A
@@ -4599,7 +4600,7 @@ ignored, so the connection cannot be served without its bound. README.md's usage
 those two flags and never claims the program takes no
 CLI flags.
 
-**Enforced by.** `cli::parse` and `main` (`src/cli.rs`, `src/main.rs`), and `ipc::send`,
+**Enforced by.** `cli::parse`, `cli::unrecognized_text`, and `main` (`src/cli.rs`, `src/main.rs`), and `ipc::send`,
 `ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
 `ipc::listener_unresolved_socket_path_report` for remote-control failures (`src/ipc/client.rs`,
 `src/ipc/socket_path.rs`, and `src/ipc/unix.rs`).
