@@ -334,16 +334,13 @@ pub(in crate::audio) fn serve_commands<P, D>(
                 // different URL or a missing one downloads normally.
                 let matched = preload.take().filter(|(held, _)| *held == url);
                 let failed = match matched {
-                    Some((_, preview)) => {
-                        install_preloaded(
-                            &mut player,
-                            settings,
-                            &mut create_player,
-                            device_name.as_deref(),
-                            preview,
-                        );
-                        false
-                    }
+                    Some((_, preview)) => !install_preloaded(
+                        &mut player,
+                        settings,
+                        &mut create_player,
+                        device_name.as_deref(),
+                        preview,
+                    ),
                     None => handle_play(
                         &url,
                         &receiver,
@@ -549,14 +546,18 @@ pub(in crate::audio) fn preload_failure_report(url: &str, error: &impl Display) 
 /// the fresh-player swap when the previous preview is still sounding, so a
 /// mid-track selection still replaces it right away. Both arms start at the
 /// remembered gain, balance, and equalizer: the ended player already carries
-/// them, and the fresh one is set like `handle_play`'s installs.
+/// them, and the fresh one is set like `handle_play`'s installs. Returns
+/// whether a player accepted the preview; a refused device stops and drops
+/// the previous player, so a failed install never leaves the old preview
+/// audible under the new selection's name.
 fn install_preloaded<P, D>(
     player: &mut Option<P>,
     settings: PlaybackSettings,
     create_player: &mut impl FnMut(Option<&str>) -> Result<P, String>,
     device_name: Option<&str>,
     preview: D,
-) where
+) -> bool
+where
     P: WorkerPlayer<Preview = D>,
 {
     match player {
@@ -565,6 +566,7 @@ fn install_preloaded<P, D>(
             // Resume in case the ended preview was left paused: the UI
             // committed the new track as playing, so it must sound.
             player.play();
+            true
         }
         _ => match create_player(device_name) {
             Ok(next) => {
@@ -573,8 +575,12 @@ fn install_preloaded<P, D>(
                 next.set_equalizer(settings.equalizer);
                 next.append(preview);
                 *player = Some(next);
+                true
             }
             Err(error) => {
+                if let Some(player) = player.as_ref() {
+                    player.stop();
+                }
                 eprintln!(
                     "{}",
                     super::device::set_device_failure_report(
@@ -583,6 +589,7 @@ fn install_preloaded<P, D>(
                     )
                 );
                 *player = None;
+                false
             }
         },
     }

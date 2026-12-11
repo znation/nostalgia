@@ -5,6 +5,34 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A failed preloaded install stalls the UI on a track that never plays (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom:** A preloaded advance whose fresh-player swap cannot open the output device
+leaves no player for the committed selection, but the worker records it as playing. The
+finished query then answers `None` forever, so the UI neither advances nor stops: the LCD
+keeps showing the new track as playing with no position, duration, or spectrum.
+
+**Reproduce:** Play `A`, preload `B`, then `Play` `B` while `A` is still sounding, with a
+player factory whose second call returns an error (a device that has gone away). Before the
+fix the finished query answered `None` and `A`'s player was dropped without a `stop`; after
+the fix it answers `Some(true)` and `A` is stopped.
+
+**Cause:** `install_preloaded` reported nothing to its caller. Its refused-device arm logged
+the error and set the player to `None`, but `serve_commands`' `Play` arm treated every
+matching preload as a success, so `current_url` stayed set and `failed_fetches` reset to 0
+even though no player existed. `Command::Finished` answers `None` for that state.
+
+**Fix:** `install_preloaded` now returns whether a player accepted the preview; its refusal
+arm stops the previous player before dropping it, and the `Play` arm treats a refused install
+like a failed download (counts it in `failed_fetches`, clears `current_url`), so the finished
+query reports the selection as ended and the UI advances. Pinned by
+`a_failed_preload_install_reports_the_selection_as_ended` (in `src/audio/tests/worker.rs`);
+the Preview preload and natural-end sections of `docs/invariants.md` record the guarantee.
+
+**Validation gap:** unclear-invariant — the finished-state guarantee named failed `Play`
+downloads but not a failed preload install, so the intended "advance, don't stall" behavior
+had to be reconstructed and added to `docs/invariants.md` before it could be pinned.
+
 ### A legacy group-writable settings directory also lets a planted browse-cache.json symlink overwrite a user file (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom:** The settings save now refuses a group- or world-writable settings

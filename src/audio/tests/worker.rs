@@ -1152,6 +1152,53 @@ fn a_failed_preload_is_dropped_and_the_next_play_downloads_normally() {
     assert_eq!(players.lock().unwrap().len(), 1);
 }
 
+// A preloaded advance installed through the fresh-player swap can fail to
+// open the output device. The committed selection then has no player, so the
+// worker must treat it like a failed download — stop the old player, forget
+// the URL, and report the selection as ended — instead of answering the
+// finished query `None` forever and leaving the UI stalled on a track that
+// never plays.
+#[test]
+fn a_failed_preload_install_reports_the_selection_as_ended() {
+    let (sender, receiver) = mpsc::channel();
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    let creations = Arc::new(AtomicUsize::new(0));
+    let opened = Arc::clone(&creations);
+    let create_player = move |_name: Option<&str>| -> Result<RecordingPlayer, String> {
+        if opened.fetch_add(1, Ordering::SeqCst) > 0 {
+            return Err("opening the output device failed".to_string());
+        }
+        let player = RecordingPlayer::default();
+        recorded.lock().unwrap().push(player.clone());
+        Ok(player)
+    };
+    let fetch = |_url: &str| -> Result<(), AppleMusicError> { Ok(()) };
+    let worker = std::thread::spawn(move || run_commands(receiver, create_player, fetch));
+    let (finished_reply, finished_replies) = mpsc::channel();
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    sender.send(Command::Preload("B".to_string())).unwrap();
+    wait_for_preload(&sender);
+    // The swap to B builds a fresh player, whose device open fails.
+    sender.send(Command::Play("B".to_string())).unwrap();
+    sender.send(Command::Finished(finished_reply)).unwrap();
+    drop(sender);
+    worker.join().unwrap();
+
+    let players = players.lock().unwrap();
+    assert_eq!(players.len(), 1, "only A's player could be opened");
+    assert!(
+        players[0].stopped.load(Ordering::SeqCst),
+        "a failed install must stop the previous player"
+    );
+    assert_eq!(
+        finished_replies.recv().unwrap(),
+        Some(true),
+        "the committed selection must report as ended so the UI advances"
+    );
+}
+
 // Blocks until the worker has finished the preload's download and is holding
 // it: the `Position` query sent beside the preload is answered only after the
 // preload arm completes, so the reply's arrival is a deterministic sync point

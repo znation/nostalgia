@@ -3880,7 +3880,9 @@ held preview without a download: appended to the live player once its previous p
 to its end (the queue is empty, so the append starts immediately, the player keeps its gain,
 balance, and equalizer, and it is left playing), or through the same fresh-player swap a normal
 play uses while the previous preview is still sounding, so a mid-track Next still replaces the
-audio right away. The player's format and length cells follow the latest append, so the LCD's
+audio right away. A fresh-player swap whose device open fails stops and drops the previous
+player and reports the committed selection as ended, like a failed download, so the UI advances
+instead of stalling on a track with no player. The player's format and length cells follow the latest append, so the LCD's
 status row and the seek bar's scale describe the preview now sounding, not the one that just
 ended. A preload URL is validated exactly like a play's preview URL before it can reach the
 backend's network fetch; a rejected URL or a closed backend is logged by the UI without touching
@@ -3890,7 +3892,7 @@ surfaced as a play error. Preloading touches no shared state.
 **Enforced by.** `audio::player::worker::Command::Preload` and the hold/supersede rules in
 `serve_commands` plus `install_preloaded` and `preload_failure_report` in
 `src/audio/player/worker.rs` (the player factory is device-named and fallible, so a refused
-device leaves no player rather than an unheard swap); `audio::AudioOutput::preload` in `src/audio.rs` defaults to a
+device stops the previous player and leaves none rather than an unheard swap); `audio::AudioOutput::preload` in `src/audio.rs` defaults to a
 no-op, `RodioOutput::preload` sends the command, and `RodioPlayer`'s format and length cells in
 `src/audio/player/rodio_player.rs` are overwritten by every `append`, so a gapless advance's
 second append reports the new preview. `SilentOutput::preload` logs and succeeds.
@@ -3904,6 +3906,7 @@ tests can pin the forwarding.
 **Pinned by.**
 - `a_matching_preload_advances_gaplessly_without_a_stop_or_download` (in `src/audio/tests/worker.rs`)
 - `a_matching_preload_still_swaps_players_while_the_previous_plays` (in `src/audio/tests/worker.rs`)
+- `a_failed_preload_install_reports_the_selection_as_ended` (in `src/audio/tests/worker.rs`)
 - `a_preload_superseded_by_a_newer_queued_play_is_dropped` (in `src/audio/tests/worker.rs`)
 - `a_preload_a_mismatched_play_supersedes_is_dropped` (in `src/audio/tests/worker.rs`)
 - `a_stop_drops_a_held_preload` (in `src/audio/tests/worker.rs`)
@@ -4097,8 +4100,8 @@ answers true only once the player holds a preview (a streaming append loads the 
 format, see Preview streaming) and `rodio::Player::empty` reports the
 queued source has drained; `RodioOutput::is_finished` bounds the worker's `Command::Finished` reply
 like the other backend queries, mapping a missing reply to false.
-`audio::player::worker::serve_commands` counts consecutive failed `Play` downloads in
-`failed_fetches` and answers `Command::Finished` with `Some(true)` while no player is loaded for up
+`audio::player::worker::serve_commands` counts consecutive failed `Play`s — a failed download
+or a failed preload install — in `failed_fetches` and answers `Command::Finished` with `Some(true)` while no player is loaded for up
 to `MAX_CONSECUTIVE_FETCH_FAILURES` of them, answering `None` past that bound and after a successful
 download or a `Stop`.
 `AppleMusicService::preview_finished` in `src/apple_music/playback/output.rs` forwards the backend's
