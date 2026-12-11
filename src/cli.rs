@@ -77,6 +77,7 @@ Remote control (sent to the running player):
   --shade, --unshade
   --playlist-window, --visualization-window
   --equalizer, --library
+  --eq-processing, --eq-auto
   --options, --sort-menu
   --save-list, --save-preset
   --file-info, --preferences
@@ -128,6 +129,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--playlist-window" => CliAction::Remote(Command::PlaylistWindow),
         "--visualization-window" => CliAction::Remote(Command::VisualizationWindow),
         "--equalizer" => CliAction::Remote(Command::EqualizerPanel),
+        "--eq-processing" => CliAction::Remote(Command::EqProcessing),
+        "--eq-auto" => CliAction::Remote(Command::EqAuto),
         "--library" => CliAction::Remote(Command::LibraryPanel),
         "--options" => CliAction::Remote(Command::OptionsMenu),
         "--sort-menu" => CliAction::Remote(Command::SortMenu),
@@ -504,6 +507,11 @@ mod tests {
             CliAction::Remote(Command::EqualizerPanel)
         );
         assert_eq!(
+            run(&["--eq-processing"]),
+            CliAction::Remote(Command::EqProcessing)
+        );
+        assert_eq!(run(&["--eq-auto"]), CliAction::Remote(Command::EqAuto));
+        assert_eq!(
             run(&["--library"]),
             CliAction::Remote(Command::LibraryPanel)
         );
@@ -731,6 +739,20 @@ mod tests {
 
     #[test]
     fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
+        assert_eq!(
+            run(&["--eq-processing", "on"]),
+            CliAction::ExtraArgument {
+                flag: "--eq-processing".into(),
+                extra: "on".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--eq-auto", "on"]),
+            CliAction::ExtraArgument {
+                flag: "--eq-auto".into(),
+                extra: "on".into(),
+            }
+        );
         assert_eq!(
             run(&["--next", "now"]),
             CliAction::ExtraArgument {
@@ -1016,6 +1038,8 @@ mod tests {
             "--playlist-window",
             "--visualization-window",
             "--equalizer",
+            "--eq-processing",
+            "--eq-auto",
             "--library",
             "--options",
             "--sort-menu",

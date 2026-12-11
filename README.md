@@ -98,6 +98,7 @@ flags and those two variables, each exiting without opening a window. A running 
 be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--prev`,
 `--next-album`, `--prev-album`, `--first-track`, `--last-track`, `--back-10`, `--forward-10`,
 `--shade`, `--unshade`, `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`,
+`--eq-processing`, `--eq-auto`,
 `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`, `--preferences`,
 `--jump-time`, `--jump-file`, `--about`,
 `--repeat`, `--shuffle`, `--always-on-top`,

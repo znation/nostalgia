@@ -4276,7 +4276,14 @@ by the same extra-argument check. The panel commands `equalizer` and `library` f
 rule: each takes no argument, parses back from its wire line, and maps to
 `Message::ToggleEqualizerPanel` and `Message::ToggleLibraryPanel`, so a remote toggle runs the
 local handler and persists through the existing snapshot; an argument after either is refused by
-the same extra-argument check. The transient-menu commands `options` and `sort-menu` also take no
+the same extra-argument check. The equalizer processing and AUTO commands `eq-processing` and
+`eq-auto` also take no argument, parse back from their wire lines, and map to
+`Message::ToggleEqualizer` and `Message::ToggleEqAuto`, so a remote toggle runs the same handler
+as the equalizer panel's ON and AUTO buttons: `eq-processing` flips `AppState::eq_enabled` and
+forwards the resulting curve through `mutate_equalizer`, while `eq-auto` flips only
+`AppState::eq_auto` and schedules no backend work; both persist through the existing settings
+snapshot, and neither changes the docked equalizer section's shown/hidden state, curve, or
+preset. An argument after either is refused by the same extra-argument check. The transient-menu commands `options` and `sort-menu` also take no
 argument, parse back from their wire lines, and map to `Message::ToggleOptions` and
 `Message::ToggleSortMenu`, so a remote toggle runs the local handler: it opens with every other
 transient panel closed, restores a shaded window first, and is not saved; an argument after either
@@ -4424,6 +4431,7 @@ CLI flags.
 - `remote_display_toggles_flip_the_readout_and_autoscroll` (in `src/ui/tests/panels_tests.rs`)
 - `remote_menu_commands_toggle_options_and_sort` (in `src/ui/tests/remote_menus_tests.rs`)
 - `remote_panel_commands_toggle_file_info_and_preferences` (in `src/ui/tests/panels_tests.rs`)
+- `remote_eq_commands_toggle_processing_and_auto` (in `src/ui/tests/mixer_tests.rs`)
 - `remote_jump_and_about_commands_toggle_their_panels` (in `src/ui/tests/remote_panels_tests.rs`)
 - `remote_save_list_toggles_like_ctrl_s` (in `src/ui/tests/save_list_tests.rs`)
 - `remote_save_preset_opens_and_closes_the_naming_panel` (in `src/ui/tests/save_preset_panel_tests.rs`)

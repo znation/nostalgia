@@ -5,6 +5,81 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Remote control: toggle equalizer processing and AUTO with `--eq-processing` and `--eq-auto` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** `--equalizer` toggles only the docked equalizer section, so a script still cannot flip the
+EQ's own on/off processing button or its AUTO button. Add `--eq-processing` and `--eq-auto`, two
+no-argument commands that map to the existing `Message::ToggleEqualizer` and
+`Message::ToggleEqAuto`, so a script turns the equalizer's filters on or off and arms or disarms
+AUTO exactly as the panel's two buttons do. Both changes are saved through the existing settings
+snapshot (`eq_enabled=` and `eq_auto=`); neither is a panel-visibility toggle, so neither touches
+`eq_panel_visible`, the other transient panels, or the window's shade state.
+
+**Approach.**
+
+- `src/ipc/protocol.rs`: add `Command::EqProcessing` and `Command::EqAuto` after
+  `Command::PlayUrl` at the enum's end, keeping clear of the panel commands. `line()` returns
+  `"eq-processing"` and `"eq-auto"`; `message()` returns `Message::ToggleEqualizer` and
+  `Message::ToggleEqAuto`. `src/ui/mod.rs` already routes those messages to
+  `handlers::mixer::toggle_equalizer` and `handlers::mixer::toggle_eq_auto`. Add one-word
+  `"eq-processing"` and `"eq-auto"` arms to `parse_line`, and extend its trailing
+  extra-argument check's coverage by listing both in the enum, `line`, `message`, and `parse_line`
+  doc comments beside the other flag toggles.
+- No new message, handler, setting, or persistence change: `toggle_equalizer` flips
+  `AppState::eq_enabled` and forwards the resulting curve to the audio backend through
+  `mutate_equalizer`; `toggle_eq_auto` flips only `AppState::eq_auto` and schedules no backend
+  work. The existing settings codec already carries both flags.
+- `src/cli.rs`: map `--eq-processing` and `--eq-auto` beside `--equalizer` in `parse`, and add both
+  to `HELP_TEXT` after that flag's lines.
+- Tests: `src/ipc/tests.rs` adds both to `every_command_parses_back_from_its_wire_line`, adds their
+  message mappings to `each_command_maps_to_its_player_message`, adds `"eq-processing on"` and
+  `"eq-auto on"` to `an_unknown_or_malformed_line_is_refused`, and adds `"ok eq-processing\n"`
+  and `"ok eq-auto\n"` to `an_accepted_reply_is_not_a_refusal`. `src/cli.rs` adds both to
+  `remote_flags_parse_to_their_commands`, both to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized` (say `["--eq-processing",
+  "on"]` and `["--eq-auto", "on"]`), and both to `help_text_names_every_flag_and_variable`.
+  `src/repo_hygiene.rs` adds both to `the_readme_documents_the_cli_flags`'s flag list. Add
+  `remote_eq_commands_toggle_processing_and_auto` to `src/ui/tests/mixer_tests.rs`: on a fresh
+  `test_player`, dispatch `Command::EqProcessing.message()` through `update`, assert
+  `state.blocking_lock().eq_enabled` is true and `player.eq_panel_visible` is unchanged, dispatch
+  it again and assert the flag is false; then dispatch `Command::EqAuto.message()`, assert
+  `state.blocking_lock().eq_auto` is true, dispatch it again and assert it is false. Do not use
+  `assert_message_schedules_no_work` for `Command::EqProcessing`, which forwards a curve to the
+  backend, and do not assert it for `Command::EqAuto` either, since the test is checking the
+  remote mapping rather than re-pinning the local no-work rule.
+- `docs/usage.md` `## Remote control`: add both flags to the command list and describe
+  `eq-processing` as the equalizer panel's ON button — flipping EQ processing, saving it as
+  `eq_enabled=`, and leaving the equalizer section's visibility untouched (unlike `--equalizer`) —
+  and `eq-auto` as the equalizer panel's AUTO button — flipping the genre-matched-preset flag,
+  saving it as `eq_auto=`, and changing no gain, curve, preset, or panel visibility. Add both to
+  the no-argument paragraph's list.
+- `docs/invariants.md` `## Command line`: extend the flag-toggles sentence with `eq-processing` and
+  `eq-auto`, recording that each takes no argument, parses back from its wire line, and maps to
+  `Message::ToggleEqualizer` and `Message::ToggleEqAuto`, so a remote toggle runs the local
+  handler and persists through the existing snapshot; add
+  `remote_eq_commands_toggle_processing_and_auto` to `Pinned by`. `README.md`'s Usage remote-flag
+  list gets both flags beside `--equalizer`.
+
+**Files touched.** `src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`, `src/repo_hygiene.rs`,
+`src/ui/tests/mixer_tests.rs`, `docs/usage.md`, `docs/invariants.md`, `README.md`.
+
+**Acceptance criteria.**
+
+- `nostalgia --eq-processing` exits 0 and flips the equalizer's on/off processing state exactly like
+  the equalizer panel's ON button, including forwarding the curve to the audio backend and saving
+  the new value through the existing settings snapshot; running it again flips it back. It leaves
+  the equalizer section's shown/hidden state, the AUTO flag, the stored curve, and the preset alone.
+- `nostalgia --eq-auto` exits 0 and flips the AUTO flag exactly like the equalizer panel's AUTO
+  button, saving it through the existing snapshot and scheduling no backend work; running it again
+  flips it back. It changes no curve, preset, or panel visibility.
+- `--eq-processing` or `--eq-auto` followed by another argument prints the usual two-line usage
+  error and exits 2 without contacting the player; the wire lines `eq-processing on` and
+  `eq-auto on` are refused by the listener with the unexpected-argument error, while
+  `eq-processing` and `eq-auto` alone are accepted and echoed as `ok eq-processing` and
+  `ok eq-auto`.
+- `docs/usage.md` lists both flags and their buttons, `--help` and `README.md` name both, and
+  `make check` passes.
+
 ### Remote control: toggle the Save list and Save preset naming panels with `--save-list` and `--save-preset` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** The browse row's `Save list` button (also Ctrl+S and the row context menu) and the

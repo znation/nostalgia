@@ -92,6 +92,8 @@ mod tests {
             "--playlist-window",
             "--visualization-window",
             "--equalizer",
+            "--eq-processing",
+            "--eq-auto",
             "--library",
             "--options",
             "--sort-menu",

@@ -63,6 +63,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::PlayUrl("https://example.com/live.mp3?token=a&format=%20raw".to_string()),
         Command::SaveList,
         Command::SavePreset,
+        Command::EqProcessing,
+        Command::EqAuto,
     ];
     for command in commands {
         assert_eq!(
@@ -220,6 +222,11 @@ fn each_command_maps_to_its_player_message() {
         Command::SavePreset.message(),
         Message::ToggleSavePreset
     ));
+    assert!(matches!(
+        Command::EqProcessing.message(),
+        Message::ToggleEqualizer
+    ));
+    assert!(matches!(Command::EqAuto.message(), Message::ToggleEqAuto));
 }
 
 #[test]
@@ -444,6 +451,8 @@ fn an_unknown_or_malformed_line_is_refused() {
         "fade-stop on",
         "manual-advance now",
         "equalizer on",
+        "eq-processing on",
+        "eq-auto on",
         "library on",
         "options now",
         "sort-menu now",
@@ -496,6 +505,8 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok about\n", &Command::About), None);
     assert_eq!(refusal("ok save-list\n", &Command::SaveList), None);
     assert_eq!(refusal("ok save-preset\n", &Command::SavePreset), None);
+    assert_eq!(refusal("ok eq-processing\n", &Command::EqProcessing), None);
+    assert_eq!(refusal("ok eq-auto\n", &Command::EqAuto), None);
     assert_eq!(refusal("ok seek 42\n", &Command::Seek(42)), None);
     assert_eq!(refusal("ok seek-back\n", &Command::SeekBack), None);
     assert_eq!(refusal("ok seek-forward\n", &Command::SeekForward), None);

@@ -5,6 +5,32 @@ fn toggle_equalizer_flips_shared_state() {
     assert_toggles_shared_state(Message::ToggleEqualizer, |state| state.eq_enabled);
 }
 
+// The remote eq commands map to the equalizer panel's own two buttons: each
+// flips only its flag and leaves the docked panel's shown/hidden state alone.
+#[test]
+fn remote_eq_commands_toggle_processing_and_auto() {
+    use crate::ipc::Command;
+
+    let (mut player, state) = test_player();
+    let panel_visible = player.eq_panel_visible;
+
+    let _ = update(&mut player, Command::EqProcessing.message());
+    assert!(state.blocking_lock().eq_enabled);
+    assert_eq!(player.eq_panel_visible, panel_visible);
+
+    let _ = update(&mut player, Command::EqProcessing.message());
+    assert!(!state.blocking_lock().eq_enabled);
+    assert_eq!(player.eq_panel_visible, panel_visible);
+
+    let _ = update(&mut player, Command::EqAuto.message());
+    assert!(state.blocking_lock().eq_auto);
+    assert_eq!(player.eq_panel_visible, panel_visible);
+
+    let _ = update(&mut player, Command::EqAuto.message());
+    assert!(!state.blocking_lock().eq_auto);
+    assert_eq!(player.eq_panel_visible, panel_visible);
+}
+
 #[test]
 fn eq_preamp_change_clamps_value_before_storing() {
     assert_message_clamps(

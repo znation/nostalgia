@@ -26,7 +26,8 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// commands toggle their transient panels, the save-list and save-preset
 /// commands toggle their naming panels, and the repeat, shuffle,
 /// stop-after-current, manual-advance, always-on-top, time-display, and
-/// autoscroll commands toggle their flags, the fade-stop command runs the
+/// autoscroll commands toggle their flags, the eq-processing and eq-auto
+/// commands toggle the equalizer's processing and AUTO flags, the fade-stop command runs the
 /// player's graceful fade-out and stop, the fade-out command stores a chosen
 /// fade length and then runs that same stop, the seek-back and seek-forward
 /// commands step the preview by the arrows' five seconds, and the back-ten and
@@ -142,6 +143,12 @@ pub enum Command {
     /// Toggle the Save preset naming panel, like the equalizer pick list's
     /// `Save preset…` row.
     SavePreset,
+    /// Toggle the equalizer's on/off processing flag, like the equalizer
+    /// panel's ON button.
+    EqProcessing,
+    /// Toggle the equalizer's AUTO flag, like the equalizer panel's AUTO
+    /// button.
+    EqAuto,
 }
 
 impl Command {
@@ -194,6 +201,8 @@ impl Command {
             Self::PlayUrl(url) => format!("play-url {url}"),
             Self::SaveList => "save-list".to_string(),
             Self::SavePreset => "save-preset".to_string(),
+            Self::EqProcessing => "eq-processing".to_string(),
+            Self::EqAuto => "eq-auto".to_string(),
         }
     }
 
@@ -253,6 +262,8 @@ impl Command {
             Self::PlayUrl(url) => Message::PlayUrlRemote(url.clone()),
             Self::SaveList => Message::ToggleSaveList,
             Self::SavePreset => Message::ToggleSavePreset,
+            Self::EqProcessing => Message::ToggleEqualizer,
+            Self::EqAuto => Message::ToggleEqAuto,
         }
     }
 }
@@ -271,7 +282,8 @@ impl Command {
 /// [`Command::OptionsMenu`], [`Command::SortMenu`], the naming panels
 /// [`Command::SaveList`] and [`Command::SavePreset`], the transient
 /// panels [`Command::FileInfo`], [`Command::Preferences`], [`Command::JumpTime`],
-/// [`Command::JumpFile`], and [`Command::About`], [`Command::FadeStop`],
+/// [`Command::JumpFile`], and [`Command::About`], [`Command::EqProcessing`],
+/// [`Command::EqAuto`], [`Command::FadeStop`],
 /// [`Command::FirstTrack`], [`Command::LastTrack`], the relative seeks
 /// [`Command::SeekBack`] and [`Command::SeekForward`], and the ten-song jumps
 /// [`Command::BackTen`] and [`Command::ForwardTen`], take no argument, like
@@ -350,6 +362,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "always-on-top" => Command::AlwaysOnTop,
         "time-display" => Command::TimeDisplay,
         "autoscroll" => Command::Autoscroll,
+        "eq-processing" => Command::EqProcessing,
+        "eq-auto" => Command::EqAuto,
         "volume" => {
             let Some(value) = parts.next() else {
                 return Err("volume needs a level from 0 to 100".to_string());

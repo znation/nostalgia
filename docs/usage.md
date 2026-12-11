@@ -660,8 +660,8 @@ be running with an environment this shell does not share — and exits with stat
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
 `--fade-stop`, `--next`, `--prev`, `--next-album`, `--prev-album`, `--first-track`,
 `--last-track`, `--back-10`, `--forward-10`, `--shade`, `--unshade`,
-`--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--options`,
-`--sort-menu`, `--save-list`, `--save-preset`, `--file-info`,
+`--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
+`--eq-auto`, `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`,
 `--preferences`, `--jump-time`, `--jump-file`, `--about`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
@@ -698,7 +698,13 @@ toggle their window exactly like the `PL` button and `Playlist window` row and t
 equalizer section like the `EQ` button, the `E` key, and Alt+G, and the library section like its
 OPTIONS row. Their visibility is saved like the local toggles, both do nothing while the window is
 rolled up, and `equalizer` is the panel's shown/hidden state only: it never changes the
-equalizer's on/off state, curve, or preset, nor the LCD's drawing. `options` and `sort-menu` open the
+equalizer's on/off state, curve, or preset, nor the LCD's drawing. `eq-processing` flips the
+equalizer panel's ON button state — turning the filters on or off — and saves the new value as
+`eq_enabled=`; it forwards the resulting curve to the audio backend like the button does and
+leaves the equalizer section's shown/hidden state and the AUTO flag, curve, and preset alone.
+`eq-auto` flips the panel's AUTO button state, arming or disarming the genre-matched-preset flag,
+and saves it as `eq_auto=`; it schedules no backend work and changes no gain, curve, preset, or
+panel visibility. `options` and `sort-menu` open the
 transient OPTIONS menu and Sort panel exactly like the LCD strip's `O`, the transport row's `≡`
 button, and a right-press on the player chrome for the former, and the browse button row's `Sort`
 button for the latter. Both open with every other transient panel closed, restore a shaded window
@@ -747,7 +753,7 @@ leaves it open with the same inline report a typed URL gets; the command still e
 accepted it before the play resolved. `playlist-window`, `visualization-window`, `equalizer`,
 `library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `preferences`,
 `jump-time`, `jump-file`, `about`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
-`autoscroll`,
+`autoscroll`, `eq-processing`, `eq-auto`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
 `last-track`, `back-10`, and `forward-10` take no argument and refuse one in the same usage-error style as a
 malformed `volume` level. `--fade-out` needs one whole number of seconds from 1 to 10: a missing
