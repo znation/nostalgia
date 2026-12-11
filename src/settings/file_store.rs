@@ -1,5 +1,10 @@
 //! [`FileStore`], the production [`SettingsWriter`] that reads and writes the
 //! line-based settings file.
+//!
+//! The stderr diagnostics live in the private `reports` submodule, the
+//! directory and symlink guards in `safety`, and the advisory lock that
+//! serializes writers in `lock`; this module keeps the store's path
+//! resolution, read, and read-merge-write itself.
 
 use std::ffi::OsString;
 use std::fs::File;
@@ -12,6 +17,22 @@ use std::sync::{Mutex, PoisonError};
 use super::Settings;
 use super::atomic_write::{WriteOutcome, sweep_stale_temporaries, write_atomically_reported};
 use super::seam::SettingsWriter;
+
+mod lock;
+mod reports;
+mod safety;
+
+use self::lock::SettingsLock;
+use self::reports::{
+    disabled_persistence_report, foreign_settings_load_report, foreign_settings_symlink_report,
+    oversized_settings_save_report, read_failure_message, settings_dir_create_report,
+    settings_lock_failure_report, settings_write_report, unreadable_settings_save_report,
+    unsafe_settings_dir_report, unsafe_settings_load_report,
+};
+#[cfg(test)]
+pub(super) use self::safety::directory_is_private;
+pub(super) use self::safety::settings_symlink_is_foreign;
+pub(crate) use self::safety::{create_owner_only_dir, settings_directory_is_private};
 
 /// Whether `path` is not absolute, so it depends on a current directory.
 ///
@@ -326,240 +347,6 @@ fn oversized_settings_error() -> io::Error {
     )
 }
 
-/// The diagnostic for a settings file that exists but cannot be read, or
-/// `None` for a missing file, which is the normal first-run state.
-fn read_failure_message(path: &Path, error: &std::io::Error) -> Option<String> {
-    (error.kind() != std::io::ErrorKind::NotFound).then(|| {
-        format!(
-            "failed to read the settings file {}: {error}; using defaults",
-            path.display()
-        )
-    })
-}
-
-/// The diagnostic for a launch where no settings path resolves: names the
-/// variables that would have given one and what changes, so settings that
-/// quietly stop surviving relaunches are explained instead of silent.
-#[must_use]
-fn disabled_persistence_report() -> String {
-    "settings are not saved: no settings file location could be resolved from \
-     NOSTALGIA_SETTINGS_PATH, XDG_CONFIG_HOME or HOME, so every setting returns \
-     to its default at the next launch; set one of them (for example \
-     XDG_CONFIG_HOME=$HOME/.config) and restart to save settings again"
-        .to_owned()
-}
-
-/// The diagnostic for a save refused because the file could not be read at
-/// startup: names the file, why the save stopped, and the way to recover, so a
-/// settings file that is never updated for the rest of the run is explained
-/// instead of silent.
-fn unreadable_settings_save_report(path: &Path) -> String {
-    format!(
-        "refusing to overwrite the settings file {}: it could not be read at startup, so its values are unknown; repair or remove it and restart to save settings again",
-        path.display()
-    )
-}
-
-/// The diagnostic for a save refused because the snapshot is larger than the
-/// loader reads back: names the file, the snapshot's size and the limit, and
-/// says the previous file is left alone, so settings that would brick the next
-/// launch say why they were not written instead of silently doing it.
-#[must_use]
-fn oversized_settings_save_report(path: &Path, length: u64) -> String {
-    format!(
-        "refusing to save the settings file {}: the settings are {length} bytes, over the \
-         {MAX_SETTINGS_BYTES} byte limit the loader reads, so the next launch could not read them \
-         back; the previous settings file is left as it was (shorten saved playlists, notes or the \
-         title format to save again)",
-        path.display()
-    )
-}
-
-/// The diagnostic for a settings directory that could not be created: names the
-/// directory, the OS error, what the user loses, and what to change, so a
-/// launch that keeps forgetting its settings says where to look instead of
-/// printing a bare `fs` error.
-#[must_use]
-fn settings_dir_create_report(dir: &Path, error: &std::io::Error) -> String {
-    format!(
-        "failed to create the settings directory {}: {error}; settings cannot be saved and return \
-         to their defaults at the next launch, until that directory can be created (check its \
-         permissions, or point NOSTALGIA_SETTINGS_PATH at a writable file path); restart after \
-         fixing it",
-        dir.display()
-    )
-}
-
-/// The diagnostic for a load refused because an existing settings file sits in
-/// a directory writable by group or other accounts: names the file and the
-/// directory, why the read stopped, and the recovery, so a launch running on
-/// defaults says what to change.
-#[must_use]
-fn unsafe_settings_load_report(directory: &Path, path: &Path) -> String {
-    format!(
-        "refusing to read the settings file {}: its directory {} is writable by group or other \
-         accounts, which could replace it with a file they control; using defaults instead (make \
-         that directory owner-only, for example chmod 700 {}, and restart to load settings again)",
-        path.display(),
-        directory.display(),
-        directory.display()
-    )
-}
-
-/// The diagnostic for a load refused because the settings path is a symlink
-/// some other account created: names the link, why the read stopped, and the
-/// recovery, so a planted link is never followed into a file it chose.
-#[must_use]
-fn foreign_settings_load_report(path: &Path) -> String {
-    format!(
-        "refusing to read the settings file {}: it is a symbolic link created by another account, \
-         which could redirect the read to a file that account controls; using defaults instead \
-         (remove that link and restart to load settings again)",
-        path.display()
-    )
-}
-
-/// The diagnostic for a save refused because an existing settings directory is
-/// writable by group or other accounts: names the directory, why the save
-/// stopped (another account could redirect the token-bearing file), and the
-/// recovery, so a launch whose settings stop saving says what to change.
-#[must_use]
-fn unsafe_settings_dir_report(directory: &Path, path: &Path) -> String {
-    format!(
-        "refusing to save the settings file {}: its directory {} is writable by group or other \
-         accounts, which could replace the settings file with a link and publish the stored MusicKit \
-         token into a file they can read; make that directory owner-only (for example chmod 700 {}) \
-         and restart to save settings again",
-        path.display(),
-        directory.display(),
-        directory.display()
-    )
-}
-
-/// The diagnostic for a save refused because the settings path is a symlink
-/// some other account created: names the link, why the save stopped, and the
-/// recovery, so a planted link left behind after its directory was tightened
-/// cannot redirect the token.
-#[must_use]
-fn foreign_settings_symlink_report(path: &Path) -> String {
-    format!(
-        "refusing to save the settings file {}: it is a symbolic link created by another account, \
-         which could redirect the stored MusicKit token into a file that account can read; remove \
-         that link (the next save then writes a regular owner-only file) and restart to save \
-         settings again",
-        path.display()
-    )
-}
-
-/// The diagnostic for a settings file that could not be written: names the
-/// file, the OS error, and what the user loses — every change made this run —
-/// so a run whose settings silently stop surviving relaunches explains itself.
-#[must_use]
-fn settings_write_report(path: &Path, error: &std::io::Error) -> String {
-    format!(
-        "failed to write the settings file {}: {error}; the settings changed since the last saved \
-         one are lost at the next launch, until that file can be replaced (check that the file and \
-         its directory are writable, or point NOSTALGIA_SETTINGS_PATH at a writable file path)",
-        path.display()
-    )
-}
-
-/// Creates `directory`, including any component above it that does not yet
-/// exist, owner-only on Unix: each directory it creates is made with `0o700`
-/// at creation, so its mode cannot gain group or world bits whatever the
-/// umask — the same owner-only dir the sign-in bootstrap page gets. Where
-/// directory modes do not apply it behaves like `create_dir_all`. An existing
-/// component is left exactly as it is: `create_dir_all` would not have changed
-/// its mode either.
-///
-/// The directory holds the settings file, whose content can carry the
-/// `MusicKit` sign-in token, and the sibling temp files a save stages before
-/// the rename. A settings directory created with the platform default mode is
-/// group- or world-writable under permissive umasks (a `002` umask alone
-/// yields `0775`), which would let another account sharing those rights plant
-/// a sibling at the save's temp name and read the staged token through it —
-/// the same exposure the settings file's own `0600` staging closed.
-///
-/// The save, the browse cache, and the remote-control listener all build a
-/// missing settings tree through this function: the listener can start before
-/// the first save when the socket falls back beside the settings file, so a
-/// directory it created at the umask default would leave the later save's
-/// owner-only guard refusing to write.
-///
-/// # Errors
-///
-/// Returns the error creating the tree failed with, reported by the
-/// [`SettingsWriter for FileStore`] save like `create_dir_all`'s was.
-#[cfg(unix)]
-pub(crate) fn create_owner_only_dir(directory: &Path) -> io::Result<()> {
-    use std::os::unix::fs::DirBuilderExt;
-
-    let mut builder = std::fs::DirBuilder::new();
-    builder.recursive(true);
-    builder.mode(SETTINGS_DIR_MODE);
-    builder.create(directory)
-}
-
-/// Directory permission bits do not apply on non-Unix platforms, so the tree
-/// is created the default-way like `create_dir_all` built it.
-#[cfg(not(unix))]
-pub(crate) fn create_owner_only_dir(directory: &Path) -> io::Result<()> {
-    std::fs::DirBuilder::new().recursive(true).create(directory)
-}
-
-/// The mode (`st_mode` permission bits) a settings directory the save creates
-/// is made with. See [`create_owner_only_dir`].
-#[cfg(unix)]
-const SETTINGS_DIR_MODE: u32 = 0o700;
-
-/// Whether `directory` is private enough to hold the token-bearing settings
-/// file on Unix: it is a directory owned by this process's effective user and
-/// carries no group or other write bit. A save never tightens an existing
-/// directory (see [`create_owner_only_dir`]), so a legacy `0775` or `0777`
-/// directory would let another account plant or replace the settings file —
-/// for example with a symlink the save would follow — and publish the token
-/// through it; such a save is refused instead. Ownership is checked as well as
-/// the mode: a directory owned by another account is writable by that account
-/// even when its mode is `0755`, so it could plant the settings file or a link
-/// at it. The remote-control listener uses the same check before it binds its
-/// socket, because a directory another account controls lets that account
-/// replace the socket path the listener's path-based permission change
-/// follows. Directory modes do not apply on non-Unix platforms, where this
-/// always answers `true`.
-#[cfg(unix)]
-pub(crate) fn settings_directory_is_private(directory: &Path) -> io::Result<bool> {
-    use std::os::unix::fs::MetadataExt;
-
-    let metadata = std::fs::metadata(directory)?;
-    Ok(directory_is_private(
-        metadata.is_dir(),
-        metadata.mode(),
-        metadata.uid(),
-        effective_uid(),
-    ))
-}
-
-/// Whether a directory with `is_directory`, `mode`, and `owner` belongs to
-/// `effective_uid` and cannot be written by group or other accounts. Kept pure
-/// so the owner rule is testable with a chosen effective user, which a test
-/// cannot otherwise become on a shared host.
-#[cfg(unix)]
-fn directory_is_private(is_directory: bool, mode: u32, owner: u32, effective_uid: u32) -> bool {
-    is_directory && mode & 0o022 == 0 && owner == effective_uid
-}
-
-/// This process's effective user id, the account whose files a save may trust.
-#[cfg(unix)]
-fn effective_uid() -> u32 {
-    rustix::process::geteuid().as_raw()
-}
-/// Directory modes do not apply on non-Unix platforms, so this always
-/// answers `true`.
-#[cfg(not(unix))]
-pub(crate) fn settings_directory_is_private(_directory: &Path) -> io::Result<bool> {
-    Ok(true)
-}
-
 /// The directory a save writes `path` into, or `None` when `path` has no
 /// parent at all (the empty path). A bare relative file name such as
 /// `settings.ini` has the empty path as its textual parent but lives in the
@@ -571,141 +358,6 @@ fn settings_parent(path: &Path) -> Option<&Path> {
         Some(_) => Some(Path::new(".")),
         None => None,
     }
-}
-
-/// How long a save waits for another process's settings lock before it
-/// proceeds without it.
-///
-/// A settings save is a read-merge-write: it reads the file, merges the other
-/// player's untouched fields, and renames its replacement over it. Without a
-/// lock, two players can both read the old file and then publish their own
-/// snapshot, so the later rename drops the earlier player's change even though
-/// both merges were correct for the file they saw. The wait is bounded so a
-/// process stuck holding the lock cannot stall the writer thread forever; on a
-/// timeout the save still runs (never silently discarding this process's
-/// change) and reports that it could not serialize with the other player.
-#[cfg(unix)]
-const SETTINGS_LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
-
-/// How often a waiting save checks the settings lock again.
-#[cfg(unix)]
-const SETTINGS_LOCK_POLL: std::time::Duration = std::time::Duration::from_millis(5);
-
-/// The advisory lock a settings save holds across its read-merge-rename, so
-/// writers in different processes cannot interleave and drop each other's
-/// changes.
-#[cfg(unix)]
-struct SettingsLock {
-    /// The open lock file. Closing it, including by the process exiting or
-    /// crashing, releases the lock.
-    _file: File,
-}
-
-#[cfg(unix)]
-impl SettingsLock {
-    /// Takes the lock beside the resolved settings file, waiting at most
-    /// [`SETTINGS_LOCK_WAIT`]. The lock file is created owner-only and is never
-    /// followed if another account replaced it with a symlink; a refused lock
-    /// is returned so the caller can report it and still save.
-    fn acquire(settings_path: &Path) -> io::Result<Self> {
-        use std::os::unix::fs::OpenOptionsExt;
-
-        let resolved =
-            std::fs::canonicalize(settings_path).unwrap_or_else(|_| settings_path.to_path_buf());
-        let mut lock_name = resolved
-            .file_name()
-            .ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::InvalidInput,
-                    "the settings path has no file name to lock",
-                )
-            })?
-            .to_os_string();
-        lock_name.push(".lock");
-        let lock_path = resolved.with_file_name(lock_name);
-        let file = std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .mode(0o600)
-            .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
-            .open(&lock_path)?;
-        let deadline = std::time::Instant::now() + SETTINGS_LOCK_WAIT;
-        loop {
-            let error = match rustix::fs::flock(
-                &file,
-                rustix::fs::FlockOperation::NonBlockingLockExclusive,
-            ) {
-                Ok(()) => return Ok(Self { _file: file }),
-                Err(error) => io::Error::from(error),
-            };
-            if error.kind() != io::ErrorKind::WouldBlock {
-                return Err(error);
-            }
-            if std::time::Instant::now() >= deadline {
-                return Err(io::Error::new(
-                    io::ErrorKind::TimedOut,
-                    format!(
-                        "another process held the settings lock for more than \
-                         {SETTINGS_LOCK_WAIT:?}"
-                    ),
-                ));
-            }
-            std::thread::sleep(SETTINGS_LOCK_POLL);
-        }
-    }
-}
-
-/// A no-op lock on platforms without `flock`; the merge is still best-effort.
-#[cfg(not(unix))]
-struct SettingsLock;
-
-#[cfg(not(unix))]
-impl SettingsLock {
-    fn acquire(_settings_path: &Path) -> io::Result<Self> {
-        Ok(Self)
-    }
-}
-
-/// The report for a save that could not take the settings lock: names the file
-/// and the OS error, and says the save still proceeds without serialization,
-/// so a concurrent change in the other player may be lost. Pure, so the report
-/// contract is testable without capturing stderr.
-fn settings_lock_failure_report(path: &Path, error: &io::Error) -> String {
-    format!(
-        "could not serialize the save of the settings file {} with another player: {error}; \
-         this save proceeds without the lock, so a concurrent change in the other player may be lost",
-        path.display()
-    )
-}
-
-/// Whether the settings path is a symlink created by an account other than
-/// this process's effective user, on Unix. A link its owner put there on
-/// purpose is followed like before, but one another account planted — even
-/// the owner of the settings directory itself, who can write there whatever
-/// its mode — can outlive a later `chmod 700`; following it would publish the
-/// token into the link's target, so the save is refused instead. Comparing
-/// with the process's own user, not the directory's owner, is what refuses a
-/// link planted by a directory owner that is not this account.
-#[cfg(unix)]
-pub(super) fn settings_symlink_is_foreign(path: &Path) -> io::Result<bool> {
-    use std::os::unix::fs::MetadataExt;
-
-    let link = match std::fs::symlink_metadata(path) {
-        Ok(metadata) => metadata,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
-        Err(error) => return Err(error),
-    };
-    if !link.file_type().is_symlink() {
-        return Ok(false);
-    }
-    Ok(link.uid() != effective_uid())
-}
-/// A symlink has no owner check on non-Unix platforms, so this always
-/// answers `false`.
-#[cfg(not(unix))]
-pub(super) fn settings_symlink_is_foreign(_path: &Path) -> io::Result<bool> {
-    Ok(false)
 }
 
 impl SettingsWriter for FileStore {

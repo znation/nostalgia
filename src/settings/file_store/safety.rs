@@ -1,0 +1,136 @@
+//! The filesystem guards around the settings file: create a missing settings
+//! directory owner-only, and refuse a directory or settings symlink another
+//! account owns, so the token-bearing file cannot be planted or redirected.
+
+use std::io;
+use std::path::Path;
+
+/// Creates `directory`, including any component above it that does not yet
+/// exist, owner-only on Unix: each directory it creates is made with `0o700`
+/// at creation, so its mode cannot gain group or world bits whatever the
+/// umask — the same owner-only dir the sign-in bootstrap page gets. Where
+/// directory modes do not apply it behaves like `create_dir_all`. An existing
+/// component is left exactly as it is: `create_dir_all` would not have changed
+/// its mode either.
+///
+/// The directory holds the settings file, whose content can carry the
+/// `MusicKit` sign-in token, and the sibling temp files a save stages before
+/// the rename. A settings directory created with the platform default mode is
+/// group- or world-writable under permissive umasks (a `002` umask alone
+/// yields `0775`), which would let another account sharing those rights plant
+/// a sibling at the save's temp name and read the staged token through it —
+/// the same exposure the settings file's own `0600` staging closed.
+///
+/// The save, the browse cache, and the remote-control listener all build a
+/// missing settings tree through this function: the listener can start before
+/// the first save when the socket falls back beside the settings file, so a
+/// directory it created at the umask default would leave the later save's
+/// owner-only guard refusing to write.
+///
+/// # Errors
+///
+/// Returns the error creating the tree failed with, reported by the
+/// [`SettingsWriter for FileStore`] save like `create_dir_all`'s was.
+#[cfg(unix)]
+pub(crate) fn create_owner_only_dir(directory: &Path) -> io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    builder.mode(SETTINGS_DIR_MODE);
+    builder.create(directory)
+}
+
+/// Directory permission bits do not apply on non-Unix platforms, so the tree
+/// is created the default-way like `create_dir_all` built it.
+#[cfg(not(unix))]
+pub(crate) fn create_owner_only_dir(directory: &Path) -> io::Result<()> {
+    std::fs::DirBuilder::new().recursive(true).create(directory)
+}
+
+/// The mode (`st_mode` permission bits) a settings directory the save creates
+/// is made with. See [`create_owner_only_dir`].
+#[cfg(unix)]
+const SETTINGS_DIR_MODE: u32 = 0o700;
+
+/// Whether `directory` is private enough to hold the token-bearing settings
+/// file on Unix: it is a directory owned by this process's effective user and
+/// carries no group or other write bit. A save never tightens an existing
+/// directory (see [`create_owner_only_dir`]), so a legacy `0775` or `0777`
+/// directory would let another account plant or replace the settings file —
+/// for example with a symlink the save would follow — and publish the token
+/// through it; such a save is refused instead. Ownership is checked as well as
+/// the mode: a directory owned by another account is writable by that account
+/// even when its mode is `0755`, so it could plant the settings file or a link
+/// at it. The remote-control listener uses the same check before it binds its
+/// socket, because a directory another account controls lets that account
+/// replace the socket path the listener's path-based permission change
+/// follows. Directory modes do not apply on non-Unix platforms, where this
+/// always answers `true`.
+#[cfg(unix)]
+pub(crate) fn settings_directory_is_private(directory: &Path) -> io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
+
+    let metadata = std::fs::metadata(directory)?;
+    Ok(directory_is_private(
+        metadata.is_dir(),
+        metadata.mode(),
+        metadata.uid(),
+        effective_uid(),
+    ))
+}
+
+/// Whether a directory with `is_directory`, `mode`, and `owner` belongs to
+/// `effective_uid` and cannot be written by group or other accounts. Kept pure
+/// so the owner rule is testable with a chosen effective user, which a test
+/// cannot otherwise become on a shared host.
+#[cfg(unix)]
+pub(crate) fn directory_is_private(
+    is_directory: bool,
+    mode: u32,
+    owner: u32,
+    effective_uid: u32,
+) -> bool {
+    is_directory && mode & 0o022 == 0 && owner == effective_uid
+}
+
+/// This process's effective user id, the account whose files a save may trust.
+#[cfg(unix)]
+fn effective_uid() -> u32 {
+    rustix::process::geteuid().as_raw()
+}
+/// Directory modes do not apply on non-Unix platforms, so this always
+/// answers `true`.
+#[cfg(not(unix))]
+pub(crate) fn settings_directory_is_private(_directory: &Path) -> io::Result<bool> {
+    Ok(true)
+}
+
+/// Whether the settings path is a symlink created by an account other than
+/// this process's effective user, on Unix. A link its owner put there on
+/// purpose is followed like before, but one another account planted — even
+/// the owner of the settings directory itself, who can write there whatever
+/// its mode — can outlive a later `chmod 700`; following it would publish the
+/// token into the link's target, so the save is refused instead. Comparing
+/// with the process's own user, not the directory's owner, is what refuses a
+/// link planted by a directory owner that is not this account.
+#[cfg(unix)]
+pub(crate) fn settings_symlink_is_foreign(path: &Path) -> io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
+
+    let link = match std::fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    if !link.file_type().is_symlink() {
+        return Ok(false);
+    }
+    Ok(link.uid() != effective_uid())
+}
+/// A symlink has no owner check on non-Unix platforms, so this always
+/// answers `false`.
+#[cfg(not(unix))]
+pub(crate) fn settings_symlink_is_foreign(_path: &Path) -> io::Result<bool> {
+    Ok(false)
+}

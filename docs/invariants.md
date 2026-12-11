@@ -2057,7 +2057,7 @@ The path is `NOSTALGIA_SETTINGS_PATH` when set and non-empty, else an absolute `
 disabled; a relative `XDG_CONFIG_HOME` is ignored per the XDG spec. A launch with no resolvable
 path prints one stderr line saying settings are not saved and naming the three variables that
 would resolve a path and the recovery (`disabled_persistence_report` in
-`src/settings/file_store.rs`), so settings that quietly stop surviving relaunches are explained
+`src/settings/file_store/reports.rs`), so settings that quietly stop surviving relaunches are explained
 rather than silent.
 A missing file, or a malformed line (including a `NaN` number and bytes that are not UTF-8,
 which are decoded lossily so they spoil only their own line), is skipped per key without failing
@@ -2071,7 +2071,7 @@ truncation marker so a bloated line cannot fill the report), capped at the first
 closing line summing the rest (`line_reports_capped_report`), while a whitespace-only line and an
 all-empty `recently_played=` value (a valid empty list) stay silent; an unreadable file
 falls back the same way and prints one stderr line naming the path (`read_failure_message` in
-`src/settings/file_store.rs`, which stays silent for a missing file), and because its values are
+`src/settings/file_store/reports.rs`, which stays silent for a missing file), and because its values are
 unknown the store then refuses every later save for the rest of the run, printing one line per
 refusal that names the file and says to repair or remove it and restart, so a file the app could
 not read is never replaced by a snapshot built from defaults; a missing file records no failure,
@@ -2093,7 +2093,8 @@ settings keep each other's changes (`FileStore`'s `merged_for_save` and
 `a_save_keeps_a_visualization_window_size_another_store_changed_since_this_store_loaded` in
 `src/settings/file_store/tests.rs`), and the last-played URL merges as one more field
 (`a_save_keeps_a_last_play_url_another_store_changed_since_this_store_loaded`). The whole
-read-merge-rename runs under an advisory lock on a sibling `<settings file>.lock`, created
+read-merge-rename runs under an advisory lock on a sibling `<settings file>.lock`
+(`src/settings/file_store/lock.rs`), created
 owner-only and never followed through a symlink, so two players saving at the same instant cannot
 each compute a merge from the old file and then publish a snapshot that drops the other's change
 (`a_save_racing_another_save_keeps_both_values` in `src/settings/file_store/tests.rs`). A lock
@@ -2149,7 +2150,7 @@ target that was group- or world-readable cannot publish a newly saved token to
 other accounts. The settings
 directory the save has to create (and every component above it the save
 creates) is itself made owner-only at creation (`0o700` on Unix, whatever the
-umask — `src/settings/file_store.rs`'s `create_owner_only_dir`, tests
+umask — `src/settings/file_store/safety.rs`'s `create_owner_only_dir`, tests
 `file_store_creates_a_missing_settings_directory_owner_only` and
 `file_store_leaves_an_existing_settings_directory_mode_alone` in
 `src/settings/file_store/tests.rs`), so a permissive
@@ -2178,8 +2179,8 @@ directory lets another account plant a `settings.ini` symlink that the save
 would follow and publish the token through, and the prior `0o600` file mode
 cannot stop the redirection. Ownership matters as well as the mode: a directory
 owned by another account is writable by that account even with mode `0755`
-(`settings_directory_is_private` and `unsafe_settings_dir_report` in
-`src/settings/file_store.rs`; tests
+(`settings_directory_is_private` in `src/settings/file_store/safety.rs` and
+`unsafe_settings_dir_report` in `src/settings/file_store/reports.rs`; tests
 `file_store_refuses_a_group_writable_settings_directory`,
 `settings_directory_is_private_refuses_a_directory_owned_by_another_account`,
 `directory_privacy_requires_the_effective_owner_and_no_group_or_other_write`, and
@@ -2197,8 +2198,8 @@ process's effective user is refused the same way, with a report naming the link
 and the removal recovery, so a link another account planted — including the
 owner of a foreign settings directory, whose link ownership matches the
 directory but not this process — cannot redirect a later save; a link this
-account created is still followed (`settings_symlink_is_foreign` and
-`foreign_settings_symlink_report` in `src/settings/file_store.rs`; tests
+account created is still followed (`settings_symlink_is_foreign` in `src/settings/file_store/safety.rs` and
+`foreign_settings_symlink_report` in `src/settings/file_store/reports.rs`; tests
 `a_settings_symlink_is_foreign_only_when_another_account_owns_it`,
 `a_settings_symlink_owned_by_a_foreign_directory_owner_is_still_foreign`,
 `file_store_still_saves_through_a_symlink_its_owner_created`, and
