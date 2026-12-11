@@ -35,6 +35,10 @@ pub enum CliAction {
     /// whole number of seconds. `value` is the argument as typed, lossily
     /// rendered, or `None` when the flag ended the line.
     SeekArgument(Option<String>),
+    /// `--play-url` without a value, or with a whitespace-only one. `value` is
+    /// the argument as typed, lossily rendered, or `None` when the flag ended
+    /// the line.
+    PlayUrlArgument(Option<String>),
     /// `--visualizer` without a mode, or with one that is not one of the three
     /// accepted words. `value` is the argument as typed, lossily rendered, or
     /// `None` when the flag ended the line.
@@ -73,6 +77,7 @@ Remote control (sent to the running player):
   --balance <0-100>
   --seek <seconds>
   --visualizer <spectrum|scope|off>
+  --play-url <url>
 
 Environment:
   APPLE_MUSIC_DEVELOPER_TOKEN  Starts MusicKit sign-in when set
@@ -112,6 +117,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--balance" => return balance_action(&first, args),
         "--seek" => return seek_action(&first, args),
         "--visualizer" => return visualizer_action(&first, args),
+        "--play-url" => return play_url_action(&first, args),
         _ => return CliAction::Unrecognized(first),
     };
     // A recognized flag takes the rest of the line with it. Naming the second
@@ -217,6 +223,27 @@ fn visualizer_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> Cl
     }
 }
 
+/// Parses `--play-url` and the argument after it: a non-blank value is a
+/// [`CliAction::Remote`] play-url command carrying the URL as typed, a missing
+/// or whitespace-only value is [`CliAction::PlayUrlArgument`], and an argument
+/// after the URL is the same extra-argument error every other flag reports.
+fn play_url_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::PlayUrlArgument(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    if value.trim().is_empty() {
+        return CliAction::PlayUrlArgument(Some(value));
+    }
+    match args.next() {
+        Some(extra) => CliAction::ExtraArgument {
+            flag: flag.to_string(),
+            extra: extra.to_string_lossy().into_owned(),
+        },
+        None => CliAction::Remote(Command::PlayUrl(value)),
+    }
+}
+
 /// The two-line error printed for an unrecognized argument.
 ///
 /// The argument is the process's own command line, echoed to the terminal
@@ -286,6 +313,15 @@ pub fn visualizer_argument_text(value: &Option<String>) -> String {
         Some(value) => error_text(&format!(
             "--visualizer takes spectrum, scope, or off, not {value:?}"
         )),
+    }
+}
+
+/// The two-line error printed for `--play-url` without a usable URL, with its
+/// typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn play_url_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--play-url needs a URL"),
+        Some(value) => error_text(&format!("--play-url takes one URL, not {value:?}")),
     }
 }
 
@@ -494,6 +530,33 @@ mod tests {
     }
 
     #[test]
+    fn play_url_takes_one_non_empty_url() {
+        assert_eq!(
+            run(&["--play-url", "https://example.com/live.mp3"]),
+            CliAction::Remote(Command::PlayUrl("https://example.com/live.mp3".to_string()))
+        );
+        assert_eq!(run(&["--play-url"]), CliAction::PlayUrlArgument(None));
+        for value in ["", "   ", "\t"] {
+            assert_eq!(
+                run(&["--play-url", value]),
+                CliAction::PlayUrlArgument(Some(value.to_string())),
+                "{value:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn play_url_argument_text_names_the_rule_and_the_typed_value() {
+        let missing = play_url_argument_text(&None);
+        assert!(missing.contains("--play-url"));
+        assert!(missing.contains("URL"));
+        let refused = play_url_argument_text(&Some("   ".to_string()));
+        assert!(refused.contains("--play-url"));
+        assert!(refused.contains("\"   \""), "{refused}");
+        assert_eq!(refused.lines().count(), 2);
+    }
+
+    #[test]
     fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         assert_eq!(
             run(&["--next", "now"]),
@@ -514,6 +577,13 @@ mod tests {
             CliAction::ExtraArgument {
                 flag: "--seek".into(),
                 extra: "43".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--play-url", "https://example.com/live", "extra"]),
+            CliAction::ExtraArgument {
+                flag: "--play-url".into(),
+                extra: "extra".into(),
             }
         );
         assert_eq!(
@@ -617,6 +687,7 @@ mod tests {
             "--balance",
             "--seek",
             "--visualizer",
+            "--play-url",
             "APPLE_MUSIC_DEVELOPER_TOKEN",
             "NOSTALGIA_SETTINGS_PATH",
         ] {

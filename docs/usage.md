@@ -282,7 +282,10 @@ and `File info`) opens a transient `PLAY URL` panel that plays a URL the library
 an internet radio stream, say: type an `https://` URL and press Enter (or the panel's `Save`
 button) to play it directly through the audio backend (a submit mid-fade ends the fade and
 restores the saved volume, like any other play), and a successful play closes the panel and
-clears the box (the Now Playing bar names the synthetic track `url:<url>`). A URL that answers
+clears the box (the Now Playing bar names the synthetic track `url:<url>`). The remote control's
+`--play-url <url>` opens this same panel seeded with the URL and submits it, so the remote route
+closes on success and keeps the panel open with the inline report on failure exactly like a typed
+URL. A URL that answers
 with an open-ended mp3 stream — an internet radio stream — plays as it downloads, until the server
 closes it: the seek bar stays empty and the status row reports no length or format for it, since a
 live stream has no end to measure, while the visualizer keeps following the audio. A blank box keeps the
@@ -632,7 +635,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--next`, `--prev`, `--next-album`, `--prev-album`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--repeat`, `--shuffle`, `--always-on-top`,
 `--stop-after-current`, `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
-`--seek <seconds>`, and `--visualizer <spectrum|scope|off>` each
+`--seek <seconds>`, `--visualizer <spectrum|scope|off>`, and `--play-url <url>` each
 send one command and exit with status 0. When no
 player answers, the
 command's one error line names the socket and the connection failure and exits with status 1.
@@ -656,7 +659,12 @@ left, 50 center, and 100 hard right, `seek` moves the loaded preview to that man
 exactly as releasing the seek bar does, and `visualizer` selects the LCD's drawing exactly like clicking
 the visualizer row through its modes: `spectrum` for the analyzer bars, `scope` for the oscilloscope,
 and `off` for a hidden row that keeps the stored spectrum and its poll running. The choice is saved as
-the same `visualizer_mode=` value the row's click writes, so the next launch reopens on it. `playlist-window`, `visualization-window`, `repeat`,
+the same `visualizer_mode=` value the row's click writes, so the next launch reopens on it. `play-url` behaves
+like typing the URL into the Play URL panel: the panel opens seeded with the URL — restoring a shaded window and
+closing any other transient panel first — and the URL plays through the panel's own route, so a successful play
+closes the panel with an empty box while a refusal (a non-`https` URL, an internal host, or a backend failure)
+leaves it open with the same inline report a typed URL gets; the command still exits 0 because the player
+accepted it before the play resolved. `playlist-window`, `visualization-window`, `repeat`,
 `shuffle`, `always-on-top`, `stop-after-current`, and `manual-advance` take no argument and refuse
 one in the same usage-error style as a
 malformed `volume` level. A seek past
@@ -668,4 +676,6 @@ seconds: a missing value, a clock-style `1:35`, a negative number, or a value fo
 extra argument prints a usage error and exits with status 2 without contacting the player.
 `--visualizer` needs exactly one of `spectrum`, `scope`, or `off`: a missing or unknown word, or a
 word followed by an extra argument, prints the same usage error and exits with status 2 without
+contacting the player. `--play-url` needs one non-blank URL: a missing or whitespace-only value, or
+a value followed by an extra argument, prints the same usage error and exits with status 2 without
 contacting the player.

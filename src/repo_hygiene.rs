@@ -94,6 +94,7 @@ mod tests {
             "--balance",
             "--seek",
             "--visualizer",
+            "--play-url",
         ] {
             assert!(
                 readme.contains(flag),

@@ -187,6 +187,11 @@ pub(crate) enum Message {
     // the display mode, changes no playback state, schedules no work, and
     // leaves the stored spectrum and its poll running.
     SetVisualizerMode(VisualizerMode),
+    // A remote-control play-url command: opens the Play URL panel seeded with
+    // the URL, closing every other transient panel and restoring a shaded
+    // window first, then plays it through the panel's own submit path, so a
+    // success closes the panel and a refusal leaves it open with the report.
+    PlayUrlRemote(String),
     // The OPTIONS menu's Autoscroll song name row: stops or resumes the Now
     // Playing title's automatic scrolling. It flips only the marquee
     // autoscroll flag, changes no playback state, schedules no work, and

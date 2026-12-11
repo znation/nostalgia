@@ -116,6 +116,30 @@ pub(in crate::ui) fn play_url_submitted(player: &mut WinampPlayer) -> Task<Messa
     )
 }
 
+/// A remote-control play-url request: open the Play URL panel seeded with the
+/// URL and submit it through the panel's own path, so the remote route gets the
+/// same inline failure report and successful close a typed URL gets.
+///
+/// Opening mirrors [`toggle_play_url`]: every other transient panel closes
+/// first, and while shaded the window is restored through
+/// [`toggle_window_shade`] before the submit. The box is seeded before
+/// [`play_url_submitted`] so the task it starts plays exactly this URL, and the
+/// epoch is bumped first so a settle left over from an earlier panel session
+/// cannot touch this one.
+pub(in crate::ui) fn play_url_remote(player: &mut WinampPlayer, url: String) -> Task<Message> {
+    player.close_transient_panels();
+    player.play_url_open = true;
+    player.play_url_url = url;
+    player.play_url_note = None;
+    player.play_url_epoch += 1;
+    let submit = play_url_submitted(player);
+    if player.shaded {
+        Task::batch([toggle_window_shade(player), submit])
+    } else {
+        submit
+    }
+}
+
 /// One settled `play_url` call. It ends the poll hold the submit began —
 /// unconditionally, like the play completion's own transition end, so a
 /// settle the user superseded cannot leave the count stuck above zero. A

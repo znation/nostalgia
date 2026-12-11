@@ -439,6 +439,87 @@ fn settled_failure_keeps_the_panel_open_with_the_report() {
     assert!(player.play_url_note.is_none());
 }
 
+// A remote `play-url` opens the panel seeded with the URL, restoring a shaded
+// window and closing another transient panel first, then plays it through the
+// panel's own submit: the backend records the URL, the synthetic track names
+// it, and the settled success closes the panel with an empty box.
+#[test]
+fn remote_play_url_opens_the_panel_and_plays_it() {
+    let (recording, mut player, state) = player_with_recording();
+    player.shaded = true;
+    player.about_visible = true;
+    player.play_url_note = Some("stale".to_string());
+    let url = "https://example.com/live.mp3".to_string();
+
+    let task = update(&mut player, Message::PlayUrlRemote(url.clone()));
+    assert!(
+        !player.shaded,
+        "the remote command must restore a shaded window"
+    );
+    assert!(player.play_url_open);
+    assert!(!player.about_visible, "opening must close the other panels");
+    assert_eq!(player.play_url_url, url);
+    assert!(player.play_url_note.is_none());
+
+    let settled = futures::executor::block_on(task_output(task, "remote play url"));
+    assert!(
+        matches!(settled, Message::PlayUrlSettled { result: Ok(()), .. }),
+        "the stub backend accepts the URL: {settled:?}"
+    );
+    let _ = update(&mut player, settled);
+    assert!(!player.play_url_open);
+    assert!(player.play_url_url.is_empty());
+    assert!(player.play_url_note.is_none());
+    assert!(
+        recording
+            .calls()
+            .iter()
+            .any(|call| call == &AudioCall::Play(url.clone())),
+        "the backend must be asked to play the remote URL: {:?}",
+        recording.calls()
+    );
+    assert_eq!(
+        state.blocking_lock().current_track.as_deref(),
+        Some("url:https://example.com/live.mp3")
+    );
+}
+
+// A remote URL the service refuses leaves the panel open with the same inline
+// report a typed URL gets, and the backend is never called.
+#[test]
+fn remote_play_url_with_an_invalid_scheme_keeps_the_panel_open_with_the_report() {
+    let (recording, mut player, _state) = player_with_recording();
+    let url = "http://example.com/song.mp3".to_string();
+
+    let task = update(&mut player, Message::PlayUrlRemote(url.clone()));
+    let settled = futures::executor::block_on(task_output(task, "remote play url"));
+    let Message::PlayUrlSettled {
+        result: Err(ref report),
+        ..
+    } = settled
+    else {
+        panic!("an http:// URL must be refused: {settled:?}")
+    };
+    assert_eq!(
+        report,
+        &format!("preview URL must use the https scheme (got {url:?})")
+    );
+
+    let _ = update(&mut player, settled.clone());
+    assert!(
+        player.play_url_open,
+        "a refused remote URL keeps the panel open"
+    );
+    assert_eq!(player.play_url_note, Some(report.clone()));
+    assert_eq!(player.play_url_url, url);
+    assert!(
+        recording.calls().is_empty(),
+        "a refused URL must reach no backend: {:?}",
+        recording.calls()
+    );
+    assert_eq!(player.pending_position_transitions, 0);
+}
+
 // A URL is a plain play, not a row: it has no place in the showing list, so
 // its natural end must stop rather than adopt that list's first song. Without
 // the stop, a finite URL's end silently starts the library's first song.

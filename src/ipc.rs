@@ -25,13 +25,15 @@ pub const SOCKET_FILE_NAME: &str = "nostalgia.sock";
 
 /// The longest command line the listener accepts, in bytes. A local client is
 /// still an untrusted input: without a cap, one connection could make the
-/// player buffer without bound before the line ended.
-const MAX_COMMAND_BYTES: usize = 64;
+/// player buffer without bound before the line ended. The cap leaves room for
+/// a `play-url` line, which carries a whole URL after its name.
+const MAX_COMMAND_BYTES: usize = 4096;
 
-/// The longest error reply the client reads, in bytes. Replies are short
-/// (`ok <command>` or `error: <reason>`), so a server that never closes the
-/// connection cannot make the client wait on an unbounded read.
-const MAX_REPLY_BYTES: u64 = 256;
+/// The longest reply the client reads, in bytes. An acceptance echoes the
+/// whole command line (`ok <command>`), so the cap is the command cap plus the
+/// `ok ` prefix and newline; a server that never closes the connection still
+/// cannot make the client wait on an unbounded read.
+const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 
 /// One remote-control command a second invocation can send to a running
 /// player. The set mirrors the transport and window controls Winamp 2.x's
@@ -39,7 +41,7 @@ const MAX_REPLY_BYTES: u64 = 256;
 /// separate window open or closed, and the repeat, shuffle, stop-after-current,
 /// manual-advance, and always-on-top commands toggle their flags, exactly as the
 /// local controls do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// Start or resume playback.
     Play,
@@ -83,13 +85,16 @@ pub enum Command {
     /// Select the LCD visualizer's drawing: the spectrum's bars, the
     /// oscilloscope, or hidden.
     Visualizer(VisualizerMode),
+    /// Open the Play URL panel seeded with a URL and play it through the same
+    /// `AppleMusicService::play_url` path the panel's `Save` uses.
+    PlayUrl(String),
 }
 
 impl Command {
     /// The canonical wire line for this command: the listener parses exactly
     /// this spelling, so a client never sends a form the listener would reject.
     #[must_use]
-    pub fn line(self) -> String {
+    pub fn line(&self) -> String {
         match self {
             Self::Play => "play".to_string(),
             Self::Pause => "pause".to_string(),
@@ -111,6 +116,7 @@ impl Command {
             Self::Balance(level) => format!("balance {level}"),
             Self::Seek(seconds) => format!("seek {seconds}"),
             Self::Visualizer(mode) => format!("visualizer {}", mode.key()),
+            Self::PlayUrl(url) => format!("play-url {url}"),
         }
     }
 
@@ -118,7 +124,7 @@ impl Command {
     /// transport and window messages are the same ones the on-screen controls
     /// and keyboard send, so a remote command cannot drift from local behavior.
     #[must_use]
-    pub(crate) fn message(self) -> Message {
+    pub(crate) fn message(&self) -> Message {
         match self {
             Self::Play => Message::Play,
             Self::Pause => Message::Pause,
@@ -138,12 +144,13 @@ impl Command {
             Self::AlwaysOnTop => Message::ToggleAlwaysOnTop,
             // The player's volume is a 0.0–1.0 fraction; the wire uses the
             // same 0–100 percentage the slider shows.
-            Self::Volume(level) => Message::VolumeChange(f32::from(level) / 100.0),
+            Self::Volume(level) => Message::VolumeChange(f32::from(*level) / 100.0),
             // The player's balance is a -1.0 (left) to 1.0 (right) fraction;
             // the wire uses 0–100 with 50 as the center the slider snaps to.
-            Self::Balance(level) => Message::BalanceChange(f32::from(level) / 50.0 - 1.0),
-            Self::Seek(seconds) => Message::RemoteSeek(seconds),
-            Self::Visualizer(mode) => Message::SetVisualizerMode(mode),
+            Self::Balance(level) => Message::BalanceChange(f32::from(*level) / 50.0 - 1.0),
+            Self::Seek(seconds) => Message::RemoteSeek(*seconds),
+            Self::Visualizer(mode) => Message::SetVisualizerMode(*mode),
+            Self::PlayUrl(url) => Message::PlayUrlRemote(url.clone()),
         }
     }
 }
@@ -152,8 +159,10 @@ impl Command {
 ///
 /// The grammar is one command per line: a lower-case command name, for
 /// [`Command::Volume`] and [`Command::Balance`] one whole-number level from 0
-/// to 100, for [`Command::Seek`] one non-negative whole number of seconds, and
-/// for [`Command::Visualizer`] one of the three mode words. Surrounding
+/// to 100, for [`Command::Seek`] one non-negative whole number of seconds, for
+/// [`Command::Visualizer`] one of the three mode words, and for
+/// [`Command::PlayUrl`] the whole remainder of the line after the name,
+/// trimmed, so a URL's own spaces and punctuation survive. Surrounding
 /// whitespace (including the client's trailing newline) is ignored, but a
 /// missing or extra argument is refused rather than guessed at, so a garbled
 /// line cannot act as a different command.
@@ -161,11 +170,24 @@ impl Command {
 /// # Errors
 ///
 /// Returns the reason the line is not a command, ready to send back to the
-/// client: an empty line, an unknown command name, a volume or balance level
-/// that is not a whole number from 0 to 100, a seek position that is not a non-negative
-/// whole number of seconds, a visualizer mode that is not one of the three
-/// accepted words, or an argument after a command that takes none.
+/// client: an empty line, an unknown command name, a `play-url` with no URL, a
+/// volume or balance level that is not a whole number from 0 to 100, a seek
+/// position that is not a non-negative whole number of seconds, a visualizer
+/// mode that is not one of the three accepted words, or an argument after a
+/// command that takes none.
 pub fn parse_line(line: &str) -> Result<Command, String> {
+    let trimmed = line.trim();
+    // A URL carries its own punctuation and may contain spaces, so `play-url`
+    // takes the whole remainder rather than the next whitespace-delimited
+    // word. Any other name still falls through to the one-word grammar below.
+    if trimmed == "play-url" {
+        return Err("play-url needs a URL".to_string());
+    }
+    if let Some(rest) = trimmed.strip_prefix("play-url")
+        && rest.starts_with(char::is_whitespace)
+    {
+        return Ok(Command::PlayUrl(rest.trim().to_string()));
+    }
     let mut parts = line.split_whitespace();
     let Some(name) = parts.next() else {
         return Err("empty command".to_string());
@@ -282,7 +304,7 @@ impl SendFailure {
 /// An empty reply means the connection closed before the listener answered;
 /// both the reason and any other reply are escaped because they came from
 /// whatever owns the socket, not necessarily from this program's listener.
-fn refusal(reply: &str, command: Command) -> Option<String> {
+fn refusal(reply: &str, command: &Command) -> Option<String> {
     let reply = reply.trim();
     if reply == format!("ok {}", command.line()) {
         return None;
@@ -650,7 +672,7 @@ mod unix {
         reader
             .read_to_string(&mut reply)
             .map_err(SendFailure::Unreachable)?;
-        match super::refusal(&reply, command) {
+        match super::refusal(&reply, &command) {
             None => Ok(()),
             Some(reason) => Err(SendFailure::Refused(reason)),
         }
@@ -717,9 +739,14 @@ mod tests {
             Command::Visualizer(VisualizerMode::Spectrum),
             Command::Visualizer(VisualizerMode::Scope),
             Command::Visualizer(VisualizerMode::Off),
+            Command::PlayUrl("https://example.com/live.mp3?token=a&format=%20raw".to_string()),
         ];
         for command in commands {
-            assert_eq!(parse_line(&command.line()), Ok(command), "{command:?}");
+            assert_eq!(
+                parse_line(&command.line()),
+                Ok(command.clone()),
+                "{command:?}"
+            );
         }
     }
 
@@ -792,12 +819,98 @@ mod tests {
                 "{mode:?}"
             );
         }
+        let url = "https://example.com/live.mp3".to_string();
+        match Command::PlayUrl(url.clone()).message() {
+            Message::PlayUrlRemote(selected) => assert_eq!(selected, url),
+            other => panic!("play-url mapped to {other:?}"),
+        }
     }
 
     #[test]
     fn a_trailing_newline_and_surrounding_whitespace_are_ignored() {
         assert_eq!(parse_line("  next\r\n"), Ok(Command::Next));
         assert_eq!(parse_line("volume\t55\n"), Ok(Command::Volume(55)));
+    }
+
+    // `play-url` takes the whole remainder as the URL, trimmed, so a URL that
+    // carries spaces, a query's `?`/`&`, or a percent escape round-trips
+    // intact; a bare or blank one is refused rather than playing an empty box.
+    #[test]
+    fn a_play_url_line_without_a_url_is_refused() {
+        for line in ["play-url", "play-url   ", "play-url\t\r\n"] {
+            assert_eq!(
+                parse_line(line),
+                Err("play-url needs a URL".to_string()),
+                "{line:?}"
+            );
+        }
+        assert_eq!(
+            parse_line("  play-url  https://example.com/a b?x=1&y=%20 \n"),
+            Ok(Command::PlayUrl(
+                "https://example.com/a b?x=1&y=%20".to_string()
+            ))
+        );
+        assert_eq!(
+            parse_line("play-urlx"),
+            Err("unknown command \"play-urlx\"".to_string())
+        );
+    }
+
+    // The listener's read is bounded by the command cap: a line one byte over
+    // it is refused before parsing, and one that fits at the new, larger cap is
+    // accepted, so the cap raised for `play-url` still bounds the read.
+    #[cfg(unix)]
+    #[test]
+    fn a_command_line_over_the_cap_is_refused() {
+        use std::io::{Read, Write};
+        use std::os::unix::net::UnixStream;
+        use std::time::Duration;
+
+        let path = test_socket_path();
+        let receiver = spawn_listener(&path).expect("the test listener should start");
+
+        let mut stream = UnixStream::connect(&path).expect("the listener should be reachable");
+        // Exactly one byte over the cap with no newline: the listener consumes
+        // all of it, refuses it, and closes with nothing unread, so the reply
+        // is not discarded by a connection reset.
+        let over_cap = "x".repeat(MAX_COMMAND_BYTES + 1);
+        stream
+            .write_all(over_cap.as_bytes())
+            .expect("the command line should be written");
+        let mut reply = String::new();
+        stream
+            .read_to_string(&mut reply)
+            .expect("the listener should reply");
+        assert_eq!(reply, "error: the command line is too long\n");
+        assert!(
+            receiver.recv_timeout(Duration::from_millis(200)).is_err(),
+            "a refused line must not deliver a message"
+        );
+
+        let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
+    }
+
+    // A URL longer than the old 64-byte cap but inside the new cap round-trips
+    // through the real listener: the command reaches the UI with its URL
+    // intact, and the client accepts the `ok` reply that echoes the whole line
+    // because the reply cap fits it.
+    #[cfg(unix)]
+    #[test]
+    fn a_long_play_url_round_trips_through_the_listener() {
+        use std::time::Duration;
+
+        let path = test_socket_path();
+        let receiver = spawn_listener(&path).expect("the test listener should start");
+        let url = format!("https://example.com/live.mp3?q={}", "x".repeat(100));
+        assert!(url.len() > 64 && url.len() < MAX_COMMAND_BYTES);
+
+        send(&path, Command::PlayUrl(url.clone())).expect("the listener should accept the URL");
+        match receiver.recv_timeout(Duration::from_millis(200)) {
+            Ok(Message::PlayUrlRemote(selected)) => assert_eq!(selected, url),
+            other => panic!("expected the URL message, got {other:?}"),
+        }
+
+        let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
     }
 
     #[test]
@@ -878,19 +991,29 @@ mod tests {
 
     #[test]
     fn an_accepted_reply_is_not_a_refusal() {
-        assert_eq!(refusal("ok next\n", Command::Next), None);
-        assert_eq!(refusal("  ok volume 25\r\n", Command::Volume(25)), None);
-        assert_eq!(refusal("ok balance 50\n", Command::Balance(50)), None);
+        assert_eq!(refusal("ok next\n", &Command::Next), None);
+        assert_eq!(refusal("  ok volume 25\r\n", &Command::Volume(25)), None);
+        assert_eq!(refusal("ok balance 50\n", &Command::Balance(50)), None);
         assert_eq!(
-            refusal("ok stop-after-current\n", Command::StopAfterCurrent),
+            refusal("ok stop-after-current\n", &Command::StopAfterCurrent),
             None
         );
-        assert_eq!(refusal("ok manual-advance\n", Command::ManualAdvance), None);
-        assert_eq!(refusal("ok seek 42\n", Command::Seek(42)), None);
+        assert_eq!(
+            refusal("ok manual-advance\n", &Command::ManualAdvance),
+            None
+        );
+        assert_eq!(refusal("ok seek 42\n", &Command::Seek(42)), None);
         assert_eq!(
             refusal(
                 "ok visualizer scope\n",
-                Command::Visualizer(VisualizerMode::Scope)
+                &Command::Visualizer(VisualizerMode::Scope)
+            ),
+            None
+        );
+        assert_eq!(
+            refusal(
+                "ok play-url https://example.com/live?x=1\n",
+                &Command::PlayUrl("https://example.com/live?x=1".to_string())
             ),
             None
         );
@@ -899,14 +1022,14 @@ mod tests {
     #[test]
     fn a_reply_other_than_acceptance_is_reported_as_refused() {
         assert_eq!(
-            refusal("error: unknown command \"dance\"\n", Command::Play),
+            refusal("error: unknown command \"dance\"\n", &Command::Play),
             Some("unknown command \"dance\"".to_string())
         );
         assert_eq!(
-            refusal("", Command::Play),
+            refusal("", &Command::Play),
             Some("the player closed the connection without a reply".to_string())
         );
-        let unexpected = refusal("hello\n", Command::Play).expect("hello is not an acceptance");
+        let unexpected = refusal("hello\n", &Command::Play).expect("hello is not an acceptance");
         assert!(unexpected.contains("\"hello\""), "{unexpected}");
     }
 
@@ -915,7 +1038,7 @@ mod tests {
         // The reply comes from whatever owns the socket, which may not be this
         // program's listener. A control or direction-override character in it
         // must read as text instead of reaching the terminal raw.
-        let reason = refusal("error: \u{1b}[2Jowned \u{202e}txet\n", Command::Play)
+        let reason = refusal("error: \u{1b}[2Jowned \u{202e}txet\n", &Command::Play)
             .expect("an error reply is not an acceptance");
         assert!(!reason.contains('\u{1b}'), "{reason:?}");
         assert!(!reason.contains('\u{202e}'), "{reason:?}");

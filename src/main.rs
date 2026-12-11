@@ -115,6 +115,10 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::seek_argument_text(&value));
             std::process::exit(2);
         }
+        cli::CliAction::PlayUrlArgument(value) => {
+            eprintln!("{}", cli::play_url_argument_text(&value));
+            std::process::exit(2);
+        }
         cli::CliAction::VisualizerArgument(value) => {
             eprintln!("{}", cli::visualizer_argument_text(&value));
             std::process::exit(2);

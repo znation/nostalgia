@@ -3722,9 +3722,14 @@ library does not name, such as an internet radio stream:
   show-the-report behavior. A settled result whose `submission` no longer matches
   `WinampPlayer::play_url_epoch` changes no panel state: it cannot close a panel the user closed
   and reopened (or a newer submit replaced), surface that old refusal, or clear the open box.
+- A remote `play-url` command arrives as `Message::PlayUrlRemote(url)` and
+  `handlers::play_url::play_url_remote` opens the panel exactly as the local toggle does — every
+  other transient panel closes, a shaded window is restored first, the box is seeded, the note
+  clears, and the epoch bumps — then calls `play_url_submitted`, so the remote route plays through
+  the same task, close-on-success, and inline-report-on-failure path as a typed URL.
 
 **Enforced by.** `handlers::play_url::{toggle_play_url, play_url_changed, play_url_submitted,
-play_url_settled}`; `views::play_url::view_play_url_overlay` and the naming-panel generalization in
+play_url_remote, play_url_settled}`; `views::play_url::view_play_url_overlay` and the naming-panel generalization in
 `views::modal`; `WinampPlayer::{play_url_open, play_url_url, play_url_note, play_url_epoch}`;
 `OptionsRow::PlayUrl`;
 and the overlay assembly in `src/ui/screen/overlay.rs`.
@@ -3753,6 +3758,8 @@ and the overlay assembly in `src/ui/screen/overlay.rs`.
 - `play_url_overlay_buttons_and_backdrop_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
 - `panel_headings_draw_in_tape_gold_not_the_chrome_text_color` (in `src/ui/views/tests/chrome.rs`)
 - `escape_closes_each_transient_panel_without_touching_anything_else` (in `src/ui/tests/panels_tests.rs`)
+- `remote_play_url_opens_the_panel_and_plays_it` (in `src/ui/tests/play_url_tests.rs`)
+- `remote_play_url_with_an_invalid_scheme_keeps_the_panel_open_with_the_report` (in `src/ui/tests/play_url_tests.rs`)
 
 ## Saved playlists
 
@@ -4094,7 +4101,17 @@ command takes exactly one of the three words the settings file stores — `spect
 `Message::SetVisualizerMode`, which `handlers::playback::set_visualizer_mode` applies to the same
 two display flags the row's cycle writes through it, so `off` keeps the stored spectrum and its
 poll; a missing or unknown word, or an argument after it, is refused in the same one-line style
-as a malformed `volume` level. When a client cannot resolve a socket path at all,
+as a malformed `volume` level. The `play-url` command carries a URL: `parse_line` handles that
+name before the whitespace split and takes the whole trimmed remainder as the URL, so a URL's own
+punctuation and inner spaces survive, while a bare or blank `play-url` is refused. Its wire line is
+`play-url <url>` and it maps to `Message::PlayUrlRemote(url)`, which opens the Play URL panel
+seeded with the URL and submits it through the panel's own path, so a success closes the panel and
+a refusal leaves it open with the same inline report a typed URL gets. Because the URL rides the
+line, the listener's cap is 4096 bytes (`MAX_COMMAND_BYTES`) and the client's reply cap is
+`MAX_COMMAND_BYTES + 16` (`MAX_REPLY_BYTES`), since an acceptance echoes `ok <line>`; both stay
+bounded, and a line over the command cap is refused by the listener. `--play-url` takes one
+non-blank URL: a missing or whitespace-only value, or a value followed by an extra argument, exits
+with status 2 before the socket is resolved. When a client cannot resolve a socket path at all,
 its one line reports that no player is reachable and names `XDG_RUNTIME_DIR`,
 `NOSTALGIA_SETTINGS_PATH`, `XDG_CONFIG_HOME`, and `HOME` as the variables that resolve one; it
 does not claim no player is running, since the player may be running with an environment this
@@ -4162,6 +4179,13 @@ CLI flags.
 - `the_listener_unresolved_socket_path_report_names_the_same_variables` (in `src/ipc.rs`)
 - `an_accept_failure_reports_once_per_streak_and_pauses_before_retrying` (in `src/ipc.rs`)
 - `a_slow_client_is_bounded_by_one_deadline_for_the_whole_line` (in `src/ipc.rs`)
+- `play_url_takes_one_non_empty_url` (in `src/cli.rs`)
+- `play_url_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
+- `a_play_url_line_without_a_url_is_refused` (in `src/ipc.rs`)
+- `a_command_line_over_the_cap_is_refused` (in `src/ipc.rs`)
+- `a_long_play_url_round_trips_through_the_listener` (in `src/ipc.rs`)
+- `remote_play_url_opens_the_panel_and_plays_it` (in `src/ui/tests/play_url_tests.rs`)
+- `remote_play_url_with_an_invalid_scheme_keeps_the_panel_open_with_the_report` (in `src/ui/tests/play_url_tests.rs`)
 
 **History.** An extra argument after a recognized flag was reported as unrecognized until
 2026-12-04: `nostalgia --help --version` told the reader `--version` was an unrecognized argument
