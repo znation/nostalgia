@@ -3730,8 +3730,12 @@ preview:
   `## Transient panel dismissal`).
 - `views::jump_file::jump_file_matches` splits the query on whitespace; an index matches when its
   title contains every word as a case-insensitive substring, in any order. A blank query has no
-  words and matches every index. Matches come in list order. The view and the submit handler
-  call it, so the rows drawn and the row Enter plays agree.
+  words and matches every index. Matches come in list order. `handlers::jump` filters through it
+  once per query and list revision and stores the result in `WinampPlayer::jump_file_matches`
+  (`views::jump_file::MatchCache`), keyed by the showing list, its epoch, its title count, and the
+  query. The view (through `MatchCache::current`), the highlight moves, and the submit handler read
+  that one cached result, so the rows drawn and the row Enter plays agree without a highlight move
+  rescanning the whole title list; a changed query, list epoch, or title count filters again.
 - `views::jump_file::jump_file_row_label` prefixes a row with `index + 1`, the source position the
   same 0-based index has in the showing list, followed by `". "` and the cached title. Filtering
   therefore keeps each match's original number instead of renumbering the shown rows.
@@ -3766,7 +3770,9 @@ preview:
   playback poll or marquee tick reuses the built rows instead of re-filtering every title and
   formatting every row; a changed filter or list epoch rebuilds the list. Each match row is itself
   keyed by `MatchRowKey` (epoch, source index, and whether it is highlighted), so a moved highlight
-  rebuilds only the row it left and the row it landed on, not every match.
+  rebuilds only the row it left and the row it landed on, not every match. The overlay takes the
+  player's cached match indices as `Option<&[usize]>`; a `None` (no current cache for this list
+  revision and query) makes the rows filter themselves through `jump_file_matches`.
 
 **Enforced by.** `handlers::jump`, `handlers::browse`,
 `handlers::browse::scroll::reveal_offset`, `ui::subscriptions`,

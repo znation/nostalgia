@@ -77,13 +77,15 @@ pub(crate) use browse::{
 pub use browse_context::view_browse_context_overlay;
 pub use equalizer::view_equalizer;
 pub use file_info::{NOTE_EDIT_INPUT_ID, view_file_info_overlay, view_note_edit_overlay};
+#[cfg(test)]
+pub(crate) use jump_file::filter_run_count;
 pub use jump_file::{
     JUMP_FILE_INPUT_ID, JUMP_FILE_LIST_ID, JUMP_FILE_LIST_PADDING, JUMP_FILE_PAGE_ROWS,
     JUMP_FILE_ROW_HEIGHT, JUMP_FILE_ROW_SPACING, view_jump_file_overlay,
 };
 #[cfg(test)]
 pub(crate) use jump_file::{JUMP_FILE_LIST_HEIGHT, jump_file_row_label, jump_file_row_style};
-pub(crate) use jump_file::{jump_file_highlighted, jump_file_matches};
+pub(crate) use jump_file::{MatchCache, jump_file_highlighted};
 pub use jump_time::{
     JUMP_TIME_BAD_TIME_NOTE, JUMP_TIME_EMPTY_NOTE, JUMP_TIME_INPUT_ID, view_jump_time_overlay,
 };

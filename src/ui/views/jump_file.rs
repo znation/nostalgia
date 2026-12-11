@@ -6,7 +6,7 @@ use iced::{
     widget::{Button, Column, Scrollable, Text},
 };
 
-use crate::ui::{Message, style, theme};
+use crate::ui::{CurrentView, Message, style, theme};
 
 use super::browse::rows::LazyRow;
 use super::modal::{modal_overlay, panel_column};
@@ -42,9 +42,14 @@ pub const JUMP_FILE_PAGE_ROWS: isize = 5;
 ///
 /// The query is split on whitespace and an index matches when its title
 /// contains every word as a case-insensitive substring, in any order; a blank
-/// query has no words and matches every index. The view and the submit handler both call
-/// this one function, so the rows shown and the row Enter plays cannot drift.
+/// query has no words and matches every index. [`MatchCache`] filters through
+/// this one function and the view, the highlight moves, and the submit handler
+/// all read that cached result, so the rows shown and the row Enter plays
+/// cannot drift.
 pub(crate) fn jump_file_matches(titles: &[String], query: &str) -> Vec<usize> {
+    #[cfg(test)]
+    FILTER_RUNS.with(|count| count.set(count.get() + 1));
+
     let query = query.to_lowercase();
     let words: Vec<&str> = query.split_whitespace().collect();
     titles
@@ -56,6 +61,97 @@ pub(crate) fn jump_file_matches(titles: &[String], query: &str) -> Vec<usize> {
         })
         .map(|(index, _)| index)
         .collect()
+}
+
+// Counts title-list filters the current test thread has run, so a test can
+// prove the panel reuses one filtered match list across a highlight move
+// instead of rescanning every title again.
+#[cfg(test)]
+thread_local! {
+    static FILTER_RUNS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many title lists the current test thread has filtered. Test-only.
+#[cfg(test)]
+pub(crate) fn filter_run_count() -> usize {
+    FILTER_RUNS.with(std::cell::Cell::get)
+}
+
+/// One Jump to File match list, kept in the player so the view, the highlight
+/// moves, and the submit handler reuse one filter result instead of each
+/// rescanning the whole showing list.
+///
+/// Refreshing filters only when the list, its revision, or the typed query
+/// changed. The key carries the list's identity as well as its epoch because
+/// epochs count per list and two lists can carry the same number;
+/// `title_count` stands in for the titles' revision when a list is emptied at
+/// an unchanged epoch (see `BrowseList::clear`/`fail`), the same gap
+/// [`MatchListKey`] covers for the built rows.
+#[derive(Default)]
+pub(crate) struct MatchCache {
+    key: Option<MatchCacheKey>,
+    matches: Vec<usize>,
+}
+
+/// What a [`MatchCache`] result was filtered from: everything that changes
+/// the matching indices.
+struct MatchCacheKey {
+    list: std::mem::Discriminant<CurrentView>,
+    epoch: u64,
+    title_count: usize,
+    query: String,
+}
+
+impl MatchCacheKey {
+    fn fits(&self, list: &CurrentView, epoch: u64, title_count: usize, query: &str) -> bool {
+        self.list == std::mem::discriminant(list)
+            && self.epoch == epoch
+            && self.title_count == title_count
+            && self.query == query
+    }
+}
+
+impl MatchCache {
+    /// Refreshes and returns the indices matching `query` over `titles`,
+    /// filtering only when `list`, `epoch`, the title count, or `query`
+    /// differs from the cached key.
+    pub(crate) fn matches(
+        &mut self,
+        list: &CurrentView,
+        titles: &[String],
+        epoch: u64,
+        query: &str,
+    ) -> &[usize] {
+        if !self
+            .key
+            .as_ref()
+            .is_some_and(|key| key.fits(list, epoch, titles.len(), query))
+        {
+            self.matches = jump_file_matches(titles, query);
+            self.key = Some(MatchCacheKey {
+                list: std::mem::discriminant(list),
+                epoch,
+                title_count: titles.len(),
+                query: query.to_string(),
+            });
+        }
+        &self.matches
+    }
+
+    /// The cached indices when they are current for the same list, epoch,
+    /// title count, and query; `None` asks the caller to filter instead.
+    pub(crate) fn current(
+        &self,
+        list: &CurrentView,
+        title_count: usize,
+        epoch: u64,
+        query: &str,
+    ) -> Option<&[usize]> {
+        self.key
+            .as_ref()
+            .filter(|key| key.fits(list, epoch, title_count, query))
+            .map(|_| self.matches.as_slice())
+    }
 }
 
 /// The source index the Jump to File panel highlights: `selected` when it is
@@ -176,16 +272,28 @@ fn match_row(label: String, key: &MatchRowKey) -> Element<'static, Message> {
 /// highlighted. Called by the list cache only when [`MatchListKey`] changes;
 /// each row is itself cached by [`MatchRowKey`], so a moved highlight rebuilds
 /// only the row it left and the row it landed on, not every match.
-fn match_rows(query: &str, titles: &[String], key: &MatchListKey) -> Column<'static, Message> {
+fn match_rows(
+    query: &str,
+    titles: &[String],
+    cached: Option<&[usize]>,
+    key: &MatchListKey,
+) -> Column<'static, Message> {
     #[cfg(test)]
     MATCH_LIST_BUILDS.with(|count| count.set(count.get() + 1));
 
-    let matches = jump_file_matches(titles, query);
-    let highlighted = jump_file_highlighted(&matches, key.selected);
+    let computed;
+    let matches = match cached {
+        Some(matches) => matches,
+        None => {
+            computed = jump_file_matches(titles, query);
+            &computed
+        }
+    };
+    let highlighted = jump_file_highlighted(matches, key.selected);
     let mut rows = Column::new()
         .spacing(JUMP_FILE_ROW_SPACING)
         .padding(JUMP_FILE_LIST_PADDING);
-    for index in matches {
+    for &index in matches {
         let label = jump_file_row_label(index, &titles[index]);
         let row_key = MatchRowKey {
             epoch: key.epoch,
@@ -229,13 +337,19 @@ fn match_rows(query: &str, titles: &[String], key: &MatchListKey) -> Column<'sta
 /// The rows are wrapped in a [`LazyRow`] keyed by [`MatchListKey`], and each
 /// match row is cached by its own [`MatchRowKey`], so view refreshes whose
 /// filter, list epoch, and highlight are unchanged reuse every row, and a
-/// moved highlight rebuilds only the two rows it changes.
+/// moved highlight rebuilds only the two rows it changes. `cached_matches`
+/// carries the player's [`MatchCache`] result when it is current for this
+/// query and list revision (the caller validates it through
+/// [`MatchCache::current`]); the rows then reuse those indices instead of
+/// rescanning every title, and a `None` means the cache is stale and the rows
+/// filter themselves.
 pub fn view_jump_file_overlay<'a>(
     base: Element<'a, Message>,
     query: &'a str,
     titles: &'a [String],
     epoch: u64,
     selected: Option<usize>,
+    cached_matches: Option<&'a [usize]>,
 ) -> Element<'a, Message> {
     let rows = LazyRow::new(
         MatchListKey {
@@ -244,7 +358,7 @@ pub fn view_jump_file_overlay<'a>(
             title_count: titles.len(),
             selected,
         },
-        move |key: &MatchListKey| match_rows(query, titles, key).into(),
+        move |key: &MatchListKey| match_rows(query, titles, cached_matches, key).into(),
     );
 
     let input = chrome_text_input(

@@ -146,30 +146,27 @@ pub(super) fn apply_overlays<'a>(
         );
     }
     if player.jump_file_visible {
-        return match player.current_view {
-            CurrentView::Songs => views::view_jump_file_overlay(
-                base,
-                &player.jump_file_query,
-                &player.songs.titles,
-                player.songs.epoch,
-                player.jump_file_selected,
-            ),
-            CurrentView::AllSongs => views::view_jump_file_overlay(
-                base,
-                &player.jump_file_query,
-                &player.all_songs.titles,
-                player.all_songs.epoch,
-                player.jump_file_selected,
-            ),
-            CurrentView::RecentlyPlayed => views::view_jump_file_overlay(
-                base,
-                &player.jump_file_query,
-                &player.recently_played.titles,
-                player.recently_played.epoch,
-                player.jump_file_selected,
-            ),
-            _ => base,
+        let Some((titles, epoch)) = crate::ui::handlers::jump::song_list(player) else {
+            return base;
         };
+        // Hand the view the player's cached match list when it is current for
+        // this list revision and query, so a moved highlight does not filter
+        // the whole title list again; a stale cache passes `None` and the
+        // rows filter themselves.
+        let cached = player.jump_file_matches.current(
+            &player.current_view,
+            titles.len(),
+            epoch,
+            &player.jump_file_query,
+        );
+        return views::view_jump_file_overlay(
+            base,
+            &player.jump_file_query,
+            titles,
+            epoch,
+            player.jump_file_selected,
+            cached,
+        );
     }
     base
 }

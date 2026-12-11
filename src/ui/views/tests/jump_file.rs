@@ -2,12 +2,12 @@
 //! control publishes.
 
 use super::super::jump_file::{
-    JUMP_FILE_LIST_HEIGHT, match_list_build_count, match_row_build_count,
+    JUMP_FILE_LIST_HEIGHT, MatchCache, filter_run_count, jump_file_matches, match_list_build_count,
+    match_row_build_count,
 };
 use super::super::{
     JUMP_FILE_LIST_PADDING, JUMP_FILE_PAGE_ROWS, JUMP_FILE_ROW_HEIGHT, JUMP_FILE_ROW_SPACING,
-    jump_file_highlighted, jump_file_matches, jump_file_row_label, jump_file_row_style,
-    view_jump_file_overlay,
+    jump_file_highlighted, jump_file_row_label, jump_file_row_style, view_jump_file_overlay,
 };
 use super::*;
 
@@ -18,7 +18,7 @@ fn overlay<'a>(
     selected: Option<usize>,
 ) -> Element<'a, Message> {
     let base: Element<'a, Message> = fill_base();
-    view_jump_file_overlay(base, query, titles, epoch, selected)
+    view_jump_file_overlay(base, query, titles, epoch, selected, None)
 }
 
 fn press_label(query: &str, titles: &[String], epoch: u64, label: &str) -> Vec<Message> {
@@ -305,4 +305,67 @@ fn empty_and_no_match_lists_have_their_own_wording() {
     let texts: Vec<&str> = capture.texts().collect();
     assert!(texts.contains(&"No matching songs"), "{texts:?}");
     assert!(!texts.contains(&"Opening"), "{texts:?}");
+}
+
+// A highlight move must reuse the player's filtered match list instead of
+// rescanning every title. The view is handed that cache when it is current
+// for this list revision and query, and filters itself when it is not.
+#[test]
+fn a_current_match_cache_saves_the_view_from_filtering_again() {
+    use crate::ui::CurrentView;
+
+    let titles: Vec<String> = ["Opening", "Middle", "Closing"]
+        .iter()
+        .map(|title| title.to_string())
+        .collect();
+    let mut cache = MatchCache::default();
+
+    let before = filter_run_count();
+    assert_eq!(
+        cache.matches(&CurrentView::Songs, &titles, 7, "ing"),
+        &[0, 2]
+    );
+    assert_eq!(
+        filter_run_count() - before,
+        1,
+        "the first refresh filters the titles once"
+    );
+
+    let cached = cache.current(&CurrentView::Songs, titles.len(), 7, "ing");
+    assert!(
+        cached.is_some(),
+        "an unchanged list revision and query keeps the cached matches"
+    );
+
+    let element = view_jump_file_overlay(fill_base(), "ing", &titles, 7, None, Some(&[0, 2]));
+    let _tree = Tree::new(element.as_widget());
+    assert_eq!(
+        filter_run_count() - before,
+        1,
+        "a view handed the current matches reuses them instead of filtering"
+    );
+
+    let unfiltered = view_jump_file_overlay(fill_base(), "ing", &titles, 7, None, None);
+    let _tree = Tree::new(unfiltered.as_widget());
+    assert_eq!(
+        filter_run_count() - before,
+        2,
+        "a view with no current matches filters itself"
+    );
+
+    assert_eq!(
+        cache.current(&CurrentView::AllSongs, titles.len(), 7, "ing"),
+        None,
+        "another list with the same epoch and query is not the cache"
+    );
+    assert_eq!(
+        cache.current(&CurrentView::Songs, titles.len() + 1, 7, "ing"),
+        None,
+        "a changed title count is not the cache"
+    );
+    assert_eq!(
+        cache.current(&CurrentView::Songs, titles.len(), 7, "mid"),
+        None,
+        "a changed query is not the cache"
+    );
 }

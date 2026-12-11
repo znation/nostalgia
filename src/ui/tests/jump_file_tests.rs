@@ -267,6 +267,39 @@ fn a_move_with_no_matching_query_schedules_no_scroll() {
     assert_eq!(player.jump_file_selected, None);
 }
 
+// The panel filters the showing list once per query and list revision: a
+// highlight move and a submit read the player's cached matches instead of
+// rescanning every title again.
+#[test]
+fn highlight_moves_and_submit_reuse_one_filter_per_query() {
+    let (mut player, _state) = player_in_songs();
+    let before = views::filter_run_count();
+    let _ = update(&mut player, Message::ToggleJumpFile);
+    let after_open = views::filter_run_count();
+    assert_eq!(after_open - before, 1, "opening filters the titles once");
+
+    let _ = update(&mut player, Message::JumpFileSelectionDown);
+    let _ = update(&mut player, Message::JumpFileSelectionDown);
+    let _ = update(&mut player, Message::JumpFileSelectionPageDown);
+    let _ = update(&mut player, Message::JumpFileSelectionUp);
+    assert_eq!(
+        views::filter_run_count(),
+        after_open,
+        "highlight moves reuse the cached matches"
+    );
+
+    let _ = update(&mut player, Message::JumpFileChanged("two".to_string()));
+    let after_typing = views::filter_run_count();
+    assert_eq!(after_typing - after_open, 1, "a typed query filters once");
+
+    let _ = update(&mut player, Message::JumpFileSubmitted);
+    assert_eq!(
+        views::filter_run_count(),
+        after_typing,
+        "a submit reuses the cached matches"
+    );
+}
+
 #[test]
 fn typing_a_filter_or_reopening_resets_the_selection_to_the_first_match() {
     let (mut player, _state) = player_in_songs();

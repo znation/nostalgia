@@ -54,7 +54,7 @@ fn colon_seconds(minutes: &str, seconds: &str) -> Option<u64> {
 /// Songs buffer, or the flat Recently Played buffer, and `None` on every other view. The Jump to
 /// File panel names rows from this list and plays them through `TrackSelected`, so the titles shown
 /// and the epoch/index dispatched agree with the list the view drew.
-fn song_list(player: &WinampPlayer) -> Option<(&[String], u64)> {
+pub(in crate::ui) fn song_list(player: &WinampPlayer) -> Option<(&[String], u64)> {
     match player.current_view {
         CurrentView::Songs => Some((&player.songs.titles, player.songs.epoch)),
         CurrentView::AllSongs => Some((&player.all_songs.titles, player.all_songs.epoch)),
@@ -62,6 +62,40 @@ fn song_list(player: &WinampPlayer) -> Option<(&[String], u64)> {
             Some((&player.recently_played.titles, player.recently_played.epoch))
         }
         _ => None,
+    }
+}
+
+/// The showing list's filtered match indices and its epoch, filtering the
+/// titles only when the list, its revision, or the typed query changed since
+/// the last call, or `None` when no song list is showing. The view reads the
+/// same [`views::MatchCache`] through [`views::MatchCache::current`], so the
+/// rows drawn and the row Enter plays agree without a highlight move
+/// rescanning the whole title list.
+fn current_matches(player: &mut WinampPlayer) -> Option<(u64, &[usize])> {
+    let (titles, epoch) = match player.current_view {
+        CurrentView::Songs => (&player.songs.titles, player.songs.epoch),
+        CurrentView::AllSongs => (&player.all_songs.titles, player.all_songs.epoch),
+        CurrentView::RecentlyPlayed => {
+            (&player.recently_played.titles, player.recently_played.epoch)
+        }
+        _ => return None,
+    };
+    let matches = player.jump_file_matches.matches(
+        &player.current_view,
+        titles,
+        epoch,
+        &player.jump_file_query,
+    );
+    Some((epoch, matches))
+}
+
+/// Refreshes the panel's cached match list after an update that may have
+/// changed the showing list or the typed query, so the view draws from it and
+/// the next highlight move reuses it instead of filtering again. A closed
+/// panel needs no cache, and a view with no song list has nothing to filter.
+pub(in crate::ui) fn refresh_jump_file_matches(player: &mut WinampPlayer) {
+    if player.jump_file_visible {
+        let _ = current_matches(player);
     }
 }
 
@@ -185,19 +219,20 @@ fn move_jump_file_selection(player: &mut WinampPlayer, step: isize) -> Task<Mess
     if !player.jump_file_visible {
         return Task::none();
     }
-    let Some((titles, _)) = song_list(player) else {
+    let selected = player.jump_file_selected;
+    let Some((_, matches)) = current_matches(player) else {
         return Task::none();
     };
-    let matches = views::jump_file_matches(titles, &player.jump_file_query);
     if matches.is_empty() {
         player.jump_file_selected = None;
         return Task::none();
     }
-    let position = views::jump_file_highlighted(&matches, player.jump_file_selected)
-        .and_then(|selected| matches.iter().position(|&index| index == selected))
+    let position = views::jump_file_highlighted(matches, selected)
+        .and_then(|selected| matches.binary_search(&selected).ok())
         .unwrap_or(0);
     let next = (position as isize + step).clamp(0, matches.len() as isize - 1) as usize;
-    player.jump_file_selected = Some(matches[next]);
+    let index = matches[next];
+    player.jump_file_selected = Some(index);
     reveal_jump_file_row(next)
 }
 
@@ -254,10 +289,9 @@ pub(in crate::ui) fn jump_file_submitted(player: &mut WinampPlayer) -> Task<Mess
     if !player.jump_file_visible {
         return Task::none();
     }
-    let target = song_list(player).and_then(|(titles, epoch)| {
-        let matches = views::jump_file_matches(titles, &player.jump_file_query);
-        views::jump_file_highlighted(&matches, player.jump_file_selected)
-            .map(|index| (epoch, index))
+    let selected = player.jump_file_selected;
+    let target = current_matches(player).and_then(|(epoch, matches)| {
+        views::jump_file_highlighted(matches, selected).map(|index| (epoch, index))
     });
     let Some((epoch, index)) = target else {
         return Task::none();

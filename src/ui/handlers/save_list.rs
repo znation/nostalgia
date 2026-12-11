@@ -350,19 +350,13 @@ pub(in crate::ui) fn rename_list_submitted(player: &mut WinampPlayer) -> Task<Me
     let Some(target) = player.rename_list_target.clone() else {
         return Task::none();
     };
-    let name = player.save_list_name.trim().to_string();
-    if name.is_empty() {
-        player.save_list_note = Some(naming::EMPTY_NAME_NOTE);
-        return Task::none();
-    }
-    if name.contains(':') {
-        player.save_list_note = Some(naming::COLON_NAME_NOTE);
-        return Task::none();
-    }
-    if name.contains(['\n', '\r']) {
-        player.save_list_note = Some(naming::LINE_BREAK_NAME_NOTE);
-        return Task::none();
-    }
+    let name = match naming::checked_name(&player.save_list_name) {
+        Ok(name) => name.to_string(),
+        Err(note) => {
+            player.save_list_note = Some(note);
+            return Task::none();
+        }
+    };
     let Some(target_index) = saved_playlist_index(player, &target) else {
         player.save_list_open = false;
         player.save_list_note = None;

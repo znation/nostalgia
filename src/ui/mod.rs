@@ -614,6 +614,10 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
     // persisted without a save call in each handler. The snapshot comparison
     // inside the helper keeps timer and poll messages from writing.
     player.persist_settings_if_changed();
+    // The Jump to File view and its highlight moves read one cached match
+    // list; refresh it here so the update that changed the showing list or the
+    // typed query filters once instead of in the view and again on a move.
+    handlers::jump::refresh_jump_file_matches(player);
     task
 }
 #[cfg(test)]

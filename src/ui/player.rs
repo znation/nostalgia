@@ -599,6 +599,13 @@ pub(in crate::ui) struct WinampPlayer {
     /// typing a new filter; Up and Down move it within the filtered matches.
     /// Layout-only and not persisted.
     pub(in crate::ui) jump_file_selected: Option<usize>,
+    /// The Jump to File panel's filtered match list, cached in the player by
+    /// the list revision and query it was filtered from. `handlers::jump`
+    /// refreshes it after every update while the panel is open, and the view
+    /// and the highlight moves read it, so a moved highlight reuses the
+    /// filter result instead of rescanning the whole showing list.
+    /// Layout-only and not persisted.
+    pub(in crate::ui) jump_file_matches: views::MatchCache,
     /// The seek bar's in-progress drag, or `None` while the thumb follows the
     /// reported position. `Message::SeekPreviewChanged` stores the drag and
     /// `Message::SeekPreviewReleased` seeks to and clears it, so only a release
@@ -836,6 +843,7 @@ impl WinampPlayer {
             jump_file_visible: false,
             jump_file_query: String::new(),
             jump_file_selected: None,
+            jump_file_matches: views::MatchCache::default(),
             seek_preview: None,
             time_display: views::TimeDisplay::Elapsed,
             mixer_drag: None,
