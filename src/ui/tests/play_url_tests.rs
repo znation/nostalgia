@@ -341,6 +341,7 @@ fn settled_after_the_panel_closed_is_a_noop() {
         &mut player,
         Message::PlayUrlSettled {
             submission: epoch,
+            url: "https://example.com/live".to_string(),
             result: Ok(()),
         },
     );
@@ -357,6 +358,7 @@ fn settled_after_the_panel_closed_is_a_noop() {
         &mut player,
         Message::PlayUrlSettled {
             submission: epoch,
+            url: "https://example.com/live".to_string(),
             result: Err("late failure".to_string()),
         },
     );
@@ -391,6 +393,7 @@ fn a_settle_from_before_a_reopen_changes_nothing_in_the_new_session() {
         &mut player,
         Message::PlayUrlSettled {
             submission: stale,
+            url: "https://example.com/old".to_string(),
             result: Err("stale failure".to_string()),
         },
     );
@@ -402,6 +405,7 @@ fn a_settle_from_before_a_reopen_changes_nothing_in_the_new_session() {
         &mut player,
         Message::PlayUrlSettled {
             submission: stale,
+            url: "https://example.com/old".to_string(),
             result: Ok(()),
         },
     );
@@ -426,6 +430,7 @@ fn settled_failure_keeps_the_panel_open_with_the_report() {
         &mut player,
         Message::PlayUrlSettled {
             submission: epoch,
+            url: "https://example.com/live".to_string(),
             result: Err("the backend could not start".to_string()),
         },
     );
@@ -470,6 +475,7 @@ fn remote_play_url_opens_the_panel_and_plays_it() {
     assert!(!player.play_url_open);
     assert!(player.play_url_url.is_empty());
     assert!(player.play_url_note.is_none());
+    assert_eq!(player.last_play_url.as_deref(), Some(url.as_str()));
     assert!(
         recording
             .calls()
@@ -546,4 +552,91 @@ fn a_finished_url_stops_instead_of_playing_the_showing_lists_first_song() {
     let state = state.blocking_lock();
     assert!(!state.is_playing);
     assert_eq!(state.current_track.as_deref(), Some(synthetic.as_str()));
+}
+
+// Opening the panel seeds the box with the last URL a successful play
+// recorded, so replaying the same stream needs no retyping. On a fresh
+// player there is none and the box is empty (covered above).
+#[test]
+fn opening_the_play_url_panel_seeds_the_last_played_url() {
+    let (mut player, _state) = test_player();
+    let url = "https://example.test/radio";
+    player.last_play_url = Some(url.to_string());
+
+    let _ = update(&mut player, Message::TogglePlayUrl);
+
+    assert!(player.play_url_open);
+    assert_eq!(player.play_url_url, url);
+    assert_eq!(player.last_play_url.as_deref(), Some(url));
+}
+
+// A successful submit records the URL it played as the last-played URL, so
+// closing and reopening the panel shows exactly that URL.
+#[test]
+fn a_successful_submit_records_the_last_played_url() {
+    let (_recording, mut player, _state) = player_with_play_url_open();
+    let url = "https://example.test/radio".to_string();
+    let _ = update(&mut player, Message::PlayUrlChanged(url.clone()));
+
+    let task = update(&mut player, Message::PlayUrlSubmitted);
+    let settled = futures::executor::block_on(task_output(task, "play url"));
+    let _ = update(&mut player, settled);
+
+    assert_eq!(player.last_play_url.as_deref(), Some(url.as_str()));
+    assert!(!player.play_url_open);
+
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    assert_eq!(player.play_url_url, url);
+}
+
+// A refused submit leaves the previous last-played URL alone, both as the
+// recorded value and as the next open's seed.
+#[test]
+fn a_failed_submit_keeps_the_previous_last_played_url() {
+    let (_recording, mut player, _state) = player_with_play_url_open();
+    let previous = "https://example.test/previous";
+    player.last_play_url = Some(previous.to_string());
+    let refused = "http://example.test/radio".to_string();
+    let _ = update(&mut player, Message::PlayUrlChanged(refused.clone()));
+
+    let task = update(&mut player, Message::PlayUrlSubmitted);
+    let settled = futures::executor::block_on(task_output(task, "play url"));
+    assert!(
+        matches!(settled, Message::PlayUrlSettled { result: Err(_), .. }),
+        "an http:// URL must be refused: {settled:?}"
+    );
+    let _ = update(&mut player, settled);
+
+    assert!(player.play_url_open, "a refusal keeps the panel open");
+    assert_eq!(player.last_play_url.as_deref(), Some(previous));
+
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    assert_eq!(player.play_url_url, previous);
+}
+
+// A success from an earlier panel session changes neither the recorded
+// last-played URL nor the reopened panel.
+#[test]
+fn a_stale_success_does_not_record_the_last_played_url() {
+    let (_recording, mut player, _state) = player_with_play_url_open();
+    let previous = "https://example.test/previous";
+    player.last_play_url = Some(previous.to_string());
+    let stale = player.play_url_epoch;
+
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    let _ = update(&mut player, Message::TogglePlayUrl);
+
+    let _ = update(
+        &mut player,
+        Message::PlayUrlSettled {
+            submission: stale,
+            url: "https://example.test/stale".to_string(),
+            result: Ok(()),
+        },
+    );
+
+    assert!(player.play_url_open, "the reopened panel must stay open");
+    assert_eq!(player.last_play_url.as_deref(), Some(previous));
+    assert_eq!(player.play_url_url, previous);
 }

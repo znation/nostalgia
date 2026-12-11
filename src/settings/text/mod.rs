@@ -248,6 +248,13 @@ impl Settings {
                 "skin" => {
                     settings.skin = non_empty(value);
                 }
+                // An empty value leaves no remembered URL; any other text is
+                // the URL verbatim (`split_once` stops at the first `=`), so
+                // its query punctuation survives the round trip for the panel
+                // to seed.
+                "last_play_url" => {
+                    settings.last_play_url = non_empty(value);
+                }
                 // An empty or missing line leaves no track loaded; a
                 // non-empty value is the id verbatim (`split_once` stops at
                 // the first `=`), and an unknown or stale id falls back to

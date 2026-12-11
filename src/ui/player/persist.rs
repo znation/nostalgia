@@ -167,6 +167,11 @@ impl WinampPlayer {
             // when nothing changed. `skin_path` is seeded from the saved
             // settings at boot and updated by the Preferences skin row.
             snapshot.set_skin(self.skin_path.clone());
+            // Carry the player-owned last-played URL onto the snapshot, the
+            // same rule as the skin path above: without it the first save
+            // drops the `last_play_url=` line and a later boot cannot seed
+            // the panel.
+            snapshot.set_last_play_url(self.last_play_url.clone());
             if lists_match
                 && state_maps_match
                 && self
@@ -264,6 +269,7 @@ impl WinampPlayer {
         self.fade_out_secs = saved.fade_out_secs();
         self.audio_device = saved.audio_device().map(str::to_string);
         self.skin_path = saved.skin().map(str::to_string);
+        self.last_play_url = saved.last_play_url().map(str::to_string);
         if let Some(name) = self.audio_device.clone()
             && let Err(error) = self.apple_music_service.set_output_device(&name)
         {

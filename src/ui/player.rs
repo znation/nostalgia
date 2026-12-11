@@ -497,8 +497,14 @@ pub(in crate::ui) struct WinampPlayer {
     /// [`Self::save_preset_open`], [`Self::jump_file_visible`],
     /// [`Self::sort_menu_open`], and [`Self::browse_context_open`] holds.
     pub(in crate::ui) play_url_open: bool,
-    /// The Play URL panel's typed URL, cleared each time it opens.
+    /// The Play URL panel's typed URL, seeded from
+    /// [`Self::last_play_url`] each time it opens.
     pub(in crate::ui) play_url_url: String,
+    /// The last URL a `play_url` call played, stored by a matching successful
+    /// [`Message::PlayUrlSettled`] and persisted as `last_play_url=`. Seeded
+    /// from the settings file at boot and used to seed the panel; `None`
+    /// before any URL succeeds.
+    pub(in crate::ui) last_play_url: Option<String>,
     /// The Play URL panel's inline message after a refused submit (`Type a
     /// URL` for a blank box, the service's `play_url` error text otherwise),
     /// cleared when the panel opens or the text changes. Layout-only and not
@@ -777,6 +783,7 @@ impl WinampPlayer {
             save_list_note: None,
             play_url_open: false,
             play_url_url: String::new(),
+            last_play_url: None,
             play_url_note: None,
             play_url_epoch: 0,
             preferences_open: false,

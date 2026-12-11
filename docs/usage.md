@@ -281,20 +281,24 @@ library` otherwise); `M` (through the backdrop over its slot), `Ctrl+F1`, the pa
 button, or a click on the backdrop outside the panel closes it, and opening it while the window is
 rolled up restores the window first. The OPTIONS menu's `Play URL...` row (between `Jump to file`
 and `File info`) opens a transient `PLAY URL` panel that plays a URL the library does not name —
-an internet radio stream, say: type an `https://` URL and press Enter (or the panel's `Save`
-button) to play it directly through the audio backend (a submit mid-fade ends the fade and
-restores the saved volume, like any other play), and a successful play closes the panel and
-clears the box (the Now Playing bar names the synthetic track `url:<url>`). The remote control's
+an internet radio stream, say: the box opens holding the last URL a play succeeded with, already
+selected so typing replaces it (it is empty before any URL succeeds); type an `https://` URL and
+press Enter (or the panel's `Save` button) to play it directly through the audio backend (a submit
+mid-fade ends the fade and restores the saved volume, like any other play), and a successful play
+stores that URL as the next open's seed, closes the panel, and clears the box (the Now Playing bar
+names the synthetic track `url:<url>`). The remote control's
 `--play-url <url>` opens this same panel seeded with the URL and submits it, so the remote route
 closes on success and keeps the panel open with the inline report on failure exactly like a typed
-URL. A URL that answers
+URL, and a remote success updates the remembered URL the same way. A URL that answers
 with an open-ended mp3 stream — an internet radio stream — plays as it downloads, until the server
 closes it: the seek bar stays empty and the status row reports no length or format for it, since a
 live stream has no end to measure, while the visualizer keeps following the audio. A blank box keeps the
 panel open with an inline `Type a URL` note and calls nothing, and a non-`https` URL keeps it open
 with the same wording the preview validation reports (typing clears the note, and the failure is
-also logged to stderr). The panel's button row reads `Save`, `Close` — no `Delete`, since a URL is
-played, never stored. `Close`, a click on the backdrop, or Escape closes the panel without
+also logged to stderr); neither a blank nor a refused submit changes the remembered URL, so the
+next open shows the last one that did succeed. The panel's button row reads `Save`, `Close` — no
+`Delete`, since the remembered URL replaces itself only when a play succeeds. `Close`, a click on
+the backdrop, or Escape closes the panel without
 playing, and opening any other panel closes it too. The OPTIONS menu's `Preferences...` row
 (between `Play URL...` and `File info`) opens a transient `PREFERENCES` panel with four saved
 settings. Its `Fade out (seconds):` box holds the saved fade-out length (two seconds until you

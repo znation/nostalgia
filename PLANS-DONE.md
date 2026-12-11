@@ -5,6 +5,76 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Play URL: reopen the panel with the last URL played (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Why.** The Play URL panel plays a stream but forgets it: every open starts with an empty box,
+and a remote `--play-url` leaves nothing for the local panel to reuse, so a listener replaying
+the same internet-radio URL retypes it each session. Winamp's Open URL dialog keeps the last URL;
+the settings file already persists player-owned free text through the `title_format=` and `skin=`
+lines, so a `last_play_url=` line fits the existing seam.
+
+**Approach.**
+
+- `src/ui/player.rs`: add `pub(in crate::ui) last_play_url: Option<String>` beside
+  `play_url_url`, documented as the last URL a `play_url` call accepted (not the last typed
+  text), persisted as `last_play_url=` and used to seed the panel; initialize it `None`.
+- `src/ui/message.rs`: extend `Message::PlayUrlSettled` to
+  `{ submission, url: String, result }`, so a settle carries the URL its task played. The submit
+  closure in `play_url_submitted` moves the trimmed URL into the message and keeps the existing
+  `log_url` clone for the stderr failure report.
+- `src/ui/handlers/play_url.rs`:
+  - `toggle_play_url` seeds `play_url_url` from `last_play_url` (empty when `None`) instead of
+    clearing it; keep the existing focus/select-all batch so a seeded URL is selected and typing
+    replaces it.
+  - `play_url_settled` takes the new `url`; on a matching `Ok(())` set `last_play_url = Some(url)`
+    before closing and clearing the panel. A matching `Err(..)` and a settle whose `submission`
+    no longer matches `play_url_epoch` leave `last_play_url` unchanged.
+- `src/ui/player/persist.rs`: `adopt_saved_settings` sets `last_play_url` from
+  `saved.last_play_url()`; `persist_settings_if_changed` sets
+  `snapshot.set_last_play_url(self.last_play_url.clone())` beside the other player-owned values.
+- `src/settings.rs`: add `last_play_url: Option<String>` beside `skin`; `Default` and
+  `from_state_with_maps` start it `None`; add `last_play_url()` / `set_last_play_url()` with the
+  same player-owned doc as `title_format`; include the field in
+  `scalars_match_with_state_maps`'s exhaustive destructuring/comparison and in `merged_with`
+  through `merged_field`; `apply_to` leaves it alone (the player owns it).
+- `src/settings/text/encode.rs`: emit a conditional `last_play_url=` line through `one_line`
+  when it is `Some`, and no line when it is `None`.
+- `src/settings/text/mod.rs`: parse `last_play_url` with `non_empty`, beside `skin`.
+- Docs: `docs/usage.md`'s Play URL paragraph says the panel opens with the last URL it played,
+  selected, and that a successful submit stores it while a failed or blank submit leaves it
+  alone; replace the "a URL is played, never stored" wording. `docs/invariants.md`'s
+  `## Play URL panel` records the seeding, the record on a matching success, and no record on a
+  failure or stale settle; `## Settings persistence` adds the last-played URL to its field list.
+  Add the new tests to the `Pinned by` lists.
+
+**Tests.**
+
+- `src/ui/tests/play_url_tests.rs`: update every existing `Message::PlayUrlSettled` construction
+  with the URL; add `opening_the_play_url_panel_seeds_the_last_played_url`,
+  `a_successful_submit_records_the_last_played_url`,
+  `a_failed_submit_keeps_the_previous_last_played_url`, and
+  `a_stale_success_does_not_record_the_last_played_url`. Each drives the handlers with a seeded
+  player and asserts `WinampPlayer::last_play_url` and the reopened box.
+- `src/settings/tests.rs`: `last_play_url_round_trips_and_defaults_to_none`, mirroring
+  `skin_path_round_trips_and_defaults_to_none`: an absent or empty value parses to `None` and
+  writes no line, while a set URL writes one line and parses back.
+- `src/settings/file_store/tests.rs`: a merge test that two stores loading the same file keep a
+  last URL one changed while the other left it alone, mirroring
+  `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded`.
+
+**Acceptance criteria.**
+
+- Play `https://example.test/radio`, close the panel, and reopen it: the box holds that URL,
+  selected, and pressing Enter replays it.
+- Relaunch after that play: the panel opens with that URL, and the settings file holds exactly
+  one `last_play_url=https://example.test/radio` line; before any URL succeeds the file has no
+  `last_play_url=` line.
+- A refused submit (for example `http://example.test/radio`) or a blank box leaves the prior
+  last URL in the file and as the next open's seed; a stale success from an earlier panel
+  session changes neither.
+- A remote `--play-url` success updates the seed the same way, so the next local open shows it.
+- `make check` passes.
+
 ### Seek to a percentage with the top-row number keys (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** Classic Winamp's top-row number keys seek the playing track: `1` through `9` jump to

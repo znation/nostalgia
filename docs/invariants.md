@@ -1849,6 +1849,7 @@ nothing.
 - `load_file_refuses_a_pack_file_larger_than_the_cap` (in `src/skin/tests.rs`)
 - `load_file_refuses_a_non_regular_pack_file_without_blocking` (in `src/skin/tests.rs`)
 - `skin_path_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)
+- `last_play_url_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)
 - `a_launch_skin_is_carried_into_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
 
 ## Settings persistence
@@ -1858,7 +1859,8 @@ equalizer's on/off state, AUTO choice, preamp, ten band gains, and selected pres
 elapsed/remaining choice, the visualizer's spectrum/scope/off mode, the equalizer and library panels'
 shown/hidden choices, the playlist and visualization windows' open states, the playlist window's
   rolled-up state, the LCD strip's always-on-top choice, the window's shade mode, the main and
-  playlist windows' last screen positions, the last-played track, the current track's whole-second resume position, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
+  playlist windows' last screen positions, the last-played track, the last URL a Play URL call
+  succeeded with, the current track's whole-second resume position, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
 loaded once before the first view is drawn and rewritten after any update that changes their snapshot, with the newest
 queued snapshot written once the worker is free: a burst of changes, such as a slider drag or key
 repeat, may collapse to its newest value instead of writing every intermediate one. An update that leaves the snapshot
@@ -1903,7 +1905,8 @@ settings keep each other's changes (`FileStore`'s `merged_for_save` and
 `Settings::merged_with`; tests
 `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` and
 `a_save_keeps_a_visualization_window_size_another_store_changed_since_this_store_loaded` in
-`src/settings/file_store/tests.rs`). The base starts as the loaded snapshot and advances to the
+`src/settings/file_store/tests.rs`), and the last-played URL merges as one more field
+(`a_save_keeps_a_last_play_url_another_store_changed_since_this_store_loaded`). The base starts as the loaded snapshot and advances to the
 merged snapshot every successful save writes, so a field changed back to the value the store
 loaded — after an intervening save wrote the changed one — is this process's edit again and
 keeps its reverted value instead of taking the file's earlier one
@@ -3730,8 +3733,9 @@ panel that plays a URL directly through the merged
 library does not name, such as an internet radio stream:
 
 - `handlers::play_url::toggle_play_url` flips `WinampPlayer::play_url_open`. Opening closes every
-  other transient panel through `close_transient_panels`, starts with an empty box, focuses the
-  box, and while `shaded` holds first calls `toggle_window_shade`; the flag is layout-only and
+  other transient panel through `close_transient_panels`, seeds the box from
+  `WinampPlayer::last_play_url` (empty when it is `None`), focuses the box, and while `shaded`
+  holds first calls `toggle_window_shade`; the flag is layout-only and
   never persisted, and opening any other panel closes it. Ctrl+L is the row's keyboard route:
   the configurable keymap's `play-url` action defaults to it, and `shortcuts::action_message`
   maps the action to `Message::TogglePlayUrl`, so the chord and any saved override publish the
@@ -3746,8 +3750,9 @@ library does not name, such as an internet radio stream:
   `views::play_url::PLAY_URL_EMPTY_NOTE` note (`Type a URL`), calls nothing, and schedules no
   work; a keystroke in the box (`Message::PlayUrlChanged`) stores the typed URL and clears the
   note. With any other text it runs `AppleMusicService::play_url` over the trimmed URL as a
-  `Task::perform` mapped to `Message::PlayUrlSettled { submission, result }` — the error's
-  `Display` text, and the id of the panel session that submitted it — echoing a failure to
+  `Task::perform` mapped to `Message::PlayUrlSettled { submission, url, result }` — the
+  trimmed URL the task plays, the error's `Display` text, and the id of the panel session that
+  submitted it — echoing a failure to
   stderr first through `loading::play_url_failure_report` (the same report shape the transport
   failures use). Opening the panel and each accepted submit bump `play_url_epoch`, so a reopen or
   a newer submit makes the older task's id stale. Each accepted submit also issues a
@@ -3766,16 +3771,20 @@ library does not name, such as an internet radio stream:
   unconditionally, refusal or success or superseded submit, so the count cannot stick above zero;
   a refusal's readout then re-fills from whatever the backend still plays within one tick, the
   same self-healing a refused row selection's readout gets.
-- On a matching `PlayUrlSettled { result: Ok(()), .. }` the panel closes with an empty box; on a
-  matching `Err(..)` it stays open with the error text as its inline note, the browse panel's
+- On a matching `PlayUrlSettled { result: Ok(()), .. }` the panel closes with an empty box and
+  the message's `url` becomes `WinampPlayer::last_play_url`, the seed the next open uses; on a
+  matching `Err(..)` it stays open with the error text as its inline note and the previous
+  last-played URL stays, the browse panel's
   show-the-report behavior. A settled result whose `submission` no longer matches
-  `WinampPlayer::play_url_epoch` changes no panel state: it cannot close a panel the user closed
+  `WinampPlayer::play_url_epoch` changes no panel state, including the last-played URL: it cannot
+  close a panel the user closed
   and reopened (or a newer submit replaced), surface that old refusal, or clear the open box.
 - A remote `play-url` command arrives as `Message::PlayUrlRemote(url)` and
   `handlers::play_url::play_url_remote` opens the panel exactly as the local toggle does — every
   other transient panel closes, a shaded window is restored first, the box is seeded, the note
   clears, and the epoch bumps — then calls `play_url_submitted`, so the remote route plays through
-  the same task, close-on-success, and inline-report-on-failure path as a typed URL.
+  the same task, close-on-success, and inline-report-on-failure path as a typed URL, and its
+  success records the last-played URL the same way.
 
 **Enforced by.** `handlers::play_url::{toggle_play_url, play_url_changed, play_url_submitted,
 play_url_remote, play_url_settled}`; `views::play_url::view_play_url_overlay` and the naming-panel generalization in
@@ -3809,6 +3818,10 @@ and the overlay assembly in `src/ui/screen/overlay.rs`.
 - `escape_closes_each_transient_panel_without_touching_anything_else` (in `src/ui/tests/panels_tests.rs`)
 - `remote_play_url_opens_the_panel_and_plays_it` (in `src/ui/tests/play_url_tests.rs`)
 - `remote_play_url_with_an_invalid_scheme_keeps_the_panel_open_with_the_report` (in `src/ui/tests/play_url_tests.rs`)
+- `opening_the_play_url_panel_seeds_the_last_played_url` (in `src/ui/tests/play_url_tests.rs`)
+- `a_successful_submit_records_the_last_played_url` (in `src/ui/tests/play_url_tests.rs`)
+- `a_failed_submit_keeps_the_previous_last_played_url` (in `src/ui/tests/play_url_tests.rs`)
+- `a_stale_success_does_not_record_the_last_played_url` (in `src/ui/tests/play_url_tests.rs`)
 
 ## Saved playlists
 

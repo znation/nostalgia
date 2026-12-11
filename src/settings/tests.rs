@@ -1107,6 +1107,39 @@ fn skin_path_round_trips_and_defaults_to_none() {
     );
 }
 
+// The `last_play_url=` line round-trips like the other free-text rows: no
+// successful play writes no line, an unset value writes none, and a URL is
+// carried verbatim for the next open's seed.
+#[test]
+fn last_play_url_round_trips_and_defaults_to_none() {
+    let none = Settings::default();
+    assert_eq!(none.last_play_url(), None);
+    assert!(
+        !none.to_text().contains("last_play_url="),
+        "no played URL writes no line"
+    );
+    assert_eq!(
+        Settings::from_text("volume=0.5\n").last_play_url(),
+        None,
+        "a missing URL line must fall back to no URL"
+    );
+    assert_eq!(
+        Settings::from_text("last_play_url=\n").last_play_url(),
+        None,
+        "an empty value must fall back to no URL"
+    );
+
+    let url = "https://example.test/radio?stream=1";
+    let mut saved = none.clone();
+    saved.set_last_play_url(Some(url.to_string()));
+    assert!(saved.to_text().contains(&format!("last_play_url={url}")));
+    assert_eq!(
+        Settings::from_text(&saved.to_text()).last_play_url(),
+        Some(url),
+        "a saved URL must survive the round trip"
+    );
+}
+
 // The `key-<action>=<keysym>` rows round-trip like the other settings values:
 // no override writes no line, an empty value is stored as the unbound action,
 // and a malformed or unknown row reports and leaves the classic table alone.

@@ -1082,3 +1082,45 @@ fn file_store_recovers_when_the_settings_directory_cannot_be_created() {
     assert_eq!(store.load(), None);
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+// The last-played URL is one of the fields a save merges with the file, like
+// volume and balance: one store records a URL while the other leaves it alone,
+// and the other's later save must keep it.
+#[test]
+fn a_save_keeps_a_last_play_url_another_store_changed_since_this_store_loaded() {
+    let root = temporary_root("two-players-last-play-url");
+    std::fs::create_dir_all(&root).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(&root, permissions).unwrap();
+    }
+    let path = root.join("settings.ini");
+
+    FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
+
+    let first = FileStore::at(path.clone());
+    let second = FileStore::at(path.clone());
+    let first_base = first.load().expect("the seeded file is readable");
+    let second_base = second.load().expect("the seeded file is readable");
+    assert_eq!(first_base, second_base);
+
+    let url = "https://example.test/radio";
+    let mut from_first = first_base.clone();
+    from_first.set_last_play_url(Some(url.to_string()));
+    first.save(&from_first);
+
+    let mut from_second = second_base.clone();
+    from_second.balance = 0.6;
+    second.save(&from_second);
+
+    let saved = FileStore::at(path)
+        .load()
+        .expect("the merged file is readable");
+    assert_eq!(saved.last_play_url(), Some(url));
+    assert_eq!(saved.balance, 0.6);
+
+    std::fs::remove_dir_all(&root).unwrap();
+}

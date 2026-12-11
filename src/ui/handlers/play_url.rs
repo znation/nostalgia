@@ -3,9 +3,9 @@
 //! point, so a user can play what the library does not name.
 //!
 //! The toggle mirrors the Save panels' open path (see
-//! [`super::save_list`]): it closes every other transient panel, starts with
-//! an empty box, and focuses the box; while shaded it first restores the
-//! window. A blank submit is refused inline (`Type a URL`) without calling
+//! [`super::save_list`]): it closes every other transient panel, seeds the
+//! box with the last URL played (empty before any success), and focuses the
+//! box; while shaded it first restores the window. A blank submit is refused inline (`Type a URL`) without calling
 //! the service; any other submit runs `play_url` as a
 //! [`Task::perform`] task, and the settled message closes the panel on
 //! success or keeps it open with the error's text as the panel's inline note
@@ -25,7 +25,8 @@ use super::playback::{
 use super::window::toggle_window_shade;
 
 /// The OPTIONS menu's `Play URL...` row: flip the Play URL panel. Opening
-/// closes every other transient panel, starts with an empty box, and focuses
+/// closes every other transient panel, seeds the box with
+/// [`WinampPlayer::last_play_url`] (empty before any URL succeeds), and focuses
 /// the box; while shaded it first restores the window. Closing only clears
 /// the flag. The flag is layout-only and not persisted.
 pub(in crate::ui) fn toggle_play_url(player: &mut WinampPlayer) -> Task<Message> {
@@ -36,7 +37,7 @@ pub(in crate::ui) fn toggle_play_url(player: &mut WinampPlayer) -> Task<Message>
     player.close_transient_panels();
     player.play_url_epoch += 1;
     player.play_url_open = true;
-    player.play_url_url.clear();
+    player.play_url_url = player.last_play_url.clone().unwrap_or_default();
     player.play_url_note = None;
     let focus = Task::batch([
         iced::widget::operation::focus(PLAY_URL_INPUT_ID),
@@ -110,6 +111,7 @@ pub(in crate::ui) fn play_url_submitted(player: &mut WinampPlayer) -> Task<Messa
             }
             Message::PlayUrlSettled {
                 submission,
+                url: log_url,
                 result: settled,
             }
         },
@@ -146,12 +148,15 @@ pub(in crate::ui) fn play_url_remote(player: &mut WinampPlayer, url: String) -> 
 /// result for a closed panel, or one whose `submission` no longer matches
 /// `WinampPlayer::play_url_epoch` (the panel was reopened, or a newer submit
 /// replaced it), changes no panel state: it must not close a later session's
-/// panel, surface its refusal, or clear its box. On `Ok` the matching
-/// submission's panel closes and the box clears; on `Err` it stays open with
-/// the error's text as its inline note.
+/// panel, surface its refusal, or clear its box; it also records no
+/// last-played URL. On `Ok` the matching submission's panel closes, the box
+/// clears, and `url` becomes [`WinampPlayer::last_play_url`]; on `Err` it
+/// stays open with the error's text as its inline note and the prior
+/// last-played URL stays.
 pub(in crate::ui) fn play_url_settled(
     player: &mut WinampPlayer,
     submission: u64,
+    url: String,
     settled: Result<(), String>,
 ) -> Task<Message> {
     end_position_transition(player);
@@ -163,6 +168,7 @@ pub(in crate::ui) fn play_url_settled(
             player.play_url_open = false;
             player.play_url_url.clear();
             player.play_url_note = None;
+            player.last_play_url = Some(url);
         }
         Err(report) => {
             player.play_url_note = Some(report);

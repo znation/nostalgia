@@ -202,6 +202,12 @@ pub struct Settings {
     /// the first view, and the player writes it back verbatim. The UI owns
     /// this value, so [`Self::apply_to`] leaves it alone.
     skin: Option<String>,
+    /// The last URL a `play_url` call played, from the file's
+    /// `last_play_url=` line, or `None` before any URL succeeds. Free text,
+    /// stored verbatim; the player owns this value, so it reads it back when
+    /// saving and restores it from the loaded snapshot at boot, and
+    /// [`Self::apply_to`] deliberately leaves it alone.
+    last_play_url: Option<String>,
     /// Wrapped in [`Secret`] so printing a `Settings` snapshot — an
     /// `assert_eq!` failure, a log line, a panic payload — cannot leak the
     /// sign-in credential. The accessors below still hand out the value.
@@ -257,6 +263,7 @@ impl Default for Settings {
             fade_out_secs: DEFAULT_FADE_OUT_SECS,
             audio_device: None,
             skin: None,
+            last_play_url: None,
             music_kit_user_token: Secret::none(),
         }
     }
@@ -332,6 +339,7 @@ impl Settings {
             fade_out_secs: DEFAULT_FADE_OUT_SECS,
             audio_device: None,
             skin: None,
+            last_play_url: None,
             music_kit_user_token: Secret::none(),
         }
     }
@@ -659,6 +667,22 @@ impl Settings {
         self.skin = skin;
     }
 
+    /// The last URL a `play_url` call played, if the settings file carries a
+    /// `last_play_url=` line. The player owns this value, so it reads it back
+    /// when saving and restores it from the loaded snapshot at boot;
+    /// [`Self::apply_to`] deliberately leaves the UI-owned value alone.
+    #[must_use]
+    pub fn last_play_url(&self) -> Option<&str> {
+        self.last_play_url.as_deref()
+    }
+
+    /// Set the last played URL, or `None` when no URL has played. The player
+    /// calls this on its fresh snapshot before saving; [`Self::apply_to`]
+    /// deliberately leaves the UI-owned value alone.
+    pub fn set_last_play_url(&mut self, url: Option<String>) {
+        self.last_play_url = url;
+    }
+
     /// The top-level browse list the library reopens on. The player owns this
     /// value, so it reads it back when saving and restores it from the loaded
     /// snapshot at boot.
@@ -831,6 +855,7 @@ impl Settings {
             fade_out_secs,
             audio_device,
             skin,
+            last_play_url,
             music_kit_user_token,
         } = self;
         *volume == other.volume
@@ -867,6 +892,7 @@ impl Settings {
             && *fade_out_secs == other.fade_out_secs
             && *audio_device == other.audio_device
             && *skin == other.skin
+            && *last_play_url == other.last_play_url
             && *music_kit_user_token == other.music_kit_user_token
     }
 
@@ -1014,6 +1040,11 @@ impl Settings {
                 &theirs.audio_device,
             ),
             skin: merged_field(&self.skin, &base.skin, &theirs.skin),
+            last_play_url: merged_field(
+                &self.last_play_url,
+                &base.last_play_url,
+                &theirs.last_play_url,
+            ),
             music_kit_user_token: merged_field(
                 &self.music_kit_user_token,
                 &base.music_kit_user_token,
