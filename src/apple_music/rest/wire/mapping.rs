@@ -118,7 +118,7 @@ impl Resource {
     }
 
     /// Maps this resource to a [`Song`] linked to `album_id`, moving its id,
-    /// title, artist, album name, primary genre, track number, disc number, and
+    /// title, artist, album name, primary genre, track number, disc number, composer, and
     /// preview URL into the model instead of cloning them.
     ///
     /// Only the album-track query passes a real id; every other song

@@ -166,8 +166,9 @@ fn release_date_absent_or_malformed_maps_to_no_year() {
 /// The [`Song`] `get_songs_from_album` maps from one resource carrying
 /// `attributes` — the id (`song-1`) and album (`album-9`) are fixed, so a
 /// caller varies only the attribute subset it probes. The duration, artist,
-/// and preview tests each assert one mapped field of the same resource, so
-/// this builder holds the JSON envelope and the fetch in one place.
+/// composer, and preview tests each assert one mapped field of the same
+/// resource, so this builder holds the JSON envelope and the fetch in one
+/// place.
 fn song_from_attributes(attributes: &str) -> Song {
     let stub = StubTransport::returning(&format!(
         r#"{{"data":[{{"id":"song-1","attributes":{attributes}}}]}}"#

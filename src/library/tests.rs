@@ -56,10 +56,10 @@ fn song_payload() -> serde_json::Value {
 }
 
 /// The [`Song`] payload carrying every required field and omitting the
-/// optional `preview_url`, `album`, `year`, `genre`, and `track_number`, so
-/// [`assert_every_field_required`] can remove each key and see the parse
-/// fail. Passing [`song_payload`] instead would clear the probe for those
-/// fields: a `#[serde(default)]` field is allowed to be missing.
+/// optional `preview_url`, `album`, `year`, `genre`, `track_number`, and
+/// `composer`, so [`assert_every_field_required`] can remove each key and see
+/// the parse fail. Passing [`song_payload`] instead would clear the probe for
+/// those fields: a `#[serde(default)]` field is allowed to be missing.
 fn song_required_fields_payload() -> serde_json::Value {
     json!({ "id": "song-1", "title": "Opening", "artist": "The Sample Band", "album_id": "album-1", "duration_ms": 210_000 })
 }
