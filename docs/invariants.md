@@ -1864,15 +1864,20 @@ one line naming the file, the attempted size and the limit (`oversized_settings_
 leaving any previous file in place — so a save can never produce a file the next launch would
 treat as unreadable, reset to defaults, and refuse to overwrite. Because a second player may be
 running against the same file, a save merges field by field with the file currently on disk: a
-field whose value differs from the store's load-time snapshot keeps this process's value, and a
+field whose value differs from the store's merge base keeps this process's value, and a
 field this process left alone takes the on-disk value, so two players changing different
 settings keep each other's changes (`FileStore`'s `merged_for_save` and
 `Settings::merged_with`; tests
 `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` and
 `a_save_keeps_a_visualization_window_size_another_store_changed_since_this_store_loaded` in
-`src/settings/file_store/tests.rs`). The merge is skipped when the file cannot be read or has
-any unusable line, and a field changed and then changed back to its load-time value takes the
-file's value, since the snapshot carries no edit history. An
+`src/settings/file_store/tests.rs`). The base starts as the loaded snapshot and advances to the
+merged snapshot every successful save writes, so a field changed back to the value the store
+loaded — after an intervening save wrote the changed one — is this process's edit again and
+keeps its reverted value instead of taking the file's earlier one
+(`a_value_changed_back_to_its_loaded_value_after_a_save_is_saved` in
+`src/settings/file_store/tests.rs`); a failed write leaves the base alone, since the file did
+not take that snapshot. The merge is skipped when the file cannot be read or has
+any unusable line. An
 unwritable file is logged
 rather than crashing the player. Each save stages the whole snapshot in
 a sibling temp file of the file it writes — opened exclusively, so an entry already sitting at a
@@ -2219,6 +2224,7 @@ arm those controls press.
 - `a_writer_clone_shares_the_failed_read_and_refuses_to_overwrite` (in `src/settings/file_store/tests.rs`)
 - `a_missing_settings_file_still_allows_the_first_save` (in `src/settings/file_store/tests.rs`)
 - `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` (in `src/settings/file_store/tests.rs`)
+- `a_value_changed_back_to_its_loaded_value_after_a_save_is_saved` (in `src/settings/file_store/tests.rs`)
 - `an_oversized_settings_file_is_refused_without_being_read_or_overwritten` (in `src/settings/file_store/tests.rs`)
 - `a_save_over_the_read_cap_is_refused_and_leaves_the_file_alone` (in `src/settings/file_store/tests.rs`)
 - `oversized_settings_save_report_names_the_file_the_size_and_the_cap` (in `src/settings/file_store/tests.rs`)

@@ -35,12 +35,14 @@ pub struct FileStore {
     /// defaults over a file the user never saw. Shared with clones: the
     /// production writer runs on a clone of the store `main` loaded from.
     read_failed: Arc<AtomicBool>,
-    /// The snapshot this store loaded before its first save, so a save can
-    /// tell which fields this process changed and keep the newer values
-    /// another player wrote to the same file. Shared with clones and left at
-    /// the load-time values: the current snapshot is always compared with
-    /// that base, so a field changed earlier in this run still counts as this
-    /// process's own. `None` until a load succeeds, which is the first-run and
+    /// The new snapshot is compared with this base so a save can tell which
+    /// fields this process changed and keep the newer values another player
+    /// wrote to the same file. It starts as the loaded snapshot and advances
+    /// to the merged snapshot every successful save writes, so a value changed
+    /// back to the value the store loaded — after an intervening save wrote
+    /// the changed one — counts as this process's edit again instead of as an
+    /// untouched field that should take the file's earlier value. Shared with
+    /// clones. `None` until a load succeeds, which is the first-run and
     /// disabled-persistence case where a whole snapshot is written.
     baseline: Arc<Mutex<Option<Settings>>>,
 }
@@ -528,7 +530,15 @@ impl SettingsWriter for FileStore {
         }
         if let Err(error) = write_atomically(path, &text) {
             eprintln!("{}", settings_write_report(path, &error));
+            return;
         }
+        // The file now holds `merged`, so that snapshot is the base for the
+        // next save's merge. Leaving the load-time base standing would make a
+        // field changed back to its loaded value look untouched (`mine ==
+        // base`), and the merge would take the file's earlier value — this
+        // process's own previous save — over the revert. A failed write above
+        // leaves the base alone, because the file did not take `merged`.
+        *self.baseline.lock().unwrap_or_else(PoisonError::into_inner) = Some(merged);
     }
 }
 

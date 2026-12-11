@@ -570,6 +570,60 @@ fn a_save_keeps_a_visualization_window_size_another_store_changed_since_this_sto
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// The merge base advances with each successful save, so a value changed back
+// to the value the store loaded is this process's edit again. With the base
+// still at the load-time snapshot, the reverted value would equal it, the
+// merge would read the field as untouched, and the file's value — this
+// process's own earlier save — would be written back over the revert, so the
+// setting (the playlist window reopened by its saved flag, say) came back at
+// the next launch even though the user turned it off.
+#[test]
+fn a_value_changed_back_to_its_loaded_value_after_a_save_is_saved() {
+    let root = temporary_root("revert-to-loaded");
+    std::fs::create_dir_all(&root).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(&root, permissions).unwrap();
+    }
+    let path = root.join("settings.ini");
+
+    FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\n"));
+
+    let store = FileStore::at(path.clone());
+    let loaded = store.load().expect("the seeded file is readable");
+    assert_eq!(loaded.volume, 0.25);
+
+    // The user raises the volume: the save writes the changed value.
+    let mut raised = loaded.clone();
+    raised.volume = 0.9;
+    store.save(&raised);
+    assert_eq!(
+        FileStore::at(path.clone())
+            .load()
+            .expect("the changed file is readable")
+            .volume,
+        0.9
+    );
+
+    // Then the user puts it back to the value the store loaded.
+    let mut restored = loaded.clone();
+    restored.volume = 0.25;
+    store.save(&restored);
+
+    let saved = FileStore::at(path)
+        .load()
+        .expect("the reverted file is readable");
+    assert_eq!(
+        saved.volume, 0.25,
+        "a value changed back to its loaded value must be saved, not the file's earlier one"
+    );
+
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // A save path with no directory component (`settings.ini`, say) belongs to
 // the process's current directory, whose `Path::parent` is the empty path.
 // The store must skip creating that empty parent and stage, rename, and
