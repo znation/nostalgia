@@ -25,6 +25,16 @@ fn default_fade_text() -> String {
     DEFAULT_FADE_OUT_SECS.to_string()
 }
 
+/// Drives a Preferences device pick the way iced's runtime would: the arm
+/// returns a task that calls the backend on the executor, and the one reply it
+/// produces is fed back through `update`, so the saved device and row note are
+/// applied exactly as in the app.
+fn pick_device(player: &mut WinampPlayer, name: &str) {
+    let task = update(player, Message::PreferencesDevicePicked(name.to_string()));
+    let reply = futures::executor::block_on(task_output(task, "device pick"));
+    let _ = update(player, reply);
+}
+
 // The OPTIONS row's message opens the panel seeded from the saved length,
 // closes every other transient panel, and pressing it again closes it.
 #[test]
@@ -619,11 +629,9 @@ fn preferences_lists_devices_and_a_pick_is_forwarded_and_saved() {
     );
     assert!(player.preferences_device_note.is_none());
 
-    let _ = update(
-        &mut player,
-        Message::PreferencesDevicePicked("Headphones".to_string()),
-    );
+    pick_device(&mut player, "Headphones");
     assert_eq!(player.audio_device.as_deref(), Some("Headphones"));
+    assert!(player.preferences_device_note.is_none());
     assert_eq!(
         recording.calls(),
         vec![AudioCall::SetDevice("Headphones".to_string())]
@@ -636,7 +644,7 @@ fn preferences_lists_devices_and_a_pick_is_forwarded_and_saved() {
         "the pick must reach the settings snapshot"
     );
 
-    let _ = update(
+    assert_message_schedules_no_work(
         &mut player,
         Message::PreferencesDevicePicked("Headphones".to_string()),
     );
@@ -646,7 +654,7 @@ fn preferences_lists_devices_and_a_pick_is_forwarded_and_saved() {
         "picking the current device must not forward again"
     );
 
-    let _ = update(&mut player, Message::PreferencesDevicePicked(String::new()));
+    pick_device(&mut player, "");
     assert_eq!(player.audio_device, None);
     assert_eq!(
         recording.calls(),
@@ -693,10 +701,7 @@ fn a_timed_out_pick_is_saved_as_pending_instead_of_refused() {
 
     let _ = update(&mut player, Message::TogglePreferences);
     recording.set_device_timeout(true);
-    let _ = update(
-        &mut player,
-        Message::PreferencesDevicePicked("Headphones".to_string()),
-    );
+    pick_device(&mut player, "Headphones");
 
     assert_eq!(
         player.audio_device.as_deref(),
@@ -722,6 +727,81 @@ fn a_timed_out_pick_is_saved_as_pending_instead_of_refused() {
     );
 }
 
+// The pick's backend call runs as a task, not on iced's update thread: the
+// arm returns while the backend has not been called, and only the reply
+// applies the saved device. A pick that waited for the backend inside `update`
+// would freeze the window for the switch's whole bound whenever the worker is
+// still busy with a slow preview download.
+#[test]
+fn a_device_pick_does_not_block_the_update_thread() {
+    let (recording, mut player, _state) = player_with_recording();
+    recording.set_output_devices(vec!["Headphones".to_string()]);
+    let _ = update(&mut player, Message::TogglePreferences);
+
+    let task = update(
+        &mut player,
+        Message::PreferencesDevicePicked("Headphones".to_string()),
+    );
+
+    assert!(
+        recording.calls().is_empty(),
+        "the pick must not call the backend before its task runs"
+    );
+    assert_eq!(
+        player.audio_device, None,
+        "the saved device changes only when the reply lands"
+    );
+    assert_eq!(
+        player.preferences_device_note.as_deref(),
+        Some(PREFERENCES_DEVICE_PENDING_NOTE),
+        "the row must say the switch is in flight"
+    );
+
+    let reply = futures::executor::block_on(task_output(task, "device pick"));
+    let _ = update(&mut player, reply);
+    assert_eq!(
+        recording.calls(),
+        vec![AudioCall::SetDevice("Headphones".to_string())]
+    );
+    assert_eq!(player.audio_device.as_deref(), Some("Headphones"));
+}
+
+// Two picks can be in flight at once; the worker applies them in order, so the
+// newest pick's reply names the final device. An older reply that lands later
+// must not save its device over the newer pick or clear its pending note.
+#[test]
+fn a_superseded_device_pick_reply_cannot_overwrite_a_newer_pick() {
+    let (recording, mut player, _state) = player_with_recording();
+    recording.set_output_devices(vec!["Headphones".to_string(), "Speakers".to_string()]);
+    let _ = update(&mut player, Message::TogglePreferences);
+
+    let older = update(
+        &mut player,
+        Message::PreferencesDevicePicked("Headphones".to_string()),
+    );
+    let newer = update(
+        &mut player,
+        Message::PreferencesDevicePicked("Speakers".to_string()),
+    );
+
+    let older_reply = futures::executor::block_on(task_output(older, "older device pick"));
+    let _ = update(&mut player, older_reply);
+    assert_eq!(
+        player.audio_device, None,
+        "a superseded reply must not save its device"
+    );
+    assert_eq!(
+        player.preferences_device_note.as_deref(),
+        Some(PREFERENCES_DEVICE_PENDING_NOTE),
+        "a superseded reply must not clear the newer pick's pending note"
+    );
+
+    let newer_reply = futures::executor::block_on(task_output(newer, "newer device pick"));
+    let _ = update(&mut player, newer_reply);
+    assert_eq!(player.audio_device.as_deref(), Some("Speakers"));
+    assert!(player.preferences_device_note.is_none());
+}
+
 // A refused pick keeps the old device and draws the backend's error; a saved
 // device is sent once at boot, and a refused saved name leaves the line in
 // place.
@@ -729,10 +809,7 @@ fn a_timed_out_pick_is_saved_as_pending_instead_of_refused() {
 fn a_refused_pick_or_saved_device_keeps_the_current_device() {
     let (audio, mut player, _state) = player_with_failing_audio(FailingAudio::failing_device());
     let _ = update(&mut player, Message::TogglePreferences);
-    let _ = update(
-        &mut player,
-        Message::PreferencesDevicePicked("Broken".to_string()),
-    );
+    pick_device(&mut player, "Broken");
     assert_eq!(player.audio_device, None);
     assert_eq!(
         player.preferences_device_note.as_deref(),

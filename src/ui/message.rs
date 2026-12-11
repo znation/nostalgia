@@ -891,10 +891,19 @@ pub(crate) enum Message {
     // tokens verbatim.
     PreferencesTitleSubmitted,
     // A press on one of the Preferences panel's output-device buttons: the
-    // name is forwarded to the audio backend and saved, or the empty name
-    // selects the host default. A refused pick keeps the old device with the
-    // backend's error as the row's note.
+    // name is forwarded to the audio backend as a task and saved once the
+    // backend answers, or the empty name selects the host default. The row
+    // notes the switch is pending while the task runs; a refused pick keeps
+    // the old device with the backend's error as the row's note.
     PreferencesDevicePicked(String),
+    // A device pick's reply, carrying the pick's epoch and the device it was
+    // issued for. The handler applies it only while that epoch is still the
+    // newest pick, so a superseded reply cannot overwrite a newer switch.
+    PreferencesDeviceSettled {
+        epoch: u64,
+        device: Option<String>,
+        result: Result<(), AppleMusicError>,
+    },
     // A keystroke in the Preferences skin-file box: stores the typed text and
     // clears the row's inline note.
     PreferencesSkinChanged(String),

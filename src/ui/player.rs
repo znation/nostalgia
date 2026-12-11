@@ -591,9 +591,14 @@ pub(in crate::ui) struct WinampPlayer {
     /// Layout-only and not persisted.
     pub(in crate::ui) preferences_devices: Vec<String>,
     /// The Preferences panel's device-row note after a failed enumeration or
-    /// a refused pick, cleared when the panel opens. Layout-only and not
-    /// persisted.
+    /// a refused pick, or while a pick is waiting for the backend's answer,
+    /// cleared when the panel opens. Layout-only and not persisted.
     pub(in crate::ui) preferences_device_note: Option<String>,
+    /// Counts the device picks issued from the Preferences row. Each pick's
+    /// reply carries the count it was issued at and applies only while it is
+    /// still the newest pick, so a slow earlier switch cannot overwrite the
+    /// device or note a later pick sets. Layout-only and not persisted.
+    pub(in crate::ui) preferences_device_epoch: u64,
     /// The Preferences panel's skin-file box text, seeded from
     /// [`Self::skin_path`] each time the panel opens.
     pub(in crate::ui) preferences_skin_text: String,
@@ -862,6 +867,7 @@ impl WinampPlayer {
             preferences_title_text: String::new(),
             preferences_devices: Vec::new(),
             preferences_device_note: None,
+            preferences_device_epoch: 0,
             preferences_skin_text: String::new(),
             preferences_skin_note: None,
             skin_path: None,

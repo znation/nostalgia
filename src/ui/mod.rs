@@ -589,6 +589,11 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::PreferencesDevicePicked(name) => {
             handlers::preferences::preferences_device_picked(player, name)
         }
+        Message::PreferencesDeviceSettled {
+            epoch,
+            device,
+            result,
+        } => handlers::preferences::preferences_device_settled(player, epoch, device, result),
         Message::PreferencesSkinChanged(text) => {
             handlers::preferences::preferences_skin_changed(player, text)
         }

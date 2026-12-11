@@ -371,7 +371,8 @@ and selecting it returns to the default device). A refused name keeps the curren
 draws the backend's error as the row's note, and leaves the saved pick unchanged. A switch the
 backend cannot answer within its bound — typically a pick queued behind a preview still loading —
 saves the pick and notes `The output device change is pending; the audio backend has not answered
-yet`; the worker applies the queued command when it reaches it. When a MusicKit session is
+yet`; the row says the same while the answer is in flight, and the rest of the window keeps
+responding. The worker applies the queued command when it reaches it. When a MusicKit session is
 stored, a `Sign out` button draws after the device rows: pressing it clears the stored session
 and the saved `music_kit_user_token=` line (even one this launch reused), shows
 `Signed out; using the sample library`, and switches the browse behind the panel to the sample

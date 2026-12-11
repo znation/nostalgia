@@ -17,7 +17,7 @@
 
 use iced::Task;
 
-use crate::music_error::AppleMusicErrorKind;
+use crate::music_error::{AppleMusicError, AppleMusicErrorKind};
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
 use crate::ui::views::{
     PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_FADE_INPUT_ID,
@@ -74,13 +74,21 @@ pub(in crate::ui) fn sign_out(player: &mut WinampPlayer) -> Task<Message> {
     super::browse::lists::reload_library(player)
 }
 
-/// A press on the Preferences device row: a named device forwards to the
+/// A press on the Preferences device row: a named device is forwarded to the
 /// audio backend and becomes the saved pick; an empty name selects the host
-/// default. Picking the current device changes nothing. A refused pick keeps
-/// the old device and draws the backend's error as the row's note. A pick the
-/// backend could not answer within its bound is not a refusal — the command is
-/// still queued behind a preview download — so it saves the pick and notes
-/// that the switch is pending until that download finishes.
+/// default. Picking the current device changes nothing. The forward runs as a
+/// task rather than here, because the backend's reply is bounded by
+/// `DEVICE_OPEN_TIMEOUT` and the command can sit behind a preview download for
+/// that whole bound; waiting for it in `update` would freeze the window for up
+/// to five seconds. The row shows [`PREFERENCES_DEVICE_PENDING_NOTE`] while
+/// the answer is in flight, and [`preferences_device_settled`] applies it. A
+/// refused pick keeps the old device and draws the backend's error as the
+/// row's note. A pick the backend could not answer within its bound is not a
+/// refusal — the command is still queued behind a preview download — so it
+/// saves the pick and notes that the switch is pending until that download
+/// finishes. Each pick bumps [`WinampPlayer::preferences_device_epoch`] and
+/// its reply carries that count, so a reply from an earlier pick cannot
+/// overwrite a newer pick's result.
 pub(in crate::ui) fn preferences_device_picked(
     player: &mut WinampPlayer,
     name: String,
@@ -92,13 +100,46 @@ pub(in crate::ui) fn preferences_device_picked(
     if player.audio_device == target {
         return Task::none();
     }
-    match player.apple_music_service.set_output_device(&name) {
+    player.preferences_device_epoch += 1;
+    let epoch = player.preferences_device_epoch;
+    // The row says the switch is in flight while the worker answers; without
+    // this the panel would look unchanged for up to the switch's bound.
+    player.preferences_device_note = Some(PREFERENCES_DEVICE_PENDING_NOTE.to_string());
+    let service = player.apple_music_service.clone();
+    Task::perform(
+        async move { service.set_output_device(&name) },
+        move |result| Message::PreferencesDeviceSettled {
+            epoch,
+            device: target,
+            result,
+        },
+    )
+}
+
+/// One settled device pick: `epoch` is the pick's [`WinampPlayer::preferences_device_epoch`]
+/// and `device` the pick it was issued for (`None` for the host default). A
+/// reply from an earlier pick, or one a newer pick superseded, changes
+/// nothing: the worker applies commands in order, so the newest pick's reply
+/// names the backend's final device. A success saves the pick and clears the
+/// row's note; a timeout saves it with the pending note, because the command
+/// may still be queued behind a preview download; a refusal leaves the saved
+/// device alone and draws the backend's error.
+pub(in crate::ui) fn preferences_device_settled(
+    player: &mut WinampPlayer,
+    epoch: u64,
+    device: Option<String>,
+    result: Result<(), AppleMusicError>,
+) -> Task<Message> {
+    if epoch != player.preferences_device_epoch {
+        return Task::none();
+    }
+    match result {
         Ok(()) => {
-            player.audio_device = target;
+            player.audio_device = device;
             player.preferences_device_note = None;
         }
         Err(error) if error.kind() == AppleMusicErrorKind::Timeout => {
-            player.audio_device = target;
+            player.audio_device = device;
             player.preferences_device_note = Some(PREFERENCES_DEVICE_PENDING_NOTE.to_string());
         }
         Err(error) => player.preferences_device_note = Some(error.to_string()),

@@ -5690,7 +5690,12 @@ and a query that misses `DEVICE_QUERY_TIMEOUT` names the bound in its error and 
 refused pick keeps the old device, leaves the saved pick unchanged, and shows the backend's error
 as the row's note. A timed-out pick instead saves the pick and shows
 `PREFERENCES_DEVICE_PENDING_NOTE`, so the row does not deny a device the worker switches to when
-the queued command runs. A saved `audio_device=` line is sent once at boot by `adopt_saved_settings`; a
+the queued command runs. The pick's forward runs as a task on iced's executor, not inside
+`update`, because the backend's answer is bounded by `DEVICE_OPEN_TIMEOUT` and the command can sit
+behind a preview download for that whole bound; the row shows the pending note while the answer is
+in flight. Each pick bumps `WinampPlayer::preferences_device_epoch` and its reply carries that
+count, so a reply from an older pick — or one a newer pick superseded — changes no saved device or
+note, while the newest reply names the device the worker applied last. A saved `audio_device=` line is sent once at boot by `adopt_saved_settings`; a
 refused saved name is logged while the default keeps playing and the line stays in the file. The
 settings codec writes `audio_device=<name>` only when the value is set and reads it back verbatim
 with `non_empty`.
@@ -5702,8 +5707,9 @@ Command::SetDevice}` and the device/current-URL state in `serve_commands`; `Audi
 `AppleMusicService::{output_devices, set_output_device}` in
 `src/apple_music/playback/output.rs`; `Settings::{audio_device, set_audio_device}` and the
 `audio_device=` codec; `WinampPlayer::{audio_device, preferences_devices,
-preferences_device_note}`, `handlers::preferences::{toggle_preferences,
-preferences_device_picked}`, and `views::view_preferences_overlay`; and `adopt_saved_settings`.
+preferences_device_note, preferences_device_epoch}`, `handlers::preferences::{toggle_preferences,
+preferences_device_picked, preferences_device_settled}`, and `views::view_preferences_overlay`; and
+`adopt_saved_settings`.
 
 **Pinned by.**
 - `output_devices_and_set_output_device_forward_to_the_audio_backend` (in `src/apple_music/tests/audio_forwarding.rs`)
@@ -5717,6 +5723,8 @@ preferences_device_picked}`, and `views::view_preferences_overlay`; and `adopt_s
 - `preferences_lists_devices_and_a_pick_is_forwarded_and_saved` (in `src/ui/tests/preferences_tests.rs`)
 - `toggle_preferences_reports_a_failed_device_enumeration` (in `src/ui/tests/preferences_tests.rs`)
 - `a_timed_out_pick_is_saved_as_pending_instead_of_refused` (in `src/ui/tests/preferences_tests.rs`)
+- `a_device_pick_does_not_block_the_update_thread` (in `src/ui/tests/preferences_tests.rs`)
+- `a_superseded_device_pick_reply_cannot_overwrite_a_newer_pick` (in `src/ui/tests/preferences_tests.rs`)
 - `a_refused_pick_or_saved_device_keeps_the_current_device` (in `src/ui/tests/preferences_tests.rs`)
 - `preferences_overlay_draws_device_names_and_publishes_a_pick` (in `src/ui/views/tests/chrome.rs`)
 
@@ -5728,6 +5736,10 @@ timed-out pick is saved with the pending note instead of being reported as a ref
 Updated 2026-12-11: the default-device open and the output-device enumeration also report a
 missed bound with `AppleMusicErrorKind::Timeout`, and the enumeration error names
 `DEVICE_QUERY_TIMEOUT`.
+Updated 2026-12-11: the device pick forwards as a task instead of inside `update`, so a worker
+busy with a preview download cannot freeze the window for the switch's bound; the row shows the
+pending note while the answer is in flight, and `preferences_device_epoch` binds each reply to its
+pick.
 
 ## Sign out
 
