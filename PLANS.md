@@ -253,33 +253,239 @@ analyzer columns scaled to 480×270; a double press publishes the fullscreen
 mode change; the spectrum poll runs only while the window is open;
 `make check` passes.
 
-### Skins: load a .wsz skin pack (planned 2026-12-04 by the plan role)
-
-**Needs review 2026-12-11 by feature: too large for one run**
+### Skins: load a .wsz skin pack, part 1/4: the pack loader (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing)
 
 **Why:** skins are Winamp 2.x's defining feature and the one surface where
-Nostalgia has nothing: every color and bevel is hardcoded in `src/ui/theme.rs`
-and `src/ui/bevel.rs` for the base skin. A `.wsz` is a zip of 8bpp indexed
-BMPs (`main.bmp`, `eq.bmp`, `play1_list.bmp`) with a fixed region table.
+Nostalgia has nothing: every color is a compile-time constant in
+`src/ui/theme.rs`, so nothing can repaint from a pack. A `.wsz` is a zip of
+classic-skin bitmaps (`main.bmp`, `titlebar.bmp`, `cbuttons.bmp`, `pledit.bmp`,
+…), a `pledit.txt` color list, and a 24-row `viscolor.txt` analyzer
+palette. Nothing in the tree reads a zip or an indexed BMP, so this part adds
+that seam and touches no UI.
 
-**Approach:** Part 1 (loader seam): a `src/skin.rs` module that opens a `.wsz`
-(zip container — add the `zip` crate, the one new dependency; Winamp's BMPs
-are uncompressed 8bpp indexed, so decode them in std) and exposes the named
-regions (`c_main`, `c_titlebar`, `c_titleres`, `c_text1`–`c_text3`, `c_button`,
-`c_led`, `c_led_bg`, `c_trackbar`, `c_slider`, `c_exbutton`, `c_shade`) as
-pixel buffers; a malformed pack reports through the existing error-report
-style. Part 2 (theme): map the regions into the `theme.rs`/`bevel.rs` builders
-so panel faces, buttons, and text colors paint from the loaded skin, with the
-base skin as the fallback when no pack is set. Part 3 (picker): a Preferences
-row + settings `skin=<path>`, loaded at boot, one stderr line on failure.
+**Approach:**
 
-**Files touched:** a new `src/skin.rs` (+ tests), `Cargo.toml`,
-`src/ui/theme.rs`, `src/ui/bevel.rs`, `src/ui/views/`, `src/settings*`,
-`docs/usage.md`.
+- New `src/skin.rs`, declared `pub mod skin;` in `src/main.rs`:
+  `Skin::load(bytes: &[u8]) -> Result<Skin, SkinError>` reads the zip. Add the
+  `zip` crate to `Cargo.toml` (the one new dependency: a `.wsz` is a deflate
+  zip and std has no inflate) with its default features.
+- Match the pack's entries by file name, ASCII case-insensitively: the images
+  `main.bmp`, `titlebar.bmp`, `cbuttons.bmp`, `text.bmp`, `numbers.bmp`,
+  `playpaus.bmp`, `shufrep.bmp`, `posbar.bmp`, `volume.bmp`, `balance.bmp`,
+  `eqmain.bmp`, `eq_ex.bmp`, `pledit.bmp`, `monoster.bmp`, `video.bmp`, plus
+  `pledit.txt` and `viscolor.txt`. Only `main.bmp` is required; an absent
+  optional entry stays absent.
+- Decode uncompressed (`BI_RGB`) 8-bpp indexed and 24-bpp BMPs in std:
+  bottom-up rows or negative-height top-down rows, each row padded to four
+  bytes, an 8-bpp palette of up to 256 `[u8; 3]` entries. Any other depth or
+  compression is a `SkinError` naming the entry.
+- Expose `Skin { images: BTreeMap<String, Image>, playlist: PlaylistColors,
+  vis: Vec<[u8; 3]> }`. `Image` carries width/height and offers
+  `pixel(x, y) -> Option<[u8; 3]>`, `dominant_color()` and
+  `dominant_color_except(excluded)` (frequency over decoded RGB).
+  `PlaylistColors` holds the `[Text]` keys `Normal`, `Current`, `NormalBG`,
+  `SelectedBG`, `MbFG` and `MbBG` from `pledit.txt` (`#RRGGBB` or decimal
+  `r,g,b`), each optional; `vis` is the `r,g,b` rows of `viscolor.txt`.
+- Treat the pack as untrusted: at most 64 entries, each declared uncompressed
+  size ≤ 8 MiB and the total ≤ 32 MiB, BMP dimensions 1..=4096; exceeding a
+  limit returns `SkinError` instead of allocating. An unparseable
+  `pledit.txt`/`viscolor.txt` row is skipped, leaving the mapping's fallback.
+- `SkinError` implements `Display` + `std::error::Error`, naming the entry and
+  the reason.
 
-**Acceptance:** a fixture `.wsz` (built in-test from raw BMP bytes) parses and
-its `c_main` region colors a panel style; a corrupt zip falls back to the base
-skin with the report line; the base-skin tests stay green with no `skin=` line;
+**Files touched:** `src/skin.rs` (new, with `#[cfg(test)]` tests),
+`src/main.rs`, `Cargo.toml`, `Cargo.lock`.
+
+**Acceptance:** a fixture `.wsz` built in-test from hand-built 2×2 and 2×1
+BMP bytes (zip entries written by the `zip` writer) parses, and `pixel`
+returns the color its header and palette placed there, `dominant_color`
+returns the color covering more pixels, and the fixture `pledit.txt` and
+`viscolor.txt` values are exposed; a non-zip byte string, a pack with no
+`main.bmp`, a 32-bpp BMP, and a pack over the entry/size cap each return
+`Err` whose message names the entry; `make check` passes.
+
+### Skins: load a .wsz skin pack, part 2/4: a runtime palette for the chrome (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing)
+
+**Why:** `src/ui/theme.rs` declares every chrome color as a `pub const`, so
+the value is compiled in and no loaded pack can change one. Before a pack can
+recolor anything, the color set has to become runtime data behind accessor
+functions. This part is a mechanical seam: with no skin installed, every
+color stays exactly today's.
+
+**Approach:**
+
+- In `src/ui/theme.rs`, add `Colors`, one field per color constant
+  (`window_background`, `text`, `title_blue`, `title_bar_fill`, `title_text`,
+  `title_tape`, `title_tape_shadow`, `title_tape_brushed`, `lcd_green`,
+  `lcd_green_dim`, `lcd_red`, `row_highlight`, `playing_row_text`,
+  `panel_edge_light`, `panel_edge_dark`, `window_edge_outline`,
+  `button_face`, `button_face_hovered`, `button_face_pressed`, `button_text`,
+  `button_edge_light`, `led_on`, `led_off`, `lcd_background`,
+  `lcd_inset_black`, `volume_slider_fill`, `balance_slider_fill`,
+  `eq_gain_low`, `eq_gain_mid`, `eq_gain_high`) plus the analyzer colors
+  `analyzer_ramp: [Color; 12]` and `analyzer_peak`. `Colors::base()` returns
+  today's literals.
+- A `static COLORS: OnceLock<Colors>` with `theme::colors() -> &'static Colors`
+  (`get_or_init(Colors::base)`); replace each `pub const NAME: Color` with
+  `pub fn name() -> Color` reading the field (`TEXT` → `text()`,
+  `BUTTON_FACE_PRESSED` → `button_face_pressed()`). No installer yet: part 3/4
+  adds one and installs before the first view.
+- Move `LCD_VISUALIZER_RAMP` and `LCD_VISUALIZER_PEAK_COLOR` out of
+  `src/ui/views/now_playing/visualizer.rs` into that `Colors` value, read by
+  `theme::analyzer_ramp()` and `theme::analyzer_peak()` in
+  `visualizer_bar_segments` and the peak marker.
+- Rewrite every `theme::NAME` use to `theme::name()` across `src/ui` —
+  `bevel.rs`, `style.rs`, `style/*`, `screen/mod.rs`, `views/**`, and every
+  test that asserts a color value — and rename the `theme::NAME` prose in
+  `docs/invariants.md` (its base-skin color section) to the accessors. This is
+  a spelling change only: no color value, layout, or branch changes.
+
+**Files touched:** `src/ui/theme.rs`, `src/ui/bevel.rs`, `src/ui/style.rs`,
+`src/ui/style/*`, `src/ui/screen/mod.rs`, `src/ui/views/**` (including
+`now_playing/visualizer.rs`), `src/ui/tests/*` and `src/ui/views/tests/*`,
+`docs/invariants.md`.
+
+**Acceptance:** `theme::colors()` with nothing installed returns a `Colors`
+whose every field and ramp step equals today's documented literal (one test
+pins them all, including the 12 ramp colors); the old `pub const` color items
+are gone, so any unconverted `theme::UPPER_CASE` reference fails the build and
+none remains in `src` or `docs/invariants.md`; the existing view/render tests
+pass with the same expected colors, spelled through the accessors;
 `make check` passes.
+
+### Skins: load a .wsz skin pack, part 3/4: map a pack to the palette and load it at boot (requires parts 1/4 and 2/4 landed) (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing)
+
+**Why:** part 1/4 parses a pack and part 2/4 exposes a runtime `Colors`;
+nothing turns the former into the latter, and no launch reads a pack. This
+part adds the deterministic mapping and the `skin=<path>` settings line, and
+installs the mapped palette before the first view; a bad path falls back to
+the base skin with one stderr report.
+
+**Approach:**
+
+- `impl Colors { pub fn from_skin(skin: &Skin) -> Colors }` in
+  `src/ui/theme.rs`. Inputs: `face` = `main.bmp`'s `dominant_color` (fall back
+  to the base window face); `glyph` = `numbers.bmp`'s
+  `dominant_color_except` its most common color; `volume`/`balance` = the same
+  rule on those images; `playlist` colors and `vis` rows from part 1/4.
+  Derivation:
+  - `window_background` = face; `panel_edge_light` = lighten(face, 20%);
+    `panel_edge_dark` = darken(face, 12%); `window_edge_outline` =
+    darken(face, 25%); `title_bar_fill` = darken(face, 10%); `title_text` =
+    contrast(title_bar_fill).
+  - `text` = `Normal` else contrast(face); `row_highlight` = `SelectedBG`
+    else lighten(face, 30%); `playing_row_text` = `Current` else
+    contrast(row_highlight); `title_blue` = `row_highlight`.
+  - `button_face` = lighten(face, 35%); `button_face_hovered` =
+    lighten(face, 40%); `button_face_pressed` = lighten(face, 26%);
+    `button_text` = contrast(button_face); `button_edge_light` =
+    lighten(button_face, 25%).
+  - `lcd_green` = glyph else base; `lcd_green_dim` = scale(lcd_green, 35%);
+    `lcd_background` = darken(face, 35%); `lcd_inset_black` = black;
+    `lcd_red` = base red; `led_on` = glyph else base; `led_off` =
+    darken(led_on, 80%).
+  - `volume_slider_fill`/`balance_slider_fill` = those images' glyph color
+    else base.
+  - With `vis` holding at least 24 rows, `analyzer_ramp()[i]` = `vis` row
+    `2*i` for `i` 0..12 and `analyzer_peak` = the last row; `eq_gain_low`/
+    `mid`/`high` = ramp steps 3, 8 and 11. With no `viscolor.txt` (or fewer
+    than 24 rows), all keep the base values.
+  - `title_tape`, `title_tape_shadow` and `title_tape_brushed` keep the base
+    values for every pack: the gold section-label tape is drawn chrome, with
+    no reliable color source in the classic pack. Document that in the
+    function's doc comment.
+  - Private helpers over `Color`: `lighten`/`darken` (scale each channel by a
+    documented fraction), `scale`, and `contrast` (white or black by
+    luminance).
+- `src/settings.rs`: a UI-owned `skin: Option<String>` with `skin()` and
+  `set_skin()`, defaulting to `None`, added to the exhaustive `scalars_match`
+  destructuring; `apply_to` leaves it alone (it is not `AppState` data) and
+  `from_state` starts it `None`.
+- `src/settings/text/encode.rs` writes `skin=<path>` through `one_line` when
+  set; `src/settings/text/mod.rs` parses `skin` with `non_empty`, like
+  `title_format`. Add round-trip cases to `src/settings/tests.rs`.
+- `src/skin.rs`: `pub fn load_file(path: &Path) -> Result<Skin, SkinError>`
+  (read the bytes, then `Skin::load`) for the boot path and part 4/4's row to
+  share.
+- `src/ui/theme.rs`: `pub fn install_colors(colors: Colors) -> bool`
+  (`COLORS.set`), and `pub fn boot_colors(path: Option<&str>) -> (Colors,
+  Option<String>)`: `None` → `(Colors::base(), None)`; `Some` →
+  `skin::load_file`, `Colors::from_skin` → `(colors, None)`; a read or parse
+  failure → `(Colors::base(), Some(skin_failure_report(path, &error)))`, whose
+  text names the path, the reason, and that the base skin is used.
+- `src/ui/mod.rs` `init_ui`: before `iced::application`, call
+  `theme::boot_colors(saved.skin())`, `theme::install_colors(colors)`, and
+  `eprintln!` the report when present, so the palette is installed before the
+  first `winamp_theme()` call.
+- `docs/usage.md`: one sentence in the settings section that `skin=<path>`
+  loads a `.wsz` pack at launch and the base skin is used when the path
+  cannot be read.
+- `docs/invariants.md`: record the new guarantee — no `skin=` line means the
+  documented base colors, and an unreadable pack falls back to them — pinned
+  by the `from_skin`/`boot_colors` tests.
+
+**Files touched:** `src/skin.rs` (`load_file`), `src/ui/theme.rs`,
+`src/ui/mod.rs`, `src/settings.rs`, `src/settings/text/{encode,mod}.rs`,
+`src/settings/tests.rs`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance:** with a fixture pack whose `main.bmp` is mostly `#101020`,
+whose `numbers.bmp` glyph is `#00cc44`, and whose `pledit.txt`
+`SelectedBG=#204080`, `Colors::from_skin` returns those values for
+`window_background`, `lcd_green` and `row_highlight`, derives the bevels and
+button faces by the stated fractions, and reads the fixture `viscolor.txt`
+into the 12-step ramp; a pack with only `main.bmp` still returns a complete
+`Colors` (every field populated, tape values at base); `boot_colors(None)` is
+the base palette with no report and `boot_colors(Some(missing))` is the base
+palette with a report naming the path and reason; the settings file round-trips
+`skin=<path>` and omits the line when unset; `make check` passes.
+
+### Skins: load a .wsz skin pack, part 4/4: the Preferences skin row (requires part 3/4 landed) (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing)
+
+**Why:** after part 3/4 a pack can be selected only by hand-editing the
+settings file. Winamp picks its skin from Preferences, so this part adds the
+row and saves the pick; because the palette is installed once before the
+first view, the row says the choice applies at the next launch.
+
+**Approach:**
+
+- `src/ui/message.rs`: `PreferencesSkinChanged(String)` for a keystroke and
+  `PreferencesSkinSubmitted` for Enter, beside the existing Preferences
+  messages.
+- `src/ui/player.rs`: `preferences_skin_text: String`,
+  `preferences_skin_note: Option<String>`, and `skin_path: Option<String>`,
+  each defaulted in the player constructor.
+- `src/ui/player/persist.rs`: `adopt_saved_settings` seeds `skin_path` from
+  `saved.skin()`; the snapshot `persist_settings_if_changed` builds calls
+  `set_skin(self.skin_path.clone())`.
+- `src/ui/handlers/preferences.rs`: `toggle_preferences` seeds
+  `preferences_skin_text` from `skin_path` and clears the note;
+  `preferences_skin_changed` stores the text and clears the note;
+  `preferences_skin_submitted` trims the text — empty clears `skin_path`
+  with a restart note, otherwise `skin::load_file`: on success set `skin_path`
+  and show `PREFERENCES_SKIN_RESTART_NOTE`, on failure keep the previous path
+  and show `PREFERENCES_SKIN_FAILURE_NOTE` followed by the error, as the
+  device row does.
+- `src/ui/views/preferences.rs`: a `Skin file:` label, a `chrome_text_input`
+  with a `PREFERENCES_SKIN_INPUT_ID`, and the note when present, following
+  the device row's shape; export the new constants.
+- `src/ui/mod.rs`: route both messages to the handlers in `update`.
+- `src/ui/tests/preferences_tests.rs`: opening seeds the box from the saved
+  path; a valid fixture pack path is accepted, stored, and shows the restart
+  note; a missing path keeps the previous value with the failure note and
+  keeps the panel open; an empty box clears the saved path.
+- `docs/usage.md`: add the row to the Preferences panel description and note
+  that the skin applies at the next launch.
+
+**Files touched:** `src/ui/message.rs`, `src/ui/player.rs`,
+`src/ui/player/persist.rs`, `src/ui/handlers/preferences.rs`,
+`src/ui/views/preferences.rs`, `src/ui/mod.rs`,
+`src/ui/tests/preferences_tests.rs`, `docs/usage.md`.
+
+**Acceptance:** opening Preferences shows the saved skin path in a
+`Skin file:` box; entering a readable fixture `.wsz` path and pressing Enter
+stores that path in the settings file and shows the restart note; entering a
+missing path leaves the saved value and the base skin in place, shows the
+failure note naming the reason, and leaves the panel open; clearing the box
+and pressing Enter removes the `skin=` line; `make check` passes.
 
 ## Done
