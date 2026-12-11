@@ -21,6 +21,24 @@ use super::atomic_write::write_atomically;
 /// ([`super::file_store::FileStore::cache_path`]).
 pub const CACHE_FILE_NAME: &str = "browse-cache.json";
 
+/// The sibling file whose advisory lock serializes cache writers in different
+/// processes. It is created once and left in place: removing a lock file races
+/// another process that has just opened it, while `flock` releases the lock
+/// when the holder exits or crashes.
+#[cfg(unix)]
+const CACHE_LOCK_FILE_NAME: &str = "browse-cache.json.lock";
+
+/// How long a cache write waits for another process's cache lock before it
+/// gives up and reports that this update was skipped. The holder is another
+/// player doing one short atomic write, so this bounds the update thread's
+/// wait without turning a wedged holder into a UI hang.
+#[cfg(unix)]
+const CACHE_LOCK_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// How often a waiting cache write checks the lock again.
+#[cfg(unix)]
+const CACHE_LOCK_POLL: std::time::Duration = std::time::Duration::from_millis(5);
+
 /// The note appended to a level's rows when they are served from this cache,
 /// so the user never mistakes stale rows for live ones.
 pub const CACHED_LIBRARY_NOTE: &str = "cached library — not refreshed";
@@ -155,21 +173,53 @@ impl BrowseCache {
     ///
     /// Only the level being replaced is serialized; the others are the texts
     /// loaded from the file, so an update's cost follows its own rows plus
-    /// the file's bytes, not every level's rows again. A file another process
-    /// rewrote since those texts were loaded is re-read first, so that
-    /// process's levels are not dropped by this write.
+    /// the file's bytes, not every level's rows again. The whole read-merge-
+    /// rename runs under a cross-process lock, so two players writing the
+    /// cache at the same instant cannot publish snapshots that each drop the
+    /// other's level. A lock held past the bounded wait skips this update and
+    /// reports it rather than blocking the update thread or racing the
+    /// holder's write.
     pub fn write_level<T: Serialize>(&self, level: &str, rows: &[T]) {
+        self.write_level_with(level, rows, || {});
+    }
+
+    /// [`Self::write_level`] with a hook run after the cache lock and the
+    /// loaded snapshot are in hand and before the level is spliced in, so a
+    /// test can make another writer arrive at the one point the lock is meant
+    /// to serialize.
+    fn write_level_with<T: Serialize>(
+        &self,
+        level: &str,
+        rows: &[T],
+        after_snapshot: impl FnOnce(),
+    ) {
         let Some(path) = &self.path else { return };
         let Ok(rows) = serde_json::to_string(rows) else {
             return;
+        };
+        match prepare_cache_write(path) {
+            Ok(true) => {}
+            Ok(false) => return,
+            Err(error) => {
+                eprintln!("{}", cache_write_failure_report(path, level, &error));
+                return;
+            }
+        }
+        let _lock = match CacheLock::acquire(path) {
+            Ok(lock) => lock,
+            Err(error) => {
+                eprintln!("{}", cache_lock_failure_report(path, level, &error));
+                return;
+            }
         };
         let mut levels = self.loaded_levels();
         let Some(levels) = levels.as_mut() else {
             return;
         };
+        after_snapshot();
         levels.texts.insert(level.to_string(), rows);
         let text = levels_text(&levels.texts);
-        if let Err(error) = write_cache(path, &text) {
+        if let Err(error) = write_atomically(path, &text) {
             eprintln!("{}", cache_write_failure_report(path, level, &error));
         }
         // The write may have failed after publishing the file (the
@@ -335,16 +385,79 @@ fn oversized_cache_error() -> io::Error {
     )
 }
 
-/// [`write_atomically`] after making sure the settings directory exists: on a
-/// first launch the settings file may not have been written yet, and the
-/// cache must not fail (and report) for that alone. The tree is built
-/// owner-only like the settings save's own ([`super::file_store::
-/// create_owner_only_dir`]): a first launch's boot fetch can land and write
-/// the cache before the first save runs, so a directory built with the
-/// platform default mode would stay umask-permissive for good — the save
-/// deliberately leaves an existing directory's mode alone — and the
-/// token-bearing settings file the user later signs in with would sit in a
-/// group- or world-accessible directory.
+/// The advisory lock a cache writer holds from its snapshot read through its
+/// rename, so writers in different processes cannot interleave their
+/// read-modify-write cycles and drop each other's levels.
+#[cfg(unix)]
+struct CacheLock {
+    /// The open lock file. Closing it, including by the process exiting or
+    /// crashing, releases the lock.
+    _file: std::fs::File,
+}
+
+#[cfg(unix)]
+impl CacheLock {
+    /// Takes the lock, waiting at most [`CACHE_LOCK_WAIT`]. The lock file is
+    /// created owner-only and is never followed if another account replaced
+    /// it with a symlink; a refused lock is returned, not ignored, so the
+    /// caller can skip the write and report it.
+    fn acquire(cache_path: &Path) -> io::Result<Self> {
+        use std::os::unix::fs::OpenOptionsExt;
+
+        let directory = cache_path
+            .parent()
+            .filter(|directory| !directory.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        let lock_path = directory.join(CACHE_LOCK_FILE_NAME);
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .mode(0o600)
+            .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
+            .open(&lock_path)?;
+        let deadline = std::time::Instant::now() + CACHE_LOCK_WAIT;
+        loop {
+            match rustix::fs::flock(&file, rustix::fs::FlockOperation::NonBlockingLockExclusive) {
+                Ok(()) => return Ok(Self { _file: file }),
+                Err(error) => {
+                    let error = io::Error::from(error);
+                    if error.kind() != io::ErrorKind::WouldBlock {
+                        return Err(error);
+                    }
+                    if std::time::Instant::now() >= deadline {
+                        return Err(io::Error::new(
+                            io::ErrorKind::TimedOut,
+                            format!(
+                                "another process held the cache lock for more than {CACHE_LOCK_WAIT:?}"
+                            ),
+                        ));
+                    }
+                    std::thread::sleep(CACHE_LOCK_POLL);
+                }
+            }
+        }
+    }
+}
+
+/// A no-op lock on platforms without `flock`; the stamp check still notices a
+/// rewrite that already finished there.
+#[cfg(not(unix))]
+struct CacheLock;
+
+#[cfg(not(unix))]
+impl CacheLock {
+    fn acquire(_cache_path: &Path) -> io::Result<Self> {
+        Ok(Self)
+    }
+}
+
+/// Applies the write path's directory and link guards before anything is
+/// staged or locked: creates a missing settings tree owner-only, refuses a
+/// directory writable by group or other accounts, and refuses a
+/// `browse-cache.json` symlink owned by another account. Returns `Ok(false)`
+/// when a guard refused the write (after reporting it) and the caller must
+/// stop.
 ///
 /// The cache write also applies the settings save's two link guards before
 /// staging anything. A group- or world-writable directory can hold a
@@ -353,16 +466,16 @@ fn oversized_cache_error() -> io::Error {
 /// either would replace the link's target with cache JSON. Refusing the
 /// write leaves the target alone; the cache is best-effort, so a refused
 /// update merely falls back to no cache for that level.
-fn write_cache(path: &Path, text: &str) -> io::Result<()> {
+fn prepare_cache_write(path: &Path) -> io::Result<bool> {
     let Some(dir) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) else {
-        return write_atomically(path, text);
+        return Ok(true);
     };
     super::file_store::create_owner_only_dir(dir)?;
     match super::file_store::settings_directory_is_private(dir) {
         Ok(true) => {}
         Ok(false) => {
             eprintln!("{}", unsafe_cache_dir_report(dir, path));
-            return Ok(());
+            return Ok(false);
         }
         Err(error) => return Err(error),
     }
@@ -370,11 +483,25 @@ fn write_cache(path: &Path, text: &str) -> io::Result<()> {
         Ok(false) => {}
         Ok(true) => {
             eprintln!("{}", foreign_cache_symlink_report(path));
-            return Ok(());
+            return Ok(false);
         }
         Err(error) => return Err(error),
     }
-    write_atomically(path, text)
+    Ok(true)
+}
+
+/// The diagnostic for a cache update that could not take the cross-process
+/// lock: names the file, the level whose rows were being written, the OS
+/// error, and what the skip costs, so a cache that stops refreshing while
+/// another player holds the lock is diagnosable.
+fn cache_lock_failure_report(path: &Path, level: &str, error: &io::Error) -> String {
+    format!(
+        "could not lock the offline browse cache at {}: {error}; the {level} rows were not \
+         cached, so a later failed fetch of that level may show older rows (close any other \
+         player using the same settings directory, or check that the cache directory is \
+         writable, then try again)",
+        path.display()
+    )
 }
 
 /// The diagnostic for a cache update that failed for any reason other than a
@@ -581,6 +708,54 @@ mod tests {
         assert_eq!(read, vec![uncached_artist_count()]);
         let read: Vec<Song> = first.read_level(LEVEL_SONGS).expect("songs written");
         assert_eq!(read, songs());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    // Two players can write the cache at the same instant: the stamp check
+    // only notices a rewrite that already finished, so the first writer's
+    // snapshot could be published over the second's level. The write holds a
+    // cross-process lock from the snapshot read through the rename, so the
+    // second writer waits and then merges the first's level instead.
+    #[cfg(unix)]
+    #[test]
+    fn a_write_racing_another_cache_keeps_both_levels() {
+        use std::sync::{Arc, Mutex, mpsc};
+
+        let root = scratch_dir("racing-writers");
+        let settings = root.join("settings.ini");
+        let first = BrowseCache::beside_settings(Some(&settings));
+        let second = Arc::new(BrowseCache::beside_settings(Some(&settings)));
+        let writer = Arc::new(Mutex::new(None));
+        let (reached, reached_rx) = mpsc::channel();
+        let writer_for_hook = Arc::clone(&writer);
+
+        first.write_level_with(LEVEL_ARTISTS, &artists(), move || {
+            // The second writer starts only once the first holds the lock.
+            // Without the lock it reaches this hook with its own (empty)
+            // snapshot before the first write lands, then publishes that
+            // snapshot last and drops the artists level; with the lock it is
+            // still waiting, so the timeout fires and the first write wins.
+            let second = Arc::clone(&second);
+            let handle = std::thread::spawn(move || {
+                let mut album = sample_album();
+                album.title = "Second".to_string();
+                second.write_level_with(LEVEL_ALBUMS, &[album], move || {
+                    let _ = reached.send(());
+                });
+            });
+            *writer_for_hook.lock().unwrap() = Some(handle);
+            let _ = reached_rx.recv_timeout(std::time::Duration::from_millis(100));
+        });
+        let writer = writer.lock().unwrap().take().expect("the hook ran");
+        writer.join().unwrap();
+
+        let read: Vec<Artist> = first.read_level(LEVEL_ARTISTS).expect("artists kept");
+        assert_eq!(read, vec![uncached_artist_count()]);
+        let read: Vec<Album> = first.read_level(LEVEL_ALBUMS).expect("albums kept");
+        assert_eq!(
+            read.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(),
+            ["Second"]
+        );
         std::fs::remove_dir_all(&root).unwrap();
     }
 

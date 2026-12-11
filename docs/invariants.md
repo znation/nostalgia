@@ -393,9 +393,14 @@ one-row level update on a large library does not pay for every other level's row
 thread. The snapshot records the file's stamp (length, modification time, and, on Unix, inode,
 which each atomic write's rename changes); if the file is present with another stamp before a
 write, another process rewrote the cache (a second player keeps running when its remote-control
-socket fails to bind) and the snapshot is re-read first, so that process's levels are kept. A file
-deleted after the snapshot was loaded keeps the snapshot, so a removal does not lose the levels
-the process already stored. The cache write also applies the settings save's two
+socket fails to bind) and the snapshot is re-read first, so that process's levels are kept. On
+Unix the whole read-merge-rename also runs under an advisory lock on a sibling
+`browse-cache.json.lock`, created owner-only and never followed through a symlink, so two
+players writing at the same instant cannot each publish a snapshot that drops the other's level;
+a lock still held after a bounded wait skips that update with a cache-specific report instead of
+blocking iced's update thread or racing the holder. A file deleted after the snapshot was loaded
+keeps the snapshot, so a removal does not lose the levels the process already stored. The cache
+write also applies the settings save's two
 link guards before staging: a settings directory writable by group or other accounts is refused,
 and so is a `browse-cache.json` symlink owned by another account, each with a cache-specific
 stderr report that leaves the link's target untouched; a link the owner created in a private
@@ -419,7 +424,8 @@ owner-only tree build through
 `FileStore`'s `create_owner_only_dir`; the directory-privacy and foreign-symlink refusals through
 `FileStore`'s `settings_directory_is_private` and `settings_symlink_is_foreign`, reported by
 `unsafe_cache_dir_report` and `foreign_cache_symlink_report`, and a generic write failure by
-`cache_write_failure_report`) and `FileStore::cache_path` in
+`cache_write_failure_report`, a lock failure by `cache_lock_failure_report`, and the advisory
+lock by `CacheLock::acquire`) and `FileStore::cache_path` in
 `src/settings/file_store.rs` (the path derivation). The `*Loaded` handlers in
 `src/ui/handlers/browse/fetch.rs` call `BrowseCache::write_level` after storing; the
 `*LoadFailed` handlers call `fail_serving_cache`, which reads the level and either serves it
@@ -450,6 +456,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `writing_one_level_preserves_the_others` (in `src/settings/cache.rs`)
 - `a_later_write_keeps_the_levels_an_earlier_write_stored` (in `src/settings/cache.rs`)
 - `a_write_after_another_cache_rewrote_the_file_keeps_its_levels` (in `src/settings/cache.rs`)
+- `a_write_racing_another_cache_keeps_both_levels` (in `src/settings/cache.rs`)
 - `a_disabled_cache_reads_and_writes_nothing` (in `src/settings/cache.rs`)
 - `the_cache_file_sits_beside_the_settings_file_and_carries_every_level` (in `src/settings/cache.rs`)
 - `the_cache_path_follows_the_settings_path_or_is_disabled` (in `src/settings/cache.rs`)
