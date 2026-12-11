@@ -129,13 +129,16 @@ pub(in crate::ui) fn toggle_eq_auto(player: &mut WinampPlayer) -> Task<Message> 
 /// mutate-and-forward path as a pick-list selection so the stored curve, the
 /// pick list, and a running preview's filters update together. A blank or
 /// unmatched genre, or AUTO off, changes nothing.
-pub(in crate::ui) fn apply_auto_preset(player: &WinampPlayer, genre: &str) -> Task<Message> {
+pub(in crate::ui) fn apply_auto_preset(player: &mut WinampPlayer, genre: &str) -> Task<Message> {
     let Some(preset) = preset_for_genre(genre) else {
         return Task::none();
     };
     if !player.state.blocking_lock().eq_auto {
         return Task::none();
     }
+    // An AUTO preset is a built-in, so the applied custom (and with it the
+    // pick list's `Rename preset…` row) no longer describes the live curve.
+    player.applied_custom_preset = None;
     mutate_equalizer(player, |state| state.apply_eq_preset(preset))
 }
 
@@ -198,26 +201,33 @@ pub(in crate::ui) fn eq_bands_set_all(player: &mut WinampPlayer, gain: f32) -> T
 
 /// A preset pick from the equalizer's preset list.
 ///
-/// A built-in keeps today's whole-curve application verbatim; a saved custom
-/// applies its whole curve through the same `mutate_equalizer` path with the
-/// shared clamped setters, which leave the selection `None`, so the closed
-/// pick-list label keeps reading `Custom` for it; and the save row applies
-/// nothing — it opens the naming panel instead.
+/// A built-in keeps today's whole-curve application verbatim and clears the
+/// applied saved-custom name; a saved custom applies its whole curve through
+/// the same `mutate_equalizer` path with the shared clamped setters, which
+/// leave the selection `None`, so the closed pick-list label keeps reading
+/// `Custom` for it, and records its name as the applied custom; the save row
+/// applies nothing — it opens the naming panel instead — and the rename row
+/// opens that same panel prefilled with the applied custom's name.
 pub(in crate::ui) fn eq_preset_selected(
     player: &mut WinampPlayer,
     choice: PresetChoice,
 ) -> Task<Message> {
     match choice {
         PresetChoice::BuiltIn(preset) => {
+            player.applied_custom_preset = None;
             mutate_equalizer(player, |state| state.apply_eq_preset(preset))
         }
-        PresetChoice::Custom(preset) => mutate_equalizer(player, |state| {
-            state.set_eq_preamp(preset.preamp);
-            for (band, gain) in preset.bands.iter().enumerate() {
-                state.set_eq_band(band, *gain);
-            }
-        }),
+        PresetChoice::Custom(preset) => {
+            player.applied_custom_preset = Some(preset.name.clone());
+            mutate_equalizer(player, |state| {
+                state.set_eq_preamp(preset.preamp);
+                for (band, gain) in preset.bands.iter().enumerate() {
+                    state.set_eq_band(band, *gain);
+                }
+            })
+        }
         PresetChoice::Save => super::save_preset::toggle_save_preset(player),
+        PresetChoice::Rename => super::save_preset::open_rename_preset(player),
     }
 }
 

@@ -747,6 +747,13 @@ pub(crate) enum Message {
     // the save row, it acts only while the Save preset panel is open and the
     // flag is not persisted.
     DeletePresetSubmitted,
+    // The `RENAME PRESET` panel's Enter or `Save` button: renames the saved
+    // custom the panel was opened for, keeping its stored position and curve
+    // (reprompting inline on a blank name, a built-in's name, a colon, a line
+    // break, or another saved custom's name) and closes the panel. It acts
+    // only while that panel and its rename target are set; the mode and the
+    // panel are not persisted.
+    RenamePresetSubmitted,
     // The browse button row's `Save list` button: flips the naming panel for
     // the showing song list when the shared `Songs`, flat All Songs, or flat
     // Recently Played list is showing, loaded, and non-empty (the toggle is a

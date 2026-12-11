@@ -112,11 +112,15 @@ pub(super) fn apply_overlays<'a>(
         };
     }
     if player.save_preset_open {
-        return views::view_save_preset_overlay(
-            base,
-            &player.save_preset_name,
-            player.save_preset_note,
-        );
+        return if player.rename_preset_target.is_some() {
+            views::view_rename_preset_overlay(
+                base,
+                &player.save_preset_name,
+                player.save_preset_note,
+            )
+        } else {
+            views::view_save_preset_overlay(base, &player.save_preset_name, player.save_preset_note)
+        };
     }
     if player.play_url_open {
         return views::view_play_url_overlay(

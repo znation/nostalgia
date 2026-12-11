@@ -118,15 +118,22 @@ pub(super) fn preset_pick_list_label(preset: Option<Preset>) -> &'static str {
 }
 
 /// Builds the pick list's items for one refresh: the `Save preset…` row
-/// first, then the built-ins in [`PRESETS`] order, then `customs` in stored
-/// order. Rebuilt every refresh — [`PRESETS`] is static, but a saved custom's
-/// row appears the moment the naming panel saves it — and pure so the order
-/// is testable without an iced `Element`. The closed label still resolves
-/// through [`preset_pick_list_label`] unchanged: it names only built-ins, so
-/// an applied custom keeps reading [`CUSTOM_PRESET_LABEL`].
-pub(super) fn preset_choices(customs: &[CustomPreset]) -> Vec<PresetChoice> {
-    let mut choices = Vec::with_capacity(PRESETS.len() + customs.len() + 1);
+/// first, then `Rename preset…` when `has_applied_custom`, then the built-ins
+/// in [`PRESETS`] order, then `customs` in stored order. Rebuilt every
+/// refresh — [`PRESETS`] is static, but a saved custom's row appears the
+/// moment the naming panel saves it — and pure so the order is testable
+/// without an iced `Element`. The closed label still resolves through
+/// [`preset_pick_list_label`] unchanged: it names only built-ins, so an
+/// applied custom keeps reading [`CUSTOM_PRESET_LABEL`].
+pub(super) fn preset_choices(
+    customs: &[CustomPreset],
+    has_applied_custom: bool,
+) -> Vec<PresetChoice> {
+    let mut choices = Vec::with_capacity(PRESETS.len() + customs.len() + 2);
     choices.push(PresetChoice::Save);
+    if has_applied_custom {
+        choices.push(PresetChoice::Rename);
+    }
     choices.extend(PRESETS.iter().copied().map(PresetChoice::BuiltIn));
     choices.extend(customs.iter().cloned().map(PresetChoice::Custom));
     choices
@@ -352,8 +359,9 @@ where
 /// the applied curve the pick list shows (or `None`, drawn as [`CUSTOM_PRESET_LABEL`]), and picking
 /// one emits [`Message::EqPresetSelected`]; the pick list's items are rebuilt
 /// every refresh into a fresh `Vec<PresetChoice>` — the `Save preset…` row
-/// first, then the built-ins in [`PRESETS`] order, then the player's saved
-/// customs in stored order (see [`preset_choices`]). `preamp` and `bands` are
+/// first, then `Rename preset…` when `has_applied_custom`, then the built-ins
+/// in [`PRESETS`] order, then the player's saved customs in stored order (see
+/// [`preset_choices`]). `preamp` and `bands` are
 /// the stored gains the sliders
 /// start from. Every slider spans `GAIN_MIN_DB..=GAIN_MAX_DB` in 1 dB steps and emits its own
 /// change message, so dragging one routes a clamped gain back into shared state. The response curve
@@ -368,6 +376,7 @@ pub fn view_equalizer(
     bands: &[f32; BAND_COUNT],
     preset: Option<Preset>,
     customs: &[CustomPreset],
+    has_applied_custom: bool,
 ) -> Element<'static, Message> {
     let mut bands_row = Row::new().spacing(BAND_ROW_SPACING);
     for (index, frequency) in BAND_FREQUENCIES.iter().enumerate() {
@@ -427,7 +436,7 @@ pub fn view_equalizer(
                         // custom selects nothing there and keeps reading
                         // `Custom`.
                         PickList::new(
-                            preset_choices(customs),
+                            preset_choices(customs, has_applied_custom),
                             preset.map(PresetChoice::BuiltIn),
                             Message::EqPresetSelected,
                         )

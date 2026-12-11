@@ -143,8 +143,38 @@ fn deleting_the_applied_custom_leaves_the_applied_curve_untouched() {
 
     assert!(!player.save_preset_open);
     assert!(player.custom_eq_presets.is_empty());
+    assert_eq!(
+        player.applied_custom_preset, None,
+        "deleting the applied custom must drop the Rename row"
+    );
     let state = state.blocking_lock();
     assert_eq!(state.eq_preamp(), 2.5);
     assert_eq!(state.eq_bands(), bands);
     assert_eq!(state.eq_preset(), None);
+}
+
+// Deleting a different saved custom leaves the applied custom's name — and
+// so the pick list's `Rename preset…` row — alone.
+#[test]
+fn deleting_another_custom_leaves_the_applied_name_alone() {
+    let (mut player, _state) = test_player();
+    let applied = CustomPreset::from_curve(String::from("Very Fuzzed"), 2.5, [0.0; BAND_COUNT]);
+    let other = CustomPreset::from_curve(String::from("Morning Drive"), -1.0, [0.0; BAND_COUNT]);
+    player.custom_eq_presets.push(applied.clone());
+    player.custom_eq_presets.push(other);
+    let _ = update(
+        &mut player,
+        Message::EqPresetSelected(PresetChoice::Custom(applied)),
+    );
+    let _ = update(&mut player, Message::EqPresetSelected(PresetChoice::Save));
+    let _ = update(
+        &mut player,
+        Message::SavePresetNameChanged("Morning Drive".to_string()),
+    );
+    let _ = update(&mut player, Message::DeletePresetSubmitted);
+
+    assert!(!player.save_preset_open);
+    assert_eq!(player.custom_eq_presets.len(), 1);
+    assert_eq!(player.custom_eq_presets[0].name, "Very Fuzzed");
+    assert_eq!(player.applied_custom_preset.as_deref(), Some("Very Fuzzed"));
 }

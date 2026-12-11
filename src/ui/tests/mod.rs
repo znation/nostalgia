@@ -66,6 +66,7 @@ mod remote_menus_tests;
 mod remote_panels_tests;
 mod removal_tests;
 mod remove_all_tests;
+mod rename_preset_tests;
 mod reverse_tests;
 mod row_pitch_tests;
 mod save_list_tests;

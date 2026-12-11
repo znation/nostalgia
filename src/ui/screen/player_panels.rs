@@ -135,6 +135,7 @@ pub(super) fn view_player_panels(
                 &eq_bands,
                 eq_preset,
                 &player.custom_eq_presets,
+                player.applied_custom_preset.is_some(),
             ));
     }
 

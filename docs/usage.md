@@ -488,7 +488,18 @@ Escape, or opening any other panel closes it. An empty name keeps the panel open
 preset` note and saves nothing, a name containing `:` shows `Use it without a colon` (the
 settings line's separator is the colon), and a name carrying a line break (a multi-line paste
 can put one in the box) shows `Use one line`; typing clears the note. Saving over an existing custom's
-name (any case) keeps one row and replaces only its curve, keeping the name as first saved. The
+name (any case) keeps one row and replaces only its curve, keeping the name as first saved.
+While a saved custom is the curve the pick list last applied, the pick list also offers
+`Rename preset…` directly after `Save preset…`: choosing it opens `RENAME PRESET` over the
+equalizer with that preset's stored name in the box, selected so typing replaces it, and only
+`Save` and `Close` buttons. Enter or `Save` renames the saved preset in place, keeping its stored
+position, preamp, and band gains, so applying it afterwards yields the same curve; the pick-list
+row shows the new name and, for the applied preset, the playing curve and the `Custom` label stay
+put, `eq_preset=` is untouched, and the new name survives relaunches. Renaming refuses the same
+bad names as saving — blank, a colon, a line break — plus a built-in's name and a name another
+saved custom already uses (`A preset has that name`), keeping the panel open. The row is absent
+when no saved custom is applied, and applying a built-in or deleting the applied custom removes
+it. The
 panel's button row reads `Save`, `Delete`, `Close`: the box's Enter keeps submitting `Save`, and
 deleting is the button only — typing a saved custom's name (any case) and pressing `Delete`
 removes that custom and its pick-list row, keeping every other saved custom in stored order, and

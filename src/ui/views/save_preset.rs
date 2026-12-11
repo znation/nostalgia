@@ -1,5 +1,6 @@
-//! The transient Save preset panel: a modal overlay over the normal-mode
-//! screen with a name box that saves the equalizer's applied curve.
+//! The transient naming panels over the equalizer: the Save preset panel
+//! that saves the applied curve, and its rename mode that renames the saved
+//! custom the pick list last applied.
 
 use iced::Element;
 
@@ -19,6 +20,11 @@ pub const BUILT_IN_NAME_NOTE: &str = "Already a preset";
 /// keeps the panel open with this note and deletes nothing.
 pub const NO_SUCH_PRESET_NOTE: &str = "No such preset";
 
+/// The rename panel's note for a name another saved custom already carries:
+/// Enter refuses the name and changes nothing, so two rows cannot share one
+/// name.
+pub const PRESET_TAKEN_NAME_NOTE: &str = "A preset has that name";
+
 /// The panel's wording and messages, as the shared naming panel draws them.
 const NAMING: NamingPanel = NamingPanel {
     heading: "SAVE PRESET",
@@ -27,6 +33,19 @@ const NAMING: NamingPanel = NamingPanel {
     on_input: Message::SavePresetNameChanged,
     submit: Message::SavePresetSubmitted,
     delete: Some(Message::DeletePresetSubmitted),
+    close: Message::ToggleSavePreset,
+};
+
+/// The rename mode's wording and messages, drawn on the same naming-panel
+/// chrome. It has no `Delete` button; `Close` and the backdrop publish the
+/// same toggle as the Save preset panel.
+const RENAME_NAMING: NamingPanel = NamingPanel {
+    heading: "RENAME PRESET",
+    placeholder: "New name",
+    input_id: SAVE_PRESET_INPUT_ID,
+    on_input: Message::SavePresetNameChanged,
+    submit: Message::RenamePresetSubmitted,
+    delete: None,
     close: Message::ToggleSavePreset,
 };
 
@@ -46,4 +65,19 @@ pub fn view_save_preset_overlay<'a>(
     note: Option<&'static str>,
 ) -> Element<'a, Message> {
     view_naming_panel(NAMING, base, name, note)
+}
+
+/// Stacks the transient `RENAME PRESET` panel over `base`.
+///
+/// The panel reuses the Save preset panel's chrome and box id but heads
+/// itself `RENAME PRESET`, uses the `New name` placeholder, and draws only
+/// `Save` and `Close`; `Save` and Enter publish
+/// [`Message::RenamePresetSubmitted`], and `Close` and the backdrop publish
+/// [`Message::ToggleSavePreset`]. No state or curve is touched here.
+pub fn view_rename_preset_overlay<'a>(
+    base: Element<'a, Message>,
+    name: &'a str,
+    note: Option<&'static str>,
+) -> Element<'a, Message> {
+    view_naming_panel(RENAME_NAMING, base, name, note)
 }

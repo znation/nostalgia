@@ -110,7 +110,8 @@ pub use save_list::{
     SAVE_LIST_TAKEN_NAME_NOTE, view_rename_list_overlay, view_save_list_overlay,
 };
 pub use save_preset::{
-    BUILT_IN_NAME_NOTE, NO_SUCH_PRESET_NOTE, SAVE_PRESET_INPUT_ID, view_save_preset_overlay,
+    BUILT_IN_NAME_NOTE, NO_SUCH_PRESET_NOTE, PRESET_TAKEN_NAME_NOTE, SAVE_PRESET_INPUT_ID,
+    view_rename_preset_overlay, view_save_preset_overlay,
 };
 pub use seek_bar::view_seek_bar;
 pub use shade::view_shade_strip;
