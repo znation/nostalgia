@@ -104,7 +104,9 @@ pub(in crate::ui) fn request_artwork(player: &mut WinampPlayer) -> Task<Message>
 /// cache miss, so the open panel draws again with the image when it arrived and
 /// stays text-only when it did not. A transient failure only releases the
 /// claim, so a network blip does not suppress the cover for the rest of the
-/// session; the panel's next open fetches it again.
+/// session; the panel's next open fetches it again. Either failure prints one
+/// [`artwork_failure_report`] line, because the panel itself only goes
+/// text-only and the user otherwise has no clue why the cover is missing.
 pub(in crate::ui) fn artwork_loaded(
     player: &mut WinampPlayer,
     url: String,
@@ -112,8 +114,59 @@ pub(in crate::ui) fn artwork_loaded(
 ) -> Task<Message> {
     match result {
         Ok(handle) => player.artwork.record(url, Some(handle)),
-        Err(failure) if failure.is_retryable() => player.artwork.release(&url),
-        Err(_) => player.artwork.record(url, None),
+        Err(failure) => {
+            eprintln!("{}", artwork_failure_report(&url, &failure));
+            if failure.is_retryable() {
+                player.artwork.release(&url);
+            } else {
+                player.artwork.record(url, None);
+            }
+        }
     }
     Task::none()
+}
+
+/// Formats the one-line stderr report for a failed cover-art fetch: the URL is
+/// escaped with `Debug` because it is untrusted API input, and the trailing
+/// clause says whether another open will retry it, since a permanent failure
+/// hides that cover for the rest of the session. Pure, like the other report
+/// formatters, so the wording is testable without capturing stderr.
+fn artwork_failure_report(url: &str, failure: &crate::artwork::ArtworkFailure) -> String {
+    let retry = if failure.is_retryable() {
+        "; the next File info open will try again"
+    } else {
+        "; it will not be retried"
+    };
+    format!("cover art for {url:?} could not be loaded: {failure}{retry}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::artwork::ArtworkFailure;
+
+    #[test]
+    fn artwork_failure_report_names_the_url_and_whether_it_will_be_retried() {
+        let url = "https://example.test/art.jpg";
+        assert_eq!(
+            artwork_failure_report(url, &ArtworkFailure::transient("timed out")),
+            "cover art for \"https://example.test/art.jpg\" could not be loaded: timed out; \
+             the next File info open will try again"
+        );
+        assert_eq!(
+            artwork_failure_report(url, &ArtworkFailure::permanent("HTTP 404")),
+            "cover art for \"https://example.test/art.jpg\" could not be loaded: HTTP 404; \
+             it will not be retried"
+        );
+    }
+
+    #[test]
+    fn artwork_failure_report_escapes_control_characters_in_the_url() {
+        let report = artwork_failure_report(
+            "https://example.test/art\u{1b}[2J.jpg",
+            &ArtworkFailure::permanent("HTTP 404"),
+        );
+        assert!(!report.contains('\u{1b}'), "{report:?}");
+        assert!(report.contains("\\u{1b}"), "{report:?}");
+    }
 }
