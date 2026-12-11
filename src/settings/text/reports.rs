@@ -95,7 +95,7 @@ pub(super) fn not_a_key_value_line_report(number: usize, line: &str) -> String {
     format!(
         "ignoring settings line {number} ({}): it is not a key=value line, so \
          nothing is loaded from it; the other settings lines still load",
-        echo_line(line),
+        echo_bounded(line),
     )
 }
 
@@ -108,7 +108,7 @@ pub(super) fn unknown_key_report(number: usize, key: &str) -> String {
     format!(
         "ignoring settings line {number}: unknown key '{}', so no setting \
          is loaded from it; the other settings lines still load",
-        escaped(key),
+        echo_bounded(key),
     )
 }
 
@@ -123,7 +123,7 @@ pub(super) fn unusable_value_report(number: usize, key: &str) -> String {
     format!(
         "ignoring settings line {number}: the '{}' value cannot be used, \
          so that setting keeps the value it already had; the other settings lines still load",
-        escaped(key),
+        echo_bounded(key),
     )
 }
 
@@ -147,7 +147,7 @@ pub(super) fn unusable_key_binding_report(
     value: &str,
     problem: KeyBindingProblem,
 ) -> String {
-    let (key, value) = (escaped(key), escaped(value));
+    let (key, value) = (echo_bounded(key), echo_bounded(value));
     match problem {
         KeyBindingProblem::UnknownAction => format!(
             "ignoring settings line {number}: '{key}' names an unknown action, so no \
@@ -167,13 +167,13 @@ pub(super) fn unusable_key_binding_report(
     }
 }
 
-/// The line as a report echoes it: whole when it fits
-/// [`REPORT_ECHO_LIMIT`], else the leading characters and a truncation
-/// marker, so a bloated id-list line does not fill the report. Each echoed
+/// The text as a report echoes it: whole when it fits [`REPORT_ECHO_LIMIT`],
+/// else the leading characters and a truncation marker, so a bloated id-list
+/// line, settings key, or keysym value does not fill the report. Each echoed
 /// character is escaped, so a control character or a direction-override
 /// character reads as text instead of driving the terminal.
-fn echo_line(line: &str) -> String {
-    let mut chars = line.chars();
+fn echo_bounded(text: &str) -> String {
+    let mut chars = text.chars();
     let mut echo = String::new();
     for character in chars.by_ref().take(REPORT_ECHO_LIMIT) {
         echo.extend(character.escape_debug());
@@ -182,10 +182,4 @@ fn echo_line(line: &str) -> String {
         echo.push('…');
     }
     echo
-}
-
-/// Text from the settings file as a report carries it: debug-escaped, so a
-/// control character cannot reach the terminal raw.
-fn escaped(text: &str) -> String {
-    text.escape_debug().to_string()
 }

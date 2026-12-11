@@ -5,6 +5,30 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Settings reports echo an unbounded key or keysym value to stderr (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** A settings file whose unrecognized key, `key-<action>` action name, or malformed
+keysym value is very long makes startup print that whole text in the line's report. The file
+store reads up to 1 MiB and prints up to 20 individual reports, so a hand-edited or damaged file
+can flood the terminal with many megabytes of key text at launch.
+
+**Reproduction.** `Settings::from_text_with_reports` on a line with a 207-character unknown key
+followed by `=1`, or on `key-play=` followed by a 201-character malformed keysym, returned a
+report containing the full key or value. The report for a stray line with no `=` was already
+bounded.
+
+**Cause.** In `src/settings/text/reports.rs`, `unknown_key_report`,
+`unusable_value_report`, and `unusable_key_binding_report` escaped the whole key (and, for the
+last, the whole value) through `escaped`, while `not_a_key_value_line_report` cut its line echo
+to `REPORT_ECHO_LIMIT` first.
+
+**Fix.** One `echo_bounded` helper now performs the limit-then-escape echo for a stray line, a
+settings key, and a keysym value, so none of the untrusted text can fill the report with its
+tail.
+
+**Validation gap:** none (closest) — the existing suite had no long-key or long-value case, but a
+direct unit test reproduced it without a fake or a real bounded run.
+
 ### Remote control accepts a `play-url` URL containing a control character (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** `parse_line("play-url https://example.com/a\tb")` returned

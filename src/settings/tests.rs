@@ -1803,6 +1803,24 @@ fn from_text_keeps_an_all_empty_recently_played_value_silent() {
     assert!(reports.is_empty(), "{reports:?}");
 }
 
+// A settings file can carry a huge unrecognized key or a huge malformed
+// keysym value; the report echoes neither whole. Both are cut to the report's
+// echo limit like a stray line is, so one damaged file cannot flood stderr
+// with one line's worth of key text.
+#[test]
+fn from_text_bounds_the_key_and_value_a_report_echoes() {
+    let key = format!("{}_unknown", "k".repeat(200));
+    let value = format!("y{}", "z".repeat(200));
+    let text = format!("{key}=1\nkey-play={value}\n");
+    let (loaded, reports) = Settings::from_text_with_reports(&text);
+    assert_eq!(loaded, Settings::default());
+    assert_eq!(reports.len(), 2, "{reports:?}");
+    assert!(!reports[0].contains(&key), "{:?}", reports[0]);
+    assert!(reports[0].contains('…'), "{:?}", reports[0]);
+    assert!(!reports[1].contains(&value), "{:?}", reports[1]);
+    assert!(reports[1].contains('…'), "{:?}", reports[1]);
+}
+
 // `from_text` is the one-report form of `from_text_with_reports`: the two
 // must agree on the snapshot they build, whatever the reports are.
 #[test]
