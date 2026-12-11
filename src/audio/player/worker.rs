@@ -540,16 +540,37 @@ pub(in crate::audio) fn preload_failure_report(url: &str, error: &impl Display) 
     format!("audio preload failed for {url:?}: {error}")
 }
 
+/// Opens a fresh player for `preview` at the remembered gain, balance, and
+/// equalizer. Both paths that install a new player — the play handler and the
+/// preloaded install — build it through here, so a fresh selection always
+/// starts with the same settings and the decoded preview queued.
+fn new_player<P, D>(
+    create_player: &mut impl FnMut(Option<&str>) -> Result<P, String>,
+    device_name: Option<&str>,
+    settings: PlaybackSettings,
+    preview: D,
+) -> Result<P, String>
+where
+    P: WorkerPlayer<Preview = D>,
+{
+    let next = create_player(device_name)?;
+    next.set_volume(settings.volume);
+    next.set_balance(settings.balance);
+    next.set_equalizer(settings.equalizer);
+    next.append(preview);
+    Ok(next)
+}
+
 /// Installs a held preload's decoded preview: appended to the live player
 /// when it has already played to its end — the queue is empty, so the append
 /// starts immediately and no download sits between the tracks — or through
 /// the fresh-player swap when the previous preview is still sounding, so a
 /// mid-track selection still replaces it right away. Both arms start at the
 /// remembered gain, balance, and equalizer: the ended player already carries
-/// them, and the fresh one is set like `handle_play`'s installs. Returns
-/// whether a player accepted the preview; a refused device stops and drops
-/// the previous player, so a failed install never leaves the old preview
-/// audible under the new selection's name.
+/// them, and the fresh one is built by [`new_player`]. Returns whether a
+/// player accepted the preview; a refused device stops and drops the previous
+/// player, so a failed install never leaves the old preview audible under the
+/// new selection's name.
 fn install_preloaded<P, D>(
     player: &mut Option<P>,
     settings: PlaybackSettings,
@@ -568,12 +589,8 @@ where
             player.play();
             true
         }
-        _ => match create_player(device_name) {
+        _ => match new_player(create_player, device_name, settings, preview) {
             Ok(next) => {
-                next.set_volume(settings.volume);
-                next.set_balance(settings.balance);
-                next.set_equalizer(settings.equalizer);
-                next.append(preview);
                 *player = Some(next);
                 true
             }
@@ -651,7 +668,7 @@ where
     // A fresh player per track replaces the previous one, so a new selection
     // does not queue behind the old track. It starts at the remembered gain
     // rather than rodio's full-volume default.
-    let next = match create_player(device_name) {
+    let next = match new_player(create_player, device_name, settings, preview) {
         Ok(next) => next,
         Err(error) => {
             if let Some(player) = player.as_ref() {
@@ -665,10 +682,6 @@ where
             return true;
         }
     };
-    next.set_volume(settings.volume);
-    next.set_balance(settings.balance);
-    next.set_equalizer(settings.equalizer);
-    next.append(preview);
     *player = Some(next);
     false
 }
