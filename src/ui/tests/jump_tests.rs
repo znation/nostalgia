@@ -49,6 +49,30 @@ fn jumps_with_no_songs_loaded_do_nothing() {
     assert_message_schedules_no_work(&mut player, Message::JumpTracksForward);
 }
 
+// The remote ten-song commands carry the same messages as keypad 1 and 3, so
+// ForwardTen lands ten rows on from the current song and BackTen ten rows back,
+// and both schedule nothing with no song list.
+#[test]
+fn remote_ten_song_jumps_jump_like_the_keypad_ones() {
+    let (mut player, _state) = player_jumping_from("song-3");
+    assert_track_selected(
+        update(&mut player, crate::ipc::Command::ForwardTen.message()),
+        0,
+        13,
+    );
+
+    let (mut player, _state) = player_jumping_from("song-15");
+    assert_track_selected(
+        update(&mut player, crate::ipc::Command::BackTen.message()),
+        0,
+        5,
+    );
+
+    let (mut player, _state) = test_player();
+    assert_message_schedules_no_work(&mut player, crate::ipc::Command::BackTen.message());
+    assert_message_schedules_no_work(&mut player, crate::ipc::Command::ForwardTen.message());
+}
+
 // The keypad 1/3 jump follows the landed row the way Next does: it reveals it,
 // scrolling only as far as needed. From song-15 back to index 5 with a two-row
 // viewport showing rows 3 and 4, the landed row sits below the viewport, so the

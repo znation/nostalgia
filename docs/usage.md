@@ -651,7 +651,8 @@ be running with an environment this shell does not share — and exits with stat
 
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
 `--fade-stop`, `--next`, `--prev`, `--next-album`, `--prev-album`, `--first-track`,
-`--last-track`, `--shade`, `--unshade`, `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--repeat`,
+`--last-track`, `--back-10`, `--forward-10`, `--shade`, `--unshade`,
+`--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
 `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
@@ -668,7 +669,10 @@ exactly like their local controls: `play` and `pause` are the transport's explic
 Pause, `prev` follows the Previous button's three-second restart rule, `next-album`/`prev-album`
 step to the first song of the next/previous album in the showing list, `first-track`/`last-track`
 play the first/last song of the showing list exactly like Ctrl+Z/Ctrl+B and the OPTIONS
-`Start of list`/`End of list` rows, changing nothing when no song list is showing, `fade-stop` runs the
+`Start of list`/`End of list` rows, changing nothing when no song list is showing,
+`back-10`/`forward-10` jump ten songs back or forward in the showing list exactly like keypad 1
+and 3 and the OPTIONS `10 songs back` and `10 songs forward` rows, clamping at the list ends and
+doing nothing when no song list is showing, `fade-stop` runs the
 player's graceful stop — while a preview plays it fades the volume down over the saved fade-out
 length and then stops, exactly like Shift+V, a Shift-held Stop click, and the OPTIONS
 `Stop with fadeout` row, and while paused or stopped it acts as a plain Stop. It takes no value,
@@ -711,8 +715,9 @@ closes the panel with an empty box while a refusal (a non-`https` URL, an intern
 leaves it open with the same inline report a typed URL gets; the command still exits 0 because the player
 accepted it before the play resolved. `playlist-window`, `visualization-window`, `equalizer`,
 `library`, `repeat`, `shuffle`, `always-on-top`, `time-display`, `autoscroll`,
-`stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`, and
-`last-track` take no argument and refuse one in the same usage-error style as a
+`stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
+`last-track`, `back-10`, and `forward-10` take no argument and refuse one in the same
+usage-error style as a
 malformed `volume` level. `--fade-out` needs one whole number of seconds from 1 to 10: a missing
 value, zero, a value above 10, a fractional or non-numeric value, or a value followed by an extra
 argument prints a usage error and exits with status 2 without contacting the player. A seek past

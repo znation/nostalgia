@@ -73,6 +73,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit
   --next, --prev, --next-album, --prev-album, --first-track, --last-track
+  --back-10, --forward-10
   --shade, --unshade
   --playlist-window, --visualization-window
   --equalizer, --library
@@ -116,6 +117,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--prev-album" => CliAction::Remote(Command::PreviousAlbum),
         "--first-track" => CliAction::Remote(Command::FirstTrack),
         "--last-track" => CliAction::Remote(Command::LastTrack),
+        "--back-10" => CliAction::Remote(Command::BackTen),
+        "--forward-10" => CliAction::Remote(Command::ForwardTen),
         "--shade" => CliAction::Remote(Command::Shade),
         "--unshade" => CliAction::Remote(Command::Unshade),
         "--playlist-window" => CliAction::Remote(Command::PlaylistWindow),
@@ -491,6 +494,11 @@ mod tests {
             run(&["--last-track"]),
             CliAction::Remote(Command::LastTrack)
         );
+        assert_eq!(run(&["--back-10"]), CliAction::Remote(Command::BackTen));
+        assert_eq!(
+            run(&["--forward-10"]),
+            CliAction::Remote(Command::ForwardTen)
+        );
         assert_eq!(run(&["--shade"]), CliAction::Remote(Command::Shade));
         assert_eq!(run(&["--unshade"]), CliAction::Remote(Command::Unshade));
         assert_eq!(
@@ -761,6 +769,13 @@ mod tests {
             }
         );
         assert_eq!(
+            run(&["--back-10", "3"]),
+            CliAction::ExtraArgument {
+                flag: "--back-10".into(),
+                extra: "3".into(),
+            }
+        );
+        assert_eq!(
             run(&["--play-url", "https://example.com/live", "extra"]),
             CliAction::ExtraArgument {
                 flag: "--play-url".into(),
@@ -926,6 +941,8 @@ mod tests {
             "--prev-album",
             "--first-track",
             "--last-track",
+            "--back-10",
+            "--forward-10",
             "--shade",
             "--unshade",
             "--playlist-window",

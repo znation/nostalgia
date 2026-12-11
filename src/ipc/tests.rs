@@ -23,6 +23,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::PreviousAlbum,
         Command::FirstTrack,
         Command::LastTrack,
+        Command::BackTen,
+        Command::ForwardTen,
         Command::Shade,
         Command::Unshade,
         Command::PlaylistWindow,
@@ -84,6 +86,14 @@ fn each_command_maps_to_its_player_message() {
     ));
     assert!(matches!(Command::FirstTrack.message(), Message::FirstTrack));
     assert!(matches!(Command::LastTrack.message(), Message::LastTrack));
+    assert!(matches!(
+        Command::BackTen.message(),
+        Message::JumpTracksBack
+    ));
+    assert!(matches!(
+        Command::ForwardTen.message(),
+        Message::JumpTracksForward
+    ));
     assert!(matches!(
         Command::Shade.message(),
         Message::SetWindowShade(true)
@@ -399,6 +409,8 @@ fn an_unknown_or_malformed_line_is_refused() {
         "seek-forward 5",
         "first-track now",
         "last-track now",
+        "back-10 now",
+        "forward-10 3",
     ] {
         assert!(parse_line(line).is_err(), "{line:?}");
     }
@@ -422,6 +434,8 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok autoscroll\n", &Command::Autoscroll), None);
     assert_eq!(refusal("ok first-track\n", &Command::FirstTrack), None);
     assert_eq!(refusal("ok last-track\n", &Command::LastTrack), None);
+    assert_eq!(refusal("ok back-10\n", &Command::BackTen), None);
+    assert_eq!(refusal("ok forward-10\n", &Command::ForwardTen), None);
     assert_eq!(refusal("ok seek 42\n", &Command::Seek(42)), None);
     assert_eq!(refusal("ok seek-back\n", &Command::SeekBack), None);
     assert_eq!(refusal("ok seek-forward\n", &Command::SeekForward), None);

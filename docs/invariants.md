@@ -4257,7 +4257,12 @@ from their wire lines `seek-back` and `seek-forward`, and map to `Message::SeekB
 `Message::SeekForward` — the same messages the Left and Right arrows, keypad 7 and 9, and the
 OPTIONS `Back 5 seconds` and `Fwd 5 seconds` rows publish — so a remote step forwards the same
 signed five-second offset as the arrows and changes nothing with no preview loaded. An argument
-after either is refused by the same extra-argument check. The `quit` command takes no argument,
+after either is refused by the same extra-argument check. The `back-10` and `forward-10` commands
+take no argument, parse back from their wire lines `back-10` and `forward-10`, and map to
+`Message::JumpTracksBack` and `Message::JumpTracksForward` — the same messages keypad 1 and 3 and
+the OPTIONS `10 songs back` and `10 songs forward` rows publish — so a remote ten-song jump runs
+the same `jump_ten_tracks` path, clamps at the list ends, and changes nothing with no song list
+showing. An argument after either is refused by the same extra-argument check. The `quit` command takes no argument,
 parses back from its wire line `quit`, and maps to `Message::CloseWindow` — the same message the title bar's
 `✕` publishes — so a remote quit exits through the existing close path. Its `ok quit` reply is
 written before `Message::CloseWindow` is queued, so a client never reports a refusal for a player
@@ -4335,6 +4340,7 @@ CLI flags.
 - `seek_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
 - `every_command_parses_back_from_its_wire_line` (in `src/ipc/tests.rs`)
 - `each_command_maps_to_its_player_message` (in `src/ipc/tests.rs`)
+- `remote_ten_song_jumps_jump_like_the_keypad_ones` (in `src/ui/tests/jump_tests.rs`)
 - `remote_window_commands_toggle_the_separate_windows` (in `src/ui/tests/window_tests.rs`)
 - `remote_repeat_command_flips_the_repeat_flag` (in `src/ui/tests/transport_tests.rs`)
 - `remote_shuffle_command_flips_the_shuffle_flag` (in `src/ui/tests/transport_tests.rs`)

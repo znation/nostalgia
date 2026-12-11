@@ -24,9 +24,10 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// stop-after-current, manual-advance, always-on-top, time-display, and
 /// autoscroll commands toggle their flags, the fade-stop command runs the
 /// player's graceful fade-out and stop, the fade-out command stores a chosen
-/// fade length and then runs that same stop, and the seek-back and seek-forward
-/// commands step the preview by the arrows' five seconds, exactly as the local
-/// controls do.
+/// fade length and then runs that same stop, the seek-back and seek-forward
+/// commands step the preview by the arrows' five seconds, and the back-ten and
+/// forward-ten commands jump the playing selection ten songs back or forward,
+/// exactly as the local controls do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// Start or resume playback.
@@ -56,6 +57,12 @@ pub enum Command {
     /// Step to the last track of the showing list, like Ctrl+B and the
     /// OPTIONS `End of list` row.
     LastTrack,
+    /// Jump ten songs back in the showing list, like keypad 1 and the
+    /// OPTIONS `10 songs back` row.
+    BackTen,
+    /// Jump ten songs forward in the showing list, like keypad 3 and the
+    /// OPTIONS `10 songs forward` row.
+    ForwardTen,
     /// Roll the window up into shade mode.
     Shade,
     /// Restore a shaded window.
@@ -111,8 +118,8 @@ pub enum Command {
 
 impl Command {
     /// The canonical wire line for this command: the listener parses exactly
-    /// this spelling (such as `first-track` or `last-track`), so a client never
-    /// sends a form the listener would reject.
+    /// this spelling (such as `first-track`, `last-track`, `back-10`, or
+    /// `forward-10`), so a client never sends a form the listener would reject.
     #[must_use]
     pub fn line(&self) -> String {
         match self {
@@ -127,6 +134,8 @@ impl Command {
             Self::PreviousAlbum => "prev-album".to_string(),
             Self::FirstTrack => "first-track".to_string(),
             Self::LastTrack => "last-track".to_string(),
+            Self::BackTen => "back-10".to_string(),
+            Self::ForwardTen => "forward-10".to_string(),
             Self::Shade => "shade".to_string(),
             Self::Unshade => "unshade".to_string(),
             Self::PlaylistWindow => "playlist-window".to_string(),
@@ -152,9 +161,9 @@ impl Command {
     }
 
     /// The [`Message`] this command delivers to the running player. The
-    /// transport, window, panel, fade, and edge-jump messages are the same ones
-    /// the on-screen controls and keyboard send, so a remote command cannot drift
-    /// from local behavior.
+    /// transport, window, panel, fade, edge-jump, and ten-song jump messages are
+    /// the same ones the on-screen controls and keyboard send, so a remote
+    /// command cannot drift from local behavior.
     #[must_use]
     pub(crate) fn message(&self) -> Message {
         match self {
@@ -171,6 +180,8 @@ impl Command {
             Self::PreviousAlbum => Message::PreviousAlbum,
             Self::FirstTrack => Message::FirstTrack,
             Self::LastTrack => Message::LastTrack,
+            Self::BackTen => Message::JumpTracksBack,
+            Self::ForwardTen => Message::JumpTracksForward,
             Self::Shade => Message::SetWindowShade(true),
             Self::Unshade => Message::SetWindowShade(false),
             Self::PlaylistWindow => Message::TogglePlaylistWindow,
@@ -211,8 +222,9 @@ impl Command {
 /// [`Command::PlayUrl`] the whole remainder of the line after the name,
 /// trimmed, so a URL's own spaces and punctuation survive. The panel commands
 /// [`Command::EqualizerPanel`], [`Command::LibraryPanel`], [`Command::FadeStop`],
-/// [`Command::FirstTrack`], [`Command::LastTrack`], and the relative seeks
-/// [`Command::SeekBack`] and [`Command::SeekForward`], take no argument, like
+/// [`Command::FirstTrack`], [`Command::LastTrack`], the relative seeks
+/// [`Command::SeekBack`] and [`Command::SeekForward`], and the ten-song jumps
+/// [`Command::BackTen`] and [`Command::ForwardTen`], take no argument, like
 /// the other toggles. Surrounding
 /// whitespace (including the client's trailing newline) is ignored, but a
 /// missing or extra argument is refused rather than guessed at, so a garbled
@@ -264,6 +276,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "prev-album" => Command::PreviousAlbum,
         "first-track" => Command::FirstTrack,
         "last-track" => Command::LastTrack,
+        "back-10" => Command::BackTen,
+        "forward-10" => Command::ForwardTen,
         "shade" => Command::Shade,
         "unshade" => Command::Unshade,
         "playlist-window" => Command::PlaylistWindow,
