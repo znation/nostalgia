@@ -17,8 +17,9 @@
 //! `now_playing::text`), `seek_bar`, `transport`, `equalizer`, and `modal` (the shared modal
 //! overlay the transient panels stack through, plus the naming panel the two Save panels,
 //! Play URL, and the Edit note box share),
-//! `file_info`, `jump_time`, `jump_file`, `save_list`, `save_preset`, `play_url`, and
-//! `preferences` — while the chrome
+//! `file_info`, `jump_time`, `jump_file`, `save_list`, `save_preset`, `play_url`,
+//! `preferences`, `playlist` (the playlist editor window's title bar and shade strip), and
+//! `visualization` (the visualization window's field and title bar) — while the chrome
 //! helpers, slider specs, and track-length formatting the panels share ([`spacer`],
 //! [`labeled_button`], [`fixed_width_button`], [`chrome_text_input`], [`chrome_slider`], and
 //! [`format_track_time`]) live here. The transient overlays are `about`, `options`, `file_info`,
@@ -182,17 +183,15 @@ fn spacer(width: f32) -> Space {
 
 /// A button showing a single text label that emits `message` on press.
 ///
-/// The browse Back, Open, Top, Sort, Reload, Save list, Clear, All Songs,
-/// All Albums, Playlists, Genres, Years, Composers, Recently Added, Recently
-/// Played, and Retry buttons, the options menu's rows, and the transient
-/// panels' Close / Save / Delete buttons call this directly; the equalizer panel's
-/// on/off button reaches it through [`toggle_button`] with its own face
-/// (the pixel-font split's part 3/4);
-/// the transport row's five glyph buttons (Previous, Play, Pause, Stop, Next),
-/// the library footer's compact strip, and the row's `≡` options button reach it
-/// through [`fixed_width_button`]; the Repeat and Shuffle LED toggles and the
-/// title bar's and shade bar's own buttons build fixed-width widgets directly. They
-/// all build the same
+/// Word-labelled buttons call this directly: the browse navigation, list, and
+/// search-row buttons, the options menu's rows, the transient panels' action
+/// and `Close` buttons, and the browse row's `Sign in again`; the equalizer
+/// panel's on/off button reaches it through [`toggle_button`] with its own
+/// face; the transport row's five glyph buttons (Previous, Play, Pause, Stop,
+/// Next), the library footer's compact strip, and the row's `≡` options button
+/// reach it through [`fixed_width_button`]; the Repeat and Shuffle LED toggles
+/// and the title bar's and shade bar's own buttons build fixed-width widgets
+/// directly. They all build the same
 /// `Button::new(Text::new(..)).on_press(..)` widget, so that expression lives
 /// here once instead of being repeated at every call site. The label is
 /// `'static` — a literal, or a `&'static str` such as
@@ -206,8 +205,8 @@ fn labeled_button(label: &'static str, message: Message) -> Button<'static, Mess
 /// A [`labeled_button`]-style button whose label draws with `font`: the pixel-font
 /// split gives every in-scope button an explicit face (word buttons take the
 /// letterform face through `theme::ui_font`, glyph buttons the shape-glyph face
-/// through `theme::shape_font` — see `theme` in `src/ui/theme.rs`), while the
-/// views later parts convert keep sharing [`labeled_button`].
+/// through `theme::shape_font` — see `theme` in `src/ui/theme.rs`), while
+/// [`labeled_button`] keeps the default system face.
 fn text_button(
     label: &'static str,
     font: iced::Font,
@@ -263,11 +262,11 @@ fn fixed_width_toggle_button(
 /// keystroke, and the `submit` message Enter publishes. Every chrome text box
 /// in the app builds through here — the library search box ([`browse`]), the
 /// Jump to time box ([`jump_time`]), the Jump to File filter box
-/// ([`jump_file`]), the Preferences fade-length box ([`preferences`]), and the
-/// name box the shared naming panel draws ([`modal::view_naming_panel`], used
-/// by the two Save panels, Play URL, and Edit note) — so they all draw with
-/// [`style::chrome_text_input_style`] and none can drift to a different bevel
-/// or lose its submit-on-Enter binding.
+/// ([`jump_file`]), the Preferences fade-length, title-format, and skin-file
+/// boxes ([`preferences`]), and the name box the shared naming panel draws
+/// ([`modal::view_naming_panel`], used by the two Save panels, Play URL, and
+/// Edit note) — so they all draw with [`style::chrome_text_input_style`] and
+/// none can drift to a different bevel or lose its submit-on-Enter binding.
 fn chrome_text_input<'a>(
     placeholder: &str,
     value: &str,
@@ -283,11 +282,12 @@ fn chrome_text_input<'a>(
 }
 
 /// The size the modal panels' headings (`ABOUT NOSTALGIA`, `EDIT NOTE`, `FILE
-/// INFO`, `JUMP TO FILE`, `JUMP TO TIME`, `OPTIONS`, `PLAY URL`, `SAVE LIST`,
-/// `SAVE PRESET`, `SORT`, `BROWSE`) and jump-file match rows draw at. The
-/// pixel-font split re-based the panels' 18 px texts onto the 8-px grid the
-/// vendored faces draw crisp at; named here so the grid claim is one testable
-/// pin instead of a literal per panel (the pin test in the `tests` submodule).
+/// INFO`, `JUMP TO FILE`, `JUMP TO TIME`, `OPTIONS`, `PLAY URL`,
+/// `PREFERENCES`, `SAVE LIST`, `SAVE PRESET`, `SORT`, `BROWSE`) and jump-file
+/// match rows draw at. The pixel-font split re-based the panels' 18 px texts
+/// onto the 8-px grid the vendored faces draw crisp at; named here so the grid
+/// claim is one testable pin instead of a literal per panel (the pin test in
+/// the `tests` submodule).
 pub(super) const PANEL_TEXT_SIZE: f32 = 16.0;
 
 /// The volume slider's silence floor, the same lower bound
