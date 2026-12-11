@@ -96,6 +96,11 @@ impl SpectrumMeter {
 
     /// Adds one interleaved sample, downmixing every complete frame to mono
     /// and overwriting the oldest mono sample once the ring is full.
+    ///
+    /// Production audio reaches the ring through [`Self::push_batch`]; this
+    /// single-sample form is what the meter's own tests drive, so the downmix
+    /// and ring rules stay testable without a source.
+    #[cfg(test)]
     pub(super) fn push(&self, sample: f32, channels: u16) {
         if channels == 0 {
             return;
@@ -104,6 +109,24 @@ impl SpectrumMeter {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .push(sample, channels);
+    }
+
+    /// Adds `samples`, every one an interleaved sample at `channels` channels,
+    /// under one lock. [`MeterSource`] hands its audio over in batches so the
+    /// audio thread does not take the window's mutex once per sample; the
+    /// ring's contents are the same as downmixing and recording each sample in
+    /// order, including a frame split across two batches.
+    pub(super) fn push_batch(&self, samples: &[f32], channels: u16) {
+        if channels == 0 || samples.is_empty() {
+            return;
+        }
+        let mut window = self
+            .window
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for &sample in samples {
+            window.push(sample, channels);
+        }
     }
 
     /// Copies the window in chronological order, then analyzes it outside the
@@ -204,18 +227,52 @@ impl SpectrumWindow {
     }
 }
 
+/// How many interleaved samples [`MeterSource`] gathers before it hands them
+/// to [`SpectrumMeter`] under one lock. The audio thread otherwise takes the
+/// window's mutex once per sample — 88,200 times a second on a stereo 44.1 kHz
+/// preview — while the ring only needs to be current within a few milliseconds
+/// for the quarter-second spectrum poll. A batch of 64 is about 0.7 ms of
+/// stereo audio, so a poll can lag the live signal by at most 63 of the
+/// `2048`-sample analysis window's samples.
+pub(super) const METER_PUSH_BATCH: usize = 64;
+
 /// A [`Source`] adapter that records every sample into `meter` and returns it
 /// unchanged, so the spectrum reflects the audio the worker actually pulls.
+///
+/// The samples are handed to the meter in [`METER_PUSH_BATCH`] batches, one
+/// lock each, instead of one lock per sample; a partial batch is flushed when
+/// the source ends or before a seek, so no pulled sample is dropped from the
+/// window except the ones a successful seek discards with the rest of it.
 pub(super) struct MeterSource<S> {
     inner: S,
     meter: Arc<SpectrumMeter>,
+    pending: [f32; METER_PUSH_BATCH],
+    pending_len: usize,
 }
 
 impl<S: Source> MeterSource<S> {
     /// Wraps `inner`, recording its sample rate for the analysis.
     pub(super) fn new(inner: S, meter: Arc<SpectrumMeter>) -> Self {
         meter.set_sample_rate(inner.sample_rate().get());
-        Self { inner, meter }
+        Self {
+            inner,
+            meter,
+            pending: [0.0; METER_PUSH_BATCH],
+            pending_len: 0,
+        }
+    }
+
+    /// Hands the gathered samples to the meter under one lock and empties the
+    /// batch. Does nothing when no sample is waiting.
+    fn flush(&mut self) {
+        if self.pending_len == 0 {
+            return;
+        }
+        self.meter.push_batch(
+            &self.pending[..self.pending_len],
+            self.inner.channels().get(),
+        );
+        self.pending_len = 0;
     }
 }
 
@@ -223,8 +280,17 @@ impl<S: Source> Iterator for MeterSource<S> {
     type Item = Sample;
 
     fn next(&mut self) -> Option<Self::Item> {
-        let sample = self.inner.next()?;
-        self.meter.push(sample, self.inner.channels().get());
+        let Some(sample) = self.inner.next() else {
+            // The preview ended: give the meter the samples still waiting so
+            // the final window is complete for a poll after the last pull.
+            self.flush();
+            return None;
+        };
+        self.pending[self.pending_len] = sample;
+        self.pending_len += 1;
+        if self.pending_len == METER_PUSH_BATCH {
+            self.flush();
+        }
         Some(sample)
     }
 
@@ -235,6 +301,13 @@ impl<S: Source> Source for MeterSource<S> {
     forward_source_reads!();
 
     fn try_seek(&mut self, pos: Duration) -> Result<(), SeekError> {
+        // Record the samples pulled before the seek first: their partial
+        // interleaved frame must survive the seek (rodio leaves the next
+        // sample on the same channel), and the meter's `clear` already keeps
+        // that partial frame while discarding the analyzed window. Flushing
+        // only after a successful seek would lose the pre-seek downmix when
+        // the seek is refused.
+        self.flush();
         self.inner.try_seek(pos)?;
         self.meter.clear();
         Ok(())

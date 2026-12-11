@@ -269,7 +269,9 @@ fn meter_source_failed_seek_keeps_the_recorded_window() {
     let meter = Arc::new(SpectrumMeter::default());
     let mut source = MeterSource::new(SeekableSource::failing(samples), Arc::clone(&meter));
 
-    let _: Vec<f32> = source.by_ref().take(4).collect();
+    // Reading to the end flushes the source's pending batch, the same way the
+    // last pull before a preview ends does.
+    let _: Vec<f32> = source.by_ref().collect();
     let before = meter.recorded();
     assert!(
         !before.is_empty(),
@@ -284,6 +286,65 @@ fn meter_source_failed_seek_keeps_the_recorded_window() {
         meter.recorded(),
         before,
         "a failed seek must leave the recorded window intact"
+    );
+}
+
+// A full batch reaches the ring before the source ends, so a live preview's
+// spectrum poll sees recent audio instead of only what a finished source
+// flushed. The batch size is the meter's own, and the first batch's samples
+// are mono (one channel), so each one is recorded as itself.
+#[test]
+fn meter_source_flushes_each_full_batch() {
+    let total = METER_PUSH_BATCH * 2;
+    let samples: Vec<f32> = (0..total).map(|index| index as f32).collect();
+    let buffer = rodio::buffer::SamplesBuffer::new(
+        ChannelCount::new(1).unwrap(),
+        SampleRate::new(44_100).unwrap(),
+        samples.clone(),
+    );
+    let meter = Arc::new(SpectrumMeter::default());
+    let mut source = MeterSource::new(buffer, Arc::clone(&meter));
+
+    source.by_ref().take(METER_PUSH_BATCH).for_each(drop);
+    assert_eq!(
+        meter.recorded(),
+        samples[..METER_PUSH_BATCH].to_vec(),
+        "a full batch must be recorded before the source ends"
+    );
+
+    let _: Vec<f32> = source.by_ref().collect();
+    assert_eq!(
+        meter.recorded(),
+        samples,
+        "the final partial batch must be flushed when the source ends"
+    );
+}
+
+// A batch boundary can fall inside an interleaved frame (the last of the 64
+// samples fills only part of it), so the downmix state must carry across the
+// flush instead of restarting: a 3-channel source's mono window has one value
+// per completed frame, each the average of that frame's samples.
+#[test]
+fn meter_source_batches_carry_a_split_frame_across_the_boundary() {
+    let total = METER_PUSH_BATCH + 2;
+    let samples: Vec<f32> = (0..total).map(|index| index as f32).collect();
+    let expected: Vec<f32> = samples
+        .chunks(3)
+        .map(|frame| frame.iter().sum::<f32>() / 3.0)
+        .collect();
+    let buffer = rodio::buffer::SamplesBuffer::new(
+        ChannelCount::new(3).unwrap(),
+        SampleRate::new(44_100).unwrap(),
+        samples,
+    );
+    let meter = Arc::new(SpectrumMeter::default());
+    let mut source = MeterSource::new(buffer, Arc::clone(&meter));
+
+    let _: Vec<f32> = source.by_ref().collect();
+    assert_eq!(
+        meter.recorded(),
+        expected,
+        "each frame must be downmixed once, even when a batch splits it"
     );
 }
 

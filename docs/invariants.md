@@ -4617,7 +4617,10 @@ oscilloscope waveform (`Spectrum::wave`: one decimated sample per analyzer bin, 
 `-1.0..=1.0` around silence's zero)
 only while a preview is loaded, computed from the samples the
 worker actually pulls through `audio::meter::MeterSource`; those samples reach the equalizer,
-balance, and output unchanged. A band at or above Nyquist reads zero, as do silence, an empty
+balance, and output unchanged. `MeterSource` gathers the samples into fixed batches and hands each
+batch to the ring under one lock, flushing a partial batch when the source ends or before a seek,
+so the window holds the audio of every pull except the pre-seek samples a successful seek discards
+with the rest of the window. A band at or above Nyquist reads zero, as do silence, an empty
 window, and an unreported (zero) sample rate, and so does an analyzer bin centered at or above
 Nyquist; a push with a zero channel count is dropped before it can form a frame, leaving the
 window untouched. A seek clears the recorded window without resetting the partial downmix frame,
@@ -4639,10 +4642,11 @@ while playing.
 **Enforced by.** `audio::meter::spectrum_bands` (the pure ten-band Goertzel analysis),
 `audio::meter::spectrum_analyzer_bars` (the pure log-spaced fine analysis behind each drawn column),
 `audio::meter::spectrum_waveform` (the pure per-column waveform decimation), and
-`audio::meter::SpectrumMeter` (`push` downmixes and fills the fixed ring, `take` copies it and
-analyzes outside the lock, `clear` empties the ring while keeping the partial downmix frame) in
-`src/audio/meter.rs`; `MeterSource` records each sample while returning it unchanged and clears
-the ring on `try_seek` without resetting that frame. `AudioOutput::spectrum`
+`audio::meter::SpectrumMeter` (`push_batch` downmixes and fills the fixed ring under one lock,
+`take` copies it and analyzes outside the lock, `clear` empties the ring while keeping the partial
+downmix frame) in `src/audio/meter.rs`; `MeterSource` batches the samples while returning each
+unchanged, flushes the pending batch when the source ends and before `try_seek`, and clears the
+ring on a successful seek without resetting that frame. `AudioOutput::spectrum`
 in `src/audio.rs` defaults to `None`, and `RodioPlayer::spectrum` in
 `src/audio/player/rodio_player.rs` answers `Some` only once the player holds a preview (a
 streaming append loads the player without a format, see Preview streaming), through the worker's
@@ -4671,6 +4675,8 @@ markers at fixed width for the `VisualizerMode` it is given, while `views::visib
 - `spectrum_bands_read_every_tone_in_a_mixed_window` (in `src/audio/tests/sources.rs`)
 - `meter_source_passes_samples_through_and_records_their_spectrum` (in `src/audio/tests/sources.rs`)
 - `meter_source_failed_seek_keeps_the_recorded_window` (in `src/audio/tests/sources.rs`)
+- `meter_source_flushes_each_full_batch` (in `src/audio/tests/sources.rs`)
+- `meter_source_batches_carry_a_split_frame_across_the_boundary` (in `src/audio/tests/sources.rs`)
 - `meter_source_seek_keeps_the_downmix_phase` (in `src/audio/tests/sources.rs`)
 - `meter_window_keeps_the_newest_samples_in_play_order` (in `src/audio/tests/sources.rs`)
 - `meter_clear_resets_the_ring_write_cursor` (in `src/audio/tests/sources.rs`)
