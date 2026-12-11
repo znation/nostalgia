@@ -1,5 +1,69 @@
 use super::*;
 
+// A song whose id carries a saved resume position (written by the settings
+// persist path) starts there: after the backend accepts the preview, the
+// seek lands exactly once, on the just-started player. The recording fake
+// pins the whole call sequence, so a missing seek, a doubled one, or one
+// issued before the play fails here.
+#[tokio::test]
+async fn a_saved_resume_position_seeks_the_fresh_preview_once() {
+    let (service, state, recording) = recording_service();
+    state
+        .lock()
+        .await
+        .resume_positions
+        .insert("song-1".to_string(), 12);
+
+    service
+        .play_track("song-1", Some(PREVIEW_URL), || true)
+        .await
+        .unwrap();
+
+    assert_preview_calls(
+        &recording.calls(),
+        &[AudioCall::SeekTo(Duration::from_secs(12))],
+    );
+    assert_playback_state(&state, Some("song-1"), true).await;
+}
+
+// A saved position belongs to its own song: a fresh play of a song whose id
+// carries no saved seconds seeks nothing, exactly like a first-ever play.
+#[tokio::test]
+async fn a_saved_position_for_another_song_seeks_nothing() {
+    let (service, state, recording) = recording_service();
+    state
+        .lock()
+        .await
+        .resume_positions
+        .insert("song-1".to_string(), 12);
+
+    service
+        .play_track("song-2", Some(PREVIEW_URL), || true)
+        .await
+        .unwrap();
+
+    assert_preview_calls(&recording.calls(), &[]);
+    assert_playback_state(&state, Some("song-2"), true).await;
+}
+
+// A selection with no preview starts no audio and must not reach for a
+// saved position either: the seek belongs to a started preview, and the
+// stop that replaces the previous player is the whole command sequence.
+#[tokio::test]
+async fn a_selection_without_a_preview_never_seeks() {
+    let (service, state, recording) = recording_service();
+    state
+        .lock()
+        .await
+        .resume_positions
+        .insert("song-1".to_string(), 12);
+
+    service.play_track("song-1", None, || true).await.unwrap();
+
+    assert_eq!(recording.calls(), vec![AudioCall::Stop]);
+    assert_playback_state(&state, Some("song-1"), true).await;
+}
+
 #[tokio::test]
 async fn play_track_sets_current_track_and_starts_playing() {
     let (service, state) = test_service_with_state();

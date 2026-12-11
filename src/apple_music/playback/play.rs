@@ -3,6 +3,8 @@
 //!
 //! The transport transitions that this play serializes with live in [`super`].
 
+use std::time::Duration;
+
 use super::super::validation::{IdKind, ensure_id_is_valid, ensure_preview_url_is_valid};
 use super::super::{AppleMusicError, AppleMusicService};
 
@@ -38,6 +40,13 @@ impl AppleMusicService {
     /// still names the track the user selected. The rollback is itself guarded
     /// by `is_current` (see below), so a play a newer one has superseded never
     /// clears the newer play's flag.
+    ///
+    /// A committed play of a song whose id carries a saved resume position
+    /// (`AppState::resume_positions`, written by the settings persist path)
+    /// starts there: once the backend accepts the preview, the existing
+    /// `seek_output_to` seam moves it to the saved seconds, so a relaunch's
+    /// replay of the restored track resumes where the last run stopped. A
+    /// play whose id carries no saved position seeks nothing.
     ///
     /// `is_current` guards the commit: it is evaluated while the state lock is
     /// held, and when it returns `false` the track is left uncommitted — and
@@ -80,6 +89,11 @@ impl AppleMusicService {
         let volume = state.volume();
         let balance = state.balance();
         let equalizer = state.eq_snapshot();
+        // The seconds this song's last play reached, saved by the settings
+        // persist path, so a replay of it resumes where the last one stopped:
+        // read under the same lock as the rest of the start values, and
+        // applied to the backend once the preview is actually started.
+        let resume_from = state.resume_positions.get(track_id).copied();
         drop(state);
 
         println!("{}", play_log_line(track_id));
@@ -115,6 +129,15 @@ impl AppleMusicService {
             return Err(error);
         }
         transport.loaded = preview_url.is_some();
+        // A song whose id carries a saved resume position starts there:
+        // issued once, after the backend accepted the preview, so the seek
+        // lands on the just-started player. A backend that refuses the seek
+        // is dropped rather than failing the play: the preview already
+        // committed and sounds, and starting at zero instead of the saved
+        // seconds is the degradation the position poll then reports.
+        if let Some(seconds) = resume_from.filter(|_| preview_url.is_some()) {
+            let _ = self.seek_output_to(Duration::from_secs(seconds));
+        }
         Ok(())
     }
 }

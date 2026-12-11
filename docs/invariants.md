@@ -1325,7 +1325,7 @@ reconstructing which app rows are the base skin's display surface, blocks, and p
 **Guarantee.** The values the user sets that outlive a track — volume, balance, Repeat, Shuffle, the
 equalizer's on/off state, AUTO choice, preamp, ten band gains, and selected preset, the large readout's
 elapsed/remaining choice, the visualizer's shown/hidden choice, the equalizer and library panels'
-shown/hidden choices, the LCD strip's always-on-top choice, the window's shade mode, the window's last screen position, the last-played track, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
+shown/hidden choices, the LCD strip's always-on-top choice, the window's shade mode, the window's last screen position, the last-played track, the current track's whole-second resume position, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
 loaded once before the first view is drawn and rewritten after any update that changes their snapshot, with the newest
 queued snapshot written once the worker is free: a burst of changes, such as a slider drag or key
 repeat, may collapse to its newest value instead of writing every intermediate one. An update that leaves the snapshot
@@ -1387,8 +1387,27 @@ untouched. The last-played track is a plain `apply_to` field,
 not one of the UI-owned values: the id is held in `AppState` (`current_track`), `from_state`
 carries it straight from the snapshot, and the boot `apply_to` restores the track stopped with a
 blank elapsed readout, the state Stop leaves; a track change or stop rewrites the line on the
-next message's save. The writer flattens a `\r`/`\n` in the saved id to spaces, keeping the
-line-based file whole, like the `recently_played=` ids above. The restored id is resolved into a `known_tracks` entry at launch
+next message's save. The current track's resume position rides beside it as another
+`AppState`-held value: `persist_settings_if_changed` records the poll's reported position for the
+current track id under the same state lock the snapshot is built from — a position under one
+second records nothing (the opening of a fresh play carries nothing worth resuming), at or past
+one second it replaces the map's contents with that one entry (so the file carries the current
+track's line alone, an id the play moved away from falling out at the next recorded position like
+a stale saved-playlist id), and an unchanged whole second saves nothing. The natural preview end
+(`handlers::playback::preview::playback_finished`) is the only path that discards the entry: every
+reply that passes its checks removes the ended song's id and clears the readout's live position
+before the same message's persist can re-record the last polled seconds, so a replay (a Repeat
+wrap, a replay after the Stop path, the relaunch's Play) starts from the beginning; a dropped
+reply (stale epoch, transition in flight, paused or stopped) removes nothing. A play whose id
+carries saved seconds seeks the fresh preview there exactly once through the existing
+`AudioOutput::seek_to` seam after the backend accepts the preview (`play_track` in
+`src/apple_music/playback/play.rs`); a failed seek is dropped rather than failing the committed
+play, and a play whose id carries no saved seconds — or whose selection has no preview — seeks
+nothing. The writer flattens a `\r`/`\n` in the saved id to spaces, keeping the
+line-based file whole, like the `recently_played=` ids above. A `resume-<id>=` line's codec: the
+seconds value is a non-negative whole number, a non-number (or empty) value and an id-less key
+are unusable lines reported like every other, a repeated id loads as the later row, and a file
+without the line boots with no resume position. The restored id is resolved into a `known_tracks` entry at launch
 (`Message::ResolveCurrentTrack` →
 `handlers::playback::resolve::resolve_current_track` and
 `current_track_resolved`; `AppleMusicService::resolve_song` answers a sample-library id
@@ -1464,7 +1483,8 @@ Songs view as the list it was opened from), `persist_settings_if_changed` saves 
 `library_view=<key>`, and an unknown or missing line leaves Artists. At launch `init_ui` batches
 `handlers::browse::lists::restore_view` with the boot task to open that list; when the startup sign-in
 stores a session, `Message::SessionReady` (`handlers::browse::lists::session_ready`) refetches the artists
-list and any flat list showing (Genres included, saved as `genres`, as is a genre's Songs; Years likewise, saved as `years`, as is a year's Songs; Composers likewise, saved as `composers`, as is a composer's Songs), unless a search is active. The saved MusicKit sign-in's user token is the ninth UI-owned value: it is not stored on the player at all — `persist_settings_if_changed` reads it from the shared `AppleMusicService`'s session (`session_user_token`) on every snapshot — falling back, while no session is stored, to the value the launch adopted from the settings file — so a browser sign-in's first persist after it lands records the session's token (replacing an adopted stale one) with no dedicated save call, a no-session run with no adopted token stores none (no `music_kit_user_token` line at all, unlike `current_track`'s always-line), a no-session run whose launch adopted a saved token keeps that token in every write (a persist before the sign-in lands, or after it fails or is skipped, cannot erase the saved line), and a seeded launch's snapshot equals the saved one and rewrites nothing. The codec stores the value verbatim — a blank value or a missing line parses to no token, and the shape check (a non-empty, three-segment base64url JWT) happens at boot, not in the codec: a non-blank valid saved token plus the developer token seeds the session through `init_service`'s reseed arm (`seed_session` → `store_session`, the same insert site the browser flow uses), an invalid or blank one falls through to the browser flow with the saved line left alone, and the browser path's first save records the new token. The token is a bearer value stored in plaintext next to volume and the last-played id in the user's own XDG config file (the settled design; a keyring dependency was deliberately not added), and no log line, error message, or settings-file echo carries it — the developer token is never saved at all. Printing a `Settings` snapshot cannot leak it either: the field holds a `Secret` (`src/settings/secret.rs`) whose `Debug` renders `Some("<redacted>")`, the same stance `MusicKitSession`'s hand-written `Debug` takes for the live session, so an `assert_eq!` failure or panic payload over a snapshot names the field without its value while equality and the `music_kit_user_token=` line still see the real token. The window's size is not persisted. Playback position, any browse level below the top-level list, and the search box are
+list and any flat list showing (Genres included, saved as `genres`, as is a genre's Songs; Years likewise, saved as `years`, as is a year's Songs; Composers likewise, saved as `composers`, as is a composer's Songs), unless a search is active. The saved MusicKit sign-in's user token is the ninth UI-owned value: it is not stored on the player at all — `persist_settings_if_changed` reads it from the shared `AppleMusicService`'s session (`session_user_token`) on every snapshot — falling back, while no session is stored, to the value the launch adopted from the settings file — so a browser sign-in's first persist after it lands records the session's token (replacing an adopted stale one) with no dedicated save call, a no-session run with no adopted token stores none (no `music_kit_user_token` line at all, unlike `current_track`'s always-line), a no-session run whose launch adopted a saved token keeps that token in every write (a persist before the sign-in lands, or after it fails or is skipped, cannot erase the saved line), and a seeded launch's snapshot equals the saved one and rewrites nothing. The codec stores the value verbatim — a blank value or a missing line parses to no token, and the shape check (a non-empty, three-segment base64url JWT) happens at boot, not in the codec: a non-blank valid saved token plus the developer token seeds the session through `init_service`'s reseed arm (`seed_session` → `store_session`, the same insert site the browser flow uses), an invalid or blank one falls through to the browser flow with the saved line left alone, and the browser path's first save records the new token. The token is a bearer value stored in plaintext next to volume and the last-played id in the user's own XDG config file (the settled design; a keyring dependency was deliberately not added), and no log line, error message, or settings-file echo carries it — the developer token is never saved at all. Printing a `Settings` snapshot cannot leak it either: the field holds a `Secret` (`src/settings/secret.rs`) whose `Debug` renders `Some("<redacted>")`, the same stance `MusicKitSession`'s hand-written `Debug` takes for the live session, so an `assert_eq!` failure or panic payload over a snapshot names the field without its value while equality and the `music_kit_user_token=` line still see the real token. The window's size is not persisted. Playback position beyond the current track's whole-second
+resume line above, any browse level below the top-level list, and the search box are
 deliberately not persisted.
 
 **Enforced by.** `src/main.rs` resolves the path with
@@ -1514,6 +1534,17 @@ no-op behavior. `shortcuts::message_for` maps `A` and Ctrl+A to `Message::Toggle
 arm those controls press.
 
 **Pinned by.**
+- `resume_position_lines_round_trip_and_skip_the_malformed_values` (in `src/settings/tests.rs`)
+- `a_later_resume_line_replaces_an_earlier_one_for_the_same_id` (in `src/settings/tests.rs`)
+- `a_saved_resume_position_seeks_the_fresh_preview_once` (in `src/apple_music/tests/play_track.rs`)
+- `a_saved_position_for_another_song_seeks_nothing` (in `src/apple_music/tests/play_track.rs`)
+- `a_selection_without_a_preview_never_seeks` (in `src/apple_music/tests/play_track.rs`)
+- `the_playing_position_reaches_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
+- `a_position_under_one_second_records_no_resume_line` (in `src/ui/tests/settings_tests.rs`)
+- `a_new_current_track_replaces_the_saved_resume_position` (in `src/ui/tests/settings_tests.rs`)
+- `a_saved_resume_position_survives_the_persist_round_trip` (in `src/ui/tests/settings_tests.rs`)
+- `preview_end_clears_the_ended_song_saved_resume_position` (in `src/ui/tests/preview_end_tests.rs`)
+- `preview_end_that_stops_clears_the_saved_resume_position_too` (in `src/ui/tests/preview_end_tests.rs`)
 - `library_view_round_trips_and_ignores_unknown_words` (in `src/settings/tests.rs`)
 - `keys_round_trip_for_every_variant` (in `src/settings/library_view.rs`)
 - `unknown_keys_are_none` (in `src/settings/library_view.rs`)

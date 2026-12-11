@@ -171,29 +171,6 @@ again" — the plan reports that failure verbatim rather than retrying.
 the panel reports success; a 401 fake reports the auth failure and the local
 save still stands; signed-out runs issue no POST; `make check` passes.
 
-### Resume position across restarts (planned 2026-12-04 by the plan role)
-
-**Why:** parked QUESTIONS.md option 6, now planned at the user's request. A
-relaunch always restarts a preview at zero; the position poll already reads the
-backend's position every tick, and the settings file already persists
-per-song-shaped lines (`note-`-style keys are planned below; `recently_played=`
-shows the id-list pattern).
-
-**Approach:** persist `resume-<song-id>=<seconds>` for the current track on
-each settings persist (skip under one second and at the preview's end), parsed
-by `settings/text.rs` into an `AppState` field. In the play path
-(`src/apple_music/playback/play.rs`), after the backend starts a preview whose
-id carries a saved position, issue the existing `AudioOutput::seek_to` seam to
-it once and clear the line when the preview plays to its end naturally.
-
-**Files touched:** `src/settings.rs`, `src/settings/text.rs`, `src/state.rs`,
-`src/apple_music/playback/play.rs`, `src/ui/player/persist.rs`, tests,
-`docs/usage.md`.
-
-**Acceptance:** a saved `resume-song-1=12` line makes the next play of
-`song-1` call `seek_to(12s)` on the fake backend exactly once; a natural end
-clears the line; a fresh play (no line) seeks nothing; `make check` passes.
-
 ### Gapless preview advance (planned 2026-12-04 by the plan role)
 
 **Why:** every advance pays a full download-and-decode gap: `handle_play`

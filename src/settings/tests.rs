@@ -4,6 +4,7 @@ fn state_with_every_field_set() -> AppState {
     let mut state = AppState::default();
     state.set_volume(0.8);
     state.current_track = Some("song-1".to_string());
+    state.resume_positions.insert("song-1".to_string(), 37);
     state.set_balance(-0.35);
     state.repeat = true;
     state.shuffle = true;
@@ -788,6 +789,68 @@ fn current_track_round_trips_and_defaults_to_none() {
         Settings::from_text("current_track=a=b\n").current_track,
         Some("a=b".to_string()),
         "an id containing '=' must keep everything past the first '='"
+    );
+}
+
+// The resume rows round-trip like the id rows around them, and their two
+// unusable forms — a non-number of seconds and an id-less key — report
+// instead of resetting silently.
+#[test]
+fn resume_position_lines_round_trip_and_skip_the_malformed_values() {
+    let none = Settings::default();
+    assert_eq!(none.resume_positions.len(), 0);
+    assert!(
+        !none.to_text().contains("resume-"),
+        "an empty map writes no resume line"
+    );
+    assert_eq!(
+        Settings::from_text("volume=0.5\n").resume_positions,
+        BTreeMap::new(),
+        "a missing resume line must fall back to no position"
+    );
+
+    let mut saved = none.clone();
+    saved.resume_positions.insert("song-1".to_string(), 12);
+    saved.resume_positions.insert("album-9".to_string(), 305);
+    let text = saved.to_text();
+    assert!(text.contains("resume-song-1=12"), "{text}");
+    assert!(text.contains("resume-album-9=305"), "{text}");
+    assert_eq!(
+        Settings::from_text(&text),
+        saved,
+        "both rows must survive the round trip"
+    );
+
+    // A non-number of seconds is unusable and is reported; the line loads
+    // nothing and the other lines still load.
+    let (loaded, reports) = Settings::from_text_with_reports("resume-song-1=abc\nvolume=0.25\n");
+    assert_eq!(loaded.resume_positions, BTreeMap::new());
+    assert_eq!(loaded.volume, 0.25);
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    assert!(reports[0].contains("line 1"), "{:?}", reports[0]);
+    assert!(
+        reports[0].contains("'resume-song-1' value cannot be used"),
+        "{:?}",
+        reports[0]
+    );
+
+    // An empty seconds value and an id-less key are unusable too.
+    let (loaded, reports) = Settings::from_text_with_reports("resume-song-1=\nresume-=5\n");
+    assert_eq!(loaded.resume_positions, BTreeMap::new());
+    assert_eq!(reports.len(), 2, "{reports:?}");
+}
+
+// Repeated rows for one id are the file's later row, like the preset rows:
+// a hand-appended correction wins over the row above it.
+#[test]
+fn a_later_resume_line_replaces_an_earlier_one_for_the_same_id() {
+    let (loaded, reports) =
+        Settings::from_text_with_reports("resume-song-1=12\nresume-song-1=47\n");
+    assert!(reports.is_empty(), "{reports:?}");
+    assert_eq!(
+        loaded.resume_positions.get("song-1"),
+        Some(&47),
+        "the later row must win"
     );
 }
 

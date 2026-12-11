@@ -20,8 +20,10 @@
 //!
 //! [`file_store::FileStore`] loads the snapshot from a line-based text file
 //! at startup and rewrites it whenever the UI changes one of those values.
-//! Playback position, any browse level below the top-level list, the search box,
-//! and the window's size are deliberately not persisted.
+//! The playback position is persisted only as the current track's whole-second
+//! `resume-<song-id>=<seconds>` line, so a relaunch can seek a fresh preview
+//! there; any browse level below the top-level list, the search box, and the
+//! window's size are deliberately not persisted.
 
 pub mod atomic_write;
 pub mod cache;
@@ -31,6 +33,8 @@ pub mod seam;
 mod secret;
 mod text;
 pub mod writer;
+
+use std::collections::BTreeMap;
 
 use crate::equalizer::{self, CustomPreset, Preset};
 use crate::state::AppState;
@@ -66,8 +70,9 @@ pub struct SavedPlaylist {
 /// player overwrites them from its own values (the token through its
 /// [`crate::apple_music::AppleMusicService`]) before saving. `current_track` is the last-played
 /// track id, held in [`AppState`]: the snapshot carries it straight from the state, and `apply_to`
-/// restores the track stopped with a blank elapsed readout, the state Stop leaves; the position
-/// within the track stays out of the file. `Default` mirrors [`AppState::default`] plus elapsed,
+/// restores the track stopped with a blank elapsed readout, the state Stop leaves, and carries the
+/// whole-second resume position ([`AppState::resume_positions`]) as the file's `resume-<id>=<seconds>`
+/// line, replayed into the next launch's state. `Default` mirrors [`AppState::default`] plus elapsed,
 /// shown, unpinned, unshaded, and unsigned-in, so if one starting value changes the other must
 /// change with it.
 #[derive(Debug, Clone, PartialEq)]
@@ -98,6 +103,11 @@ pub struct Settings {
     shade: bool,
     window_position: Option<(f32, f32)>,
     library_view: LibraryView,
+    /// The resume position, in whole seconds, the current track reached,
+    /// keyed by song id — the state's [`AppState::resume_positions`] carried
+    /// straight through, so the file keeps the `resume-<song-id>=<seconds>`
+    /// line and the boot `apply_to` replays it into the next launch's state.
+    resume_positions: BTreeMap<String, u64>,
     /// Wrapped in [`Secret`] so printing a `Settings` snapshot — an
     /// `assert_eq!` failure, a log line, a panic payload — cannot leak the
     /// sign-in credential. The accessors below still hand out the value.
@@ -136,6 +146,7 @@ impl Default for Settings {
             shade: false,
             window_position: None,
             library_view: LibraryView::Artists,
+            resume_positions: BTreeMap::new(),
             music_kit_user_token: Secret::none(),
         }
     }
@@ -175,6 +186,7 @@ impl Settings {
             shade: false,
             window_position: None,
             library_view: LibraryView::Artists,
+            resume_positions: state.resume_positions.clone(),
             music_kit_user_token: Secret::none(),
         }
     }
@@ -350,6 +362,7 @@ impl Settings {
         state.set_volume(self.volume);
         state.set_balance(self.balance);
         state.current_track = self.current_track.clone();
+        state.resume_positions = self.resume_positions.clone();
         state.repeat = self.repeat;
         state.shuffle = self.shuffle;
         state.manual_advance = self.manual_advance;
@@ -382,6 +395,16 @@ impl Settings {
     /// the list alone.
     pub fn set_eq_custom_presets(&mut self, presets: Vec<CustomPreset>) {
         self.eq_custom_presets = presets;
+    }
+
+    /// The saved resume positions, keyed by song id, in id order. Held in
+    /// [`AppState`] like the last-played track, so the snapshot carries it
+    /// straight through [`Self::from_state`] and [`Self::apply_to`] restores
+    /// it into the next launch's state; the player reads it back to assert
+    /// what the save wrote.
+    #[must_use]
+    pub fn resume_positions(&self) -> &BTreeMap<String, u64> {
+        &self.resume_positions
     }
 
     /// The song lists the player saved through the browse `Save list`
@@ -427,6 +450,7 @@ impl Settings {
             shade,
             window_position,
             library_view,
+            resume_positions,
             music_kit_user_token,
         } = self;
         *volume == other.volume
@@ -449,6 +473,7 @@ impl Settings {
             && *shade == other.shade
             && *window_position == other.window_position
             && *library_view == other.library_view
+            && *resume_positions == other.resume_positions
             && *music_kit_user_token == other.music_kit_user_token
     }
 

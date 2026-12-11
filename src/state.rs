@@ -2,6 +2,8 @@
 //! status. Both the Apple Music service and the UI read and mutate it,
 //! so it lives in its own module rather than in the binary's entry point.
 
+use std::collections::BTreeMap;
+
 use crate::audio;
 use crate::clamp;
 use crate::equalizer;
@@ -73,6 +75,16 @@ pub struct AppState {
     /// it to `None`, since a manual move makes the curve custom. Read it with
     /// [`AppState::eq_preset`].
     eq_preset: Option<equalizer::Preset>,
+    /// The position, in whole seconds, the current track has reached, keyed
+    /// by song id and persisted as a `resume-<song-id>=<seconds>` line, so a
+    /// relaunch replays that song from where it stopped. The settings save
+    /// path (`persist_settings_if_changed`) is the only writer while a
+    /// preview plays, the UI's natural-end handler removes the entry when a
+    /// song plays to its end, and `play_track` reads it to seek a fresh
+    /// preview once. At most the current track's entry: the writer drops
+    /// every other id when it records a new one. Kept in a `BTreeMap` so the
+    /// file line order is deterministic.
+    pub resume_positions: BTreeMap<String, u64>,
 }
 
 /// The three states the transport can be in, resolved from [`AppState`] by
@@ -116,6 +128,7 @@ impl Default for AppState {
             eq_preamp: 0.0,
             eq_bands: [0.0; equalizer::BAND_COUNT],
             eq_preset: None,
+            resume_positions: BTreeMap::new(),
         }
     }
 }

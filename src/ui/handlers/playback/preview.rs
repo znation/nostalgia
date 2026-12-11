@@ -161,7 +161,11 @@ pub(in crate::ui) fn playback_duration(
 /// advance. A natural end is a forward step, not a Previous, so it records
 /// nothing in `PlayHistory`. When `stop_after_current` is armed, a reply that
 /// passes those checks takes the [`stop`] path instead of picking a song, and
-/// disarms the flag; a dropped reply leaves it armed. With Manual playlist
+/// disarms the flag; a dropped reply leaves it armed. Every reply that passes
+/// the checks also discards the ended song's saved resume position (and the
+/// readout's live position with it, before the same message's persist can
+/// re-record the last polled position), so the next play of that song starts
+/// from the beginning. With Manual playlist
 /// advance on, a reply that passes those checks (after that check armed a
 /// clear) takes the [`stop`] path before any advance or Shuffle-round rule —
 /// whatever Repeat or Shuffle say — so the ended song stays current and queued
@@ -177,9 +181,16 @@ pub(in crate::ui) fn playback_finished(
         return Task::none();
     }
     let (stepped, list_epoch) = {
-        let state = player.state.blocking_lock();
+        let mut state = player.state.blocking_lock();
         if !state.is_playing {
             return Task::none();
+        }
+        // A song that plays to its end is done: its saved resume position
+        // goes, so the next play of it — an advance under Repeat that wraps
+        // back, a replay after the Stop path, a relaunch's Play — starts from
+        // the beginning rather than the seconds before the end.
+        if let Some(ended) = state.current_track.clone() {
+            state.resume_positions.remove(&ended);
         }
         if player.stop_after_current {
             drop(state);
@@ -220,6 +231,11 @@ pub(in crate::ui) fn playback_finished(
             .and_then(|track_id| items.iter().position(|song| song.id == track_id));
         (index, list_epoch)
     };
+    // The ended preview's live position goes with its saved resume position:
+    // the same update's persist must not re-record the last polled seconds
+    // under the ended song's id. The stop paths below clear the readout
+    // themselves; this only has to cover the advance path.
+    player.playback_position = None;
     match stepped {
         Some(index) => Task::batch([
             Task::done(Message::TrackSelected {

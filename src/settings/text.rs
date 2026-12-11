@@ -139,6 +139,19 @@ impl Settings {
             push_joined_ids(&mut text, &saved.song_ids);
             text.push('\n');
         }
+        // One line per saved resume position, beside the id rows above: the
+        // key is `resume-` plus the song id, so a later play of that song
+        // starts where the last one stopped. The map holds at most the
+        // current track's entry, so the file carries one such line at a
+        // time; a `BTreeMap` keeps the lines in id order so a rewritten file
+        // is stable. A conditional line, like `window_position=`: an empty
+        // map writes none, so its absence is the no-resume-position
+        // documentation.
+        for (id, seconds) in &self.resume_positions {
+            text.push_str("resume-");
+            text.push_str(&one_line(id));
+            text.push_str(&format!("={seconds}\n"));
+        }
         // One line for the signed-out Recently Played list, beside the saved
         // lists it shares the id-list shape with: ids only (an id is a
         // catalog id or a `song-N`-shaped sample id), no name, so no `:`
@@ -403,6 +416,16 @@ impl Settings {
                         Some(unusable_value_report(number, key)),
                     ),
                 },
+                // A `resume-<id>` row: the seconds the song had reached. A
+                // non-number (or empty) value is unusable and is reported;
+                // the id is seam text kept verbatim (empty is kept too, like
+                // `current_track`'s, and can never match a real track id).
+                // A repeated id is the later row, like the preset rows.
+                _ if key.starts_with("resume-") => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(settings.parse_resume_position(key, value), number, key),
+                ),
                 // A `eq_band_<index>` line whose index is a number past the
                 // last band is a value problem; any other unknown key is the
                 // key's own problem, and both report instead of resetting
@@ -472,6 +495,25 @@ impl Settings {
             true
         } else {
             false
+        }
+    }
+
+    /// Apply a `resume-<id>` line: the id between the prefix and the `=` is
+    /// the song id (kept verbatim, like `current_track`'s value) and `value`
+    /// is the seconds it had reached. An empty id or a non-number value
+    /// leaves the map alone and returns `false` so the caller reports the
+    /// line; any parsed seconds are stored, including `0`, which a fresh
+    /// play seeks past harmlessly.
+    fn parse_resume_position(&mut self, key: &str, value: &str) -> bool {
+        let Some(id) = key.strip_prefix("resume-").filter(|id| !id.is_empty()) else {
+            return false;
+        };
+        match value.parse::<u64>() {
+            Ok(seconds) => {
+                self.resume_positions.insert(id.to_string(), seconds);
+                true
+            }
+            Err(_) => false,
         }
     }
 

@@ -4,6 +4,8 @@
 //! on the model in [`super`]; the file format itself lives in
 //! [`crate::settings`].
 
+use std::time::Duration;
+
 use crate::settings::Settings;
 use crate::settings::library_view::LibraryView;
 
@@ -26,7 +28,9 @@ impl WinampPlayer {
     /// cannot erase the saved line) and a seeded launch's snapshot equals the
     /// saved one and rewrites nothing — so
     /// a click on the LCD time, the strip's `V`, the LCD strip's `A`, or a shade
-    /// toggle saves exactly one new snapshot.
+    /// toggle saves exactly one new snapshot. Each save also carries the
+    /// current track's whole-second resume position (see the recording below),
+    /// so the poll's per-second replies rewrite the line as the song plays.
     /// With no store attached (tests, and before `init_ui` attaches the
     /// production one) this returns before taking the state lock.
     pub(in crate::ui) fn persist_settings_if_changed(&mut self) {
@@ -34,7 +38,27 @@ impl WinampPlayer {
             return;
         }
         let mut snapshot = {
-            let state = self.state.blocking_lock();
+            let mut state = self.state.blocking_lock();
+            // The current track's resume position, recorded each persist so
+            // the file's `resume-<song-id>=<seconds>` line follows the play:
+            // the poll's reported position while a preview is loaded, skipped
+            // under one second (the opening of a fresh play carries no
+            // position worth resuming) and after a natural end (the ended
+            // song's entry was removed, and the readout cleared with it). A
+            // position at or past one second replaces the map's contents with
+            // the current track's entry, so the file carries the current
+            // track's line alone: an id the play moved away from falls out at
+            // the next recorded position, like a stale saved-playlist id.
+            if let (Some(id), Some(position)) =
+                (state.current_track.clone(), self.playback_position)
+                && position >= Duration::from_secs(1)
+            {
+                let seconds = position.as_secs();
+                if state.resume_positions.get(&id) != Some(&seconds) {
+                    state.resume_positions.retain(|song, _| song == &id);
+                    state.resume_positions.insert(id, seconds);
+                }
+            }
             Settings::from_state(&state)
         };
         snapshot.set_time_display_remaining(self.time_display == views::TimeDisplay::Remaining);

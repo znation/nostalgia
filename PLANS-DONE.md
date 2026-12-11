@@ -5,6 +5,42 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Resume position across restarts (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
+
+**Why:** parked QUESTIONS.md option 6, now planned at the user's request. A
+relaunch always restarts a preview at zero; the position poll already reads the
+backend's position every tick, and the settings file already persists
+per-song-shaped lines (`note-`-style keys are planned below; `recently_played=`
+shows the id-list pattern).
+
+**Approach:** persist `resume-<song-id>=<seconds>` for the current track on
+each settings persist (skip under one second and at the preview's end), parsed
+by `settings/text.rs` into an `AppState` field. In the play path
+(`src/apple_music/playback/play.rs`), after the backend starts a preview whose
+id carries a saved position, issue the existing `AudioOutput::seek_to` seam to
+it once and clear the line when the preview plays to its end naturally.
+
+**Files touched:** `src/settings.rs`, `src/settings/text.rs`, `src/state.rs`,
+`src/apple_music/playback/play.rs`, `src/ui/player/persist.rs`, tests,
+`docs/usage.md`. Implemented as planned, plus two files the natural-end clear
+and the invariant pins needed: the clear itself lives in
+`src/ui/handlers/playback/preview.rs` (`playback_finished` removes the ended
+song's entry and clears the readout position, so the same message's persist
+cannot re-record the last polled seconds), and `docs/invariants.md` gained the
+resume line's guarantee and its pins beside the Settings persistence section's
+own. Details: `AppState` carries `resume_positions: BTreeMap<String, u64>`
+(held in state, so `from_state`/`apply_to` round-trip it like `current_track`);
+the persist records the poll's whole-second position for the current id,
+replacing the map with that one entry (a position under one second records
+nothing, an unchanged second saves nothing); the codec accepts any
+`resume-<id>=<u64>` row, reports a non-number, empty, or id-less value like
+every other unusable line, and loads a repeated id as the later row; a
+failed resume seek is dropped rather than failing the committed play.
+
+**Acceptance:** a saved `resume-song-1=12` line makes the next play of
+`song-1` call `seek_to(12s)` on the fake backend exactly once; a natural end
+clears the line; a fresh play (no line) seeks nothing; `make check` passes.
+
 ### Catalog search alongside library search (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
 
 **Why:** the search box only queries the user's library

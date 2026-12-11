@@ -135,6 +135,70 @@ fn preview_end_repeats_a_single_song_with_repeat_on() {
     assert!(state.is_playing);
 }
 
+// A song that plays to its natural end is done, so its saved resume position
+// goes: the ended song's entry is removed from the shared state and the same
+// update's persist writes the settings file without its `resume-` line, so a
+// relaunch (or a Repeat wrap that replays it) starts it from the beginning.
+#[test]
+fn preview_end_clears_the_ended_song_saved_resume_position() {
+    let recording = Arc::new(RecordingAudio::default());
+    let (mut player, state) = player_playing_stepping_song(&recording, "song-1");
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    {
+        let mut locked = state.blocking_lock();
+        locked.resume_positions.insert("song-1".to_string(), 30);
+        // Seed the save-path parity so only the end's change writes a file:
+        // the snapshot the launch would have adopted.
+        player.saved_settings = Settings::from_state(&locked);
+    }
+
+    advance_on_preview_end(&mut player, 0, 1);
+
+    assert!(
+        state.blocking_lock().resume_positions.is_empty(),
+        "the ended song's entry must go"
+    );
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1, "only the end's change writes");
+    assert!(
+        snapshots[0].resume_positions().is_empty(),
+        "the written file must carry no resume line"
+    );
+}
+
+// The Stop path of a natural end (Repeat off at the last song) discards the
+// ended song's saved resume position too, and the readout's live position
+// goes with it so the same update's persist cannot re-record the last polled
+// seconds under the ended song's id.
+#[test]
+fn preview_end_that_stops_clears_the_saved_resume_position_too() {
+    let recording = Arc::new(RecordingAudio::default());
+    let (mut player, state) = player_playing_stepping_song(&recording, "song-3");
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    {
+        let mut locked = state.blocking_lock();
+        locked.resume_positions.insert("song-3".to_string(), 95);
+        player.saved_settings = Settings::from_state(&locked);
+    }
+
+    let settled = drive_playback_finished(&mut player);
+    assert!(matches!(settled, Message::TransportSettled));
+
+    let locked = state.blocking_lock();
+    assert!(!locked.is_playing);
+    assert!(
+        locked.resume_positions.is_empty(),
+        "the ended song's entry must go on the Stop path too"
+    );
+    drop(locked);
+    assert_eq!(player.playback_position, None);
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1);
+    assert!(snapshots[0].resume_positions().is_empty());
+}
+
 // With Repeat off, a natural end at the last song takes the Stop path: the
 // transport becomes stopped, the song stays queued for Play, and the readout,
 // status row's format, visualizer, and seek bar clear together.
