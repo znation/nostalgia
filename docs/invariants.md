@@ -56,8 +56,9 @@ Artists, and refetches the artists list through the same clear-then-issue fetch 
 so previous artists rows and any previous failure are dropped and the loading placeholder shows
 until the reply lands; the reloaded list snaps to its first row. It leaves playback, the search
 box's typed text, and the other browse buffers (Songs, All Songs, All Albums, Playlists) alone.
-`Message::LoadArtists` keeps its boot, sign-in, and Retry behavior and does not change the
-current browse level. A plain or Shift-held F5 key press takes the same `Message::ReloadLibrary`
+`Message::LoadArtists` keeps its boot and Retry behavior and does not change the current browse
+level; the startup sign-in's refetch goes through `Message::SessionReady` (see `## Settings
+persistence`). A plain or Shift-held F5 key press takes the same `Message::ReloadLibrary`
 path as the Reload button, so it performs the same refresh; Ctrl/Alt/Logo chords with F5 stay
 unbound.
 
@@ -2013,8 +2014,8 @@ store to `WinampPlayer` and restores the snapshot through
 `window_position`, `playlist_window_position`, and `visualization_window_position` and records
 the snapshot; `update` calls
 `WinampPlayer::persist_settings_if_changed` once after every message, and that method copies
-the player-owned values into `Settings::from_state`, then compares that snapshot against the
-last one before calling `settings::seam::SettingsWriter::save`. It also copies
+the player-owned values onto the snapshot `Settings::from_state` builds, then compares that
+snapshot against the last one before calling `settings::seam::SettingsWriter::save`. It also copies
 `WinampPlayer::visualization_window.is_some()` and
 `WinampPlayer::visualization_window_position` onto the snapshot as
 `visualization_window_visible` and `visualization_window_position`, and `init_ui`'s boot closure
