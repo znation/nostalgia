@@ -1806,8 +1806,9 @@ whole-library songs collection, signed-out from the sample list) resolves the id
 stopped half of the media-key Play/Pause route through `replay_from_stopped`/`replay_candidate`,
 which resume normally whenever the transport can answer, and otherwise resolve the saved id and
 replay the returned song through `begin_play` — the row-press machinery, so the title is recorded
-and AUTO applies. A reply a newer selection superseded (checked through `try_lock`, so async test
-runtimes stay lock-free) or a stale id is dropped, leaving the transport stopped.
+and AUTO applies. A reply a newer selection superseded (it carries the play generation current
+when the resolve was issued, checked before the `try_lock` state read, so async test runtimes stay
+lock-free) or a stale id is dropped, leaving the transport stopped.
 
 **Validation gap:** no-observability — the broken Play left no test-visible trace (the service only
 printed a stdout line), and no test or invariant pinned the docs' promise, so the gap had to be

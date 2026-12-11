@@ -330,6 +330,29 @@ async fn track_selected_starts_playback_of_the_selected_track() {
     assert!(state.is_playing);
 }
 
+// Play after Stop still restarts the URL `stop` remembered: the new replay
+// decision must keep this on the service's resume path rather than resolving
+// the current id through the library seam (which would replay the sample
+// song's missing preview and stop the transport instead of sounding the URL).
+#[tokio::test]
+async fn play_after_stop_restarts_the_remembered_preview() {
+    let recording = Arc::new(RecordingAudio::default());
+    let (mut player, state) = player_playing_preview(Arc::clone(&recording)).await;
+
+    assert_transport_settled(update(&mut player, Message::Stop), "stop").await;
+    assert_transport_settled(update(&mut player, Message::Play), "play after stop").await;
+
+    assert_preview_calls(
+        &recording.calls(),
+        &[
+            AudioCall::Stop,
+            AudioCall::SetEqualizer(crate::audio::EqSnapshot::default()),
+            AudioCall::Play(PREVIEW_URL.to_string()),
+        ],
+    );
+    assert!(state.lock().await.is_playing);
+}
+
 // At launch with a restored last-played track — the state carries its id but
 // the service has neither a loaded preview nor a remembered URL — Play
 // resolves the saved id through the service seam and replays it through the
@@ -360,7 +383,12 @@ async fn play_replays_the_track_restored_at_boot() {
         resolved = Some(message)
     })
     .await;
-    let Some(Message::ReplayResolved { track_id, lookup }) = resolved else {
+    let Some(Message::ReplayResolved {
+        track_id,
+        generation,
+        lookup,
+    }) = resolved
+    else {
         panic!("the replay resolve did not reply with ReplayResolved");
     };
     assert_eq!(track_id, "song-4");
@@ -369,7 +397,14 @@ async fn play_replays_the_track_restored_at_boot() {
         "the sample library must know the saved id"
     );
 
-    let task = update(&mut player, Message::ReplayResolved { track_id, lookup });
+    let task = update(
+        &mut player,
+        Message::ReplayResolved {
+            track_id,
+            generation,
+            lookup,
+        },
+    );
     drive_task(task, "boot replay play", |message| match message {
         Message::TrackPlayed { committed, .. } => assert!(committed),
         other => panic!("unexpected replay task output: {other:?}"),
@@ -407,12 +442,24 @@ async fn play_pause_toggles_start_of_a_replay_from_stopped() {
         resolved = Some(message)
     })
     .await;
-    let Some(Message::ReplayResolved { track_id, lookup }) = resolved else {
+    let Some(Message::ReplayResolved {
+        track_id,
+        generation,
+        lookup,
+    }) = resolved
+    else {
         panic!("the replay resolve did not reply with ReplayResolved");
     };
     assert_eq!(track_id, "song-5");
 
-    let task = update(&mut player, Message::ReplayResolved { track_id, lookup });
+    let task = update(
+        &mut player,
+        Message::ReplayResolved {
+            track_id,
+            generation,
+            lookup,
+        },
+    );
     drive_task(task, "boot replay play", |message| match message {
         Message::TrackPlayed { committed, .. } => assert!(committed),
         other => panic!("unexpected replay task output: {other:?}"),
@@ -428,22 +475,72 @@ async fn play_pause_toggles_start_of_a_replay_from_stopped() {
 // A resolve reply the boot path no longer owns is dropped: the restored id
 // must still be the shared state's current track, and nothing may be playing
 // or loaded when it lands, so a track the user picked while the resolve was
-// in flight cannot be knocked out by the replay.
+// in flight cannot be knocked out by the replay. A reply naming a different id
+// is the stale case; the harder case is a selection issued after Play but
+// before the resolve replies, whose own play has not committed yet, so
+// `current_track` still names the restored track.
 #[tokio::test]
 async fn a_replay_reply_a_newer_selection_superseded_is_dropped() {
     let (_, mut player, state) = player_with_recording();
     state.lock().await.current_track = Some("song-1".to_string());
 
+    // A reply naming another track is not the boot restore's reply.
     let task = update(
         &mut player,
         Message::ReplayResolved {
             track_id: "song-2".to_string(),
+            generation: 0,
             lookup: ReplayLookup::Song(Box::new(sample_song())),
         },
     );
     assert_no_task(task);
-
     assert!(!state.lock().await.is_playing);
+
+    // Now the real supersession: Play issues the boot resolve for song-4, the
+    // user picks song-1 before the reply lands, and the selection's play is
+    // still pending (so `current_track` is unchanged when the reply arrives).
+    // The play generation has moved on, so the reply must not issue a newer
+    // play over the user's selection.
+    state.lock().await.current_track = Some("song-4".to_string());
+    player.songs.items = vec![sample_song()];
+
+    let resolve_task = update(&mut player, Message::Play);
+    let selection_task = update(&mut player, Message::TrackSelected { epoch: 0, index: 0 });
+
+    let mut resolved = None;
+    drive_task(resolve_task, "superseded replay resolve", |message| {
+        resolved = Some(message)
+    })
+    .await;
+    let Some(Message::ReplayResolved {
+        track_id,
+        generation,
+        lookup,
+    }) = resolved
+    else {
+        panic!("the replay resolve did not reply with ReplayResolved");
+    };
+    assert_eq!(track_id, "song-4");
+
+    let task = update(
+        &mut player,
+        Message::ReplayResolved {
+            track_id,
+            generation,
+            lookup,
+        },
+    );
+    assert_no_task(task);
+
+    // The user's selection still wins.
+    drive_task(selection_task, "selected play", |message| match message {
+        Message::TrackPlayed { committed, .. } => assert!(committed),
+        other => panic!("unexpected selection task output: {other:?}"),
+    })
+    .await;
+    let state = state.lock().await;
+    assert_eq!(state.current_track.as_deref(), Some("song-1"));
+    assert!(state.is_playing);
 }
 
 // A restored id that names no song in the library (a stale id from a
@@ -460,7 +557,12 @@ async fn a_replay_of_a_stale_unresolvable_id_leaves_the_transport_stopped() {
         resolved = Some(message)
     })
     .await;
-    let Some(Message::ReplayResolved { track_id, lookup }) = resolved else {
+    let Some(Message::ReplayResolved {
+        track_id,
+        generation,
+        lookup,
+    }) = resolved
+    else {
         panic!("the replay resolve did not reply with ReplayResolved");
     };
     assert_eq!(track_id, "gone-track");
@@ -469,7 +571,14 @@ async fn a_replay_of_a_stale_unresolvable_id_leaves_the_transport_stopped() {
         "a stale id must resolve as missing, not failed"
     );
 
-    let task = update(&mut player, Message::ReplayResolved { track_id, lookup });
+    let task = update(
+        &mut player,
+        Message::ReplayResolved {
+            track_id,
+            generation,
+            lookup,
+        },
+    );
     assert_no_task(task);
 
     let state = state.lock().await;
@@ -525,7 +634,12 @@ async fn a_failed_signed_in_replay_lookup_leaves_the_transport_stopped() {
         resolved = Some(message)
     })
     .await;
-    let Some(Message::ReplayResolved { track_id, lookup }) = resolved else {
+    let Some(Message::ReplayResolved {
+        track_id,
+        generation,
+        lookup,
+    }) = resolved
+    else {
         panic!("the replay resolve did not reply with ReplayResolved");
     };
     assert_eq!(track_id, "gone-track");
@@ -545,7 +659,14 @@ async fn a_failed_signed_in_replay_lookup_leaves_the_transport_stopped() {
         "the failure must come from the id-scoped library lookup"
     );
 
-    let task = update(&mut player, Message::ReplayResolved { track_id, lookup });
+    let task = update(
+        &mut player,
+        Message::ReplayResolved {
+            track_id,
+            generation,
+            lookup,
+        },
+    );
     assert_no_task(task);
 
     let state = state.lock().await;

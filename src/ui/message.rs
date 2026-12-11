@@ -567,14 +567,16 @@ pub(crate) enum Message {
     // reply never reaches `BrowseList::store`; the handler it routes to is a
     // no-op.
     Ignored,
-    // The play's completion carries the generation its selection issued, so
-    // An id replay's reply: what the requested id resolved to. The handler
-    // replays a found song through the row-press machinery once it confirms
-    // the id is still the shared state's current track and nothing has come
-    // to play in between, reports a missing row, and stays quiet for a failed
-    // lookup that already logged its cause; otherwise the reply is dropped.
+    // An id replay's reply: what the requested id resolved to, plus the play
+    // generation current when the replay was issued. The handler replays a
+    // found song through the row-press machinery once it confirms that
+    // generation is still current, the id is still the shared state's current
+    // track, and nothing has come to play in between; it reports a missing
+    // row, and stays quiet for a failed lookup that already logged its cause;
+    // otherwise the reply is dropped.
     ReplayResolved {
         track_id: String,
+        generation: u64,
         lookup: ReplayLookup,
     },
     // A play's completion reply: `generation` tells the arm whether a newer

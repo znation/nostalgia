@@ -9,6 +9,8 @@
 //! through [`begin_play`] so the restored track and a row press sound
 //! identically; the other replies record names or restore rows only.
 
+use std::sync::atomic::Ordering;
+
 use super::begin_play;
 use crate::apple_music::AppleMusicService;
 use crate::library::Song;
@@ -38,28 +40,36 @@ pub(in crate::ui) async fn resolve_replay_song(
 
 /// An id replay's reply: `lookup` is what the restored id resolved to (a
 /// library song, a missing library row, or a lookup that already reported its
-/// cause). The reply is dropped when it no longer speaks for the boot
-/// restore: the resolved id must still be the shared state's current track,
-/// and nothing may be playing or loaded, so a track the user picked while the
-/// resolve was in flight cannot be knocked out by the replay. A found song
-/// replays through [`begin_play`] — the exact path a press on its row runs —
-/// so the restored track comes back playing from its beginning with its title
-/// in the Now Playing bar.
+/// cause), and `generation` is the play generation the replay was issued
+/// under. The reply is dropped when a newer selection has been issued (the
+/// generation moved on), or when it no longer speaks for the boot restore: the
+/// resolved id must still be the shared state's current track, and nothing may
+/// be playing or loaded, so a track the user picked while the resolve was in
+/// flight cannot be knocked out by the replay. A found song replays through
+/// [`begin_play`] — the exact path a press on its row runs — so the restored
+/// track comes back playing from its beginning with its title in the Now
+/// Playing bar.
 pub(in crate::ui) fn replay_resolved(
     player: &mut WinampPlayer,
     track_id: &str,
+    generation: u64,
     lookup: ReplayLookup,
 ) -> Task<Message> {
-    // The reply's currency checks are advisory: a shared-state lock the
-    // service is holding means a transition is mid-write (a track is coming
-    // to play), so the reply is treated as superseded — the transition's own
-    // completion re-renders, and the next Play re-resolves. `try_lock` also
-    // keeps the handler off the blocking path, so an async test runtime may
-    // drive it.
-    let superseded = match player.state.try_lock() {
-        Ok(state) => state.current_track.as_deref() != Some(track_id) || state.is_playing,
-        Err(_) => true,
-    } || player.apple_music_service.has_loaded_preview();
+    // The generation check is the load-bearing one: a selection issued while
+    // the resolve was in flight bumps the counter immediately, before its own
+    // play has committed, so a check of `current_track` alone would let this
+    // reply issue a newer play over that selection. The state and transport
+    // reads are advisory: a shared-state lock the service is holding means a
+    // transition is mid-write (a track is coming to play), so the reply is
+    // treated as superseded — the transition's own completion re-renders, and
+    // the next Play re-resolves. `try_lock` also keeps the handler off the
+    // blocking path, so an async test runtime may drive it.
+    let superseded = generation != player.plays_generation.load(Ordering::SeqCst)
+        || match player.state.try_lock() {
+            Ok(state) => state.current_track.as_deref() != Some(track_id) || state.is_playing,
+            Err(_) => true,
+        }
+        || player.apple_music_service.has_loaded_preview();
     if superseded {
         return Task::none();
     }

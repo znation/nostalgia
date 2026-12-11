@@ -101,9 +101,15 @@ fn replay_from_stopped(player: &mut WinampPlayer, context: &'static str) -> Task
         }
         Some(track_id) => {
             let service = player.apple_music_service.clone();
+            // Bind the reply to the play generation current at issue: a row
+            // press or Next/Previous chosen while the resolve is in flight
+            // bumps it before its own play commits, so the replay can be
+            // dropped rather than issuing a newer play over that selection.
+            let generation = player.plays_generation.load(Ordering::SeqCst);
             let resolution = resolve::resolve_replay_song(service, track_id.clone());
             Task::perform(resolution, move |lookup| Message::ReplayResolved {
                 track_id,
+                generation,
                 lookup,
             })
         }

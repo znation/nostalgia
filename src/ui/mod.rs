@@ -479,9 +479,11 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             generation,
             committed,
         } => handlers::playback::track_played(player, generation, committed),
-        Message::ReplayResolved { track_id, lookup } => {
-            handlers::playback::resolve::replay_resolved(player, &track_id, lookup)
-        }
+        Message::ReplayResolved {
+            track_id,
+            generation,
+            lookup,
+        } => handlers::playback::resolve::replay_resolved(player, &track_id, generation, lookup),
         Message::WindowIdResolved(id) => handlers::window::window_id_resolved(player, id),
         Message::WindowOpened(id) => handlers::window::window_opened(player, id),
         Message::VisualizationWindowOpened(id) => {

@@ -2138,8 +2138,10 @@ library, which degrades through the existing id-fallback label — leaves no tra
 track is playable from no row: when the transport holds no preview and remembers no URL (a fresh
 launch), Play and the media-key play/pause resolve the saved id through the service seam
 (`get_song_by_id`) and replay it through the row-press machinery (`begin_play`), so it comes back
-playing from its beginning with its title recorded; a reply a newer selection superseded — or a
-stale id the library does not know, logged — is dropped, leaving the transport stopped. The
+playing from its beginning with its title recorded; a reply a newer selection superseded — its
+issued play generation is no longer current, so a selection made while the resolve was in flight
+wins — or a stale id the library does not know, logged — is dropped, leaving the transport stopped.
+The
 section's tests pin only the snapshot round-trip; the replay at launch is pinned by
 `play_replays_the_track_restored_at_boot`,
 `play_pause_toggles_start_of_a_replay_from_stopped`,
