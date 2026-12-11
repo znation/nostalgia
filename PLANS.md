@@ -69,6 +69,70 @@ and do nothing when no song list is showing.
 - `docs/usage.md` lists both flags and their jump, `--help` and `README.md` name both, and
   `make check` passes.
 
+### Remote control: jump ten songs back or forward with `--back-10` and `--forward-10` (planned 2026-12-11 by the plan role)
+
+**Goal.** Keypad 1 and 3, and the OPTIONS rows `10 songs back` and `10 songs forward`, jump the
+playing selection ten songs back or forward in the showing list, but no remote command does. Add
+`--back-10` and `--forward-10`, two no-argument commands that map to the existing
+`Message::JumpTracksBack` and `Message::JumpTracksForward`, so a script jumps exactly as the local
+controls do, clamping at the list ends and scheduling nothing with no song list showing. Neither
+is saved and neither changes a setting. The names follow the OPTIONS labels (`10 songs back`,
+`10 songs forward`) instead of `--prev`/`--next`, whose Previous-button restart rule they do not
+share.
+
+**Approach.**
+
+- `src/ipc.rs`: add `Command::BackTen` and `Command::ForwardTen` after
+  `Command::PreviousAlbum` (a stable neighbour away from the in-flight seek and edge-jump
+  additions); `line()` returns `"back-10"` and `"forward-10"`, and `message()` returns the
+  existing `Message::JumpTracksBack` and `Message::JumpTracksForward`. `src/ui/mod.rs` already
+  routes those messages to `handlers::playback::stepping::jump_ten_tracks(player, false/true)`,
+  which reads the current track under the state lock and schedules the selection and its reveal
+  scroll. `parse_line` gets one-word `"back-10"` and `"forward-10"` arms taking no value, and the
+  existing trailing extra-argument check refuses an argument after either. Update the enum,
+  `line`, `message`, and `parse_line` doc comments to name both commands.
+- No new message, handler, settings, or persistence change: the keypad's existing path is the
+  whole behavior.
+- `src/cli.rs`: map `--back-10` and `--forward-10` to those commands in `parse`, beside
+  `--prev-album`/`--next-album`; add both to `HELP_TEXT`'s transport block beside `--next`/`--prev`.
+- Tests: `src/ipc.rs` adds both to `every_command_parses_back_from_its_wire_line`, adds their
+  message mappings to `each_command_maps_to_its_player_message`, adds `"back-10 now"` and
+  `"forward-10 3"` to `an_unknown_or_malformed_line_is_refused`, and adds `"ok back-10\n"` and
+  `"ok forward-10\n"` to `an_accepted_reply_is_not_a_refusal`. `src/cli.rs` adds both to
+  `remote_flags_parse_to_their_commands`, to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized` (say `["--back-10", "3"]`),
+  and to `help_text_names_every_flag_and_variable`. `src/repo_hygiene.rs` adds both to
+  `the_readme_documents_the_cli_flags`'s flag list. `src/ui/tests/jump_tests.rs` adds
+  `remote_ten_song_jumps_jump_like_the_keypad_ones`: over `player_jumping_from`, dispatch
+  `crate::ipc::Command::ForwardTen.message()` from `song-3` and assert the selection lands on index
+  13, dispatch `crate::ipc::Command::BackTen.message()` from `song-15` and assert index 5, then
+  assert both commands schedule no work with no songs loaded (`test_player`).
+- `docs/usage.md` `## Remote control`: add both to the command list and the no-argument paragraph,
+  and say they jump ten songs back or forward in the showing list exactly like keypad 1 and 3 and
+  the OPTIONS `10 songs back` and `10 songs forward` rows, clamping at the list ends and doing
+  nothing beyond closing the menu with no song list showing.
+- `docs/invariants.md` `## Command line`: record that `back-10` and `forward-10` take no argument,
+  parse back from their wire lines, and map to `Message::JumpTracksBack` and
+  `Message::JumpTracksForward`, so a remote jump runs the same `jump_ten_tracks` path as keypad 1
+  and 3; add `remote_ten_song_jumps_jump_like_the_keypad_ones` to `Pinned by`. `README.md`'s Usage
+  remote-flag list gets both flags.
+
+**Files touched.** `src/ipc.rs`, `src/cli.rs`, `src/repo_hygiene.rs`, `src/ui/tests/jump_tests.rs`,
+`docs/usage.md`, `docs/invariants.md`, `README.md`.
+
+**Acceptance criteria.**
+
+- With a player showing a list and a current track, `nostalgia --forward-10` exits 0 and the
+  selection moves ten songs forward (clamped to the last song), and `nostalgia --back-10` exits 0
+  and moves ten songs back (clamped to the first), exactly like keypad 3 and 1. With no song list
+  showing, either command exits 0 and changes nothing.
+- `--back-10` or `--forward-10` followed by another argument prints the usual two-line usage error
+  and exits 2 without contacting the player; the wire lines `back-10 now` and `forward-10 3` are
+  refused by the listener with the unexpected-argument error, while `back-10` and `forward-10`
+  alone are accepted and echoed.
+- `docs/usage.md` lists both flags and their ten-song jump, `--help` and `README.md` name both, and
+  `make check` passes.
+
 ## Done
 
 ### Share one song-grouping module between the Genres and Years lists (planned 2026-10-29 by the plan role) — done 2026-12-11 by the feature role
