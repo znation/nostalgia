@@ -81,12 +81,12 @@ impl WinampPlayer {
         snapshot.set_keymap(self.keymap.clone());
         snapshot.set_fade_out_secs(self.fade_out_secs);
         snapshot.set_audio_device(self.audio_device.clone());
-        // The skin lives only in the settings file (`AppState` has no field
-        // for it), so carry the adopted path onto the snapshot. Without this
+        // Carry the player-owned skin path onto the snapshot. Without this
         // the first save drops the `skin=` line, and `scalars_match` sees a
         // mismatch on the boot's first message and rewrites the file even
-        // when nothing changed.
-        snapshot.set_skin(self.saved_settings.skin().map(str::to_string));
+        // when nothing changed. `skin_path` is seeded from the saved
+        // settings at boot and updated by the Preferences skin row.
+        snapshot.set_skin(self.skin_path.clone());
         // The signed-out Recently Played rows while they are non-empty, or
         // the launch's seed while they are not: the seed holds snapshot
         // parity with the saved file until the boot restore answers, so the
@@ -203,6 +203,7 @@ impl WinampPlayer {
         self.keymap = saved.keymap().clone();
         self.fade_out_secs = saved.fade_out_secs();
         self.audio_device = saved.audio_device().map(str::to_string);
+        self.skin_path = saved.skin().map(str::to_string);
         if let Some(name) = self.audio_device.clone()
             && let Err(error) = self.apple_music_service.set_output_device(&name)
         {

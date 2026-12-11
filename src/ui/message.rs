@@ -749,6 +749,14 @@ pub(crate) enum Message {
     // selects the host default. A refused pick keeps the old device with the
     // backend's error as the row's note.
     PreferencesDevicePicked(String),
+    // A keystroke in the Preferences skin-file box: stores the typed text and
+    // clears the row's inline note.
+    PreferencesSkinChanged(String),
+    // Enter in the Preferences skin-file box: an empty box clears the saved
+    // path, and a readable `.wsz` pack saves its path. Either shows the
+    // restart note; a path that cannot be read keeps the previous pick with
+    // the reason as the row's note.
+    PreferencesSkinSubmitted,
     // Plain J: flips the transient Jump to File panel. Opening needs a showing
     // song list (Songs or All Songs), closes About, Options, File info, and Jump
     // to time, and while shaded first restores the window. The flag is not

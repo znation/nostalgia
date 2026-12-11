@@ -494,6 +494,20 @@ pub(in crate::ui) struct WinampPlayer {
     /// a refused pick, cleared when the panel opens. Layout-only and not
     /// persisted.
     pub(in crate::ui) preferences_device_note: Option<String>,
+    /// The Preferences panel's skin-file box text, seeded from
+    /// [`Self::skin_path`] each time the panel opens.
+    pub(in crate::ui) preferences_skin_text: String,
+    /// The Preferences panel's skin-row note after a submit: the restart note
+    /// for an accepted or cleared path, the load failure otherwise. Cleared
+    /// when the panel opens or the text changes. Layout-only and not
+    /// persisted.
+    pub(in crate::ui) preferences_skin_note: Option<String>,
+    /// The `.wsz` skin pack path the settings file carries as `skin=`, or
+    /// `None` for the base skin. The palette was installed before the first
+    /// view, so a pick made in Preferences applies at the next launch; the
+    /// player owns this value and [`Self::persist_settings_if_changed`] saves
+    /// it.
+    pub(in crate::ui) skin_path: Option<String>,
     /// The song lists saved through the browse `Save list` button, in saved
     /// order. `SaveListSubmitted` pushes one (or replaces an existing save of
     /// the same name in place); the settings file carries them through the
@@ -722,6 +736,9 @@ impl WinampPlayer {
             preferences_title_text: String::new(),
             preferences_devices: Vec::new(),
             preferences_device_note: None,
+            preferences_skin_text: String::new(),
+            preferences_skin_note: None,
+            skin_path: None,
             saved_playlists: Vec::new(),
             jump_file_visible: false,
             jump_file_query: String::new(),

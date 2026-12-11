@@ -5,6 +5,57 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Skins: load a .wsz skin pack, part 4/4: the Preferences skin row (requires part 3/4 landed) (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
+
+**Why:** after part 3/4 a pack can be selected only by hand-editing the
+settings file. Winamp picks its skin from Preferences, so this part adds the
+row and saves the pick; because the palette is installed once before the
+first view, the row says the choice applies at the next launch.
+
+**Approach:**
+
+- `src/ui/message.rs`: `PreferencesSkinChanged(String)` for a keystroke and
+  `PreferencesSkinSubmitted` for Enter, beside the existing Preferences
+  messages.
+- `src/ui/player.rs`: `preferences_skin_text: String`,
+  `preferences_skin_note: Option<String>`, and `skin_path: Option<String>`,
+  each defaulted in the player constructor.
+- `src/ui/player/persist.rs`: `adopt_saved_settings` seeds `skin_path` from
+  `saved.skin()`; the snapshot `persist_settings_if_changed` builds calls
+  `set_skin(self.skin_path.clone())`.
+- `src/ui/handlers/preferences.rs`: `toggle_preferences` seeds
+  `preferences_skin_text` from `skin_path` and clears the note;
+  `preferences_skin_changed` stores the text and clears the note;
+  `preferences_skin_submitted` trims the text — empty clears `skin_path`
+  with a restart note, otherwise `skin::load_file`: on success set `skin_path`
+  and show `PREFERENCES_SKIN_RESTART_NOTE`, on failure keep the previous path
+  and show `PREFERENCES_SKIN_FAILURE_NOTE` followed by the error, as the
+  device row does.
+- `src/ui/views/preferences.rs`: a `Skin file:` label, a `chrome_text_input`
+  with a `PREFERENCES_SKIN_INPUT_ID`, and the note when present, following
+  the device row's shape; export the new constants.
+- `src/ui/mod.rs`: route both messages to the handlers in `update`.
+- `src/ui/tests/preferences_tests.rs`: opening seeds the box from the saved
+  path; a valid fixture pack path is accepted, stored, and shows the restart
+  note; a missing path keeps the previous value with the failure note and
+  keeps the panel open; an empty box clears the saved path.
+- `docs/usage.md`: add the row to the Preferences panel description and note
+  that the skin applies at the next launch.
+
+**Files touched:** `src/ui/message.rs`, `src/ui/player.rs`,
+`src/ui/player/persist.rs`, `src/ui/handlers/preferences.rs`,
+`src/ui/views/preferences.rs`, `src/ui/views/mod.rs`,
+`src/ui/screen/overlay.rs`, `src/ui/mod.rs`,
+`src/ui/tests/preferences_tests.rs`, `src/ui/views/tests/chrome.rs`,
+`docs/usage.md`.
+
+**Acceptance:** opening Preferences shows the saved skin path in a
+`Skin file:` box; entering a readable fixture `.wsz` path and pressing Enter
+stores that path in the settings file and shows the restart note; entering a
+missing path leaves the saved value and the base skin in place, shows the
+failure note naming the reason, and leaves the panel open; clearing the box
+and pressing Enter removes the `skin=` line; `make check` passes.
+
 ### Visualization window, part 1/4: the window shell (requires Playlist editor window part 2/4 landed) (planned 2026-12-04 by the plan role; split 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
 
 **Why:** Winamp 2.x runs its visualization in a window of its own, while

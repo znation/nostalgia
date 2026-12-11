@@ -1,6 +1,6 @@
 //! The transient Preferences panel: the saved settings with a surface of their
-//! own — the fade-out length, the track-name format, and the output-device
-//! pick.
+//! own — the fade-out length, the track-name format, the skin pack, and the
+//! output-device pick.
 
 use iced::Element;
 use iced::widget::{Button, Column, Row, Text};
@@ -17,6 +17,21 @@ pub const PREFERENCES_FADE_INPUT_ID: &str = "nostalgia-preferences-fade";
 /// The title-format box's widget id, so a test can name the box the panel
 /// draws.
 pub const PREFERENCES_TITLE_INPUT_ID: &str = "nostalgia-preferences-title";
+
+/// The skin-file box's widget id, so a test can name the box the panel draws.
+pub const PREFERENCES_SKIN_INPUT_ID: &str = "nostalgia-preferences-skin";
+
+/// The skin row's label and the box's placeholder when no pack is saved.
+pub const PREFERENCES_SKIN_LABEL: &str = "Skin file:";
+pub const PREFERENCES_SKIN_PLACEHOLDER: &str = "Base skin";
+
+/// The skin row's note after an accepted or cleared path: the palette is
+/// installed before the first view, so the pick cannot recolor this launch.
+pub const PREFERENCES_SKIN_RESTART_NOTE: &str = "The skin applies at the next launch";
+
+/// The prefix of the skin row's note when the path cannot be loaded; the
+/// pack's own error text follows it.
+pub const PREFERENCES_SKIN_FAILURE_NOTE: &str = "Could not load the skin file";
 
 /// The panel's inline note for a value it cannot use: the box keeps the panel
 /// open until a whole number of seconds in 1..=10 is entered.
@@ -52,32 +67,50 @@ fn device_button<'a>(name: &'a str, selected: bool) -> Button<'a, Message> {
     .style(move |_, status| options_row_style(selected, status))
 }
 
+/// The values the Preferences panel draws: the saved settings' box texts, the
+/// device list, and the row notes.
+pub struct PreferencesState<'a> {
+    /// The fade-length box's current text.
+    pub fade_text: &'a str,
+    /// The title-format box's current text (empty for the built-in naming).
+    pub title_text: &'a str,
+    /// The skin-file box's current text (empty for the base skin).
+    pub skin_text: &'a str,
+    /// The output-device names the device row draws; empty draws `Default`.
+    pub devices: &'a [String],
+    /// The saved output device the row highlights, or `None` for the default.
+    pub audio_device: Option<&'a str>,
+    /// A refused fade submit, failed enumeration, refused pick, or pending
+    /// device switch, drawn beneath the device rows.
+    pub note: Option<&'a str>,
+    /// The skin row's restart or load-failure note, drawn under its box.
+    pub skin_note: Option<&'a str>,
+}
+
 /// Stacks the transient Preferences panel over `base`.
 ///
 /// The panel is modal (see [`modal_overlay`]): `Close` and the backdrop each
 /// publish [`Message::TogglePreferences`], Enter in the fade-length box
 /// publishes [`Message::PreferencesFadeSubmitted`], Enter in the
-/// title-format box publishes [`Message::PreferencesTitleSubmitted`], and a
-/// device button publishes [`Message::PreferencesDevicePicked`]. The boxes
-/// show `fade_text` and `title_text`, the device row lists `devices` (a
-/// `Default` button when the list is empty) with `audio_device` highlighted,
-/// and the `note` a refused fade submit, failed enumeration, refused pick, or
-/// pending device switch stored draws beneath the rows when present. No
-/// playback state is touched here; the handlers save the new settings, forward
-/// the pick, and close the panel.
+/// title-format box publishes [`Message::PreferencesTitleSubmitted`], Enter
+/// in the skin-file box publishes [`Message::PreferencesSkinSubmitted`], and
+/// a device button publishes [`Message::PreferencesDevicePicked`]. The boxes
+/// show [`PreferencesState::fade_text`], [`PreferencesState::title_text`], and
+/// [`PreferencesState::skin_text`]; `skin_note` draws under the skin box when
+/// present; the device row lists `devices` (a `Default` button when the list
+/// is empty) with `audio_device` highlighted; and the `note` a refused fade
+/// submit, failed enumeration, refused pick, or pending device switch stored
+/// draws beneath the rows when present. No playback state is touched here; the
+/// handlers save the new settings and forward the pick.
 pub fn view_preferences_overlay<'a>(
     base: Element<'a, Message>,
-    fade_text: &'a str,
-    title_text: &'a str,
-    devices: &'a [String],
-    audio_device: Option<&'a str>,
-    note: Option<&'a str>,
+    state: PreferencesState<'a>,
 ) -> Element<'a, Message> {
     let mut content = panel_column("PREFERENCES")
         .push(Text::new("Fade out (seconds):").color(theme::text()))
         .push(chrome_text_input(
             "Seconds",
-            fade_text,
+            state.fade_text,
             PREFERENCES_FADE_INPUT_ID,
             Message::PreferencesFadeChanged,
             Message::PreferencesFadeSubmitted,
@@ -85,26 +118,37 @@ pub fn view_preferences_overlay<'a>(
         .push(Text::new("Title format:").color(theme::text()))
         .push(chrome_text_input(
             "Built-in naming",
-            title_text,
+            state.title_text,
             PREFERENCES_TITLE_INPUT_ID,
             Message::PreferencesTitleChanged,
             Message::PreferencesTitleSubmitted,
         ))
         .push(Text::new(PREFERENCES_TITLE_HINT).color(theme::text()))
-        .push(Text::new(PREFERENCES_DEVICE_LABEL).color(theme::text()));
+        .push(Text::new(PREFERENCES_SKIN_LABEL).color(theme::text()))
+        .push(chrome_text_input(
+            PREFERENCES_SKIN_PLACEHOLDER,
+            state.skin_text,
+            PREFERENCES_SKIN_INPUT_ID,
+            Message::PreferencesSkinChanged,
+            Message::PreferencesSkinSubmitted,
+        ));
+    if let Some(skin_note) = state.skin_note {
+        content = content.push(Text::new(skin_note).color(theme::text()));
+    }
+    content = content.push(Text::new(PREFERENCES_DEVICE_LABEL).color(theme::text()));
     let mut device_rows = Column::new().spacing(4);
-    if devices.is_empty() {
-        device_rows = device_rows.push(device_button("", audio_device.is_none()));
+    if state.devices.is_empty() {
+        device_rows = device_rows.push(device_button("", state.audio_device.is_none()));
     } else {
-        for name in devices {
+        for name in state.devices {
             device_rows = device_rows.push(device_button(
                 name.as_str(),
-                audio_device == Some(name.as_str()),
+                state.audio_device == Some(name.as_str()),
             ));
         }
     }
     content = content.push(device_rows);
-    if let Some(note) = note {
+    if let Some(note) = state.note {
         content = content.push(Text::new(note).color(theme::text()));
     }
     content = content.push(Row::new().push(labeled_button("Close", Message::TogglePreferences)));

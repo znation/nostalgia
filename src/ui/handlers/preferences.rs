@@ -1,15 +1,19 @@
 //! The OPTIONS menu's `Preferences...` row and its Preferences panel: the
-//! saved fade-out length, title format, and output-device pick each have a
-//! surface of their own.
+//! saved fade-out length, title format, output-device pick, and skin pack each
+//! have a surface of their own.
 //!
 //! The toggle mirrors the other panel openers (see [`super::play_url`]): it
-//! closes every other transient panel, seeds both boxes from the saved values,
-//! clears the note, and focuses the fade box; while shaded it first restores
+//! closes every other transient panel, seeds the boxes from the saved values,
+//! clears the notes, and focuses the fade box; while shaded it first restores
 //! the window. A fade submit accepts a whole number of seconds in the saved
 //! range and closes the panel; anything else keeps it open with an inline
 //! note. A title submit always accepts the trimmed text (empty restores the
-//! built-in naming) and closes the panel. Nothing touches playback here, and
-//! a running fade keeps the step count it started with.
+//! built-in naming) and closes the panel. A skin submit loads the pack to
+//! check it: a readable path becomes the saved pick, an empty box clears it,
+//! and a path that cannot be read keeps the previous pick; each leaves the
+//! panel open with a note saying the choice applies at the next launch.
+//! Nothing touches playback here, and a running fade keeps the step count it
+//! started with.
 
 use iced::Task;
 
@@ -17,7 +21,7 @@ use crate::music_error::AppleMusicErrorKind;
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
 use crate::ui::views::{
     PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_FADE_INPUT_ID,
-    PREFERENCES_INVALID_NOTE,
+    PREFERENCES_INVALID_NOTE, PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_RESTART_NOTE,
 };
 use crate::ui::{Message, WinampPlayer};
 
@@ -37,7 +41,9 @@ pub(in crate::ui) fn toggle_preferences(player: &mut WinampPlayer) -> Task<Messa
     player.preferences_open = true;
     player.preferences_fade_text = player.fade_out_secs.to_string();
     player.preferences_title_text = player.title_format.clone().unwrap_or_default();
+    player.preferences_skin_text = player.skin_path.clone().unwrap_or_default();
     player.preferences_note = None;
+    player.preferences_skin_note = None;
     player.preferences_device_note = None;
     match player.apple_music_service.output_devices() {
         Ok(devices) => player.preferences_devices = devices,
@@ -132,6 +138,48 @@ pub(in crate::ui) fn preferences_title_changed(
 ) -> Task<Message> {
     player.preferences_title_text = text;
     player.preferences_note = None;
+    Task::none()
+}
+
+/// A keystroke in the Preferences skin-file box: store the typed text and
+/// clear the row's inline note, so the next submit re-asks from a clean
+/// slate.
+pub(in crate::ui) fn preferences_skin_changed(
+    player: &mut WinampPlayer,
+    text: String,
+) -> Task<Message> {
+    player.preferences_skin_text = text;
+    player.preferences_skin_note = None;
+    Task::none()
+}
+
+/// Enter in the Preferences skin-file box: trim the text, then load the pack
+/// to check it. An empty box clears the saved path; a readable `.wsz` pack
+/// saves its path; a path that cannot be read keeps the previous pick. Every
+/// outcome leaves the panel open, and an accepted or cleared path shows
+/// [`PREFERENCES_SKIN_RESTART_NOTE`] because the palette was installed before
+/// the first view. A failure names the path and reason after
+/// [`PREFERENCES_SKIN_FAILURE_NOTE`], like the device row's note.
+pub(in crate::ui) fn preferences_skin_submitted(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.preferences_open {
+        return Task::none();
+    }
+    let trimmed = player.preferences_skin_text.trim();
+    if trimmed.is_empty() {
+        player.skin_path = None;
+        player.preferences_skin_note = Some(PREFERENCES_SKIN_RESTART_NOTE.to_string());
+        return Task::none();
+    }
+    match crate::skin::load_file(std::path::Path::new(trimmed)) {
+        Ok(_) => {
+            player.skin_path = Some(trimmed.to_string());
+            player.preferences_skin_note = Some(PREFERENCES_SKIN_RESTART_NOTE.to_string());
+        }
+        Err(error) => {
+            player.preferences_skin_note =
+                Some(format!("{PREFERENCES_SKIN_FAILURE_NOTE}: {error}"));
+        }
+    }
     Task::none()
 }
 

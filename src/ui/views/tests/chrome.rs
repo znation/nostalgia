@@ -276,7 +276,18 @@ fn play_url_element() -> Element<'static, Message> {
 
 fn preferences_element() -> Element<'static, Message> {
     let base: Element<'_, Message> = fill_base();
-    super::super::view_preferences_overlay(base, "2", "%a - %t", &[], None, None)
+    super::super::view_preferences_overlay(
+        base,
+        super::super::PreferencesState {
+            fade_text: "2",
+            title_text: "%a - %t",
+            skin_text: "",
+            devices: &[],
+            audio_device: None,
+            note: None,
+            skin_note: None,
+        },
+    )
 }
 
 // The Save list overlay draws its heading, box, note, and buttons through the
@@ -466,11 +477,15 @@ fn preferences_overlay_draws_device_names_and_publishes_a_pick() {
     let base: Element<'static, Message> = fill_base();
     let mut element = super::super::view_preferences_overlay(
         base,
-        "2",
-        "%a - %t",
-        &devices,
-        Some("Headphones"),
-        None,
+        super::super::PreferencesState {
+            fade_text: "2",
+            title_text: "%a - %t",
+            skin_text: "",
+            devices: &devices,
+            audio_device: Some("Headphones"),
+            note: None,
+            skin_note: None,
+        },
     );
     let mut renderer = layout_capture::headless_renderer();
     let capture = layout_capture::capture_text(&mut element, &renderer);
@@ -494,6 +509,35 @@ fn preferences_overlay_draws_device_names_and_publishes_a_pick() {
     );
 }
 
+// The skin row draws its label and a stored note beneath the box.
+#[test]
+fn preferences_overlay_draws_the_skin_row_and_its_note() {
+    let base: Element<'static, Message> = fill_base();
+    let mut element = super::super::view_preferences_overlay(
+        base,
+        super::super::PreferencesState {
+            fade_text: "2",
+            title_text: "%a - %t",
+            skin_text: "/packs/classic.wsz",
+            devices: &[],
+            audio_device: None,
+            note: None,
+            skin_note: Some(super::super::preferences::PREFERENCES_SKIN_RESTART_NOTE),
+        },
+    );
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    for expected in [
+        "Skin file:",
+        super::super::preferences::PREFERENCES_SKIN_RESTART_NOTE,
+    ] {
+        assert!(
+            texts.contains(&expected),
+            "the skin row must draw {expected:?}: {texts:?}"
+        );
+    }
+}
+
 // A refused submit's inline note draws beneath the box; `Close` and the
 // backdrop each publish the panel's own toggle.
 #[test]
@@ -501,11 +545,15 @@ fn preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop() 
     let base: Element<'static, Message> = fill_base();
     let mut element = super::super::view_preferences_overlay(
         base,
-        "11",
-        "%a - %t",
-        &[],
-        None,
-        Some(super::super::preferences::PREFERENCES_INVALID_NOTE),
+        super::super::PreferencesState {
+            fade_text: "11",
+            title_text: "%a - %t",
+            skin_text: "",
+            devices: &[],
+            audio_device: None,
+            note: Some(super::super::preferences::PREFERENCES_INVALID_NOTE),
+            skin_note: None,
+        },
     );
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
     let texts: Vec<&str> = capture.texts().collect();

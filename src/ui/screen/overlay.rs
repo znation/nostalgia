@@ -45,14 +45,18 @@ pub(super) fn apply_overlays<'a>(
     } else if player.preferences_open && !player.shaded {
         views::view_preferences_overlay(
             base,
-            &player.preferences_fade_text,
-            &player.preferences_title_text,
-            &player.preferences_devices,
-            player.audio_device.as_deref(),
-            player
-                .preferences_device_note
-                .as_deref()
-                .or(player.preferences_note.as_deref()),
+            views::PreferencesState {
+                fade_text: &player.preferences_fade_text,
+                title_text: &player.preferences_title_text,
+                skin_text: &player.preferences_skin_text,
+                devices: &player.preferences_devices,
+                audio_device: player.audio_device.as_deref(),
+                note: player
+                    .preferences_device_note
+                    .as_deref()
+                    .or(player.preferences_note.as_deref()),
+                skin_note: player.preferences_skin_note.as_deref(),
+            },
         )
     } else if player.note_edit_open && player.file_info_visible && !player.shaded {
         views::view_note_edit_overlay(base, &player.note_edit_text)

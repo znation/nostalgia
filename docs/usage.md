@@ -262,7 +262,7 @@ with the same wording the preview validation reports (typing clears the note, an
 also logged to stderr). The panel's button row reads `Save`, `Close` — no `Delete`, since a URL is
 played, never stored. `Close`, a click on the backdrop, or Escape closes the panel without
 playing, and opening any other panel closes it too. The OPTIONS menu's `Preferences...` row
-(between `Play URL...` and `File info`) opens a transient `PREFERENCES` panel with three saved
+(between `Play URL...` and `File info`) opens a transient `PREFERENCES` panel with four saved
 settings. Its `Fade out (seconds):` box holds the saved fade-out length (two seconds until you
 change it): type a whole number from 1 to 10 and press Enter to save it — the next Shift+V or
 `Stop with fadeout` fades over that many seconds, and a fade already running keeps the length it
@@ -272,7 +272,11 @@ format, or an empty box for the built-in `<number><artist> - <title>` naming: ty
 `%a` (artist), `%t` (title), `%n` (number), `%l` (length), and `%%` (a percent sign) and press
 Enter to save it — the window title and the scrolling Now Playing title use it, and an unknown
 token or a trailing `%` is shown verbatim rather than refused, while an empty box restores the
-built-in naming. The panel's `Output device:` row lists the host's
+built-in naming. Its `Skin file:` box holds the saved `.wsz` skin pack path, or an empty box for
+the base skin: type a path and press Enter to save it — a readable pack is saved, an unreadable
+or unparseable path keeps the previous pick with a note naming the error, and an empty box clears
+the saved path. A saved or cleared path shows `The skin applies at the next launch`, because the
+palette is installed before the first view. The panel's `Output device:` row lists the host's
 output devices and highlights the saved one; clicking a name routes playback there and restarts
 the current preview from its beginning (a button reads `Default` when the host reports no names,
 and selecting it returns to the default device). A refused name keeps the current device playing,
@@ -482,8 +486,9 @@ length, and `%%` a literal percent name the current track in both the window tit
 trailing lone `%` render verbatim instead of failing, and no line keeps the built-in naming the
 player has always shown (`<number><artist> - <title>`, with the number only when the track came
 from a list row and the artist only when the track has one). The skin pack is the file's
-`skin=<path>` line (a hand-edit: there is no menu row for it yet): a readable `.wsz` pack recolors
-the chrome at launch, and the base skin is used when the path cannot be read. The classic keyboard table is editable
+`skin=<path>` line (also edited through the Preferences panel's `Skin file:` box): a readable
+`.wsz` pack recolors the chrome at launch, and the base skin is used when the path cannot be
+read. The classic keyboard table is editable
 through `key-<action>=<keysym>` lines in the same file (a hand-edit: there is no menu row for it):
 the action names follow the classic keys — `next`, `previous`, `play`, `pause`, `stop`, `fade-out`,
 `repeat`, `shuffle`, `always-on-top`, `time-display`, `equalizer-panel`, `jump-file`,
