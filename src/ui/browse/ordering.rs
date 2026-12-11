@@ -64,29 +64,13 @@ pub(in crate::ui) fn shuffled_order(len: usize, seed: u64) -> Vec<usize> {
 }
 
 impl<T> BrowseList<T> {
-    /// Reorders the loaded rows in place by `key`, comparing each key
-    /// lowercased so the order ignores case, and keeps library order for keys
-    /// that compare equal (the sort is stable).
-    ///
-    /// The cached row titles and labels are reordered by the same permutation
-    /// (see [`Self::reorder_rows`]) whenever they are populated, so a
-    /// reordered song list still shows each track's own title and length. The
-    /// epoch is bumped like
-    /// [`Self::replace_rows`] because the indices a rendered row emits now name
-    /// different entries; `loading`, `error`, and the request generation are
-    /// left alone, and a list with fewer than two rows or one still loading or
-    /// failed is a no-op.
-    pub(in crate::ui) fn sort_rows_by(&mut self, key: impl Fn(&T) -> String) {
-        self.sort_rows_by_text(key, false);
-    }
-
     /// Reorders the loaded rows by the text `key` returns, compared lowercased
     /// so the order ignores case, in `descending` order when that flag holds.
     /// Keys that compare equal keep their current (library) order: the sort is
     /// stable in whichever direction is asked for, so a descending sort is the
-    /// exact reverse of the ascending one wherever the keys differ. Everything
-    /// else behaves as [`Self::sort_rows_by`] does: cached titles and labels
-    /// follow the rows, the epoch is bumped, and the permutation composes into
+    /// exact reverse of the ascending one wherever the keys differ. Cached
+    /// titles and labels follow the rows, the epoch is bumped, and the
+    /// permutation composes into
     /// the one [`Self::restore_library_order`] inverts — a descending sort is
     /// one reorder, not a sort chained with a reversal, so restoring after it
     /// stays one step.
@@ -149,7 +133,7 @@ impl<T> BrowseList<T> {
         order
     }
 
-    /// Reverses the loaded rows in place, one-shot like [`Self::sort_rows_by`]:
+    /// Reverses the loaded rows in place, one-shot like [`Self::sort_rows_by_text`]:
     /// the cached titles and labels follow the rows, the epoch is bumped, the
     /// selection is dropped, and the reversal composes into the permutation
     /// [`Self::restore_library_order`] undoes. A list with fewer than two
@@ -171,7 +155,7 @@ impl<T> BrowseList<T> {
     /// Moves the selected row one place up (`down` false) or down, keeping it
     /// selected at its new index so repeated calls keep moving it. One-shot
     /// like [`Self::reverse_rows`]: cached titles and labels follow the rows,
-    /// the epoch is bumped, and the swap composes with [`Self::sort_rows_by`],
+    /// the epoch is bumped, and the swap composes with [`Self::sort_rows_by_text`],
     /// [`Self::reverse_rows`], and [`Self::shuffle_rows`] into the permutation
     /// [`Self::restore_library_order`] undoes. With nothing selected, the
     /// selected row already at the edge it would move past, or the list
@@ -226,7 +210,7 @@ impl<T> BrowseList<T> {
     /// [`Self::move_selected`]: cached titles and labels follow the rows, the
     /// epoch is bumped (once, for the whole crossing), the selection stays on
     /// the moved row now at the edge, and the crossing composes with
-    /// [`Self::sort_rows_by`], [`Self::reverse_rows`], and
+    /// [`Self::sort_rows_by_text`], [`Self::reverse_rows`], and
     /// [`Self::shuffle_rows`] into the permutation
     /// [`Self::restore_library_order`] undoes. With nothing selected, the
     /// selected row already at the target edge, a selection outside the rows,
@@ -356,7 +340,7 @@ impl<T> BrowseList<T> {
     /// emptied list is trivially back in library order, so
     /// `library_positions` returns to `None` instead of packing a permutation
     /// that would restore over nothing. A list that is loading or failed is
-    /// a no-op like [`Self::sort_rows_by`]'s guard, and so is an already
+    /// a no-op like [`Self::sort_rows_by_text`]'s guard, and so is an already
     /// empty list; the guard rejects their `loading`/`error` set, so a
     /// cleared list is simply neither loading nor failed. The request
     /// generation is left alone, like the reorder one-shots: a later fetch
@@ -418,7 +402,7 @@ impl<T> BrowseList<T> {
         self.epoch = self.epoch.wrapping_add(1);
     }
 
-    /// Undoes every [`Self::sort_rows_by`], [`Self::reverse_rows`], [`Self::shuffle_rows`],
+    /// Undoes every [`Self::sort_rows_by_text`], [`Self::reverse_rows`], [`Self::shuffle_rows`],
     /// and [`Self::move_selected`] since the rows were stored, putting `items` (and
     /// the cached titles and labels) back in library order and
     /// bumping the epoch because the indices a rendered row emits now name

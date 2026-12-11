@@ -57,42 +57,15 @@ pub(in crate::ui) fn sort_fields_for(view: &CurrentView) -> &'static [SortField]
 /// Ctrl+1 or the Sort panel's Title/Name rows: reorder the showing list
 /// alphabetically by each row's rendered text, case-insensitively, ascending.
 ///
-/// The reorder is one-shot and local to the visible list: it bumps that list's
+/// That is exactly the Sort panel's Name field row, so this defers to
+/// [`sort_field_browse`] with [`SortField::Name`] in ascending order. The
+/// reorder is one-shot and local to the visible list: it bumps that list's
 /// epoch (so a press rendered before the sort is rejected) but leaves every
 /// other list, the current view, the search state, and playback alone. Returning
 /// to a sorted parent restores that list's library order, and reopening a list
 /// fetches it afresh, so no sort mode persists.
 pub(in crate::ui) fn sort_browse(player: &mut WinampPlayer) -> Task<Message> {
-    match player.current_view {
-        CurrentView::Artists => player.artists.sort_rows_by(|artist| artist.name.clone()),
-        CurrentView::Albums => player
-            .albums
-            .sort_rows_by(|album| album.display_title().into_owned()),
-        CurrentView::Songs => player
-            .songs
-            .sort_rows_by(|song| song.display_title().into_owned()),
-        CurrentView::AllSongs => player
-            .all_songs
-            .sort_rows_by(|song| song.display_title().into_owned()),
-        CurrentView::AllAlbums => player
-            .all_albums
-            .sort_rows_by(|album| album.display_title().into_owned()),
-        CurrentView::RecentlyAdded => player
-            .recently_added
-            .sort_rows_by(|album| album.display_title().into_owned()),
-        CurrentView::RecentlyPlayed => player
-            .recently_played
-            .sort_rows_by(|song| song.display_title().into_owned()),
-        CurrentView::Playlists => player
-            .playlists
-            .sort_rows_by(|playlist| playlist.name.clone()),
-        CurrentView::Genres => player.genres.sort_rows_by(|genre| genre.name.clone()),
-        CurrentView::Years => player.years.sort_rows_by(|year| year.name.clone()),
-        CurrentView::Composers => player
-            .composers
-            .sort_rows_by(|composer| composer.name.clone()),
-    }
-    Task::none()
+    sort_field_browse(player, SortField::Name, SortOrder::Ascending)
 }
 
 /// A Sort panel row: reorder the showing list by `field` in `order`, one-shot

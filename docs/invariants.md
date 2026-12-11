@@ -297,7 +297,7 @@ changed; the tests `message_for_maps_ctrl_arrows_to_move_the_browse_selection`
 (`src/ui/browse/tests.rs`), and the module `src/ui/tests/move_selection_tests.rs` pin the mapping, the
 step, the reveal, and the no-op rules.
 `BrowseList::selected` is dropped by `replace_rows`, `clear`, and `fail`
-in `src/ui/browse.rs`, and by `sort_rows_by`, `reverse_rows`, `shuffle_rows`, and
+in `src/ui/browse.rs`, and by `sort_rows_by_text`, `reverse_rows`, `shuffle_rows`, and
 `restore_library_order` in `src/ui/browse/ordering.rs`, which clear it with the rows or order they change.
 `browse::selection::select_row` and `browse::selection::open_selected` in
 `src/ui/handlers/browse/selection.rs` route the two messages and share `selection::open_row`, which emits the existing `ArtistSelected`,
@@ -571,17 +571,18 @@ that changes the selection reveals the row like the one-place move.
 `Message::ReverseBrowse`), `BrowseList::shuffle_rows` and `browse::ordering::shuffled_order` (seeded by
 `transport::shuffle_roll`) with `browse::ordering::randomize_browse` (routed from `Message::RandomizeBrowse`),
 the Ctrl+R and Ctrl+Shift+R arms of `shortcut`, and `shortcuts::playlist_sort_shortcut`
-(Ctrl+Shift+1), both in `src/ui/shortcuts.rs`. `BrowseList::sort_rows_by` in `src/ui/browse/ordering.rs`
-builds a stable index permutation from the lowercased row keys and reorders `items`, `titles`, and
-`labels` in place by it, bumping the epoch only when there are at least two rows and the list is
-neither loading nor failed; it delegates to `BrowseList::sort_rows_by_text`, which takes the
-direction and shares `BrowseList::sorted_indices` with `BrowseList::sort_rows_by_optional_key` — the
-optional-key form a Sort panel row uses for Track #, Year, and Length, where a `None` key sorts
-last in either direction. It also records the cumulative permutation back to library order,
+(Ctrl+Shift+1), both in `src/ui/shortcuts.rs`. `BrowseList::sort_rows_by_text` in `src/ui/browse/ordering.rs`
+builds a stable index permutation from the lowercased row keys in the direction it is given, and
+reorders `items`, `titles`, and `labels` in place by it, bumping the epoch only when there are at
+least two rows and the list is neither loading nor failed; it shares `BrowseList::sorted_indices`
+with `BrowseList::sort_rows_by_optional_key` — the optional-key form a Sort panel row uses for
+Track #, Year, and Length, where a `None` key sorts last in either direction. It also records the
+cumulative permutation back to library order,
 and `BrowseList::restore_library_order` in `src/ui/browse/ordering.rs` inverts it so the rows
 (and their cached text) return to the order they were stored in, bumping the epoch as any index
-change must. `browse::ordering::sort_browse` in `src/ui/handlers/browse/ordering.rs` matches the current view onto
-its list and key, routed from `Message::SortBrowse` in the `update` dispatch table;
+change must. `browse::ordering::sort_browse` in `src/ui/handlers/browse/ordering.rs` is routed
+from `Message::SortBrowse` in the `update` dispatch table and defers to `sort_field_browse` with
+`SortField::Name` in ascending order;
 `browse::ordering::sort_fields_for` names the fields each level offers, and
 `browse::ordering::sort_field_browse` (with its `sort_song_list` and `sort_album_list` key builders
 and the `unknown_length_last` sentinel) applies a panel row's field and direction, gated on that

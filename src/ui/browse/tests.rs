@@ -86,7 +86,7 @@ fn move_after_a_sort_composes_so_restore_still_returns_library_order() {
         |item| format!("title-{item}"),
         |item| format!("label-{item}"),
     );
-    list.sort_rows_by(|item| item.clone());
+    list.sort_rows_by_text(|item| item.clone(), false);
     assert_eq!(list.items, ["a", "b", "c"]);
     list.selected = Some(0);
 
@@ -159,7 +159,7 @@ fn reordering_moves_rows_without_cloning_them() {
         |row| format!("label-{}", row.0),
     );
 
-    list.sort_rows_by(|row| row.0.clone());
+    list.sort_rows_by_text(|row| row.0.clone(), false);
     assert_eq!(
         list.items,
         ["a", "b", "c"].map(|value| Unclonable(value.to_string()))
@@ -210,7 +210,7 @@ fn sort_walks_disjoint_cycles_and_keeps_cached_text_aligned() {
         |item| format!("label-{item}"),
     );
 
-    list.sort_rows_by(|item| rank(item).to_string());
+    list.sort_rows_by_text(|item| rank(item).to_string(), false);
 
     assert_eq!(list.items, ["a", "b", "c", "d", "e", "f", "g"]);
     assert_eq!(
@@ -349,7 +349,7 @@ fn sort_then_edge_moves_restore_library_order_with_one_more_move_still_composing
         |item| format!("title-{item}"),
         |item| format!("label-{item}"),
     );
-    list.sort_rows_by(|item| item.clone());
+    list.sort_rows_by_text(|item| item.clone(), false);
     assert_eq!(list.items, ["apple", "kiwi", "mango", "pear"]);
 
     list.selected = Some(2);
@@ -434,7 +434,7 @@ fn removing_a_sorted_row_restores_library_order_minus_it() {
     // yield the library order without the removed row, not a collapsed or
     // out-of-bounds permutation.
     let mut list = loaded(&["banana", "apple", "cherry"]);
-    list.sort_rows_by(|item| item.clone());
+    list.sort_rows_by_text(|item| item.clone(), false);
     assert_eq!(list.items, ["apple", "banana", "cherry"]);
     assert_eq!(list.selected(), None);
     assert_eq!(list.select_row(list.epoch, 0), Some(false));
@@ -473,7 +473,7 @@ fn remove_all_rows_empties_the_buffers_drops_the_selection_and_bumps_the_epoch()
     );
     // Sort first so there is a materialized permutation to drop and a
     // selection into the reordered rows.
-    list.sort_rows_by(|item| item.clone());
+    list.sort_rows_by_text(|item| item.clone(), false);
     assert_eq!(list.select_row(list.epoch, 2), Some(false));
     assert!(list.library_positions.is_some());
     let epoch = list.epoch;
@@ -494,7 +494,7 @@ fn remove_all_rows_empties_the_buffers_drops_the_selection_and_bumps_the_epoch()
 #[test]
 fn remove_all_rows_twice_sees_the_second_clear_noop() {
     let mut list = loaded(&["a", "b"]);
-    list.sort_rows_by(|item| item.clone());
+    list.sort_rows_by_text(|item| item.clone(), false);
     assert!(list.remove_all_rows());
     let epoch = list.epoch;
 
@@ -553,7 +553,7 @@ fn sort_leaves_a_failed_list_holding_rows_untouched() {
     list.error = Some("boom".to_string());
     let epoch = list.epoch;
 
-    list.sort_rows_by(|item| item.clone());
+    list.sort_rows_by_text(|item| item.clone(), false);
 
     assert_eq!(list.items, ["b", "a"]);
     assert_eq!(list.epoch, epoch);
@@ -616,7 +616,7 @@ fn sorting_or_restoring_rows_drops_the_selection() {
     let epoch = list.epoch;
     assert_eq!(list.select_row(epoch, 0), Some(false));
 
-    list.sort_rows_by(|item| item.clone());
+    list.sort_rows_by_text(|item| item.clone(), false);
     assert_eq!(list.selected(), None);
 
     let epoch = list.epoch;

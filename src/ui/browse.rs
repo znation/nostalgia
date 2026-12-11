@@ -72,7 +72,7 @@ pub(super) struct BrowseList<T> {
     /// moves in `ordering.rs` ([`Self::move_selected`],
     /// [`Self::move_selected_to_edge`]) set it; every transition that
     /// changes the rows ([`Self::replace_rows`], [`Self::clear`], [`Self::fail`])
-    /// or their order ([`Self::sort_rows_by`], [`Self::reverse_rows`],
+    /// or their order ([`Self::sort_rows_by_text`], [`Self::reverse_rows`],
     /// [`Self::shuffle_rows`], [`Self::restore_library_order`]) drops it, as do
     /// the row removals [`Self::remove_selected_row`] and
     /// [`Self::remove_all_rows`], because
@@ -80,7 +80,7 @@ pub(super) struct BrowseList<T> {
     /// paints the selected row with the blue `ROW_HIGHLIGHT` bar and white text;
     /// the `▶` marker stays tied to the playing track.
     selected: Option<usize>,
-    /// The permutation [`Self::sort_rows_by`], [`Self::reverse_rows`],
+    /// The permutation [`Self::sort_rows_by_text`], [`Self::reverse_rows`],
     /// [`Self::shuffle_rows`], and [`Self::move_selected`] have applied to the
     /// rows, or `None` while they are in library order. Entry `i` is the library
     /// index
