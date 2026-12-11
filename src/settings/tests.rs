@@ -1333,6 +1333,42 @@ fn from_text_caps_the_line_reports_and_sums_the_rest() {
     assert_eq!(loaded, Settings::default());
 }
 
+// A report echoes the offending line so a hand-edited stray line can be
+// located, but only up to the report's echo limit: a line no longer than
+// that is echoed whole, with no truncation marker.
+#[test]
+fn from_text_echoes_a_line_of_exactly_the_report_limit_whole() {
+    let line = "y".repeat(80);
+    let (loaded, reports) = Settings::from_text_with_reports(&line);
+    assert_eq!(loaded, Settings::default());
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    assert!(
+        reports[0].contains(&format!("({line})")),
+        "{:?}",
+        reports[0]
+    );
+    assert!(!reports[0].contains('…'), "{:?}", reports[0]);
+}
+
+// One character past the echo limit is cut to the limit and marked, so a
+// bloated line cannot fill the report with its tail. The cut counts
+// characters, not bytes, so a multi-byte line stays whole.
+#[test]
+fn from_text_truncates_a_line_past_the_report_limit_and_marks_it() {
+    let line = "é".repeat(81);
+    let (loaded, reports) = Settings::from_text_with_reports(&line);
+    assert_eq!(loaded, Settings::default());
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    let echo = format!("({}…)", "é".repeat(80));
+    assert!(reports[0].contains(&echo), "{:?}", reports[0]);
+    assert!(!reports[0].contains(&line), "{:?}", reports[0]);
+    assert!(
+        reports[0].contains("not a key=value line"),
+        "{:?}",
+        reports[0]
+    );
+}
+
 // The player's own file parses without a report: a report on it would be
 // noise on every launch, so every line to_text writes must be accepted.
 #[test]

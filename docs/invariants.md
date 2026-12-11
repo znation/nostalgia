@@ -1407,7 +1407,8 @@ which are decoded lossily so they spoil only their own line), falls back per key
 startup; each line the parse cannot use — a non-blank line without `=`, an unknown key, or a
 value its field cannot take — also prints one stderr line naming the line number and why
 (`not_a_key_value_line_report`, `unknown_key_report`, and `unusable_value_report` in
-`src/settings/text/reports.rs`, printed by `FileStore::load_with`), capped at the first 20 with one
+`src/settings/text/reports.rs`, printed by `FileStore::load_with`, with an echoed line cut at 80
+characters plus a truncation marker so a bloated line cannot fill the report), capped at the first 20 with one
 closing line summing the rest (`line_reports_capped_report`), while a whitespace-only line and an
 all-empty `recently_played=` value (a valid empty list) stay silent; an unreadable file
 falls back the same way and prints one stderr line naming the path (`read_failure_message` in
@@ -1678,6 +1679,8 @@ arm those controls press.
 - `from_text_ignores_nan_numbers` (in `src/settings/tests.rs`)
 - `from_text_reports_each_unusable_line_and_still_loads_the_others` (in `src/settings/tests.rs`)
 - `from_text_caps_the_line_reports_and_sums_the_rest` (in `src/settings/tests.rs`)
+- `from_text_echoes_a_line_of_exactly_the_report_limit_whole` (in `src/settings/tests.rs`)
+- `from_text_truncates_a_line_past_the_report_limit_and_marks_it` (in `src/settings/tests.rs`)
 - `from_text_reports_nothing_for_the_text_the_player_wrote` (in `src/settings/tests.rs`)
 - `from_text_keeps_an_all_empty_recently_played_value_silent` (in `src/settings/tests.rs`)
 - `from_text_matches_the_reports_form` (in `src/settings/tests.rs`)
