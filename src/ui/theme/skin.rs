@@ -20,6 +20,10 @@ impl Colors {
     /// tables still yields a complete palette: each missing input keeps the
     /// corresponding [`Self::base`] value.
     ///
+    /// `pledit.txt`'s `NormalBG` becomes the playlist well; an absent key
+    /// keeps the base black. The absent `MbFG`/`MbBG` rows stay unmapped
+    /// because no view draws a minibrowser.
+    ///
     /// The title tape's gold face, shadow and brushed fill always keep the
     /// base values: the tape is drawn chrome and a classic pack has no
     /// reliable color source for it.
@@ -79,6 +83,11 @@ impl Colors {
             led_off: darken(led_on, 0.80),
             lcd_background: darken(face, 0.35),
             lcd_inset_black: Color::from_rgb8(0, 0, 0),
+            playlist_background: skin
+                .playlist
+                .normal_bg
+                .map(color)
+                .unwrap_or(base.playlist_background),
             volume_slider_fill: volume.unwrap_or(base.volume_slider_fill),
             balance_slider_fill: balance.unwrap_or(base.balance_slider_fill),
             eq_gain_low: base.eq_gain_low,

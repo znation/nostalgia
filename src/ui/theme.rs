@@ -51,6 +51,7 @@ pub struct Colors {
     pub led_off: Color,
     pub lcd_background: Color,
     pub lcd_inset_black: Color,
+    pub playlist_background: Color,
     pub volume_slider_fill: Color,
     pub balance_slider_fill: Color,
     pub eq_gain_low: Color,
@@ -90,6 +91,7 @@ impl Colors {
             led_off: Color::from_rgb8(16, 20, 15),
             lcd_background: Color::from_rgb(0.05, 0.05, 0.05),
             lcd_inset_black: Color::from_rgb8(0, 0, 0),
+            playlist_background: Color::from_rgb8(0, 0, 0),
             volume_slider_fill: Color::from_rgb(0.88, 0.49, 0.15),
             balance_slider_fill: Color::from_rgb(0.09, 0.57, 0.04),
             eq_gain_low: Color::from_rgb8(0, 198, 0),
@@ -298,12 +300,20 @@ pub fn lcd_background() -> Color {
 
 /// The base skin's pure-black display inset: the fill inside the display's
 /// visualizer and time blocks (`winamp-2.x-stack.png` reads (0,0,0) inside
-/// those blocks while its display surface reads the face), and the playlist
-/// editor's well ((200,300) reads (0,0,0)). Distinct from the neutral
-/// [`lcd_background()`] groove: a groove is near-black against a
-/// face-colored well, an inset is pure black.
+/// those blocks while its display surface reads the face). Distinct from the
+/// neutral [`lcd_background()`] groove: a groove is near-black against a
+/// face-colored well, an inset is pure black. The playlist well has its own
+/// [`playlist_background()`] because a pack may recolor it.
 pub fn lcd_inset_black() -> Color {
     colors().lcd_inset_black
+}
+
+/// The playlist editor's well fill, behind the browse and playlist rows and
+/// the Jump to File match list. The base skin is pure black, sampled at
+/// (200,300) in `winamp-2.x-stack.png`; a pack's `pledit.txt` `NormalBG`
+/// replaces it so the pack completes its own list palette.
+pub fn playlist_background() -> Color {
+    colors().playlist_background
 }
 
 /// The transport and shade volume sliders' groove fill: the mockup's orange

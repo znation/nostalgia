@@ -279,7 +279,7 @@ fn playlist_scrollable_style_sinks_the_well_and_raises_the_scroller() {
 
     assert_eq!(
         style.container.background,
-        Some(Background::Color(theme::lcd_inset_black()))
+        Some(Background::Color(theme::playlist_background()))
     );
     assert_eq!(style.container.text_color, Some(theme::text()));
     assert_eq!(style.container.border.color, theme::panel_edge_dark());
@@ -313,7 +313,7 @@ fn playlist_scrollable_style_sinks_the_well_and_raises_the_scroller() {
     // The touch auto-scroll overlay matches the well it scrolls.
     assert_eq!(
         style.auto_scroll.background,
-        Background::Color(theme::lcd_inset_black())
+        Background::Color(theme::playlist_background())
     );
     assert_eq!(style.auto_scroll.border.color, theme::panel_edge_light());
     assert_eq!(style.auto_scroll.icon, theme::text());

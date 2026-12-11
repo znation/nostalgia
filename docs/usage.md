@@ -305,7 +305,9 @@ built-in naming. Its `Skin file:` box holds the saved `.wsz` skin pack path, or 
 the base skin: type a path and press Enter to save it — a readable pack is saved, an unreadable
 or unparseable path keeps the previous pick with a note naming the error, and an empty box clears
 the saved path. A saved or cleared path shows `The skin applies at the next launch`, because the
-palette is installed before the first view. The panel's `Output device:` row lists the host's
+palette is installed before the first view. A pack's `pledit.txt` supplies its `Normal`, `Current`,
+and `SelectedBG` row colors and its `NormalBG` list-well fill, so `NormalBG` replaces the base
+skin's pure-black browse and playlist well. The panel's `Output device:` row lists the host's
 output devices and highlights the saved one; clicking a name routes playback there and restarts
 the current preview from its beginning (a button reads `Default` when the host reports no names,
 and selecting it returns to the default device). A refused name keeps the current device playing,

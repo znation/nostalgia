@@ -51,6 +51,7 @@ fn palette_keeps_conventional_warning_and_danger_colors() {
 #[test]
 fn panel_recess_and_row_highlight_keep_their_base_skin_colors() {
     assert_eq!(lcd_inset_black(), Color::from_rgb8(0, 0, 0));
+    assert_eq!(playlist_background(), Color::from_rgb8(0, 0, 0));
     assert_eq!(lcd_background(), Color::from_rgb(0.05, 0.05, 0.05));
     assert_eq!(row_highlight(), Color::from_rgb8(0, 0, 188));
     assert_eq!(playing_row_text(), Color::from_rgb(1.0, 1.0, 1.0));
@@ -216,6 +217,7 @@ fn from_skin_maps_the_pack_colors_and_derives_the_chrome() {
     let glyph = [0x00, 0xcc, 0x44];
     let selected = [0x20, 0x40, 0x80];
     let normal = [0xaa, 0xbb, 0xcc];
+    let normal_bg = [0x10, 0x20, 0x30];
     let current = [0xff, 0xee, 0xdd];
     let volume = [0x88, 0x44, 0x00];
     let balance = [0x00, 0x44, 0x88];
@@ -241,6 +243,7 @@ fn from_skin_maps_the_pack_colors_and_derives_the_chrome() {
         images,
         playlist: PlaylistColors {
             normal: Some(normal),
+            normal_bg: Some(normal_bg),
             current: Some(current),
             selected_bg: Some(selected),
             ..PlaylistColors::default()
@@ -252,6 +255,7 @@ fn from_skin_maps_the_pack_colors_and_derives_the_chrome() {
 
     assert_eq!(colors.window_background, color(face));
     assert_eq!(colors.text, color(normal));
+    assert_eq!(colors.playlist_background, color(normal_bg));
     assert_eq!(colors.row_highlight, color(selected));
     assert_eq!(colors.title_blue, color(selected));
     assert_eq!(colors.playing_row_text, color(current));
@@ -320,6 +324,8 @@ fn from_skin_with_only_main_bmp_keeps_the_base_fallbacks() {
     );
     assert_eq!(colors.lcd_green, base.lcd_green);
     assert_eq!(colors.led_on, base.led_on);
+    assert_eq!(colors.playlist_background, base.playlist_background);
+    assert_eq!(colors.playlist_background, Color::from_rgb8(0, 0, 0));
     assert_eq!(colors.volume_slider_fill, base.volume_slider_fill);
     assert_eq!(colors.balance_slider_fill, base.balance_slider_fill);
     assert_eq!(colors.analyzer_ramp, base.analyzer_ramp);
@@ -355,6 +361,7 @@ fn from_skin_with_only_main_bmp_keeps_the_base_fallbacks() {
         colors.led_off,
         colors.lcd_background,
         colors.lcd_inset_black,
+        colors.playlist_background,
         colors.volume_slider_fill,
         colors.balance_slider_fill,
         colors.eq_gain_low,

@@ -1748,8 +1748,9 @@ window face color (`theme::window_background()`), and the display's pure-black b
 inset hugging the readout inside `views::now_playing::now_playing_row`'s transport row) and the
 visualizer block (a `Length::Fill` inset around `now_playing_visualizer_row`), both filled with
 `theme::lcd_inset_black()` (pure black). The browse list's well
-(`style::playlist_scrollable_style`) also paints `theme::lcd_inset_black()`, like the base skin's
-playlist editor. The neutral `theme::lcd_background()` groove is untouched and stays behind the
+(`style::playlist_scrollable_style`), shared with the playlist editor and the Jump to File match
+list, paints `theme::playlist_background()`: the base skin's pure black, or the installed pack's
+`pledit.txt` `NormalBG`. The neutral `theme::lcd_background()` groove is untouched and stays behind the
 seek bar, the equalizer preamp, and the equalizer response curve. The well's sunken bevel edges
 and every readout, bar, and text color are unchanged.
 
@@ -1762,6 +1763,8 @@ and every readout, bar, and text color are unchanged.
 - `lcd_well_constructs_with_intrinsic_height` (in `src/ui/bevel.rs`)
 - `panel_recess_and_row_highlight_keep_their_base_skin_colors` (in `src/ui/theme/tests.rs`)
 - `base_skin_colors_keep_their_documented_literal_values` (in `src/ui/theme/tests.rs`)
+- `from_skin_maps_the_pack_colors_and_derives_the_chrome` (in `src/ui/theme/tests.rs`)
+- `from_skin_with_only_main_bmp_keeps_the_base_fallbacks` (in `src/ui/theme/tests.rs`)
 - `playlist_scrollable_style_sinks_the_well_and_raises_the_scroller` (in `src/ui/style/tests.rs`)
 
 **History.** Reconstructed from "The display well is a flat near-black field; the base skin's
@@ -1777,8 +1780,8 @@ that pack's palette before the first view reads a chrome color; with no `skin=` 
 base-skin colors are installed unchanged. A readable pack's `main.bmp` dominant color becomes the
 window face, its bevels, title-bar fill, button faces and text are derived from that face by the
 fractions in `Colors::from_skin`, `numbers.bmp` supplies the LCD/LED glyph color, `volume.bmp` and
-`balance.bmp` their slider fills, and `pledit.txt`'s `Normal`, `Current` and `SelectedBG` the text,
-playing-row and highlight colors; a 24-row `viscolor.txt` supplies every even row as the analyzer
+`balance.bmp` their slider fills, and `pledit.txt`'s `Normal`, `Current`, `SelectedBG` and
+`NormalBG` the text, playing-row, highlight and playlist-well colors; a 24-row `viscolor.txt` supplies every even row as the analyzer
 ramp and the last row as its peak. Missing images and tables keep the base values, and the title
 tape always keeps the base ribbon because a classic pack has no reliable source for it. A path
 that cannot be read or parsed installs the base palette and prints exactly one stderr report

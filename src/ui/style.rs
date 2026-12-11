@@ -225,8 +225,9 @@ pub fn playlist_row_style(status: button::Status) -> button::Style {
 ///
 /// The base skin's playlist editor is a pure-black well with a dark track scrollbar carrying a
 /// raised chrome scroller. iced's [`scrollable::Style`] has no `Default`, so this builds every
-/// field: the `container` paints the [`theme::lcd_inset_black()`] well with the same dark-border +
-/// light-offset sunken edge [`chrome_button_style`] uses for its pressed state, both rails sit in
+/// field: the `container` paints the [`theme::playlist_background()`] well (black in the base
+/// skin, a pack's `NormalBG`) with the same dark-border + light-offset sunken edge
+/// [`chrome_button_style`] uses for its pressed state, both rails sit in
 /// [`theme::window_background()`] with a [`theme::button_face()`] scroller bordered light, and the
 /// touch `auto_scroll` overlay matches the well. Classic Winamp scrollbars give no hover/drag
 /// feedback, so the style ignores the [`scrollable::Status`] iced passes. Pure, so the color rule
@@ -244,7 +245,7 @@ pub fn playlist_scrollable_style() -> scrollable::Style {
     scrollable::Style {
         container: container::Style {
             text_color: Some(theme::text()),
-            background: Some(theme::lcd_inset_black().into()),
+            background: Some(theme::playlist_background().into()),
             border: square_border(theme::panel_edge_dark()),
             shadow: square_shadow(theme::panel_edge_light()),
             snap: false,
@@ -253,7 +254,7 @@ pub fn playlist_scrollable_style() -> scrollable::Style {
         horizontal_rail: rail,
         gap: None,
         auto_scroll: scrollable::AutoScroll {
-            background: Background::Color(theme::lcd_inset_black()),
+            background: Background::Color(theme::playlist_background()),
             border: square_border(theme::panel_edge_light()),
             shadow: square_shadow(theme::panel_edge_dark()),
             icon: theme::text(),
