@@ -64,14 +64,15 @@ pub(super) fn unknown_key_report(number: usize, key: &str) -> String {
 
 /// The report for a recognized key whose value cannot be used (a malformed
 /// number, boolean, word, position, band index, preset name, or line shape):
-/// names the line number and the key, and says the setting keeps its
-/// default, so a value that resets a control is explained instead of silent.
-/// The key is escaped like a line echo: an `eq_band_` family key keeps the
-/// file's own text, so it is not all constant.
+/// names the line number and the key, and says the line is skipped, so the
+/// setting keeps the value it already had — its default, or the value an
+/// earlier line of the same file set. The key is escaped like a line echo:
+/// an `eq_band_` family key keeps the file's own text, so it is not all
+/// constant.
 pub(super) fn unusable_value_report(number: usize, key: &str) -> String {
     format!(
         "ignoring settings line {number}: the '{}' value cannot be used, \
-         so that setting keeps its default; the other settings lines still load",
+         so that setting keeps the value it already had; the other settings lines still load",
         escaped(key),
     )
 }

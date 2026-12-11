@@ -1512,7 +1512,18 @@ fn from_text_reports_each_unusable_line_and_still_loads_the_others() {
         "{:?}",
         reports[2]
     );
-    assert!(reports[2].contains("keeps its default"), "{:?}", reports[2]);
+    // Line 4's volume follows a valid `volume=0.25`, so the skipped line
+    // leaves that earlier value in place; the report must not claim a reset.
+    assert!(
+        reports[2].contains("keeps the value it already had"),
+        "{:?}",
+        reports[2]
+    );
+    assert!(
+        !reports[2].contains("keeps its default"),
+        "{:?}",
+        reports[2]
+    );
     assert!(reports[3].contains("line 6"), "{:?}", reports[3]);
     assert!(reports[4].contains("line 7"), "{:?}", reports[4]);
     assert!(reports[5].contains("line 8"), "{:?}", reports[5]);
@@ -1520,6 +1531,37 @@ fn from_text_reports_each_unusable_line_and_still_loads_the_others() {
         reports[5].contains("'eq_preset' value cannot be used"),
         "{:?}",
         reports[5]
+    );
+}
+
+// A malformed duplicate of a key an earlier line already set is skipped, not
+// reset: the earlier value stands and the report says so, instead of claiming
+// the setting fell back to its default while the earlier line still wins.
+#[test]
+fn a_malformed_duplicate_keeps_the_earlier_value_and_reports_the_skip() {
+    let (loaded, reports) = Settings::from_text_with_reports("repeat=true\nrepeat=yes\n");
+    assert!(loaded.repeat, "the earlier valid value must stand");
+    assert!(
+        loaded.to_text().contains("repeat=true"),
+        "the next save must still write the earlier value: {}",
+        loaded.to_text()
+    );
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    assert!(reports[0].contains("line 2"), "{:?}", reports[0]);
+    assert!(
+        reports[0].contains("'repeat' value cannot be used"),
+        "{:?}",
+        reports[0]
+    );
+    assert!(
+        reports[0].contains("keeps the value it already had"),
+        "{:?}",
+        reports[0]
+    );
+    assert!(
+        !reports[0].contains("keeps its default"),
+        "{:?}",
+        reports[0]
     );
 }
 

@@ -566,9 +566,10 @@ value is skipped like every other malformed line, and the other lines still load
 open state and position are saved too, with their own `visualization_window_visible=` and
 `visualization_window_position=` lines: it reopens at the next launch when it was open at the last
 save and stays closed when it was closed, at its saved spot clamped on screen, and only its own
-open, close, or move changes those saved values, not the main window's or the playlist window's. Wayland reports no window moves, so no window position is saved or restored there. A relative `XDG_CONFIG_HOME` is ignored (the XDG spec requires an absolute one), so the `$HOME/.config` location is used instead (or persistence is disabled when `$HOME` is unset). When none of `NOSTALGIA_SETTINGS_PATH`, `XDG_CONFIG_HOME` and `HOME` gives a usable path, nothing is saved for that run and one line on stderr says so and names those three variables. A missing or malformed entry falls back to its default (a `NaN` number counts
+open, close, or move changes those saved values, not the main window's or the playlist window's. Wayland reports no window moves, so no window position is saved or restored there. A relative `XDG_CONFIG_HOME` is ignored (the XDG spec requires an absolute one), so the `$HOME/.config` location is used instead (or persistence is disabled when `$HOME` is unset). When none of `NOSTALGIA_SETTINGS_PATH`, `XDG_CONFIG_HOME` and `HOME` gives a usable path, nothing is saved for that run and one line on stderr says so and names those three variables. A missing entry falls back to its default, and a malformed entry is skipped, leaving the setting
+with its default or the value an earlier line set for it (a `NaN` number counts
 as malformed; a byte that is not UTF-8 spoils only its own line, and a leading UTF-8 BOM is
-ignored), and each line it cannot use — a non-blank line without `=`, an unknown key, or a value
+ignored); each line it cannot use — a non-blank line without `=`, an unknown key, or a value
 its field cannot take — also prints one line on stderr naming the line number and why, capped at
 the first 20 with one further line summing the rest (blank lines and an all-empty
 `recently_played=` value stay silent), so a hand-edited or damaged file says what was ignored

@@ -1819,8 +1819,9 @@ would resolve a path and the recovery (`disabled_persistence_report` in
 `src/settings/file_store.rs`), so settings that quietly stop surviving relaunches are explained
 rather than silent.
 A missing file, or a malformed line (including a `NaN` number and bytes that are not UTF-8,
-which are decoded lossily so they spoil only their own line), falls back per key without failing
-startup; each line the parse cannot use — a non-blank line without `=`, an unknown key, or a
+which are decoded lossily so they spoil only their own line), is skipped per key without failing
+startup: a key an earlier line already set keeps that earlier value, and any other key keeps its
+default; each line the parse cannot use — a non-blank line without `=`, an unknown key, or a
 value its field cannot take — also prints one stderr line naming the line number and why
 (`not_a_key_value_line_report`, `unknown_key_report`, and `unusable_value_report` in
 `src/settings/text/reports.rs`, printed by `FileStore::load_with`, with an echoed line and key
@@ -1984,7 +1985,9 @@ values not held in `AppState`: they live on `WinampPlayer::time_display`,
 `WinampPlayer::always_on_top`, and
 `WinampPlayer::shaded`, `main` passes the loaded snapshot through to
 `WinampPlayer::adopt_saved_settings` (which restores them all before the first view), and
-`persist_settings_if_changed` copies them into the snapshot before comparing and saving. A missing
+`persist_settings_if_changed` copies them into the snapshot before comparing and saving. A
+malformed duplicate of a key an earlier line already set keeps that earlier value (the line is
+skipped and reported); otherwise a missing
 or malformed `time_display` line falls back to elapsed, a missing or malformed `always_on_top` line
 falls back to unpinned, a missing or malformed `shade` line falls back to unshaded, and a missing
 or malformed `visualizer_mode` line falls back to the spectrum (an unknown word is rejected, and a
@@ -2141,6 +2144,7 @@ arm those controls press.
 - `from_text_ignores_malformed_and_unknown_lines` (in `src/settings/tests.rs`)
 - `from_text_ignores_nan_numbers` (in `src/settings/tests.rs`)
 - `from_text_reports_each_unusable_line_and_still_loads_the_others` (in `src/settings/tests.rs`)
+- `a_malformed_duplicate_keeps_the_earlier_value_and_reports_the_skip` (in `src/settings/tests.rs`)
 - `from_text_caps_the_line_reports_and_sums_the_rest` (in `src/settings/tests.rs`)
 - `from_text_echoes_a_line_of_exactly_the_report_limit_whole` (in `src/settings/tests.rs`)
 - `from_text_truncates_a_line_past_the_report_limit_and_marks_it` (in `src/settings/tests.rs`)

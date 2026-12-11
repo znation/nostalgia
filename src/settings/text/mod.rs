@@ -1,6 +1,7 @@
 //! The line-based `key=value` text form of [`Settings`]: parsing a settings
-//! file back into a snapshot, key by key, with a bad line falling back to its
-//! default. The other direction — rendering a snapshot for the file — lives
+//! file back into a snapshot, key by key, with a bad line skipped so the
+//! setting keeps its default or the value an earlier line set. The other
+//! direction — rendering a snapshot for the file — lives
 //! in `encode`, each key's parse rule in `keys`, and the stderr report
 //! wording in `reports`.
 
@@ -53,18 +54,21 @@ impl Settings {
     /// and return one stderr-shaped report per line the player cannot use.
     ///
     /// Unknown keys, malformed numbers, booleans other than `true`/`false`,
-    /// out-of-range band indexes, and unrecognized preset names are ignored,
-    /// so one bad line falls back to its default without failing the load;
-    /// instead of resetting silently, each such line — and each non-blank
-    /// line without an `=` — is reported, naming the line number and why, so
-    /// a hand-edited or damaged file says what was ignored. A
+    /// out-of-range band indexes, and unrecognized preset names are skipped
+    /// without failing the load, so such a line loads nothing and the setting
+    /// keeps the value it already had: its default, or — when an earlier
+    /// line set the same key or field — that earlier value. Each such line —
+    /// and each non-blank line without an `=` — is reported, naming the line
+    /// number and why, so a hand-edited or damaged file says what was
+    /// skipped instead of silently resetting settings. A
     /// whitespace-only line is not a defect (a hand-edited file may carry
     /// blank lines; the player writes none) and prints nothing, and an
     /// all-empty `recently_played` value is a valid empty list, so it stays
     /// silent too. A leading UTF-8 BOM is an encoding marker, not part of
     /// the first key, so it is dropped before the lines are read. A `NaN` is
     /// malformed rather than a number: `f32::from_str` accepts it, but it is
-    /// not a value the player can hold, so the field keeps its default. At
+    /// not a value the player can hold, so the line is skipped like any other
+    /// malformed value. At
     /// most [`MAX_LINE_REPORTS`] individual reports are returned; a file
     /// with more unusable lines ends with one summary line naming how many
     /// further lines were not reported. Visible crate-wide so the file store
@@ -459,7 +463,7 @@ fn parse_fade_out_secs(slot: &mut u8, value: &str) -> bool {
 /// clamp it like any other out-of-range number. `NaN` is not a number at all,
 /// and passing it on would make each field's fallback depend on its state
 /// setter's neutral value — volume's is silence, not its default — so it is
-/// treated as malformed and the field keeps its default.
+/// treated as malformed and the line is skipped like any other bad value.
 fn parse_number_into(slot: &mut f32, value: &str) -> bool {
     if let Ok(parsed) = value.parse::<f32>()
         && !parsed.is_nan()
