@@ -20,6 +20,20 @@ pub(crate) use context::{BrowseContextAction, BrowseContextRow};
 pub(crate) use options::{OptionsChoice, OptionsRow};
 pub(crate) use sort::{SortField, SortOrder};
 
+/// What a stopped transport's id replay resolved to: the library song, a
+/// library that answered "no such id" (a stale restored id), or a lookup that
+/// failed and was already reported with its cause. The distinction keeps a
+/// failed lookup from being logged as a missing library row.
+#[derive(Debug, Clone)]
+pub(crate) enum ReplayLookup {
+    /// The id names a song the library knows.
+    Song(Box<Song>),
+    /// The lookup succeeded and the id names no song in the library.
+    Missing,
+    /// The lookup itself failed; its cause was already reported.
+    Failed,
+}
+
 /// Every event the iced loop routes to `update`: transport and playback
 /// controls, LCD and equalizer changes, browse navigation, search, sort, and
 /// fetch replies, track-completion reports, and window actions. Each variant
@@ -522,14 +536,14 @@ pub(crate) enum Message {
     // no-op.
     Ignored,
     // The play's completion carries the generation its selection issued, so
-    // An id replay's reply: the library song the requested id resolved to, or
-    // `None` when it names no song (a stale restored id) or the lookup
-    // failed. The handler replays the song through the row-press machinery
-    // once it confirms the id is still the shared state's current track and
-    // nothing has come to play in between; otherwise the reply is dropped.
+    // An id replay's reply: what the requested id resolved to. The handler
+    // replays a found song through the row-press machinery once it confirms
+    // the id is still the shared state's current track and nothing has come
+    // to play in between, reports a missing row, and stays quiet for a failed
+    // lookup that already logged its cause; otherwise the reply is dropped.
     ReplayResolved {
         track_id: String,
-        song: Option<Song>,
+        lookup: ReplayLookup,
     },
     // A play's completion reply: `generation` tells the arm whether a newer
     // selection has superseded it. Only the latest completion may prune the

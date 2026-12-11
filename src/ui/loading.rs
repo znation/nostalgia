@@ -250,6 +250,15 @@ pub(super) fn replay_failure_report<E: std::fmt::Display>(track_id: &str, err: &
     format!("failed to resolve track {track_id:?} for replay: {err}")
 }
 
+/// Formats the report for a replayed id the library answered for but does not
+/// know: the restored track is missing from the library, so the transport has
+/// nothing to replay. Kept apart from [`replay_failure_report`] so a failed
+/// lookup never claims the row is missing, and pure so the wording is testable
+/// without capturing stderr.
+pub(super) fn replay_missing_report(track_id: &str) -> String {
+    format!("nothing to replay: restored track {track_id:?} is not in the library")
+}
+
 /// Formats the play-url failure report: names the URL whose play failed and
 /// includes the underlying error, the direct-URL twin of [`play_failure_report`]
 /// (the URL is the track id `play_url` commits, minus its `url:` prefix).
@@ -587,6 +596,19 @@ mod tests {
         assert_eq!(
             report,
             "failed to resolve track \"saved-track\" for replay: library unavailable"
+        );
+    }
+
+    // The missing-row report is only for an id the library answered for and
+    // does not know. It is a separate line from the failed-lookup report above
+    // because claiming the row is missing when the lookup itself failed would
+    // misdirect the reader; the wording is pinned for that distinction.
+    #[test]
+    fn replay_missing_report_names_the_track_and_the_missing_row() {
+        let report = replay_missing_report("gone-track");
+        assert_eq!(
+            report,
+            "nothing to replay: restored track \"gone-track\" is not in the library"
         );
     }
 

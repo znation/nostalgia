@@ -13,40 +13,42 @@ use super::begin_play;
 use crate::apple_music::AppleMusicService;
 use crate::library::Song;
 use crate::ui::loading::query_into;
-use crate::ui::loading::replay_failure_report;
-use crate::ui::{Message, WinampPlayer, views};
+use crate::ui::loading::{replay_failure_report, replay_missing_report};
+use crate::ui::{Message, ReplayLookup, WinampPlayer, views};
 use iced::Task;
 
 /// Resolves the replay id through the service's library seam. A failed
-/// lookup is reported to stdout with [`replay_failure_report`] and carried
-/// as no song, so [`replay_resolved`]'s none-branch ships the same
-/// `nothing to replay` report it prints when a transport-side lookup fails.
+/// lookup is reported to stderr with [`replay_failure_report`] and carried as
+/// [`ReplayLookup::Failed`], so [`replay_resolved`] does not add the false
+/// claim that the library lacks the row; an id the library does not know is
+/// [`ReplayLookup::Missing`], which that handler reports as nothing to replay.
 pub(in crate::ui) async fn resolve_replay_song(
     service: AppleMusicService,
     track_id: String,
-) -> Option<Song> {
+) -> ReplayLookup {
     match service.get_song_by_id(&track_id).await {
-        Ok(song) => song,
+        Ok(Some(song)) => ReplayLookup::Song(Box::new(song)),
+        Ok(None) => ReplayLookup::Missing,
         Err(error) => {
             eprintln!("{}", replay_failure_report(&track_id, &error));
-            None
+            ReplayLookup::Failed
         }
     }
 }
 
-/// An id replay's reply: `song` is what the restored id resolved to (`None`
-/// when it names no song in the library, or the lookup failed — both were
-/// already logged), or the lookup was rejected. The reply is dropped when it
-/// no longer speaks for the boot restore: the resolved id must still be the
-/// shared state's current track, and nothing may be playing or loaded, so a
-/// track the user picked while the resolve was in flight cannot be knocked
-/// out by the replay. A clean reply replays the song through [`begin_play`]
-/// — the exact path a press on its row runs — so the restored track comes
-/// back playing from its beginning with its title in the Now Playing bar.
+/// An id replay's reply: `lookup` is what the restored id resolved to (a
+/// library song, a missing library row, or a lookup that already reported its
+/// cause). The reply is dropped when it no longer speaks for the boot
+/// restore: the resolved id must still be the shared state's current track,
+/// and nothing may be playing or loaded, so a track the user picked while the
+/// resolve was in flight cannot be knocked out by the replay. A found song
+/// replays through [`begin_play`] — the exact path a press on its row runs —
+/// so the restored track comes back playing from its beginning with its title
+/// in the Now Playing bar.
 pub(in crate::ui) fn replay_resolved(
     player: &mut WinampPlayer,
     track_id: &str,
-    song: Option<Song>,
+    lookup: ReplayLookup,
 ) -> Task<Message> {
     // The reply's currency checks are advisory: a shared-state lock the
     // service is holding means a transition is mid-write (a track is coming
@@ -61,13 +63,19 @@ pub(in crate::ui) fn replay_resolved(
     if superseded {
         return Task::none();
     }
-    let Some(song) = song else {
-        // Nothing remembered the URL and the library does not know the id,
-        // so there is nothing to replay: the transport stays stopped.
-        eprintln!("nothing to replay: restored track {track_id:?} is not in the library");
-        return Task::none();
-    };
-    begin_play(player, song, None)
+    match lookup {
+        ReplayLookup::Song(song) => begin_play(player, *song, None),
+        ReplayLookup::Missing => {
+            // The library answered and does not know the id: nothing
+            // remembered the URL and there is nothing to replay, so the
+            // transport stays stopped.
+            eprintln!("{}", replay_missing_report(track_id));
+            Task::none()
+        }
+        // The lookup failed and already reported its id and cause; saying the
+        // library lacks the row would be false.
+        ReplayLookup::Failed => Task::none(),
+    }
 }
 
 /// Zips the restored last-played track id into its title: what does the id

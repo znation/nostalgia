@@ -301,13 +301,16 @@ async fn play_replays_the_track_restored_at_boot() {
         resolved = Some(message)
     })
     .await;
-    let Some(Message::ReplayResolved { track_id, song }) = resolved else {
+    let Some(Message::ReplayResolved { track_id, lookup }) = resolved else {
         panic!("the replay resolve did not reply with ReplayResolved");
     };
     assert_eq!(track_id, "song-4");
-    assert!(song.is_some(), "the sample library must know the saved id");
+    assert!(
+        matches!(lookup, ReplayLookup::Song(_)),
+        "the sample library must know the saved id"
+    );
 
-    let task = update(&mut player, Message::ReplayResolved { track_id, song });
+    let task = update(&mut player, Message::ReplayResolved { track_id, lookup });
     drive_task(task, "boot replay play", |message| match message {
         Message::TrackPlayed { committed, .. } => assert!(committed),
         other => panic!("unexpected replay task output: {other:?}"),
@@ -345,12 +348,12 @@ async fn play_pause_toggles_start_of_a_replay_from_stopped() {
         resolved = Some(message)
     })
     .await;
-    let Some(Message::ReplayResolved { track_id, song }) = resolved else {
+    let Some(Message::ReplayResolved { track_id, lookup }) = resolved else {
         panic!("the replay resolve did not reply with ReplayResolved");
     };
     assert_eq!(track_id, "song-5");
 
-    let task = update(&mut player, Message::ReplayResolved { track_id, song });
+    let task = update(&mut player, Message::ReplayResolved { track_id, lookup });
     drive_task(task, "boot replay play", |message| match message {
         Message::TrackPlayed { committed, .. } => assert!(committed),
         other => panic!("unexpected replay task output: {other:?}"),
@@ -376,7 +379,7 @@ async fn a_replay_reply_a_newer_selection_superseded_is_dropped() {
         &mut player,
         Message::ReplayResolved {
             track_id: "song-2".to_string(),
-            song: Some(sample_song()),
+            lookup: ReplayLookup::Song(Box::new(sample_song())),
         },
     );
     assert_no_task(task);
@@ -398,13 +401,16 @@ async fn a_replay_of_a_stale_unresolvable_id_leaves_the_transport_stopped() {
         resolved = Some(message)
     })
     .await;
-    let Some(Message::ReplayResolved { track_id, song }) = resolved else {
+    let Some(Message::ReplayResolved { track_id, lookup }) = resolved else {
         panic!("the replay resolve did not reply with ReplayResolved");
     };
     assert_eq!(track_id, "gone-track");
-    assert!(song.is_none(), "a stale id must not resolve");
+    assert!(
+        matches!(lookup, ReplayLookup::Missing),
+        "a stale id must resolve as missing, not failed"
+    );
 
-    let task = update(&mut player, Message::ReplayResolved { track_id, song });
+    let task = update(&mut player, Message::ReplayResolved { track_id, lookup });
     assert_no_task(task);
 
     let state = state.lock().await;
@@ -460,13 +466,13 @@ async fn a_failed_signed_in_replay_lookup_leaves_the_transport_stopped() {
         resolved = Some(message)
     })
     .await;
-    let Some(Message::ReplayResolved { track_id, song }) = resolved else {
+    let Some(Message::ReplayResolved { track_id, lookup }) = resolved else {
         panic!("the replay resolve did not reply with ReplayResolved");
     };
     assert_eq!(track_id, "gone-track");
     assert!(
-        song.is_none(),
-        "a failed lookup must fold to no song, not end the reply"
+        matches!(lookup, ReplayLookup::Failed),
+        "a failed lookup must be distinct from a missing library row"
     );
 
     let urls: Vec<String> = stub
@@ -480,7 +486,7 @@ async fn a_failed_signed_in_replay_lookup_leaves_the_transport_stopped() {
         "the failure must come from the id-scoped library lookup"
     );
 
-    let task = update(&mut player, Message::ReplayResolved { track_id, song });
+    let task = update(&mut player, Message::ReplayResolved { track_id, lookup });
     assert_no_task(task);
 
     let state = state.lock().await;

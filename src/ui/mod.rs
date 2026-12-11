@@ -38,7 +38,7 @@ mod views;
 mod years;
 
 pub(crate) use message::Message;
-pub(in crate::ui) use message::{OptionsChoice, OptionsRow};
+pub(crate) use message::{OptionsChoice, OptionsRow, ReplayLookup};
 pub(in crate::ui) use player::{CurrentView, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
 #[cfg(test)]
 pub(in crate::ui) use screen::view;
@@ -465,8 +465,8 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             generation,
             committed,
         } => handlers::playback::track_played(player, generation, committed),
-        Message::ReplayResolved { track_id, song } => {
-            handlers::playback::resolve::replay_resolved(player, &track_id, song)
+        Message::ReplayResolved { track_id, lookup } => {
+            handlers::playback::resolve::replay_resolved(player, &track_id, lookup)
         }
         Message::WindowIdResolved(id) => handlers::window::window_id_resolved(player, id),
         Message::WindowOpened(id) => handlers::window::window_opened(player, id),

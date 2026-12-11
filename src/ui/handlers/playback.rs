@@ -101,9 +101,9 @@ fn replay_from_stopped(player: &mut WinampPlayer, context: &'static str) -> Task
         Some(track_id) => {
             let service = player.apple_music_service.clone();
             let resolution = resolve::resolve_replay_song(service, track_id.clone());
-            Task::perform(resolution, move |song| Message::ReplayResolved {
+            Task::perform(resolution, move |lookup| Message::ReplayResolved {
                 track_id,
-                song,
+                lookup,
             })
         }
     }
