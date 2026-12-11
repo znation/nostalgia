@@ -106,6 +106,40 @@ pub(crate) fn settings_directory_is_private(_directory: &Path) -> io::Result<boo
     Ok(true)
 }
 
+/// Drops every group and world permission bit from an opened settings file on
+/// Unix, leaving owner read/write set, so a token-bearing file restored from a
+/// backup or written by another tool with a permissive umask cannot stay
+/// readable by other local accounts until some later save happens to replace
+/// it. The change is made through the already-open handle, so a symlink
+/// swapped in after the load's link guard cannot redirect it.
+///
+/// A file that is already owner-only is left untouched. A mode that cannot be
+/// tightened is returned as an error, so the load falls back to defaults and
+/// the save refuses to overwrite a file it could not secure.
+#[cfg(unix)]
+pub(super) fn tighten_settings_file_permissions(
+    file: &std::fs::File,
+    metadata: &std::fs::Metadata,
+) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let mode = metadata.permissions().mode();
+    if mode & 0o077 == 0 {
+        return Ok(());
+    }
+    file.set_permissions(std::fs::Permissions::from_mode((mode & 0o700) | 0o600))
+}
+
+/// File permission bits do not apply on non-Unix platforms, so this is a
+/// no-op there.
+#[cfg(not(unix))]
+pub(super) fn tighten_settings_file_permissions(
+    _file: &std::fs::File,
+    _metadata: &std::fs::Metadata,
+) -> io::Result<()> {
+    Ok(())
+}
+
 /// Whether the settings path is a symlink created by an account other than
 /// this process's effective user, on Unix. A link its owner put there on
 /// purpose is followed like before, but one another account planted — even

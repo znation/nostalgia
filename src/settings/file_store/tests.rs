@@ -976,6 +976,33 @@ fn temporary_name(label: &str) -> String {
     )
 }
 
+// A settings file restored from a backup (or written by another tool) with a
+// permissive mode must not leave the stored MusicKit token readable by other
+// local accounts until a save happens to replace the file. A 0755 directory
+// passes the loader's privacy check (it refuses only group/other write), so a
+// 0644 file inside it is readable by every local account; loading tightens the
+// opened file to owner read/write before its bytes (and token) are read.
+#[cfg(unix)]
+#[test]
+fn file_store_tightens_a_group_or_world_readable_settings_file_on_load() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = temporary_root("load-mode");
+    std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = root.join("settings.ini");
+    std::fs::write(&path, "volume=0.25\nmusic_kit_user_token=a.b.c\n").unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+    let loaded = FileStore::at(path.clone())
+        .load()
+        .expect("the readable file loads");
+
+    assert_eq!(loaded.music_kit_user_token(), Some("a.b.c"));
+    let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // A byte that is not UTF-8 spoils only its own line; the other settings
 // still load instead of the whole file falling back to defaults.
 #[test]

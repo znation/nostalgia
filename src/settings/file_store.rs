@@ -32,6 +32,7 @@ use self::reports::{
 #[cfg(test)]
 pub(super) use self::safety::directory_is_private;
 pub(super) use self::safety::settings_symlink_is_foreign;
+use self::safety::tighten_settings_file_permissions;
 pub(crate) use self::safety::{create_owner_only_dir, settings_directory_is_private};
 
 // Counts the read-parse-merge runs the current test thread performs, so a test
@@ -339,6 +340,16 @@ fn read_settings_file(path: &Path) -> io::Result<Vec<u8>> {
             "the settings path is not a regular file",
         ));
     }
+    tighten_settings_file_permissions(&file, &metadata).map_err(|error| {
+        io::Error::new(
+            error.kind(),
+            format!(
+                "the settings file is readable by group or other accounts and its \
+                 permissions could not be made owner-only: {error}; run chmod 600 on it \
+                 and restart"
+            ),
+        )
+    })?;
     read_settings_bytes(file, metadata.len())
 }
 

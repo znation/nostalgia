@@ -2169,7 +2169,14 @@ sign-in bootstrap files (`src/settings/atomic_write.rs`'s `open_staged_file` and
 `a_new_settings_file_is_written_owner_only_whatever_the_umask` and
 `saving_over_a_world_readable_file_republishes_it_owner_only`), so an older
 target that was group- or world-readable cannot publish a newly saved token to
-other accounts. The settings
+other accounts. The load applies the same owner-only rule before reading: a
+regular settings file carrying any group or world permission bit is tightened
+on the already-open handle to owner read/write (`(mode & 0o700) | 0o600`,
+`tighten_settings_file_permissions` in `src/settings/file_store/safety.rs`), so
+a token restored from a backup or written by another tool cannot stay readable
+by other local accounts until some later save happens to replace the file; a
+mode that cannot be tightened makes the load refuse the file, so the value is
+not used and the save leaves it alone. The settings
 directory the save has to create (and every component above it the save
 creates) is itself made owner-only at creation (`0o700` on Unix, whatever the
 umask — `src/settings/file_store/safety.rs`'s `create_owner_only_dir`, tests
@@ -2516,6 +2523,7 @@ arm those controls press.
 - `settings_path_resolves_override_then_xdg_then_home_then_none` (in `src/settings/file_store/tests.rs`)
 - `settings_path_ignores_a_relative_xdg_config_home` (in `src/settings/file_store/tests.rs`)
 - `file_store_save_then_load_returns_the_same_settings` (in `src/settings/file_store/tests.rs`)
+- `file_store_tightens_a_group_or_world_readable_settings_file_on_load` (in `src/settings/file_store/tests.rs`)
 - `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` (in `src/settings/file_store/tests.rs`)
 - `a_save_keeps_a_known_setting_when_the_file_has_an_unknown_key` (in `src/settings/file_store/tests.rs`)
 - `a_save_with_a_damaged_known_line_does_not_merge_the_files_other_values` (in `src/settings/file_store/tests.rs`)
