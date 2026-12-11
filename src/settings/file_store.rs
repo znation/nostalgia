@@ -451,6 +451,111 @@ fn settings_parent(path: &Path) -> Option<&Path> {
         .filter(|parent| !parent.as_os_str().is_empty())
 }
 
+/// How long a save waits for another process's settings lock before it
+/// proceeds without it.
+///
+/// A settings save is a read-merge-write: it reads the file, merges the other
+/// player's untouched fields, and renames its replacement over it. Without a
+/// lock, two players can both read the old file and then publish their own
+/// snapshot, so the later rename drops the earlier player's change even though
+/// both merges were correct for the file they saw. The wait is bounded so a
+/// process stuck holding the lock cannot stall the writer thread forever; on a
+/// timeout the save still runs (never silently discarding this process's
+/// change) and reports that it could not serialize with the other player.
+#[cfg(unix)]
+const SETTINGS_LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// How often a waiting save checks the settings lock again.
+#[cfg(unix)]
+const SETTINGS_LOCK_POLL: std::time::Duration = std::time::Duration::from_millis(5);
+
+/// The advisory lock a settings save holds across its read-merge-rename, so
+/// writers in different processes cannot interleave and drop each other's
+/// changes.
+#[cfg(unix)]
+struct SettingsLock {
+    /// The open lock file. Closing it, including by the process exiting or
+    /// crashing, releases the lock.
+    _file: File,
+}
+
+#[cfg(unix)]
+impl SettingsLock {
+    /// Takes the lock beside the resolved settings file, waiting at most
+    /// [`SETTINGS_LOCK_WAIT`]. The lock file is created owner-only and is never
+    /// followed if another account replaced it with a symlink; a refused lock
+    /// is returned so the caller can report it and still save.
+    fn acquire(settings_path: &Path) -> io::Result<Self> {
+        use std::os::unix::fs::OpenOptionsExt;
+
+        let resolved =
+            std::fs::canonicalize(settings_path).unwrap_or_else(|_| settings_path.to_path_buf());
+        let mut lock_name = resolved
+            .file_name()
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "the settings path has no file name to lock",
+                )
+            })?
+            .to_os_string();
+        lock_name.push(".lock");
+        let lock_path = resolved.with_file_name(lock_name);
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .mode(0o600)
+            .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
+            .open(&lock_path)?;
+        let deadline = std::time::Instant::now() + SETTINGS_LOCK_WAIT;
+        loop {
+            match rustix::fs::flock(&file, rustix::fs::FlockOperation::NonBlockingLockExclusive) {
+                Ok(()) => return Ok(Self { _file: file }),
+                Err(error) => {
+                    let error = io::Error::from(error);
+                    if error.kind() != io::ErrorKind::WouldBlock {
+                        return Err(error);
+                    }
+                    if std::time::Instant::now() >= deadline {
+                        return Err(io::Error::new(
+                            io::ErrorKind::TimedOut,
+                            format!(
+                                "another process held the settings lock for more than \
+                                 {SETTINGS_LOCK_WAIT:?}"
+                            ),
+                        ));
+                    }
+                    std::thread::sleep(SETTINGS_LOCK_POLL);
+                }
+            }
+        }
+    }
+}
+
+/// A no-op lock on platforms without `flock`; the merge is still best-effort.
+#[cfg(not(unix))]
+struct SettingsLock;
+
+#[cfg(not(unix))]
+impl SettingsLock {
+    fn acquire(_settings_path: &Path) -> io::Result<Self> {
+        Ok(Self)
+    }
+}
+
+/// The report for a save that could not take the settings lock: names the file
+/// and the OS error, and says the save still proceeds without serialization,
+/// so a concurrent change in the other player may be lost. Pure, so the report
+/// contract is testable without capturing stderr.
+fn settings_lock_failure_report(path: &Path, error: &io::Error) -> String {
+    format!(
+        "could not serialize the save of the settings file {} with another player: {error}; \
+         this save proceeds without the lock, so a concurrent change in the other player may be lost",
+        path.display()
+    )
+}
+
 /// Whether the settings path is a symlink created by an account other than the
 /// settings directory's owner, on Unix. A link its owner put there on purpose
 /// is followed like before, but one another account planted while the
@@ -489,6 +594,19 @@ impl FileStore {
     /// can make the rename succeed and the directory sync fail without
     /// relying on the OS to produce that failure.
     fn save_with(&self, settings: &Settings, write: impl FnOnce(&Path, &str) -> WriteOutcome) {
+        self.save_with_hooks(settings, write, || {});
+    }
+
+    /// [`Self::save_with`] with a hook run after the merge snapshot is built
+    /// and before it is written, so a test can hold this save at the exact
+    /// point where an unlocked second save would compute its own snapshot from
+    /// the same old file.
+    fn save_with_hooks(
+        &self,
+        settings: &Settings,
+        write: impl FnOnce(&Path, &str) -> WriteOutcome,
+        after_merge: impl FnOnce(),
+    ) {
         let Some(path) = self.path.as_ref() else {
             return;
         };
@@ -539,6 +657,18 @@ impl FileStore {
                 return;
             }
         }
+        // Hold the cross-process lock from the file read through the rename,
+        // so a second player's read-merge-write cannot interleave with this
+        // one and publish a snapshot that drops this save's change. A lock
+        // that cannot be taken within the bound is reported and the save still
+        // proceeds: refusing it would silently discard the user's setting.
+        let _lock = match SettingsLock::acquire(path) {
+            Ok(lock) => Some(lock),
+            Err(error) => {
+                eprintln!("{}", settings_lock_failure_report(path, &error));
+                None
+            }
+        };
         // A second player may have written a setting this process has not
         // touched since it loaded; merge those values in before rendering the
         // replacement. The merged snapshot can encode longer than this one
@@ -550,6 +680,7 @@ impl FileStore {
             eprintln!("{}", oversized_settings_save_report(path, length));
             return;
         }
+        after_merge();
         let outcome = write(path, &text);
         if let Err(error) = &outcome.result {
             eprintln!("{}", settings_write_report(path, error));

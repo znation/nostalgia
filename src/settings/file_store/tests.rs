@@ -524,6 +524,80 @@ fn a_save_keeps_a_setting_another_store_changed_since_this_store_loaded() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// Two players can save at the same instant. Each computes its merge from the
+// file as it reads it, so without a lock both can read the old file and then
+// publish their own snapshot: the later rename drops the earlier player's
+// change even though both merges were correct for the file they saw. The save
+// holds a cross-process lock from the read through the rename, so the second
+// save waits and then merges the first player's published value.
+#[cfg(unix)]
+#[test]
+fn a_save_racing_another_save_keeps_both_values() {
+    let root = temporary_root("save-race");
+    std::fs::create_dir_all(&root).unwrap();
+    // A permissive umask leaves the test's own directory group-writable,
+    // which the save refuses before it reads or writes anything.
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(&root, permissions).unwrap();
+    }
+    let path = root.join("settings.ini");
+
+    FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
+
+    let first = FileStore::at(path.clone());
+    let second = FileStore::at(path.clone());
+    let first_base = first.load().expect("the seeded file is readable");
+    let second_base = second.load().expect("the seeded file is readable");
+
+    let (first_merged, first_merged_rx) = std::sync::mpsc::channel();
+    let (second_merged, second_merged_rx) = std::sync::mpsc::channel();
+    let mut from_first = first_base;
+    from_first.volume = 0.9;
+    let first_save = std::thread::spawn(move || {
+        first.save_with_hooks(
+            &from_first,
+            crate::settings::atomic_write::write_atomically_reported,
+            move || {
+                first_merged
+                    .send(())
+                    .expect("the test should observe the first merge");
+                // A locked second save cannot reach its own hook, so this
+                // times out rather than signalling. An unlocked one reaches
+                // it at once, and only then does the first save write.
+                let _ = second_merged_rx.recv_timeout(Duration::from_millis(200));
+            },
+        );
+    });
+    first_merged_rx
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the first save should reach its merge hook");
+
+    let mut from_second = second_base;
+    from_second.balance = 0.6;
+    let second_save = std::thread::spawn(move || {
+        second.save_with_hooks(
+            &from_second,
+            crate::settings::atomic_write::write_atomically_reported,
+            move || {
+                let _ = second_merged.send(());
+            },
+        );
+    });
+    first_save.join().expect("the first save should finish");
+    second_save.join().expect("the second save should finish");
+
+    let saved = FileStore::at(path)
+        .load()
+        .expect("the merged file is readable");
+    assert_eq!(saved.volume, 0.9);
+    assert_eq!(saved.balance, 0.6);
+
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // A newer player writes a setting this build does not know beside the fields it
 // does. That unknown key must not make the whole merge fall back to this
 // process's stale snapshot, or the newer player's recognized settings revert to
@@ -787,6 +861,9 @@ fn file_store_saves_and_loads_a_bare_file_name_in_the_current_directory() {
     );
 
     std::fs::remove_file(&name).unwrap();
+    // The save's cross-process lock is a sibling of the bare name and is
+    // intentionally left in place, so the test removes it too.
+    std::fs::remove_file(format!("{name}.lock")).unwrap();
 }
 
 fn temporary_root(label: &str) -> PathBuf {

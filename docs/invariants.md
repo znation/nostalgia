@@ -1962,7 +1962,14 @@ settings keep each other's changes (`FileStore`'s `merged_for_save` and
 `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` and
 `a_save_keeps_a_visualization_window_size_another_store_changed_since_this_store_loaded` in
 `src/settings/file_store/tests.rs`), and the last-played URL merges as one more field
-(`a_save_keeps_a_last_play_url_another_store_changed_since_this_store_loaded`). The base starts as the loaded snapshot and advances to the
+(`a_save_keeps_a_last_play_url_another_store_changed_since_this_store_loaded`). The whole
+read-merge-rename runs under an advisory lock on a sibling `<settings file>.lock`, created
+owner-only and never followed through a symlink, so two players saving at the same instant cannot
+each compute a merge from the old file and then publish a snapshot that drops the other's change
+(`a_save_racing_another_save_keeps_both_values` in `src/settings/file_store/tests.rs`). A lock
+still held after a bounded wait does not discard this process's save: it proceeds without the lock
+and prints `settings_lock_failure_report`, so the setting is still written while a possible
+concurrent loss is reported rather than silent. The base starts as the loaded snapshot and advances to the
 merged snapshot every successful save writes, so a field changed back to the value the store
 loaded — after an intervening save wrote the changed one — is this process's edit again and
 keeps its reverted value instead of taking the file's earlier one
@@ -2231,7 +2238,8 @@ handled by
 launch size, batches in the `iced::window::size` query.
 `settings::file_store::FileStore`'s `SettingsWriter` impl creates the parent directory, renders
 the snapshot once (`Settings::to_text`), refuses it through `oversized_settings_save_report` when
-it exceeds `MAX_SETTINGS_BYTES`, stages the text with `write_atomically`, and on a failed create
+it exceeds `MAX_SETTINGS_BYTES`, serializes its read-merge-write through `SettingsLock::acquire`,
+stages the text with `write_atomically`, and on a failed create
 or write logs a line naming the path, the OS
 error, what the user loses (settings return to their defaults, or the changes since the last saved
 file are lost) and how to recover (make that path writable, or point `NOSTALGIA_SETTINGS_PATH`
@@ -2256,6 +2264,7 @@ arm those controls press.
 - `resume_seek_failure_report_names_the_track_the_position_and_the_cause` (in `src/apple_music/tests/play_track.rs`)
 - `a_saved_position_for_another_song_seeks_nothing` (in `src/apple_music/tests/play_track.rs`)
 - `a_selection_without_a_preview_never_seeks` (in `src/apple_music/tests/play_track.rs`)
+- `a_save_racing_another_save_keeps_both_values` (in `src/settings/file_store/tests.rs`)
 - `the_playing_position_reaches_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
 - `a_position_under_one_second_records_no_resume_line` (in `src/ui/tests/settings_tests.rs`)
 - `a_new_current_track_replaces_the_saved_resume_position` (in `src/ui/tests/settings_tests.rs`)
@@ -2436,7 +2445,9 @@ line when the box is empty. On 2026-12-11 the formatter gained `%b`, `%y`, and `
 current track's album, release year, and genre, so the same format can name all three in both
 surfaces. On
 2026-12-11 the keyboard overrides joined the file as `key-<action>=<keysym>` rows, the
-keyboard overrides; they likewise have no menu editor. On 2026-12-11 the remote-control
+keyboard overrides; they likewise have no menu editor. On 2026-12-11 the save's read-merge-rename
+began running under a cross-process lock, after the field-by-field merge was found to still lose a
+concurrent player's change when both saves interleaved between the read and the rename. On 2026-12-11 the remote-control
 listener's fallback socket directory began using the settings save's owner-only tree build,
 because under a permissive umask a directory the listener created before the first save was
 group-writable and the save then refused to write the token-bearing file.
