@@ -281,11 +281,16 @@ fn duration_millis(duration: Option<serde_json::Number>) -> u64 {
 /// whitespace does not hide a valid year.
 fn release_year(date: &str) -> Option<u16> {
     let year = date.trim().get(..4)?;
+    // `u16::from_str` also accepts a leading `+`, so the digits are checked
+    // explicitly rather than trusted to `parse`.
+    if !year.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
     match year.parse::<u16>() {
         // `0000` names no real calendar year, so a date carrying it is as
         // malformed as a non-numeric one.
-        Ok(0) | Err(_) => None,
-        Ok(year) => Some(year),
+        Ok(year) if year > 0 => Some(year),
+        _ => None,
     }
 }
 
