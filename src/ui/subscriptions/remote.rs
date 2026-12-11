@@ -7,6 +7,7 @@
 //! is always on while the listener is running; the bridge waits for a command
 //! rather than waking on a timer, so an idle player does no work.
 
+use std::io;
 use std::sync::{Arc, Mutex, mpsc::Receiver};
 
 use iced::futures::{SinkExt, StreamExt, channel::mpsc};
@@ -15,6 +16,18 @@ use crate::ui::Message;
 
 /// The thread name a panic in the bridge is attributed to.
 const COMMAND_THREAD_NAME: &str = "nostalgia-ipc-commands";
+
+/// The report for a command bridge thread that could not start: it names the
+/// cause and what the user loses — commands from remote-control clients — so a
+/// client whose commands never take effect is diagnosable instead of
+/// mysterious. Pure, so the report contract is testable without capturing
+/// stderr.
+pub(super) fn command_thread_failure_report(error: &io::Error) -> String {
+    format!(
+        "remote control is off: the command thread could not start: {error}; \
+         remote commands will not reach the player"
+    )
+}
 
 /// The subscription that delivers each command the listener parsed as its
 /// mapped [`Message`].
@@ -67,7 +80,7 @@ impl iced::advanced::subscription::Recipe for RemoteCommands {
             }
         });
         if let Err(error) = crate::threads::spawn_named(COMMAND_THREAD_NAME, work) {
-            eprintln!("remote control is off: the command thread could not start: {error}");
+            eprintln!("{}", command_thread_failure_report(&error));
         }
         stream.boxed()
     }
@@ -76,6 +89,20 @@ impl iced::advanced::subscription::Recipe for RemoteCommands {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refused_command_thread_names_the_cause_and_the_lost_commands() {
+        let report = command_thread_failure_report(&std::io::Error::other("no threads left"));
+
+        assert!(
+            report.contains("no threads left"),
+            "the report must name the cause, got: {report}"
+        );
+        assert!(
+            report.contains("will not reach the player"),
+            "the report must say what is lost, got: {report}"
+        );
+    }
 
     #[test]
     fn a_queued_command_arrives_as_its_message() {
