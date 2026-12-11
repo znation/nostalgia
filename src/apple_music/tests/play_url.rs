@@ -43,3 +43,77 @@ async fn play_url_rollback_leaves_a_newer_plays_flag_alone() {
     // would consult the guard once and leave the assertion above green.
     assert_eq!(calls.get(), 2);
 }
+
+// `play_url` starts the backend as `set_volume -> set_balance ->
+// set_equalizer -> play`, at the sliders' values. A backend that cannot set
+// the gain must stop the chain before it starts the URL, or the stream would
+// sound at rodio's full-volume default while the play reports failure. The
+// recorded calls pin both the surfaced error and that `play` was never
+// reached; the one issued command carries the state's default volume.
+#[tokio::test]
+async fn play_url_does_not_start_the_url_when_the_volume_cannot_be_set() {
+    let audio = Arc::new(RejectingAudio::new(RejectedCommand::SetVolume));
+    let (service, state) = service_with_audio(Arc::clone(&audio) as Arc<dyn AudioOutput>);
+
+    let error = service.play_url(PREVIEW_URL, || true).await.unwrap_err();
+
+    assert_eq!(error.to_string(), "the audio device is gone");
+    assert_playback_state(&state, Some(&format!("url:{PREVIEW_URL}")), false).await;
+    assert!(
+        !service.has_remembered_preview(),
+        "a URL whose start was refused leaves no URL to restart"
+    );
+    assert_eq!(audio.calls(), vec![AudioCall::SetVolume(0.5)]);
+}
+
+// A backend that cannot set the balance must stop after the volume and before
+// the curve and the play: starting the URL anyway would sound it at the wrong
+// stereo image while reporting failure. The recorded calls pin the order up to
+// the rejection and that nothing past it ran.
+#[tokio::test]
+async fn play_url_does_not_start_the_url_when_the_balance_cannot_be_set() {
+    let audio = Arc::new(RejectingAudio::new(RejectedCommand::SetBalance));
+    let (service, state) = service_with_audio(Arc::clone(&audio) as Arc<dyn AudioOutput>);
+
+    let error = service.play_url(PREVIEW_URL, || true).await.unwrap_err();
+
+    assert_eq!(error.to_string(), "the audio device is gone");
+    assert_playback_state(&state, Some(&format!("url:{PREVIEW_URL}")), false).await;
+    assert!(
+        !service.has_remembered_preview(),
+        "a URL whose start was refused leaves no URL to restart"
+    );
+    assert_eq!(
+        audio.calls(),
+        vec![AudioCall::SetVolume(0.5), AudioCall::SetBalance(0.0)],
+        "the start chain must stop at the rejected balance"
+    );
+}
+
+// The equalizer is the last value forwarded before `play`, so a refused curve
+// must leave the URL unstarted rather than sound it at a stale or default
+// curve. The recorded calls pin the exact prefix and that `play` was never
+// reached.
+#[tokio::test]
+async fn play_url_does_not_start_the_url_when_the_equalizer_cannot_be_set() {
+    let audio = Arc::new(RejectingAudio::new(RejectedCommand::SetEqualizer));
+    let (service, state) = service_with_audio(Arc::clone(&audio) as Arc<dyn AudioOutput>);
+
+    let error = service.play_url(PREVIEW_URL, || true).await.unwrap_err();
+
+    assert_eq!(error.to_string(), "the audio device is gone");
+    assert_playback_state(&state, Some(&format!("url:{PREVIEW_URL}")), false).await;
+    assert!(
+        !service.has_remembered_preview(),
+        "a URL whose start was refused leaves no URL to restart"
+    );
+    assert_eq!(
+        audio.calls(),
+        vec![
+            AudioCall::SetVolume(0.5),
+            AudioCall::SetBalance(0.0),
+            AudioCall::SetEqualizer(EqSnapshot::default()),
+        ],
+        "the start chain must stop at the rejected equalizer"
+    );
+}

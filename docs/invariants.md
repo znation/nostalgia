@@ -4110,6 +4110,9 @@ and the overlay assembly in `src/ui/screen/overlay.rs`.
 - `a_url_superseded_by_a_newer_play_records_nothing` (in `src/ui/tests/play_url_tests.rs`)
 - `play_url_propagates_an_audio_backend_failure` (in `src/apple_music/tests/play_url.rs`)
 - `play_url_rollback_leaves_a_newer_plays_flag_alone` (in `src/apple_music/tests/play_url.rs`)
+- `play_url_does_not_start_the_url_when_the_volume_cannot_be_set` (in `src/apple_music/tests/play_url.rs`)
+- `play_url_does_not_start_the_url_when_the_balance_cannot_be_set` (in `src/apple_music/tests/play_url.rs`)
+- `play_url_does_not_start_the_url_when_the_equalizer_cannot_be_set` (in `src/apple_music/tests/play_url.rs`)
 
 ## Saved playlists
 
