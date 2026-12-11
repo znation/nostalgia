@@ -100,10 +100,7 @@ impl BrowseCache {
             return;
         };
         if let Err(error) = write_cache(path, &text) {
-            eprintln!(
-                "nostalgia: could not update the offline browse cache at {}: {error}",
-                path.display()
-            );
+            eprintln!("{}", cache_write_failure_report(path, level, &error));
         }
     }
 
@@ -220,6 +217,20 @@ fn write_cache(path: &Path, text: &str) -> io::Result<()> {
         Err(error) => return Err(error),
     }
     write_atomically(path, text)
+}
+
+/// The diagnostic for a cache update that failed for any reason other than a
+/// link guard: names the file, the level whose rows were being written, the
+/// OS error, what the failure costs — that level's rows may still be the older
+/// cached ones — and where to look, so a cache that silently stops refreshing
+/// is diagnosable.
+fn cache_write_failure_report(path: &Path, level: &str, error: &io::Error) -> String {
+    format!(
+        "could not update the offline browse cache at {}: {error}; the {level} rows may not \
+         have been cached, so a later failed fetch of that level may show older rows (check that \
+         the cache file and its directory are writable and that the disk has space)",
+        path.display()
+    )
 }
 
 /// The diagnostic for a cache update refused because the settings directory
@@ -523,6 +534,23 @@ mod tests {
         let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists cached");
         assert_eq!(read, vec![uncached_artist_count()]);
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn cache_write_failure_report_names_the_level_the_error_and_the_loss() {
+        let report = cache_write_failure_report(
+            Path::new("/cfg/nostalgia/browse-cache.json"),
+            LEVEL_ARTISTS,
+            &io::Error::other("no space left on device"),
+        );
+        assert!(
+            report.contains("/cfg/nostalgia/browse-cache.json"),
+            "{report}"
+        );
+        assert!(report.contains(LEVEL_ARTISTS), "{report}");
+        assert!(report.contains("no space left on device"), "{report}");
+        assert!(report.contains("may show older rows"), "{report}");
+        assert!(report.contains("writable"), "{report}");
     }
 
     #[test]

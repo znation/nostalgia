@@ -386,7 +386,10 @@ write the cache before the first save runs. The cache write also applies the set
 link guards before staging: a settings directory writable by group or other accounts is refused,
 and so is a `browse-cache.json` symlink owned by another account, each with a cache-specific
 stderr report that leaves the link's target untouched; a link the owner created in a private
-directory is still followed. Both cache reads — `read_level`, and the read `write_level` does
+directory is still followed. A write that fails for another reason is reported with the level
+whose rows were being written, the OS error, and the consequence — that level may keep its older
+cached rows — so a cache that stops refreshing is diagnosable. Both cache reads — `read_level`,
+and the read `write_level` does
 before rewriting — go through one bounded regular-file reader: the file is opened nonblocking and
 must be a regular file on the opened handle, and both its reported and actual lengths are capped
 at 16 MiB, because these reads run on iced's update thread and a FIFO or device planted at the
@@ -402,7 +405,8 @@ read/rewrite, best-effort on both sides; the bounded regular-file read in `read_
 owner-only tree build through
 `FileStore`'s `create_owner_only_dir`; the directory-privacy and foreign-symlink refusals through
 `FileStore`'s `settings_directory_is_private` and `settings_symlink_is_foreign`, reported by
-`unsafe_cache_dir_report` and `foreign_cache_symlink_report`) and `FileStore::cache_path` in
+`unsafe_cache_dir_report` and `foreign_cache_symlink_report`, and a generic write failure by
+`cache_write_failure_report`) and `FileStore::cache_path` in
 `src/settings/file_store.rs` (the path derivation). The `*Loaded` handlers in
 `src/ui/handlers/browse/fetch.rs` call `BrowseCache::write_level` after storing; the
 `*LoadFailed` handlers call `fail_serving_cache`, which reads the level and either serves it
@@ -429,6 +433,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_cache_symlink_its_owner_created_in_a_private_directory_is_still_followed` (in `src/settings/cache.rs`)
 - `unsafe_cache_dir_report_names_the_directory_and_the_recovery` (in `src/settings/cache.rs`)
 - `foreign_cache_symlink_report_names_the_link_and_the_recovery` (in `src/settings/cache.rs`)
+- `cache_write_failure_report_names_the_level_the_error_and_the_loss` (in `src/settings/cache.rs`)
 - `writing_one_level_preserves_the_others` (in `src/settings/cache.rs`)
 - `a_disabled_cache_reads_and_writes_nothing` (in `src/settings/cache.rs`)
 - `the_cache_file_sits_beside_the_settings_file_and_carries_every_level` (in `src/settings/cache.rs`)
