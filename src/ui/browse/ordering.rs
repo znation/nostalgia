@@ -414,6 +414,16 @@ impl<T> BrowseList<T> {
         self.epoch = self.epoch.wrapping_add(1);
     }
 
+    /// Whether the rows are in library order: true exactly while none of
+    /// [`Self::sort_rows_by_text`], [`Self::reverse_rows`], [`Self::shuffle_rows`], or
+    /// [`Self::move_selected`] has reordered them since they were stored. The
+    /// Playlists list reads this as "the saved sentinel rows are in
+    /// `saved_playlists` order", since [`Self::restore_library_order`] treats
+    /// the same `None` permutation as already in library order.
+    pub(in crate::ui) fn in_library_order(&self) -> bool {
+        self.library_positions.is_none()
+    }
+
     /// Undoes every [`Self::sort_rows_by_text`], [`Self::reverse_rows`], [`Self::shuffle_rows`],
     /// and [`Self::move_selected`] since the rows were stored, putting `items` (and
     /// the cached titles and labels) back in library order and

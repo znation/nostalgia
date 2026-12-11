@@ -199,11 +199,22 @@ fn the_close_row_and_escape_close_the_menu_without_running_an_action() {
 
 #[test]
 fn context_rows_for_lists_each_levels_actions() {
-    let actions = |view: &CurrentView, saved_playlist_selected: bool| -> Vec<BrowseContextAction> {
-        handlers::browse::context::context_rows_for(view, saved_playlist_selected, false, false)
-            .into_iter()
-            .map(|row| row.action)
-            .collect()
+    let saved_list = |can_move_up: bool, can_move_down: bool| {
+        Some(handlers::browse::context::SavedListActions {
+            can_move_up,
+            can_move_down,
+        })
+    };
+    let actions = |view: &CurrentView, saved: bool| -> Vec<BrowseContextAction> {
+        handlers::browse::context::context_rows_for(
+            view,
+            if saved { saved_list(true, true) } else { None },
+            false,
+            false,
+        )
+        .into_iter()
+        .map(|row| row.action)
+        .collect()
     };
     assert_eq!(
         actions(&CurrentView::Songs, false),
@@ -241,10 +252,15 @@ fn context_rows_for_lists_each_levels_actions() {
     // one saved list exists; with none there is nowhere to append, so it is
     // absent, and no other level ever draws it.
     let actions_with_lists = |view: &CurrentView, saved: bool| -> Vec<BrowseContextAction> {
-        handlers::browse::context::context_rows_for(view, saved, true, false)
-            .into_iter()
-            .map(|row| row.action)
-            .collect()
+        handlers::browse::context::context_rows_for(
+            view,
+            if saved { saved_list(true, true) } else { None },
+            true,
+            false,
+        )
+        .into_iter()
+        .map(|row| row.action)
+        .collect()
     };
     for view in [
         CurrentView::Songs,
@@ -343,17 +359,63 @@ fn an_add_to_list_row_closes_the_menu_and_opens_the_panel_for_the_right_clicked_
 }
 
 #[test]
-fn context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist() {
+fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
     // The Playlists level's saved-list sentinel rows are the only place the
-    // menu offers a rename and a deletion: both rows sit between Open and Sort.
-    let actions = |view: &CurrentView, saved: bool| -> Vec<BrowseContextAction> {
-        handlers::browse::context::context_rows_for(view, saved, false, false)
-            .into_iter()
-            .map(|row| row.action)
-            .collect()
+    // menu offers a rename, a move, and a deletion: those rows sit between Open
+    // and Sort, and each move row appears only for a side with a neighbour.
+    let actions = |saved_list| -> Vec<BrowseContextAction> {
+        handlers::browse::context::context_rows_for(
+            &CurrentView::Playlists,
+            saved_list,
+            false,
+            false,
+        )
+        .into_iter()
+        .map(|row| row.action)
+        .collect()
+    };
+    let saved_list = |can_move_up: bool, can_move_down: bool| {
+        Some(handlers::browse::context::SavedListActions {
+            can_move_up,
+            can_move_down,
+        })
     };
     assert_eq!(
-        actions(&CurrentView::Playlists, true),
+        actions(saved_list(true, true)),
+        [
+            BrowseContextAction::Open,
+            BrowseContextAction::RenameList,
+            BrowseContextAction::MoveListUp,
+            BrowseContextAction::MoveListDown,
+            BrowseContextAction::DeleteList,
+            BrowseContextAction::Sort,
+            BrowseContextAction::Reload,
+        ]
+    );
+    assert_eq!(
+        actions(saved_list(false, true)),
+        [
+            BrowseContextAction::Open,
+            BrowseContextAction::RenameList,
+            BrowseContextAction::MoveListDown,
+            BrowseContextAction::DeleteList,
+            BrowseContextAction::Sort,
+            BrowseContextAction::Reload,
+        ]
+    );
+    assert_eq!(
+        actions(saved_list(true, false)),
+        [
+            BrowseContextAction::Open,
+            BrowseContextAction::RenameList,
+            BrowseContextAction::MoveListUp,
+            BrowseContextAction::DeleteList,
+            BrowseContextAction::Sort,
+            BrowseContextAction::Reload,
+        ]
+    );
+    assert_eq!(
+        actions(saved_list(false, false)),
         [
             BrowseContextAction::Open,
             BrowseContextAction::RenameList,
@@ -362,17 +424,18 @@ fn context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist() {
             BrowseContextAction::Reload,
         ]
     );
-    // A library playlist row is not a saved list, so the flag only ever comes
-    // back false for it; the menu keeps its three rows.
+    // A library playlist row is not a saved list, so it passes `None`; the menu
+    // keeps its three rows.
     assert_eq!(
-        actions(&CurrentView::Playlists, false),
+        actions(None),
         [
             BrowseContextAction::Open,
             BrowseContextAction::Sort,
             BrowseContextAction::Reload,
         ]
     );
-    // Every other level ignores the flag: only Playlists lists saved lists.
+    // Every other level ignores the saved-list actions: only Playlists lists
+    // saved lists.
     for view in [
         CurrentView::Songs,
         CurrentView::AllSongs,
@@ -385,8 +448,21 @@ fn context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist() {
         CurrentView::Years,
         CurrentView::Composers,
     ] {
-        let rows = actions(&view, true);
+        let rows: Vec<BrowseContextAction> = handlers::browse::context::context_rows_for(
+            &view,
+            saved_list(true, true),
+            false,
+            false,
+        )
+        .into_iter()
+        .map(|row| row.action)
+        .collect();
         assert!(!rows.contains(&BrowseContextAction::RenameList), "{view:?}");
+        assert!(!rows.contains(&BrowseContextAction::MoveListUp), "{view:?}");
+        assert!(
+            !rows.contains(&BrowseContextAction::MoveListDown),
+            "{view:?}"
+        );
         assert!(!rows.contains(&BrowseContextAction::DeleteList), "{view:?}");
     }
 }

@@ -75,7 +75,7 @@ fn sync_saved_playlist_row_count(player: &mut WinampPlayer, name: &str) {
 /// returns the saved list's index and the row's name. A no-op view, no
 /// selection, a row that is not a saved list's sentinel, or a stale sentinel
 /// whose saved list is gone all yield `None`.
-fn selected_saved_list(player: &WinampPlayer) -> Option<(usize, String)> {
+pub(in crate::ui) fn selected_saved_list(player: &WinampPlayer) -> Option<(usize, String)> {
     if player.current_view != CurrentView::Playlists {
         return None;
     }
@@ -640,6 +640,48 @@ pub(in crate::ui) fn delete_selected_saved_list(player: &mut WinampPlayer) -> Ta
     let removed = player.saved_playlists.remove(saved_index);
     player.saved_playlist_remotes.remove(&removed.name);
     player.playlists.remove_selected_row();
+    Task::none()
+}
+
+/// The Playlists context menu's `Move list up` and `Move list down` rows: swap
+/// the selected saved list with its neighbour in `saved_playlists`, rebuild the
+/// sentinel rows from the new stored order, and keep the moved row selected at
+/// its new position. A no-op unless the Playlists view shows a selected saved
+/// list's sentinel row, the rows are still in stored order, and a neighbour
+/// exists on the requested side. The swap leaves remote ids and pending id
+/// resolutions alone because both are keyed by name; the shared persist sweep
+/// stores the new `user_playlist=` order. Schedules no fetch, Apple Music
+/// request, playback, or view change.
+pub(in crate::ui) fn move_selected_saved_list(
+    player: &mut WinampPlayer,
+    down: bool,
+) -> Task<Message> {
+    let Some((saved_index, _name)) = selected_saved_list(player) else {
+        return Task::none();
+    };
+    if !player.playlists.in_library_order() {
+        return Task::none();
+    }
+    let target = if down {
+        let Some(target) = saved_index.checked_add(1) else {
+            return Task::none();
+        };
+        target
+    } else {
+        let Some(target) = saved_index.checked_sub(1) else {
+            return Task::none();
+        };
+        target
+    };
+    if target >= player.saved_playlists.len() {
+        return Task::none();
+    }
+    player.saved_playlists.swap(saved_index, target);
+    refresh_saved_playlist_rows(player);
+    let library_rows = player.playlists.items.len() - player.saved_playlists.len();
+    player
+        .playlists
+        .select_row(player.playlists.epoch, library_rows + target);
     Task::none()
 }
 

@@ -25,6 +25,17 @@ fn rows_are_songs(view: &CurrentView) -> bool {
     )
 }
 
+/// The saved-list rows a Playlists context menu may draw: `Rename list` and
+/// `Delete list` always, plus `Move list up` and `Move list down` only where a
+/// neighbour exists in stored order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::ui) struct SavedListActions {
+    /// The selected saved list has an earlier saved list to swap with.
+    pub can_move_up: bool,
+    /// The selected saved list has a later saved list to swap with.
+    pub can_move_down: bool,
+}
+
 /// The context menu's rows for the browse level `view`: `Open` and `Reload` on
 /// every level, plus the edits that only make sense on the list the user can
 /// reorder or empty. The song lists also get `File info` for the row the menu
@@ -39,14 +50,16 @@ fn rows_are_songs(view: &CurrentView) -> bool {
 /// absent. On those same song levels `Play next` follows `File info`, labelled
 /// `Cancel play next` when `queued_here` says the selected row is already the
 /// pending queue's row, so that row toggles the queue off. The Playlists
-/// level, when `saved_playlist_selected` says the menu was opened on a saved
-/// list's sentinel row, adds `Rename list` and `Delete list` between `Open`
-/// and `Sort`; a library playlist row never draws either, because the library
-/// integration is read-only. Pure, and shared with the view, so the panel
-/// draws exactly the actions the handler runs for the showing level.
+/// level, when `saved_list` names a saved list's sentinel row, adds
+/// `Rename list` and `Delete list` between `Open` and `Sort`, and draws
+/// `Move list up` after `Rename list` or `Move list down` before `Delete list`
+/// according to its flags; a library playlist row never draws any of them,
+/// because the library integration is read-only. Pure, and shared with the
+/// view, so the panel draws exactly the actions the handler runs for the
+/// showing level.
 pub(in crate::ui) fn context_rows_for(
     view: &CurrentView,
-    saved_playlist_selected: bool,
+    saved_list: Option<SavedListActions>,
     saved_lists_exist: bool,
     queued_here: bool,
 ) -> Vec<BrowseContextRow> {
@@ -90,14 +103,27 @@ pub(in crate::ui) fn context_rows_for(
             });
         }
     }
-    if matches!(view, CurrentView::Playlists) && saved_playlist_selected {
-        rows.extend(
-            [
-                ("Rename list", BrowseContextAction::RenameList),
-                ("Delete list", BrowseContextAction::DeleteList),
-            ]
-            .map(|(label, action)| BrowseContextRow { label, action }),
-        );
+    if let Some(saved_list) = saved_list.filter(|_| matches!(view, CurrentView::Playlists)) {
+        rows.push(BrowseContextRow {
+            label: "Rename list",
+            action: BrowseContextAction::RenameList,
+        });
+        if saved_list.can_move_up {
+            rows.push(BrowseContextRow {
+                label: "Move list up",
+                action: BrowseContextAction::MoveListUp,
+            });
+        }
+        if saved_list.can_move_down {
+            rows.push(BrowseContextRow {
+                label: "Move list down",
+                action: BrowseContextAction::MoveListDown,
+            });
+        }
+        rows.push(BrowseContextRow {
+            label: "Delete list",
+            action: BrowseContextAction::DeleteList,
+        });
     }
     rows.push(BrowseContextRow {
         label: "Sort",
@@ -177,6 +203,8 @@ pub(in crate::ui) fn browse_context_action(
         BrowseContextAction::Remove => Message::RemoveSelectedBrowse,
         BrowseContextAction::Clear => Message::RemoveAllBrowse,
         BrowseContextAction::RenameList => Message::RenameSelectedSavedList,
+        BrowseContextAction::MoveListUp => Message::MoveSelectedSavedListUp,
+        BrowseContextAction::MoveListDown => Message::MoveSelectedSavedListDown,
         BrowseContextAction::DeleteList => Message::DeleteSelectedSavedList,
         BrowseContextAction::Sort => Message::ToggleSortMenu,
         BrowseContextAction::SaveList => Message::ToggleSaveList,

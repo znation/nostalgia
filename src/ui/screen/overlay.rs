@@ -2,8 +2,8 @@
 //! base tree, chosen by a fixed precedence, and none while the window is
 //! shaded.
 
-use crate::ui::player::CurrentView;
-use crate::ui::{SAVED_PLAYLIST_ROW_ID, message::Message, player::WinampPlayer, views};
+use crate::ui::handlers::browse::context::SavedListActions;
+use crate::ui::{message::Message, player::WinampPlayer, views};
 use iced::Element;
 
 /// The OPTIONS menu's current toggle state: the player's layout flags, plus
@@ -140,16 +140,18 @@ pub(super) fn apply_overlays<'a>(
         return views::view_sort_menu_overlay(base, &player.current_view);
     }
     if player.browse_context_open {
-        let saved_playlist_selected = player.current_view == CurrentView::Playlists
-            && player
-                .playlists
-                .selected()
-                .and_then(|index| player.playlists.items.get(index))
-                .is_some_and(|row| row.id == SAVED_PLAYLIST_ROW_ID);
+        let saved_list =
+            crate::ui::handlers::save_list::selected_saved_list(player).map(|(index, _name)| {
+                let in_order = player.playlists.in_library_order();
+                SavedListActions {
+                    can_move_up: in_order && index > 0,
+                    can_move_down: in_order && index + 1 < player.saved_playlists.len(),
+                }
+            });
         return views::view_browse_context_overlay(
             base,
             &player.current_view,
-            saved_playlist_selected,
+            saved_list,
             !player.saved_playlists.is_empty(),
             crate::ui::handlers::browse::context::play_next_matches_selection(player),
         );

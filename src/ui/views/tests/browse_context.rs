@@ -1,34 +1,67 @@
 use super::super::browse_context::HEADING;
 use super::*;
-use crate::ui::handlers::browse::context::context_rows_for;
+use crate::ui::handlers::browse::context::{SavedListActions, context_rows_for};
 
 /// The context menu over a blank full-space base for the browse level `view`,
 /// laid out against the same window limits as the root view.
-fn context_element(
+fn context_element_with_actions(
     view: &CurrentView,
-    saved_playlist_selected: bool,
+    saved_list: Option<SavedListActions>,
     saved_lists_exist: bool,
 ) -> Element<'static, Message> {
     super::super::view_browse_context_overlay(
         fill_base(),
         view,
-        saved_playlist_selected,
+        saved_list,
         saved_lists_exist,
         false,
     )
 }
 
+/// The same menu with both move rows available, for the callers that only care
+/// whether the saved-list rows appear at all.
+fn context_element(
+    view: &CurrentView,
+    saved_playlist_selected: bool,
+    saved_lists_exist: bool,
+) -> Element<'static, Message> {
+    context_element_with_actions(
+        view,
+        saved_playlist_selected.then_some(SavedListActions {
+            can_move_up: true,
+            can_move_down: true,
+        }),
+        saved_lists_exist,
+    )
+}
+
 /// The labels one browse level's context menu must draw: its action rows plus
 /// Close.
+fn expected_labels_with_actions(
+    view: &CurrentView,
+    saved_list: Option<SavedListActions>,
+    saved_lists_exist: bool,
+) -> Vec<&'static str> {
+    context_rows_for(view, saved_list, saved_lists_exist, false)
+        .into_iter()
+        .map(|row| row.label)
+        .collect()
+}
+
+/// The labels with both move rows available.
 fn expected_labels(
     view: &CurrentView,
     saved_playlist_selected: bool,
     saved_lists_exist: bool,
 ) -> Vec<&'static str> {
-    context_rows_for(view, saved_playlist_selected, saved_lists_exist, false)
-        .into_iter()
-        .map(|row| row.label)
-        .collect()
+    expected_labels_with_actions(
+        view,
+        saved_playlist_selected.then_some(SavedListActions {
+            can_move_up: true,
+            can_move_down: true,
+        }),
+        saved_lists_exist,
+    )
 }
 
 #[test]
@@ -85,27 +118,37 @@ fn context_menu_draws_the_heading_and_the_levels_rows() {
 }
 
 #[test]
-fn a_selected_saved_playlist_draws_one_delete_list_row() {
+fn a_selected_saved_playlist_draws_its_list_rows() {
     let renderer = layout_capture::headless_renderer();
     let labels = expected_labels(&CurrentView::Playlists, true, false);
     assert_eq!(
         labels,
-        ["Open", "Rename list", "Delete list", "Sort", "Reload"]
+        [
+            "Open",
+            "Rename list",
+            "Move list up",
+            "Move list down",
+            "Delete list",
+            "Sort",
+            "Reload",
+        ]
     );
 
     let mut element = context_element(&CurrentView::Playlists, true, false);
     let capture = layout_capture::capture_text(&mut element, &renderer);
     let texts: Vec<&str> = capture.texts().collect();
-    assert_eq!(
-        texts.iter().filter(|text| **text == "Rename list").count(),
-        1,
-        "the saved-list menu must draw Rename list exactly once: {texts:?}"
-    );
-    assert_eq!(
-        texts.iter().filter(|text| **text == "Delete list").count(),
-        1,
-        "the saved-list menu must draw Delete list exactly once: {texts:?}"
-    );
+    for label in [
+        "Rename list",
+        "Move list up",
+        "Move list down",
+        "Delete list",
+    ] {
+        assert_eq!(
+            texts.iter().filter(|text| **text == label).count(),
+            1,
+            "the saved-list menu must draw {label} exactly once: {texts:?}"
+        );
+    }
     assert_eq!(
         labels.len() + 2,
         texts.len(),
@@ -123,12 +166,82 @@ fn a_selected_saved_playlist_draws_one_delete_list_row() {
         !capture.texts().any(|text| text == "Delete list"),
         "a library playlist row must draw no Delete list row"
     );
+    for label in ["Move list up", "Move list down"] {
+        assert!(
+            !capture.texts().any(|text| text == label),
+            "a library playlist row must draw no {label} row"
+        );
+    }
+}
+
+#[test]
+fn move_rows_draw_only_for_a_side_with_a_stored_neighbour() {
+    let renderer = layout_capture::headless_renderer();
+    let saved_list = |can_move_up: bool, can_move_down: bool| {
+        Some(SavedListActions {
+            can_move_up,
+            can_move_down,
+        })
+    };
+    for (can_move_up, can_move_down, expected) in [
+        (
+            false,
+            true,
+            &[
+                "Open",
+                "Rename list",
+                "Move list down",
+                "Delete list",
+                "Sort",
+                "Reload",
+            ][..],
+        ),
+        (
+            true,
+            false,
+            &[
+                "Open",
+                "Rename list",
+                "Move list up",
+                "Delete list",
+                "Sort",
+                "Reload",
+            ][..],
+        ),
+        (
+            false,
+            false,
+            &["Open", "Rename list", "Delete list", "Sort", "Reload"][..],
+        ),
+    ] {
+        let labels = expected_labels_with_actions(
+            &CurrentView::Playlists,
+            saved_list(can_move_up, can_move_down),
+            false,
+        );
+        assert_eq!(labels, expected);
+        let mut element = context_element_with_actions(
+            &CurrentView::Playlists,
+            saved_list(can_move_up, can_move_down),
+            false,
+        );
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        let texts: Vec<&str> = capture.texts().collect();
+        for label in ["Move list up", "Move list down"] {
+            let drawn = texts.iter().filter(|text| **text == label).count();
+            let wanted = expected.contains(&label) as usize;
+            assert_eq!(
+                drawn, wanted,
+                "{label} must be drawn {wanted} time(s) with up={can_move_up}, down={can_move_down}: {texts:?}"
+            );
+        }
+    }
 }
 
 #[test]
 fn context_rows_publish_their_action_and_close_from_close_and_backdrop() {
     let mut renderer = layout_capture::headless_renderer();
-    for row in context_rows_for(&CurrentView::Songs, false, false, false) {
+    for row in context_rows_for(&CurrentView::Songs, None, false, false) {
         let mut element = context_element(&CurrentView::Songs, false, false);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let point = capture.find(row.label);
@@ -260,7 +373,7 @@ fn play_next_draws_after_file_info_on_song_levels_and_flips_to_cancel() {
             "{view:?} must draw Play next directly after File info: {labels:?}"
         );
         let mut element =
-            super::super::view_browse_context_overlay(fill_base(), &view, false, false, true);
+            super::super::view_browse_context_overlay(fill_base(), &view, None, false, true);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let texts: Vec<&str> = capture.texts().collect();
         assert_eq!(
@@ -294,7 +407,7 @@ fn play_next_draws_after_file_info_on_song_levels_and_flips_to_cancel() {
             "{view:?} must draw no Play next row: {labels:?}"
         );
         let mut element =
-            super::super::view_browse_context_overlay(fill_base(), &view, false, false, true);
+            super::super::view_browse_context_overlay(fill_base(), &view, None, false, true);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         assert!(
             !capture.texts().any(|text| text == "Cancel play next"),

@@ -551,6 +551,135 @@ fn delete_selected_saved_list_is_a_noop_off_the_playlists_view_or_without_a_save
     assert_eq!(player.playlists.items, rows);
 }
 
+// The Playlists context menu's `Move list down` and `Move list up` rows swap
+// the selected saved list with its stored neighbour, rebuild the sentinel rows,
+// and keep the moved row selected at its new position. The other stored lists,
+// their ids, the library row, and the remote ids are untouched.
+#[test]
+fn move_selected_saved_list_swaps_neighbours_and_keeps_the_moved_row_selected() {
+    let (mut player, _state) = player_showing_playlists(&["Alpha", "Beta", "Gamma"]);
+    player.saved_playlist_remotes = std::collections::BTreeMap::from([
+        ("Alpha".to_string(), "p.1".to_string()),
+        ("Beta".to_string(), "p.2".to_string()),
+        ("Gamma".to_string(), "p.3".to_string()),
+    ]);
+    let library_row = player.playlists.items[0].clone();
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 2 });
+
+    let task = update(&mut player, Message::MoveSelectedSavedListDown);
+    assert_no_task(task);
+
+    let stored: Vec<&str> = player
+        .saved_playlists
+        .iter()
+        .map(|saved| saved.name.as_str())
+        .collect();
+    assert_eq!(stored, ["Alpha", "Gamma", "Beta"]);
+    let rows: Vec<&str> = player
+        .playlists
+        .items
+        .iter()
+        .map(|row| row.name.as_str())
+        .collect();
+    assert_eq!(rows, ["Morning Drive", "Alpha", "Gamma", "Beta"]);
+    assert_eq!(player.playlists.items[0], library_row);
+    assert_eq!(player.playlists.selected(), Some(3));
+    assert_eq!(
+        player.saved_playlist_remotes,
+        std::collections::BTreeMap::from([
+            ("Alpha".to_string(), "p.1".to_string()),
+            ("Beta".to_string(), "p.2".to_string()),
+            ("Gamma".to_string(), "p.3".to_string()),
+        ])
+    );
+
+    let task = update(&mut player, Message::MoveSelectedSavedListUp);
+    assert_no_task(task);
+    let stored: Vec<&str> = player
+        .saved_playlists
+        .iter()
+        .map(|saved| saved.name.as_str())
+        .collect();
+    assert_eq!(stored, ["Alpha", "Beta", "Gamma"]);
+    let rows: Vec<&str> = player
+        .playlists
+        .items
+        .iter()
+        .map(|row| row.name.as_str())
+        .collect();
+    assert_eq!(rows, ["Morning Drive", "Alpha", "Beta", "Gamma"]);
+    assert_eq!(player.playlists.selected(), Some(2));
+}
+
+// A move is a no-op on a library playlist row, an edge saved row, a lone saved
+// list, and any Playlists order other than the stored one.
+#[test]
+fn move_selected_saved_list_is_a_noop_without_a_neighbour_or_in_stored_order() {
+    let (mut player, _state) = player_showing_playlists(&["Alpha", "Beta", "Gamma"]);
+    let stored = player.saved_playlists.clone();
+    let rows = player.playlists.items.clone();
+    let epoch = player.playlists.epoch;
+
+    // A library playlist row has no saved list to move.
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    let _ = update(&mut player, Message::MoveSelectedSavedListUp);
+    let _ = update(&mut player, Message::MoveSelectedSavedListDown);
+    assert_eq!(player.saved_playlists, stored);
+    assert_eq!(player.playlists.items, rows);
+    assert_eq!(player.playlists.selected(), Some(0));
+
+    // The first saved row has nothing above it.
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let _ = update(&mut player, Message::MoveSelectedSavedListUp);
+    assert_eq!(player.saved_playlists, stored);
+    assert_eq!(player.playlists.items, rows);
+    assert_eq!(player.playlists.selected(), Some(1));
+
+    // The last saved row has nothing below it.
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 3 });
+    let _ = update(&mut player, Message::MoveSelectedSavedListDown);
+    assert_eq!(player.saved_playlists, stored);
+    assert_eq!(player.playlists.items, rows);
+    assert_eq!(player.playlists.selected(), Some(3));
+
+    // Sorting the Playlists rows leaves neither stored-order side. The sort
+    // drops the selection, so select a sentinel again and drive both moves.
+    let _ = update(&mut player, Message::SortBrowse);
+    let sorted_index = player
+        .playlists
+        .items
+        .iter()
+        .position(|row| row.id == SAVED_PLAYLIST_ROW_ID)
+        .expect("the sorted Playlists rows must keep a saved-list sentinel");
+    let sorted_epoch = player.playlists.epoch;
+    let _ = update(
+        &mut player,
+        Message::SelectRow {
+            epoch: sorted_epoch,
+            index: sorted_index,
+        },
+    );
+    let sorted_rows = player.playlists.items.clone();
+    let _ = update(&mut player, Message::MoveSelectedSavedListUp);
+    let _ = update(&mut player, Message::MoveSelectedSavedListDown);
+    assert_eq!(player.saved_playlists, stored);
+    assert_eq!(player.playlists.items, sorted_rows);
+    assert_eq!(player.playlists.selected(), Some(sorted_index));
+
+    // A lone saved list has no neighbour on either side.
+    let (mut player, _state) = player_showing_playlists(&["Alpha"]);
+    let stored = player.saved_playlists.clone();
+    let rows = player.playlists.items.clone();
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let _ = update(&mut player, Message::MoveSelectedSavedListUp);
+    let _ = update(&mut player, Message::MoveSelectedSavedListDown);
+    assert_eq!(player.saved_playlists, stored);
+    assert_eq!(player.playlists.items, rows);
+    assert_eq!(player.playlists.selected(), Some(1));
+}
+
 // The Playlists context menu's `Rename list` row opens the shared naming panel
 // in rename mode: the box holds the selected saved list's exact stored name
 // and the panel records that name as its target. No selection, a library

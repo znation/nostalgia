@@ -24,9 +24,10 @@ pub(in crate::ui) const HEADING: &str = "BROWSE";
 /// [`Message::BrowseContextAction`] with its own action, and a `Close` row.
 /// The backdrop and `Close` publish [`Message::CloseBrowseContext`], and
 /// Escape closes the menu through the shared transient-panel closer without
-/// running an action. `saved_playlist_selected` adds the Playlists level's
-/// `Delete list` row when the right-pressed row is a saved list's sentinel;
-/// the caller computes it, so a library playlist row draws no such row.
+/// running an action. `saved_list` adds the Playlists level's saved-list rows
+/// when the right-pressed row is a saved list's sentinel, with the move rows
+/// only for a side that has a neighbour in stored order; the caller computes
+/// it, so a library playlist row draws no such row.
 /// `saved_lists_exist` draws the song levels' `Add to list` row after
 /// `Save list`; with no saved lists the row is absent, so the menu never
 /// draws an append with nowhere to go. `queued_here` labels the song levels'
@@ -37,7 +38,7 @@ pub(in crate::ui) const HEADING: &str = "BROWSE";
 pub fn view_browse_context_overlay<'a>(
     base: Element<'a, Message>,
     view: &CurrentView,
-    saved_playlist_selected: bool,
+    saved_list: Option<handlers::browse::context::SavedListActions>,
     saved_lists_exist: bool,
     queued_here: bool,
 ) -> Element<'a, Message> {
@@ -50,7 +51,7 @@ pub fn view_browse_context_overlay<'a>(
         .push(panel_heading(HEADING));
     for BrowseContextRow { label, action } in handlers::browse::context::context_rows_for(
         view,
-        saved_playlist_selected,
+        saved_list,
         saved_lists_exist,
         queued_here,
     ) {

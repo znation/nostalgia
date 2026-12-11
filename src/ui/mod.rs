@@ -570,6 +570,12 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::DeleteListSubmitted => handlers::save_list::delete_list_submitted(player),
         Message::DeleteSelectedSavedList => handlers::save_list::delete_selected_saved_list(player),
         Message::RenameSelectedSavedList => handlers::save_list::rename_list_selected(player),
+        Message::MoveSelectedSavedListUp => {
+            handlers::save_list::move_selected_saved_list(player, false)
+        }
+        Message::MoveSelectedSavedListDown => {
+            handlers::save_list::move_selected_saved_list(player, true)
+        }
         Message::UserPlaylistLoaded(songs) => {
             handlers::save_list::user_playlist_loaded(player, songs)
         }

@@ -31,6 +31,16 @@ pub(crate) enum BrowseContextAction {
     /// panel prefilled with that list's stored name. Only drawn for a selected
     /// saved-list sentinel row.
     RenameList,
+    /// Swap the saved song list the menu was opened on with the one before it
+    /// in stored order: publishes [`super::Message::MoveSelectedSavedListUp`].
+    /// Only drawn for a saved-list row that has an earlier neighbour while the
+    /// Playlists rows are in stored order.
+    MoveListUp,
+    /// Swap the saved song list the menu was opened on with the one after it
+    /// in stored order: publishes [`super::Message::MoveSelectedSavedListDown`].
+    /// Only drawn for a saved-list row that has a later neighbour while the
+    /// Playlists rows are in stored order.
+    MoveListDown,
     /// Remove the saved song list the menu was opened on, and its Playlists
     /// row: publishes [`super::Message::DeleteSelectedSavedList`]. Only drawn
     /// for a selected saved-list sentinel row.

@@ -222,6 +222,69 @@ fn a_saved_song_list_reaches_the_saved_snapshot() {
     assert_eq!(store.snapshots().len(), 1);
 }
 
+// Moving a saved list persists its new stored position in the snapshot and
+// the settings file's `user_playlist=` line order; an unchanged follow-up
+// writes nothing more.
+#[test]
+fn a_moved_saved_list_persists_its_new_order() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player.saved_playlists = vec![
+        crate::settings::SavedPlaylist {
+            name: "Alpha".to_string(),
+            song_ids: vec!["song-1".to_string()],
+        },
+        crate::settings::SavedPlaylist {
+            name: "Beta".to_string(),
+            song_ids: vec!["song-1".to_string()],
+        },
+        crate::settings::SavedPlaylist {
+            name: "Gamma".to_string(),
+            song_ids: vec!["song-1".to_string()],
+        },
+    ];
+    player.current_view = CurrentView::Playlists;
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    // The seeded lists differ from the default saved settings, so the first
+    // update writes them; use that write as the baseline the move adds to.
+    let _ = update(&mut player, Message::Ignored);
+    let baseline = store.snapshots().len();
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 2 });
+    let _ = update(&mut player, Message::MoveSelectedSavedListDown);
+    let _ = update(&mut player, Message::Ignored);
+
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), baseline + 1);
+    let moved = &snapshots[baseline];
+    let names: Vec<&str> = moved
+        .saved_playlists()
+        .iter()
+        .map(|saved| saved.name.as_str())
+        .collect();
+    assert_eq!(names, ["Alpha", "Gamma", "Beta"]);
+    let text = moved.to_text();
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|line| line.starts_with("user_playlist="))
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "user_playlist=Alpha:song-1",
+            "user_playlist=Gamma:song-1",
+            "user_playlist=Beta:song-1",
+        ]
+    );
+
+    let _ = update(&mut player, Message::Ignored);
+    assert_eq!(store.snapshots().len(), baseline + 1);
+}
+
 // A saved list's remote Apple Music id reaches the same snapshot and file:
 // the map is copied onto the snapshot, the `user_playlist_remote=` line names
 // the created playlist, and an unchanged map writes nothing more.

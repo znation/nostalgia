@@ -864,13 +864,23 @@ shared **Songs** buffer, the same `CurrentView::Songs` restriction
 buttons. `Save list` follows `save_list::can_save_showing_list` and so appears on all three song
 levels. `Add to list` follows `Save list` on those same song levels only while at least one saved
 list exists (`!player.saved_playlists.is_empty()`); with none the row is absent, so the menu never
-offers an append that would find no list. `Rename list` and `Delete list`
-appear only on the Playlists level when the right-pressed row is a saved list's sentinel
-(`row.id == SAVED_PLAYLIST_ROW_ID`); a library playlist row and every other level draw no such row.
-`Rename list` maps to `Message::RenameSelectedSavedList`, which opens the naming panel in rename
-mode prefilled with that list's stored name; its handler re-checks the Playlists view, the selected
-row, its sentinel id, and that a saved list still carries the row's name, so a stale row or another
-view changes nothing. `Delete list`
+offers an append that would find no list. `Rename list`, `Move list up`, `Move list down`, and
+`Delete list` appear only on the Playlists level when the right-pressed row is a saved list's
+sentinel (`row.id == SAVED_PLAYLIST_ROW_ID`); a library playlist row and every other level draw no
+such row. `screen::overlay::apply_overlays` builds the menu's `SavedListActions` from
+`handlers::save_list::selected_saved_list` and `BrowseList::in_library_order`: `Rename list` and
+`Delete list` always appear for that sentinel, `Move list up` only while the rows are in stored
+order and the list has an earlier neighbour, and `Move list down` only while they are in stored
+order and it has a later neighbour. `Rename list` maps to `Message::RenameSelectedSavedList`,
+which opens the naming panel in rename mode prefilled with that list's stored name; its handler
+re-checks the Playlists view, the selected row, its sentinel id, and that a saved list still
+carries the row's name, so a stale row or another view changes nothing. `Move list up` and
+`Move list down` map to `Message::MoveSelectedSavedListUp` and
+`Message::MoveSelectedSavedListDown`; `handlers::save_list::move_selected_saved_list` re-checks the
+same saved-row state and the stored-order gate, swaps the two `SavedPlaylist` entries, rebuilds
+the sentinel rows through `refresh_saved_playlist_rows`, and re-selects the moved row at its new
+index. It schedules no fetch, Apple Music request, playback, or view change, and the shared
+persist sweep stores the new `user_playlist=` order. `Delete list`
 maps to `Message::DeleteSelectedSavedList`, whose handler re-checks the Playlists view, the
 selected row, its sentinel id, and that a saved list still carries the row's name, so a stale row
 or another view changes nothing. It removes exactly that saved list and its row through
@@ -878,7 +888,7 @@ or another view changes nothing. It removes exactly that saved list and its row 
 persist sweep stores the shortened list. Choosing a row closes
 the menu and re-dispatches the message that button publishes — `OpenSelected`, `ToggleFileInfo`,
 `RemoveSelectedBrowse`, `RemoveAllBrowse`, `ToggleSortMenu`, `ToggleSaveList`, `AddToListSelected`,
-`ReloadLibrary` — so a
+`MoveSelectedSavedListUp`, `MoveSelectedSavedListDown`, `ReloadLibrary` — so a
 menu row cannot drift from the button, and each action keeps its own guards (a `Save list` row over a
 loading list opens no panel, a `Clear` row bumps the epoch, an `Open` row dispatches that level's
 artist/album/track/playlist open message). The menu adds no gate of its own: outside the drawn menu
@@ -891,7 +901,9 @@ left press still reaches the `Button` and the area sees the right press. `handle
 holds the four arms (`browse_row_context`, `open_browse_context`, `browse_context_action`,
 `close_browse_context`) and `context_rows_for`; `views::browse_context::view_browse_context_overlay` draws the panel through
 `views::modal::modal_overlay` and `panel_heading`; `handlers::save_list::delete_selected_saved_list`
-is the `Delete list` row's handler, `handlers::save_list::rename_list_selected` is the
+is the `Delete list` row's handler, `handlers::save_list::move_selected_saved_list` is the move
+rows' handler, `handlers::save_list::selected_saved_list` and `BrowseList::in_library_order` feed
+its `SavedListActions`, `handlers::save_list::rename_list_selected` is the
 `Rename list` row's handler, and `handlers::save_list::open_add_to_list` is the `Add to list`
 row's handler; `WinampPlayer::browse_context_open` is the flag
 `screen::overlay::apply_overlays` reads (and skips while shaded), and `close_transient_panels` and
@@ -909,12 +921,15 @@ row's handler; `WinampPlayer::browse_context_open` is the flag
 - `open_browse_context_closes_another_panel_before_opening` (in `src/ui/tests/browse_context_tests.rs`)
 - `open_browse_context_restores_a_shaded_window` (in `src/ui/tests/browse_context_tests.rs`)
 - `context_rows_for_lists_each_levels_actions` (in `src/ui/tests/browse_context_tests.rs`)
-- `context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist` (in `src/ui/tests/browse_context_tests.rs`)
+- `context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist` (in `src/ui/tests/browse_context_tests.rs`)
+- `move_rows_draw_only_for_a_side_with_a_stored_neighbour` (in `src/ui/views/tests/browse_context.rs`)
 - `a_delete_list_row_removes_the_selected_saved_playlist_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_delete_list_row_changes_nothing_for_a_library_row_or_no_selection` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_rename_list_row_opens_the_prefilled_naming_panel_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_rename_list_row_changes_nothing_for_a_library_row_or_no_selection` (in `src/ui/tests/browse_context_tests.rs`)
-- `a_selected_saved_playlist_draws_one_delete_list_row` (in `src/ui/views/tests/browse_context.rs`)
+- `a_selected_saved_playlist_draws_its_list_rows` (in `src/ui/views/tests/browse_context.rs`)
+- `move_selected_saved_list_swaps_neighbours_and_keeps_the_moved_row_selected` (in `src/ui/tests/save_list_tests.rs`)
+- `move_selected_saved_list_is_a_noop_without_a_neighbour_or_in_stored_order` (in `src/ui/tests/save_list_tests.rs`)
 - `delete_selected_saved_list_removes_the_row_and_the_saved_entry` (in `src/ui/tests/save_list_tests.rs`)
 - `delete_selected_saved_list_is_a_noop_off_the_playlists_view_or_without_a_saved_selection` (in `src/ui/tests/save_list_tests.rs`)
 - `a_deleted_saved_lists_in_flight_resolution_does_not_reopen_it` (in `src/ui/tests/save_list_tests.rs`)
@@ -4323,6 +4338,14 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   selected row exists, its id is `SAVED_PLAYLIST_ROW_ID`, and a saved list still carries the
   row's name; a library playlist row, no selection, or another view changes nothing. It
   schedules no work and opens no panel, and the shared persist sweep stores the shortened list.
+- `move_selected_saved_list` (the Playlists context menu's `Move list up` and `Move list down`
+  rows) swaps the selected saved list with its stored neighbour, rebuilds the sentinel rows, and
+  re-selects the moved row at its new position. It acts only under the same selected-sentinel
+  gate as `delete_selected_saved_list`, only while `BrowseList::in_library_order` is true, and
+  only when a neighbour exists on the requested side; a library playlist row, an edge row, a
+  lone saved list, another view, or a sorted/reversed/shuffled/row-moved Playlists list changes
+  nothing. Remote ids and pending resolutions are keyed by name, so the swap leaves them alone,
+  and the shared persist sweep stores the new `user_playlist=` order.
   When the deleted list's ids are still resolving, `cancel_pending_resolution` invalidates that
   resolution (the shared songs list's generation moves on and its hidden buffer is stored
   empty), so a reply that lands after the row is gone cannot switch back to Songs and show the
@@ -4407,8 +4430,9 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 `naming::checked_name`, `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
 sync_into, save_list_synced, save_list_old_copy_removed, remote_copy_removal_report,
 sync_failure_report, delete_list_submitted,
-delete_selected_saved_list, rename_list_selected, rename_list_submitted,
-open_add_to_list, add_to_list_name_changed, add_to_list_submitted, close_add_to_list,
+delete_selected_saved_list, move_selected_saved_list, rename_list_selected,
+rename_list_submitted, open_add_to_list, add_to_list_name_changed, add_to_list_submitted,
+close_add_to_list,
 saved_playlist_index, user_playlist_selected,
 user_playlist_loaded, remove_saved_list_song,
 resolve_into, SAVED_LIST_RESOLVE_TIMEOUT}`,
@@ -4444,10 +4468,14 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `add_to_list_overlay_save_and_close_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
 - `closing_or_reopening_the_naming_panel_drops_the_rename_mode` (in `src/ui/tests/save_list_tests.rs`)
 - `the_root_view_draws_the_rename_panel_for_a_rename_target` (in `src/ui/tests/overlay_tests.rs`)
-- `context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist` (in `src/ui/tests/browse_context_tests.rs`)
+- `context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist` (in `src/ui/tests/browse_context_tests.rs`)
+- `move_rows_draw_only_for_a_side_with_a_stored_neighbour` (in `src/ui/views/tests/browse_context.rs`)
 - `a_delete_list_row_removes_the_selected_saved_playlist_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_delete_list_row_changes_nothing_for_a_library_row_or_no_selection` (in `src/ui/tests/browse_context_tests.rs`)
-- `a_selected_saved_playlist_draws_one_delete_list_row` (in `src/ui/views/tests/browse_context.rs`)
+- `a_selected_saved_playlist_draws_its_list_rows` (in `src/ui/views/tests/browse_context.rs`)
+- `move_selected_saved_list_swaps_neighbours_and_keeps_the_moved_row_selected` (in `src/ui/tests/save_list_tests.rs`)
+- `move_selected_saved_list_is_a_noop_without_a_neighbour_or_in_stored_order` (in `src/ui/tests/save_list_tests.rs`)
+- `a_moved_saved_list_persists_its_new_order` (in `src/ui/tests/settings_tests.rs`)
 - `a_hung_saved_list_resolution_reports_a_failed_songs_list` (in `src/ui/tests/save_list_tests.rs`)
 - `the_saved_list_resolution_shares_the_browse_fetch_bound` (in `src/ui/tests/save_list_tests.rs`)
 - `user_playlist_lines_round_trip_and_skip_the_malformed_ones` (in `src/settings/tests.rs`)
