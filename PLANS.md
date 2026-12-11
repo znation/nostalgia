@@ -31,6 +31,29 @@ report wording as an invalid preview URL; the LCD names the URL as the current
 track; Part 2: a chunked test stream plays without waiting for EOF;
 `make check` passes.
 
+**Needs review 2026-12-11 by feature: too large for one run**
+
+- Part 1 (the UI entry point) alone is a full run: the OPTIONS row, the
+  naming-panel-style panel over `views::modal::NamingPanel` (whose `delete`
+  field would need generalizing — both existing panels always draw Delete),
+  three `Message` variants, the panel flags plus overlay arm, the handler
+  that reaches `AppleMusicService::play_url` (`src/apple_music/playback/url.rs`,
+  already merged), and tests across those seams.
+- Part 2's anchor does not compile as written: `rodio::Decoder<R>` requires
+  `R: Read + Seek` (rodio 0.22.2 `src/decoder/mod.rs:84`), and every built-in
+  format decoder keeps that bound — including the `mp3` feature's
+  minimp3-based decoder (`rodio-0.22.2/src/decoder/mp3.rs:25-27`). A live
+  response reader is not `Seek`, so the streaming path needs a redesign: a
+  forward-buffering `Read + Seek` adapter over the response reader (seeks
+  only within already-read bytes), rodio's `mp3` feature enabled (adds
+  `minimp3_fixed`, absent from Cargo.lock today), a second agent whose
+  timeouts do not cap the whole stream (`PREVIEW_TIMEOUT` is a 30 s global
+  bound that would end a never-ending stream), and new loopback fixtures
+  serving a body with no `Content-Length` that never closes.
+- Suggest re-splitting: Part 1 as its own entry; Part 2 rewritten around the
+  adapter + `mp3`-feature approach with its acceptance test named against a
+  loopback fixture.
+
 ### Re-authenticate without a restart after an auth failure (planned 2026-12-04 by the plan role)
 
 **Why:** `AppleMusicErrorKind::Auth` (`src/music_error.rs:46`) already names the
