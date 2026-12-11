@@ -78,6 +78,7 @@ mod seek_wheel_tests;
 mod settings_tests;
 mod shade_tests;
 mod shortcuts_tests;
+mod showing_list_tests;
 mod shuffle_tests;
 mod sign_in_tests;
 mod slider_wheel_routing_tests;
