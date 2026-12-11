@@ -1109,6 +1109,48 @@ async fn renaming_a_list_with_a_pending_resolution_then_deleting_it_does_not_reo
     assert!(player.songs.items.is_empty());
 }
 
+// The Save list panel's Delete button can remove a saved list whose ids are
+// still resolving even though the resolution's own Songs view is in flight:
+// the user opens a saved list, backs out, opens All Songs, and deletes the
+// list by name from the Save list panel. That late reply belongs to a list
+// that no longer exists, so it must not switch back to Songs and show it.
+#[tokio::test]
+async fn deleting_a_list_by_name_with_its_resolution_in_flight_does_not_reopen_it() {
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive"]);
+    let epoch = player.playlists.epoch;
+    let task = update(&mut player, Message::PlaylistSelected { epoch, index: 1 });
+    let reply = task_output(task, "saved-list resolution").await;
+    assert!(
+        player.songs.loading,
+        "the resolution must still be in flight"
+    );
+
+    // Back to Playlists, then open a different loaded song list and the Save
+    // list panel while the hidden songs buffer is still resolving.
+    let _ = update(&mut player, Message::Back);
+    let _ = update(&mut player, Message::AllSongsLoaded(numbered_songs(2)));
+    player.current_view = CurrentView::AllSongs;
+    let _ = update(&mut player, Message::ToggleSaveList);
+    assert!(player.save_list_open, "the Save list panel must open");
+    let _ = update(
+        &mut player,
+        Message::SaveListNameChanged("Morning Drive".to_string()),
+    );
+    let _ = update(&mut player, Message::DeleteListSubmitted);
+    assert!(
+        player.saved_playlists.is_empty(),
+        "the list must be deleted"
+    );
+
+    let _ = update(&mut player, reply);
+    assert_eq!(
+        player.current_view,
+        CurrentView::AllSongs,
+        "a deleted saved list's late reply must not reopen Songs"
+    );
+    assert!(player.songs.items.is_empty());
+}
+
 // Deleting one saved list must not cancel a different saved list's pending
 // resolution: only the reply for the list whose row was removed is stale.
 // The user did leave the Songs view with Back, so that kept resolution is

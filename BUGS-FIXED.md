@@ -5,6 +5,29 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A Save list panel's delete reopens a saved list whose ids are still resolving (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** Open a saved list from Playlists (its ids resolving in the hidden Songs buffer),
+press Back, open a different loaded song list such as All Songs, open the `Save list` panel,
+and delete the first list by typing its name. When the resolution answers, the current view
+switches to Songs and shows the deleted list.
+
+**Reproduce.** `deleting_a_list_by_name_with_its_resolution_in_flight_does_not_reopen_it` in
+`src/ui/tests/save_list_tests.rs`; it failed before the fix with the view at `Songs` instead of
+`AllSongs`.
+
+**Cause.** `delete_selected_saved_list` cancelled the deleted list's pending resolution, but
+`delete_list_submitted` (the panel's `Delete` button) removed the entry and left
+`resolving_saved_list` current, so `UserPlaylistLoaded` applied its late reply.
+
+**Fix.** Both delete paths share `cancel_pending_resolution`, which invalidates the resolution
+only when it names the list being deleted and its generation is current, storing the hidden
+songs buffer empty. `docs/invariants.md`'s Saved playlists guarantee now says so.
+
+**Validation gap:** unclear-invariant — the guarantee that both saved-list deletion paths
+cancel their list's pending resolution had to be reconstructed from the context-menu path and
+written into `docs/invariants.md`; the panel bullet covered only the showing rows.
+
 ### A Rename list panel shows an old Apple Music sync's note (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Signed in, save a list to Apple Music (the panel keeps its `Saving to Apple

@@ -4142,10 +4142,11 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   button acts only while the panel is open. Deleting a list whose songs are currently showing
   touches only the saved list: the showing rows, the playing track, and the transport are
   untouched, like a removed preset's applied curve. When the deleted list's ids are still
-  resolving, that resolution is cancelled through `cancel_pending_resolution` exactly as
-  `delete_selected_saved_list` cancels it, so a reply that lands after the entry is gone cannot
-  switch back to Songs and show the deleted list; a different saved list's pending resolution is
-  left alone.
+  resolving after the user backed out of its Songs view, that resolution is cancelled through
+  `cancel_pending_resolution` exactly as `delete_selected_saved_list` cancels it (the hidden
+  songs buffer is stored empty and the songs generation moves on), so a reply that lands after
+  the entry is gone cannot switch back to Songs and show the deleted list; a different saved
+  list's pending resolution is left alone.
 - `delete_selected_saved_list` (the Playlists context menu's `Delete list` row) removes the saved
   list the selected sentinel row names, and that row, through
   `BrowseList::remove_selected_row`. It acts only while `CurrentView::Playlists` shows, the
