@@ -8,7 +8,9 @@
 //! [`load_file`] reads it without trusting its path or reported length — a
 //! nonblocking open of a regular file, capped in bytes — and the loader caps the
 //! archive's entry count and declared sizes and rejects any other BMP depth or
-//! compression before allocating pixel storage.
+//! compression before allocating pixel storage. The file it reads from disk
+//! must be a regular file no larger than the read cap, so a FIFO or an oversized
+//! path cannot stall the UI thread or be read without bound.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -49,19 +51,20 @@ const MAX_ENTRY_BYTES: u64 = 8 * 1024 * 1024;
 /// The largest declared uncompressed size of all entries together.
 const MAX_TOTAL_BYTES: u64 = 32 * 1024 * 1024;
 
-/// The largest width or height of a decoded BMP, in pixels.
-const MAX_DIMENSION: u32 = 4096;
-
 /// The largest `.wsz` file [`load_file`] will read from disk.
 ///
-/// A pack's entries are capped at [`MAX_TOTAL_BYTES`] declared uncompressed in
-/// total, so a legitimate archive of them stays well under this even stored
-/// rather than deflated. Both [`load_file`] callers — the launch install in
-/// `init_ui` and the Preferences row's check — run on iced's update thread, and
-/// the saved path can sit in a settings directory a legacy install left
-/// group-writable, so a huge file, a device, or a FIFO there must not be read
-/// into memory or waited on.
+/// A classic pack is under a megabyte, and the archive's declared entries are
+/// already capped at [`MAX_TOTAL_BYTES`]; this leaves room for the zip's
+/// headers and central directory while bounding a path that names an
+/// accidental or oversized file before its bytes are read into memory. Both
+/// [`load_file`] callers — the launch install in `init_ui` and the Preferences
+/// row's check — run on iced's update thread, and the saved path can sit in a
+/// settings directory a legacy install left group-writable, so a huge file, a
+/// device, or a FIFO there must not be read into memory or waited on.
 const MAX_PACK_BYTES: u64 = 64 * 1024 * 1024;
+
+/// The largest width or height of a decoded BMP, in pixels.
+const MAX_DIMENSION: u32 = 4096;
 
 /// A loaded skin pack.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -181,7 +184,9 @@ impl Skin {
 /// # Errors
 ///
 /// Returns [`SkinError`] when the file cannot be read or [`Skin::load`]
-/// rejects its bytes.
+/// rejects its bytes. A path that is not a regular file, or whose file is
+/// larger than [`MAX_PACK_BYTES`], is reported as unreadable before its
+/// contents are read.
 pub fn load_file(path: &Path) -> Result<Skin, SkinError> {
     let bytes = read_pack_file(path).map_err(|error| {
         SkinError::new(None, format!("could not read {}: {error}", path.display()))
@@ -194,8 +199,9 @@ pub fn load_file(path: &Path) -> Result<Skin, SkinError> {
 /// The open is nonblocking on Unix and the metadata comes from the opened
 /// handle, so a path swapped between naming and opening still cannot make the
 /// read block on a FIFO, and a character device such as `/dev/zero` is refused
-/// rather than read forever. The length check and the bounded read then refuse
-/// an oversized file even when its reported length is unreliable.
+/// rather than read forever. The length check and the bounded read both enforce
+/// the cap, so a file whose reported length is unreliable (a device may report
+/// zero) is still bounded.
 fn read_pack_file(path: &Path) -> io::Result<Vec<u8>> {
     let mut options = std::fs::File::options();
     options.read(true);
@@ -223,7 +229,8 @@ fn read_pack_file(path: &Path) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// The error for a pack file larger than [`MAX_PACK_BYTES`].
+/// The error for a pack file larger than [`MAX_PACK_BYTES`], naming the cap so
+/// the launch and Preferences reports explain why the file was not read.
 fn oversized_pack_error() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidData,
@@ -233,7 +240,6 @@ fn oversized_pack_error() -> io::Error {
         ),
     )
 }
-
 fn is_known(name: &str) -> bool {
     IMAGE_NAMES.contains(&name) || name == PLAYLIST_NAME || name == VISCOLOR_NAME
 }
