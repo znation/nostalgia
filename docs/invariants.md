@@ -1191,12 +1191,15 @@ building the column and drops the cached rows with it.
 
 **Enforced by.** `views::browse::rows::scrollable_list` wraps every row in
 `views::browse::rows::lazy::LazyRow`, keyed by `RowKey` (browse-level discriminant, epoch, position, playing and selected
-flags); `LazyRow` builds its element from that key and keeps it while the key hashes the same, and
+flags); `LazyRow` builds its element from that key and keeps it while the key is equal, and
 keeps the element's resolved `layout::Node` alongside it, reusing the node while the element is
 unchanged and the parent's `layout::Limits` match. The
-key deliberately does not hash the row's title and label: doing so rescanned the whole list's text
+key deliberately does not include the row's title and label: hashing or comparing them rescanned
+the whole list's text
 on every refresh even though `BrowseList::replace_rows` and the reorder methods already bump the
-epoch whenever cached text changes. A row reports the browse button's full-width, content-height
+epoch whenever cached text changes. `LazyRow` stores the key and compares it by value instead of
+hashing each refresh's key: a large list has one key per row, and the hash's rounds dominated a
+poll's diff of it. A row reports the browse button's full-width, content-height
 size before its element is built, so `Column::push` sees the same hint the uncached button gave it.
 
 **Pinned by.**
@@ -1222,8 +1225,8 @@ the row keeps its fixed height either way.
 
 **Enforced by.** `views::now_playing::visualizer::now_playing_visualizer_row` wraps the row
 `lcd_visualizer_row` builds in `views::browse::rows::lazy::LazyRow`, keyed by `VisualizerRowKey`
-(the mode and the drawn levels hashed by `f32::to_bits`, since `f32` has no `Hash`
-implementation). The row passes `LazyRow::with_size_hint` its own shrink-width,
+(the mode and the drawn levels, compared by value since `Spectrum` derives `PartialEq`). The row
+passes `LazyRow::with_size_hint` its own shrink-width,
 fixed-`LCD_VISUALIZER_HEIGHT` hint, so a parent `Column::push` sees the same size hint the uncached
 row gave it.
 

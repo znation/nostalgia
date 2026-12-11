@@ -163,7 +163,7 @@ fn one_line_title<'a>(title: Cow<'a, str>) -> Cow<'a, str> {
 /// changes, so a playback poll reuses the row instead of reconstructing it.
 /// The key does not rescan the row's text: the list's epoch is the text's
 /// revision, because [`crate::ui::browse::BrowseList`] bumps it whenever it
-/// stores or reorders rows with their cached titles and labels. Hashing every
+/// stores or reorders rows with their cached titles and labels. Comparing every
 /// title and label again each refresh would read the whole list's text for a
 /// key that has not changed.
 pub(in crate::ui::views) fn scrollable_list<'a>(
@@ -239,7 +239,7 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
 /// browse level identifies the list, and its epoch revises its cached titles and labels;
 /// `BrowseList` bumps it on every store and reorder, so a text change always
 /// rebuilds the affected rows without rescanning their text here.
-#[derive(Clone, Copy, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 struct RowKey {
     list: std::mem::Discriminant<CurrentView>,
     epoch: u64,

@@ -8,7 +8,7 @@
 //! whether it is playing, and whether it is selected; a poll reply changes
 //! none of those, so rebuilding every row for it throws away identical
 //! widgets. [`LazyRow`] keeps the built element in the widget tree and reuses
-//! it while its dependency hashes the same.
+//! it while its dependency is unchanged.
 //!
 //! This is a small non-overlay copy of iced's `lazy` widget, which the crate
 //! does not enable. Two row lists share it — the browse list, whose rows are
@@ -21,7 +21,6 @@
 //! overlay support.
 
 use std::cell::RefCell;
-use std::hash::{Hash, Hasher};
 use std::marker::PhantomData;
 use std::rc::Rc;
 
@@ -37,7 +36,7 @@ type CachedElement<Message, Theme, Renderer> =
     Rc<RefCell<Option<Element<'static, Message, Theme, Renderer>>>>;
 
 /// A widget that builds its `view` from `dependency` once and reuses the
-/// built element until the dependency's hash changes.
+/// built element until the dependency changes.
 pub(in crate::ui::views) struct LazyRow<Message, Theme, Renderer, Dependency, Build>
 where
     Renderer: iced::advanced::Renderer,
@@ -67,7 +66,7 @@ where
     };
 
     /// Creates a row whose element is `view(&dependency)`, rebuilt only when
-    /// the dependency's hash changes.
+    /// the dependency changes.
     pub(in crate::ui::views) fn new(dependency: Dependency, view: Build) -> Self {
         Self::with_size_hint(dependency, Self::UNBUILT_SIZE, view)
     }
@@ -111,15 +110,6 @@ where
         let element = element.as_mut()?;
         Some(f(element))
     }
-
-    fn hash(&self) -> u64
-    where
-        Dependency: Hash,
-    {
-        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        self.dependency.hash(&mut hasher);
-        hasher.finish()
-    }
 }
 
 // Counts row layouts the current test thread resolves, so a test can prove an
@@ -136,16 +126,19 @@ pub(in crate::ui::views) fn layout_computation_count() -> usize {
     LAYOUT_COMPUTATIONS.with(std::cell::Cell::get)
 }
 
-/// The element, dependency hash, and last layout kept in the widget tree
-/// between views.
-struct Internal<Message, Theme, Renderer> {
+/// The element, dependency, and last layout kept in the widget tree between
+/// views. Comparing the stored dependency is cheaper than hashing the new
+/// one: a browse list has one key per row, and the hasher's rounds dominated
+/// a poll's diff of a large list. Keeping the key costs a few words
+/// per row and cannot collide, so a changed dependency always rebuilds.
+struct Internal<Message, Theme, Renderer, Dependency> {
     element: CachedElement<Message, Theme, Renderer>,
-    hash: u64,
+    dependency: Dependency,
     layout: Option<CachedLayout>,
 }
 
 /// The limits a cached layout was resolved under: a row's layout depends only
-/// on its built element (which the dependency hash covers) and the limits the
+/// on its built element (which the dependency covers) and the limits the
 /// parent hands it. A browse list's rows all receive the same limits on every
 /// refresh of an unchanged viewport, so the resolved node can be reused
 /// without laying the row's text out again.
@@ -176,7 +169,7 @@ impl<Message, Theme, Renderer, Dependency, Build> Widget<Message, Theme, Rendere
     for LazyRow<Message, Theme, Renderer, Dependency, Build>
 where
     Build: Fn(&Dependency) -> Element<'static, Message, Theme, Renderer>,
-    Dependency: Hash + 'static,
+    Dependency: Clone + PartialEq + 'static,
     Message: 'static,
     Theme: 'static,
     Renderer: iced::advanced::Renderer + 'static,
@@ -193,7 +186,7 @@ where
         *self.element.borrow_mut() = Some(element.clone());
         tree::State::new(Internal {
             element,
-            hash: self.hash(),
+            dependency: self.dependency.clone(),
             layout: None,
         })
     }
@@ -206,13 +199,12 @@ where
     fn diff(&self, tree: &mut Tree) {
         let current = tree
             .state
-            .downcast_mut::<Internal<Message, Theme, Renderer>>();
-        let hash = self.hash();
-        if current.hash == hash {
+            .downcast_mut::<Internal<Message, Theme, Renderer, Dependency>>();
+        if current.dependency == self.dependency {
             *self.element.borrow_mut() = Some(current.element.clone());
             return;
         }
-        current.hash = hash;
+        current.dependency = self.dependency.clone();
         // The built element changed, so its previous layout no longer applies.
         current.layout = None;
         let element = Rc::new(RefCell::new(Some((self.view)(&self.dependency))));
@@ -247,7 +239,7 @@ where
         let limits_key = LimitsKey::of(limits);
         let cached = tree
             .state
-            .downcast_ref::<Internal<Message, Theme, Renderer>>();
+            .downcast_ref::<Internal<Message, Theme, Renderer, Dependency>>();
         if let Some(cached_layout) = cached.layout.as_ref()
             && cached_layout.limits == limits_key
         {
@@ -264,7 +256,7 @@ where
         LAYOUT_COMPUTATIONS.with(|count| count.set(count.get() + 1));
         let cached = tree
             .state
-            .downcast_mut::<Internal<Message, Theme, Renderer>>();
+            .downcast_mut::<Internal<Message, Theme, Renderer, Dependency>>();
         cached.layout = Some(CachedLayout {
             limits: limits_key,
             node: node.clone(),
@@ -375,7 +367,7 @@ where
     Build: Fn(&Dependency) -> Element<'static, Message, Theme, Renderer> + 'a,
     Message: 'static,
     Theme: 'static,
-    Dependency: Hash + 'static + 'a,
+    Dependency: Clone + PartialEq + 'static + 'a,
     Renderer: iced::advanced::Renderer + 'static,
 {
     fn from(lazy: LazyRow<Message, Theme, Renderer, Dependency, Build>) -> Self {

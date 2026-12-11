@@ -118,12 +118,12 @@ pub(super) fn match_row_build_count() -> usize {
 }
 
 /// The cached match list's dependency: everything that changes the rows it
-/// builds. The list reuses its built buttons while these hash the same, so a
+/// builds. The list reuses its built buttons while these are equal, so a
 /// view rebuild driven by a playback poll or marquee tick does not re-filter
 /// the whole song list or rebuild every match row. Production lists bump
 /// `epoch` whenever their titles change (see `BrowseList`); `title_count`
 /// keeps the empty-list wording honest for any caller that does not.
-#[derive(Clone, Copy, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 struct MatchListKey {
     epoch: u64,
     query: u64,
@@ -145,7 +145,7 @@ fn query_hash(query: &str) -> u64 {
 /// list epoch revises the title cache, `index` names the source row, and
 /// `highlighted` is the only thing a highlight move changes for all but two
 /// rows, so a move rebuilds those two instead of every match.
-#[derive(Clone, Copy, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 struct MatchRowKey {
     epoch: u64,
     index: usize,

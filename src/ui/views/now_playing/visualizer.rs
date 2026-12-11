@@ -3,8 +3,6 @@
 //! the bars, and the flag that hides both while the spectrum poll keeps
 //! running.
 
-use std::hash::{Hash, Hasher};
-
 use iced::{
     Color, Element, Length, Size,
     alignment::Vertical,
@@ -444,34 +442,13 @@ where
 
 /// The LCD visualizer row's cache key: the drawing mode and the levels it
 /// draws. A spectrum reply revises it; the other playback polls leave it
-/// alone.
-#[derive(Clone, Copy)]
+/// alone. The key is compared by value ([`Spectrum`] derives
+/// [`PartialEq`]), so a reply that draws the same row reuses it.
+#[derive(Clone, Copy, PartialEq)]
 struct VisualizerRowKey {
     spectrum: Option<Spectrum>,
     peaks: Option<Spectrum>,
     mode: VisualizerMode,
-}
-
-impl Hash for VisualizerRowKey {
-    /// Hashes the levels the built row draws. `f32` has no [`Hash`]
-    /// implementation (NaN is not equal to itself), so each level is hashed by
-    /// its bit pattern; the row draws `bars` in spectrum mode and `wave` in
-    /// scope mode, so both arrays take part and a changed drawing always
-    /// rebuilds it. The unused `bands` array is left out.
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.mode.hash(state);
-        for spectrum in [self.spectrum, self.peaks] {
-            match spectrum {
-                Some(spectrum) => {
-                    state.write_u8(1);
-                    for level in spectrum.bars.iter().chain(spectrum.wave.iter()) {
-                        state.write_u32(level.to_bits());
-                    }
-                }
-                None => state.write_u8(0),
-            }
-        }
-    }
 }
 
 /// Builds the uncached element [`now_playing_visualizer_row`] hands to its

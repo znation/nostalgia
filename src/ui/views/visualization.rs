@@ -2,8 +2,6 @@
 //! waveform filling the window below the draggable `NOSTALGIA VISUALIZATION`
 //! band.
 
-use std::hash::{Hash, Hasher};
-
 use iced::alignment::Vertical;
 use iced::widget::{Container, MouseArea, Row, container, responsive};
 use iced::{Color, Element, Length, Size};
@@ -183,37 +181,13 @@ where
 /// The filling field's cache key: the drawing mode, the levels it draws, and
 /// the size the window gives it. A spectrum reply or a resize revises it; the
 /// other playback messages leave it alone.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 struct VisualizationFieldKey {
     spectrum: Option<Spectrum>,
     peaks: Option<Spectrum>,
     mode: VisualizerMode,
     width: f32,
     height: f32,
-}
-
-impl Hash for VisualizationFieldKey {
-    /// Hashes the levels the built field draws. `f32` has no [`Hash`]
-    /// implementation (NaN is not equal to itself), so each level and the size
-    /// are hashed by their bit patterns; the field draws `bars` in spectrum
-    /// mode and `wave` in scope mode, so both arrays take part and a changed
-    /// drawing always rebuilds it. The unused `bands` array is left out.
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.mode.hash(state);
-        state.write_u32(self.width.to_bits());
-        state.write_u32(self.height.to_bits());
-        for spectrum in [self.spectrum, self.peaks] {
-            match spectrum {
-                Some(spectrum) => {
-                    state.write_u8(1);
-                    for level in spectrum.bars.iter().chain(spectrum.wave.iter()) {
-                        state.write_u32(level.to_bits());
-                    }
-                }
-                None => state.write_u8(0),
-            }
-        }
-    }
 }
 
 /// The visualization window's bottom-right resize grip: the shared
