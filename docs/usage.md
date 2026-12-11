@@ -673,7 +673,8 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
 `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
-`--visualizer <spectrum|scope|off>`, and `--play-url <url>` each
+`--visualizer <spectrum|scope|off>`, `--play-url <url>`, `--search <query>`, and
+`--catalog-search <query>` each
 send one command and exit with status 0. `--quit` also takes no argument: it exits the
 running player through the title bar's `✕` close path, after the player's `ok quit` reply
 is written, so a script that started a player can stop it without a PID. When no
@@ -758,7 +759,14 @@ like typing the URL into the Play URL panel: the panel opens seeded with the URL
 closing any other transient panel first — and the URL plays through the panel's own route, so a successful play
 closes the panel with an empty box while a refusal (a non-`https` URL, an internal host, or a backend failure)
 leaves it open with the same inline report a typed URL gets; the command still exits 0 because the player
-accepted it before the play resolved. `playlist-window`, `visualization-window`, `equalizer`,
+accepted it before the play resolved. `search` submits a query exactly like typing it into the
+`Search library` box and pressing Enter: the player switches to the Songs view, replaces the
+showing list with the library matches, leaves the trimmed query in the box, and marks the results
+as a search, so Back returns to Artists. `catalog-search` does the same through the `Search
+catalog` button, including a signed-out catalog search's sign-in report. Neither command opens a
+panel, restores a shaded window, changes playback, nor is saved. Both keep a query's internal
+spaces and punctuation, so a query with spaces must be one quoted argument.
+`playlist-window`, `visualization-window`, `equalizer`,
 `library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `preferences`,
 `jump-time`, `jump-file`, `about`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
 `autoscroll`, `eq-processing`, `eq-auto`,
@@ -779,7 +787,12 @@ contacting the player. `--play-url` needs one non-blank URL with no control char
 or whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument, prints the same usage
 error and exits with status 2 without contacting the player; surrounding whitespace is trimmed, so
-a quoted URL with padding reaches the player as the URL itself. `--seek-back`, `--seek-forward`, and
+a quoted URL with padding reaches the player as the URL itself. `--search` and
+`--catalog-search` each need one non-blank query with no control characters: a missing or
+whitespace-only value, a value with an embedded control character such as a newline (the socket
+carries one command per line), or a value followed by an extra argument prints the same usage
+error and exits with status 2 without contacting the player. Surrounding whitespace is trimmed, so
+a quoted query with padding reaches the player as the query itself. `--seek-back`, `--seek-forward`, and
 `--quit` need no value and follow
 the same no-argument rule as the toggle flags: a value after one prints the same usage error and
 exits with status 2 without contacting the player.

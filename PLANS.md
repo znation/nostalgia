@@ -98,7 +98,7 @@ nothing; Enter saves exactly as today.
   panel draws it only while open and draws no line when no preview text is available.
 - `docs/usage.md` describes the preview and the token hint, and `make check` passes.
 
-### Remote control: search the library or catalog with `--search` and `--catalog-search` (planned 2026-12-11 by the plan role)
+### Remote control: search the library or catalog with `--search` and `--catalog-search` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** The browse surface has two search routes — Enter in the `Search library` box and the
 `Search catalog` button — but neither has a remote command, so a script cannot search, only drive

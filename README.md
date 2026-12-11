@@ -106,7 +106,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--volume <0-100>`,
 `--balance <0-100>`, `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
 `--visualizer <spectrum|scope|off>`,
-`--play-url <url>`, and `--quit` each send one command over a
+`--play-url <url>`, `--search <query>`, `--catalog-search <query>`, and `--quit` each send one command over a
 local socket and exit 0, or print an error and exit 1 when no player answers. Any
 other argument prints an error on stderr and exits with status 2.
 

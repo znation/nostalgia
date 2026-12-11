@@ -120,6 +120,8 @@ mod tests {
             "--fade-out",
             "--visualizer",
             "--play-url",
+            "--search",
+            "--catalog-search",
         ] {
             assert!(
                 readme.contains(flag),

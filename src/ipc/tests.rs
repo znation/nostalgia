@@ -61,6 +61,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::Visualizer(VisualizerMode::Scope),
         Command::Visualizer(VisualizerMode::Off),
         Command::PlayUrl("https://example.com/live.mp3?token=a&format=%20raw".to_string()),
+        Command::Search("echo".to_string()),
+        Command::CatalogSearch("catalog hit".to_string()),
         Command::SaveList,
         Command::SavePreset,
         Command::EqProcessing,
@@ -214,6 +216,14 @@ fn each_command_maps_to_its_player_message() {
         Message::PlayUrlRemote(selected) => assert_eq!(selected, url),
         other => panic!("play-url mapped to {other:?}"),
     }
+    match Command::Search("echo".to_string()).message() {
+        Message::SearchRemote(query) => assert_eq!(query, "echo"),
+        other => panic!("search mapped to {other:?}"),
+    }
+    match Command::CatalogSearch("catalog hit".to_string()).message() {
+        Message::CatalogSearchRemote(query) => assert_eq!(query, "catalog hit"),
+        other => panic!("catalog-search mapped to {other:?}"),
+    }
     assert!(matches!(
         Command::SaveList.message(),
         Message::ToggleSaveList
@@ -256,6 +266,39 @@ fn a_play_url_line_without_a_url_is_refused() {
     assert_eq!(
         parse_line("play-urlx"),
         Err("unknown command \"play-urlx\"".to_string())
+    );
+}
+
+// A search query takes the whole remainder, trimmed, so its internal spaces
+// and punctuation survive; a bare or blank one is refused rather than
+// submitting an empty box, and a control character would split the line.
+#[test]
+fn a_search_line_without_a_query_is_refused() {
+    for line in [
+        "search",
+        "search   ",
+        "search\t\r\n",
+        "catalog-search",
+        "catalog-search   ",
+        "catalog-search\t\r\n",
+        "search echo\tart",
+        "search echo\nart",
+        "search echo\u{7f}art",
+        "search echo\0art",
+        "catalog-search echo\tart",
+        "catalog-search echo\nart",
+        "catalog-search echo\u{7f}art",
+        "catalog-search echo\0art",
+    ] {
+        assert!(parse_line(line).is_err(), "{line:?} must be refused");
+    }
+    assert_eq!(
+        parse_line("  search  far away? \n"),
+        Ok(Command::Search("far away?".to_string()))
+    );
+    assert_eq!(
+        parse_line("catalog-search  catalog hit\r\n"),
+        Ok(Command::CatalogSearch("catalog hit".to_string()))
     );
 }
 
@@ -471,6 +514,8 @@ fn an_unknown_or_malformed_line_is_refused() {
         "forward-10 3",
         "save-list now",
         "save-preset now",
+        "searchx",
+        "catalog-searchx",
     ] {
         assert!(parse_line(line).is_err(), "{line:?}");
     }
@@ -507,6 +552,17 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok save-preset\n", &Command::SavePreset), None);
     assert_eq!(refusal("ok eq-processing\n", &Command::EqProcessing), None);
     assert_eq!(refusal("ok eq-auto\n", &Command::EqAuto), None);
+    assert_eq!(
+        refusal("ok search echo\n", &Command::Search("echo".to_string())),
+        None
+    );
+    assert_eq!(
+        refusal(
+            "ok catalog-search catalog hit\n",
+            &Command::CatalogSearch("catalog hit".to_string())
+        ),
+        None
+    );
     assert_eq!(refusal("ok seek 42\n", &Command::Seek(42)), None);
     assert_eq!(refusal("ok seek-back\n", &Command::SeekBack), None);
     assert_eq!(refusal("ok seek-forward\n", &Command::SeekForward), None);

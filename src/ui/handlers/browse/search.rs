@@ -1,5 +1,6 @@
 //! The library search box's handlers: each keystroke, Ctrl+F focus, the Clear
-//! button, and the submitted query.
+//! button, the submitted query, and the remote `search` and `catalog-search`
+//! commands, which submit through the same two paths.
 //!
 //! The search replaces the shared songs buffer, so it uses the same
 //! clear-before-fetch path as the browse navigation in the parent [`super`]
@@ -68,6 +69,24 @@ pub(in crate::ui) fn catalog_search_submitted(player: &mut WinampPlayer) -> Task
         "searching the catalog for",
         |service, query| async move { service.search_catalog_songs(&query).await },
     )
+}
+
+/// A remote `search` command: store the query in the box and submit through
+/// the box's own handler, so the remote route fetches the same songs, switches
+/// to the same view, and reports a failure the same way Enter does.
+pub(in crate::ui) fn search_remote(player: &mut WinampPlayer, query: String) -> Task<Message> {
+    player.search_query = query;
+    search_submitted(player)
+}
+
+/// A remote `catalog-search` command: store the query in the box and submit
+/// through the `Search catalog` button's own handler.
+pub(in crate::ui) fn catalog_search_remote(
+    player: &mut WinampPlayer,
+    query: String,
+) -> Task<Message> {
+    player.search_query = query;
+    catalog_search_submitted(player)
 }
 
 /// What both submits share: a blank query is a no-op (the service would only

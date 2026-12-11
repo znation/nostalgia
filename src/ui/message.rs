@@ -201,6 +201,13 @@ pub(crate) enum Message {
     // window first, then plays it through the panel's own submit path, so a
     // success closes the panel and a refusal leaves it open with the report.
     PlayUrlRemote(String),
+    // A remote-control search command: stores the query and submits it through
+    // the library search box's own submit handler, so the fetch, view switch,
+    // trimmed query, active-search flag, and failure report are the box's.
+    SearchRemote(String),
+    // A remote-control catalog-search command: the same submit through the
+    // `Search catalog` button's handler instead of the library box's.
+    CatalogSearchRemote(String),
     // The OPTIONS menu's Autoscroll song name row: stops or resumes the Now
     // Playing title's automatic scrolling. It flips only the marquee
     // autoscroll flag, changes no playback state, schedules no work, and

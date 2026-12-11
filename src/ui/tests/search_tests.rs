@@ -1,4 +1,5 @@
 use super::*;
+use crate::ipc::Command;
 use crate::test_support::catalog_session;
 
 // The library search box's text is stored on every keystroke; submitting is
@@ -368,6 +369,67 @@ async fn catalog_search_submitted_without_a_session_reports_the_sign_in_failure(
     let _ = update(&mut player, Message::SongsLoadFailed(report));
     assert!(player.songs.error.is_some());
     assert!(player.search_active);
+}
+
+// A remote `search` command submits through the box's own handler: the same
+// fetch replaces the songs buffer, the Songs view shows the matches, the
+// active-search flag is set for Back, and the stored query is trimmed.
+#[tokio::test]
+async fn remote_search_submits_the_query_like_the_search_box() {
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+
+    let task = update(
+        &mut player,
+        Command::Search("  echo  ".to_string()).message(),
+    );
+    drive_fetch_and_assert_loaded(
+        &mut player,
+        task,
+        "remote search the library",
+        |player| &mut player.songs.items,
+        |song| song.id.as_str(),
+        &["song-5"],
+    )
+    .await;
+
+    assert_view(&player, CurrentView::Songs);
+    assert!(player.search_active);
+    assert_eq!(player.search_query, "echo");
+}
+
+// A remote `catalog-search` command submits through the `Search catalog`
+// button's handler over a signed-in stub transport, so the catalog rows can
+// only have come from that route.
+#[tokio::test]
+async fn remote_catalog_search_submits_the_query_like_the_catalog_button() {
+    let body = r#"{"results":{"songs":{"data":[{"id":"catalog-song","attributes":{"name":"Catalog Hit","artistName":"Catalog Band"}}]}}}"#;
+    let state = Arc::new(Mutex::new(AppState::default()));
+    let service =
+        AppleMusicService::with_transport(state.clone(), Box::new(StubTransport::returning(body)));
+    service
+        .authenticate_with("developer-token", &|_| Ok(catalog_session()))
+        .unwrap();
+    let mut player = WinampPlayer::new(state, service);
+    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+
+    let task = update(
+        &mut player,
+        Command::CatalogSearch("  hit  ".to_string()).message(),
+    );
+    drive_fetch_and_assert_loaded(
+        &mut player,
+        task,
+        "remote search the catalog",
+        |player| &mut player.songs.items,
+        |song| song.id.as_str(),
+        &["catalog-song"],
+    )
+    .await;
+
+    assert_view(&player, CurrentView::Songs);
+    assert!(player.search_active);
+    assert_eq!(player.search_query, "hit");
 }
 
 // Entering a browse level leaves the search: ArtistSelected and AlbumSelected

@@ -24,7 +24,8 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// commands open their transient menus, the file-info and preferences
 /// commands toggle their transient panels, the jump-time, jump-file, and about
 /// commands toggle their transient panels, the save-list and save-preset
-/// commands toggle their naming panels, and the repeat, shuffle,
+/// commands toggle their naming panels, the search and catalog-search commands
+/// submit a browse query, and the repeat, shuffle,
 /// stop-after-current, manual-advance, always-on-top, time-display, and
 /// autoscroll commands toggle their flags, the eq-processing and eq-auto
 /// commands toggle the equalizer's processing and AUTO flags, the fade-stop command runs the
@@ -137,6 +138,12 @@ pub enum Command {
     /// Open the Play URL panel seeded with a URL and play it through the same
     /// `AppleMusicService::play_url` path the panel's `Save` uses.
     PlayUrl(String),
+    /// Search the library for a query and show the matches, like typing into
+    /// the `Search library` box and pressing Enter.
+    Search(String),
+    /// Search the Apple Music catalog for a query and show the matches, like
+    /// the `Search catalog` button.
+    CatalogSearch(String),
     /// Toggle the Save list naming panel, like Ctrl+S, the browse row's
     /// `Save list` button, and the row context menu's `Save list`.
     SaveList,
@@ -199,6 +206,8 @@ impl Command {
             Self::FadeOut(seconds) => format!("fade-out {seconds}"),
             Self::Visualizer(mode) => format!("visualizer {}", mode.key()),
             Self::PlayUrl(url) => format!("play-url {url}"),
+            Self::Search(query) => format!("search {query}"),
+            Self::CatalogSearch(query) => format!("catalog-search {query}"),
             Self::SaveList => "save-list".to_string(),
             Self::SavePreset => "save-preset".to_string(),
             Self::EqProcessing => "eq-processing".to_string(),
@@ -260,6 +269,8 @@ impl Command {
             Self::FadeOut(seconds) => Message::RemoteFadeOut(*seconds),
             Self::Visualizer(mode) => Message::SetVisualizerMode(*mode),
             Self::PlayUrl(url) => Message::PlayUrlRemote(url.clone()),
+            Self::Search(query) => Message::SearchRemote(query.clone()),
+            Self::CatalogSearch(query) => Message::CatalogSearchRemote(query.clone()),
             Self::SaveList => Message::ToggleSaveList,
             Self::SavePreset => Message::ToggleSavePreset,
             Self::EqProcessing => Message::ToggleEqualizer,
@@ -276,8 +287,9 @@ impl Command {
 /// [`Command::FadeOut`] one whole number of seconds from
 /// [`MIN_FADE_OUT_SECS`] to [`MAX_FADE_OUT_SECS`], for
 /// [`Command::Visualizer`] one of the three mode words, and for
-/// [`Command::PlayUrl`] the whole remainder of the line after the name,
-/// trimmed, so a URL's own spaces and punctuation survive. The panel commands
+/// [`Command::PlayUrl`], [`Command::Search`], and [`Command::CatalogSearch`]
+/// the whole remainder of the line after the name, trimmed, so a URL's or
+/// query's own spaces and punctuation survive. The panel commands
 /// [`Command::EqualizerPanel`] and [`Command::LibraryPanel`],
 /// [`Command::OptionsMenu`], [`Command::SortMenu`], the naming panels
 /// [`Command::SaveList`] and [`Command::SavePreset`], the transient
@@ -296,7 +308,8 @@ impl Command {
 ///
 /// Returns the reason the line is not a command, ready to send back to the
 /// client: an empty line, an unknown command name, a `play-url` with no URL or
-/// a URL containing a control character, a volume or balance level that is not
+/// a URL containing a control character, a `search` or `catalog-search` with no
+/// query or a query containing a control character, a volume or balance level that is not
 /// a whole number from 0 to 100, a seek position that is not a non-negative
 /// whole number of seconds, a fade-out length that is not a whole number from
 /// 1 to 10 seconds, a visualizer mode that is not one of the three accepted
@@ -321,6 +334,32 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             return Err("play-url takes a URL with no control characters".to_string());
         }
         return Ok(Command::PlayUrl(url.to_string()));
+    }
+    // A search query, like a URL, may carry spaces and punctuation, so the two
+    // search names take the whole remainder rather than the next word.
+    if trimmed == "search" {
+        return Err("search needs a query".to_string());
+    }
+    if let Some(rest) = trimmed.strip_prefix("search")
+        && rest.starts_with(char::is_whitespace)
+    {
+        let query = rest.trim();
+        if query.chars().any(char::is_control) {
+            return Err("search takes a query with no control characters".to_string());
+        }
+        return Ok(Command::Search(query.to_string()));
+    }
+    if trimmed == "catalog-search" {
+        return Err("catalog-search needs a query".to_string());
+    }
+    if let Some(rest) = trimmed.strip_prefix("catalog-search")
+        && rest.starts_with(char::is_whitespace)
+    {
+        let query = rest.trim();
+        if query.chars().any(char::is_control) {
+            return Err("catalog-search takes a query with no control characters".to_string());
+        }
+        return Ok(Command::CatalogSearch(query.to_string()));
     }
     let mut parts = line.split_whitespace();
     let Some(name) = parts.next() else {

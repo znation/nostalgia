@@ -4413,6 +4413,21 @@ bounded, and a line over the command cap is refused by the listener. `--play-url
 non-blank URL with surrounding whitespace trimmed and no control character (matching `parse_line`
 and the panel's submit), so the client's `ok` comparison sees the same URL the listener echoed: a
 missing or whitespace-only value, a value containing a control character, or a value followed by an
+extra argument exits with status 2 before the socket is resolved. The `search` and
+`catalog-search` commands carry a query: `parse_line` handles both names before the whitespace
+split and takes the whole trimmed remainder, so a query's own spaces and punctuation survive,
+while a bare or blank name, or a query containing a control character, is refused with `search
+needs a query` / `search takes a query with no control characters` or the `catalog-search`
+equivalents. Their wire lines are `search <query>` and `catalog-search <query>`; they map to
+`Message::SearchRemote(query)` and `Message::CatalogSearchRemote(query)`, whose handlers store the
+query in `WinampPlayer::search_query` and submit through
+`handlers::browse::search::{search_submitted, catalog_search_submitted}`, so a remote search
+fetches the same rows, switches to the same Songs view, trims the query, sets the active-search
+flag, and reports a failure exactly as the box's Enter and the `Search catalog` button do. Neither
+opens a panel, changes playback, nor is saved. `--search` and `--catalog-search` each take one
+non-blank query with surrounding whitespace trimmed and no control character (matching `parse_line`
+and the handlers), so the client's `ok` comparison sees the same query the listener echoed: a
+missing or whitespace-only value, a value containing a control character, or a value followed by an
 extra argument exits with status 2 before the socket is resolved. When a client cannot resolve a socket path at all,
 its one line reports that no player is reachable and names `XDG_RUNTIME_DIR`,
 `NOSTALGIA_SETTINGS_PATH`, `XDG_CONFIG_HOME`, and `HOME` as the variables that resolve one; it
@@ -4506,6 +4521,11 @@ CLI flags.
 - `a_quit_command_is_acknowledged_and_reaches_the_player` (in `src/ipc/tests.rs`)
 - `remote_play_url_opens_the_panel_and_plays_it` (in `src/ui/tests/play_url_tests.rs`)
 - `remote_play_url_with_an_invalid_scheme_keeps_the_panel_open_with_the_report` (in `src/ui/tests/play_url_tests.rs`)
+- `search_flags_take_one_non_blank_query` (in `src/cli.rs`)
+- `search_argument_text_names_the_flag_and_the_typed_value` (in `src/cli.rs`)
+- `a_search_line_without_a_query_is_refused` (in `src/ipc/tests.rs`)
+- `remote_search_submits_the_query_like_the_search_box` (in `src/ui/tests/search_tests.rs`)
+- `remote_catalog_search_submits_the_query_like_the_catalog_button` (in `src/ui/tests/search_tests.rs`)
 
 **History.** An extra argument after a recognized flag was reported as unrecognized until
 2026-12-04: `nostalgia --help --version` told the reader `--version` was an unrecognized argument

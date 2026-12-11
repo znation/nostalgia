@@ -316,6 +316,10 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::CycleVisualizerMode => handlers::playback::cycle_visualizer(player),
         Message::SetVisualizerMode(mode) => handlers::playback::set_visualizer_mode(player, mode),
         Message::PlayUrlRemote(url) => handlers::play_url::play_url_remote(player, url),
+        Message::SearchRemote(query) => handlers::browse::search::search_remote(player, query),
+        Message::CatalogSearchRemote(query) => {
+            handlers::browse::search::catalog_search_remote(player, query)
+        }
         Message::ToggleAutoscroll => handlers::playback::toggle_autoscroll(player),
         Message::TrackSelected { epoch, index } => {
             handlers::playback::track_selected(player, epoch, index)

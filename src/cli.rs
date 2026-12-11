@@ -43,6 +43,16 @@ pub enum CliAction {
     /// the argument as typed, lossily rendered, or `None` when the flag ended
     /// the line.
     PlayUrlArgument(Option<String>),
+    /// `--search` or `--catalog-search` without a usable query: missing,
+    /// whitespace-only, or carrying a control character. `flag` is the spelling
+    /// as typed, and `value` is the argument as typed, lossily rendered, or
+    /// `None` when the flag ended the line.
+    SearchArgument {
+        /// The flag as typed: `--search` or `--catalog-search`.
+        flag: String,
+        /// The query as typed, lossily rendered, or `None` when absent.
+        value: Option<String>,
+    },
     /// `--visualizer` without a mode, or with one that is not one of the three
     /// accepted words. `value` is the argument as typed, lossily rendered, or
     /// `None` when the flag ended the line.
@@ -92,6 +102,7 @@ Remote control (sent to the running player):
   --fade-out <seconds>
   --visualizer <spectrum|scope|off>
   --play-url <url>
+  --search <query>, --catalog-search <query>
 
 Environment:
   APPLE_MUSIC_DEVELOPER_TOKEN  Starts MusicKit sign-in when set
@@ -156,6 +167,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--fade-out" => return fade_out_action(&first, args),
         "--visualizer" => return visualizer_action(&first, args),
         "--play-url" => return play_url_action(&first, args),
+        "--search" | "--catalog-search" => return search_action(&first, args),
         _ => return CliAction::Unrecognized(first),
     };
     // A recognized flag takes the rest of the line with it. Naming the second
@@ -292,6 +304,37 @@ fn play_url_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliA
     )
 }
 
+/// Parses `--search` and `--catalog-search` and the argument after each: a
+/// non-blank value with no control character is a [`CliAction::Remote`]
+/// search or catalog-search command carrying the query with its surrounding
+/// whitespace trimmed, a missing, whitespace-only, or control-character-bearing
+/// value is [`CliAction::SearchArgument`] naming the flag, and an argument
+/// after the query is the usual extra-argument error. The trim and control
+/// check match the socket parser and the search handlers, both of which trim,
+/// so the listener's `ok` echo names the query the client sent.
+fn search_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::SearchArgument {
+            flag: flag.to_string(),
+            value: None,
+        };
+    };
+    let value = value.to_string_lossy().into_owned();
+    let query = value.trim();
+    if query.is_empty() || query.chars().any(char::is_control) {
+        return CliAction::SearchArgument {
+            flag: flag.to_string(),
+            value: Some(value),
+        };
+    }
+    let command = if flag == "--catalog-search" {
+        Command::CatalogSearch(query.to_string())
+    } else {
+        Command::Search(query.to_string())
+    };
+    extra_or(flag, args, CliAction::Remote(command))
+}
+
 /// The two-line error printed for an unrecognized argument.
 ///
 /// The argument is the process's own command line, echoed to the terminal
@@ -382,6 +425,18 @@ pub fn play_url_argument_text(value: &Option<String>) -> String {
         None => error_text("--play-url needs a URL"),
         Some(value) => error_text(&format!(
             "--play-url takes one non-blank URL with no control characters, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--search` or `--catalog-search` without a
+/// usable query, with its typed value `Debug`-escaped like
+/// `volume_argument_text`'s and the offending flag named as typed.
+pub fn search_argument_text(flag: &str, value: &Option<String>) -> String {
+    match value {
+        None => error_text(&format!("{flag} needs a query")),
+        Some(value) => error_text(&format!(
+            "{flag} takes one non-blank query with no control characters, not {value:?}"
         )),
     }
 }
@@ -557,6 +612,14 @@ mod tests {
             run(&["--seek-forward"]),
             CliAction::Remote(Command::SeekForward)
         );
+        assert_eq!(
+            run(&["--search", "echo"]),
+            CliAction::Remote(Command::Search("echo".to_string()))
+        );
+        assert_eq!(
+            run(&["--catalog-search", "catalog hit"]),
+            CliAction::Remote(Command::CatalogSearch("catalog hit".to_string()))
+        );
     }
 
     #[test]
@@ -727,6 +790,50 @@ mod tests {
     }
 
     #[test]
+    fn search_flags_take_one_non_blank_query() {
+        assert_eq!(
+            run(&["--search", "  far away?  "]),
+            CliAction::Remote(Command::Search("far away?".to_string()))
+        );
+        assert_eq!(
+            run(&["--catalog-search", "  catalog hit"]),
+            CliAction::Remote(Command::CatalogSearch("catalog hit".to_string()))
+        );
+        for flag in ["--search", "--catalog-search"] {
+            assert_eq!(
+                run(&[flag]),
+                CliAction::SearchArgument {
+                    flag: flag.to_string(),
+                    value: None,
+                }
+            );
+            for value in ["", "   ", "\t", "echo\tart", "echo\nart", "echo\u{7f}art"] {
+                assert_eq!(
+                    run(&[flag, value]),
+                    CliAction::SearchArgument {
+                        flag: flag.to_string(),
+                        value: Some(value.to_string()),
+                    },
+                    "{flag} {value:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn search_argument_text_names_the_flag_and_the_typed_value() {
+        for flag in ["--search", "--catalog-search"] {
+            let missing = search_argument_text(flag, &None);
+            assert!(missing.contains(flag), "{missing}");
+            assert!(missing.contains("needs a query"), "{missing}");
+            let refused = search_argument_text(flag, &Some("   ".to_string()));
+            assert!(refused.contains(flag), "{refused}");
+            assert!(refused.contains("\"   \""), "{refused}");
+            assert_eq!(refused.lines().count(), 2, "{refused}");
+        }
+    }
+
+    #[test]
     fn play_url_argument_text_names_the_rule_and_the_typed_value() {
         let missing = play_url_argument_text(&None);
         assert!(missing.contains("--play-url"));
@@ -806,6 +913,20 @@ mod tests {
             run(&["--play-url", "https://example.com/live", "extra"]),
             CliAction::ExtraArgument {
                 flag: "--play-url".into(),
+                extra: "extra".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--search", "moon", "extra"]),
+            CliAction::ExtraArgument {
+                flag: "--search".into(),
+                extra: "extra".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--catalog-search", "moon", "extra"]),
+            CliAction::ExtraArgument {
+                flag: "--catalog-search".into(),
                 extra: "extra".into(),
             }
         );
@@ -1066,6 +1187,8 @@ mod tests {
             "--fade-out",
             "--visualizer",
             "--play-url",
+            "--search",
+            "--catalog-search",
             "APPLE_MUSIC_DEVELOPER_TOKEN",
             "NOSTALGIA_SETTINGS_PATH",
         ] {

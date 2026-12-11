@@ -123,6 +123,10 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::play_url_argument_text(&value));
             std::process::exit(2);
         }
+        cli::CliAction::SearchArgument { flag, value } => {
+            eprintln!("{}", cli::search_argument_text(&flag, &value));
+            std::process::exit(2);
+        }
         cli::CliAction::VisualizerArgument(value) => {
             eprintln!("{}", cli::visualizer_argument_text(&value));
             std::process::exit(2);
