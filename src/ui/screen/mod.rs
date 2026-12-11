@@ -12,6 +12,9 @@ mod library;
 mod normal;
 mod options_shortcut;
 mod overlay;
+
+#[cfg(test)]
+pub(in crate::ui) use overlay::options_state;
 mod player_panels;
 mod playlist;
 mod shade;

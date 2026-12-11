@@ -290,6 +290,36 @@ fn options_playlist_window_row_opens_and_closes_the_window() {
     assert!(!player.playlist_window_visible);
 }
 
+// The options row's Shown/Hidden label follows the same pressed-state flag as
+// the PL button, not the stored window id: a close keeps the id until
+// `WindowClosed` confirms it, and during that interval the shared toggle
+// reopens a fresh window, so the row must already read Hidden.
+#[test]
+fn options_playlist_row_hides_the_window_during_the_close_confirmation() {
+    let (mut player, _state) = test_player();
+    assert!(!screen::options_state(&player).playlist_window_visible);
+
+    assert_message_schedules_work(&mut player, Message::TogglePlaylistWindow);
+    assert!(screen::options_state(&player).playlist_window_visible);
+    let id = player
+        .playlist_window
+        .expect("opening must store the window id at once");
+
+    assert_message_schedules_work(&mut player, Message::TogglePlaylistWindow);
+    assert_eq!(
+        player.playlist_window,
+        Some(id),
+        "the closed id stays stored until WindowClosed confirms the close"
+    );
+    assert!(
+        !screen::options_state(&player).playlist_window_visible,
+        "the row must not show as open a window the toggle would reopen"
+    );
+
+    assert_message_schedules_no_work(&mut player, Message::WindowClosed(id));
+    assert!(!screen::options_state(&player).playlist_window_visible);
+}
+
 #[test]
 fn options_keyboard_selection_clamps_and_activates_each_row() {
     let (mut player, _state) = test_player();

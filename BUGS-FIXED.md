@@ -5,6 +5,26 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Playlist editor window: the OPTIONS row shows Shown while its close is unconfirmed (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** Close the playlist editor with its `✕`, a window-manager close, or the `PL`
+button, then open the OPTIONS menu before the window system sends `WindowClosed`: the
+`Playlist window` row reads `Shown`, matching neither the `PL` button (already raised) nor the
+shared toggle, which would reopen a fresh window instead of closing the closing one.
+
+**Repro.** `options_playlist_row_hides_the_window_during_the_close_confirmation` (in
+`src/ui/tests/options_menu_tests.rs`): open the playlist window, toggle it closed (the id stays
+stored until `WindowClosed`), then read `screen::options_state`. Before the fix the row's flag
+was still true.
+
+**Cause.** `screen::overlay` built `OptionsState::playlist_window_visible` from
+`player.playlist_window.is_some()`, but since the toggle fix the stored id outlives the open
+state until the close confirms. It now reads `WinampPlayer::playlist_window_visible`, the same
+pressed-state flag the `PL` button draws.
+
+**Validation gap:** none — a handler-level test drove the open/close message sequence and
+reproduced the stale row deterministically; the existing test harness sufficed.
+
 ### Playlist editor window: a press while its close is confirming closes again instead of reopening (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Pressing `PL`, Alt+E, or the OPTIONS `Playlist window` row to close the playlist

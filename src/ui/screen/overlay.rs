@@ -6,6 +6,34 @@ use crate::ui::player::CurrentView;
 use crate::ui::{message::Message, player::WinampPlayer, views};
 use iced::Element;
 
+/// The OPTIONS menu's current toggle state: the player's layout flags, plus
+/// the Repeat, Shuffle, and manual-advance flags the shared playback state
+/// owns. The playlist window's row follows `playlist_window_visible`, the same
+/// pressed-state flag the `PL` button draws, rather than the stored window id:
+/// the id lingers until `Message::WindowClosed` confirms a close, and during
+/// that interval the shared toggle reopens a fresh window instead of closing
+/// the closing one, so the row must already read `Hidden`.
+pub(in crate::ui) fn options_state(player: &WinampPlayer) -> views::OptionsState {
+    let (repeat, shuffle, manual_advance) = {
+        let state = player.state.blocking_lock();
+        (state.repeat, state.shuffle, state.manual_advance)
+    };
+    views::OptionsState {
+        always_on_top: player.always_on_top,
+        time_remaining: player.time_display == views::TimeDisplay::Remaining,
+        autoscroll: player.marquee_autoscroll,
+        visualizer_visible: player.visualizer_visible,
+        visualization_window_visible: player.visualization_window.is_some(),
+        playlist_window_visible: player.playlist_window_visible,
+        eq_panel_visible: player.eq_panel_visible,
+        library_panel_visible: player.library_panel_visible,
+        stop_after_current: player.stop_after_current,
+        repeat,
+        shuffle,
+        manual_advance,
+    }
+}
+
 /// Draws at most one panel over `base`. The first visible panel in this order
 /// wins — About, the options menu, Preferences, the Edit note box, File info,
 /// Jump to time, Save list, Save preset, Play URL, Sort, the browse context
@@ -21,28 +49,7 @@ pub(super) fn apply_overlays<'a>(
     if player.about_visible && !player.shaded {
         views::view_about_overlay(base, player.apple_music_service.session().is_some())
     } else if player.options_visible && !player.shaded {
-        let (repeat, shuffle, manual_advance) = {
-            let state = player.state.blocking_lock();
-            (state.repeat, state.shuffle, state.manual_advance)
-        };
-        views::view_options_overlay(
-            base,
-            views::OptionsState {
-                always_on_top: player.always_on_top,
-                time_remaining: player.time_display == views::TimeDisplay::Remaining,
-                autoscroll: player.marquee_autoscroll,
-                visualizer_visible: player.visualizer_visible,
-                visualization_window_visible: player.visualization_window.is_some(),
-                playlist_window_visible: player.playlist_window.is_some(),
-                eq_panel_visible: player.eq_panel_visible,
-                library_panel_visible: player.library_panel_visible,
-                stop_after_current: player.stop_after_current,
-                repeat,
-                shuffle,
-                manual_advance,
-            },
-            player.options_selected,
-        )
+        views::view_options_overlay(base, options_state(player), player.options_selected)
     } else if player.preferences_open && !player.shaded {
         views::view_preferences_overlay(
             base,

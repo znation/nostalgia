@@ -1433,8 +1433,10 @@ docked library, from the same `WinampPlayer` state:
   width at `views::SHADED_HEIGHT` (550×14) shaded. While the flag holds, `view_playlist` draws only
   `views::view_playlist_shade_strip` with the current track's number, artist, label, and total
   time, so the browse rows and footer are dropped. The strip's `✕` closes through
-  `Message::ClosePlaylistWindow`. The OPTIONS menu's `Playlist window: Shown/Hidden` row reads the
-  stored id through `OptionsState::playlist_window_visible` and publishes the same shared
+  `Message::ClosePlaylistWindow`. The OPTIONS menu's `Playlist window: Shown/Hidden` row reads
+  `WinampPlayer::playlist_window_visible` — the pressed-state flag the `PL` button draws — through
+  `OptionsState::playlist_window_visible`, so a close reads `Hidden` at once even while the window
+  system is still confirming it, and publishes the same shared
   `Message::TogglePlaylistWindow` as the `PL` button and Alt+E. Opening the window — through
   `toggle_playlist_window`, `restore_playlist_window`, or a `WindowClosed` reset — clears
   `playlist_window_shaded`, so a
@@ -1495,6 +1497,7 @@ the boot tasks; `playlist_launch_position` clamps through the same `clamp_into_m
 - `playlist_launch_position_clamps_the_saved_point_or_uses_the_default` (in `src/ui/tests/window_tests.rs`)
 - `playlist_window_state_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `options_playlist_window_row_opens_and_closes_the_window` (in `src/ui/tests/options_menu_tests.rs`)
+- `options_playlist_row_hides_the_window_during_the_close_confirmation` (in `src/ui/tests/options_menu_tests.rs`)
 
 ## Visualization window
 
@@ -3030,6 +3033,7 @@ flips `WinampPlayer::marquee_autoscroll`. `options_shortcut` and
 - `options_overlay_fits_every_row_in_the_main_window` (in `src/ui/views/tests/options.rs`)
 - `playlist_window_label_mirrors_the_window_state` (in `src/ui/views/options.rs`)
 - `options_playlist_window_row_opens_and_closes_the_window` (in `src/ui/tests/options_menu_tests.rs`)
+- `options_playlist_row_hides_the_window_during_the_close_confirmation` (in `src/ui/tests/options_menu_tests.rs`)
 - `options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop` (in `src/ui/views/tests/options.rs`)
 - `transport_options_button_publishes_toggle_options` (in `src/ui/views/tests/chrome.rs`)
 - `stop_after_current_label_mirrors_the_flag` (in `src/ui/views/options.rs`)
