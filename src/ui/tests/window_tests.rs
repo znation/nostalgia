@@ -86,10 +86,15 @@ fn playlist_window_restore_opens_only_when_the_saved_flag_holds() {
     );
 
     player.playlist_window_visible = true;
+    player.playlist_window_shaded = true;
     let _ = crate::ui::handlers::window::restore_playlist_window(&mut player);
     assert!(
         player.playlist_window.is_some(),
         "a saved open flag must reopen the playlist window"
+    );
+    assert!(
+        player.playlist_window_shaded,
+        "a saved rolled-up window must reopen as the strip"
     );
 }
 
@@ -97,7 +102,7 @@ fn playlist_window_restore_opens_only_when_the_saved_flag_holds() {
 fn playlist_window_settings_are_undecorated_and_fixed_size() {
     use crate::ui::handlers::window::playlist_window_settings;
 
-    let settings = playlist_window_settings(iced::window::Position::Default);
+    let settings = playlist_window_settings(iced::window::Position::Default, false);
     assert_eq!(settings.size, iced::Size::new(550.0, 320.0));
     assert!(!settings.decorations);
     assert!(!settings.resizable);
@@ -105,6 +110,15 @@ fn playlist_window_settings_are_undecorated_and_fixed_size() {
         !settings.exit_on_close_request,
         "a window-manager close must reach the update loop to clear the saved open state"
     );
+
+    let shaded = playlist_window_settings(iced::window::Position::Default, true);
+    assert_eq!(
+        shaded.size,
+        iced::Size::new(550.0, views::SHADED_HEIGHT),
+        "a saved rolled-up window must open as the strip"
+    );
+    assert!(!shaded.decorations);
+    assert!(!shaded.resizable);
 }
 
 #[test]
@@ -407,14 +421,17 @@ fn saved_playlist_window_state_is_adopted_at_boot() {
     let (mut player, _state) = test_player();
     let mut saved = Settings::default();
     saved.set_playlist_window_visible(true);
+    saved.set_playlist_window_shaded(true);
     saved.set_playlist_window_position(Some((10.0, -20.0)));
 
     player.adopt_saved_settings(saved);
     assert!(player.playlist_window_visible);
+    assert!(player.playlist_window_shaded);
     assert_eq!(player.playlist_window_position, Some((10.0, -20.0)));
 
     player.adopt_saved_settings(Settings::default());
     assert!(!player.playlist_window_visible);
+    assert!(!player.playlist_window_shaded);
     assert_eq!(player.playlist_window_position, None);
 }
 
@@ -1157,7 +1174,7 @@ fn toggle_playlist_window_shade_flips_the_flag_and_resizes_only_when_open() {
 }
 
 #[test]
-fn closing_and_reopening_the_playlist_window_resets_the_shade() {
+fn closing_and_reopening_the_playlist_window_keeps_the_shade() {
     let (mut player, _state) = test_player();
     let playlist = iced::window::Id::unique();
     player.playlist_window = Some(playlist);
@@ -1165,10 +1182,9 @@ fn closing_and_reopening_the_playlist_window_resets_the_shade() {
     player.playlist_window_shaded = true;
 
     let _ = update(&mut player, Message::WindowClosed(playlist));
-    assert!(!player.playlist_window_shaded);
+    assert!(player.playlist_window_shaded);
 
-    player.playlist_window_shaded = true;
     assert_message_schedules_work(&mut player, Message::TogglePlaylistWindow);
-    assert!(!player.playlist_window_shaded);
+    assert!(player.playlist_window_shaded);
     assert!(player.playlist_window_visible);
 }

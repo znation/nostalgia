@@ -222,6 +222,17 @@ impl Settings {
                         key,
                     ),
                 ),
+                // A malformed value leaves the default unshaded playlist
+                // window.
+                "playlist_window_shaded" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(
+                        parse_into(&mut settings.playlist_window_shaded, value),
+                        number,
+                        key,
+                    ),
+                ),
                 // A malformed value leaves the default hidden visualization
                 // window.
                 "visualization_window_visible" => record_report(

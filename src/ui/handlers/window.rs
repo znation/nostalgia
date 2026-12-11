@@ -87,14 +87,16 @@ fn secondary_window_settings(
 }
 
 /// The playlist editor window's settings: the shared
-/// [`secondary_window_settings`] at [`PLAYLIST_WINDOW_SIZE`], at `position`.
-/// A window-manager close is forwarded to `Message::WindowCloseRequested`,
-/// whose handler clears the pressed state before asking the window system to
-/// close it; the resulting `Message::WindowClosed` clears the stored id.
+/// [`secondary_window_settings`] at [`playlist_window_target_size`], at
+/// `position`. A window-manager close is forwarded to
+/// `Message::WindowCloseRequested`, whose handler clears the pressed state
+/// before asking the window system to close it; the resulting
+/// `Message::WindowClosed` clears the stored id.
 pub(in crate::ui) fn playlist_window_settings(
     position: iced::window::Position,
+    shaded: bool,
 ) -> iced::window::Settings {
-    secondary_window_settings(PLAYLIST_WINDOW_SIZE, position)
+    secondary_window_settings(playlist_window_target_size(shaded), position)
 }
 
 /// Reopen the playlist editor window at boot when the saved flag says it was
@@ -105,11 +107,11 @@ pub(in crate::ui) fn restore_playlist_window(player: &mut WinampPlayer) -> Task<
     if !player.playlist_window_visible {
         return Task::none();
     }
-    let (id, open) = iced::window::open(playlist_window_settings(playlist_launch_position(
-        player.playlist_window_position,
-    )));
+    let (id, open) = iced::window::open(playlist_window_settings(
+        playlist_launch_position(player.playlist_window_position),
+        player.playlist_window_shaded,
+    ));
     player.playlist_window = Some(id);
-    player.playlist_window_shaded = false;
     open.map(Message::WindowOpened)
 }
 
@@ -129,12 +131,12 @@ pub(in crate::ui) fn toggle_playlist_window(player: &mut WinampPlayer) -> Task<M
         player.playlist_window_visible = false;
         return iced::window::close(id);
     }
-    let (id, open) = iced::window::open(playlist_window_settings(playlist_launch_position(
-        player.playlist_window_position,
-    )));
+    let (id, open) = iced::window::open(playlist_window_settings(
+        playlist_launch_position(player.playlist_window_position),
+        player.playlist_window_shaded,
+    ));
     player.playlist_window = Some(id);
     player.playlist_window_visible = true;
-    player.playlist_window_shaded = false;
     open.map(Message::WindowOpened)
 }
 
@@ -282,7 +284,6 @@ pub(in crate::ui) fn window_closed(
     if player.playlist_window == Some(id) {
         player.playlist_window = None;
         player.playlist_window_visible = false;
-        player.playlist_window_shaded = false;
     } else if player.visualization_window == Some(id) {
         player.visualization_window = None;
         player.visualization_fullscreen = false;

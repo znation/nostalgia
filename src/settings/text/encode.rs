@@ -155,6 +155,10 @@ impl Settings {
             self.playlist_window_visible
         ));
         text.push_str(&format!(
+            "playlist_window_shaded={}\n",
+            self.playlist_window_shaded
+        ));
+        text.push_str(&format!(
             "visualization_window_visible={}\n",
             self.visualization_window_visible
         ));

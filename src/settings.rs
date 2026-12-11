@@ -81,7 +81,8 @@ pub struct SavedPlaylist {
 /// it with [`Settings::apply_to`]. The player also owns the custom presets, saved playlists,
 /// recently-played ids, the `MusicKit` token, the readout and visualizer modes, autoscroll, the
 /// title format, keyboard overrides and fade length, panel visibility, the extra windows' open
-/// states and positions, always-on-top, shade, `library_view`, the audio device, and the skin:
+/// states, positions and playlist shade, always-on-top, shade, `library_view`, the audio device,
+/// and the skin:
 /// `from_state` leaves them at their defaults — empty lists, elapsed, the spectrum visualizer, an
 /// autoscrolling title with the built-in naming, the classic keyboard table, the default fade
 /// length, both panels shown, both extra windows closed, an unpinned, unshaded window with no
@@ -122,6 +123,11 @@ pub struct Settings {
     /// this value, so it reads it back when saving and restores it from the
     /// loaded snapshot at boot, reopening the window when it holds.
     playlist_window_visible: bool,
+    /// Whether the separate playlist editor window was rolled up when the
+    /// snapshot was saved. The player owns this value, so it reads it back
+    /// when saving and restores it from the loaded snapshot at boot, opening
+    /// the window as the shade strip when it holds.
+    playlist_window_shaded: bool,
     /// Whether the separate visualization window was open when the snapshot
     /// was saved. The player owns this value: it copies its open-window
     /// state onto the snapshot before saving, and the boot restore reopens
@@ -224,6 +230,7 @@ impl Default for Settings {
             eq_panel_visible: true,
             library_panel_visible: true,
             playlist_window_visible: false,
+            playlist_window_shaded: false,
             visualization_window_visible: false,
             always_on_top: false,
             shade: false,
@@ -293,6 +300,7 @@ impl Settings {
             eq_panel_visible: true,
             library_panel_visible: true,
             playlist_window_visible: false,
+            playlist_window_shaded: false,
             visualization_window_visible: false,
             always_on_top: false,
             shade: false,
@@ -404,6 +412,21 @@ impl Settings {
     /// leaves the UI-owned flag alone.
     pub fn set_playlist_window_visible(&mut self, visible: bool) {
         self.playlist_window_visible = visible;
+    }
+
+    /// Whether the separate playlist editor window was rolled up when the
+    /// snapshot was saved. The player owns this value, so it reads it back
+    /// when saving and restores it from the loaded snapshot at boot.
+    #[must_use]
+    pub fn playlist_window_shaded(&self) -> bool {
+        self.playlist_window_shaded
+    }
+
+    /// Set whether the separate playlist editor window is rolled up. The
+    /// player calls this on its fresh snapshot before saving; [`Self::apply_to`]
+    /// deliberately leaves the UI-owned flag alone.
+    pub fn set_playlist_window_shaded(&mut self, shaded: bool) {
+        self.playlist_window_shaded = shaded;
     }
 
     /// Whether the separate visualization window was open at the last save.
@@ -748,6 +771,7 @@ impl Settings {
             eq_panel_visible,
             library_panel_visible,
             playlist_window_visible,
+            playlist_window_shaded,
             visualization_window_visible,
             always_on_top,
             shade,
@@ -781,6 +805,7 @@ impl Settings {
             && *eq_panel_visible == other.eq_panel_visible
             && *library_panel_visible == other.library_panel_visible
             && *playlist_window_visible == other.playlist_window_visible
+            && *playlist_window_shaded == other.playlist_window_shaded
             && *visualization_window_visible == other.visualization_window_visible
             && *always_on_top == other.always_on_top
             && *shade == other.shade

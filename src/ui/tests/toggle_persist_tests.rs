@@ -216,6 +216,43 @@ fn saved_shade_is_restored_on_boot() {
 }
 
 #[test]
+fn toggle_playlist_window_shade_reaches_the_saved_snapshot() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let _ = update(&mut player, Message::TogglePlaylistWindowShade);
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1);
+    assert!(snapshots[0].playlist_window_shaded());
+    assert!(player.playlist_window_shaded);
+
+    let _ = update(&mut player, Message::Ignored);
+    assert_eq!(store.snapshots().len(), 1);
+
+    let _ = update(&mut player, Message::TogglePlaylistWindowShade);
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 2);
+    assert!(!snapshots[1].playlist_window_shaded());
+    assert!(!player.playlist_window_shaded);
+}
+
+#[test]
+fn saved_playlist_window_shade_is_restored_on_boot() {
+    let (mut player, _state) = test_player();
+    let mut shaded = Settings::default();
+    shaded.set_playlist_window_shaded(true);
+
+    player.adopt_saved_settings(shaded.clone());
+    assert!(player.playlist_window_shaded);
+    assert_eq!(player.saved_settings, shaded);
+
+    player.adopt_saved_settings(Settings::default());
+    assert!(!player.playlist_window_shaded);
+    assert_eq!(player.saved_settings, Settings::default());
+}
+
+#[test]
 fn shaded_eq_toggle_saves_nothing() {
     let (mut player, _state) = test_player();
     let store = MemorySettingsStore::default();

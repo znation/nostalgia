@@ -36,6 +36,7 @@ fn to_text_round_trips_every_field() {
     settings.set_eq_panel_visible(false);
     settings.set_library_panel_visible(false);
     settings.set_playlist_window_visible(true);
+    settings.set_playlist_window_shaded(true);
     settings.set_visualization_window_visible(true);
     settings.set_always_on_top(true);
     settings.set_shaded(true);
@@ -56,6 +57,7 @@ fn to_text_round_trips_every_field() {
     assert!(!Settings::from_text(&settings.to_text()).eq_panel_visible());
     assert!(!Settings::from_text(&settings.to_text()).library_panel_visible());
     assert!(Settings::from_text(&settings.to_text()).playlist_window_visible());
+    assert!(Settings::from_text(&settings.to_text()).playlist_window_shaded());
     assert_eq!(
         Settings::from_text(&settings.to_text()).playlist_window_position(),
         Some((300.0, 40.0))
@@ -873,21 +875,29 @@ fn window_position_round_trips_and_ignores_malformed_values() {
 fn playlist_window_state_round_trips_and_ignores_malformed_values() {
     let mut settings = Settings::default();
     assert!(!settings.playlist_window_visible());
+    assert!(!settings.playlist_window_shaded());
     assert!(!settings.to_text().contains("playlist_window_position"));
     assert!(settings.to_text().contains("playlist_window_visible=false"));
+    assert!(settings.to_text().contains("playlist_window_shaded=false"));
 
     settings.set_playlist_window_visible(true);
+    settings.set_playlist_window_shaded(true);
     settings.set_playlist_window_position(Some((300.0, -40.5)));
     let written = settings.to_text();
     assert!(written.contains("playlist_window_visible=true"));
+    assert!(written.contains("playlist_window_shaded=true"));
     assert!(written.contains("playlist_window_position=300,-40.5"));
     let back = Settings::from_text(&written);
     assert!(back.playlist_window_visible());
+    assert!(back.playlist_window_shaded());
     assert_eq!(back.playlist_window_position(), Some((300.0, -40.5)));
 
-    let unknown =
-        Settings::from_text("playlist_window_visible=maybe\nplaylist_window_position=abc\n");
+    let unknown = Settings::from_text(
+        "playlist_window_visible=maybe\nplaylist_window_shaded=maybe\n\
+         playlist_window_position=abc\n",
+    );
     assert!(!unknown.playlist_window_visible());
+    assert!(!unknown.playlist_window_shaded());
     assert_eq!(unknown.playlist_window_position(), None);
 
     for bad in ["abc", "10", "NaN,5", "inf,5", "5,-inf", "1,2,3"] {

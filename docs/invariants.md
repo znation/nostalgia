@@ -1440,17 +1440,19 @@ docked library, from the same `WinampPlayer` state:
   `WinampPlayer::playlist_window_visible` — the pressed-state flag the `PL` button draws — through
   `OptionsState::playlist_window_visible`, so a close reads `Hidden` at once even while the window
   system is still confirming it, and publishes the same shared
-  `Message::TogglePlaylistWindow` as the `PL` button and Alt+E. Opening the window — through
-  `toggle_playlist_window`, `restore_playlist_window`, or a `WindowClosed` reset — clears
-  `playlist_window_shaded`, so a
-  reopened window starts unshaded; unlike the open state and position, the shade flag is layout
-  state only and is not saved.
-- The window's open state and position survive a relaunch: `playlist_window_visible` is saved as
-  `playlist_window_visible=<bool>` and `playlist_window_position` as
-  `playlist_window_position=<x>,<y>` (no line until a position is known). Opening or closing the
-  window keeps the flag in sync, and boot restores both through `adopt_saved_settings`, then
-  `restore_playlist_window` reopens the window at `playlist_launch_position`, whose point is
-  clamped inside the monitor like the main window's. A move of the playlist window stores only
+  `Message::TogglePlaylistWindow` as the `PL` button and Alt+E. Opening and closing the window
+  keeps the shade flag: neither `toggle_playlist_window`, `restore_playlist_window`, nor a
+  `WindowClosed` reset clears `playlist_window_shaded`, so closing a rolled-up window and
+  reopening it brings back the strip, and the strip's `□` restores the full window.
+- The window's open state, position, and rolled-up state survive a relaunch: `playlist_window_visible`
+  is saved as `playlist_window_visible=<bool>`, `playlist_window_shaded` as
+  `playlist_window_shaded=<bool>`, and `playlist_window_position` as
+  `playlist_window_position=<x>,<y>` (no line until a position is known). Opening, closing, or
+  shading the window keeps those flags in sync, and boot restores them through
+  `adopt_saved_settings`, then `restore_playlist_window` reopens the window at
+  `playlist_window_settings(playlist_launch_position, saved shade)`, whose position is clamped
+  inside the monitor like the main window's and whose size is `playlist_window_target_size`: the
+  550×320 list or the 550×14 strip. A move of the playlist window stores only
   `playlist_window_position`; a move of the main window stores only `window_position`.
   `playlist_window_settings` sets `exit_on_close_request: false`, so a window-manager close
   reaches `window_close_requested`, which clears the pressed state before the close task runs;
@@ -1466,8 +1468,8 @@ docked library, from the same `WinampPlayer` state:
 the stored playlist id and return `Task::none()` with none open; `screen::view_for` routes the
 playlist id to `view_playlist`. `handlers::window::window_moved` routes the playlist id to
 `playlist_window_position`; `handlers::window::restore_playlist_window` opens the window at boot
-through `playlist_window_settings(playlist_launch_position(saved))`, and `init_ui` batches it with
-the boot tasks; `playlist_launch_position` clamps through the same `clamp_into_monitor` as
+through `playlist_window_settings(playlist_launch_position(saved), saved_shaded)`, and `init_ui`
+batches it with the boot tasks; `playlist_launch_position` clamps through the same `clamp_into_monitor` as
 `launch_position`. `views::playlist::view_playlist_shade_strip` builds the 14px strip inside
 `MouseArea::on_press(Message::PlaylistWindowDragged)` and
 `on_double_click(Message::TogglePlaylistWindowShade)` with `□` and `✕` glyph buttons;
@@ -1488,7 +1490,9 @@ the boot tasks; `playlist_launch_position` clamps through the same `clamp_into_m
 - `shaded_playlist_window_draws_the_strip_and_no_browse_rows` (in `src/ui/tests/playlist_window_tests.rs`)
 - `playlist_window_target_size_keeps_the_width_and_shades_to_14px` (in `src/ui/tests/window_tests.rs`)
 - `toggle_playlist_window_shade_flips_the_flag_and_resizes_only_when_open` (in `src/ui/tests/window_tests.rs`)
-- `closing_and_reopening_the_playlist_window_resets_the_shade` (in `src/ui/tests/window_tests.rs`)
+- `closing_and_reopening_the_playlist_window_keeps_the_shade` (in `src/ui/tests/window_tests.rs`)
+- `toggle_playlist_window_shade_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
+- `saved_playlist_window_shade_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `main_window_view_keeps_the_main_title_bar` (in `src/ui/tests/playlist_window_tests.rs`)
 - `playlist_window_drag_schedules_work_only_with_an_open_playlist_id` (in `src/ui/tests/playlist_window_tests.rs`)
 - `close_playlist_window_schedules_work_only_with_an_open_playlist_id` (in `src/ui/tests/playlist_window_tests.rs`)
@@ -1707,7 +1711,9 @@ nothing.
 **Guarantee.** The values the user sets that outlive a track — volume, balance, Repeat, Shuffle, the
 equalizer's on/off state, AUTO choice, preamp, ten band gains, and selected preset, the large readout's
 elapsed/remaining choice, the visualizer's spectrum/scope/off mode, the equalizer and library panels'
-shown/hidden choices, the playlist and visualization windows' open states, the LCD strip's always-on-top choice, the window's shade mode, the main and playlist windows' last screen positions, the last-played track, the current track's whole-second resume position, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
+shown/hidden choices, the playlist and visualization windows' open states, the playlist window's
+  rolled-up state, the LCD strip's always-on-top choice, the window's shade mode, the main and
+  playlist windows' last screen positions, the last-played track, the current track's whole-second resume position, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
 loaded once before the first view is drawn and rewritten after any update that changes their snapshot, with the newest
 queued snapshot written once the worker is free: a burst of changes, such as a slider drag or key
 repeat, may collapse to its newest value instead of writing every intermediate one. An update that leaves the snapshot
@@ -2106,6 +2112,8 @@ arm those controls press.
 - `saved_always_on_top_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `toggle_window_shade_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `saved_shade_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
+- `toggle_playlist_window_shade_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
+- `saved_playlist_window_shade_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `toggle_eq_auto_reaches_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
 - `saved_eq_auto_is_restored_through_apply_to` (in `src/ui/tests/settings_tests.rs`)
 - `window_level_selects_always_on_top` (in `src/ui/tests/window_tests.rs`)
