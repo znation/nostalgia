@@ -354,6 +354,57 @@ fn e_in_shade_mode_leaves_the_equalizer_panel_alone() {
     assert!(player.eq_panel_visible);
 }
 
+// Plain and Shift-held L dispatch the same docked-library show/hide message the
+// OPTIONS menu's `Library: Shown/Hidden` row sends.
+#[test]
+fn l_toggles_the_library_panel_from_the_keyboard() {
+    use iced::keyboard::{Event, Key, Modifiers, key};
+
+    let (mut player, _state) = test_player();
+    assert!(player.library_panel_visible);
+
+    for (index, modifiers) in [Modifiers::NONE, Modifiers::SHIFT].into_iter().enumerate() {
+        let l = Event::KeyPressed {
+            key: Key::Character("l".into()),
+            modified_key: Key::Character("l".into()),
+            physical_key: key::Physical::Code(key::Code::KeyL),
+            location: iced::keyboard::Location::Standard,
+            modifiers,
+            text: None,
+            repeat: false,
+        };
+        let message = super::shortcuts::message_for(l).expect("L must map to a message");
+        assert!(matches!(message, Message::ToggleLibraryPanel));
+
+        assert_message_schedules_no_work(&mut player, message);
+        assert_eq!(player.library_panel_visible, index == 1);
+    }
+}
+
+#[test]
+fn l_in_shade_mode_leaves_the_library_panel_alone() {
+    use iced::keyboard::{Event, Key, Modifiers, key};
+
+    let (mut player, _state) = test_player();
+    player.shaded = true;
+    assert!(player.library_panel_visible);
+
+    let l = Event::KeyPressed {
+        key: Key::Character("l".into()),
+        modified_key: Key::Character("l".into()),
+        physical_key: key::Physical::Code(key::Code::KeyL),
+        location: iced::keyboard::Location::Standard,
+        modifiers: Modifiers::NONE,
+        text: None,
+        repeat: false,
+    };
+    let message = super::shortcuts::message_for(l).expect("L must map to a message");
+    assert!(matches!(message, Message::ToggleLibraryPanel));
+
+    assert_message_schedules_no_work(&mut player, message);
+    assert!(player.library_panel_visible);
+}
+
 // F5 is the keyboard route to the Reload button's library refresh, so it pins
 // both the shortcut table and the handler wiring: the mapped message must
 // clear an active search, return to Artists, drop the stale rows and error,

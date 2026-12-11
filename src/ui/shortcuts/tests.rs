@@ -827,8 +827,6 @@ fn message_for_maps_ctrl_l_to_play_url() {
         );
     }
     for modifiers in [
-        Modifiers::NONE,
-        Modifiers::SHIFT,
         Modifiers::ALT,
         Modifiers::LOGO,
         Modifiers::CTRL | Modifiers::SHIFT,
@@ -836,6 +834,72 @@ fn message_for_maps_ctrl_l_to_play_url() {
         Modifiers::CTRL | Modifiers::LOGO,
     ] {
         assert_unbound!(Key::Character("l".into()), modifiers);
+    }
+}
+
+#[test]
+fn message_for_maps_l_to_the_library_panel() {
+    for character in ["l", "L"] {
+        for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
+            assert_maps!(
+                Key::Character(character.into()),
+                modifiers => Message::ToggleLibraryPanel
+            );
+        }
+        assert_maps!(
+            Key::Character(character.into()),
+            Modifiers::CTRL => Message::TogglePlayUrl
+        );
+    }
+    for modifiers in [
+        Modifiers::ALT,
+        Modifiers::LOGO,
+        Modifiers::CTRL | Modifiers::SHIFT,
+        Modifiers::CTRL | Modifiers::ALT,
+        Modifiers::CTRL | Modifiers::LOGO,
+    ] {
+        assert_unbound!(Key::Character("l".into()), modifiers);
+    }
+}
+
+#[test]
+fn a_saved_library_panel_chord_replaces_l() {
+    let mut keymap = Keymap::default();
+    assert!(keymap.set("library-panel", "ctrl+shift+u").is_ok());
+    assert!(matches!(
+        message_for_with(
+            &keymap,
+            key_pressed(
+                Key::Character("u".into()),
+                Modifiers::CTRL | Modifiers::SHIFT
+            )
+        ),
+        Some(Message::ToggleLibraryPanel)
+    ));
+    for (key, modifiers) in [
+        (Key::Character("l".into()), Modifiers::NONE),
+        (Key::Character("L".into()), Modifiers::SHIFT),
+    ] {
+        assert!(
+            message_for_with(&keymap, key_pressed(key, modifiers)).is_none(),
+            "plain and Shift-held L must stop answering after the move"
+        );
+    }
+
+    let mut unbound = Keymap::default();
+    assert!(unbound.set("library-panel", "").is_ok());
+    for (key, modifiers) in [
+        (Key::Character("l".into()), Modifiers::NONE),
+        (Key::Character("L".into()), Modifiers::SHIFT),
+        (
+            Key::Character("u".into()),
+            Modifiers::CTRL | Modifiers::SHIFT,
+        ),
+    ] {
+        assert!(
+            message_for_with(&unbound, key_pressed(key, modifiers)).is_none(),
+            "an empty value must unbind every library-panel chord"
+        );
     }
 }
 

@@ -384,7 +384,10 @@ Ctrl+T) switches the large readout between elapsed and remaining time (the same 
 controls and a readout click), E shows or hides the equalizer panel exactly like the `EQ` button
 beside the balance slider (Alt+E opens or closes the playlist editor window exactly like the `PL`
 button, and Alt+G the equalizer panel like `EQ`, as Winamp's Alt+E and Alt+G toggle its playlist editor and
-equalizer), and the up/down arrows nudge the volume while the left/right arrows
+equalizer), L or Shift+L shows or hides the docked library panel exactly like the OPTIONS menu's
+`Library: Shown/Hidden` row, changing no playback, equalizer, browse, search, or selection state and doing
+nothing while the window is shaded (this is Nostalgia's own binding, not a Winamp one; Ctrl+L
+remains the Play URL panel), and the up/down arrows nudge the volume while the left/right arrows
 seek five seconds back or forward. Ctrl+Up and Ctrl+Down step the browse selection bar one row up or down
 over the showing list, Winamp's playlist editor's selection keys, scrolling the list only as far as needed
 to keep the newly selected row in view; like the Alt+Up/Alt+Down row moves the step is a no-op with no
@@ -562,7 +565,7 @@ from a list row and the artist only when the track has one). The skin pack is th
 read. The classic keyboard table is editable
 through `key-<action>=<keysym>` lines in the same file (a hand-edit: there is no menu row for it):
 the action names follow the classic keys — `next`, `previous`, `play`, `pause`, `stop`, `fade-out`,
-`repeat`, `shuffle`, `always-on-top`, `time-display`, `equalizer-panel`, `preferences`, `jump-file`,
+`repeat`, `shuffle`, `always-on-top`, `time-display`, `equalizer-panel`, `library-panel`, `preferences`, `jump-file`,
 `play-url`, `save-list`,
 `visualization-window`,
 `open-selected`, `back`, `remove-selected`, `scroll-top`, `scroll-bottom`, `scroll-page-down`,

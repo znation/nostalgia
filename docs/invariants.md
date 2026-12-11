@@ -935,7 +935,7 @@ extended with the Page Up and Page Down one-page scrolling.
 **Guarantee.** The settings file's `key-<action>=<keysym>` rows may move a configurable classic
 binding or, with an empty value, unbind it. The action names are the settings keymap's table
 (`previous`, `play`, `pause`, `stop`, `fade-out`, `next`, `repeat`, `shuffle`, `always-on-top`,
-`time-display`, `equalizer-panel`, `preferences`, `jump-file`, `play-url`, `save-list`, `visualization-window`, `open-selected`, `back`, `remove-selected`,
+`time-display`, `equalizer-panel`, `library-panel`, `preferences`, `jump-file`, `play-url`, `save-list`, `visualization-window`, `open-selected`, `back`, `remove-selected`,
 `scroll-top`, `scroll-bottom`, `scroll-page-down`, `scroll-page-up`, `reload-library`,
 `volume-up`, `volume-down`, `seek-backward`, `seek-forward`, `search`, `first-track`,
 `last-track`, `reverse-browse`, `randomize-browse`, `window-shade`, `jump-time`,
@@ -968,6 +968,8 @@ changed table is a new subscription.
 - `keymap_lines_round_trip_and_report_their_bad_forms` (in `src/settings/tests.rs`)
 - `a_saved_keymap_rebinds_and_unbinds_next_without_changing_the_default_table` (in `src/ui/shortcuts/tests.rs`)
 - `a_saved_visualization_window_chord_replaces_ctrl_shift_e` (in `src/ui/shortcuts/tests.rs`)
+- `message_for_maps_l_to_the_library_panel` (in `src/ui/shortcuts/tests.rs`)
+- `a_saved_library_panel_chord_replaces_l` (in `src/ui/shortcuts/tests.rs`)
 - `a_saved_chord_replaces_its_actions_default` (in `src/ui/shortcuts/tests.rs`)
 - `the_keymap_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `saved_keymap_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
@@ -1340,14 +1342,18 @@ refresh does not re-join and reformat every row.
   window's move is ignored by the saved main-window position. Its iced title is
   `NOSTALGIA VISUALIZATION` for that id.
 - The main window's docked library section is independent of the playlist window: the options
-  menu's `Library: Shown/Hidden` row and the remote `--library` command keep
-  `Message::ToggleLibraryPanel`, and the root `view`
+  menu's `Library: Shown/Hidden` row, the remote `--library` command, and plain or Shift-held `L`
+  keep `Message::ToggleLibraryPanel`. `L` is this project's own binding, not a Winamp one;
+  Ctrl+L remains the Play URL toggle, while Alt+L, Logo+L, Ctrl+Shift+L, Ctrl+Alt+L, and
+  Ctrl+Logo+L stay unbound. The
+  root `view`
   draws the whole normal-mode library column — the `NOSTALGIA LIBRARY` band, the
   Back/Retry/Open/Top/Sort/Reload and flat-list buttons, the search row, the browse list, and
   the library footer — exactly when `WinampPlayer::library_panel_visible` holds. The library
   section is open on a first launch, the flag is saved per `## Settings persistence`, and hiding it
   keeps the title bar, Now Playing bar, seek bar, transport row, and equalizer section drawn without
-  changing any playback, equalizer, browse, search, selection, or window-size state.
+  changing any playback, equalizer, browse, search, selection, or window-size state. Shade mode
+  leaves the flag alone.
 - The main transport row's fixed-width options button (`≡`, the glyph part 2/4 of the
   pixel-font split swapped the lightning `⚡` in for so the shape face draws it crisp)
   follows `PL`, separated by the row's
@@ -1441,6 +1447,8 @@ tiny-skia renderer.
 - `toggle_library_panel_hides_and_restores_the_library_section` (in `src/ui/tests/panels_tests.rs`)
 - `e_toggles_the_equalizer_panel_from_the_keyboard` (in `src/ui/tests/shortcuts_tests.rs`)
 - `e_in_shade_mode_leaves_the_equalizer_panel_alone` (in `src/ui/tests/shortcuts_tests.rs`)
+- `l_toggles_the_library_panel_from_the_keyboard` (in `src/ui/tests/shortcuts_tests.rs`)
+- `l_in_shade_mode_leaves_the_library_panel_alone` (in `src/ui/tests/shortcuts_tests.rs`)
 - `alt_e_toggles_the_playlist_window_and_back` (in `src/ui/tests/shortcuts_tests.rs`)
 - `alt_e_in_shade_mode_still_toggles_the_playlist_window` (in `src/ui/tests/shortcuts_tests.rs`)
 - `alt_g_toggles_the_equalizer_panel` (in `src/ui/tests/shortcuts_tests.rs`)
@@ -1484,6 +1492,8 @@ LED markers, lit `theme::led_on()` while the flag is on, with the chrome raised 
 state — the options menu keeps its `Repeat: On/Off` and `Shuffle: On/Off` text rows through
 `repeat_label`/`shuffle_label`).
 The equalizer's EQ and AUTO buttons sink while on, through `eq_toggle` and `auto_toggle` (2026-10-27).
+Plain and Shift-held L joined the docked library section's toggle as the same message through the
+configurable `library-panel` action (2026-12-11).
 
 ## Playlist window
 

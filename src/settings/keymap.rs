@@ -199,6 +199,10 @@ pub(crate) const ACTIONS: &[ActionDef] = &[
         defaults: &[chord(character('e'))],
     },
     ActionDef {
+        name: "library-panel",
+        defaults: &[chord(character('l')), shifted(character('l'))],
+    },
+    ActionDef {
         name: "preferences",
         defaults: &[controlled(character('p'))],
     },

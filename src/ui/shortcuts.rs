@@ -17,7 +17,9 @@ use crate::settings::keymap::{ACTIONS, ChordKey, KeyChord, Keymap};
 /// for every event that binds nothing: a key release, a modifier-only change,
 /// an unbound key, or a key pressed with a chord modifier. The bound keys
 /// include R for Repeat, S for Shuffle, A for always-on-top, T for the
-/// elapsed/remaining readout, E for the equalizer panel's show/hide, Enter to
+/// elapsed/remaining readout, E for the equalizer panel's show/hide, L (or
+/// Shift+L) for the docked library panel's show/hide — this project's binding,
+/// not Winamp's, while Ctrl+L remains the Play URL panel — Enter to
 /// open the selected browse row, Backspace to step the browse list back one
 /// level, Delete to remove the showing songs list's selected row, Home and End
 /// to snap it to its first and last rows, Page Up and Page Down to scroll it
@@ -304,6 +306,7 @@ fn action_message(action: &str) -> Option<Message> {
         "always-on-top" => Some(Message::ToggleAlwaysOnTop),
         "time-display" => Some(Message::ToggleTimeDisplay),
         "equalizer-panel" => Some(Message::ToggleEqualizerPanel),
+        "library-panel" => Some(Message::ToggleLibraryPanel),
         "preferences" => Some(Message::TogglePreferences),
         "jump-file" => Some(Message::ToggleJumpFile),
         "play-url" => Some(Message::TogglePlayUrl),
@@ -476,7 +479,10 @@ fn seek_percent_shortcut(key: &Key, location: Location, modifiers: Modifiers) ->
 /// The classic Winamp main-window bindings: Z previous, X play, C pause, V
 /// stop, B next, R repeat, S shuffle, A toggles always-on-top, T switches the
 /// large readout between elapsed and remaining time, E shows or hides the
-/// equalizer panel, Enter opens the selected browse row, Backspace steps the
+/// equalizer panel, L (or Shift+L) shows or hides the docked library panel
+/// through the configurable `library-panel` action ahead of this classic table
+/// (this project's binding, not Winamp's, while Ctrl+L remains the Play URL
+/// panel), Enter opens the selected browse row, Backspace steps the
 /// browse list back one level, Delete removes the showing songs list's
 /// selected row (plain only: Shift, like the chord modifiers, stays out so
 /// Delete cannot ride a chord the user meant for the window manager), Home and

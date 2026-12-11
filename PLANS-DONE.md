@@ -5,6 +5,81 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Keyboard: show and hide the docked library panel with `L` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** The docked library panel's only route today is the OPTIONS menu's `Library: Shown/Hidden`
+row. The equalizer panel, by contrast, has plain/Shift-held `E`, physical Alt+G, and the
+rebindable `equalizer-panel` action; the library panel has no keyboard binding and no entry in
+the configurable keymap. Add plain/Shift-held `L` as the default chord for a new configurable
+`library-panel` action publishing the existing `Message::ToggleLibraryPanel`. Nostalgia's docked
+library has no Winamp 2.x counterpart, so `L` ("library") is this project's binding, not a
+classic one; putting it in `ACTIONS` lets the settings file move or unbind it like every other
+action. It is the same layout-only toggle as the OPTIONS row: it changes no playback, equalizer,
+browse, search, or selection state, and it does nothing while the window is shaded (where no
+library is drawn).
+
+**Approach.**
+
+- `src/settings/keymap.rs`: add an `ActionDef` for `library-panel` to `ACTIONS` directly after the
+  `equalizer-panel` entry, with `defaults: &[chord(character('l')), shifted(character('l'))]`.
+  Both defaults are needed: `bound_action` matches an action's default chords with exact
+  modifier bits, and unlike the classic table's plain-letter arms it grants a new `ACTIONS`-only
+  action no Shift leniency, so a lone plain chord would leave Shift+L unbound. The action can be
+  moved with `key-library-panel=<keysym>` and unbound with an empty value.
+- `src/ui/shortcuts.rs`: add `"library-panel" => Some(Message::ToggleLibraryPanel)` to
+  `action_message`. No arm in `shortcut()` or `panel_shortcut()` is needed: `message_for_with`
+  consults `ACTIONS` through `bound_action` before `classic_message_for`, so the defaults and
+  saved overrides both resolve there. Extend the module doc's binding list (and the `shortcut()`
+  doc's plain-letter list) to name `L` for the docked library panel, saying it is this project's
+  binding and that Ctrl+L remains the Play URL toggle.
+- `src/ui/shortcuts/tests.rs`: add `message_for_maps_l_to_the_library_panel` — plain and
+  Shift-held `l`/`L` map to `Message::ToggleLibraryPanel`, Ctrl+L still maps
+  `Message::TogglePlayUrl`, and Alt+L, Logo+L, Ctrl+Shift+L, Ctrl+Alt+L, and Ctrl+Logo+L stay
+  unbound. Add `a_saved_library_panel_chord_replaces_l` — `keymap.set("library-panel",
+  "ctrl+shift+u")` succeeds and that chord maps the toggle while plain and Shift-held L stop
+  answering, and an empty value unbinds it. In the existing `message_for_maps_ctrl_l_to_play_url`,
+  drop `Modifiers::NONE` and `Modifiers::SHIFT` from its unbound loop (plain and Shift-held L now
+  map the library panel) while keeping its chord-modifier entries.
+- `src/ui/tests/shortcuts_tests.rs`: add `l_toggles_the_library_panel_from_the_keyboard`, modeled
+  on `e_toggles_the_equalizer_panel_from_the_keyboard`: with no overrides, map plain `L` then
+  Shift-held `L` through `shortcuts::message_for`, dispatch each through `update` with
+  `assert_message_schedules_no_work`, and see `library_panel_visible` flip off and back on. Add
+  `l_in_shade_mode_leaves_the_library_panel_alone`, modeled on
+  `e_in_shade_mode_leaves_the_equalizer_panel_alone`: on a shaded player the mapped message
+  schedules no work and leaves `library_panel_visible` unchanged.
+- `docs/usage.md`: in the keyboard paragraph, after the `E`/Alt+E/Alt+G sentence, say `L` (or
+  Shift+L) shows and hides the docked library panel exactly like the OPTIONS menu's `Library:
+  Shown/Hidden` row, changing no playback, browse, search, or selection state, and does nothing
+  while the window is shaded. Add `library-panel` to the `key-<action>=` action-name list after
+  `equalizer-panel`.
+- `docs/invariants.md`: add `library-panel` to `## Configurable keymap`'s action-name list after
+  `equalizer-panel` and the two new shortcut tests to its `Pinned by`. In `## UI layout`'s
+  docked-library bullet, record that plain or Shift-held `L` dispatches the same
+  `Message::ToggleLibraryPanel`, that Ctrl, Alt, and Logo chords with L stay unbound (Ctrl+L
+  remains the Play URL toggle), and that shade mode leaves the flag alone; add the two new UI test
+  names to that section's `Pinned by` and note the binding in its `History`.
+
+**Files touched.** `src/settings/keymap.rs`, `src/ui/shortcuts.rs`,
+`src/ui/shortcuts/tests.rs`, `src/ui/tests/shortcuts_tests.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With no keymap overrides, pressing `L` or Shift+L on an unshaded window hides the `NOSTALGIA
+  LIBRARY` band, browse controls, search box, list, and footer, and a second press restores them,
+  exactly as clicking the OPTIONS `Library: Shown/Hidden` row does; playback, equalizer state, the
+  showing list, a search, and the selection are unchanged and no follow-up work is scheduled.
+- On a shaded window, `L` and Shift+L leave `library_panel_visible` and the drawn window unchanged.
+- Ctrl+L still opens and closes the Play URL panel, not the library panel; Alt+L, Logo+L,
+  Ctrl+Shift+L, Ctrl+Alt+L, and Ctrl+Logo+L do nothing.
+- With `key-library-panel=ctrl+shift+u` saved, Ctrl+Shift+U hides and restores the library panel,
+  plain L and Shift+L no longer do, and the next settings save writes
+  `key-library-panel=ctrl+shift+u`; with `key-library-panel=` saved, L and Shift+L do nothing and
+  the settings line reads `key-library-panel=`.
+- `docs/usage.md` lists `L`/Shift+L beside the other panel keys and `library-panel` among the
+  rebindable action names; `docs/invariants.md`'s two sections name the new tests.
+- `make check` passes.
+
 ### Remote control: toggle the elapsed/remaining readout and the autoscroll song name (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** The remote control reaches the transport, both separate windows, and most of the
