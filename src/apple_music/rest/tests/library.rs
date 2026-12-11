@@ -176,7 +176,7 @@ fn search_library_returns_no_songs_when_the_results_carry_no_library_songs() {
 // a plausible-looking message for every other test.
 #[test]
 fn valid_json_that_is_not_the_search_envelope_names_the_search_envelope() {
-    for body in [r#"{"data":[]}"#, r#"{"results":[]}"#] {
+    for body in [EMPTY_DATA_BODY, r#"{"results":[]}"#] {
         let error = error_over(body, |library| library.search_library(&rest_session(), "x"));
 
         assert!(
