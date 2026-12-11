@@ -595,9 +595,17 @@ pub(in crate::ui) struct WinampPlayer {
     /// built-in naming).
     pub(in crate::ui) preferences_title_text: String,
     /// The output device names the panel's device row draws, filled when the
-    /// panel opens from [`crate::apple_music::AppleMusicService::output_devices`].
-    /// Layout-only and not persisted.
+    /// panel opens from [`crate::apple_music::AppleMusicService::output_devices`]
+    /// through a task. Layout-only and not persisted.
     pub(in crate::ui) preferences_devices: Vec<String>,
+    /// Counts the device enumerations requested by opening the Preferences
+    /// panel. The reply carries the count it was requested at and applies only
+    /// while that open is still the newest one and the panel is open, so a
+    /// slow earlier list cannot replace a newer list or a pick's note. Each
+    /// open and close bumps it; a pick leaves the open that is listing the
+    /// devices current, so its reply is not thrown away. Layout-only and not
+    /// persisted.
+    pub(in crate::ui) preferences_devices_epoch: u64,
     /// The Preferences panel's device-row note after a failed enumeration or
     /// a refused pick, or while a pick is waiting for the backend's answer,
     /// cleared when the panel opens. Layout-only and not persisted.
@@ -905,6 +913,7 @@ impl WinampPlayer {
             preferences_fade_text: String::new(),
             preferences_title_text: String::new(),
             preferences_devices: Vec::new(),
+            preferences_devices_epoch: 0,
             preferences_device_note: None,
             preferences_device_epoch: 0,
             preferences_skin_text: String::new(),

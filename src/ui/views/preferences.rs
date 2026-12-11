@@ -63,6 +63,12 @@ pub const PREFERENCES_DEFAULT_DEVICE: &str = "Default";
 /// names; the backend's own error text follows it.
 pub const PREFERENCES_DEVICE_FAILURE_NOTE: &str = "Could not list output devices";
 
+/// The device row's note while opening the panel's device enumeration is in
+/// flight: the backend may still be busy with a preview download, so the list
+/// arrives when the bounded query answers rather than inside the open.
+pub const PREFERENCES_DEVICE_LIST_PENDING_NOTE: &str =
+    "Looking up the output devices; the audio backend has not answered yet";
+
 /// The device row's note when the backend missed its bounded wait for a switch
 /// instead of refusing it: the command is still queued behind a preview
 /// download, so the worker applies it once that download finishes.

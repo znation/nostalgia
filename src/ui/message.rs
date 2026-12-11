@@ -916,6 +916,14 @@ pub(crate) enum Message {
     // panel closes. No token is validated; `presentation` renders unknown
     // tokens verbatim.
     PreferencesTitleSubmitted,
+    // Opening the Preferences panel asks the backend for its output devices as
+    // a task, and its answer arrives as `PreferencesDevicesSettled`. The panel
+    // shows the list-pending note until then, so a slow query does not freeze
+    // the window.
+    PreferencesDevicesSettled {
+        epoch: u64,
+        result: Result<Vec<String>, AppleMusicError>,
+    },
     // A press on one of the Preferences panel's output-device buttons: the
     // name is forwarded to the audio backend as a task and saved once the
     // backend answers, or the empty name selects the host default. The row

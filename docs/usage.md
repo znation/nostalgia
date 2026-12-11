@@ -378,9 +378,11 @@ new submit replaces a pending one. A saved or cleared path shows `The skin appli
 launch`, because the palette is installed before the first view. A pack's `pledit.txt` supplies its `Normal`, `Current`,
 and `SelectedBG` row colors and its `NormalBG` list-well fill, so `NormalBG` replaces the base
 skin's pure-black browse and playlist well. The panel's `Output device:` row lists the host's
-output devices and highlights the saved one; clicking a name routes playback there and restarts
-the current preview from its beginning (a button reads `Default` when the host reports no names,
-and selecting it returns to the default device). A `Refresh` button beside the row's label
+output devices and highlights the saved one; the list is looked up on a background task, so the
+window keeps responding while the backend answers (the row shows `Looking up the output devices;
+the audio backend has not answered yet` until then). Clicking a name routes playback there and
+restarts the current preview from its beginning (a button reads `Default` when the host reports no
+names, and selecting it returns to the default device). A `Refresh` button beside the row's label
 re-lists the host's devices without closing the panel, so a device connected or removed since
 the panel opened appears or disappears; it clears a failed-enumeration note and leaves the saved
 pick and any pending switch alone, while a failed refresh shows the same enumeration note. A

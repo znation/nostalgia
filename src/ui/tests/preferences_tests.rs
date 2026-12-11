@@ -7,17 +7,27 @@ use super::*;
 use super::window_tests::make_current_track_known;
 use crate::settings::{DEFAULT_FADE_OUT_SECS, MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
 use crate::ui::views::{
-    PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_INVALID_NOTE,
-    PREFERENCES_SIGNED_OUT_NOTE, PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_PENDING_NOTE,
-    PREFERENCES_SKIN_RESTART_NOTE,
+    PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_LIST_PENDING_NOTE,
+    PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_INVALID_NOTE, PREFERENCES_SIGNED_OUT_NOTE,
+    PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_PENDING_NOTE, PREFERENCES_SKIN_RESTART_NOTE,
 };
 
 /// A player with the Preferences panel open over a recording backend, plus
 /// the shared state the test keeps.
 fn player_with_preferences_open() -> (Arc<RecordingAudio>, WinampPlayer, Arc<Mutex<AppState>>) {
     let (recording, mut player, state) = player_with_recording();
-    let _ = update(&mut player, Message::TogglePreferences);
+    open_preferences(&mut player);
     (recording, player, state)
+}
+
+/// Opens the Preferences panel and drives its device enumeration the way
+/// iced's runtime would: the open returns a task, its one reply is fed back
+/// through `update`, and the row then carries the backend's list or failure.
+fn open_preferences(player: &mut WinampPlayer) {
+    let task = update(player, Message::TogglePreferences);
+    for reply in task_outputs(task, "device enumeration") {
+        let _ = update(player, reply);
+    }
 }
 
 /// The default fade-length box text, derived from the default rather than
@@ -699,7 +709,7 @@ fn preferences_lists_devices_and_a_pick_is_forwarded_and_saved() {
     let store = MemorySettingsStore::default();
     player.settings_store = Some(Box::new(store.clone()));
 
-    let _ = update(&mut player, Message::TogglePreferences);
+    open_preferences(&mut player);
     assert_eq!(
         player.preferences_devices,
         vec!["Speakers".to_string(), "Headphones".to_string()]
@@ -752,7 +762,7 @@ fn toggle_preferences_reports_a_failed_device_enumeration() {
     recording.set_output_devices_error("the host refused enumeration");
     player.preferences_devices = vec!["Stale".to_string()];
 
-    let _ = update(&mut player, Message::TogglePreferences);
+    open_preferences(&mut player);
 
     assert!(player.preferences_open);
     assert!(
@@ -777,7 +787,7 @@ fn refresh_preferences_devices_replaces_the_row_without_touching_the_saved_pick(
     let store = MemorySettingsStore::default();
     player.settings_store = Some(Box::new(store.clone()));
     player.audio_device = Some("Speakers".to_string());
-    let _ = update(&mut player, Message::TogglePreferences);
+    open_preferences(&mut player);
     let saved_before = store.snapshots().len();
     let fade_before = player.preferences_fade_text.clone();
 
@@ -817,7 +827,7 @@ fn refresh_preferences_devices_replaces_the_row_without_touching_the_saved_pick(
 fn refresh_preferences_devices_recovers_from_a_failed_enumeration() {
     let (recording, mut player, _state) = player_with_recording();
     recording.set_output_devices_error("the host refused enumeration");
-    let _ = update(&mut player, Message::TogglePreferences);
+    open_preferences(&mut player);
     assert!(player.preferences_devices.is_empty());
     assert!(player.preferences_device_note.is_some());
 
@@ -840,7 +850,7 @@ fn refresh_preferences_devices_recovers_from_a_failed_enumeration() {
 fn refresh_preferences_devices_reports_a_failed_enumeration() {
     let (recording, mut player, _state) = player_with_recording();
     recording.set_output_devices(vec!["Speakers".to_string()]);
-    let _ = update(&mut player, Message::TogglePreferences);
+    open_preferences(&mut player);
     assert_eq!(player.preferences_devices, vec!["Speakers".to_string()]);
 
     recording.set_output_devices_error("the host refused enumeration");
@@ -861,7 +871,7 @@ fn refresh_preferences_devices_reports_a_failed_enumeration() {
 fn refresh_preferences_devices_keeps_pending_and_refused_notes() {
     let (recording, mut player, _state) = player_with_recording();
     recording.set_output_devices(vec!["Headphones".to_string()]);
-    let _ = update(&mut player, Message::TogglePreferences);
+    open_preferences(&mut player);
     recording.set_device_timeout(true);
     pick_device(&mut player, "Headphones");
     assert_eq!(
@@ -877,7 +887,7 @@ fn refresh_preferences_devices_keeps_pending_and_refused_notes() {
     );
 
     let (_audio, mut player, _state) = player_with_failing_audio(FailingAudio::failing_device());
-    let _ = update(&mut player, Message::TogglePreferences);
+    open_preferences(&mut player);
     pick_device(&mut player, "Broken");
     assert_eq!(
         player.preferences_device_note.as_deref(),
@@ -907,6 +917,60 @@ fn refresh_preferences_devices_is_a_noop_while_closed() {
     assert_eq!(player.preferences_device_note.as_deref(), Some("keep me"));
 }
 
+// Opening the panel's device enumeration runs as a task, not on iced's update
+// thread: the open returns with the row pending and the backend not yet
+// queried, and only the reply fills the list. An enumeration that waited for
+// the backend inside `update` would freeze the window for up to
+// `DEVICE_QUERY_TIMEOUT` while the worker is busy with a preview download.
+#[test]
+fn opening_preferences_does_not_block_the_update_thread() {
+    let (recording, mut player, _state) = player_with_recording();
+    recording.set_output_devices(vec!["Speakers".to_string()]);
+
+    let task = update(&mut player, Message::TogglePreferences);
+
+    assert!(player.preferences_open);
+    assert!(
+        player.preferences_devices.is_empty(),
+        "the list must arrive only when the enumeration task runs"
+    );
+    assert_eq!(
+        player.preferences_device_note.as_deref(),
+        Some(PREFERENCES_DEVICE_LIST_PENDING_NOTE),
+        "the row must say the list is still being looked up"
+    );
+
+    let reply = futures::executor::block_on(task_output(task, "device enumeration"));
+    let _ = update(&mut player, reply);
+    assert_eq!(player.preferences_devices, vec!["Speakers".to_string()]);
+    assert!(player.preferences_device_note.is_none());
+}
+
+// An enumeration requested by an earlier open, or for a panel that has since
+// closed, must not replace a newer open's list or clear its pending note.
+#[test]
+fn a_superseded_device_enumeration_cannot_replace_a_newer_list() {
+    let (recording, mut player, _state) = player_with_recording();
+    recording.set_output_devices(vec!["Speakers".to_string()]);
+
+    let older = update(&mut player, Message::TogglePreferences);
+    let older_reply = futures::executor::block_on(task_output(older, "older device enumeration"));
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    recording.set_output_devices(vec!["Headphones".to_string()]);
+    let newer = update(&mut player, Message::TogglePreferences);
+    let newer_reply = futures::executor::block_on(task_output(newer, "newer device enumeration"));
+
+    let _ = update(&mut player, newer_reply);
+    assert_eq!(player.preferences_devices, vec!["Headphones".to_string()]);
+
+    let _ = update(&mut player, older_reply);
+    assert_eq!(
+        player.preferences_devices,
+        vec!["Headphones".to_string()],
+        "an older open's list must not replace the newest list"
+    );
+}
 // A pick the backend could not answer within its bound is queued behind a
 // preview download, not refused: it is saved and the row notes the switch is
 // pending rather than denying a device the worker will move to.
@@ -917,7 +981,7 @@ fn a_timed_out_pick_is_saved_as_pending_instead_of_refused() {
     let store = MemorySettingsStore::default();
     player.settings_store = Some(Box::new(store.clone()));
 
-    let _ = update(&mut player, Message::TogglePreferences);
+    open_preferences(&mut player);
     recording.set_device_timeout(true);
     pick_device(&mut player, "Headphones");
 
@@ -954,7 +1018,7 @@ fn a_timed_out_pick_is_saved_as_pending_instead_of_refused() {
 fn a_device_pick_does_not_block_the_update_thread() {
     let (recording, mut player, _state) = player_with_recording();
     recording.set_output_devices(vec!["Headphones".to_string()]);
-    let _ = update(&mut player, Message::TogglePreferences);
+    open_preferences(&mut player);
 
     let task = update(
         &mut player,
@@ -984,6 +1048,33 @@ fn a_device_pick_does_not_block_the_update_thread() {
     assert_eq!(player.audio_device.as_deref(), Some("Headphones"));
 }
 
+// A pick can start while the open's device list is still being looked up (the
+// row draws a Default button meanwhile). The pick's own note is newer than the
+// list-pending note, so the arriving list fills the row without replacing the
+// pick's note.
+#[test]
+fn a_pick_during_the_device_list_query_keeps_its_note() {
+    let (recording, mut player, _state) = player_with_recording();
+    recording.set_output_devices(vec!["Speakers".to_string()]);
+
+    let open = update(&mut player, Message::TogglePreferences);
+    recording.set_device_timeout(true);
+    pick_device(&mut player, "Headphones");
+    assert_eq!(
+        player.preferences_device_note.as_deref(),
+        Some(PREFERENCES_DEVICE_PENDING_NOTE)
+    );
+
+    let list_reply = futures::executor::block_on(task_output(open, "device enumeration"));
+    let _ = update(&mut player, list_reply);
+    assert_eq!(player.preferences_devices, vec!["Speakers".to_string()]);
+    assert_eq!(
+        player.preferences_device_note.as_deref(),
+        Some(PREFERENCES_DEVICE_PENDING_NOTE),
+        "the arriving list must not replace the pick's newer note"
+    );
+}
+
 // Two picks can be in flight at once; the worker applies them in order, so the
 // newest pick's reply names the final device. An older reply that lands later
 // must not save its device over the newer pick or clear its pending note.
@@ -991,7 +1082,7 @@ fn a_device_pick_does_not_block_the_update_thread() {
 fn a_superseded_device_pick_reply_cannot_overwrite_a_newer_pick() {
     let (recording, mut player, _state) = player_with_recording();
     recording.set_output_devices(vec!["Headphones".to_string(), "Speakers".to_string()]);
-    let _ = update(&mut player, Message::TogglePreferences);
+    open_preferences(&mut player);
 
     let older = update(
         &mut player,

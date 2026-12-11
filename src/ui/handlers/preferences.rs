@@ -20,9 +20,10 @@ use iced::Task;
 use crate::music_error::{AppleMusicError, AppleMusicErrorKind};
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
 use crate::ui::views::{
-    PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_FADE_INPUT_ID,
-    PREFERENCES_INVALID_NOTE, PREFERENCES_SIGNED_OUT_NOTE, PREFERENCES_SKIN_FAILURE_NOTE,
-    PREFERENCES_SKIN_PENDING_NOTE, PREFERENCES_SKIN_RESTART_NOTE,
+    PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_LIST_PENDING_NOTE,
+    PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_FADE_INPUT_ID, PREFERENCES_INVALID_NOTE,
+    PREFERENCES_SIGNED_OUT_NOTE, PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_PENDING_NOTE,
+    PREFERENCES_SKIN_RESTART_NOTE,
 };
 use crate::ui::{Message, WinampPlayer};
 
@@ -33,9 +34,20 @@ use super::{focus_input, restore_window_before};
 /// title-format boxes from the saved values, and focuses the fade box; while
 /// shaded it first restores the window. Closing only clears the flag. The
 /// flag is layout-only and not persisted.
+///
+/// The device list arrives on a task, not here: the backend's answer is
+/// bounded by `DEVICE_QUERY_TIMEOUT` and can sit behind a preview download for
+/// that whole bound, so waiting for it in `update` would freeze the window
+/// while the panel opens. The row shows
+/// [`PREFERENCES_DEVICE_LIST_PENDING_NOTE`] until
+/// [`preferences_devices_settled`] applies the answer. Each open bumps
+/// [`WinampPlayer::preferences_devices_epoch`], so a list requested by an
+/// earlier open cannot replace a newer one; closing also bumps it, so a reply
+/// for a panel that is gone changes nothing.
 pub(in crate::ui) fn toggle_preferences(player: &mut WinampPlayer) -> Task<Message> {
     if player.preferences_open {
         player.preferences_open = false;
+        player.preferences_devices_epoch += 1;
         return Task::none();
     }
     player.close_transient_panels();
@@ -45,25 +57,77 @@ pub(in crate::ui) fn toggle_preferences(player: &mut WinampPlayer) -> Task<Messa
     player.preferences_skin_text = player.skin_path.clone().unwrap_or_default();
     player.preferences_note = None;
     player.preferences_skin_note = None;
-    player.preferences_device_note = None;
-    load_output_devices(player);
-    restore_window_before(player, focus_input(PREFERENCES_FADE_INPUT_ID))
+    player.preferences_devices.clear();
+    player.preferences_device_note = Some(PREFERENCES_DEVICE_LIST_PENDING_NOTE.to_string());
+    player.preferences_devices_epoch += 1;
+    let epoch = player.preferences_devices_epoch;
+    let service = player.apple_music_service.clone();
+    let devices = Task::perform(async move { service.output_devices() }, move |result| {
+        Message::PreferencesDevicesSettled { epoch, result }
+    });
+    Task::batch([
+        restore_window_before(player, focus_input(PREFERENCES_FADE_INPUT_ID)),
+        devices,
+    ])
+}
+
+/// One settled device enumeration: `epoch` is the open's
+/// [`WinampPlayer::preferences_devices_epoch`]. A reply for a closed panel, or
+/// one a newer open or refresh superseded, changes nothing. A success fills the
+/// row with the backend's names and clears the list-pending note; a failure
+/// clears the row and shows [`PREFERENCES_DEVICE_FAILURE_NOTE`] with the
+/// backend's error. A device pick that started while the list was in flight has
+/// already put its own, newer note on the row, so an arriving enumeration leaves
+/// that note in place.
+pub(in crate::ui) fn preferences_devices_settled(
+    player: &mut WinampPlayer,
+    epoch: u64,
+    result: Result<Vec<String>, AppleMusicError>,
+) -> Task<Message> {
+    if !player.preferences_open || epoch != player.preferences_devices_epoch {
+        return Task::none();
+    }
+    let list_is_pending =
+        player.preferences_device_note.as_deref() == Some(PREFERENCES_DEVICE_LIST_PENDING_NOTE);
+    match result {
+        Ok(devices) => {
+            player.preferences_devices = devices;
+            if list_is_pending {
+                player.preferences_device_note = None;
+            }
+        }
+        Err(error) if list_is_pending => {
+            player.preferences_devices.clear();
+            player.preferences_device_note =
+                Some(format!("{PREFERENCES_DEVICE_FAILURE_NOTE}: {error}"));
+        }
+        // A pick that started while the list was in flight put its own, newer
+        // note on the row; the arriving list must not replace it.
+        Err(_) => {}
+    }
+    Task::none()
 }
 
 /// Asks the backend for the host's output-device names and fills the
 /// Preferences device row from the answer: a success replaces the row's names
-/// and clears an enumeration-failure note (only that note, so a pending-switch
-/// or refused-pick note stays), while a failure clears the row and draws
-/// [`PREFERENCES_DEVICE_FAILURE_NOTE`] with the backend's error. The saved pick
-/// and any in-flight switch are untouched.
+/// and clears an enumeration-failure or list-pending note (only those, so a
+/// pending-switch or refused-pick note stays), while a failure clears the row
+/// and draws [`PREFERENCES_DEVICE_FAILURE_NOTE`] with the backend's error. It
+/// also bumps [`WinampPlayer::preferences_devices_epoch`], so a list an earlier
+/// open is still waiting for cannot replace this one. The saved pick and any
+/// in-flight switch are untouched.
 fn load_output_devices(player: &mut WinampPlayer) {
+    player.preferences_devices_epoch += 1;
     match player.apple_music_service.output_devices() {
         Ok(devices) => {
             player.preferences_devices = devices;
             if player
                 .preferences_device_note
                 .as_deref()
-                .is_some_and(|note| note.starts_with(PREFERENCES_DEVICE_FAILURE_NOTE))
+                .is_some_and(|note| {
+                    note.starts_with(PREFERENCES_DEVICE_FAILURE_NOTE)
+                        || note == PREFERENCES_DEVICE_LIST_PENDING_NOTE
+                })
             {
                 player.preferences_device_note = None;
             }
@@ -79,10 +143,11 @@ fn load_output_devices(player: &mut WinampPlayer) {
 /// A press on the Preferences panel's `Refresh` button: ask the backend for
 /// the host's output-device names again and redraw the device row in place, so
 /// a device connected or removed since the panel opened appears or disappears
-/// without closing it. The press touches only the row's names and an
-/// enumeration-failure note: the saved pick, a pending switch, a refused
-/// pick's note, playback, and every other row stay as they are. A no-op while
-/// the panel is closed.
+/// without closing it. The press touches only the row's names, an
+/// enumeration-failure note, and a list-pending note: the saved pick, a pending
+/// switch, a refused pick's note, playback, and every other row stay as they
+/// are. It also supersedes a list an earlier open is still waiting for by
+/// bumping the list epoch. A no-op while the panel is closed.
 pub(in crate::ui) fn refresh_preferences_devices(player: &mut WinampPlayer) -> Task<Message> {
     if !player.preferences_open {
         return Task::none();

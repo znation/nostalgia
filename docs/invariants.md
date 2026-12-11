@@ -5865,16 +5865,23 @@ relay a switch, so `SilentOutput::set_output_device` refuses one with a plain `O
 the silence and the restart (never `Timeout`, which the row would save as pending); a Preferences
 pick therefore draws that refusal and leaves the saved pick unchanged instead of claiming a
 switch that never happened. A `Stop` clears the remembered URL, and a failed
-play clears it too. Opening the Preferences panel asks the backend for the device list; a failed
-enumeration clears the row and shows `PREFERENCES_DEVICE_FAILURE_NOTE` with the backend's error,
-and a query that misses `DEVICE_QUERY_TIMEOUT` names the bound in its error and carries
-`AppleMusicErrorKind::Timeout`, so a deadline is not reported as an enumeration refusal, while a
-refused pick keeps the old device, leaves the saved pick unchanged, and shows the backend's error
-as the row's note. A `Refresh` press asks again while the panel is open (a no-op while it is
-closed): a success replaces the row's names and clears only a note that starts with
-`PREFERENCES_DEVICE_FAILURE_NOTE`, so a pending-switch or refused-pick note stays, and a failure
-clears the row and shows that same note with the backend's error; the saved pick and any in-flight
-switch are untouched. A timed-out pick instead saves the pick and shows
+play clears it too. Opening the Preferences panel asks the backend for the device list on a task,
+not inside `update`: the query is bounded by `DEVICE_QUERY_TIMEOUT` and can sit behind a preview
+download for that whole bound, so the row shows `PREFERENCES_DEVICE_LIST_PENDING_NOTE` until the
+answer arrives instead of freezing the window. A failed enumeration clears the row and shows
+`PREFERENCES_DEVICE_FAILURE_NOTE` with the backend's error, and a query that misses
+`DEVICE_QUERY_TIMEOUT` names the bound in its error and carries `AppleMusicErrorKind::Timeout`, so
+a deadline is not reported as an enumeration refusal. Each open and close bumps
+`WinampPlayer::preferences_devices_epoch`, and a reply applies only while its epoch is current and
+the panel is open, so a slow list cannot replace a newer list. A list reply replaces or clears only
+the list-pending note, so a device pick that started while the list was in flight keeps its newer
+note; a refused pick keeps the old device, leaves the saved pick unchanged, and shows the backend's
+error as the row's note. A `Refresh` press asks again while the panel is open (a no-op while it is
+closed), superseding a list an earlier open is still waiting for: a success replaces the row's
+names and clears only an enumeration-failure or list-pending note, so a pending-switch or
+refused-pick note stays, and a failure clears the row and shows the enumeration-failure note with
+the backend's error; the saved pick and any in-flight switch are untouched. A timed-out pick
+instead saves the pick and shows
 `PREFERENCES_DEVICE_PENDING_NOTE`, so the row does not deny a device the worker switches to when
 the queued command runs. The pick's forward runs as a task on iced's executor, not inside
 `update`, because the backend's answer is bounded by `DEVICE_OPEN_TIMEOUT` and the command can sit
@@ -5894,8 +5901,9 @@ plus `SilentOutput::set_output_device` in `src/audio/silent.rs`;
 `AppleMusicService::{output_devices, set_output_device}` in
 `src/apple_music/playback/output.rs`; `Settings::{audio_device, set_audio_device}` and the
 `audio_device=` codec; `WinampPlayer::{audio_device, preferences_devices,
-preferences_device_note, preferences_device_epoch}`, `handlers::preferences::{toggle_preferences,
-refresh_preferences_devices, preferences_device_picked, preferences_device_settled}`, and
+preferences_devices_epoch, preferences_device_note, preferences_device_epoch}`,
+`handlers::preferences::{toggle_preferences, refresh_preferences_devices,
+preferences_devices_settled, preferences_device_picked, preferences_device_settled}`, and
 `views::view_preferences_overlay`; and
 `adopt_saved_settings`.
 
@@ -5916,8 +5924,11 @@ refresh_preferences_devices, preferences_device_picked, preferences_device_settl
 - `refresh_preferences_devices_reports_a_failed_enumeration` (in `src/ui/tests/preferences_tests.rs`)
 - `refresh_preferences_devices_keeps_pending_and_refused_notes` (in `src/ui/tests/preferences_tests.rs`)
 - `refresh_preferences_devices_is_a_noop_while_closed` (in `src/ui/tests/preferences_tests.rs`)
+- `opening_preferences_does_not_block_the_update_thread` (in `src/ui/tests/preferences_tests.rs`)
+- `a_superseded_device_enumeration_cannot_replace_a_newer_list` (in `src/ui/tests/preferences_tests.rs`)
 - `a_timed_out_pick_is_saved_as_pending_instead_of_refused` (in `src/ui/tests/preferences_tests.rs`)
 - `a_device_pick_does_not_block_the_update_thread` (in `src/ui/tests/preferences_tests.rs`)
+- `a_pick_during_the_device_list_query_keeps_its_note` (in `src/ui/tests/preferences_tests.rs`)
 - `a_superseded_device_pick_reply_cannot_overwrite_a_newer_pick` (in `src/ui/tests/preferences_tests.rs`)
 - `a_refused_pick_or_saved_device_keeps_the_current_device` (in `src/ui/tests/preferences_tests.rs`)
 - `preferences_overlay_draws_device_names_and_publishes_a_pick` (in `src/ui/views/tests/chrome.rs`)
@@ -5934,6 +5945,10 @@ Updated 2026-12-11: the device pick forwards as a task instead of inside `update
 busy with a preview download cannot freeze the window for the switch's bound; the row shows the
 pending note while the answer is in flight, and `preferences_device_epoch` binds each reply to its
 pick.
+Updated 2026-12-11: opening the panel's device enumeration also runs as a task, with
+`preferences_devices_epoch` binding its reply to the open (and to no later close), so a slow
+backend cannot freeze the window while Preferences opens; a pick during the query keeps its own
+note, and the arriving list still fills the row.
 Updated 2026-12-11: `SilentOutput::set_output_device` refuses a switch it cannot make instead of
 reporting success, so the Preferences row shows the silent fallback rather than saving an
 ineffective pick.
