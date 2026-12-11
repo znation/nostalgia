@@ -3280,12 +3280,22 @@ MusicKit user token, an expired developer token — is classified at the transpo
 fetches reach the report through `fetch_into`/`fetch_level`, whose futures return
 `AppleMusicError`, so a stale-sign-in failure is recognizable without parsing the status text. The browse failure report
 (both the stderr line and the text the `*LoadFailed` message shows in the browse panel) appends
-the recovery hint naming sign-in again; non-auth failures report byte-identically to a plain
-failure's format.
+the recovery hint naming the `Sign in again` button, and the browse panel draws that button
+under the report on every level — the button re-runs the blocking `MusicKit` sign-in flow with
+the stored session's developer token on the named `nostalgia-signin` thread, stores the fresh
+session on success (leaving a failed flow's stored session in place), and refetches the
+artists list and any flat list showing the way `SessionReady` does; the flow is a no-op while
+one is pending and always clears its pending flag. Non-auth failures report byte-identically
+to a plain failure's format, draw no button, and never carry the auth hint.
 
 **Enforced by.** `UreqTransport::request`'s non-success branch in
 `src/apple_music/rest/transport.rs` (the 401/403 → `AppleMusicError::new_auth` classification)
-and `fetch_failure_report` in `src/ui/loading.rs` (the hint, held in `AUTH_RECOVERY_HINT`).
+and `fetch_failure_report`/`report_names_auth_failure` in `src/ui/loading.rs` (the hint, held
+in `AUTH_RECOVERY_HINT`, and the suffix predicate the placeholder button keys on);
+`AppleMusicService::sign_in_again`/`sign_in_again_with` in `src/apple_music.rs` with
+`threads::sign_in_on_thread` in `src/apple_music/threads.rs` (the repeated flow and its
+session store); `handlers::browse::sign_in` in `src/ui/handlers/browse/sign_in.rs` (the press
+and reply arms).
 
 **Pinned by.**
 - `an_http_401_reply_is_classified_as_an_auth_error_with_todays_message` (in `src/apple_music/rest/tests/transport.rs`)
@@ -3295,10 +3305,26 @@ and `fetch_failure_report` in `src/ui/loading.rs` (the hint, held in `AUTH_RECOV
 - `the_kind_survives_clone_and_equality` (in `src/music_error.rs`)
 - `an_auth_error_report_appends_the_sign_in_hint` (in `src/ui/loading.rs`)
 - `fetch_failure_report_names_the_fetch_and_includes_the_error` (in `src/ui/loading.rs`)
+- `the_auth_hint_marks_its_report_and_only_its_report` (in `src/ui/loading.rs`)
+- `an_auth_failure_placeholder_draws_the_sign_in_again_button_under_it` (in `src/ui/views/tests/browse.rs`)
+- `a_failure_without_the_auth_hint_draws_no_sign_in_again_button` (in `src/ui/views/tests/browse.rs`)
+- `root_view_offers_sign_in_again_only_for_an_auth_failure` (in `src/ui/tests/screen_tests.rs`)
+- `pressing_sign_in_again_marks_pending_and_a_second_press_is_a_no_op` (in `src/ui/tests/sign_in_tests.rs`)
+- `pressing_sign_in_again_without_a_stored_session_clears_pending_with_a_failed_reply` (in `src/ui/tests/sign_in_tests.rs`)
+- `a_failed_sign_in_reply_clears_pending_without_refetching` (in `src/ui/tests/sign_in_tests.rs`)
+- `a_finished_sign_in_again_refetches_the_showing_level_and_renders_its_rows` (in `src/ui/tests/sign_in_tests.rs`)
+- `sign_in_again_with_stores_the_fresh_session_over_the_stale_one` (in `src/apple_music/tests/threads_and_session.rs`)
+- `sign_in_again_with_a_failed_flow_keeps_the_session_and_reports_the_line` (in `src/apple_music/tests/threads_and_session.rs`)
+- `sign_in_again_without_a_session_names_the_missing_token` (in `src/apple_music/tests/threads_and_session.rs`)
+- `sign_in_again_repeats_the_stored_session_developer_token` (in `src/apple_music/tests/threads_and_session.rs`)
+- `sign_in_again_runs_on_the_named_thread_and_surfaces_a_panic_as_an_error` (in `src/apple_music/tests/threads_and_session.rs`)
 
 **History.** Added 2026-10-30 when a stale stored MusicKit token was found to seed a session
 whose every signed-in fetch fails with a bare `HTTP 401/403` report, indistinguishable from any
-other REST failure.
+other REST failure. Extended 2026-12-11 by the feature role, landing the plan
+"Re-authenticate without a restart after an auth failure": the report named the recovery but
+the only way to reach it was quitting; the report now carries the `Sign in again` button and
+the blocking flow it re-runs.
 
 ## REST rate limiting
 

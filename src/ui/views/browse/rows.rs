@@ -15,6 +15,7 @@ use iced::{
 };
 
 use crate::library::{Album, Song};
+use crate::ui::loading::report_names_auth_failure;
 use crate::ui::{CurrentView, Message, style, theme};
 
 use super::super::spacer;
@@ -210,6 +211,18 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
                 .size(ROW_TEXT_SIZE)
                 .font(theme::ui_font()),
         );
+        // An auth-kind failure's report ends with the auth recovery hint
+        // (see `loading::report_names_auth_failure`) — the one failure the
+        // panel can fix in place. The button re-runs the `MusicKit` sign-in
+        // flow through `Message::SignInAgain`, so a stale token no longer
+        // means quitting and relaunching; every other report stays text-only.
+        // Erase the button to `Element` before pushing: `Button` is invariant
+        // over its content lifetime, so its `Button<'static>` form cannot
+        // coerce into this column's `Element<'a>` — its element form can.
+        if report_names_auth_failure(empty_label) {
+            let button = super::super::labeled_button("Sign in again", Message::SignInAgain);
+            column = column.push(Element::from(button));
+        }
     }
 
     Scrollable::new(column)

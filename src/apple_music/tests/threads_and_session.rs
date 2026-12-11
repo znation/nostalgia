@@ -500,3 +500,116 @@ fn an_unreusable_saved_sign_in_is_reported_and_the_browser_flow_still_runs() {
         );
     }
 }
+
+// The re-authentication flow (`sign_in_again`, the `Sign in again` button's
+// service run): it repeats the blocking flow with the *stored* session's
+// developer token and stores the fresh session over the stale one, so a
+// mid-run auth rejection is recoverable without a restart.
+#[tokio::test]
+async fn sign_in_again_with_stores_the_fresh_session_over_the_stale_one() {
+    let service = test_service();
+    service
+        .authenticate_with("developer-token", &|_| Ok(sign_in_session()))
+        .unwrap();
+
+    service
+        .clone()
+        .sign_in_again_with(|_| Ok(rest_session()))
+        .await
+        .unwrap();
+
+    assert_eq!(service.session(), Some(rest_session()));
+}
+
+// A failed flow leaves the stored session in place — a failed
+// re-authentication must not widen a stale-token failure into a signed-out
+// state — and reports the failure through the reporter seam with the same
+// wording the startup sign-in uses.
+#[tokio::test]
+async fn sign_in_again_with_a_failed_flow_keeps_the_session_and_reports_the_line() {
+    let (service, recorder) = test_service_with_reporter();
+    service
+        .authenticate_with("developer-token", &|_| Ok(sign_in_session()))
+        .unwrap();
+
+    let error = service
+        .clone()
+        .sign_in_again_with(|_| Err(AppleMusicError::new("flow failed")))
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.to_string(), "flow failed");
+    assert_eq!(service.session(), Some(sign_in_session()));
+    let recorded = recorder.recorded();
+    assert_eq!(recorded.len(), 1, "the failure must raise one line");
+    let (channel, line) = recorded.first().unwrap();
+    assert_eq!(*channel, ReportChannel::Stderr);
+    assert_eq!(line, "Apple Music sign-in failed: flow failed");
+}
+
+// Without a stored session there is no developer token to repeat the flow
+// with, so the service answers `Err` before running anything — the injected
+// flow below must never be reached.
+#[tokio::test]
+async fn sign_in_again_without_a_session_names_the_missing_token() {
+    let service = test_service();
+
+    let error = service
+        .sign_in_again_with(|_| panic!("no session means no flow to run"))
+        .await
+        .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "cannot sign in again: no developer token is stored"
+    );
+}
+
+// The flow repeats the stored session's developer token, not the startup
+// call's: the token the fresh session is signed in under must be the one the
+// stale session carried.
+#[tokio::test]
+async fn sign_in_again_repeats_the_stored_session_developer_token() {
+    let service = test_service();
+    service
+        .authenticate_with("developer-token", &|_| Ok(sign_in_session()))
+        .unwrap();
+
+    let seen = Arc::new(std::sync::Mutex::new(None));
+    let seen_in_flow = Arc::clone(&seen);
+    service
+        .clone()
+        .sign_in_again_with(move |token| {
+            *seen_in_flow.lock().unwrap() = Some(token.to_string());
+            Ok(rest_session())
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(
+        seen.lock().unwrap().as_deref(),
+        Some(sign_in_session().developer_token.as_str())
+    );
+}
+
+// The flow runs on the named sign-in thread, like the startup sign-in, so a
+// panic in the browser-and-callback flow is attributed to `nostalgia-signin`
+// rather than `<unnamed>`; and a thread that dies mid-flow surfaces as an
+// error rather than leaving the await pending forever.
+#[tokio::test]
+async fn sign_in_again_runs_on_the_named_thread_and_surfaces_a_panic_as_an_error() {
+    let service = test_service();
+    service
+        .authenticate_with("developer-token", &|_| Ok(sign_in_session()))
+        .unwrap();
+
+    let error = service
+        .sign_in_again_with(|_| panic!("sign-in flow panicked"))
+        .await
+        .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "the sign-in thread ended without a result"
+    );
+}

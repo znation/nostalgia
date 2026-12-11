@@ -7,6 +7,7 @@ use std::time::Duration;
 use crate::audio::{PlaybackFormat, Spectrum};
 use crate::equalizer::PresetChoice;
 use crate::library::{Album, Artist, Playlist, Song};
+use crate::music_error::AppleMusicError;
 use crate::ui::composers::Composer;
 use crate::ui::genres::Genre;
 use crate::ui::years::Year;
@@ -400,6 +401,18 @@ pub(in crate::ui) enum Message {
     // The startup sign-in stored a session: refetch the artists list and any
     // flat list showing, replacing sample rows with the signed-in library.
     SessionReady,
+    // The `Sign in again` button was pressed after an auth-kind browse
+    // failure: re-runs the blocking `MusicKit` sign-in flow with the stored
+    // session's developer token (a browser opens; the flow blocks on the
+    // service's named sign-in thread). No-op while one sign-in is already
+    // pending — see the handler.
+    SignInAgain,
+    // The re-authentication sign-in finished: `Ok` means the service stored
+    // the fresh session, so the handler refetches the artists list and any
+    // flat list showing (the same arms `SessionReady` runs); `Err` names why
+    // the flow failed, which the service already reported. Either way the
+    // pending flag clears so the button can be pressed again.
+    SignInAgainFinished(Result<(), AppleMusicError>),
     // Zips the restored last-played track's id into its title: what does the
     // id the boot `apply_to` restored name? The handler issues the service's
     // read-only `resolve_song`; the reply records the known-track entry.

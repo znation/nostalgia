@@ -364,6 +364,15 @@ impl AppleMusicService {
         Ok(())
     }
 
+    /// The line a completed-but-failed sign-in reports: the sign-in run's
+    /// name and the underlying cause. Shared by the startup sign-in
+    /// ([`Self::sign_in`]) and the re-authentication flow
+    /// ([`Self::sign_in_again`]) so the two paths cannot word their failures
+    /// differently.
+    pub(crate) fn sign_in_failure_line(error: &AppleMusicError) -> String {
+        format!("Apple Music sign-in failed: {error}")
+    }
+
     /// Runs `authorize` for `developer_token` on this service and logs whether
     /// the session was stored — through the [`Reporter`] seam, so a test can
     /// record the failure line a direct `eprintln!` would leave on stdout only.
@@ -381,12 +390,59 @@ impl AppleMusicService {
         match self.authenticate_with(developer_token, authorize) {
             Ok(()) => println!("Apple Music session stored"),
             Err(error) => {
-                self.report(
-                    ReportChannel::Stderr,
-                    format!("Apple Music sign-in failed: {error}"),
-                );
+                self.report(ReportChannel::Stderr, Self::sign_in_failure_line(&error));
             }
         }
+    }
+
+    /// Runs the blocking `MusicKit` sign-in flow again with the developer
+    /// token the stored session carries — the recovery the browse panel's
+    /// `Sign in again` button offers after a mid-run auth rejection
+    /// ([`AppleMusicErrorKind::Auth`]: the user token went stale or was
+    /// revoked, while the developer token is long-lived, so repeating it is
+    /// correct).
+    ///
+    /// Opening the browser and waiting for the loopback callback blocks like a
+    /// REST query, so the flow runs on [`threads::sign_in_on_thread`]'s named
+    /// thread and is awaited rather than run on iced's executor. On success
+    /// the fresh session is stored through [`Self::store_session`] — replacing
+    /// the stale one and waking [`Self::wait_for_session`] — and the success
+    /// line prints like the startup sign-in's; on error the report goes
+    /// through the [`Reporter`] seam with [`Self::sign_in_failure_line`]'s
+    /// wording and the stored session is left in place, so a failed
+    /// re-authentication cannot widen the failure into a signed-out state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when no session is stored (there is no
+    /// developer token to repeat the flow with) or when the flow itself fails
+    /// (see [`Self::authenticate`]).
+    pub async fn sign_in_again(self) -> Result<(), AppleMusicError> {
+        self.sign_in_again_with(browser_sign_in).await
+    }
+
+    /// [`sign_in_again`](Self::sign_in_again) with an injectable sign-in flow,
+    /// so a test drives the re-authentication without a browser and without
+    /// the real thread timing. The stored session's developer token is read
+    /// before the flow runs, so the flow that replaces it cannot run against
+    /// a token it just invalidated.
+    pub(crate) async fn sign_in_again_with(
+        self,
+        authorize: impl Fn(&str) -> Result<MusicKitSession, AppleMusicError> + Send + Sync + 'static,
+    ) -> Result<(), AppleMusicError> {
+        let Some(stored) = self.session() else {
+            return Err(AppleMusicError::new(
+                "cannot sign in again: no developer token is stored",
+            ));
+        };
+        let developer_token = stored.developer_token;
+        let fresh = threads::sign_in_on_thread(move || authorize(&developer_token)).await;
+        match &fresh {
+            Ok(_) => println!("Apple Music session stored"),
+            Err(error) => self.report(ReportChannel::Stderr, Self::sign_in_failure_line(error)),
+        }
+        self.store_session(fresh?);
+        Ok(())
     }
 
     /// Hands a service report (a failure, a skip, or a dead end) to the

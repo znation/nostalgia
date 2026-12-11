@@ -247,6 +247,14 @@ pub(in crate::ui) struct WinampPlayer {
     /// playback instead of advancing and clears it. False at launch and never
     /// persisted; manual transports neither read nor clear it.
     pub(in crate::ui) stop_after_current: bool,
+    /// Whether a re-authentication sign-in (the browse panel's `Sign in
+    /// again` button after an auth-kind browse failure) is in flight.
+    /// `Message::SignInAgain` sets it and issues the blocking flow as a task;
+    /// `Message::SignInAgainFinished` clears it whatever the outcome, so a
+    /// failed flow never leaves the button dead. While it holds, a second
+    /// `SignInAgain` press is a no-op — the browser flow must not run twice
+    /// concurrently. Never persisted and false at launch.
+    pub(in crate::ui) sign_in_pending: bool,
     /// Whether the normal-mode `NOSTALGIA EQUALIZER` band and equalizer panel
     /// are drawn. `Message::ToggleEqualizerPanel` flips it; it is open on a
     /// first launch and is saved and restored by `persist_settings_if_changed`
@@ -536,6 +544,7 @@ impl WinampPlayer {
             visualizer_visible: true,
             marquee_autoscroll: true,
             stop_after_current: false,
+            sign_in_pending: false,
             eq_panel_visible: true,
             library_panel_visible: true,
             about_visible: false,

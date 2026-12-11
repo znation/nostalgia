@@ -5,6 +5,44 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Re-authenticate without a restart after an auth failure (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
+
+**Why:** `AppleMusicErrorKind::Auth` (`src/music_error.rs:46`) already names the
+recovery as "signing in again", but the sign-in flow runs only at boot
+(`apple_music::init_service`); when the user token expires mid-run every fetch
+fails with a report and the only recovery is quitting. The failure report is
+plain text (`views::browse::rows::text::browse_placeholder`), so it cannot even
+offer the way out.
+
+**Approach:** the `*LoadFailed` messages carry only the report string, so the
+Auth kind is recognized at the one place that still knows it: the auth recovery
+hint `fetch_failure_report` appends only for an `Auth` kind. The hint's wording
+no longer says "restart the player" — it names the new way out — and
+`loading::report_names_auth_failure` keys the view on that suffix (pinned both
+directions, so no other report can conjure the button). The placeholder
+`scrollable_list` draws a `Sign in again` button under the report when the
+predicate matches. The button publishes `Message::SignInAgain`: the handler
+marks `WinampPlayer.sign_in_pending` (a second press while pending schedules
+nothing) and issues the blocking `music_kit_auth::authorize` flow through the
+service's new `sign_in_again`, which repeats the stored session's developer
+token on the named `nostalgia-signin` thread (`threads::sign_in_on_thread`, the
+oneshot off-thread seam every REST fetch already awaits — no channel
+subscription) and stores the fresh session with the existing `store_session`.
+The `Message::SignInAgainFinished` reply clears the pending flag whatever the
+outcome and, on success, refetches through `lists::session_ready` (the artists
+list plus any flat list showing); a child level (Albums, Songs, a group's
+songs) recovers by going Back and reopening it, which refetches against the
+fresh session.
+
+**Files touched:** `src/apple_music.rs` (new `sign_in_again` /
+`sign_in_again_with` / shared `sign_in_failure_line`),
+`src/apple_music/threads.rs` (`sign_in_on_thread`), `src/ui/message.rs`,
+`src/ui/player.rs` (`sign_in_pending`), `src/ui/handlers/browse/sign_in.rs`
+(new press and reply arms), `src/ui/handlers/browse/lists.rs` (generalized
+`session_ready` doc), `src/ui/mod.rs` (dispatch), `src/ui/loading.rs` (hint
+wording, visibility, predicate), `src/ui/views/browse/rows.rs` (the button),
+tests, `docs/usage.md`, `docs/invariants.md`.
+
 ### Offline browse cache (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
 
 **Why:** every browse level refetches from Apple Music on every launch, so a

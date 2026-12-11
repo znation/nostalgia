@@ -138,9 +138,22 @@ where
 /// The recovery hint the browse failure report appends when the fetch's
 /// error is an auth rejection — Apple Music answered a signed-in request with
 /// HTTP 401 or 403, meaning the stored `MusicKit` token has gone stale or
-/// revoked. The wording is pinned by a test so the hint cannot drift.
-const AUTH_RECOVERY_HINT: &str =
-    "; Apple Music rejected the signed-in request — sign in again and restart the player";
+/// revoked. The wording is pinned by a test so the hint cannot drift; it
+/// names the `Sign in again` button the panel draws under this report
+/// (see [`report_names_auth_failure`]), so a stale token no longer means
+/// quitting and relaunching.
+pub(in crate::ui) const AUTH_RECOVERY_HINT: &str = "; Apple Music rejected the signed-in request — use the Sign in again button to re-authenticate";
+
+/// Whether a browse failure report names an auth rejection — the case the
+/// browse panel answers with its `Sign in again` button. Only
+/// [`fetch_failure_report`] appends [`AUTH_RECOVERY_HINT`], and only when the
+/// fetch's error kind is [`AppleMusicErrorKind::Auth`], so the hint suffix is
+/// the exact marker: a timeout, a plain failure, and a throttled failure
+/// (whose own hint names the Retry button) never carry it. Pure, like the
+/// report formatters, so the contract is testable without a renderer.
+pub(in crate::ui) fn report_names_auth_failure(report: &str) -> bool {
+    report.ends_with(AUTH_RECOVERY_HINT)
+}
 
 /// The recovery hint the browse failure report appends when the fetch's
 /// error is a rate limit — Apple Music answered a signed-in request with
@@ -178,6 +191,45 @@ fn fetch_failure_report(context: &str, err: &AppleMusicError) -> String {
         report.push_str(THROTTLED_RECOVERY_HINT);
     }
     report
+}
+
+#[cfg(test)]
+mod report_kind_tests {
+    use super::*;
+
+    // The `Sign in again` button the browse panel draws keys on the hint
+    // suffix, so the formatter and the predicate must agree in both
+    // directions: an auth rejection's report carries the suffix, and a plain
+    // failure's, a throttled failure's (whose own hint must not confuse the
+    // predicate), and a timeout's never do.
+    #[test]
+    fn the_auth_hint_marks_its_report_and_only_its_report() {
+        let auth = fetch_failure_report(
+            "loading favorite artists",
+            &AppleMusicError::new_auth("HTTP 401 Unauthorized"),
+        );
+        assert!(report_names_auth_failure(&auth));
+
+        let plain = fetch_failure_report(
+            "loading favorite artists",
+            &AppleMusicError::new("HTTP 500 Internal Server Error"),
+        );
+        assert!(!report_names_auth_failure(&plain));
+
+        let throttled = fetch_failure_report(
+            "loading favorite artists",
+            &AppleMusicError::new_throttled("HTTP 429 Too Many Requests"),
+        );
+        assert!(!report_names_auth_failure(&throttled));
+
+        assert!(!report_names_auth_failure(&fetch_timeout_report(
+            "loading favorite artists",
+            FETCH_TIMEOUT,
+        )));
+        assert!(!report_names_auth_failure(
+            "music-library fetch failed (loading favorite artists): boom"
+        ));
+    }
 }
 
 /// Formats the playback failure report: names the offending track and

@@ -266,9 +266,11 @@ pub(in crate::ui) fn restore_view(player: &mut WinampPlayer, view: LibraryView) 
     }
 }
 
-/// The startup sign-in stored a session: refetch the artists list, and a flat
-/// list showing now, so both replace their sample-library rows with the
-/// signed-in library. Albums, Songs, and search results stay as they are.
+/// A session arrived — the startup sign-in stored one (`SessionReady`), or
+/// the browse panel's `Sign in again` flow replaced a stale one — refetch the
+/// artists list, and a flat list showing now, so both replace their
+/// sample-library rows or stale-failure reports with the signed-in library.
+/// Albums, Songs, and search results stay as they are.
 ///
 /// A saved Apple Music id for the restored last-played track can only be
 /// looked up with a session, so the sign-in also issues

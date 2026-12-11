@@ -1,0 +1,49 @@
+//! The re-authentication handlers: the `Sign in again` button the browse
+//! panel offers after an auth-kind fetch failure, and the reply that stores
+//! the fresh session and refetches.
+
+use iced::Task;
+
+use crate::apple_music::AppleMusicError;
+use crate::ui::{Message, WinampPlayer};
+
+use super::lists;
+
+/// The `Sign in again` button was pressed: re-run the blocking `MusicKit`
+/// sign-in flow with the stored session's developer token. The flow opens the
+/// browser and waits for the callback, so the service runs it on its named
+/// sign-in thread and the task only awaits the outcome — the same shape every
+/// browse fetch task already has. While one sign-in is pending a second press
+/// schedules nothing: the browser flow must not run twice concurrently. The
+/// pending flag clears on the `Message::SignInAgainFinished` reply, whatever
+/// the outcome, so a failed flow never leaves the button dead.
+pub(in crate::ui) fn sign_in_again(player: &mut WinampPlayer) -> Task<Message> {
+    if player.sign_in_pending {
+        return Task::none();
+    }
+    player.sign_in_pending = true;
+    let service = player.apple_music_service.clone();
+    Task::perform(
+        async move { service.sign_in_again().await },
+        Message::SignInAgainFinished,
+    )
+}
+
+/// The re-authentication sign-in finished: `Ok` means the service stored the
+/// fresh session, so the showing level refetches through the same arms a
+/// startup sign-in runs (`lists::session_ready` — the artists list, plus the
+/// flat list showing, plus the restored-track resolve). A child level whose
+/// fetch named its parent (Albums, Songs, a group's songs) is not refetched by
+/// this path: Back returns to its parent list, and reopening it refetches
+/// against the fresh session. `Err` was already reported by the service;
+/// clearing the pending flag is all the arm adds.
+pub(in crate::ui) fn sign_in_again_finished(
+    player: &mut WinampPlayer,
+    result: Result<(), AppleMusicError>,
+) -> Task<Message> {
+    player.sign_in_pending = false;
+    match result {
+        Ok(()) => lists::session_ready(player),
+        Err(_) => Task::none(),
+    }
+}

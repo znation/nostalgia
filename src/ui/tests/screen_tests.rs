@@ -732,3 +732,58 @@ fn options_panel_draws_over_the_player_and_drops_out_in_shade_mode() {
         "shade mode must never draw the options menu: {texts:?}"
     );
 }
+
+// The `Sign in again` button the browse panel offers after an auth-kind
+// fetch failure is drawn under the level's failure report — on any level, not
+// only Artists — and nowhere else: a plain failure (including the Artists
+// failure that draws Retry) must stay text-only.
+#[test]
+fn root_view_offers_sign_in_again_only_for_an_auth_failure() {
+    use crate::ui::loading::AUTH_RECOVERY_HINT;
+
+    let shows = |player: &WinampPlayer| {
+        captured_root_view_text_bounds(player)
+            .texts()
+            .any(|text| text == "Sign in again")
+    };
+
+    // An auth-kind failure on the Artists level draws the button beside the
+    // report.
+    let (mut player, _state) = test_player();
+    player.artists.loading = false;
+    player.artists.error = Some(format!(
+        "music-library fetch failed (loading favorite artists): HTTP 401{AUTH_RECOVERY_HINT}"
+    ));
+    assert!(
+        shows(&player),
+        "an auth-kind artists failure must draw the Sign in again button"
+    );
+
+    // The same kind of failure one level down draws it too.
+    player.current_view = CurrentView::Albums;
+    player.albums.loading = false;
+    player.albums.error = Some(format!(
+        "music-library fetch failed (loading albums for artist \"a\"): HTTP 401{AUTH_RECOVERY_HINT}"
+    ));
+    assert!(
+        shows(&player),
+        "an auth-kind albums failure must draw the Sign in again button"
+    );
+
+    // A plain failure (the same one that draws Retry on Artists) draws no
+    // button, on either level.
+    let (mut player, _state) = test_player();
+    player.artists.loading = false;
+    player.artists.error = Some("music-library fetch failed: boom".to_string());
+    assert!(
+        !shows(&player),
+        "a plain artists failure must not draw the button"
+    );
+    player.current_view = CurrentView::Songs;
+    player.songs.loading = false;
+    player.songs.error = Some("music-library fetch failed: boom".to_string());
+    assert!(
+        !shows(&player),
+        "a plain songs failure must not draw the button"
+    );
+}

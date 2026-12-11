@@ -5,7 +5,8 @@
 //! [`ordering`]; the initial load and the fetch results that fill the lists
 //! in [`fetch`], the list's scroll operations in [`scroll`], and the library
 //! search and its Clear button in [`search`]; the right-click context menu and
-//! its action rows in [`context`]. The two transitions every
+//! its action rows in [`context`]; the re-authentication flow behind the
+//! browse panel's `Sign in again` button in [`sign_in`]. The two transitions every
 //! replaced list goes through live here: the switch that leaves the search
 //! behind, and the scroll that follows each replaced list.
 
@@ -20,6 +21,7 @@ pub(in crate::ui) mod ordering;
 pub(in crate::ui) mod scroll;
 pub(in crate::ui) mod search;
 pub(in crate::ui) mod selection;
+pub(in crate::ui) mod sign_in;
 
 /// Switches the browse view from a navigation action: shows `view`, leaves any
 /// active search behind, and closes Jump to File. A replaced list's rows must

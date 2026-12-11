@@ -354,10 +354,16 @@ it. When the saved line is the one at fault the launch says so on stdout — `Ap
 reuse the saved sign-in: the user token must be a three-segment base64url JWT, but ...; the sign-in
 page will open again` — so a relaunch that suddenly shows the sign-in page again names the
 `music_kit_user_token=` line instead of looking like a first run (a token Apple Music merely
-rejects is well-formed, so that case still prints no line). Once a stale token does seed a session, its queries are not answered by the sample library —
+rejects is well-formed, so that case still prints no line). Once a stale token does seed a session, its queries are not answered by the sample library — 
 they reach Apple Music and fail with a browse-panel failure report naming the rejected sign-in
-("Apple Music rejected the signed-in request — sign in again and restart the player"), which a
-fresh browser sign-in overwrites; a throttled query (Apple Music answering HTTP 429 after too
+("Apple Music rejected the signed-in request — use the Sign in again button to re-authenticate")
+together with a `Sign in again` button drawn under that report on every browse level. Pressing
+it re-runs the browser sign-in flow with the same developer token on a background thread; a
+success stores the fresh session and refetches the failed list (the artists list and any flat
+list showing — a child level such as an album's songs recovers by going Back and reopening it,
+which refetches against the fresh session), so a stale token no longer means quitting and
+relaunching, and a failure leaves the report and the button in place to try again. a throttled
+query (Apple Music answering HTTP 429 after too
 many requests from your token — its report names the wait, `Apple Music is rate-limiting these
 requests — wait a bit, then use the panel's Retry button`, and echoes `Retry-After` when the
 reply carries one) stays signed in and only needs the browse panel's Retry button once the

@@ -70,6 +70,25 @@ pub(super) fn spawn_sign_in_thread(work: Box<dyn FnOnce() + Send>) -> Result<(),
     spawn_apple_music_thread(SIGN_IN_THREAD_NAME, "sign-in thread", work)
 }
 
+/// Runs blocking sign-in work on the named sign-in thread and awaits its
+/// result — [`off_thread`] with [`spawn_sign_in_thread`]'s thread name and
+/// sign-in wording, for the re-authentication flow: opening the browser and
+/// waiting for the loopback callback blocks like a REST query, so it cannot
+/// run on iced's executor, and a thread the OS refuses (or one that panics
+/// mid-flow) must surface as an error rather than hang the await or abort the
+/// player.
+pub(super) async fn sign_in_on_thread<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, AppleMusicError> + Send + 'static,
+) -> Result<T, AppleMusicError> {
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    spawn_sign_in_thread(Box::new(move || {
+        let _ = sender.send(work());
+    }))?;
+    receiver
+        .await
+        .map_err(|_| AppleMusicError::new("the sign-in thread ended without a result"))?
+}
+
 /// Classifies the `APPLE_MUSIC_DEVELOPER_TOKEN` read: the token to sign in
 /// with, or the reason startup sign-in is skipped.
 ///

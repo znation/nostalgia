@@ -888,3 +888,51 @@ fn a_playing_browse_row_draws_the_vendored_pixel_faces() {
         "the marker and number must sit one Tiny5 space apart: {marker:?} vs {number:?}"
     );
 }
+
+// An auth-kind failure's report ends with the auth recovery hint (see
+// `loading::report_names_auth_failure`) — the one failure the browse panel
+// can fix in place, so the placeholder gains a `Sign in again` button under
+// it that re-runs the `MusicKit` sign-in flow. Pin the presence...
+#[test]
+fn an_auth_failure_placeholder_draws_the_sign_in_again_button_under_it() {
+    use crate::ui::loading::AUTH_RECOVERY_HINT;
+
+    let report = format!(
+        "music-library fetch failed (loading favorite artists): \
+         HTTP 401 Unauthorized{AUTH_RECOVERY_HINT}"
+    );
+    let mut element = scrollable_list(std::iter::empty(), &CurrentView::Artists, 0, None, &report);
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+
+    capture.find("Sign in again");
+    // The report itself must stay drawn above the button.
+    capture.find(&report);
+}
+
+// ...and the absence: a plain failure's report is text-only, so no
+// off-hint wording (a throttle's Retry hint, a timeout, a bare failure) can
+// conjure the button.
+#[test]
+fn a_failure_without_the_auth_hint_draws_no_sign_in_again_button() {
+    for report in [
+        "music-library fetch failed (loading favorite artists): boom".to_string(),
+        "music-library fetch failed (loading favorite artists); timed out after 30s".to_string(),
+        // A throttled report carries its own hint and never the auth hint,
+        // so it must not conjure the button either.
+        "music-library fetch failed (loading favorite artists): HTTP 429 Too Many Requests; \
+         Apple Music is rate-limiting these requests — wait a bit, then use the panel's \
+         Retry button"
+            .to_string(),
+    ] {
+        let mut element =
+            scrollable_list(std::iter::empty(), &CurrentView::Songs, 0, None, &report);
+        let capture =
+            layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+
+        let drawn = capture.texts().any(|text| text == "Sign in again");
+        assert!(
+            !drawn,
+            "a non-auth failure must not draw the button: {report}"
+        );
+    }
+}
