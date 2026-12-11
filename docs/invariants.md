@@ -386,13 +386,20 @@ write the cache before the first save runs. The cache write also applies the set
 link guards before staging: a settings directory writable by group or other accounts is refused,
 and so is a `browse-cache.json` symlink owned by another account, each with a cache-specific
 stderr report that leaves the link's target untouched; a link the owner created in a private
-directory is still followed. The cached Playlists rows hold the library's own playlists alone (the saved
+directory is still followed. Both cache reads — `read_level`, and the read `write_level` does
+before rewriting — go through one bounded regular-file reader: the file is opened nonblocking and
+must be a regular file on the opened handle, and both its reported and actual lengths are capped
+at 16 MiB, because these reads run on iced's update thread and a FIFO or device planted at the
+cache path (which a legacy group-writable directory allows, and which can outlive a later
+`chmod 700`) must neither block that thread nor be read into memory. The cached Playlists rows
+hold the library's own playlists alone (the saved
 sentinel rows are not cached rows), and derived display data the model types mark `#[serde(skip)]`
 (album counts, album running times) read back zeroed, with the serving store recomposing the
 labels from that shape.
 
 **Enforced by.** `crate::settings::cache::BrowseCache` in `src/settings/cache.rs` (the JSON map
-read/rewrite, best-effort on both sides; the owner-only tree build through
+read/rewrite, best-effort on both sides; the bounded regular-file read in `read_cache_file`; the
+owner-only tree build through
 `FileStore`'s `create_owner_only_dir`; the directory-privacy and foreign-symlink refusals through
 `FileStore`'s `settings_directory_is_private` and `settings_symlink_is_foreign`, reported by
 `unsafe_cache_dir_report` and `foreign_cache_symlink_report`) and `FileStore::cache_path` in
@@ -415,6 +422,8 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `replacing_or_clearing_or_failing_a_list_drops_the_cache_note` (in `src/ui/browse/tests.rs`)
 - `a_written_level_reads_back_through_the_same_key` (in `src/settings/cache.rs`)
 - `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write` (in `src/settings/cache.rs`)
+- `read_level_refuses_a_cache_file_larger_than_the_cap` (in `src/settings/cache.rs`)
+- `read_level_refuses_a_non_regular_cache_file_without_blocking` (in `src/settings/cache.rs`)
 - `a_first_launch_cache_write_creates_the_settings_tree_owner_only` (in `src/settings/cache.rs`)
 - `a_group_writable_settings_directory_refuses_a_planted_cache_symlink` (in `src/settings/cache.rs`)
 - `a_cache_symlink_its_owner_created_in_a_private_directory_is_still_followed` (in `src/settings/cache.rs`)

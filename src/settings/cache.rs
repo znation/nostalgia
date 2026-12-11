@@ -7,7 +7,7 @@
 //! level whose cached rows are missing, empty, or unreadable falls back to
 //! the plain failure report.
 
-use std::io;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use serde::{Serialize, de::DeserializeOwned};
@@ -88,9 +88,9 @@ impl BrowseCache {
     /// of never updating again.
     pub fn write_level<T: Serialize>(&self, level: &str, rows: &[T]) {
         let Some(path) = &self.path else { return };
-        let mut map: serde_json::Map<String, serde_json::Value> = std::fs::read_to_string(path)
+        let mut map: serde_json::Map<String, serde_json::Value> = read_cache_file(path)
             .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .unwrap_or_default();
         let Ok(rows) = serde_json::to_value(rows) else {
             return;
@@ -113,11 +113,71 @@ impl BrowseCache {
     #[must_use]
     pub fn read_level<T: DeserializeOwned>(&self, level: &str) -> Option<Vec<T>> {
         let path = self.path.as_ref()?;
-        let text = std::fs::read_to_string(path).ok()?;
-        let value: serde_json::Value = serde_json::from_str(&text).ok()?;
+        let bytes = read_cache_file(path).ok()?;
+        let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
         let rows = value.get(level)?;
         serde_json::from_value(rows.clone()).ok()
     }
+}
+
+/// The largest browse-cache file either read path will take.
+///
+/// The cache holds the last successful rows for every level, so a large
+/// library is a real multi-megabyte file; a cap with room for that still bounds
+/// an accidental or hostile path. Both reads run on iced's update thread, so a
+/// huge file must not be read into memory there.
+const MAX_CACHE_BYTES: u64 = 16 * 1024 * 1024;
+
+/// Reads the cache file without trusting its path or reported length.
+///
+/// Both [`BrowseCache::read_level`] and the read [`BrowseCache::write_level`]
+/// does before rewriting happen on the iced update thread, and the settings
+/// directory beside the file can be one another account wrote while a legacy
+/// install left it group-writable (or can still hold a file it planted before
+/// the directory was tightened). A plain `read_to_string` there would block the
+/// UI forever on a planted FIFO and read a device such as `/dev/zero` — or any
+/// oversized file — until memory ran out. The open is nonblocking on Unix and
+/// the metadata comes from the opened handle, so a path swapped between naming
+/// and opening still cannot make the read block; the length check and the
+/// bounded read then refuse an oversized file even when its reported length is
+/// unreliable.
+fn read_cache_file(path: &Path) -> io::Result<Vec<u8>> {
+    let mut options = std::fs::File::options();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32);
+    }
+    let file = options.open(path)?;
+    let metadata = file.metadata()?;
+    if !metadata.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "the cache path is not a regular file",
+        ));
+    }
+    if metadata.len() > MAX_CACHE_BYTES {
+        return Err(oversized_cache_error());
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_CACHE_BYTES + 1).read_to_end(&mut bytes)?;
+    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_CACHE_BYTES {
+        return Err(oversized_cache_error());
+    }
+    Ok(bytes)
+}
+
+/// The error for a cache file larger than [`MAX_CACHE_BYTES`]; the read paths
+/// treat it like any other unreadable cache and fall back to no cache.
+fn oversized_cache_error() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!(
+            "the cache file is larger than the {} MiB cap",
+            MAX_CACHE_BYTES / (1024 * 1024)
+        ),
+    )
 }
 
 /// [`write_atomically`] after making sure the settings directory exists: on a
@@ -311,6 +371,61 @@ mod tests {
         cache.write_level(LEVEL_ARTISTS, &artists());
         let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("rewritten");
         assert_eq!(read, vec![uncached_artist_count()]);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    // Both cache reads run on the UI thread, and the cache can sit in a
+    // settings directory another account wrote while a legacy install left it
+    // group-writable, or still hold a file it planted before the directory was
+    // tightened. Trailing whitespace is valid JSON, so before the cap this file
+    // parsed and its rows were served; the fix refuses it unread.
+    #[test]
+    fn read_level_refuses_a_cache_file_larger_than_the_cap() {
+        use std::io::Write;
+
+        let root = scratch_dir("oversized");
+        let path = root.join(CACHE_FILE_NAME);
+        let mut file = std::fs::File::create(&path).unwrap();
+        let valid = format!(
+            r#"{{"{}":[{{"id":"artist-1","name":"The Sample Band"}}]}}"#,
+            LEVEL_ARTISTS
+        );
+        file.write_all(valid.as_bytes()).unwrap();
+        let padding = (MAX_CACHE_BYTES as usize + 1).saturating_sub(valid.len());
+        file.write_all(&vec![b' '; padding]).unwrap();
+        drop(file);
+        assert!(path.metadata().unwrap().len() > MAX_CACHE_BYTES);
+
+        let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+        assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    // A FIFO planted at the cache path used to make `read_to_string` wait for a
+    // writer forever, freezing iced's update thread on the next browse load.
+    // The read must refuse the non-regular file on the opened handle instead.
+    #[cfg(unix)]
+    #[test]
+    fn read_level_refuses_a_non_regular_cache_file_without_blocking() {
+        let root = scratch_dir("fifo");
+        let path = root.join(CACHE_FILE_NAME);
+        rustix::fs::mkfifoat(
+            rustix::fs::CWD,
+            &path,
+            rustix::fs::Mode::from_raw_mode(0o600),
+        )
+        .unwrap();
+        let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+        let (sender, receiver) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = sender.send(cache.read_level::<Artist>(LEVEL_ARTISTS).is_none());
+        });
+
+        assert_eq!(
+            receiver.recv_timeout(std::time::Duration::from_secs(5)),
+            Ok(true),
+            "a non-regular cache path must be refused without waiting for a writer"
+        );
         std::fs::remove_dir_all(&root).unwrap();
     }
 
