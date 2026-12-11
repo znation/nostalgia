@@ -149,14 +149,18 @@ pub(in crate::ui) fn toggle_visualization_window(player: &mut WinampPlayer) -> T
     open.map(Message::VisualizationWindowOpened)
 }
 
-/// The visualization window's open task resolved: confirm the stored id. An
-/// open already superseded by a close (the id cleared) is left alone, so a
-/// late task cannot reopen a window the state says is closed.
+/// The visualization window's open task resolved: confirm the stored id. A
+/// confirmation for any other id is a late open from before a close and
+/// reopen; it is left alone so it cannot replace the newer window's id, just
+/// as an open already superseded by a close (the id cleared) cannot reopen a
+/// window the state says is closed.
 pub(in crate::ui) fn visualization_window_opened(
     player: &mut WinampPlayer,
     id: iced::window::Id,
 ) -> Task<Message> {
-    if player.visualization_window.is_some() {
+    // `iced::window::open` returns the id it stores at once, and its task
+    // resolves with that same id, so re-storing a matching id is idempotent.
+    if player.visualization_window == Some(id) {
         player.visualization_window = Some(id);
     }
     Task::none()
@@ -228,14 +232,18 @@ pub(in crate::ui) fn restore_visualization_window(
     open.map(Message::VisualizationWindowOpened)
 }
 
-/// The playlist editor window's open task resolved: confirm the stored id. An
-/// open already superseded by a close (`playlist_window_visible` cleared) is
-/// left alone, so a late task cannot reopen the pressed state.
+/// The playlist editor window's open task resolved: confirm the stored id. A
+/// confirmation for any other id is a late open from before a close and
+/// reopen; it is left alone so it cannot replace the newer window's id, just
+/// as an open already superseded by a close (`playlist_window_visible`
+/// cleared) cannot reopen the pressed state.
 pub(in crate::ui) fn window_opened(
     player: &mut WinampPlayer,
     id: iced::window::Id,
 ) -> Task<Message> {
-    if player.playlist_window_visible {
+    // `iced::window::open` returns the id it stores at once, and its task
+    // resolves with that same id, so re-storing a matching id is idempotent.
+    if player.playlist_window_visible && player.playlist_window == Some(id) {
         player.playlist_window = Some(id);
     }
     Task::none()

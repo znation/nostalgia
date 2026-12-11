@@ -126,19 +126,27 @@ fn toggle_playlist_window_opens_then_closes() {
 }
 
 #[test]
-fn window_opened_confirms_the_playlist_id_only_while_open() {
+fn window_opened_ignores_a_stale_playlist_id() {
     let (mut player, _state) = test_player();
-    let stored = iced::window::Id::unique();
-    player.playlist_window = Some(stored);
+    let newer = iced::window::Id::unique();
+    let stale = iced::window::Id::unique();
+    player.playlist_window = Some(newer);
     player.playlist_window_visible = true;
-    let opened = iced::window::Id::unique();
 
-    assert_message_schedules_no_work(&mut player, Message::WindowOpened(opened));
-    assert_eq!(player.playlist_window, Some(opened));
+    // A close and reopen can leave an earlier open's confirmation in flight;
+    // it must not replace the newer window's id.
+    assert_message_schedules_no_work(&mut player, Message::WindowOpened(stale));
+    assert_eq!(player.playlist_window, Some(newer));
 
+    // The matching confirmation leaves the stored id in place.
+    assert_message_schedules_no_work(&mut player, Message::WindowOpened(newer));
+    assert_eq!(player.playlist_window, Some(newer));
+
+    // A close before the open task lands leaves the state alone.
     player.playlist_window_visible = false;
-    assert_message_schedules_no_work(&mut player, Message::WindowOpened(stored));
-    assert_eq!(player.playlist_window, Some(opened));
+    assert_message_schedules_no_work(&mut player, Message::WindowOpened(newer));
+    assert_eq!(player.playlist_window, Some(newer));
+    assert!(!player.playlist_window_visible);
 }
 
 #[test]

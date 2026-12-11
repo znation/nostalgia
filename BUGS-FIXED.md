@@ -5,6 +5,36 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A stale window-open confirmation replaces a newer playlist or visualization window id (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** Open the playlist or visualization window, close it, and reopen it before the first
+open's task resolves: the late `Message::WindowOpened`/`Message::VisualizationWindowOpened`
+carries the first window's id, and the handler overwrites the newer stored id with it. The
+window that is actually open is then untracked, and a later `Message::WindowClosed` for the
+stale id can clear the state of the wrong window, so a save records the auxiliary window closed
+while it is still showing.
+
+**Reproduce.** In a unit test, set `player.playlist_window` (or `player.visualization_window`)
+to a newer id and dispatch `Message::WindowOpened(stale_id)` (or
+`Message::VisualizationWindowOpened(stale_id)`): before the fix the stored id became the stale
+one; the regression tests assert it stays the newer id.
+
+**Cause.** `window_opened` adopted any id whenever the playlist window was expected open, and
+`visualization_window_opened` adopted any id whenever an id was stored. But `iced::window::open`
+returns the id it stores at once and its task resolves with that same id (`on_open.send(id)` in
+`iced_winit`), so a confirmation for a different id can only be a late open from before a close
+and reopen.
+
+**Fix.** Both handlers accept only the stored id; a confirmation for any other id leaves the
+newer id (or the closed state) alone. The message docs, the two handler docs, and the playlist
+and visualization guarantees in `docs/invariants.md` state the rule, and the two regression
+tests pin it.
+
+**Validation gap:** unclear-invariant — the existing tests asserted the opposite (a different
+confirmation id replaced the stored one) while the message docs said the id was already stored,
+so I reconstructed the rule from the iced 0.14 task source and recorded it in
+`docs/invariants.md`.
+
 ### A window-manager close of the playlist or visualization window can save it as open (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Close either auxiliary window from its window manager's close button and then exit

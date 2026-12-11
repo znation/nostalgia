@@ -549,13 +549,13 @@ pub(crate) enum Message {
     WindowIdResolved(Option<iced::window::Id>),
     // The playlist editor window's `iced::window::open` task resolved. The
     // handler already stored the id when it requested the open, so this only
-    // confirms it; a window closed before the task lands leaves the state
-    // alone.
+    // confirms it; a closed window or a different stored id (a close and
+    // reopen happened first) leaves the state alone.
     WindowOpened(iced::window::Id),
     // The visualization window's `iced::window::open` task resolved. As with
     // `WindowOpened`, the handler already stored the id when it requested the
-    // open, so this only confirms it; a close before the task lands leaves the
-    // state alone.
+    // open, so this only confirms it; a closed window or a different stored id
+    // leaves the state alone.
     VisualizationWindowOpened(iced::window::Id),
     // The window system closed a window. The playlist editor's arm clears its
     // id and `playlist_window_visible`, so the PL button stops looking pressed;

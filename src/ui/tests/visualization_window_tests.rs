@@ -30,17 +30,24 @@ fn toggle_visualization_window_opens_then_closes() {
 }
 
 #[test]
-fn visualization_window_opened_confirms_the_id_only_while_open() {
+fn visualization_window_opened_ignores_a_stale_id() {
     let (mut player, _state) = test_player();
-    let stored = iced::window::Id::unique();
-    player.visualization_window = Some(stored);
-    let opened = iced::window::Id::unique();
+    let newer = iced::window::Id::unique();
+    let stale = iced::window::Id::unique();
+    player.visualization_window = Some(newer);
 
-    assert_message_schedules_no_work(&mut player, Message::VisualizationWindowOpened(opened));
-    assert_eq!(player.visualization_window, Some(opened));
+    // A close and reopen can leave an earlier open's confirmation in flight;
+    // it must not replace the newer window's id.
+    assert_message_schedules_no_work(&mut player, Message::VisualizationWindowOpened(stale));
+    assert_eq!(player.visualization_window, Some(newer));
 
+    // The matching confirmation leaves the stored id in place.
+    assert_message_schedules_no_work(&mut player, Message::VisualizationWindowOpened(newer));
+    assert_eq!(player.visualization_window, Some(newer));
+
+    // A close before the open task lands leaves the window closed.
     player.visualization_window = None;
-    assert_message_schedules_no_work(&mut player, Message::VisualizationWindowOpened(stored));
+    assert_message_schedules_no_work(&mut player, Message::VisualizationWindowOpened(newer));
     assert_eq!(player.visualization_window, None);
 }
 

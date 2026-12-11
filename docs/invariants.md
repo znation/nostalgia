@@ -1410,6 +1410,8 @@ docked library, from the same `WinampPlayer` state:
   state and then asks the window system to close that window. `Message::WindowClosed` then
   clears the stored id, exactly as the window manager's close does; clearing the flag in the
   close message keeps that message's save point from recording the window as open.
+  `window_opened` accepts only the id the open request stored, so a stale confirmation from an
+  earlier open cannot replace a newer id after a close and reopen.
 - The window rolls up to the base skin's 14px strip. Its title bar's `□` button and a double-click
   on its drag band publish `Message::TogglePlaylistWindowShade`, as do the strip's own `□` and
   double-click; `handlers::window::toggle_playlist_window_shade` flips
@@ -1469,6 +1471,7 @@ the boot tasks; `playlist_launch_position` clamps through the same `clamp_into_m
 - `playlist_window_drag_schedules_work_only_with_an_open_playlist_id` (in `src/ui/tests/playlist_window_tests.rs`)
 - `close_playlist_window_schedules_work_only_with_an_open_playlist_id` (in `src/ui/tests/playlist_window_tests.rs`)
 - `the_playlist_close_button_saves_the_window_closed_at_once` (in `src/ui/tests/window_tests.rs`)
+- `window_opened_ignores_a_stale_playlist_id` (in `src/ui/tests/window_tests.rs`)
 - `playlist_window_restore_opens_only_when_the_saved_flag_holds` (in `src/ui/tests/window_tests.rs`)
 - `saved_playlist_window_state_is_adopted_at_boot` (in `src/ui/tests/window_tests.rs`)
 - `window_moved_stores_the_playlist_and_main_positions_independently` (in `src/ui/tests/window_tests.rs`)
@@ -1482,8 +1485,10 @@ independently of the main and playlist windows. `handlers::window::toggle_visual
 opens `visualization_window_settings()` — an undecorated, unresizable 480×270 window — and stores
 the id `iced::window::open` returns immediately in `WinampPlayer::visualization_window`, so a
 second choice closes it before the open task lands; closing clears the id at once and
-`Message::WindowClosed` confirms it. `visualization_window_opened` confirms the stored id only
-while the id is still present, so a late open task cannot reopen a closed window.
+`Message::WindowClosed` confirms it. `visualization_window_opened` accepts only the stored id: a
+confirmation for a different id is a late open from before a close and reopen and leaves the
+newer id (or the closed state) alone, so a late task can neither reopen a closed window nor
+replace a newer one.
 `Message::VisualizationWindowDragged` schedules `iced::window::drag` for the stored id and is a
 no-op without one; `Message::CloseVisualizationWindow` closes only that window. Closing the
 visualization window through the window manager leaves the main window running, while the main
@@ -1544,7 +1549,7 @@ scope_column_for, peak_marker_color}`;
 
 - `visualization_window_settings_are_undecorated_and_fixed_size` (in `src/ui/tests/visualization_window_tests.rs`)
 - `toggle_visualization_window_opens_then_closes` (in `src/ui/tests/visualization_window_tests.rs`)
-- `visualization_window_opened_confirms_the_id_only_while_open` (in `src/ui/tests/visualization_window_tests.rs`)
+- `visualization_window_opened_ignores_a_stale_id` (in `src/ui/tests/visualization_window_tests.rs`)
 - `window_closed_clears_the_visualization_id_and_ignores_foreign_ids` (in `src/ui/tests/visualization_window_tests.rs`)
 - `a_close_request_for_the_visualization_window_closes_only_it` (in `src/ui/tests/visualization_window_tests.rs`)
 - `the_close_button_closes_only_the_visualization_window` (in `src/ui/tests/visualization_window_tests.rs`)
