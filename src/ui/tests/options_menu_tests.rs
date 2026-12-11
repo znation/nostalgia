@@ -99,6 +99,7 @@ fn options_choice_applies_each_toggle_and_closes_the_panel() {
         OptionsChoice::Autoscroll,
         OptionsChoice::Visualizer,
         OptionsChoice::VisualizationWindow,
+        OptionsChoice::PlaylistWindow,
         OptionsChoice::EqualizerPanel,
         OptionsChoice::LibraryPanel,
     ]
@@ -166,10 +167,10 @@ fn options_choice_applies_each_toggle_and_closes_the_panel() {
                 OptionsChoice::Visualizer => {
                     (before.0, before.1, !before.2, before.3, before.4, before.5)
                 }
-                // The window id is not part of this flag snapshot; the
-                // dedicated test covers the open/close, so only the other
+                // The window ids are not part of this flag snapshot; the
+                // dedicated tests cover the open/close, so only the other
                 // flags staying put is asserted here.
-                OptionsChoice::VisualizationWindow => {
+                OptionsChoice::VisualizationWindow | OptionsChoice::PlaylistWindow => {
                     (before.0, before.1, before.2, before.3, before.4, before.5)
                 }
                 OptionsChoice::EqualizerPanel => {
@@ -262,6 +263,31 @@ fn options_visualization_window_row_opens_and_closes_the_window() {
     assert_eq!(player.visualization_window, None);
     assert_message_schedules_no_work(&mut player, Message::WindowClosed(id));
     assert_eq!(player.visualization_window, None);
+}
+
+// The playlist row opens the separate editor through the same shared toggle
+// as the PL button and Alt+E, closes the menu, and a second press closes it.
+#[test]
+fn options_playlist_window_row_opens_and_closes_the_window() {
+    let (mut player, _state) = test_player();
+    player.options_visible = true;
+    player.options_selected = OptionsRow::ALL
+        .iter()
+        .position(|row| matches!(row, OptionsRow::PlaylistWindow))
+        .expect("the playlist window row is in the menu");
+
+    assert_message_schedules_work(&mut player, Message::OptionsActivate);
+    assert!(!player.options_visible);
+    let id = player
+        .playlist_window
+        .expect("choosing the row must open the window and store its id");
+    assert!(player.playlist_window_visible);
+
+    assert_message_schedules_work(&mut player, Message::TogglePlaylistWindow);
+    assert!(!player.playlist_window_visible);
+    assert_message_schedules_no_work(&mut player, Message::WindowClosed(id));
+    assert_eq!(player.playlist_window, None);
+    assert!(!player.playlist_window_visible);
 }
 
 #[test]

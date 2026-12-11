@@ -25,6 +25,12 @@ pub(crate) fn limits() -> Limits {
     Limits::new(Size::ZERO, Size::new(1000.0, 1000.0))
 }
 
+/// The main window's default bounds, for a capture that must prove a view
+/// fits the real window rather than the generous [`limits`] square.
+pub(crate) fn window_limits() -> Limits {
+    Limits::new(Size::ZERO, Size::new(1024.0, 768.0))
+}
+
 /// Builds iced's headless tiny-skia renderer.
 ///
 /// tiny-skia measures text in software, so a tree containing the fallback
@@ -206,10 +212,21 @@ pub(crate) fn layout_tree<'a, Message, Theme, Renderer>(
 where
     Renderer: iced::advanced::Renderer,
 {
+    layout_tree_in(element, renderer, limits())
+}
+
+/// Lays `element` out under `bounds`, returning its state tree and resolved
+/// layout node.
+fn layout_tree_in<'a, Message, Theme, Renderer>(
+    element: &mut Element<'a, Message, Theme, Renderer>,
+    renderer: &Renderer,
+    bounds: Limits,
+) -> (Tree, Node)
+where
+    Renderer: iced::advanced::Renderer,
+{
     let mut tree = Tree::new(element.as_widget());
-    let node = element
-        .as_widget_mut()
-        .layout(&mut tree, renderer, &limits());
+    let node = element.as_widget_mut().layout(&mut tree, renderer, &bounds);
     (tree, node)
 }
 
@@ -251,7 +268,21 @@ fn layout_and_capture<'a, Message, Theme, Renderer>(
 where
     Renderer: iced::advanced::Renderer,
 {
-    let (mut tree, node) = layout_tree(element, renderer);
+    layout_and_capture_in(element, renderer, limits())
+}
+
+/// Lays `element` out under `bounds` and records its draw operations, returning
+/// the state tree, the resolved layout node, and the text fragments plus root
+/// size.
+fn layout_and_capture_in<'a, Message, Theme, Renderer>(
+    element: &mut Element<'a, Message, Theme, Renderer>,
+    renderer: &Renderer,
+    bounds: Limits,
+) -> (Tree, Node, TextCapture)
+where
+    Renderer: iced::advanced::Renderer,
+{
+    let (mut tree, node) = layout_tree_in(element, renderer, bounds);
     let size = node.size();
     let mut captured = CapturedText::default();
     apply_operation(element, renderer, &mut tree, &node, &mut captured);
@@ -275,6 +306,19 @@ where
     Renderer: iced::advanced::Renderer,
 {
     let (_tree, _node, capture) = layout_and_capture(element, renderer);
+    capture
+}
+
+/// Like [`capture_text`], but lays the tree out at the main window's default
+/// 1024×768 bounds so a test can prove a view fits the real window.
+pub(crate) fn capture_text_in_window<'a, Message, Theme, Renderer>(
+    element: &mut Element<'a, Message, Theme, Renderer>,
+    renderer: &Renderer,
+) -> TextCapture
+where
+    Renderer: iced::advanced::Renderer,
+{
+    let (_tree, _node, capture) = layout_and_capture_in(element, renderer, window_limits());
     capture
 }
 

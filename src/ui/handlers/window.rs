@@ -695,6 +695,12 @@ pub(in crate::ui) fn options_choice(
             // library row) rather than reaching past `update`'s dispatch.
             crate::ui::update(player, Message::ToggleVisualizationWindow)
         }
+        OptionsChoice::PlaylistWindow => {
+            // The OPTIONS menu row is another publisher of the shared toggle
+            // the PL button and Alt+E use, so the choice re-dispatches through
+            // the shared message rather than reaching past `update`'s dispatch.
+            crate::ui::update(player, Message::TogglePlaylistWindow)
+        }
         OptionsChoice::EqualizerPanel => toggle_equalizer_panel(player),
         OptionsChoice::LibraryPanel => {
             // The OPTIONS menu row is `Message::ToggleLibraryPanel`'s only

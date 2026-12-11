@@ -1,8 +1,9 @@
 //! The transient options menu: a modal overlay listing the app's existing on/off choices plus the
 //! Autoscroll song name row, the Manual playlist advance, 10 songs back, 10 songs forward, Back 5
 //! seconds, Fwd 5 seconds, Start of list, End of list, Jump to time, Jump to file, the Play URL
-//! panel toggle, File info, and About rows, each applying that choice and closing the menu like a
-//! Winamp menu item. Its highlight is layout-only and unpersisted.
+//! panel toggle, File info, the playlist and visualization window toggles, and About rows, each
+//! applying that choice and closing the menu like a Winamp menu item. Its highlight is
+//! layout-only and unpersisted.
 
 use iced::Element;
 use iced::widget::Column;
@@ -13,6 +14,14 @@ use super::{
     labeled_button,
     modal::{modal_overlay, panel_heading},
 };
+
+/// The vertical gap between the menu's rows: the 26-row list needs a compact
+/// pitch to fit the main window, like Winamp's menus.
+const OPTIONS_ROW_SPACING: f32 = 1.0;
+
+/// The row buttons' `[vertical, horizontal]` padding: 2px above and below
+/// keeps every row's drawn text inside the main window's height.
+const OPTIONS_ROW_PADDING: [f32; 2] = [2.0, 10.0];
 
 /// The always-on-top row's label: `On` while the window is pinned above other
 /// windows, `Off` otherwise. Pure so the wording is testable without a
@@ -62,6 +71,16 @@ pub(super) fn visualization_window_label(visualization_window_visible: bool) -> 
         "Visualization window: Shown"
     } else {
         "Visualization window: Hidden"
+    }
+}
+
+/// The playlist window row's label: `Shown` while the separate playlist
+/// editor window is open, `Hidden` otherwise.
+pub(super) fn playlist_window_label(playlist_window_visible: bool) -> &'static str {
+    if playlist_window_visible {
+        "Playlist window: Shown"
+    } else {
+        "Playlist window: Hidden"
     }
 }
 
@@ -132,6 +151,8 @@ pub struct OptionsState {
     pub visualizer_visible: bool,
     /// The separate visualization window is open.
     pub visualization_window_visible: bool,
+    /// The separate playlist editor window is open.
+    pub playlist_window_visible: bool,
     /// The equalizer section is drawn.
     pub eq_panel_visible: bool,
     /// The library section is drawn.
@@ -156,6 +177,7 @@ pub(super) fn options_row_label(row: OptionsRow, state: OptionsState) -> &'stati
         OptionsRow::VisualizationWindow => {
             visualization_window_label(state.visualization_window_visible)
         }
+        OptionsRow::PlaylistWindow => playlist_window_label(state.playlist_window_visible),
         OptionsRow::EqualizerPanel => equalizer_label(state.eq_panel_visible),
         OptionsRow::LibraryPanel => library_label(state.library_panel_visible),
         OptionsRow::FadeOutAndStop => "Stop with fadeout",
@@ -205,15 +227,16 @@ pub fn view_options_overlay<'a>(
     state: OptionsState,
     selected: usize,
 ) -> Element<'a, Message> {
-    // The Options menu keeps its own tighter 8-px row spacing, so it starts
-    // from a bare Column but shares the panels' tape heading.
+    // The Options menu keeps its own tighter row pitch, so it starts from a
+    // bare Column but shares the panels' tape heading.
     let mut content = Column::new()
-        .spacing(8)
+        .spacing(OPTIONS_ROW_SPACING)
         .align_x(iced::alignment::Horizontal::Center)
         .push(panel_heading("OPTIONS"));
     for (index, row) in OptionsRow::ALL.into_iter().enumerate() {
         content = content.push(
             labeled_button(options_row_label(row, state), row.message())
+                .padding(OPTIONS_ROW_PADDING)
                 .style(move |_, status| options_row_style(index == selected, status)),
         );
     }
@@ -284,6 +307,12 @@ mod tests {
             visualization_window_label(false),
             "Visualization window: Hidden"
         );
+    }
+
+    #[test]
+    fn playlist_window_label_mirrors_the_window_state() {
+        assert_eq!(playlist_window_label(true), "Playlist window: Shown");
+        assert_eq!(playlist_window_label(false), "Playlist window: Hidden");
     }
 
     #[test]

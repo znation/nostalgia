@@ -17,6 +17,7 @@ fn options_overlay_element_selected(all_on: bool, selected: usize) -> Element<'s
         autoscroll: all_on,
         visualizer_visible: all_on,
         visualization_window_visible: all_on,
+        playlist_window_visible: all_on,
         eq_panel_visible: all_on,
         library_panel_visible: all_on,
         stop_after_current: all_on,
@@ -39,6 +40,7 @@ fn options_overlay_highlights_only_the_selected_row() {
         "Autoscroll song name: Off",
         "Visualizer: Hidden",
         "Visualization window: Hidden",
+        "Playlist window: Hidden",
         "Equalizer: Hidden",
         "Library: Hidden",
         "Stop with fadeout",
@@ -105,6 +107,7 @@ fn options_overlay_draws_each_row_with_its_state() {
                 "Autoscroll song name: Off",
                 "Visualizer: Hidden",
                 "Visualization window: Hidden",
+                "Playlist window: Hidden",
                 "Equalizer: Hidden",
                 "Library: Hidden",
                 "Stop with fadeout",
@@ -122,6 +125,7 @@ fn options_overlay_draws_each_row_with_its_state() {
                 "Autoscroll song name: On",
                 "Visualizer: Shown",
                 "Visualization window: Shown",
+                "Playlist window: Shown",
                 "Equalizer: Shown",
                 "Library: Shown",
                 "Stop with fadeout",
@@ -159,6 +163,24 @@ fn options_overlay_draws_each_row_with_its_state() {
     }
 }
 
+// The menu's compact row pitch must keep every row, heading through Close,
+// fully inside the default 1024×768 main window instead of squeezing the lower
+// rows to zero height.
+#[test]
+fn options_overlay_fits_every_row_in_the_main_window() {
+    let mut element = options_overlay_element(false);
+    let capture =
+        layout_capture::capture_text_in_window(&mut element, &layout_capture::headless_renderer());
+    assert_eq!(capture.size(), iced::Size::new(1024.0, 768.0));
+    for (text, bounds) in capture.fragments() {
+        assert!(
+            bounds.y >= 0.0 && bounds.height > 0.0 && bounds.y + bounds.height <= 768.0,
+            "{text:?} must be fully inside the 1024×768 window: {bounds:?}"
+        );
+    }
+    capture.find("Close");
+}
+
 // A press on each row publishes that choice's message; Close and the backdrop
 // each dismiss the menu with one ToggleOptions; a press on the panel's own
 // text chrome is swallowed with Ignored, so the menu stays open.
@@ -171,6 +193,7 @@ fn options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop() {
         "Autoscroll song name: Off",
         "Visualizer: Hidden",
         "Visualization window: Hidden",
+        "Playlist window: Hidden",
         "Equalizer: Hidden",
         "Library: Hidden",
         "Stop with fadeout",
@@ -242,6 +265,13 @@ fn options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop() {
                     Message::OptionsChoice(OptionsChoice::VisualizationWindow)
                 )),
                 "the visualization window row must publish its choice: {messages:?}"
+            ),
+            "Playlist window: Hidden" => assert!(
+                messages.iter().any(|message| matches!(
+                    message,
+                    Message::OptionsChoice(OptionsChoice::PlaylistWindow)
+                )),
+                "the playlist window row must publish its choice: {messages:?}"
             ),
             "Equalizer: Hidden" => assert!(
                 messages.iter().any(|message| matches!(

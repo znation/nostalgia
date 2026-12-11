@@ -1420,8 +1420,11 @@ docked library, from the same `WinampPlayer` state:
   width at `views::SHADED_HEIGHT` (550×14) shaded. While the flag holds, `view_playlist` draws only
   `views::view_playlist_shade_strip` with the current track's number, artist, label, and total
   time, so the browse rows and footer are dropped. The strip's `✕` closes through
-  `Message::ClosePlaylistWindow`. Opening the window — through `toggle_playlist_window`,
-  `restore_playlist_window`, or a `WindowClosed` reset — clears `playlist_window_shaded`, so a
+  `Message::ClosePlaylistWindow`. The OPTIONS menu's `Playlist window: Shown/Hidden` row reads the
+  stored id through `OptionsState::playlist_window_visible` and publishes the same shared
+  `Message::TogglePlaylistWindow` as the `PL` button and Alt+E. Opening the window — through
+  `toggle_playlist_window`, `restore_playlist_window`, or a `WindowClosed` reset — clears
+  `playlist_window_shaded`, so a
   reopened window starts unshaded; unlike the open state and position, the shade flag is layout
   state only and is not saved.
 - The window's open state and position survive a relaunch: `playlist_window_visible` is saved as
@@ -1452,7 +1455,8 @@ the boot tasks; `playlist_launch_position` clamps through the same `clamp_into_m
 `on_double_click(Message::TogglePlaylistWindowShade)` with `□` and `✕` glyph buttons;
 `handlers::window::toggle_playlist_window_shade` flips the flag and resizes through
 `playlist_window_target_size`; `screen::playlist::view_playlist` swaps the strip in while
-`playlist_window_shaded` holds.
+`playlist_window_shaded` holds; `OptionsChoice::PlaylistWindow`, `OptionsRow::PlaylistWindow`, and
+`views::options::playlist_window_label` route the menu row through `Message::TogglePlaylistWindow`.
 
 **Pinned by.**
 - `playlist_title_bar_names_the_playlist_window` (in `src/ui/views/tests/playlist.rs`)
@@ -1477,6 +1481,7 @@ the boot tasks; `playlist_launch_position` clamps through the same `clamp_into_m
 - `window_moved_stores_the_playlist_and_main_positions_independently` (in `src/ui/tests/window_tests.rs`)
 - `playlist_launch_position_clamps_the_saved_point_or_uses_the_default` (in `src/ui/tests/window_tests.rs`)
 - `playlist_window_state_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
+- `options_playlist_window_row_opens_and_closes_the_window` (in `src/ui/tests/options_menu_tests.rs`)
 
 ## Visualization window
 
@@ -2913,7 +2918,7 @@ on each rebuild rather than caching the source in UI state.
 **Guarantee.** The LCD strip's `O`, the transport row's `≡` button, and a right-press on the player panels or shade strip (not the library) open a transient,
 unpersisted options menu listing the app's existing on/off choices plus the Stop with fadeout row, the Manual playlist advance row, the 10 songs back, 10 songs forward, Back 5 seconds, Fwd 5 seconds, Start of list and End of list
 rows, the Jump to time,
-Jump to file, Play URL, and Preferences rows, File info, About, and Close:
+Jump to file, Play URL, Preferences, Playlist window, File info, About, and Close:
 
 - Alt+O (without Control, Shift, or Logo) toggles the menu, as does a right-press on the player panels (`MouseArea::on_right_press(Message::ToggleOptions)`, attached only while no transient panel is open, so the right-press never opens the menu behind another panel's back); with the menu open the base is ignored, so a second right-press does nothing. Opening resets the layout-only
   `options_selected` index to zero. Up/Down clamp the highlight to the first/last row; Enter
@@ -2934,7 +2939,7 @@ Jump to file, Play URL, and Preferences rows, File info, About, and Close:
   `views::modal::panel_heading` (the menu keeps its own tighter row spacing, so it builds its own
   `Column` around that heading). Its rows are `Always on Top: On/Off`, `Time:
   Remaining/Elapsed`, `Autoscroll song name: On/Off`, `Visualizer: Shown/Hidden`, `Visualization
-  window: Shown/Hidden`, `Equalizer: Shown/Hidden`, `Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5
+  window: Shown/Hidden`, `Playlist window: Shown/Hidden`, `Equalizer: Shown/Hidden`, `Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5
   seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `Preferences...`, `File info`, `About Nostalgia`, and `Close`, with the labels resolved from the passed current
   state on every rebuild (the Stop with fadeout, Back 5 seconds, Fwd 5 seconds, Start of list, End of list, Play URL, and Preferences labels are fixed). Each choice row publishes `Message::OptionsChoice(..)`; the Play URL row
   publishes `Message::TogglePlayUrl`, the Preferences row publishes `Message::TogglePreferences`, and the About row
@@ -2944,17 +2949,23 @@ Jump to file, Play URL, and Preferences rows, File info, About, and Close:
   `Message::ToggleAutoscroll` (re-dispatched through `update`, because the OPTIONS menu row is that
   toggle's only publisher), `handlers::playback::toggle_visualizer`,
   `Message::ToggleVisualizationWindow` (re-dispatched through `update` for the same reason),
+  `Message::TogglePlaylistWindow` (re-dispatched through `update` for the same reason),
   `handlers::window::toggle_equalizer_panel`, or
   `handlers::window::toggle_library_panel`, `handlers::playback::fade::fade_out_and_stop`,
   `handlers::playback::toggle_stop_after_current`, `handlers::playback::toggle_repeat`, `handlers::playback::toggle_shuffle`, `handlers::playback::toggle_manual_advance`, `handlers::playback::stepping::jump_ten_tracks` (back or forward, pinned by `options_ten_song_rows_jump_like_the_keypad`), `handlers::mixer::seek_backward` and `handlers::mixer::seek_forward` (the arrows' five-second step, pinned by `options_back_and_fwd_seconds_rows_seek_like_the_arrows`), `handlers::playback::stepping::jump_to_edge_track` (first or last song, pinned by `options_start_and_end_of_list_rows_jump_like_the_keys`), `handlers::jump::toggle_jump_time`, `handlers::jump::toggle_jump_file`, or `handlers::window::toggle_file_info` (pinned by `options_file_info_row_opens_the_panel_or_just_closes`) and returns its task, so each row's non-menu behavior is
   exactly that toggle's.
 - The overlay assembly in `src/ui/screen/overlay.rs` wraps the base tree only while `options_visible &&
   !shaded` holds and passes the current always-on-top, elapsed/remaining, autoscroll, visualizer,
-  visualization-window, equalizer panel, library panel, stop-after-current, repeat, shuffle, and
-  manual-advance state (repeat, shuffle, and manual advance read from the shared state) through `views::OptionsState`; the shade branch never draws it.
+  visualization-window, playlist-window, equalizer panel, library panel, stop-after-current, repeat,
+  shuffle, and manual-advance state (repeat, shuffle, and manual advance read from the shared state) through `views::OptionsState`; the shade branch never draws it.
+- The menu's 26 rows use a compact pitch (`OPTIONS_ROW_SPACING = 1.0` between rows and
+  `OPTIONS_ROW_PADDING = [2.0, 10.0]` on every row button) so every label from `OPTIONS` through
+  `Close` draws fully inside the default 1024×768 main window with nonzero height instead of the
+  lower rows being squeezed away, pinned by `options_overlay_fits_every_row_in_the_main_window`.
 - A plain or Shift-held Escape press also closes it (see `## Transient panel dismissal`).
 
-**Enforced by.** `views::options::view_options_overlay`, its label helpers, and `Message::ToggleOptions`
+**Enforced by.** `views::options::view_options_overlay`, its label helpers (including
+`playlist_window_label`) and row-pitch constants, and `Message::ToggleOptions`
 and `Message::OptionsChoice`; `handlers::window::toggle_options` and
 `handlers::window::options_choice`; `WinampPlayer::options_visible`; the LCD strip's `O`
 mapping and the transport row's `options_button`; the two `on_right_press` wrappers in `src/ui/screen/normal.rs` and `src/ui/screen/shade.rs`, each guarded by `transient_panel_open`; and the overlay assembly in
@@ -2984,6 +2995,9 @@ flips `WinampPlayer::marquee_autoscroll`. `options_shortcut` and
 - `options_choice_applies_each_toggle_and_closes_the_panel` (in `src/ui/tests/options_menu_tests.rs`)
 - `options_overlay_draws_each_row_with_its_state` (in `src/ui/views/tests/options.rs`)
 - `options_overlay_highlights_only_the_selected_row` (in `src/ui/views/tests/options.rs`)
+- `options_overlay_fits_every_row_in_the_main_window` (in `src/ui/views/tests/options.rs`)
+- `playlist_window_label_mirrors_the_window_state` (in `src/ui/views/options.rs`)
+- `options_playlist_window_row_opens_and_closes_the_window` (in `src/ui/tests/options_menu_tests.rs`)
 - `options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop` (in `src/ui/views/tests/options.rs`)
 - `transport_options_button_publishes_toggle_options` (in `src/ui/views/tests/chrome.rs`)
 - `stop_after_current_label_mirrors_the_flag` (in `src/ui/views/options.rs`)

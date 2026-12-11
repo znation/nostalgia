@@ -11,6 +11,7 @@ fn options_rows_map_to_mouse_messages_in_draw_order() {
             Message::OptionsChoice(OptionsChoice::Autoscroll),
             Message::OptionsChoice(OptionsChoice::Visualizer),
             Message::OptionsChoice(OptionsChoice::VisualizationWindow),
+            Message::OptionsChoice(OptionsChoice::PlaylistWindow),
             Message::OptionsChoice(OptionsChoice::EqualizerPanel),
             Message::OptionsChoice(OptionsChoice::LibraryPanel),
             Message::OptionsChoice(OptionsChoice::FadeOutAndStop),
