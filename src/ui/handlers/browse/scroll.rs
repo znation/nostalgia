@@ -100,8 +100,7 @@ const REVEAL_SLACK: f32 = 0.5;
 /// row starts inside it scrolls to the row's bottom, not its top — no
 /// caller passes such a viewport (both rows are smaller than the lists'
 /// viewport heights). The browse list and the Jump to File list share
-/// this minimal-reveal rule through [`reveal_row_offset`] and the Jump to
-/// File handler's `reveal_jump_file_row`.
+/// this minimal-reveal rule through [`reveal_row`].
 pub(in crate::ui) fn reveal_offset(
     row_top: f32,
     row_height: f32,
@@ -118,35 +117,30 @@ pub(in crate::ui) fn reveal_offset(
     }
 }
 
-/// The scroll offset that shows browse row `index` fully in a viewport of
-/// `viewport_height` currently scrolled to `scroll_top`, or `None` when the
-/// row is already fully visible. Row `index` spans from
-/// [`views::BROWSE_LIST_PADDING`] plus `index` times
-/// [`views::BROWSE_ROW_HEIGHT`] for one [`views::BROWSE_ROW_HEIGHT`].
-pub(in crate::ui) fn reveal_row_offset(
-    index: usize,
-    scroll_top: f32,
-    viewport_height: f32,
-) -> Option<f32> {
-    let row_top = views::BROWSE_LIST_PADDING + index as f32 * views::BROWSE_ROW_HEIGHT;
-    reveal_offset(
-        row_top,
-        views::BROWSE_ROW_HEIGHT,
-        scroll_top,
-        viewport_height,
-    )
+/// The top of browse row `index`: [`views::BROWSE_LIST_PADDING`] plus `index`
+/// row pitches of [`views::BROWSE_ROW_HEIGHT`].
+fn browse_row_top(index: usize) -> f32 {
+    views::BROWSE_LIST_PADDING + index as f32 * views::BROWSE_ROW_HEIGHT
 }
 
-/// Scrolls the browse list only as far as needed to show row `index` fully,
-/// and not at all when it is already visible. It reads the list's current
-/// offset and viewport from the widget operation, touches only the scroll
-/// offset, and has no target in shade mode, where no browse list is built.
-pub(in crate::ui) fn reveal_browse_row(index: usize) -> Task<Message> {
+/// Scroll the list with widget id `list_id` only as far as needed to show the
+/// row spanning `row_height` pixels from `row_top` fully, and not at all when
+/// it is already visible. It reads the list's current offset and viewport from
+/// the widget operation and touches only its scroll offset, so the browse list
+/// and the Jump to File match list share the rule while naming only their own
+/// widget id and row geometry.
+pub(in crate::ui) fn reveal_row(
+    list_id: &'static str,
+    row_top: f32,
+    row_height: f32,
+) -> Task<Message> {
     use iced::advanced::widget::operation::Scrollable;
     use iced::advanced::widget::{Id, Operation};
 
     struct Reveal {
-        index: usize,
+        list_id: &'static str,
+        row_top: f32,
+        row_height: f32,
     }
 
     impl<T> Operation<T> for Reveal {
@@ -162,10 +156,12 @@ pub(in crate::ui) fn reveal_browse_row(index: usize) -> Task<Message> {
             translation: iced::Vector,
             state: &mut dyn Scrollable,
         ) {
-            if id != Some(&Id::new(views::BROWSE_LIST_ID)) {
+            if id != Some(&Id::new(self.list_id)) {
                 return;
             }
-            if let Some(y) = reveal_row_offset(self.index, translation.y, bounds.height) {
+            if let Some(y) =
+                reveal_offset(self.row_top, self.row_height, translation.y, bounds.height)
+            {
                 state.scroll_to(iced::widget::scrollable::AbsoluteOffset {
                     x: None,
                     y: Some(y),
@@ -174,7 +170,23 @@ pub(in crate::ui) fn reveal_browse_row(index: usize) -> Task<Message> {
         }
     }
 
-    iced::advanced::widget::operate(Reveal { index })
+    iced::advanced::widget::operate(Reveal {
+        list_id,
+        row_top,
+        row_height,
+    })
+}
+
+/// Scrolls the browse list only as far as needed to show row `index` fully,
+/// and not at all when it is already visible. It reads the list's current
+/// offset and viewport from the widget operation, touches only the scroll
+/// offset, and has no target in shade mode, where no browse list is built.
+pub(in crate::ui) fn reveal_browse_row(index: usize) -> Task<Message> {
+    reveal_row(
+        views::BROWSE_LIST_ID,
+        browse_row_top(index),
+        views::BROWSE_ROW_HEIGHT,
+    )
 }
 
 #[cfg(test)]
@@ -183,6 +195,19 @@ mod tests {
 
     const ROW: f32 = views::BROWSE_ROW_HEIGHT;
     const PAD: f32 = views::BROWSE_LIST_PADDING;
+
+    /// The scroll offset that shows browse row `index` fully in a viewport of
+    /// `viewport_height` currently scrolled to `scroll_top`, or `None` when
+    /// the row is already fully visible: the shared reveal rule applied to
+    /// the browse row geometry that [`reveal_browse_row`] passes on.
+    fn reveal_row_offset(index: usize, scroll_top: f32, viewport_height: f32) -> Option<f32> {
+        reveal_offset(
+            browse_row_top(index),
+            views::BROWSE_ROW_HEIGHT,
+            scroll_top,
+            viewport_height,
+        )
+    }
 
     #[test]
     fn a_row_above_the_viewport_reveals_at_its_top() {
@@ -239,7 +264,8 @@ mod tests {
         assert_eq!(reveal_row_offset(3, row_top - ROW, 2.0 * ROW), None);
     }
 
-    // The Jump to File list calls `reveal_offset` with its own row geometry.
+    // The Jump to File list passes its own row geometry through `reveal_row`
+    // to `reveal_offset`.
     #[test]
     fn reveal_offset_uses_the_callers_row_geometry() {
         assert_eq!(reveal_offset(10.0, 20.0, 50.0, 100.0), Some(10.0));

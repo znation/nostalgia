@@ -234,48 +234,15 @@ pub(in crate::ui) fn jump_file_row_top(position: usize) -> f32 {
 }
 
 /// Scrolls the Jump to File match list only as far as needed to show the row
-/// at `position` fully, and not at all when it is already visible. It reads
-/// the match list's current offset and viewport from the widget operation and
-/// touches only that list's scroll offset.
+/// at `position` fully, and not at all when it is already visible, through the
+/// browse list's shared [`super::browse::scroll::reveal_row`] operation with
+/// this list's widget id and row geometry.
 fn reveal_jump_file_row(position: usize) -> Task<Message> {
-    use iced::advanced::widget::operation::Scrollable;
-    use iced::advanced::widget::{Id, Operation};
-
-    struct Reveal {
-        position: usize,
-    }
-
-    impl<T> Operation<T> for Reveal {
-        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation<T>)) {
-            operate(self);
-        }
-
-        fn scrollable(
-            &mut self,
-            id: Option<&Id>,
-            bounds: iced::Rectangle,
-            _content_bounds: iced::Rectangle,
-            translation: iced::Vector,
-            state: &mut dyn Scrollable,
-        ) {
-            if id != Some(&Id::new(views::JUMP_FILE_LIST_ID)) {
-                return;
-            }
-            if let Some(y) = super::browse::scroll::reveal_offset(
-                jump_file_row_top(self.position),
-                views::JUMP_FILE_ROW_HEIGHT,
-                translation.y,
-                bounds.height,
-            ) {
-                state.scroll_to(iced::widget::scrollable::AbsoluteOffset {
-                    x: None,
-                    y: Some(y),
-                });
-            }
-        }
-    }
-
-    iced::advanced::widget::operate(Reveal { position })
+    super::browse::scroll::reveal_row(
+        views::JUMP_FILE_LIST_ID,
+        jump_file_row_top(position),
+        views::JUMP_FILE_ROW_HEIGHT,
+    )
 }
 
 /// Enter or `Jump`: with the panel open, play the highlighted row from the

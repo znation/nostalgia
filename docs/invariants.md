@@ -579,7 +579,7 @@ changes nothing and bumps nothing, so a held-key repeat after the first press is
 that changes the selection reveals the row like the one-place move.
 
 **Enforced by.** `BrowseList::move_selected` and `BrowseList::move_selected_to_edge` in
-`src/ui/browse/ordering.rs`, `scroll::reveal_row_offset` and `scroll::reveal_browse_row` in
+`src/ui/browse/ordering.rs`, `scroll::reveal_offset` and `scroll::reveal_browse_row` in
 `src/ui/handlers/browse/scroll.rs`, `browse::ordering::move_selected_row` and
 `browse::ordering::move_selected_row_to_edge` in `src/ui/handlers/browse/ordering.rs` (routed from
 `Message::MoveSelectedRowUp`, `Message::MoveSelectedRowDown`, `Message::MoveSelectedRowToTop`, and
@@ -839,7 +839,8 @@ out with, and `scrollable_list` flattens title line breaks and clips each title 
 column, so every row keeps that pitch and stays inside its column;
 `handlers::browse::scroll::reveal_browse_row` in `src/ui/handlers/browse/scroll.rs` reads the
 list's current offset and viewport height and schedules the minimal absolute offset computed by
-`reveal_row_offset`, and `handlers::browse::scroll::scroll_browse_to_playing_row` gates it on the
+`reveal_offset` from the browse row's top and height, and
+`handlers::browse::scroll::scroll_browse_to_playing_row` gates it on the
 current view.
 `handlers::playback::stepping::step_track`,
 `handlers::playback::stepping::jump_to_edge_track`,
@@ -859,7 +860,7 @@ all follow the landed row.
 - `a_finished_preview_scrolls_the_song_list_to_the_advanced_row` (in `src/ui/tests/preview_end_tests.rs`)
 - `a_finished_preview_within_the_viewport_does_not_scroll` (in `src/ui/tests/preview_end_tests.rs`)
 - `a_ten_song_jump_reveals_the_landed_row` (in `src/ui/tests/jump_tests.rs`)
-- `reveal_row_offset` (in `src/ui/handlers/browse/scroll.rs`)
+- `reveal_offset_uses_the_callers_row_geometry` (in `src/ui/handlers/browse/scroll.rs`)
 - `a_row_above_the_viewport_reveals_at_its_top` (in `src/ui/handlers/browse/scroll.rs`)
 - `a_row_below_the_viewport_reveals_at_its_bottom` (in `src/ui/handlers/browse/scroll.rs`)
 - `a_visible_row_needs_no_scroll` (in `src/ui/handlers/browse/scroll.rs`)
