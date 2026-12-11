@@ -163,6 +163,54 @@ pub(crate) fn rest_session() -> MusicKitSession {
     }
 }
 
+/// A base64url encoding (no padding) of `bytes`, the shape a JWT's segments
+/// carry. Only the test fixtures need the direction, so the table lives here.
+fn base64url_encode(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut out = String::new();
+    for chunk in bytes.chunks(3) {
+        let n = (u32::from(chunk[0]) << 16)
+            | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8)
+            | u32::from(*chunk.get(2).unwrap_or(&0));
+        out.push(ALPHABET[(n >> 18) as usize & 63] as char);
+        out.push(ALPHABET[(n >> 12) as usize & 63] as char);
+        if chunk.len() > 1 {
+            out.push(ALPHABET[(n >> 6) as usize & 63] as char);
+        }
+        if chunk.len() > 2 {
+            out.push(ALPHABET[n as usize & 63] as char);
+        }
+    }
+    out
+}
+
+/// A `MusicKit`-shaped user token JWT whose payload claims `storefront`:
+/// header, base64url payload JSON, and a signature stub, all base64url
+/// segments, so the catalog tests exercise the claim's real decode rather
+/// than a shortcut.
+pub(crate) fn user_token_with_storefront(storefront: &str) -> String {
+    let payload = base64url_encode(format!(r#"{{"storefront":"{storefront}"}}"#).as_bytes());
+    format!("header.{payload}.signature")
+}
+
+/// A `MusicKit`-shaped user token JWT whose payload carries no `storefront`
+/// claim: valid shape and valid JSON, so a test that gets past the shape and
+/// parse checks fails on the claim itself.
+pub(crate) fn user_token_without_storefront() -> String {
+    let payload = base64url_encode(br#"{"iss":"test"}"#);
+    format!("header.{payload}.signature")
+}
+
+/// The session a signed-in catalog search needs: the same shape as
+/// [`rest_session`], with a user token whose payload claims the `us`
+/// storefront, so the catalog tests pin the storefront the query reaches.
+pub(crate) fn catalog_session() -> MusicKitSession {
+    MusicKitSession {
+        developer_token: "developer-token".to_string(),
+        user_token: user_token_with_storefront("us"),
+    }
+}
+
 /// The classic "Rock" preset from [`PRESETS`], shared by the `equalizer`,
 /// `state`, and `ui` test suites. Each suite needs the same
 /// `.find(|preset| preset.name == "Rock").expect(...)` lookup; without this

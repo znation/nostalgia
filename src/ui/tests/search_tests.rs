@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_support::catalog_session;
 
 // The library search box's text is stored on every keystroke; submitting is
 // what turns it into a fetch. This pins the storing half.
@@ -281,6 +282,92 @@ async fn clear_search_while_a_search_is_active_returns_to_artists_and_clears_the
     assert_view(&player, CurrentView::Artists);
     assert_eq!(player.artists.items, library_order);
     assert_eq!(player.songs.items, search_results);
+}
+
+// The `Search catalog` button submits the same stored text against Apple
+// Music's catalog: with a signed-in player over a stub transport, the reply
+// replaces the songs buffer with the catalog rows and the list reads as a
+// search's results, exactly like a library submit. The stub body carries a
+// song whose id is not a sample id, so the rows can only have come from the
+// catalog response.
+#[tokio::test]
+async fn catalog_search_submitted_replaces_the_songs_list_with_the_catalog_matches() {
+    let body = r#"{"results":{"songs":{"data":[{"id":"catalog-song","attributes":{"name":"Catalog Hit","artistName":"Catalog Band"}}]}}}"#;
+    let state = Arc::new(Mutex::new(AppState::default()));
+    let service =
+        AppleMusicService::with_transport(state.clone(), Box::new(StubTransport::returning(body)));
+    service
+        .authenticate_with("developer-token", &|_| Ok(catalog_session()))
+        .unwrap();
+    let mut player = WinampPlayer::new(state, service);
+    // Seed a browsed album's songs so the search visibly replaces them, and
+    // type the query the submit resolves against.
+    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+    let _ = update(&mut player, Message::SearchChanged("  hit  ".to_string()));
+
+    let task = update(&mut player, Message::CatalogSearchSubmitted);
+    drive_fetch_and_assert_loaded(
+        &mut player,
+        task,
+        "search the catalog",
+        |player| &mut player.songs.items,
+        |song| song.id.as_str(),
+        &["catalog-song"],
+    )
+    .await;
+
+    assert_view(&player, CurrentView::Songs);
+    assert!(player.search_active);
+    assert_eq!(player.search_query, "hit");
+}
+
+// A blank catalog submit has nothing to search: like a blank library submit,
+// it must not clear the current list, flip the view, mark a search active, or
+// schedule the fetch whose report would be the blank query's rejection.
+#[test]
+fn catalog_search_submitted_with_a_blank_query_is_a_no_op() {
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+    player.current_view = CurrentView::Songs;
+    let _ = update(&mut player, Message::SearchChanged("   ".to_string()));
+
+    assert_message_schedules_no_work(&mut player, Message::CatalogSearchSubmitted);
+
+    assert_view(&player, CurrentView::Songs);
+    assert!(!player.search_active);
+    assert_eq!(player.songs.items.len(), 3);
+}
+
+// The catalog is a signed-in query with no sample fallback, so a catalog
+// submit without a session must land the sign-in failure report on the songs
+// placeholder — the same path a failed library search reports through — and
+// leave the seeded rows replaced by the placeholder state, not by sample rows
+// pretending to be catalog hits.
+#[tokio::test]
+async fn catalog_search_submitted_without_a_session_reports_the_sign_in_failure() {
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+    let _ = update(&mut player, Message::SearchChanged("hit".to_string()));
+
+    let task = update(&mut player, Message::CatalogSearchSubmitted);
+    let message = task_output(task, "catalog search without a session").await;
+    let report = match message {
+        Message::BrowseReply { reply: boxed, .. } => match *boxed {
+            Message::SongsLoadFailed(report) => report,
+            other => {
+                panic!("the catalog submit must fail through the songs placeholder: {other:?}")
+            }
+        },
+        other => panic!("the catalog submit must fail through the songs placeholder: {other:?}"),
+    };
+    assert!(
+        report.contains("catalog search needs an Apple Music sign-in"),
+        "{report}"
+    );
+
+    let _ = update(&mut player, Message::SongsLoadFailed(report));
+    assert!(player.songs.error.is_some());
+    assert!(player.search_active);
 }
 
 // Entering a browse level leaves the search: ArtistSelected and AlbumSelected

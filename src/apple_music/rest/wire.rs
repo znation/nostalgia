@@ -53,9 +53,37 @@ pub(super) fn parse_collection(
 pub(super) fn parse_search_envelope(
     body: &str,
 ) -> Result<(Vec<Resource>, Option<String>), AppleMusicError> {
+    parse_search_songs(body, "library-songs")
+}
+
+/// Parses one page of an Apple Music *catalog* search response: the same
+/// `{ "results": { ... } }` envelope, with the songs collection nested under
+/// `results.songs` instead of `results.library-songs`.
+///
+/// Like the library search, a query that matched nothing omits the key and is
+/// a valid empty page rather than a parse failure; any other shape is reported
+/// by [`describe_parse_failure`] under the same envelope name.
+pub(super) fn parse_catalog_search_envelope(
+    body: &str,
+) -> Result<(Vec<Resource>, Option<String>), AppleMusicError> {
+    parse_search_songs(body, "songs")
+}
+
+/// Selects the search response's songs collection under `key` — the one
+/// envelope serves both searches, which differ only in the key the songs sit
+/// under. The other key is ignored, so a catalog response carrying an
+/// unexpected `library-songs` (or the reverse) contributes no songs.
+fn parse_search_songs(
+    body: &str,
+    key: &str,
+) -> Result<(Vec<Resource>, Option<String>), AppleMusicError> {
     let SearchEnvelope { results } = serde_json::from_str(body)
         .map_err(|error| AppleMusicError::new(describe_parse_failure(&error, "search")))?;
-    Ok(match results.library_songs {
+    let collection = match key {
+        "library-songs" => results.library_songs,
+        _ => results.songs,
+    };
+    Ok(match collection {
         Some(collection) => (collection.data, collection.next),
         None => (Vec::new(), None),
     })
@@ -83,17 +111,21 @@ struct SearchEnvelope {
     results: SearchResults,
 }
 
-/// The `results` object of a search response. Apple carries a `library-songs`
-/// collection only when the query matched something; a no-match search omits
-/// the key, so it is optional and maps to no songs.
+/// The `results` object of a search response. Apple carries a collection under
+/// one key only when the query matched something; a no-match search omits the
+/// key, so both are optional and map to no songs. The two keys are the two
+/// searches this client issues: `library-songs` for the library search,
+/// `songs` for the catalog one.
 #[derive(Deserialize)]
 struct SearchResults {
     /// The matching library songs, or `None` when the search matched none.
     #[serde(rename = "library-songs")]
     library_songs: Option<SearchCollection>,
+    /// The matching catalog songs, or `None` when the search matched none.
+    songs: Option<SearchCollection>,
 }
 
-/// The `library-songs` collection of a search response: the same `{ "data": [...], "next": ... }`
+/// A search response's songs collection (`library-songs` or `songs`): the same `{ "data": [...], "next": ... }`
 /// shape as a top-level browse collection.
 #[derive(Deserialize)]
 struct SearchCollection {

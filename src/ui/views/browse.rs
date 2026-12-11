@@ -578,7 +578,8 @@ pub const BROWSE_SEARCH_ID: &str = "nostalgia-search-box";
 /// has no search box, so the key is a no-op). The submit message owns no copy
 /// of the query, so this per-view builder allocates nothing for the submit
 /// path; the text input itself still builds its own value. Pair it with
-/// [`view_clear_search_button`] through [`view_search_row`].
+/// [`view_clear_search_button`] and [`view_catalog_search_button`] through
+/// [`view_search_row`].
 pub fn view_search_box(query: &str) -> Element<'_, Message> {
     chrome_text_input(
         "Search library",
@@ -599,15 +600,27 @@ pub fn view_clear_search_button() -> Element<'static, Message> {
     labeled_button("Clear", Message::ClearSearch).into()
 }
 
-/// The search box and its Clear button as one row: the box keeps its
-/// [`Length::Fill`] width and Clear follows it at the
-/// row's right. Rendered on every browse screen in normal mode; shade mode
-/// builds no search row.
+/// The `Search catalog` button beside the Clear button: the update loop's
+/// [`Message::CatalogSearchSubmitted`] arm submits the stored query against
+/// Apple Music's catalog — the storefront the user token names — through the
+/// same fetch path a library search uses, so a song the library does not own
+/// can still be found and played. Rendered beside the Clear button through
+/// [`view_search_row`] on every normal-mode browse level; shade mode builds
+/// neither.
+pub fn view_catalog_search_button() -> Element<'static, Message> {
+    labeled_button("Search catalog", Message::CatalogSearchSubmitted).into()
+}
+
+/// The search box and its two buttons as one row: the box keeps its
+/// [`Length::Fill`] width, and Clear and `Search catalog` follow it at the
+/// row's right, Clear first. Rendered on every browse screen in normal mode;
+/// shade mode builds no search row.
 pub fn view_search_row(query: &str) -> Element<'_, Message> {
     Row::new()
         .width(Length::Fill)
         .push(view_search_box(query))
         .push(view_clear_search_button())
+        .push(view_catalog_search_button())
         .into()
 }
 

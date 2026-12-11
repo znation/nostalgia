@@ -11,7 +11,7 @@ use super::threads::off_thread;
 use super::validation::{IdKind, ensure_id_is_valid};
 use super::{AppleMusicError, AppleMusicService};
 use crate::library::{Album, Artist, Playlist, Song, album_counts_by_artist};
-use crate::music_kit_auth::MusicKitSession;
+use crate::music_kit_auth::{MusicKitSession, user_token_storefront};
 use crate::sample_library::sample_library;
 
 /// Reads the whole-library song durations and fills each of `albums` from
@@ -387,6 +387,43 @@ impl AppleMusicService {
             || sample_songs_matching(trimmed),
         )
         .await
+    }
+
+    /// Songs in Apple Music's catalog matching `query`, in the storefront the
+    /// user token names.
+    ///
+    /// A signed-in service answers from the storefront-scoped catalog through
+    /// [`rest::RestLibrary::search_catalog`](crate::apple_music::rest::RestLibrary::search_catalog);
+    /// the storefront comes from the stored user token's `storefront` claim
+    /// (see [`user_token_storefront`]). Unlike a library search, a signed-out
+    /// service answers nothing: the catalog is not the sample library, so
+    /// falling back to it would show the user their own library's rows as if
+    /// they were catalog hits, and the sample library carries no previews to
+    /// stand in for catalog songs. A blank `query` — empty or only whitespace
+    /// — is rejected with an [`AppleMusicError`], exactly as a library search
+    /// rejects one.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when `query` is blank, no session is
+    /// stored, the user token carries no readable `storefront` claim, or the
+    /// catalog search request fails.
+    pub async fn search_catalog_songs(&self, query: &str) -> Result<Vec<Song>, AppleMusicError> {
+        let trimmed = query.trim();
+        if trimmed.is_empty() {
+            return Err(AppleMusicError::new(format!(
+                "search query must not be blank (got {query:?})"
+            )));
+        }
+        let session = self.session().ok_or_else(|| {
+            AppleMusicError::new(
+                "catalog search needs an Apple Music sign-in: sign in, then search the catalog",
+            )
+        })?;
+        let storefront = user_token_storefront(&session.user_token)?;
+        let term = trimmed.to_string();
+        let rest = Arc::clone(&self.rest);
+        off_thread(move || rest.search_catalog(&session, &storefront, &term)).await
     }
 
     /// Answers a browse query from the signed-in REST library when a session

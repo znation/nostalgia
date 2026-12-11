@@ -232,6 +232,87 @@ fn search_library_reports_a_transport_error_bare() {
     assert_eq!(error, "network down");
 }
 
+// The catalog search reaches the storefront-scoped endpoint and wraps its
+// songs in `results.songs` instead of `results.library-songs`, so both the
+// URL — with the storefront in the path and the percent-encoded term — and
+// the parsed key are pinned. The mapped song keeps the preview URL a catalog
+// resource carries, which is what makes a catalog hit playable.
+#[test]
+fn search_catalog_names_the_storefront_and_maps_the_catalog_envelope() {
+    let stub = StubTransport::returning(
+        r#"{"results":{"songs":{"data":[{"id":"cat-1","attributes":{"name":"Catalog Hit","artistName":"Catalog Band","previews":[{"url":"https://example.test/hit.m4a"}]}}]}}}"#,
+    );
+    let library = library_over(&stub);
+
+    let songs = library
+        .search_catalog(&rest_session(), "us", "open ing&x")
+        .unwrap();
+
+    assert_eq!(
+        songs,
+        vec![Song {
+            id: "cat-1".to_string(),
+            title: "Catalog Hit".to_string(),
+            artist: "Catalog Band".to_string(),
+            album: String::new(),
+            year: None,
+            genre: String::new(),
+            track_number: None,
+            disc_number: None,
+            composer: String::new(),
+            content_rating: None,
+            album_id: String::new(),
+            duration_ms: 0,
+            preview_url: Some("https://example.test/hit.m4a".to_string()),
+        }]
+    );
+    assert_single_call(
+        &stub,
+        "https://api.music.apple.com/v1/catalog/us/search?term=open%20ing%26x&types=songs&limit=25",
+    );
+}
+
+// Like the library search, a catalog query that matched nothing omits the
+// `songs` key entirely; an explicit empty `data` array is the other no-match
+// shape. Both are empty results, not parse failures.
+#[test]
+fn search_catalog_returns_no_songs_when_the_results_carry_no_songs() {
+    for body in [r#"{"results":{}}"#, r#"{"results":{"songs":{"data":[]}}}"#] {
+        let stub = StubTransport::returning(body);
+        let library = library_over(&stub);
+
+        let songs = library
+            .search_catalog(&rest_session(), "us", "nothing matches")
+            .unwrap();
+
+        assert!(songs.is_empty(), "{body}");
+    }
+}
+
+// A catalog response that is valid JSON but not the search envelope names the
+// search envelope, like the library search's report does.
+#[test]
+fn valid_catalog_json_that_is_not_the_search_envelope_names_the_search_envelope() {
+    for body in [r#"{"data":[]}"#, r#"{"results":[]}"#] {
+        let error = error_over(body, |library| {
+            library.search_catalog(&rest_session(), "us", "x")
+        });
+
+        assert!(
+            error.starts_with("response did not match the Apple Music search envelope:"),
+            "{body}: {error}"
+        );
+    }
+}
+
+// A catalog transport failure propagates bare, like a library search's.
+#[test]
+fn search_catalog_reports_a_transport_error_bare() {
+    let error = transport_error_over(|library| library.search_catalog(&rest_session(), "us", "x"));
+
+    assert_eq!(error, "network down");
+}
+
 #[test]
 fn search_library_rejects_a_nameless_song() {
     let error = error_over(

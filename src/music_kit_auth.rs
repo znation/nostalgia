@@ -58,9 +58,11 @@ mod bootstrap;
 mod http;
 mod opener;
 mod page;
+mod payload;
 mod server;
 
 pub use opener::open_in_browser;
+pub use payload::user_token_storefront;
 
 use bootstrap::BootstrapPage;
 use http::CONNECTION_READ_TIMEOUT;

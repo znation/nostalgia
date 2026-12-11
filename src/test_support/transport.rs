@@ -115,8 +115,19 @@ pub(crate) fn assert_call_urls(stub: &StubTransport, expected_urls: &[&str]) {
 /// and the `apple_music::rest` client tests both need this same
 /// len-and-two-fields check, so it lives here once.
 pub(crate) fn assert_single_call(stub: &StubTransport, expected_url: &str) {
+    assert_single_call_with_session(stub, expected_url, &rest_session());
+}
+
+/// [`assert_single_call`] for a query whose stored session is not
+/// [`rest_session`]: the catalog search tests store a session whose user
+/// token is a real JWT, and the request must carry exactly that one.
+pub(crate) fn assert_single_call_with_session(
+    stub: &StubTransport,
+    expected_url: &str,
+    session: &MusicKitSession,
+) {
     let calls = stub.calls();
     assert_eq!(calls.len(), 1);
     assert_eq!(calls[0].0, expected_url);
-    assert_eq!(calls[0].1, rest_session());
+    assert_eq!(&calls[0].1, session);
 }

@@ -405,6 +405,28 @@ async fn search_songs_rejects_a_blank_query() {
     }
 }
 
+// The catalog search rejects a blank query exactly as the library search
+// does, so an empty box never reads as "everything matches" there either.
+// The guard fires before the sign-in requirement, so a signed-out service is
+// enough to drive it.
+#[tokio::test]
+async fn search_catalog_songs_rejects_a_blank_query() {
+    let service = test_service();
+
+    for query in ["", "   "] {
+        let error = service.search_catalog_songs(query).await.unwrap_err();
+        let message = error.to_string();
+        assert!(
+            message.contains("search query must not be blank"),
+            "unexpected message: {message}"
+        );
+        assert!(
+            message.contains(&format!("{query:?}")),
+            "the error must name the query: {message}"
+        );
+    }
+}
+
 // With no added dates in the sample library, Recently Added is the library order reversed.
 #[tokio::test]
 async fn get_recently_added_albums_returns_the_sample_albums_reversed() {

@@ -807,6 +807,33 @@ fn view_search_row_draws_clear_after_the_search_box() {
     );
 }
 
+// The catalog button must render beside the Clear button on every
+// normal-mode browse level, so lay the row out and compare the Clear label's
+// real bounds with the `Search catalog` label's: the catalog button starts at
+// or after Clear's right edge and the two overlap vertically.
+#[test]
+fn view_search_row_draws_the_catalog_button_after_the_clear_button() {
+    let renderer = layout_capture::headless_renderer();
+    let mut element = view_search_row("Opening");
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    let clear = capture.find("Clear");
+    let catalog = capture.find("Search catalog");
+
+    assert!(
+        catalog.x >= clear.x + clear.width,
+        "Search catalog must follow Clear: {clear:?}, {catalog:?}"
+    );
+    assert!(
+        catalog.y < clear.y + clear.height && clear.y < catalog.y + catalog.height,
+        "Search catalog and Clear must share the row vertically: {clear:?}, {catalog:?}"
+    );
+}
+
+#[test]
+fn view_catalog_search_button_constructs() {
+    let _catalog = view_catalog_search_button();
+}
+
 // Ctrl+F targets the search box by widget id, so the laid-out text input must
 // register `BROWSE_SEARCH_ID` as a focusable; without it the key would do
 // nothing.

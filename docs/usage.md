@@ -109,7 +109,11 @@ climbs out. A `Search library` box above the browse list searches the library wh
 press Enter, replacing the list with the matching songs (with no Apple Music session, matching,
 for each whitespace-separated word of the query, case-insensitively against a song's title, artist, album title, genre, composer, or release year, in any order, so `rock 2001` finds the 2001 rock songs); Back leaves a
 search for the artists
-list. A `Clear` button beside the search box empties the typed query; when a search is showing it
+list. A `Search catalog` button beside the search box submits the same typed query
+against Apple Music's catalog instead of your library — the storefront your sign-in names — so a
+song you do not own can be found and played like any other row; it needs an Apple Music session
+(signed out, it reports that instead of results). A `Clear` button beside the search box empties
+the typed query; when a search is showing it
 also returns to the artists list exactly as Back does, and otherwise it changes only the box's
 text. The Artists list also has `All Songs`, `All Albums`, `Playlists`, `Genres`, `Years`, `Composers`, `Recently Added`, and `Recently Played` buttons: the first
 opens a flat list of every song in the library, whose rows play like any other song row, the

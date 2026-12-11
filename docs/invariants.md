@@ -209,6 +209,56 @@ that album's songs offline. Added the genre and composer matches so typing a nam
 Composers lists show finds its songs offline. Matched each word separately so a query mixing
 fields, like Winamp's Media Library search, finds its songs offline.
 
+## Catalog search
+
+**Guarantee.** A `Search catalog` button beside the `Search library` box submits the stored
+query against Apple Music's catalog — the storefront the stored user token's `storefront` claim
+names — through the same fetch path as a library search: the songs buffer is replaced, the view
+switches to Songs, the list is marked a search's results, and the report for a failure lands on
+the songs placeholder. A blank query is a no-op, exactly as a library submit is. Without a
+session the query is rejected with a sign-in report and no sample-library rows are shown: the
+catalog is not the sample library, so falling back would pass the user's own rows off as catalog
+hits. A stored token whose payload carries no readable `storefront` claim is rejected before any
+request, naming the claim.
+
+**Enforced by.** `Message::CatalogSearchSubmitted` in `src/ui/message.rs` is routed by
+`src/ui/mod.rs` to `browse::search::catalog_search_submitted` in
+`src/ui/handlers/browse/search.rs`, which shares the blank-query guard, the view switch, the
+search-active flag, and the clear-before-fetch submit body with the library submit through
+`submit_search`. `views::browse::view_catalog_search_button` renders the button after the Clear
+button in `view_search_row`. `AppleMusicService::search_catalog_songs` in
+`src/apple_music/browse.rs` trims the query, rejects a blank one, requires a session, and reads
+the storefront with `user_token_storefront` in `src/music_kit_auth/payload.rs`, which
+base64url-decodes the user token's payload segment and takes the `storefront` claim (no new
+dependency). `rest::RestLibrary::search_catalog` in `src/apple_music/rest.rs` issues
+`/v1/catalog/{storefront}/search?term=…&types=songs` and parses the songs under
+`results.songs` through `wire`'s `parse_catalog_search_envelope`.
+
+**Pinned by.**
+- `search_catalog_names_the_storefront_and_maps_the_catalog_envelope` (in `src/apple_music/rest/tests/library.rs`)
+- `search_catalog_returns_no_songs_when_the_results_carry_no_songs` (in `src/apple_music/rest/tests/library.rs`)
+- `valid_catalog_json_that_is_not_the_search_envelope_names_the_search_envelope` (in `src/apple_music/rest/tests/library.rs`)
+- `search_catalog_reports_a_transport_error_bare` (in `src/apple_music/rest/tests/library.rs`)
+- `search_catalog_songs_queries_the_storefront_the_user_token_names` (in `src/apple_music/tests/browse_rest.rs`)
+- `search_catalog_songs_fails_without_a_session_and_never_touches_the_transport` (in `src/apple_music/tests/browse_rest.rs`)
+- `search_catalog_songs_fails_when_the_user_token_has_no_storefront_claim` (in `src/apple_music/tests/browse_rest.rs`)
+- `search_catalog_songs_rejects_a_blank_query` (in `src/apple_music/tests/browse_sample.rs`)
+- `catalog_search_submitted_replaces_the_songs_list_with_the_catalog_matches` (in `src/ui/tests/search_tests.rs`)
+- `catalog_search_submitted_with_a_blank_query_is_a_no_op` (in `src/ui/tests/search_tests.rs`)
+- `catalog_search_submitted_without_a_session_reports_the_sign_in_failure` (in `src/ui/tests/search_tests.rs`)
+- `view_search_row_draws_the_catalog_button_after_the_clear_button` (in `src/ui/views/tests/browse.rs`)
+- `view_catalog_search_button_constructs` (in `src/ui/views/tests/browse.rs`)
+- `reads_the_storefront_claim_from_a_three_segment_token` (in `src/music_kit_auth/payload.rs`)
+- `reports_a_missing_storefront_claim` (in `src/music_kit_auth/payload.rs`)
+- `reports_a_blank_storefront_claim` (in `src/music_kit_auth/payload.rs`)
+- `reports_a_payload_that_is_not_json` (in `src/music_kit_auth/payload.rs`)
+- `reports_a_payload_outside_the_base64url_alphabet` (in `src/music_kit_auth/payload.rs`)
+- `reports_a_token_without_a_payload_segment` (in `src/music_kit_auth/payload.rs`)
+- `decodes_multibyte_payload_bytes` (in `src/music_kit_auth/payload.rs`)
+
+**History.** Added with the `Search catalog` button, so a song the library does not own can be
+found and played through the catalog's previews.
+
 ## Browse selection
 
 **Guarantee.** Each browse list owns at most one selected row, and only the selected row draws the

@@ -5,10 +5,14 @@
 //! clear-before-fetch path as the browse navigation in the parent [`super`]
 //! module and delegates its active Clear case to [`super::lists::back`].
 
+use std::future::Future;
+
 use iced::Task;
 
 use super::lists::back;
 use super::{fetch_at_top, switch_view};
+use crate::apple_music::{AppleMusicError, AppleMusicService};
+use crate::library::Song;
 use crate::ui::loading::fetch_level;
 use crate::ui::views;
 use crate::ui::{CurrentView, Message, WinampPlayer};
@@ -49,26 +53,47 @@ pub(in crate::ui) fn clear_search(player: &mut WinampPlayer) -> Task<Message> {
 /// The library search box submitted: take the stored text when Enter is
 /// pressed and replace the songs list with the search results.
 pub(in crate::ui) fn search_submitted(player: &mut WinampPlayer) -> Task<Message> {
-    // A blank query has nothing to match: `search_songs` rejects it,
-    // and issuing the fetch would only turn the empty box into an
-    // error report. Leave the current list and view alone.
+    submit_search(
+        player,
+        "searching the library for",
+        |service, query| async move { service.search_songs(&query).await },
+    )
+}
+
+/// The `Search catalog` button beside the Clear button: take the same stored
+/// text and replace the songs list with the *catalog* matches instead of the
+/// library's, through the identical fetch path.
+pub(in crate::ui) fn catalog_search_submitted(player: &mut WinampPlayer) -> Task<Message> {
+    submit_search(
+        player,
+        "searching the catalog for",
+        |service, query| async move { service.search_catalog_songs(&query).await },
+    )
+}
+
+/// What both submits share: a blank query is a no-op (the service would only
+/// reject it, and issuing the fetch would turn the empty box into an error
+/// report), and a non-blank one switches to the songs view, marks the list as
+/// a search's results, and replaces the shared songs buffer through the same
+/// clear-before-fetch path the navigation handlers use, so a press during the
+/// fetch cannot resolve against the replaced rows.
+fn submit_search<F, Fut>(player: &mut WinampPlayer, what: &str, call: F) -> Task<Message>
+where
+    F: FnOnce(AppleMusicService, String) -> Fut + Send + 'static,
+    Fut: Future<Output = Result<Vec<Song>, AppleMusicError>> + Send + 'static,
+{
     let query = player.search_query.trim().to_string();
     if query.is_empty() {
         return Task::none();
     }
     player.search_query = query.clone();
-    // The search results replace the shared songs list, so switch to it as
-    // any navigation does, then mark the list as the search's results.
     switch_view(player, CurrentView::Songs);
     player.search_active = true;
-    // The search results reuse the songs buffer, so the previous list's
-    // rows are dropped and a press during the fetch cannot resolve
-    // against them (the same clear-before-fetch the navigation handlers do).
     fetch_at_top(fetch_level(
         &mut player.songs,
         &player.apple_music_service,
-        format!("searching the library for {query:?}"),
-        move |service| async move { service.search_songs(&query).await },
+        format!("{what} {query:?}"),
+        move |service| call(service, query),
         Message::SongsLoaded,
         Message::SongsLoadFailed,
     ))

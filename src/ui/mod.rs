@@ -339,6 +339,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         }
         Message::SearchChanged(text) => handlers::browse::search::search_changed(player, text),
         Message::SearchSubmitted => handlers::browse::search::search_submitted(player),
+        Message::CatalogSearchSubmitted => {
+            handlers::browse::search::catalog_search_submitted(player)
+        }
         Message::FocusSearch => handlers::browse::search::focus_search(),
         Message::ClearSearch => handlers::browse::search::clear_search(player),
         Message::LoadArtists => handlers::browse::fetch::load_artists(player),

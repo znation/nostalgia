@@ -12,8 +12,9 @@ use crate::state::TransportMode;
 use crate::test_support::{
     AudioCall, EMPTY_DATA_BODY, FailingAudio, FailingCommand, PREVIEW_URL, RecordingAudio,
     RecordingReporter, StubTransport, assert_call_urls, assert_ids, assert_preview_calls,
-    assert_single_call, record_call, rest_session, sample_album, sample_artist, sample_song,
-    sign_in_session,
+    assert_single_call, assert_single_call_with_session, catalog_session, record_call,
+    rest_session, sample_album, sample_artist, sample_song, sign_in_session,
+    user_token_without_storefront,
 };
 use std::time::Duration;
 
@@ -409,17 +410,26 @@ fn rest_search_song_data() -> String {
     )
 }
 
-/// A service over `transport` with a session stored, so its browse queries
-/// route through the REST client.
-fn signed_in_service(transport: &StubTransport) -> AppleMusicService {
+/// A service over `transport` with `session` stored, so its signed-in queries
+/// route through the REST client with those credentials.
+fn signed_in_service_with_session(
+    transport: &StubTransport,
+    session: MusicKitSession,
+) -> AppleMusicService {
     let service = AppleMusicService::with_transport(
         Arc::new(Mutex::new(AppState::default())),
         Box::new(transport.clone()),
     );
     service
-        .authenticate_with("developer-token", &|_| Ok(rest_session()))
+        .authenticate_with("developer-token", &|_| Ok(session.clone()))
         .unwrap();
     service
+}
+
+/// A service over `transport` with a session stored, so its browse queries
+/// route through the REST client.
+fn signed_in_service(transport: &StubTransport) -> AppleMusicService {
+    signed_in_service_with_session(transport, rest_session())
 }
 
 mod validation;

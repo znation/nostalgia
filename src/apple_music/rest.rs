@@ -25,16 +25,16 @@ mod wire;
 
 use paging::encode_path_segment;
 pub use transport::{HttpTransport, UreqTransport};
-use wire::{Resource, parse_search_envelope};
+use wire::{Resource, parse_catalog_search_envelope, parse_search_envelope};
 
 /// The Apple Music REST API root. The library endpoints are storefront-free,
 /// so no storefront is fetched.
 const API_BASE: &str = "https://api.music.apple.com/v1";
 
-/// The page size [`RestLibrary::search_library`] asks for. Apple documents the
-/// library-search `limit` maximum as 25 (default 5), so the request asks for
-/// the documented maximum: a larger value is out of contract and can fail the
-/// whole search.
+/// The page size [`RestLibrary::search_library`] and
+/// [`RestLibrary::search_catalog`] ask for. Apple documents the search `limit`
+/// maximum as 25 (default 5), so the request asks for the documented maximum: a
+/// larger value is out of contract and can fail the whole search.
 const SEARCH_PAGE_LIMIT: usize = 25;
 
 /// A library browse client: issues the library browse and search queries
@@ -325,6 +325,40 @@ impl RestLibrary {
             encode_path_segment(query)
         );
         self.fetch_parsed(&url, session, parse_search_envelope, |resource| {
+            resource.into_song("")
+        })
+    }
+
+    /// Songs in Apple Music's catalog matching `query`, in `storefront`'s
+    /// catalog.
+    ///
+    /// The catalog search reaches the same song resources as a library search
+    /// — with playable `previews` the playback path resolves — but its songs
+    /// sit under `results.songs` (parsed by
+    /// `wire::parse_catalog_search_envelope`) and the endpoint is
+    /// storefront-scoped: `storefront` is the code the user token's payload
+    /// claims (see
+    /// [`user_token_storefront`](crate::music_kit_auth::user_token_storefront)).
+    /// The term is percent-encoded as one query value, like a library search's.
+    /// A search result carries no album id, so every mapped [`Song`] leaves
+    /// `album_id` empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when the request fails, the response is
+    /// not valid JSON, or a resource carries a blank id or no name.
+    pub fn search_catalog(
+        &self,
+        session: &MusicKitSession,
+        storefront: &str,
+        query: &str,
+    ) -> Result<Vec<Song>, AppleMusicError> {
+        let url = format!(
+            "{API_BASE}/catalog/{}/search?term={}&types=songs&limit={SEARCH_PAGE_LIMIT}",
+            encode_path_segment(storefront),
+            encode_path_segment(query)
+        );
+        self.fetch_parsed(&url, session, parse_catalog_search_envelope, |resource| {
             resource.into_song("")
         })
     }

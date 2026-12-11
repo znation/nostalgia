@@ -479,6 +479,71 @@ async fn search_songs_returns_no_songs_for_an_empty_signed_in_result() {
     );
 }
 
+// The catalog search routes through the REST client when a session is
+// stored, reaching the storefront the user token's payload claims. The stub
+// returns a song whose id is not a sample id, so the result can only have
+// come from the catalog collection; the URL pins both the storefront path
+// segment (decoded from the seeded token) and the endpoint.
+#[tokio::test]
+async fn search_catalog_songs_queries_the_storefront_the_user_token_names() {
+    let stub = StubTransport::returning(&format!(
+        r#"{{"results":{{"songs":{{"data":[{}]}}}}}}"#,
+        rest_song_json()
+    ));
+    let service = signed_in_service_with_session(&stub, catalog_session());
+
+    let songs = service.search_catalog_songs("remote").await.unwrap();
+
+    assert_eq!(songs, vec![rest_song()]);
+    assert_single_call_with_session(
+        &stub,
+        "https://api.music.apple.com/v1/catalog/us/search?term=remote&types=songs&limit=25",
+        &catalog_session(),
+    );
+}
+
+// A catalog search is a signed-in query with no sample fallback: the catalog
+// is not the sample library, and the sample songs carry no previews to stand
+// in for catalog songs, so a signed-out service must report the sign-in
+// requirement and touch no transport call. A regression that routed the
+// query through the sample fallback would return sample rows here.
+#[tokio::test]
+async fn search_catalog_songs_fails_without_a_session_and_never_touches_the_transport() {
+    let stub = StubTransport::returning(EMPTY_DATA_BODY);
+    let service = AppleMusicService::with_transport(
+        Arc::new(Mutex::new(AppState::default())),
+        Box::new(stub.clone()),
+    );
+
+    let error = service.search_catalog_songs("remote").await.unwrap_err();
+
+    assert!(
+        error
+            .to_string()
+            .contains("catalog search needs an Apple Music sign-in"),
+        "{error}"
+    );
+    assert!(stub.calls().is_empty());
+}
+
+// The storefront comes from the user token's payload claim, so a token
+// minted without one cannot name a catalog: the query must fail before any
+// transport call and report the claim, not a URL the client guessed.
+#[tokio::test]
+async fn search_catalog_songs_fails_when_the_user_token_has_no_storefront_claim() {
+    let stub = StubTransport::returning(EMPTY_DATA_BODY);
+    let session = MusicKitSession {
+        developer_token: "developer-token".to_string(),
+        user_token: user_token_without_storefront(),
+    };
+    let service = signed_in_service_with_session(&stub, session);
+
+    let error = service.search_catalog_songs("remote").await.unwrap_err();
+
+    assert!(error.to_string().contains("storefront claim"), "{error}");
+    assert!(stub.calls().is_empty());
+}
+
 // The All Songs view routes through the REST client when a session is stored,
 // so a signed-in user sees the real library rather than the sample one. The
 // stub returns a song whose id is not a sample id, so the result can only

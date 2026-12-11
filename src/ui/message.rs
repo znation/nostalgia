@@ -392,9 +392,13 @@ pub(in crate::ui) enum Message {
     // changing no browse or playback state and submitting nothing.
     // `ClearSearch` is the Clear button beside the box: it empties the stored
     // query and, when a search is showing, leaves it exactly as Back does;
-    // it schedules no fetch and touches no playback.
+    // it schedules no fetch and touches no playback. `CatalogSearchSubmitted`
+    // is the `Search catalog` button beside the Clear button: it takes that
+    // same stored text and replaces the songs list with the *catalog* matches
+    // (the storefront the user token names), rather than the library's.
     SearchChanged(String),
     SearchSubmitted,
+    CatalogSearchSubmitted,
     FocusSearch,
     ClearSearch,
     LoadArtists,

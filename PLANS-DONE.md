@@ -5,6 +5,32 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Catalog search alongside library search (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
+
+**Why:** the search box only queries the user's library
+(`RestLibrary::search_library`, `/v1/me/library/search`, `src/apple_music/rest.rs:318`),
+so a song the user does not own is invisible. Apple's catalog endpoint
+(`/v1/catalog/{store}/search`) returns the same song resources with playable
+`previews`, so catalog hits play through the existing preview path.
+
+**Approach:** add `RestLibrary::search_catalog(storefront, query)` reusing
+`parse_search_envelope` and `into_song`; take the storefront from the user
+token's JWT payload claim `storefront` (base64url-decode the middle segment —
+`src/music_kit_auth.rs` already inspects the JWT shape at
+`jwt_shape_problem`; a token without the claim reports a clear failure). UI:
+a `Search catalog` button beside the search box's Clear button publishes the
+same submitted-query path against the catalog endpoint; results replace the
+songs buffer exactly like a library search (`fetch_at_top`/`fetch_level`).
+
+**Files touched:** `src/apple_music/rest.rs`, `src/apple_music/rest/wire.rs`
+(reuse), `src/music_kit_auth.rs` (claim decode), `src/ui/handlers/browse/search.rs`,
+`src/ui/views/browse.rs`, tests, `docs/usage.md`.
+
+**Acceptance:** with an injected transport fake, the catalog button issues
+`/v1/catalog/us/search?term=…&types=songs` (storefront from a seeded token) and
+renders the rows; a token without a storefront claim reports the failure
+through the placeholder path; library search is unchanged; `make check` passes.
+
 ### Re-authenticate without a restart after an auth failure (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
 
 **Why:** `AppleMusicErrorKind::Auth` (`src/music_error.rs:46`) already names the
