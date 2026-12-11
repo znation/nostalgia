@@ -13,11 +13,10 @@
 use iced::Task;
 
 use crate::library::Song;
-use crate::ui::browse::BrowseList;
 use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
 
 use super::super::save_list::user_playlist_selected;
-use super::{fetch, fetch_level_at_top, scroll, switch_view};
+use super::{fetch, fetch_level_at_top, scroll, showing_list, switch_view};
 
 /// The context a browse fetch's failure report carries: the action, the row's
 /// human-readable name, and the id the request used. The id alone told the user
@@ -119,19 +118,7 @@ pub(in crate::ui) fn select_row(
     epoch: u64,
     index: usize,
 ) -> Task<Message> {
-    let already_selected = match player.current_view {
-        CurrentView::Artists => player.artists.select_row(epoch, index),
-        CurrentView::Albums => player.albums.select_row(epoch, index),
-        CurrentView::Songs => player.songs.select_row(epoch, index),
-        CurrentView::AllSongs => player.all_songs.select_row(epoch, index),
-        CurrentView::AllAlbums => player.all_albums.select_row(epoch, index),
-        CurrentView::RecentlyAdded => player.recently_added.select_row(epoch, index),
-        CurrentView::RecentlyPlayed => player.recently_played.select_row(epoch, index),
-        CurrentView::Playlists => player.playlists.select_row(epoch, index),
-        CurrentView::Genres => player.genres.select_row(epoch, index),
-        CurrentView::Years => player.years.select_row(epoch, index),
-        CurrentView::Composers => player.composers.select_row(epoch, index),
-    };
+    let already_selected = showing_list(player).select_row(epoch, index);
     if already_selected == Some(true) {
         open_row(player, epoch, index)
     } else {
@@ -143,51 +130,9 @@ pub(in crate::ui) fn select_row(
 /// through the same message a second press dispatches. Nothing selected means
 /// nothing to open, so the press is a no-op that schedules no task.
 pub(in crate::ui) fn open_selected(player: &mut WinampPlayer) -> Task<Message> {
-    let selection = match player.current_view {
-        CurrentView::Artists => player
-            .artists
-            .selected()
-            .map(|index| (player.artists.epoch, index)),
-        CurrentView::Albums => player
-            .albums
-            .selected()
-            .map(|index| (player.albums.epoch, index)),
-        CurrentView::Songs => player
-            .songs
-            .selected()
-            .map(|index| (player.songs.epoch, index)),
-        CurrentView::AllSongs => player
-            .all_songs
-            .selected()
-            .map(|index| (player.all_songs.epoch, index)),
-        CurrentView::AllAlbums => player
-            .all_albums
-            .selected()
-            .map(|index| (player.all_albums.epoch, index)),
-        CurrentView::RecentlyAdded => player
-            .recently_added
-            .selected()
-            .map(|index| (player.recently_added.epoch, index)),
-        CurrentView::RecentlyPlayed => player
-            .recently_played
-            .selected()
-            .map(|index| (player.recently_played.epoch, index)),
-        CurrentView::Playlists => player
-            .playlists
-            .selected()
-            .map(|index| (player.playlists.epoch, index)),
-        CurrentView::Genres => player
-            .genres
-            .selected()
-            .map(|index| (player.genres.epoch, index)),
-        CurrentView::Years => player
-            .years
-            .selected()
-            .map(|index| (player.years.epoch, index)),
-        CurrentView::Composers => player
-            .composers
-            .selected()
-            .map(|index| (player.composers.epoch, index)),
+    let selection = {
+        let list = showing_list(player);
+        list.selected().map(|index| (list.epoch(), index))
     };
     let Some((epoch, index)) = selection else {
         return Task::none();
@@ -321,25 +266,6 @@ pub(in crate::ui) fn composer_selected(
 /// needed to show it, like the row moves; a no-op step (nothing selected, an
 /// edge repeat, or a loading or failed list) schedules no task.
 pub(in crate::ui) fn move_browse_selection(player: &mut WinampPlayer, down: bool) -> Task<Message> {
-    let moved_to = match player.current_view {
-        CurrentView::Artists => step_in(&mut player.artists, down),
-        CurrentView::Albums => step_in(&mut player.albums, down),
-        CurrentView::Songs => step_in(&mut player.songs, down),
-        CurrentView::AllSongs => step_in(&mut player.all_songs, down),
-        CurrentView::AllAlbums => step_in(&mut player.all_albums, down),
-        CurrentView::RecentlyAdded => step_in(&mut player.recently_added, down),
-        CurrentView::RecentlyPlayed => step_in(&mut player.recently_played, down),
-        CurrentView::Playlists => step_in(&mut player.playlists, down),
-        CurrentView::Genres => step_in(&mut player.genres, down),
-        CurrentView::Years => step_in(&mut player.years, down),
-        CurrentView::Composers => step_in(&mut player.composers, down),
-    };
+    let moved_to = showing_list(player).move_selection(down);
     moved_to.map_or_else(Task::none, scroll::reveal_browse_row)
-}
-
-/// Steps `list`'s selection one row and returns its new index, or `None`
-/// when the selection did not change (`BrowseList::move_selection`'s
-/// no-op rules).
-fn step_in<T: Clone>(list: &mut BrowseList<T>, down: bool) -> Option<usize> {
-    list.move_selection(down)
 }

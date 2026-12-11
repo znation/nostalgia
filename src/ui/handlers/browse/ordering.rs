@@ -15,7 +15,7 @@ use crate::ui::browse::BrowseList;
 use crate::ui::message::{SortField, SortOrder};
 use crate::ui::{CurrentView, Message, WinampPlayer};
 
-use super::scroll;
+use super::{ShowingList, scroll, showing_list};
 
 /// The Name row every browse level offers.
 const NAME_FIELDS: [SortField; 1] = [SortField::Name];
@@ -208,19 +208,7 @@ fn unknown_length_last(duration_ms: u64) -> Option<u64> {
 /// list, the current view, the search state, and playback alone. Returning to
 /// a reversed parent restores its library order.
 pub(in crate::ui) fn reverse_browse(player: &mut WinampPlayer) -> Task<Message> {
-    match player.current_view {
-        CurrentView::Artists => player.artists.reverse_rows(),
-        CurrentView::Albums => player.albums.reverse_rows(),
-        CurrentView::Songs => player.songs.reverse_rows(),
-        CurrentView::AllSongs => player.all_songs.reverse_rows(),
-        CurrentView::AllAlbums => player.all_albums.reverse_rows(),
-        CurrentView::RecentlyAdded => player.recently_added.reverse_rows(),
-        CurrentView::RecentlyPlayed => player.recently_played.reverse_rows(),
-        CurrentView::Playlists => player.playlists.reverse_rows(),
-        CurrentView::Genres => player.genres.reverse_rows(),
-        CurrentView::Years => player.years.reverse_rows(),
-        CurrentView::Composers => player.composers.reverse_rows(),
-    }
+    showing_list(player).reverse_rows();
     Task::none()
 }
 
@@ -231,19 +219,7 @@ pub(in crate::ui) fn reverse_browse(player: &mut WinampPlayer) -> Task<Message> 
 /// [`crate::ui::transport::shuffle_roll`] seeds the permutation.
 pub(in crate::ui) fn randomize_browse(player: &mut WinampPlayer) -> Task<Message> {
     let seed = crate::ui::transport::shuffle_roll();
-    match player.current_view {
-        CurrentView::Artists => player.artists.shuffle_rows(seed),
-        CurrentView::Albums => player.albums.shuffle_rows(seed),
-        CurrentView::Songs => player.songs.shuffle_rows(seed),
-        CurrentView::AllSongs => player.all_songs.shuffle_rows(seed),
-        CurrentView::AllAlbums => player.all_albums.shuffle_rows(seed),
-        CurrentView::RecentlyAdded => player.recently_added.shuffle_rows(seed),
-        CurrentView::RecentlyPlayed => player.recently_played.shuffle_rows(seed),
-        CurrentView::Playlists => player.playlists.shuffle_rows(seed),
-        CurrentView::Genres => player.genres.shuffle_rows(seed),
-        CurrentView::Years => player.years.shuffle_rows(seed),
-        CurrentView::Composers => player.composers.shuffle_rows(seed),
-    }
+    showing_list(player).shuffle_rows(seed);
     Task::none()
 }
 
@@ -291,19 +267,7 @@ pub(in crate::ui) fn remove_all(player: &mut WinampPlayer) -> Task<Message> {
 /// A move that changes the selection scrolls the list only as far as needed
 /// to show the moved row; a no-op move schedules no task.
 pub(in crate::ui) fn move_selected_row(player: &mut WinampPlayer, down: bool) -> Task<Message> {
-    let moved_to = match player.current_view {
-        CurrentView::Artists => move_in(&mut player.artists, down),
-        CurrentView::Albums => move_in(&mut player.albums, down),
-        CurrentView::Songs => move_in(&mut player.songs, down),
-        CurrentView::AllSongs => move_in(&mut player.all_songs, down),
-        CurrentView::AllAlbums => move_in(&mut player.all_albums, down),
-        CurrentView::RecentlyAdded => move_in(&mut player.recently_added, down),
-        CurrentView::RecentlyPlayed => move_in(&mut player.recently_played, down),
-        CurrentView::Playlists => move_in(&mut player.playlists, down),
-        CurrentView::Genres => move_in(&mut player.genres, down),
-        CurrentView::Years => move_in(&mut player.years, down),
-        CurrentView::Composers => move_in(&mut player.composers, down),
-    };
+    let moved_to = move_in(showing_list(player), down);
     moved_to.map_or_else(Task::none, scroll::reveal_browse_row)
 }
 
@@ -319,26 +283,14 @@ pub(in crate::ui) fn move_selected_row_to_edge(
     player: &mut WinampPlayer,
     bottom: bool,
 ) -> Task<Message> {
-    let moved_to = match player.current_view {
-        CurrentView::Artists => move_edge_in(&mut player.artists, bottom),
-        CurrentView::Albums => move_edge_in(&mut player.albums, bottom),
-        CurrentView::Songs => move_edge_in(&mut player.songs, bottom),
-        CurrentView::AllSongs => move_edge_in(&mut player.all_songs, bottom),
-        CurrentView::AllAlbums => move_edge_in(&mut player.all_albums, bottom),
-        CurrentView::RecentlyAdded => move_edge_in(&mut player.recently_added, bottom),
-        CurrentView::RecentlyPlayed => move_edge_in(&mut player.recently_played, bottom),
-        CurrentView::Playlists => move_edge_in(&mut player.playlists, bottom),
-        CurrentView::Genres => move_edge_in(&mut player.genres, bottom),
-        CurrentView::Years => move_edge_in(&mut player.years, bottom),
-        CurrentView::Composers => move_edge_in(&mut player.composers, bottom),
-    };
+    let moved_to = move_edge_in(showing_list(player), bottom);
     moved_to.map_or_else(Task::none, scroll::reveal_browse_row)
 }
 
 /// Moves `list`'s selected row and returns its new index, or `None` when the
 /// selection did not change (nothing selected, an edge, or a loading or
 /// failed list).
-fn move_in<T: Clone>(list: &mut BrowseList<T>, down: bool) -> Option<usize> {
+fn move_in(list: &mut dyn ShowingList, down: bool) -> Option<usize> {
     let before = list.selected();
     list.move_selected(down);
     let after = list.selected();
@@ -348,7 +300,7 @@ fn move_in<T: Clone>(list: &mut BrowseList<T>, down: bool) -> Option<usize> {
 /// The edge-move counterpart of [`move_in`]: moves `list`'s selected row all
 /// the way to an edge (`bottom` picks the last row) and returns its new
 /// index, or `None` when the selection did not change.
-fn move_edge_in<T: Clone>(list: &mut BrowseList<T>, bottom: bool) -> Option<usize> {
+fn move_edge_in(list: &mut dyn ShowingList, bottom: bool) -> Option<usize> {
     let before = list.selected();
     list.move_selected_to_edge(bottom);
     let after = list.selected();

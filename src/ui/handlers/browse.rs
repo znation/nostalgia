@@ -28,6 +28,79 @@ pub(in crate::ui) mod search;
 pub(in crate::ui) mod selection;
 pub(in crate::ui) mod sign_in;
 
+/// The row operations every browse level shares, implemented for any
+/// [`BrowseList`] so a handler can act on whichever list the current view
+/// shows without repeating the view-to-list match.
+trait ShowingList {
+    fn select_row(&mut self, epoch: u64, index: usize) -> Option<bool>;
+    fn selected(&self) -> Option<usize>;
+    fn epoch(&self) -> u64;
+    fn move_selection(&mut self, down: bool) -> Option<usize>;
+    fn reverse_rows(&mut self);
+    fn shuffle_rows(&mut self, seed: u64);
+    fn move_selected(&mut self, down: bool);
+    fn move_selected_to_edge(&mut self, bottom: bool);
+    fn restore_library_order(&mut self);
+}
+
+impl<T> ShowingList for BrowseList<T> {
+    fn select_row(&mut self, epoch: u64, index: usize) -> Option<bool> {
+        BrowseList::select_row(self, epoch, index)
+    }
+
+    fn selected(&self) -> Option<usize> {
+        BrowseList::selected(self)
+    }
+
+    fn epoch(&self) -> u64 {
+        self.epoch
+    }
+
+    fn move_selection(&mut self, down: bool) -> Option<usize> {
+        BrowseList::move_selection(self, down)
+    }
+
+    fn reverse_rows(&mut self) {
+        BrowseList::reverse_rows(self);
+    }
+
+    fn shuffle_rows(&mut self, seed: u64) {
+        BrowseList::shuffle_rows(self, seed);
+    }
+
+    fn move_selected(&mut self, down: bool) {
+        BrowseList::move_selected(self, down);
+    }
+
+    fn move_selected_to_edge(&mut self, bottom: bool) {
+        BrowseList::move_selected_to_edge(self, bottom);
+    }
+
+    fn restore_library_order(&mut self) {
+        BrowseList::restore_library_order(self);
+    }
+}
+
+/// The browse list the current view shows, for the row operations every level
+/// shares: selecting a row, stepping the selection, and the order edits.
+/// Keeping the view-to-list mapping here means a new level is added in one
+/// match instead of one per handler.
+fn showing_list(player: &mut WinampPlayer) -> &mut dyn ShowingList {
+    match player.current_view {
+        CurrentView::Artists => &mut player.artists,
+        CurrentView::Albums => &mut player.albums,
+        CurrentView::Songs => &mut player.songs,
+        CurrentView::AllSongs => &mut player.all_songs,
+        CurrentView::AllAlbums => &mut player.all_albums,
+        CurrentView::RecentlyAdded => &mut player.recently_added,
+        CurrentView::RecentlyPlayed => &mut player.recently_played,
+        CurrentView::Playlists => &mut player.playlists,
+        CurrentView::Genres => &mut player.genres,
+        CurrentView::Years => &mut player.years,
+        CurrentView::Composers => &mut player.composers,
+    }
+}
+
 /// Switches the browse view from a navigation action: shows `view`, leaves any
 /// active search behind, and closes Jump to File. A replaced list's rows must
 /// not stay reachable through Back or the panel, and the search's songs are

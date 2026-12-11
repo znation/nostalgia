@@ -18,7 +18,7 @@ use crate::ui::years::group_by_year;
 use crate::ui::{CurrentView, Message, SongsOrigin, WinampPlayer};
 
 use super::super::playback::resolve::resolve_current_track;
-use super::{fetch, fetch_at_top, fetch_level_at_top, scroll, switch_view};
+use super::{fetch, fetch_at_top, fetch_level_at_top, scroll, showing_list, switch_view};
 
 /// Step back up the browse hierarchy: the browse hierarchy is navigable both
 /// ways — `ArtistSelected`, `AlbumSelected`, and `PlaylistSelected` step down
@@ -67,19 +67,10 @@ pub(in crate::ui) fn back(player: &mut WinampPlayer) -> Task<Message> {
         // A parent list stays in memory while a child is open, so Back does
         // not refetch it. Sort is one-shot, so returning to it undoes any
         // sort and shows the library's order again.
-        match player.current_view {
-            CurrentView::Artists => player.artists.restore_library_order(),
-            CurrentView::Albums => player.albums.restore_library_order(),
-            CurrentView::AllAlbums => player.all_albums.restore_library_order(),
-            CurrentView::RecentlyAdded => player.recently_added.restore_library_order(),
-            CurrentView::Playlists => player.playlists.restore_library_order(),
-            CurrentView::Genres => player.genres.restore_library_order(),
-            CurrentView::Years => player.years.restore_library_order(),
-            CurrentView::Composers => player.composers.restore_library_order(),
-            // Back never lands on a song list, and both are refetched when
-            // reopened, so neither can be the list being restored.
-            CurrentView::Songs | CurrentView::AllSongs | CurrentView::RecentlyPlayed => {}
-        }
+        // Back never lands on a song list — those are refetched when
+        // reopened — so the showing list is always one whose order can be
+        // restored.
+        showing_list(player).restore_library_order();
         scroll::scroll_browse_to_top()
     } else {
         Task::none()

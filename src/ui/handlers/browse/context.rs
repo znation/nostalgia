@@ -12,6 +12,8 @@ use iced::Task;
 use crate::ui::message::{BrowseContextAction, BrowseContextRow};
 use crate::ui::{CurrentView, Message, WinampPlayer};
 
+use super::showing_list;
+
 /// Whether the showing level's rows are songs: the three lists
 /// `WinampPlayer::file_info_track` resolves a selected song from.
 fn rows_are_songs(view: &CurrentView) -> bool {
@@ -74,19 +76,7 @@ pub(in crate::ui) fn browse_row_context(
     epoch: u64,
     index: usize,
 ) -> Task<Message> {
-    let selected = match player.current_view {
-        CurrentView::Artists => player.artists.select_row(epoch, index),
-        CurrentView::Albums => player.albums.select_row(epoch, index),
-        CurrentView::Songs => player.songs.select_row(epoch, index),
-        CurrentView::AllSongs => player.all_songs.select_row(epoch, index),
-        CurrentView::AllAlbums => player.all_albums.select_row(epoch, index),
-        CurrentView::RecentlyAdded => player.recently_added.select_row(epoch, index),
-        CurrentView::RecentlyPlayed => player.recently_played.select_row(epoch, index),
-        CurrentView::Playlists => player.playlists.select_row(epoch, index),
-        CurrentView::Genres => player.genres.select_row(epoch, index),
-        CurrentView::Years => player.years.select_row(epoch, index),
-        CurrentView::Composers => player.composers.select_row(epoch, index),
-    };
+    let selected = showing_list(player).select_row(epoch, index);
     if selected.is_none() {
         return Task::none();
     }
