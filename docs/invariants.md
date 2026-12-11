@@ -3180,8 +3180,8 @@ like the title bar's (2026-10-30, bugfix role).
 **Guarantee.** The app bar's leftmost `M` button opens a transient, unpersisted About panel:
 
 - `views::view_title_bar` draws `M` in the left slot and publishes `Message::ToggleAbout` on a
-  press. The LCD strip's `A` keeps publishing `Message::ToggleAlwaysOnTop`; the title bar no
-  longer has an always-on-top control.
+  press. The LCD strip's `A` keeps publishing `Message::ToggleAlwaysOnTop`; the title bar no longer
+  has an always-on-top control.
 - `shortcuts::shortcut` maps Ctrl+F1 (Control with optional Shift, no Alt or Logo) to
   `Message::ToggleAbout`, so About has a keyboard route like the `M` button; Ctrl+Alt+F1 and
   Ctrl+Logo+F1 stay unbound.
@@ -3193,22 +3193,21 @@ like the title bar's (2026-10-30, bugfix role).
   `CARGO_PKG_VERSION`), `ABOUT NOSTALGIA`, the mockup tagline, the active library source from
   `views::about::library_source_label`, and a `Close` button. The heading is the shared tape-gold
   `views::modal::panel_heading` and the panel's content starts from the shared
-  `views::modal::panel_column` every modal panel except the Options menu opens with. The label reads `Library: Apple
-  Music` when the service has a stored session and `Library: Sample library` otherwise, and the
-  overlay assembly in `src/ui/screen/overlay.rs` passes the current `AppleMusicService::session()` result
-  on every rebuild, so a sign-in that lands while the panel is open updates it without a new
-  message or stored UI state. `Close` and
-  the full-window backdrop each publish one `Message::ToggleAbout`; a press on the panel's own
-  chrome publishes `Message::Ignored` and leaves it open. The shade branch never draws the panel.
+  `views::modal::panel_column` every modal panel except the Options menu opens with. The label reads
+  `Library: Apple Music` when the service has a stored session and `Library: Sample library`
+  otherwise, and the overlay assembly in `src/ui/screen/overlay.rs` passes the current
+  `AppleMusicService::session()` result on every rebuild, so a sign-in that lands while the panel is
+  open updates it without a new message or stored UI state. `Close` and the full-window backdrop
+  each publish one `Message::ToggleAbout`; a press on the panel's own chrome publishes
+  `Message::Ignored` and leaves it open. The shade branch never draws the panel.
 - A plain or Shift-held Escape press also closes it (see `## Transient panel dismissal`).
 
 **Enforced by.** `views::title_bar::view_title_bar`, `views::about::view_about_overlay` and
-`views::about::library_source_label` (over
-`views::modal::modal_overlay`, with the heading from `views::modal::panel_heading`), the
-`AppleMusicService::session()` read in the overlay assembly
-in `src/ui/screen/overlay.rs`, `Message::ToggleAbout`, `handlers::window::toggle_about`,
-`WinampPlayer::about_visible`, and the overlay selection in `src/ui/screen/overlay.rs`,
-which wraps the base tree only while `about_visible && !shaded` holds.
+`views::about::library_source_label` (over `views::modal::modal_overlay`, with the heading from
+`views::modal::panel_heading`), the `AppleMusicService::session()` read in the overlay assembly in
+`src/ui/screen/overlay.rs`, `Message::ToggleAbout`, `handlers::window::toggle_about`,
+`WinampPlayer::about_visible`, and the overlay selection in `src/ui/screen/overlay.rs`, which wraps
+the base tree only while `about_visible && !shaded` holds.
 
 **Pinned by.**
 - `title_bar_m_button_publishes_toggle_about` (in `src/ui/views/tests/chrome.rs`)
@@ -3227,30 +3226,33 @@ which wraps the base tree only while `about_visible && !shaded` holds.
 - `escape_key_message_maps_escape_but_not_its_chords_or_other_keys` (in `src/ui/tests/subscriptions_tests.rs`)
 - `escape_closes_each_transient_panel_without_touching_anything_else` (in `src/ui/tests/panels_tests.rs`)
 
-**History.** Added the library-source line (2026-10-26): it reads the service's current session
-on each rebuild rather than caching the source in UI state.
+**History.** Added the library-source line (2026-10-26): it reads the service's current session on
+each rebuild rather than caching the source in UI state.
 
 ## Options panel
 
-**Guarantee.** The LCD strip's `O`, the transport row's `≡` button, and a right-press on the player panels or shade strip (not the library) open a transient,
-unpersisted options menu listing the app's existing on/off choices plus the Stop with fadeout row, the Manual playlist advance row, the 10 songs back, 10 songs forward, Back 5 seconds, Fwd 5 seconds, Start of list and End of list
-rows, the Jump to time,
-Jump to file, Play URL, Preferences, Playlist window, File info, About, and Close:
+**Guarantee.** The LCD strip's `O`, the transport row's `≡` button, and a right-press on the player
+panels or shade strip (not the library) open a transient, unpersisted options menu listing the app's
+existing on/off choices plus the Stop with fadeout row, the Manual playlist advance row, the 10
+songs back, 10 songs forward, Back 5 seconds, Fwd 5 seconds, Start of list and End of list rows, the
+Jump to time, Jump to file, Play URL, Preferences, Playlist window, File info, About, and Close:
 
-- Alt+O (without Control, Shift, or Logo) toggles the menu, as does a right-press on the player panels (`MouseArea::on_right_press(Message::ToggleOptions)`, attached only while no transient panel is open, so the right-press never opens the menu behind another panel's back); with the menu open the base is ignored, so a second right-press does nothing. Opening resets the layout-only
-  `options_selected` index to zero. Up/Down clamp the highlight to the first/last row; Enter
-  invokes the highlighted row through its existing mouse handler. Closed-menu navigation
-  messages do nothing. The selected row uses blue `theme::row_highlight()` and white `theme::playing_row_text()`
-  in each button status; unselected rows retain chrome styling.
-  The root `OptionsShortcut` wrapper keeps Alt+O from reaching focused inputs,
-  preserving the search query before the subscription toggles the menu.
-  Alt+O receives captured key events with the menu open or closed, as does menu
-  navigation while open; messages from the covered base
-  are discarded, so a focused search box cannot submit behind the menu.
-- Ctrl+P (Control held, without Shift, Alt, or Logo) is the `Preferences...` row's
-  keyboard route: it publishes `Message::TogglePreferences`, so it opens and closes the
-  panel exactly like the row (restoring a shaded window before it opens). Ctrl+Shift+P,
-  Alt+P, Logo+P, Ctrl+Alt+P, Ctrl+Logo+P, and plain P leave the panel untouched.
+- Alt+O (without Control, Shift, or Logo) toggles the menu, as does a right-press on the player
+  panels (`MouseArea::on_right_press(Message::ToggleOptions)`, attached only while no transient
+  panel is open, so the right-press never opens the menu behind another panel's back); with the menu
+  open the base is ignored, so a second right-press does nothing. Opening resets the layout-only
+  `options_selected` index to zero. Up/Down clamp the highlight to the first/last row; Enter invokes
+  the highlighted row through its existing mouse handler. Closed-menu navigation messages do
+  nothing. The selected row uses blue `theme::row_highlight()` and white `theme::playing_row_text()`
+  in each button status; unselected rows retain chrome styling. The root `OptionsShortcut` wrapper
+  keeps Alt+O from reaching focused inputs, preserving the search query before the subscription
+  toggles the menu. Alt+O receives captured key events with the menu open or closed, as does menu
+  navigation while open; messages from the covered base are discarded, so a focused search box
+  cannot submit behind the menu.
+- Ctrl+P (Control held, without Shift, Alt, or Logo) is the `Preferences...` row's keyboard route:
+  it publishes `Message::TogglePreferences`, so it opens and closes the panel exactly like the row
+  (restoring a shaded window before it opens). Ctrl+Shift+P, Alt+P, Logo+P, Ctrl+Alt+P, Ctrl+Logo+P,
+  and plain P leave the panel untouched.
 - `handlers::window::toggle_options` flips `WinampPlayer::options_visible`. Opening it first calls
   `close_transient_panels`, and while `WinampPlayer::shaded` holds it first calls
   `toggle_window_shade`, so the window restores before the menu draws. The flag is layout-only and
@@ -3258,33 +3260,47 @@ Jump to file, Play URL, Preferences, Playlist window, File info, About, and Clos
 - `views::view_options_overlay` stacks an `OPTIONS` panel over the otherwise unchanged normal-mode
   base through `views::modal::modal_overlay`, its heading drawn by the shared
   `views::modal::panel_heading` (the menu keeps its own tighter row spacing, so it builds its own
-  `Column` around that heading). Its rows are `Always on Top: On/Off`, `Time:
-  Remaining/Elapsed`, `Autoscroll song name: On/Off`, `Visualizer: Shown/Hidden`, `Visualization
-  window: Shown/Hidden`, `Playlist window: Shown/Hidden`, `Equalizer: Shown/Hidden`, `Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5
-  seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `Preferences...`, `File info`, `About Nostalgia`, and `Close`, with the labels resolved from the passed current
-  state on every rebuild (the Stop with fadeout, Back 5 seconds, Fwd 5 seconds, Start of list, End of list, Play URL, and Preferences labels are fixed). Each choice row publishes `Message::OptionsChoice(..)`; the Play URL row
-  publishes `Message::TogglePlayUrl`, the Preferences row publishes `Message::TogglePreferences`, and the About row
-  publishes `Message::ToggleAbout`; `Close`, the full-window backdrop, and Escape close the menu.
-- `handlers::window::options_choice` clears `options_visible` first, then dispatches to the
-  existing `toggle_always_on_top`, `handlers::playback::toggle_time_display`,
-  `Message::ToggleAutoscroll` (re-dispatched through `update`, because the OPTIONS menu row is that
-  toggle's only publisher), `handlers::playback::toggle_visualizer`,
-  `Message::ToggleVisualizationWindow` (re-dispatched through `update` for the same reason),
-  `Message::TogglePlaylistWindow` (re-dispatched through `update` for the same reason),
-  `handlers::window::toggle_equalizer_panel`, or
+  `Column` around that heading). Its rows are `Always on Top: On/Off`, `Time: Remaining/Elapsed`,
+  `Autoscroll song name: On/Off`, `Visualizer: Shown/Hidden`, `Visualization window: Shown/Hidden`,
+  `Playlist window: Shown/Hidden`, `Equalizer: Shown/Hidden`, `Library: Shown/Hidden`,
+  `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`,
+  `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`,
+  `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`,
+  `Preferences...`, `File info`, `About Nostalgia`, and `Close`, with the labels resolved from the
+  passed current state on every rebuild (the Stop with fadeout, Back 5 seconds, Fwd 5 seconds, Start
+  of list, End of list, Play URL, and Preferences labels are fixed). Each choice row publishes
+  `Message::OptionsChoice(..)`; the Play URL row publishes `Message::TogglePlayUrl`, the Preferences
+  row publishes `Message::TogglePreferences`, and the About row publishes `Message::ToggleAbout`;
+  `Close`, the full-window backdrop, and Escape close the menu.
+- `handlers::window::options_choice` clears `options_visible` first, then dispatches to the existing
+  `toggle_always_on_top`, `handlers::playback::toggle_time_display`, `Message::ToggleAutoscroll`
+  (re-dispatched through `update`, because the OPTIONS menu row is that toggle's only publisher),
+  `handlers::playback::toggle_visualizer`, `Message::ToggleVisualizationWindow` (re-dispatched
+  through `update` for the same reason), `Message::TogglePlaylistWindow` (re-dispatched through
+  `update` for the same reason), `handlers::window::toggle_equalizer_panel`, or
   `handlers::window::toggle_library_panel`, `handlers::playback::fade::fade_out_and_stop`,
-  `handlers::playback::toggle_stop_after_current`, `handlers::playback::toggle_repeat`, `handlers::playback::toggle_shuffle`, `handlers::playback::toggle_manual_advance`, `handlers::playback::stepping::jump_ten_tracks` (back or forward, pinned by `options_ten_song_rows_jump_like_the_keypad`), `handlers::mixer::seek_backward` and `handlers::mixer::seek_forward` (the arrows' five-second step, pinned by `options_back_and_fwd_seconds_rows_seek_like_the_arrows`), `handlers::playback::stepping::jump_to_edge_track` (first or last song, pinned by `options_start_and_end_of_list_rows_jump_like_the_keys`), `handlers::jump::toggle_jump_time`, `handlers::jump::toggle_jump_file`, or `handlers::window::toggle_file_info` (pinned by `options_file_info_row_opens_the_panel_or_just_closes`) and returns its task, so each row's non-menu behavior is
-  exactly that toggle's.
+  `handlers::playback::toggle_stop_after_current`, `handlers::playback::toggle_repeat`,
+  `handlers::playback::toggle_shuffle`, `handlers::playback::toggle_manual_advance`,
+  `handlers::playback::stepping::jump_ten_tracks` (back or forward, pinned by
+  `options_ten_song_rows_jump_like_the_keypad`), `handlers::mixer::seek_backward` and
+  `handlers::mixer::seek_forward` (the arrows' five-second step, pinned by
+  `options_back_and_fwd_seconds_rows_seek_like_the_arrows`),
+  `handlers::playback::stepping::jump_to_edge_track` (first or last song, pinned by
+  `options_start_and_end_of_list_rows_jump_like_the_keys`), `handlers::jump::toggle_jump_time`,
+  `handlers::jump::toggle_jump_file`, or `handlers::window::toggle_file_info` (pinned by
+  `options_file_info_row_opens_the_panel_or_just_closes`) and returns its task, so each row's
+  non-menu behavior is exactly that toggle's.
 - `handlers::window::options_activate` invokes the highlighted row through the same message its
-  mouse button publishes: an `OptionsChoice` goes through `options_choice`, and a row message
-  that is not an `OptionsChoice` (`TogglePlayUrl`, `TogglePreferences`, `ToggleAbout`, or
-  `ToggleOptions`) is re-dispatched through `update`, so keyboard activation cannot silently skip
-  a row whose message is not an `OptionsChoice` (pinned by
+  mouse button publishes: an `OptionsChoice` goes through `options_choice`, and a row message that
+  is not an `OptionsChoice` (`TogglePlayUrl`, `TogglePreferences`, `ToggleAbout`, or
+  `ToggleOptions`) is re-dispatched through `update`, so keyboard activation cannot silently skip a
+  row whose message is not an `OptionsChoice` (pinned by
   `options_activate_on_play_url_opens_the_panel_and_closes_the_menu`).
-- The overlay assembly in `src/ui/screen/overlay.rs` wraps the base tree only while `options_visible &&
-  !shaded` holds and passes the current always-on-top, elapsed/remaining, autoscroll, visualizer,
-  visualization-window, playlist-window, equalizer panel, library panel, stop-after-current, repeat,
-  shuffle, and manual-advance state (repeat, shuffle, and manual advance read from the shared state) through `views::OptionsState`; the shade branch never draws it.
+- The overlay assembly in `src/ui/screen/overlay.rs` wraps the base tree only while
+  `options_visible && !shaded` holds and passes the current always-on-top, elapsed/remaining,
+  autoscroll, visualizer, visualization-window, playlist-window, equalizer panel, library panel,
+  stop-after-current, repeat, shuffle, and manual-advance state (repeat, shuffle, and manual advance
+  read from the shared state) through `views::OptionsState`; the shade branch never draws it.
 - The menu's 26 rows use a compact pitch (`OPTIONS_ROW_SPACING = 1.0` between rows and
   `OPTIONS_ROW_PADDING = [2.0, 10.0]` on every row button) so every label from `OPTIONS` through
   `Close` draws fully inside the default 1024×768 main window with nonzero height instead of the
@@ -3292,14 +3308,15 @@ Jump to file, Play URL, Preferences, Playlist window, File info, About, and Clos
 - A plain or Shift-held Escape press also closes it (see `## Transient panel dismissal`).
 
 **Enforced by.** `views::options::view_options_overlay`, its label helpers (including
-`playlist_window_label`) and row-pitch constants, and `Message::ToggleOptions`
-and `Message::OptionsChoice`; `handlers::window::toggle_options` and
-`handlers::window::options_choice`; `WinampPlayer::options_visible`; the LCD strip's `O`
-mapping and the transport row's `options_button`; the two `on_right_press` wrappers in `src/ui/screen/normal.rs` and `src/ui/screen/shade.rs`, each guarded by `transient_panel_open`; and the overlay assembly in
-`src/ui/screen/overlay.rs`. `OptionsRow::ALL` and `OptionsRow::message` share row order and messages;
-`options_row_label` and `options_row_style` draw them. `handlers::playback::toggle_autoscroll`
-flips `WinampPlayer::marquee_autoscroll`. `options_shortcut` and
-`message_for_options` map the keys; `options_selection_up`, `options_selection_down`, and
+`playlist_window_label`) and row-pitch constants, and `Message::ToggleOptions` and
+`Message::OptionsChoice`; `handlers::window::toggle_options` and `handlers::window::options_choice`;
+`WinampPlayer::options_visible`; the LCD strip's `O` mapping and the transport row's
+`options_button`; the two `on_right_press` wrappers in `src/ui/screen/normal.rs` and
+`src/ui/screen/shade.rs`, each guarded by `transient_panel_open`; and the overlay assembly in
+`src/ui/screen/overlay.rs`. `OptionsRow::ALL` and `OptionsRow::message` share row order and
+messages; `options_row_label` and `options_row_style` draw them.
+`handlers::playback::toggle_autoscroll` flips `WinampPlayer::marquee_autoscroll`. `options_shortcut`
+and `message_for_options` map the keys; `options_selection_up`, `options_selection_down`, and
 `options_activate` handle navigation. The subscription chooses Jump to File first, then the
 `options_open` mapper, then normal shortcuts.
 
@@ -3355,12 +3372,11 @@ flips `WinampPlayer::marquee_autoscroll`. `options_shortcut` and
 - `ctrl_p_opens_and_closes_the_preferences_panel` (in `src/ui/tests/shortcuts_tests.rs`)
 
 **History.** Added 2026-10-26 with the Winamp-style options menu; the menu is transient and
-unpersisted because every row reuses an existing toggle.
-Keyboard access and the transient row highlight added 2026-10-26 by the feature role.
-The `Autoscroll song name: On/Off` row, the persisted `WinampPlayer::marquee_autoscroll` flag,
-and the `autoscroll=` settings line added 2026-10-29 by the feature role.
-The `Preferences...` row and the Preferences panel added 2026-12-11 by the feature role.
-The Ctrl+P keyboard route for that row added 2026-12-11 by the feature role.
+unpersisted because every row reuses an existing toggle. Keyboard access and the transient row
+highlight added 2026-10-26 by the feature role. The `Autoscroll song name: On/Off` row, the
+persisted `WinampPlayer::marquee_autoscroll` flag, and the `autoscroll=` settings line added
+2026-10-29 by the feature role. The `Preferences...` row and the Preferences panel added 2026-12-11
+by the feature role. The Ctrl+P keyboard route for that row added 2026-12-11 by the feature role.
 The Play URL row's keyboard route through `options_activate` fixed 2026-12-11 by the bugfix role.
 
 ## File info panel
