@@ -96,6 +96,8 @@ defaulting to the old behavior (`Ok(Vec::new())` / `Ok(())`); `SilentOutput`
 
 ### Playlist editor as an independent window (planned 2026-12-04 by the plan role)
 
+**Needs review 2026-12-11 by feature: too large for one run**
+
 **Why:** Winamp 2.x's playlist editor is its own window (the
 `winamp-2.x-stack.png` capture's bottom 116 rows); Nostalgia docks the library
 panel inside the single main window, so `PL` trades main-window height instead
