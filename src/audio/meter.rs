@@ -14,6 +14,7 @@ use rodio::source::SeekError;
 use rodio::{Sample, Source};
 
 use super::delegate::{forward_size_hint, forward_source_reads};
+use crate::clamp::clamp_with_nan_fallback;
 use crate::equalizer::{BAND_COUNT, BAND_HZ};
 
 /// The number of mono samples the meter analyzes, about 46 ms at 44.1 kHz.
@@ -48,6 +49,9 @@ pub struct Spectrum {
     /// The per-analyzer-bin amplitudes, each in `0.0..=1.0`, low frequency
     /// first, one entry per analyzer column the LCD draws.
     pub bars: [f32; ANALYZER_BINS],
+    /// The oscilloscope's waveform, oldest sample first: one sample per
+    /// analyzer column, each in `-1.0..=1.0` around silence's zero.
+    pub wave: [f32; ANALYZER_BINS],
 }
 
 impl Default for Spectrum {
@@ -57,6 +61,7 @@ impl Default for Spectrum {
         Self {
             bands: [0.0; BAND_COUNT],
             bars: [0.0; ANALYZER_BINS],
+            wave: [0.0; ANALYZER_BINS],
         }
     }
 }
@@ -113,6 +118,7 @@ impl SpectrumMeter {
         Spectrum {
             bands: spectrum_bands(&samples, sample_rate),
             bars: spectrum_analyzer_bars(&samples, sample_rate),
+            wave: spectrum_waveform(&samples),
         }
     }
 
@@ -305,6 +311,25 @@ pub(super) fn spectrum_analyzer_bars(samples: &[f32], sample_rate: u32) -> [f32;
         *bar = amplitude.clamp(0.0, 1.0);
     }
     bars
+}
+
+/// The analyzer's oscilloscope waveform: one decimated sample per analyzer
+/// column, oldest first, each clamped to `-1.0..=1.0` with NaN mapped to zero.
+///
+/// Each column takes the window sample at its own decimation point rather than
+/// an average, so a column is a real sample's amplitude around silence's zero
+/// (the scope's midline). An empty window reads all zeros. Pure, so the column
+/// mapping is testable without an audio device.
+pub(super) fn spectrum_waveform(samples: &[f32]) -> [f32; ANALYZER_BINS] {
+    let mut wave = [0.0; ANALYZER_BINS];
+    if samples.is_empty() {
+        return wave;
+    }
+    for (column, sample) in wave.iter_mut().enumerate() {
+        let index = column * samples.len() / ANALYZER_BINS;
+        *sample = clamp_with_nan_fallback(samples[index], -1.0, 1.0, 0.0);
+    }
+    wave
 }
 
 /// The normalized Goertzel magnitude of each frequency in `frequencies` over

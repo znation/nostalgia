@@ -23,6 +23,7 @@ use crate::equalizer::CustomPreset;
 use crate::library::{Album, Artist, Playlist, Song};
 use crate::settings::SavedPlaylist;
 use crate::settings::Settings;
+use crate::settings::VisualizerMode;
 use crate::settings::cache::BrowseCache;
 use crate::settings::seam::SettingsWriter;
 use crate::state::AppState;
@@ -231,6 +232,13 @@ pub(in crate::ui) struct WinampPlayer {
     /// the bars again draws the current ones. The choice is saved and restored
     /// by `persist_settings_if_changed` and `adopt_saved_settings`.
     pub(in crate::ui) visualizer_visible: bool,
+    /// Whether the visible visualizer draws the oscilloscope instead of the
+    /// spectrum's bars. Only meaningful while [`Self::visualizer_visible`]
+    /// holds; hiding keeps the choice, so V shows the same drawing again.
+    /// `Message::CycleVisualizerMode` (the row's click) walks
+    /// spectrum → scope → hidden → spectrum; the saved mode is derived from
+    /// the two flags and restored by `adopt_saved_settings`.
+    pub(in crate::ui) visualizer_scope: bool,
     /// Whether the Now Playing title scrolls on its own while it is too long
     /// for the LCD's character budget. `Message::ToggleAutoscroll` (the
     /// OPTIONS menu's Autoscroll song name row) flips it; while false,
@@ -548,6 +556,18 @@ pub(in crate::ui) enum SongsOrigin {
 }
 
 impl WinampPlayer {
+    /// The persisted visualizer mode the two display flags hold: hidden wins,
+    /// then the oscilloscope choice, otherwise the spectrum's bars.
+    pub(in crate::ui) fn visualizer_mode(&self) -> VisualizerMode {
+        if !self.visualizer_visible {
+            VisualizerMode::Off
+        } else if self.visualizer_scope {
+            VisualizerMode::Scope
+        } else {
+            VisualizerMode::Spectrum
+        }
+    }
+
     /// The initial player over the given shared state and Apple Music service:
     /// nothing selected, no lists loaded. Both `boot` and the tests start a
     /// player this way, so the starting shape lives here instead of being
@@ -593,6 +613,7 @@ impl WinampPlayer {
             spectrum: None,
             spectrum_peaks: None,
             visualizer_visible: true,
+            visualizer_scope: false,
             marquee_autoscroll: true,
             title_format: None,
             keymap: crate::settings::keymap::Keymap::default(),

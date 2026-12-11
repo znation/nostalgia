@@ -9,7 +9,8 @@ Build and run with `cargo run`; the player opens an iced window showing the Now 
 small `O A I D V` strip down the LCD's left edge, whose `O` opens the options menu, whose `A`
 toggles always-on-top, whose `I` opens the File info panel (like Alt+3: for the selected song
 row, or the current track without one), and whose `V` hides and restores the
-visualizer while `D` stays decorative; each live letter is lit while its mode is on (`O` while
+visualizer (clicking the visualizer strip itself cycles its drawing: spectrum → oscilloscope →
+hidden) while `D` stays decorative; each live letter is lit while its mode is on (`O` while
 the options menu is open, `A` for always-on-top, `I` while File info is open, `V` while the
 visualizer is shown) and dim otherwise, and `D` stays dim;
 then a large elapsed-time readout at the left for a loaded preview, shown while
@@ -37,9 +38,11 @@ about four times a second while playback runs. A thin gray peak marker above eac
 with the bar and then drops back slowly. The bars also jump up at once but sink back over about a
 second when a band goes quiet, faster than their markers. Pause freezes the bars and markers at their
 last levels, Stop and a new selection clear them, and the strip stays blank (with its height)
-when no preview reports a spectrum. The strip's `V` hides the bars and their markers and shows them again from the
-still-stored spectrum, so the poll keeps running while they are hidden; a click on the bars'
-strip does the same, hidden or shown. Beneath the LCD, a chrome
+when no preview reports a spectrum. The strip's `V` hides the current drawing and shows it
+again from the still-stored spectrum, so the poll keeps running while it is hidden. Clicking the
+strip itself cycles the drawing: the spectrum's bars, then a green oscilloscope (one one-pixel
+marker per column, following the newest window's decimated waveform around the strip's midline),
+then hidden, then back to the bars. Beneath the LCD, a chrome
 slider spans the loaded preview's own length and tracks its playback position; dragging moves
 the thumb and previews that
 position in the large elapsed readout (counting down from it when the readout shows remaining
@@ -429,7 +432,7 @@ the normal end-of-song advance. The volume, balance, Repeat, Shuffle, and Manual
 state, AUTO choice, curve, and preset, the equalizer's saved custom preset curves, the song lists saved through the browse
 `Save list` button (`user_playlist=<name>:<id>,<id>,…` lines, one per list), the songs you played
 while signed out (`recently_played=<id>,<id>,…` one line, ids newest first), the elapsed/remaining readout choice, the visualizer's
-shown/hidden choice, the autoscroll song-name choice, the equalizer and library panels' shown/hidden choices, the always-on-top
+spectrum/scope/hidden mode, the autoscroll song-name choice, the equalizer and library panels' shown/hidden choices, the always-on-top
 choice, the window-shade mode, the window's last screen position, the last-played track, the saved
 MusicKit sign-in token, the track-name format, the per-song notes the File info panel's `Edit note`
 box saves (`note-<song-id>=<one line>` rows, one per noted song), and the library's top-level browse list (Artists, All

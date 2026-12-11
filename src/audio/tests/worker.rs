@@ -384,7 +384,8 @@ fn append_records_the_appended_source_through_the_players_meter() {
         player.spectrum(),
         Some(Spectrum {
             bands: [0.0; BAND_COUNT],
-            bars: [0.0; ANALYZER_BINS]
+            bars: [0.0; ANALYZER_BINS],
+            ..Spectrum::default()
         }),
         "the meter stays empty until the appended source is pulled"
     );

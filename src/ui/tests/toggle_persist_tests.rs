@@ -79,7 +79,7 @@ fn toggle_visualizer_reaches_the_saved_snapshot() {
     let _ = update(&mut player, Message::ToggleVisualizer);
     let snapshots = store.snapshots();
     assert_eq!(snapshots.len(), 1);
-    assert!(!snapshots[0].visualizer_visible());
+    assert_eq!(snapshots[0].visualizer_mode(), VisualizerMode::Off);
 
     let _ = update(&mut player, Message::Ignored);
     assert_eq!(store.snapshots().len(), 1);
@@ -87,14 +87,14 @@ fn toggle_visualizer_reaches_the_saved_snapshot() {
     let _ = update(&mut player, Message::ToggleVisualizer);
     let snapshots = store.snapshots();
     assert_eq!(snapshots.len(), 2);
-    assert!(snapshots[1].visualizer_visible());
+    assert_eq!(snapshots[1].visualizer_mode(), VisualizerMode::Spectrum);
 }
 
 #[test]
 fn saved_visualizer_visibility_is_restored_on_boot() {
     let (mut player, _state) = test_player();
     let mut hidden = Settings::default();
-    hidden.set_visualizer_visible(false);
+    hidden.set_visualizer_mode(VisualizerMode::Off);
 
     player.adopt_saved_settings(hidden.clone());
     assert!(!player.visualizer_visible);
@@ -103,6 +103,39 @@ fn saved_visualizer_visibility_is_restored_on_boot() {
     player.adopt_saved_settings(Settings::default());
     assert!(player.visualizer_visible);
     assert_eq!(player.saved_settings, Settings::default());
+}
+
+// The row's mode cycle saves each mode, and a saved scope restores as the
+// oscilloscope rather than merely as a shown visualizer.
+#[test]
+fn cycled_visualizer_mode_reaches_the_saved_snapshot_and_restores() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let _ = update(&mut player, Message::CycleVisualizerMode);
+    let snapshots = store.snapshots();
+    assert_eq!(
+        snapshots.last().unwrap().visualizer_mode(),
+        VisualizerMode::Scope,
+        "the first click must save the oscilloscope"
+    );
+
+    let _ = update(&mut player, Message::CycleVisualizerMode);
+    let snapshots = store.snapshots();
+    assert_eq!(
+        snapshots.last().unwrap().visualizer_mode(),
+        VisualizerMode::Off,
+        "the second click must save the hidden mode"
+    );
+
+    let mut scoped = Settings::default();
+    scoped.set_visualizer_mode(VisualizerMode::Scope);
+    player.adopt_saved_settings(scoped.clone());
+    assert!(player.visualizer_visible);
+    assert!(player.visualizer_scope);
+    assert_eq!(player.visualizer_mode(), VisualizerMode::Scope);
+    assert_eq!(player.saved_settings, scoped);
 }
 
 #[test]

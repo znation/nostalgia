@@ -2,6 +2,7 @@
 //! safely, and when a save is refused or leaves the file alone.
 
 use super::*;
+use crate::settings::VisualizerMode;
 use std::time::{Duration, SystemTime};
 
 #[test]
@@ -377,7 +378,7 @@ fn varied_settings() -> Settings {
         eq_enabled: true,
         eq_preamp: 3.5,
         time_display_remaining: true,
-        visualizer_visible: false,
+        visualizer_mode: VisualizerMode::Off,
         always_on_top: true,
         ..Settings::default()
     };

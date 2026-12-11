@@ -583,7 +583,7 @@ fn spectrum_tick_queries_spectrum_and_carries_the_epoch() {
         replies.iter().any(|message| matches!(
             message,
             Message::Spectrum { epoch: reply_epoch, spectrum: Some(spectrum) }
-                if *reply_epoch == epoch && *spectrum == recording_spectrum()
+                if *reply_epoch == epoch && **spectrum == recording_spectrum()
         )),
         "the tick must query the spectrum at its epoch: {replies:?}"
     );

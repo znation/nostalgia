@@ -13,7 +13,8 @@ use iced::{
 use crate::audio::{ANALYZER_BINS, Spectrum};
 use crate::clamp::clamp_with_nan_fallback;
 use crate::equalizer::BAND_COUNT;
-use crate::ui::Message;
+use crate::settings::VisualizerMode;
+use crate::ui::{Message, theme};
 
 /// The fixed height of the LCD's visualizer row, in pixels, and the maximum
 /// height of one bar. The row keeps this height whether or not a preview
@@ -109,10 +110,12 @@ fn fall_toward(
     let previous = previous.unwrap_or(Spectrum {
         bands: [0.0; BAND_COUNT],
         bars: [0.0; ANALYZER_BINS],
+        wave: [0.0; ANALYZER_BINS],
     });
     Some(Spectrum {
         bands: fall_levels(spectrum.bands, previous.bands, fall),
         bars: fall_levels(spectrum.bars, previous.bars, fall),
+        wave: spectrum.wave,
     })
 }
 
@@ -171,7 +174,54 @@ pub fn visualizer_bar_segments(height: f32) -> Vec<(f32, Color)> {
         .collect()
 }
 
-/// Builds one visualizer column's fixed-size stack for a bar of `height` and a
+/// The scope's midline, in pixels from the strip's top: a waveform sample of
+/// zero draws its one-pixel marker on this row.
+const LCD_SCOPE_MIDLINE: f32 = (LCD_VISUALIZER_HEIGHT - LCD_VISUALIZER_BAR_WIDTH) / 2.0;
+
+/// The row a scope sample's one-pixel marker draws on, measured from the
+/// strip's top: `sample` clamps to `-1.0..=1.0` with NaN as zero, `1.0` reaches
+/// the top row, `-1.0` the bottom row, and zero sits on the midline. The row is
+/// rounded to a whole pixel so the scope's line stays crisp. Pure so the
+/// waveform-to-screen mapping is testable without a renderer.
+pub fn scope_marker_top(sample: f32) -> f32 {
+    let sample = clamp_with_nan_fallback(sample, -1.0, 1.0, 0.0);
+    (LCD_SCOPE_MIDLINE - sample * LCD_SCOPE_MIDLINE).round()
+}
+
+/// Builds one scope column: a fixed one-pixel-wide, full-height slot with a
+/// one-pixel [`theme::LCD_GREEN`] marker on the row [`scope_marker_top`]
+/// resolves, and spacers filling the rest of the strip. Every column keeps its
+/// fixed-width slot even when its sample sits on the midline, so the whole
+/// waveform stays aligned under the spectrum's columns.
+fn scope_column<'a, Theme, Renderer>(sample: f32) -> Column<'a, Message, Theme, Renderer>
+where
+    Theme: iced::widget::container::Catalog + 'a,
+    <Theme as iced::widget::container::Catalog>::Class<'a>:
+        From<iced::widget::container::StyleFn<'a, Theme>>,
+    Renderer: iced::advanced::text::Renderer + 'a,
+{
+    let top = scope_marker_top(sample);
+    let mut column = Column::new()
+        .width(Length::Fixed(LCD_VISUALIZER_BAR_WIDTH))
+        .height(Length::Fixed(LCD_VISUALIZER_HEIGHT));
+    if top > 0.0 {
+        column = column.push(Space::new().height(Length::Fixed(top)));
+    }
+    column = column.push(
+        Container::new(Space::new())
+            .width(Length::Fill)
+            .height(Length::Fixed(LCD_VISUALIZER_BAR_WIDTH))
+            .style(|_theme| container::Style {
+                background: Some(theme::LCD_GREEN.into()),
+                ..container::Style::default()
+            }),
+    );
+    let below = LCD_VISUALIZER_HEIGHT - top - LCD_VISUALIZER_BAR_WIDTH;
+    if below > 0.0 {
+        column = column.push(Space::new().height(Length::Fixed(below)));
+    }
+    column
+}
 /// peak marker at `peak_height`, drawing the ramp segments, the peak marker,
 /// and the spacers around them.
 fn visualizer_bar_column<'a, Theme, Renderer>(
@@ -235,22 +285,27 @@ where
 
 /// Builds the LCD's visualizer row: [`ANALYZER_BINS`] bottom-aligned,
 /// one-pixel-wide columns, left to right in increasing-frequency order, inside
-/// a row of fixed [`LCD_VISUALIZER_HEIGHT`] — the fine-grained spectrum the
-/// reference capture shows. Each column is shaded from dark green at the rail
-/// up its earned ramp steps to orange at its top. Every bin keeps a fixed-width
-/// slot even when its height is zero, so a real spectrum with silent bins still
-/// draws the whole field. A missing spectrum draws the same row with zero-height
-/// bars, so the title and status text keep their places in every playback
-/// state. Generic over the theme and renderer so the tests can lay it out with
+/// a row of fixed [`LCD_VISUALIZER_HEIGHT`]. In [`VisualizerMode::Spectrum`]
+/// each column is a shaded bar, from dark green at the rail up its earned ramp
+/// steps to orange at its top, with the held peak marker above it; in
+/// [`VisualizerMode::Scope`] each column is a one-pixel green marker whose row
+/// follows the waveform sample [`scope_marker_top`] resolves around the
+/// midline; in [`VisualizerMode::Off`] every column is empty but keeps its
+/// slot. Every bin keeps a fixed-width slot even when its height is zero, so a
+/// real spectrum with silent bins still draws the whole field. A missing
+/// spectrum draws the same row with zero-height bars (or a flat scope line),
+/// so the title and status text keep their places in every playback state.
+/// Generic over the theme and renderer so the tests can lay it out with
 /// iced's null renderer. The row is a mouse area: a left press publishes
-/// [`Message::ToggleVisualizer`] in every playback state, whether the bars are
-/// shown or hidden, exactly like the indicator strip's `V`. A bin with a
+/// [`Message::CycleVisualizerMode`] in every playback state, whether the bars
+/// are shown or hidden, cycling spectrum → scope → off. A spectrum bin with a
 /// positive entry in `peaks` also draws a 1 px gray marker above its bar (see
 /// [`visualizer_peak_marker_bottom`]); a bar at full height gives its top pixel
 /// to the marker, and a bin without one draws only its bar.
 pub fn now_playing_visualizer_row<'a, Theme, Renderer>(
     spectrum: Option<Spectrum>,
     peaks: Option<Spectrum>,
+    mode: VisualizerMode,
 ) -> MouseArea<'a, Message, Theme, Renderer>
 where
     Theme: iced::widget::text::Catalog + iced::widget::container::Catalog + 'a,
@@ -259,17 +314,30 @@ where
         From<iced::widget::container::StyleFn<'a, Theme>>,
     Renderer: iced::advanced::text::Renderer + 'a,
 {
-    let peak_heights = visualizer_bar_heights(peaks.map(|peaks| peaks.bars));
-    let row = visualizer_bar_heights(spectrum.map(|spectrum| spectrum.bars))
-        .into_iter()
-        .zip(peak_heights)
-        .fold(
+    let row = if mode == VisualizerMode::Scope {
+        let wave = spectrum.map_or([0.0; ANALYZER_BINS], |spectrum| spectrum.wave);
+        wave.into_iter().fold(
             Row::new()
                 .height(Length::Fixed(LCD_VISUALIZER_HEIGHT))
                 .align_y(Vertical::Bottom),
-            |row, (height, peak_height)| row.push(visualizer_bar_column(height, peak_height)),
-        );
+            |row, sample| row.push(scope_column(sample)),
+        )
+    } else {
+        let visible = mode.visible();
+        let spectrum = spectrum.filter(|_| visible);
+        let peaks = peaks.filter(|_| visible);
+        let peak_heights = visualizer_bar_heights(peaks.map(|peaks| peaks.bars));
+        visualizer_bar_heights(spectrum.map(|spectrum| spectrum.bars))
+            .into_iter()
+            .zip(peak_heights)
+            .fold(
+                Row::new()
+                    .height(Length::Fixed(LCD_VISUALIZER_HEIGHT))
+                    .align_y(Vertical::Bottom),
+                |row, (height, peak_height)| row.push(visualizer_bar_column(height, peak_height)),
+            )
+    };
     MouseArea::new(row)
-        .on_press(Message::ToggleVisualizer)
+        .on_press(Message::CycleVisualizerMode)
         .interaction(Interaction::Pointer)
 }

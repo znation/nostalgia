@@ -119,7 +119,9 @@ pub(in crate::ui) enum Message {
     // it cannot restore the previous track's bars.
     Spectrum {
         epoch: u64,
-        spectrum: Option<Spectrum>,
+        // Boxed so one spectrum reply does not make every `Message` carry the
+        // whole 78-column waveform by value; the reply handler unboxes it.
+        spectrum: Option<Box<Spectrum>>,
     },
     // The duration query's reply, also stamped with the `position_epoch` that
     // issued it. It carries the loaded preview's own length, which the seek
@@ -147,9 +149,15 @@ pub(in crate::ui) enum Message {
     // total alone.
     ToggleTimeDisplay,
     // The indicator strip's V control: hides the LCD visualizer, or shows it
-    // again. It flips only the LCD's display flag, changes no playback state,
-    // and schedules no work; the stored spectrum and its poll keep running.
+    // again in the drawing that was showing. It flips only the LCD's display
+    // flag, changes no playback state, and schedules no work; the stored
+    // spectrum and its poll keep running.
     ToggleVisualizer,
+    // The visualizer row's click: cycles the LCD's drawing spectrum → scope →
+    // hidden → spectrum. It changes only the display mode, changes no
+    // playback state, and schedules no work; the stored spectrum and its poll
+    // keep running.
+    CycleVisualizerMode,
     // The OPTIONS menu's Autoscroll song name row: stops or resumes the Now
     // Playing title's automatic scrolling. It flips only the marquee
     // autoscroll flag, changes no playback state, schedules no work, and

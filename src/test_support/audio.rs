@@ -65,6 +65,7 @@ pub(crate) fn recording_spectrum() -> Spectrum {
     Spectrum {
         bands,
         bars: [1.0; ANALYZER_BINS],
+        ..Spectrum::default()
     }
 }
 

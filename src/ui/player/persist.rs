@@ -63,7 +63,7 @@ impl WinampPlayer {
             Settings::from_state(&state)
         };
         snapshot.set_time_display_remaining(self.time_display == views::TimeDisplay::Remaining);
-        snapshot.set_visualizer_visible(self.visualizer_visible);
+        snapshot.set_visualizer_mode(self.visualizer_mode());
         snapshot.set_autoscroll(self.marquee_autoscroll);
         snapshot.set_eq_panel_visible(self.eq_panel_visible);
         snapshot.set_library_panel_visible(self.library_panel_visible);
@@ -183,7 +183,8 @@ impl WinampPlayer {
         } else {
             views::TimeDisplay::Elapsed
         };
-        self.visualizer_visible = saved.visualizer_visible();
+        self.visualizer_visible = saved.visualizer_mode().visible();
+        self.visualizer_scope = saved.visualizer_mode() == crate::settings::VisualizerMode::Scope;
         self.marquee_autoscroll = saved.autoscroll();
         self.eq_panel_visible = saved.eq_panel_visible();
         self.library_panel_visible = saved.library_panel_visible();

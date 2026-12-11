@@ -279,7 +279,10 @@ pub(in crate::ui) fn spectrum_tick(player: &mut WinampPlayer) -> Task<Message> {
     query_into(
         &player.apple_music_service,
         |service| async move { service.playback_spectrum() },
-        move |spectrum| Message::Spectrum { epoch, spectrum },
+        move |spectrum| Message::Spectrum {
+            epoch,
+            spectrum: spectrum.map(Box::new),
+        },
     )
 }
 
@@ -292,8 +295,9 @@ pub(in crate::ui) fn spectrum_tick(player: &mut WinampPlayer) -> Task<Message> {
 pub(in crate::ui) fn spectrum(
     player: &mut WinampPlayer,
     epoch: u64,
-    spectrum: Option<crate::audio::Spectrum>,
+    spectrum: Option<Box<crate::audio::Spectrum>>,
 ) -> Task<Message> {
+    let spectrum = spectrum.map(|spectrum| *spectrum);
     if reply_is_current(player, epoch) {
         player.spectrum_peaks = views::next_spectrum_peaks(player.spectrum_peaks, spectrum);
         player.spectrum = views::next_spectrum_bars(player.spectrum, spectrum);

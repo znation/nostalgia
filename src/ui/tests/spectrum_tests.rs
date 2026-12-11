@@ -12,7 +12,7 @@ fn spectrum_reply_stores_the_bars_and_lets_a_quieter_band_fall() {
         &mut player,
         Message::Spectrum {
             epoch,
-            spectrum: Some(spectrum),
+            spectrum: Some(Box::new(spectrum)),
         },
     );
     assert_eq!(player.spectrum, Some(spectrum));
@@ -25,7 +25,7 @@ fn spectrum_reply_stores_the_bars_and_lets_a_quieter_band_fall() {
         &mut player,
         Message::Spectrum {
             epoch,
-            spectrum: Some(lower),
+            spectrum: Some(Box::new(lower)),
         },
     );
     assert_eq!(player.spectrum.unwrap().bands[2], 0.25);
@@ -70,7 +70,7 @@ fn spectrum_reply_with_a_stale_epoch_or_a_pending_transition_is_dropped() {
     assert_reply_dropped_while_stale_or_pending(
         |epoch, value| Message::Spectrum {
             epoch,
-            spectrum: Some(value),
+            spectrum: Some(Box::new(value)),
         },
         |player| player.spectrum,
         |player, value| player.spectrum = Some(value),
@@ -82,6 +82,7 @@ fn spectrum_reply_with_a_stale_epoch_or_a_pending_transition_is_dropped() {
         Spectrum {
             bands: [0.25; BAND_COUNT],
             bars: [0.75; ANALYZER_BINS],
+            ..Spectrum::default()
         },
         recording_spectrum(),
     );

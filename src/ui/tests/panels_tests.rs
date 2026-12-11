@@ -407,3 +407,32 @@ fn escape_closes_each_transient_panel_without_touching_anything_else() {
         "Escape must not change the browse level"
     );
 }
+
+// The visualizer row's click walks spectrum -> scope -> hidden -> spectrum,
+// scheduling no work. Hiding keeps the stored spectrum and its poll alive, so
+// the next cycle draws the current levels again.
+#[test]
+fn cycle_visualizer_mode_walks_spectrum_scope_hidden() {
+    let (mut player, _state) = test_player();
+    let spectrum = recording_spectrum();
+    player.spectrum = Some(spectrum);
+    assert_eq!(player.visualizer_mode(), VisualizerMode::Spectrum);
+
+    assert_message_schedules_no_work(&mut player, Message::CycleVisualizerMode);
+    assert_eq!(player.visualizer_mode(), VisualizerMode::Scope);
+    assert!(player.visualizer_visible);
+    assert!(player.visualizer_scope);
+
+    assert_message_schedules_no_work(&mut player, Message::CycleVisualizerMode);
+    assert_eq!(player.visualizer_mode(), VisualizerMode::Off);
+    assert!(!player.visualizer_visible);
+    assert_eq!(
+        player.spectrum,
+        Some(spectrum),
+        "hiding must keep the stored spectrum"
+    );
+
+    assert_message_schedules_no_work(&mut player, Message::CycleVisualizerMode);
+    assert_eq!(player.visualizer_mode(), VisualizerMode::Spectrum);
+    assert_eq!(player.spectrum, Some(spectrum));
+}

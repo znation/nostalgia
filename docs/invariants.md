@@ -1376,7 +1376,7 @@ reconstructing which app rows are the base skin's display surface, blocks, and p
 
 **Guarantee.** The values the user sets that outlive a track — volume, balance, Repeat, Shuffle, the
 equalizer's on/off state, AUTO choice, preamp, ten band gains, and selected preset, the large readout's
-elapsed/remaining choice, the visualizer's shown/hidden choice, the equalizer and library panels'
+elapsed/remaining choice, the visualizer's spectrum/scope/off mode, the equalizer and library panels'
 shown/hidden choices, the LCD strip's always-on-top choice, the window's shade mode, the window's last screen position, the last-played track, the current track's whole-second resume position, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
 loaded once before the first view is drawn and rewritten after any update that changes their snapshot, with the newest
 queued snapshot written once the worker is free: a burst of changes, such as a slider drag or key
@@ -1517,9 +1517,10 @@ Play arm reads beside `has_loaded_preview` — is pinned by
 (`src/apple_music/tests/transport.rs`): a Stop keeps the URL, a preview the
 backend refused leaves none, and a preview-less selection overwrites the
 remembered URL with none.
-The readout mode, the visualizer's shown/hidden choice, the title's autoscroll choice, the two panel choices, the always-on-top choice, and the shade mode are the persisted
+The readout mode, the visualizer's spectrum/scope/off mode, the title's autoscroll choice, the two panel choices, the always-on-top choice, and the shade mode are the persisted
 values not held in `AppState`: they live on `WinampPlayer::time_display`,
-`WinampPlayer::visualizer_visible`, `WinampPlayer::marquee_autoscroll`,
+`WinampPlayer::visualizer_visible` and `WinampPlayer::visualizer_scope` (the two flags
+`WinampPlayer::visualizer_mode` reads as one mode), `WinampPlayer::marquee_autoscroll`,
 `WinampPlayer::eq_panel_visible`,
 `WinampPlayer::library_panel_visible`, `WinampPlayer::always_on_top`, and
 `WinampPlayer::shaded`, `main` passes the loaded snapshot through to
@@ -1527,8 +1528,10 @@ values not held in `AppState`: they live on `WinampPlayer::time_display`,
 `persist_settings_if_changed` copies them into the snapshot before comparing and saving. A missing
 or malformed `time_display` line falls back to elapsed, a missing or malformed `always_on_top` line
 falls back to unpinned, a missing or malformed `shade` line falls back to unshaded, and a missing
-or malformed `visualizer_visible`, `autoscroll`, `eq_panel_visible`, or `library_panel_visible`
-line falls back to shown or autoscrolling respectively. The window's screen position is the eighth UI-owned value
+or malformed `visualizer_mode` line falls back to the spectrum (an unknown word is rejected, and a
+file written before the three-state mode still parses its legacy `visualizer_visible=true|false`
+line as spectrum or hidden), a missing or malformed `autoscroll`, `eq_panel_visible`, or
+`library_panel_visible` line falls back to shown or autoscrolling respectively. The window's screen position is the eighth UI-owned value
 (`WinampPlayer::window_position`, restored by `adopt_saved_settings`): `Message::WindowMoved`,
 fed by `window_moved_message` from iced's `Moved` window event, stores it and the update loop saves
 it as `window_position=<x>,<y>`, a line written only once a position is known. A missing line, or one
@@ -1565,8 +1568,8 @@ malformed values per key and reports each line it cannot use, and `apply_to` wri
 `AppState::set_volume`, `set_balance`, `set_eq_preamp`, and
 `set_eq_band` before restoring a preset through `apply_eq_preset`. `ui::init_ui` attaches the
 store to `WinampPlayer` and restores the snapshot through
-`WinampPlayer::adopt_saved_settings`, which restores `time_display`, `visualizer_visible`,
-`marquee_autoscroll`, `eq_panel_visible`, `library_panel_visible`, `always_on_top`, `shaded`, and
+`WinampPlayer::adopt_saved_settings`, which restores `time_display`, the visualizer mode
+(`visualizer_visible` and `visualizer_scope`), `marquee_autoscroll`, `eq_panel_visible`, `library_panel_visible`, `always_on_top`, `shaded`, and
 `window_position` and records the snapshot; `update` calls
 `WinampPlayer::persist_settings_if_changed` once after every message, and that method copies
 the eight player-owned values into `Settings::from_state`, then compares that snapshot against the
@@ -1632,7 +1635,7 @@ arm those controls press.
 - `clamp_into_monitor_snaps_a_negative_coordinate_to_zero` (in `src/ui/tests/window_tests.rs`)
 - `clamp_into_monitor_pins_a_monitor_smaller_than_the_window_at_zero` (in `src/ui/tests/window_tests.rs`)
 - `time_display_round_trips_both_words_and_ignores_unknown_values` (in `src/settings/tests.rs`)
-- `visualizer_visibility_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
+- `visualizer_mode_round_trips_and_reads_the_legacy_boolean` (in `src/settings/tests.rs`)
 - `panel_visibility_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `always_on_top_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `shade_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
@@ -1689,6 +1692,7 @@ arm those controls press.
 - `saved_time_display_mode_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `toggle_visualizer_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `saved_visualizer_visibility_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
+- `cycled_visualizer_mode_reaches_the_saved_snapshot_and_restores` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `toggle_panels_reach_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `saved_panel_visibility_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `shaded_eq_toggle_saves_nothing` (in `src/ui/tests/toggle_persist_tests.rs`)
@@ -1998,22 +2002,32 @@ its internal id, whenever the id is in the known-track index:
   dropped. The poll asks for the format and the preview length only while the value it supplies is
   missing, so a steady preview's tick queries the position and the finished state alone: both are
   read once from the decoded source, and Stop or a new selection clears them.
-- The LCD's visualizer row draws one fixed-width slot per band (`BAND_COUNT`), left to right in
-  band order, bottom-aligned inside a fixed-height strip between the title and the status row.
-  Each non-empty bar is shaded bottom to top in up to twelve 2 px ramp steps, from dark green at
-  the rail through yellow to orange at its peak; the step is an absolute row above the rail, so
-  the color follows the bar's height rather than being stretched over the bar. The bar heights
-  come from the loaded preview's stored spectrum, each band clamped to `0.0..=1.0`; no reported
-  spectrum, including the silent fallback, draws zero-height bars while keeping the row's height,
-  so loading a preview does not move the title or status text. A silent band still reserves its
-  fixed-width slot and simply draws no ramp segment. The row is a mouse area whose
-  left press publishes `Message::ToggleVisualizer` (the same message as the `V` letter) whether the
-  bars are shown or hidden, pinned by `visualizer_row_press_publishes_toggle_visualizer`. The bars
-  are drawn only while `WinampPlayer::visualizer_visible` holds; hiding them changes only what the
-  LCD draws, keeping both the stored spectrum and the poll, so showing them again draws the current
-  bars. Pause keeps the last bars frozen, while Stop and a new selection clear them. A spectrum
-  reply issued before a Stop or a new selection, or landing while a transport transition is in
-  flight, is dropped. The spectrum poll is subscribed only while playback is running.
+- The LCD's visualizer row draws one fixed-width slot per analyzer bin (`ANALYZER_BINS`), left to
+  right in increasing-frequency order, bottom-aligned inside a fixed-height strip between the title
+  and the status row. The row draws one of three modes, held by `WinampPlayer::visualizer_visible`
+  plus `WinampPlayer::visualizer_scope` and read as one `VisualizerMode` through
+  `WinampPlayer::visualizer_mode`: the spectrum's bars, the oscilloscope, or nothing. In the
+  spectrum mode each non-empty bar is shaded bottom to top in up to twelve 2 px ramp steps, from
+  dark green at the rail through yellow to orange at its peak; the step is an absolute row above
+  the rail, so the color follows the bar's height rather than being stretched over the bar. The bar
+  heights come from the loaded preview's stored spectrum, each bin clamped to `0.0..=1.0`; no
+  reported spectrum, including the silent fallback, draws zero-height bars while keeping the row's
+  height, so loading a preview does not move the title or status text. In the scope mode each
+  column draws a one-pixel `theme::LCD_GREEN` marker at the row
+  `views::now_playing::visualizer::scope_marker_top` resolves from that column's waveform sample
+  (`Spectrum::wave`, decimated by `audio::meter::spectrum_waveform`) around the strip's midline:
+  +1.0 draws at the top row, -1.0 at the bottom, and NaN on the midline. The off mode draws no
+  marker or bar while keeping the row's height. A silent bin still reserves its fixed-width slot.
+  The row is a mouse area whose left press publishes `Message::CycleVisualizerMode`, walking
+  spectrum → scope → off → spectrum in every playback state, pinned by
+  `visualizer_row_press_publishes_the_mode_cycle`; `handlers::playback::cycle_visualizer` applies
+  the walk. The indicator strip's `V` publishes `Message::ToggleVisualizer`, which hides or shows
+  the current drawing without forgetting whether it was the spectrum or the scope. Hiding changes
+  only what the LCD draws, keeping both the stored spectrum and the poll, so showing it again
+  draws the current levels. Pause keeps the last drawing frozen, while Stop and a new selection
+  clear it. A spectrum reply issued before a Stop or a new selection, or landing while a transport
+  transition is in flight, is dropped. The spectrum poll is subscribed only while playback is
+  running.
   Each band with a positive peak also draws a 1 px gray marker above its bar: it never sits
   inside its bar and always stays inside the strip (`visualizer_peak_marker_bottom`, pinned by
   `visualizer_peak_marker_bottom_sits_on_or_above_its_bar_inside_the_strip` and
@@ -2151,8 +2165,8 @@ the `views::now_playing::indicator::IndicatorModes` flags `views::view_now_playi
 `Message::ToggleVisualizer` through `views::now_playing::indicator::lcd_indicator_message`,
 while `D` publishes nothing. `views::now_playing::visualizer::visualizer_bar_heights` scales
 and clamps the stored spectrum, and `views::now_playing::visualizer::now_playing_visualizer_row`
-draws its `ANALYZER_BINS` one-pixel-wide bars inside the row `views::view_now_playing` places between
-the title and status rows. The `Spectrum` handler in `src/ui/handlers/playback/preview.rs` stores
+draws its `ANALYZER_BINS` one-pixel-wide bars or scope markers inside the row
+`views::view_now_playing` places between the title and status rows. The `Spectrum` handler in `src/ui/handlers/playback/preview.rs` stores
 the reply under the same epoch and pending-transition guards as the position, format, and duration,
 `spectrum_tick` schedules the backend query, and `reset_position_readout` clears the bars on Stop
 and a new selection. `ui::subscriptions::subscriptions` subscribes `spectrum_ticks` only while
@@ -2313,6 +2327,10 @@ rather than the panic unwinding the event loop.
 - `now_playing_visualizer_row_keeps_its_height_without_a_spectrum` (in `src/ui/views/tests/visualizer.rs`)
 - `now_playing_visualizer_row_draws_one_pixel_wide_column_per_bin` (in `src/ui/views/tests/visualizer.rs`)
 - `now_playing_visualizer_row_paints_its_ramp_from_green_to_orange` (in `src/ui/views/tests/visualizer.rs`)
+- `scope_marker_top_maps_samples_around_the_midline` (in `src/ui/views/tests/visualizer.rs`)
+- `now_playing_visualizer_row_scope_draws_the_waveform_columns` (in `src/ui/views/tests/visualizer.rs`)
+- `now_playing_visualizer_row_off_draws_nothing` (in `src/ui/views/tests/visualizer.rs`)
+- `visualizer_row_press_publishes_the_mode_cycle` (in `src/ui/views/tests/visualizer.rs`)
 - `spectrum_reply_stores_the_bars_and_lets_a_quieter_band_fall` (in `src/ui/tests/spectrum_tests.rs`)
 - `spectrum_reply_with_a_stale_epoch_or_a_pending_transition_is_dropped` (in `src/ui/tests/spectrum_tests.rs`)
 - `stop_clears_the_spectrum_while_pause_keeps_it` (in `src/ui/tests/spectrum_tests.rs`)
@@ -3845,7 +3863,9 @@ redirects and disables the proxy.
 ## Preview spectrum
 
 **Guarantee.** The backend reports ten normalized amplitude bands in
-`crate::equalizer::BAND_HZ` order plus `ANALYZER_BINS` fine analyzer bin amplitudes
+`crate::equalizer::BAND_HZ` order plus `ANALYZER_BINS` fine analyzer bin amplitudes and an
+oscilloscope waveform (`Spectrum::wave`: one decimated sample per analyzer bin, each in
+`-1.0..=1.0` around silence's zero)
 only while a preview is loaded, computed from the samples the
 worker actually pulls through `audio::meter::MeterSource`; those samples reach the equalizer,
 balance, and output unchanged. A band at or above Nyquist reads zero, as do silence and an empty
@@ -3856,17 +3876,19 @@ has not appended a preview
 reports nothing, so Stop and a new selection cannot report the previous preview's spectrum. The
 silent fallback and a closed worker report `None`. The UI half stores that reply in
 `WinampPlayer::spectrum` and draws one one-pixel-wide slot per analyzer bin
-(`ANALYZER_BINS`, at one-pixel pitch) from it while
-`WinampPlayer::visualizer_visible` holds; each bar's color follows its height above the rail in
-absolute 2 px ramp steps from dark green through yellow to orange, while the bar heights, row
-height, and visible/hidden behavior stay unchanged. The indicator strip's `V` hides and
-shows them without clearing the stored spectrum or stopping the poll. Their heights clamp to the
-fixed visualizer row, Pause freezes them, Stop and a new selection clear them, stale or
-pre-transition replies are dropped, and the poll runs only while playing.
+(`ANALYZER_BINS`, at one-pixel pitch) from it: in the spectrum mode each bar's color follows its
+height above the rail in absolute 2 px ramp steps from dark green through yellow to orange, in the
+scope mode a one-pixel green marker per column follows the sample's row around the midline, and off
+draws nothing while keeping the row's height. The indicator strip's `V` hides and shows the
+drawing without clearing the stored spectrum or stopping the poll, and the row's click cycles
+spectrum → scope → off. The bar heights clamp to the fixed visualizer row, Pause freezes them, Stop
+and a new selection clear them, stale or pre-transition replies are dropped, and the poll runs only
+while playing.
 
 **Enforced by.** `audio::meter::spectrum_bands` (the pure ten-band Goertzel analysis),
-`audio::meter::spectrum_analyzer_bars` (the pure log-spaced fine analysis behind each drawn column)
-and `audio::meter::SpectrumMeter` (`push` downmixes and fills the fixed ring, `take` copies it and
+`audio::meter::spectrum_analyzer_bars` (the pure log-spaced fine analysis behind each drawn column),
+`audio::meter::spectrum_waveform` (the pure per-column waveform decimation), and
+`audio::meter::SpectrumMeter` (`push` downmixes and fills the fixed ring, `take` copies it and
 analyzes outside the lock, `clear` empties the ring while keeping the partial downmix frame) in
 `src/audio/meter.rs`; `MeterSource` records each sample while returning it unchanged and clears
 the ring on `try_seek` without resetting that frame. `AudioOutput::spectrum`
@@ -3877,9 +3899,12 @@ streaming append loads the player without a format, see Preview streaming), thro
 handled beside `Command::PlaybackFormat`; `RodioOutput::spectrum` bounds the query like the other
 backend queries. On the UI side, `views::now_playing::visualizer::visualizer_bar_heights` and
 `views::now_playing::visualizer::visualizer_bar_segments` scale the bands and split each bar into
-ramp steps, and `views::now_playing::visualizer::now_playing_visualizer_row` draws them at fixed
-width, while `views::visible_spectrum` applies `WinampPlayer::visualizer_visible`,
-`Message::ToggleVisualizer` and `handlers::playback::toggle_visualizer` flip that flag,
+ramp steps, `views::now_playing::visualizer::scope_marker_top` maps a waveform sample to its
+one-pixel row, and `views::now_playing::visualizer::now_playing_visualizer_row` draws the bars or
+markers at fixed width for the `VisualizerMode` it is given, while `views::visible_spectrum` applies
+`WinampPlayer::visualizer_visible`, `Message::ToggleVisualizer` and
+`handlers::playback::toggle_visualizer` flip that flag, `Message::CycleVisualizerMode` and
+`handlers::playback::cycle_visualizer` walk the mode,
 `WinampPlayer::needs_spectrum_poll` gates the poll, `ui::subscriptions::spectrum_ticks` feeds it, and
 `handlers::playback::preview::spectrum_tick`/`spectrum` issue and guard the query while
 `reset_position_readout` clears the stored value.
@@ -3889,6 +3914,7 @@ width, while `views::visible_spectrum` applies `WinampPlayer::visualizer_visible
 - `spectrum_bands_zero_a_band_at_or_above_nyquist` (in `src/audio/tests/sources.rs`)
 - `spectrum_analyzer_bars_light_the_bin_matching_the_sine` (in `src/audio/tests/sources.rs`)
 - `spectrum_analyzer_bars_read_zero_without_a_representable_tone` (in `src/audio/tests/sources.rs`)
+- `spectrum_waveform_decimates_one_sample_per_column` (in `src/audio/tests/sources.rs`)
 - `spectrum_bands_read_every_tone_in_a_mixed_window` (in `src/audio/tests/sources.rs`)
 - `meter_source_passes_samples_through_and_records_their_spectrum` (in `src/audio/tests/sources.rs`)
 - `meter_source_failed_seek_keeps_the_recorded_window` (in `src/audio/tests/sources.rs`)
@@ -3912,9 +3938,14 @@ width, while `views::visible_spectrum` applies `WinampPlayer::visualizer_visible
 - `now_playing_visualizer_row_keeps_its_height_without_a_spectrum` (in `src/ui/views/tests/visualizer.rs`)
 - `now_playing_visualizer_row_draws_one_pixel_wide_column_per_bin` (in `src/ui/views/tests/visualizer.rs`)
 - `now_playing_visualizer_row_paints_its_ramp_from_green_to_orange` (in `src/ui/views/tests/visualizer.rs`)
+- `scope_marker_top_maps_samples_around_the_midline` (in `src/ui/views/tests/visualizer.rs`)
+- `now_playing_visualizer_row_scope_draws_the_waveform_columns` (in `src/ui/views/tests/visualizer.rs`)
+- `now_playing_visualizer_row_off_draws_nothing` (in `src/ui/views/tests/visualizer.rs`)
+- `visualizer_row_press_publishes_the_mode_cycle` (in `src/ui/views/tests/visualizer.rs`)
 - `visible_spectrum_hides_the_stored_bars_while_the_visualizer_is_off` (in `src/ui/views/tests/now_playing.rs`)
 - `lcd_indicator_strip_publishes_options_on_o_always_on_top_on_a_visualizer_on_v_and_file_info_on_i` (in `src/ui/views/tests/lcd_display.rs`)
 - `toggle_visualizer_hides_and_shows_the_bars_without_clearing_the_spectrum` (in `src/ui/tests/panels_tests.rs`)
+- `cycle_visualizer_mode_walks_spectrum_scope_hidden` (in `src/ui/tests/panels_tests.rs`)
 - `hidden_visualizer_draws_no_bars_in_the_root_view` (in `src/ui/tests/panels_tests.rs`)
 - `spectrum_tick_stream_emits_spectrum_ticks` (in `src/ui/tests/subscriptions_tests.rs`)
 - `a_refused_spectrum_thread_ends_the_tick_stream_instead_of_panicking` (in `src/ui/tests/timer_thread_tests.rs`)

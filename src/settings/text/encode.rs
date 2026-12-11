@@ -143,7 +143,7 @@ impl Settings {
                 "elapsed"
             }
         ));
-        text.push_str(&format!("visualizer_visible={}\n", self.visualizer_visible));
+        text.push_str(&format!("visualizer_mode={}\n", self.visualizer_mode.key()));
         text.push_str(&format!("autoscroll={}\n", self.autoscroll));
         text.push_str(&format!("eq_panel_visible={}\n", self.eq_panel_visible));
         text.push_str(&format!(

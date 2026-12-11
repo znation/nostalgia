@@ -5,7 +5,7 @@ use super::balance::BalanceSource;
 use super::equalizer::{EqSettings, EqSource};
 use super::meter::{
     ANALYZER_BINS, MeterSource, SPECTRUM_WINDOW, SpectrumMeter, spectrum_analyzer_bars,
-    spectrum_bands,
+    spectrum_bands, spectrum_waveform,
 };
 use super::player::format::{duration_for_source, format_for_source, preview_bitrate_kbps};
 use super::player::rodio_player::RodioPlayer;

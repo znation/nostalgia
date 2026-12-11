@@ -334,6 +334,7 @@ fn now_playing_content_draws_the_indicator_strip_beside_the_title() {
         None,
         None,
         None,
+        VisualizerMode::Spectrum,
         TransportMode::Playing,
         true,
         None,

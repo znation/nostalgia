@@ -5,6 +5,32 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Oscilloscope visualizer mode (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
+
+**Why:** parked QUESTIONS.md option 3, now planned at the user's request. The
+LCD strip shows only the spectrum; Winamp 2.x's analyzer surface cycles
+spectrum and oscilloscope. `SpectrumMeter::recorded()`
+(`src/audio/meter.rs:102`) already keeps the raw window, so the samples exist.
+
+**Approach:** extend the spectrum reply with a decimated waveform (one
+normalized sample per analyzer column, reusing the fine-analyzer width from the
+analyzer plan); the visualizer row's click becomes a three-state cycle
+spectrum → oscilloscope → hidden (`Message::CycleVisualizerMode` replacing the
+toggle's role on the row; the strip's `V` letter keeps show/hide). Draw the
+waveform as 1 px columns around the field's midline in the LCD green. Persist
+the mode as `visualizer_mode=spectrum|scope|off` (replacing the
+`visualizer_visible=` boolean's role, with a parse fallback from the old line).
+
+**Files touched:** `src/audio/meter.rs`, `src/ui/views/now_playing/visualizer.rs`,
+`src/ui/views/now_playing.rs`, `src/ui/screen/player_panels.rs`, `src/ui/message.rs`,
+`src/ui/handlers/playback.rs`, `src/ui/player.rs`, `src/ui/player/persist.rs`,
+`src/settings.rs`, `src/settings/visualizer_mode.rs`, `src/settings/text/`, tests,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance:** one click cycles spectrum→scope→hidden→spectrum (view tests
+assert the drawn shape per mode); the scope draws the seeded waveform's
+columns; the persisted mode restores at boot; `make check` passes.
+
 ### Configurable keymap (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
 
 **Why:** `src/ui/shortcuts.rs` hardcodes the classic Winamp table; a user on a

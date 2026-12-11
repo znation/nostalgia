@@ -14,6 +14,7 @@ use iced::{
 
 use crate::audio::{PlaybackFormat, Spectrum};
 use crate::library::display_title_for;
+use crate::settings::VisualizerMode;
 use crate::state::TransportMode;
 use crate::ui::{Message, bevel, theme};
 
@@ -88,6 +89,7 @@ pub fn view_now_playing<'a>(
     format: Option<PlaybackFormat>,
     spectrum: Option<Spectrum>,
     peaks: Option<Spectrum>,
+    visualizer_mode: VisualizerMode,
     mode: TransportMode,
     elapsed_visible: bool,
     mixer_readout: Option<String>,
@@ -103,6 +105,7 @@ pub fn view_now_playing<'a>(
         format,
         spectrum,
         peaks,
+        visualizer_mode,
         mode,
         elapsed_visible,
         mixer_readout,
@@ -128,6 +131,7 @@ pub(super) fn now_playing_content<'a, Theme, Renderer>(
     format: Option<PlaybackFormat>,
     spectrum: Option<Spectrum>,
     peaks: Option<Spectrum>,
+    visualizer_mode: VisualizerMode,
     mode: TransportMode,
     elapsed_visible: bool,
     mixer_readout: Option<String>,
@@ -156,7 +160,7 @@ where
                 mixer_readout,
             ))
             .push(bevel::lcd_inset(
-                now_playing_visualizer_row(spectrum, peaks),
+                now_playing_visualizer_row(spectrum, peaks, visualizer_mode),
                 Length::Fill,
             ))
             .push(now_playing_status_row(format)),

@@ -180,6 +180,17 @@ pub(in crate::ui) fn toggle_visualizer(player: &mut WinampPlayer) -> Task<Messag
     Task::none()
 }
 
+/// The visualizer row's click: advances the LCD's drawing through
+/// spectrum → oscilloscope → hidden and back to spectrum. It touches no
+/// playback state, clears no stored spectrum, and schedules no work, so the
+/// poll keeps updating the levels while the visualizer is hidden.
+pub(in crate::ui) fn cycle_visualizer(player: &mut WinampPlayer) -> Task<Message> {
+    let next = player.visualizer_mode().next();
+    player.visualizer_visible = next.visible();
+    player.visualizer_scope = next == crate::settings::VisualizerMode::Scope;
+    Task::none()
+}
+
 /// The OPTIONS menu's Autoscroll song name row: flips whether the Now Playing
 /// title scrolls on its own. Off stops the marquee advance (the stopped
 /// offset is kept, so turning it back on resumes from there) and leaves the

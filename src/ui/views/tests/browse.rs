@@ -690,6 +690,7 @@ fn now_playing_bar_and_browse_action_buttons_construct() {
         None,
         None,
         None,
+        VisualizerMode::Spectrum,
         TransportMode::Stopped,
         true,
         None,
@@ -712,6 +713,7 @@ fn now_playing_bar_and_browse_action_buttons_construct() {
             ..Spectrum::default()
         }),
         None,
+        VisualizerMode::Spectrum,
         TransportMode::Paused,
         true,
         None,
@@ -727,6 +729,7 @@ fn now_playing_bar_and_browse_action_buttons_construct() {
         None,
         None,
         None,
+        VisualizerMode::Spectrum,
         TransportMode::Playing,
         true,
         None,

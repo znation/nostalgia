@@ -4,7 +4,7 @@
 //! track id, the volume, balance, Repeat, Shuffle, and Manual playlist advance flags, the
 //! equalizer's on/off and AUTO states, preamp, band gains, and selected preset, the equalizer's
 //! saved custom presets, the Now Playing readout's elapsed/remaining mode, the visualizer's
-//! shown/hidden choice, the title's autoscroll choice, the equalizer and library panels'
+//! spectrum/scope/off mode, the title's autoscroll choice, the equalizer and library panels'
 //! shown/hidden choices, the always-on-top flag, the window-shade mode, the window's last screen
 //! position, the library's top-level browse list, the player's saved playlists and recently-played
 //! track ids, and the saved `MusicKit` sign-in's user token. The mixer and
@@ -33,6 +33,7 @@ pub mod library_view;
 pub mod seam;
 mod secret;
 mod text;
+pub mod visualizer_mode;
 pub mod writer;
 
 use std::collections::BTreeMap;
@@ -42,6 +43,7 @@ use crate::state::AppState;
 use keymap::Keymap;
 use library_view::LibraryView;
 use secret::Secret;
+pub use visualizer_mode::VisualizerMode;
 
 /// A song list the user saved from the browse view's `Save list` button, by
 /// name, through the naming panel. It stores only the song ids in showing
@@ -58,16 +60,16 @@ pub struct SavedPlaylist {
 
 /// The persisted values the next launch restores: the mixer and equalizer
 /// subset of [`AppState`], the last-played track id, and the UI-owned readout
-/// mode, visualizer, marquee autoscroll, equalizer and library panel choices,
+/// mode, visualizer mode, marquee autoscroll, equalizer and library panel choices,
 /// always-on-top flag, shade mode, window screen position, top-level
 /// browse list, and the saved `MusicKit` sign-in's user token.
 ///
 /// The fields are private; build a state-backed snapshot with [`Settings::from_state`] and restore
-/// it with [`Settings::apply_to`]. `time_display_remaining`, `visualizer_visible`, `autoscroll`,
+/// it with [`Settings::apply_to`]. `time_display_remaining`, `visualizer_mode`, `autoscroll`,
 /// `eq_panel_visible`, `library_panel_visible`, `always_on_top`, `shade`, `window_position`,
 /// `library_view`, and `music_kit_user_token`, like `eq_custom_presets`, `saved_playlists`, and
 /// `recently_played`, are not held in [`AppState`]: `from_state` leaves them at their defaults —
-/// the elapsed readout, the shown visualizer, the autoscrolling title, both panels shown, an
+/// the elapsed readout, the spectrum visualizer, the autoscrolling title, both panels shown, an
 /// unpinned, unshaded window with no known position, Artists, no token, and empty lists — and the
 /// player overwrites them from its own values (the token through its
 /// [`crate::apple_music::AppleMusicService`]) before saving. `current_track` is the last-played
@@ -97,7 +99,7 @@ pub struct Settings {
     /// picks the list up where the last signed-out run left it.
     recently_played: Vec<String>,
     time_display_remaining: bool,
-    visualizer_visible: bool,
+    visualizer_mode: VisualizerMode,
     autoscroll: bool,
     eq_panel_visible: bool,
     library_panel_visible: bool,
@@ -140,7 +142,7 @@ impl Default for Settings {
     /// The same starting values as [`AppState::default`]: half volume, a
     /// centered balance, no track loaded, the toggles off, and the equalizer
     /// off with AUTO off, a flat curve, and no preset, plus the elapsed
-    /// readout mode, the shown visualizer, an autoscrolling title, both
+    /// readout mode, the spectrum visualizer, an autoscrolling title, both
     /// panels, and an unpinned,
     /// unshaded window. A missing or unreadable settings file starts here.
     fn default() -> Self {
@@ -160,7 +162,7 @@ impl Default for Settings {
             saved_playlists: Vec::new(),
             recently_played: Vec::new(),
             time_display_remaining: false,
-            visualizer_visible: true,
+            visualizer_mode: VisualizerMode::Spectrum,
             autoscroll: true,
             eq_panel_visible: true,
             library_panel_visible: true,
@@ -203,7 +205,7 @@ impl Settings {
             saved_playlists: Vec::new(),
             recently_played: Vec::new(),
             time_display_remaining: false,
-            visualizer_visible: true,
+            visualizer_mode: VisualizerMode::Spectrum,
             autoscroll: true,
             eq_panel_visible: true,
             library_panel_visible: true,
@@ -237,20 +239,20 @@ impl Settings {
         self.time_display_remaining = remaining;
     }
 
-    /// Whether the LCD's spectrum visualizer draws its bars. The player owns
-    /// this value, so it reads it back when saving and restores it from the
-    /// loaded snapshot at boot. The stored spectrum and its poll are separate
-    /// and are not persisted.
+    /// What the LCD's visualizer draws: the spectrum's bars, the
+    /// oscilloscope, or nothing. The player owns this value, so it reads it
+    /// back when saving and restores it from the loaded snapshot at boot. The
+    /// stored spectrum and its poll are separate and are not persisted.
     #[must_use]
-    pub fn visualizer_visible(&self) -> bool {
-        self.visualizer_visible
+    pub fn visualizer_mode(&self) -> VisualizerMode {
+        self.visualizer_mode
     }
 
-    /// Set whether the LCD's spectrum visualizer draws its bars. The player
-    /// calls this on its fresh snapshot before saving; [`Self::apply_to`]
-    /// deliberately leaves the UI-owned flag alone.
-    pub fn set_visualizer_visible(&mut self, visible: bool) {
-        self.visualizer_visible = visible;
+    /// Set what the LCD's visualizer draws. The player calls this on its fresh
+    /// snapshot before saving; [`Self::apply_to`] deliberately leaves the
+    /// UI-owned mode alone.
+    pub fn set_visualizer_mode(&mut self, mode: VisualizerMode) {
+        self.visualizer_mode = mode;
     }
 
     /// Whether the Now Playing title scrolls on its own while it is too long
@@ -514,7 +516,7 @@ impl Settings {
             saved_playlists: _,
             recently_played: _,
             time_display_remaining,
-            visualizer_visible,
+            visualizer_mode,
             autoscroll,
             eq_panel_visible,
             library_panel_visible,
@@ -540,7 +542,7 @@ impl Settings {
             && *eq_bands == other.eq_bands
             && *eq_preset == other.eq_preset
             && *time_display_remaining == other.time_display_remaining
-            && *visualizer_visible == other.visualizer_visible
+            && *visualizer_mode == other.visualizer_mode
             && *autoscroll == other.autoscroll
             && *eq_panel_visible == other.eq_panel_visible
             && *library_panel_visible == other.library_panel_visible

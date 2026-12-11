@@ -27,8 +27,9 @@ use super::now_playing::indicator::{
 use super::now_playing::status::{CHANNEL_LABELS, channel_label_color, now_playing_status_row};
 use super::now_playing::text::{format_lcd_elapsed, format_lcd_remaining};
 use super::now_playing::visualizer::{
-    next_spectrum_bars, next_spectrum_peaks, now_playing_visualizer_row, visible_spectrum,
-    visualizer_bar_heights, visualizer_bar_segments, visualizer_peak_marker_bottom,
+    next_spectrum_bars, next_spectrum_peaks, now_playing_visualizer_row, scope_marker_top,
+    visible_spectrum, visualizer_bar_heights, visualizer_bar_segments,
+    visualizer_peak_marker_bottom,
 };
 use super::now_playing::{
     KnownTrack, MARQUEE_WIDTH, TimeDisplay, channel_mode_label, display_len,
@@ -60,6 +61,7 @@ use crate::equalizer::{
 };
 use crate::library::{Album, Artist, Playlist, Song};
 use crate::sample_library::sample_library;
+pub(crate) use crate::settings::VisualizerMode;
 use crate::state::{TransportMode, clamp_balance, clamp_volume};
 use crate::test_support::{
     recording_spectrum, sample_album, sample_artist, sample_playlist, sample_song,

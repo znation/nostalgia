@@ -162,6 +162,7 @@ fn captured_content_with_spectrum(
         }),
         spectrum,
         None,
+        VisualizerMode::Spectrum,
         TransportMode::Playing,
         true,
         None,
@@ -193,6 +194,7 @@ fn now_playing_content_keeps_the_visualizer_height_with_and_without_a_spectrum()
         captured_content_with_spectrum(Some(Spectrum {
             bands,
             bars: [1.0; ANALYZER_BINS],
+            ..Spectrum::default()
         }));
     let (blank, _blank_bounds, blank_height, _blank_containers) =
         captured_content_with_spectrum(None);
@@ -279,10 +281,11 @@ fn now_playing_visualizer_row_keeps_its_height_without_a_spectrum() {
         Some(Spectrum {
             bands: [0.0; BAND_COUNT],
             bars: [0.0; ANALYZER_BINS],
+            ..Spectrum::default()
         }),
     ] {
         let mut element: iced::Element<'_, Message, iced::Theme, ()> =
-            now_playing_visualizer_row(spectrum, None).into();
+            now_playing_visualizer_row(spectrum, None, VisualizerMode::Spectrum).into();
         let (_, node) = layout_capture::layout_tree(&mut element, &());
         assert_eq!(node.bounds().height, 24.0);
     }
@@ -321,7 +324,7 @@ fn now_playing_visualizer_row_keeps_its_height_with_peaks() {
         ),
     ] {
         let mut element: iced::Element<'_, Message, iced::Theme, ()> =
-            now_playing_visualizer_row(spectrum, peaks).into();
+            now_playing_visualizer_row(spectrum, peaks, VisualizerMode::Spectrum).into();
         let (_, node) = layout_capture::layout_tree(&mut element, &());
         assert_eq!(node.bounds().height, 24.0);
     }
@@ -342,6 +345,7 @@ fn now_playing_visualizer_row_draws_a_gray_peak_marker_above_a_fallen_bar() {
                 bars: peaks,
                 ..Spectrum::default()
             }),
+            VisualizerMode::Spectrum,
         )
         .into();
     let (_text, pixels) =
@@ -407,7 +411,7 @@ fn now_playing_visualizer_row_draws_one_pixel_wide_column_per_bin() {
 
     let mut renderer = layout_capture::headless_renderer();
     let mut element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
-        now_playing_visualizer_row(Some(spectrum), None).into();
+        now_playing_visualizer_row(Some(spectrum), None, VisualizerMode::Spectrum).into();
     let (_text, pixels) =
         layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
     for (index, x) in column_xs.iter().enumerate() {
@@ -459,7 +463,7 @@ fn now_playing_visualizer_row_draws_one_pixel_wide_column_per_bin() {
 /// container it draws.
 fn captured_visualizer_row(spectrum: Option<Spectrum>) -> (Rectangle, Vec<Rectangle>) {
     let mut element: iced::Element<'_, Message, iced::Theme, ()> =
-        now_playing_visualizer_row(spectrum, None).into();
+        now_playing_visualizer_row(spectrum, None, VisualizerMode::Spectrum).into();
     let (mut tree, node) = layout_capture::layout_tree(&mut element, &());
     let bounds = node.bounds();
     let mut captured = CapturedContainers::default();
@@ -479,6 +483,7 @@ fn now_playing_visualizer_row_paints_its_ramp_from_green_to_orange() {
                 ..Spectrum::default()
             }),
             None,
+            VisualizerMode::Spectrum,
         )
         .into();
     let (_text, pixels) =
@@ -495,10 +500,10 @@ fn now_playing_visualizer_row_paints_its_ramp_from_green_to_orange() {
     );
 }
 
-// A left press anywhere on the visualizer strip publishes the same toggle as
-// the indicator strip's V, whether the bars are drawn or the spectrum is empty.
+// A left press anywhere on the visualizer strip cycles its mode, whatever the
+// current drawing or whether a spectrum is reported.
 #[test]
-fn visualizer_row_press_publishes_toggle_visualizer() {
+fn visualizer_row_press_publishes_the_mode_cycle() {
     let mut renderer = layout_capture::headless_renderer();
     for spectrum in [
         None,
@@ -508,12 +513,12 @@ fn visualizer_row_press_publishes_toggle_visualizer() {
         }),
     ] {
         let mut probe: iced::Element<'_, Message, iced::Theme, ()> =
-            now_playing_visualizer_row(spectrum, None).into();
+            now_playing_visualizer_row(spectrum, None, VisualizerMode::Spectrum).into();
         let (_, node) = layout_capture::layout_tree(&mut probe, &());
         let bounds = node.bounds();
 
         let element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
-            now_playing_visualizer_row(spectrum, None).into();
+            now_playing_visualizer_row(spectrum, None, VisualizerMode::Spectrum).into();
         let messages = layout_capture::publish_at(
             element,
             &mut renderer,
@@ -523,8 +528,98 @@ fn visualizer_row_press_publishes_toggle_visualizer() {
             iced::Point::new(bounds.center_x(), bounds.center_y()),
         );
         assert!(
-            matches!(messages.as_slice(), [Message::ToggleVisualizer]),
-            "a press on the visualizer row must publish exactly ToggleVisualizer: {messages:?}"
+            matches!(messages.as_slice(), [Message::CycleVisualizerMode]),
+            "a press on the visualizer row must publish exactly CycleVisualizerMode: {messages:?}"
         );
     }
+}
+
+// The scope maps a sample to a whole pixel row around the strip's midline:
+// +1 reaches the top row, -1 the bottom, zero the midline, and out-of-range or
+// NaN samples clamp like the bar heights do.
+#[test]
+fn scope_marker_top_maps_samples_around_the_midline() {
+    assert_eq!(scope_marker_top(0.0), 12.0);
+    assert_eq!(scope_marker_top(1.0), 0.0);
+    assert_eq!(scope_marker_top(-1.0), 23.0);
+    assert_eq!(scope_marker_top(0.5), 6.0);
+    assert_eq!(scope_marker_top(-0.5), 17.0);
+    assert_eq!(scope_marker_top(2.0), 0.0, "an over-loud sample clamps");
+    assert_eq!(scope_marker_top(-2.0), 23.0, "an over-quiet sample clamps");
+    assert_eq!(scope_marker_top(f32::NAN), 12.0, "NaN draws on the midline");
+}
+
+// The scope draws one green marker per waveform column at the row its sample
+// resolves: column 0 at the top row for +1.0, column 1 at the bottom row for
+// -1.0, and no marker at the other end of either column.
+#[test]
+fn now_playing_visualizer_row_scope_draws_the_waveform_columns() {
+    let mut wave = [0.0; ANALYZER_BINS];
+    wave[0] = 1.0;
+    wave[1] = -1.0;
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
+        now_playing_visualizer_row(
+            Some(Spectrum {
+                wave,
+                ..Spectrum::default()
+            }),
+            None,
+            VisualizerMode::Scope,
+        )
+        .into();
+    let (_text, pixels) =
+        layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
+
+    let top = Rectangle::new(iced::Point::new(0.0, 0.0), Size::new(1.0, 1.0));
+    let column_0_bottom = Rectangle::new(iced::Point::new(0.0, 23.0), Size::new(1.0, 1.0));
+    let column_1_bottom = Rectangle::new(iced::Point::new(1.0, 23.0), Size::new(1.0, 1.0));
+    let column_1_top = Rectangle::new(iced::Point::new(1.0, 0.0), Size::new(1.0, 1.0));
+    assert!(
+        pixels.max_green_in(top) > 100,
+        "the +1.0 sample must draw at the top row"
+    );
+    assert!(
+        pixels.max_green_in(column_1_bottom) > 100,
+        "the -1.0 sample must draw at the bottom row"
+    );
+    assert_eq!(
+        pixels.max_green_in(column_0_bottom),
+        0,
+        "a top-row sample must not also draw at the bottom"
+    );
+    assert_eq!(
+        pixels.max_green_in(column_1_top),
+        0,
+        "a bottom-row sample must not also draw at the top"
+    );
+}
+
+// Off draws nothing, whatever the stored spectrum holds; the row keeps its
+// fixed height through its empty columns.
+#[test]
+fn now_playing_visualizer_row_off_draws_nothing() {
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
+        now_playing_visualizer_row(
+            Some(Spectrum {
+                bars: [1.0; ANALYZER_BINS],
+                wave: [1.0; ANALYZER_BINS],
+                ..Spectrum::default()
+            }),
+            Some(Spectrum {
+                bars: [1.0; ANALYZER_BINS],
+                ..Spectrum::default()
+            }),
+            VisualizerMode::Off,
+        )
+        .into();
+    let (_text, pixels) =
+        layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
+    let field = Rectangle::new(iced::Point::new(0.0, 0.0), Size::new(78.0, 24.0));
+    assert_eq!(
+        pixels.max_green_in(field),
+        0,
+        "the hidden visualizer must draw no marker or bar"
+    );
 }

@@ -31,7 +31,7 @@ fn to_text_round_trips_every_field() {
 
     let mut settings = Settings::from_state(&state);
     settings.set_time_display_remaining(true);
-    settings.set_visualizer_visible(false);
+    settings.set_visualizer_mode(VisualizerMode::Off);
     settings.set_autoscroll(false);
     settings.set_eq_panel_visible(false);
     settings.set_library_panel_visible(false);
@@ -43,7 +43,10 @@ fn to_text_round_trips_every_field() {
     settings.set_recently_played(vec!["song-3".to_string(), "song-1".to_string()]);
     assert_eq!(Settings::from_text(&settings.to_text()), settings);
     assert!(Settings::from_text(&settings.to_text()).time_display_remaining());
-    assert!(!Settings::from_text(&settings.to_text()).visualizer_visible());
+    assert_eq!(
+        Settings::from_text(&settings.to_text()).visualizer_mode(),
+        VisualizerMode::Off
+    );
     assert!(!Settings::from_text(&settings.to_text()).autoscroll());
     assert!(!Settings::from_text(&settings.to_text()).eq_panel_visible());
     assert!(!Settings::from_text(&settings.to_text()).library_panel_visible());
@@ -78,26 +81,43 @@ fn time_display_round_trips_both_words_and_ignores_unknown_values() {
 }
 
 #[test]
-fn visualizer_visibility_round_trips_and_ignores_malformed_values() {
+fn visualizer_mode_round_trips_and_reads_the_legacy_boolean() {
     let shown = Settings::default();
-    assert!(shown.visualizer_visible());
-    assert!(Settings::from_text(&shown.to_text()).visualizer_visible());
+    assert_eq!(shown.visualizer_mode(), VisualizerMode::Spectrum);
+    for mode in [
+        VisualizerMode::Spectrum,
+        VisualizerMode::Scope,
+        VisualizerMode::Off,
+    ] {
+        let mut settings = shown.clone();
+        settings.set_visualizer_mode(mode);
+        assert!(
+            settings
+                .to_text()
+                .contains(&format!("visualizer_mode={}", mode.key())),
+            "the file must name {mode:?} by its key"
+        );
+        assert_eq!(
+            Settings::from_text(&settings.to_text()).visualizer_mode(),
+            mode,
+            "every mode must survive the round trip"
+        );
+    }
 
-    let mut hidden = shown.clone();
-    hidden.set_visualizer_visible(false);
-    assert!(hidden.to_text().contains("visualizer_visible=false"));
-    assert!(
-        !Settings::from_text(&hidden.to_text()).visualizer_visible(),
-        "a hidden visualizer must survive the round trip"
+    assert_eq!(
+        Settings::from_text("visualizer_visible=true\n").visualizer_mode(),
+        VisualizerMode::Spectrum,
+        "the legacy true showed the spectrum's bars"
     );
-
-    assert!(
-        Settings::from_text("visualizer_visible=true\n").visualizer_visible(),
-        "an explicit true must stay shown"
+    assert_eq!(
+        Settings::from_text("visualizer_visible=false\n").visualizer_mode(),
+        VisualizerMode::Off,
+        "the legacy false hid the visualizer"
     );
-    assert!(
-        Settings::from_text("visualizer_visible=maybe\n").visualizer_visible(),
-        "an unknown value must fall back to shown"
+    assert_eq!(
+        Settings::from_text("visualizer_mode=maybe\n").visualizer_mode(),
+        VisualizerMode::Spectrum,
+        "an unknown value must fall back to the spectrum"
     );
 }
 
@@ -314,6 +334,7 @@ fn from_text_ignores_malformed_and_unknown_lines() {
                 eq_preset=Unknown\n\
                 time_display=sideways\n\
                 visualizer_visible=maybe\n\
+                visualizer_mode=maybe\n\
                 autoscroll=maybe\n\
                 eq_panel_visible=maybe\n\
                 library_panel_visible=maybe\n\

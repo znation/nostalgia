@@ -6,6 +6,7 @@
 
 use super::Settings;
 use super::library_view::LibraryView;
+use super::visualizer_mode::VisualizerMode;
 
 mod encode;
 mod keys;
@@ -166,16 +167,26 @@ impl Settings {
                         Some(unusable_value_report(number, key)),
                     ),
                 },
-                // A malformed value leaves the default shown visualizer.
-                "visualizer_visible" => record_report(
-                    &mut reports,
-                    &mut beyond_cap,
-                    unusable_value(
-                        parse_into(&mut settings.visualizer_visible, value),
-                        number,
-                        key,
+                // A malformed word leaves the default spectrum mode.
+                "visualizer_mode" => match VisualizerMode::from_key(value) {
+                    Some(mode) => settings.visualizer_mode = mode,
+                    None => record_report(
+                        &mut reports,
+                        &mut beyond_cap,
+                        Some(unusable_value_report(number, key)),
                     ),
-                ),
+                },
+                // The old boolean line, written before the three-state mode
+                // replaced it: `true` was the spectrum's bars and `false` was
+                // hidden. A file holding both lines takes the later one.
+                "visualizer_visible" => match VisualizerMode::from_legacy_visible(value) {
+                    Some(mode) => settings.visualizer_mode = mode,
+                    None => record_report(
+                        &mut reports,
+                        &mut beyond_cap,
+                        Some(unusable_value_report(number, key)),
+                    ),
+                },
                 // A malformed value leaves the default autoscrolling title.
                 "autoscroll" => record_report(
                     &mut reports,

@@ -11,6 +11,7 @@ use crate::equalizer::{BAND_COUNT, CustomPreset, GAIN_MAX_DB, GAIN_MIN_DB, Prese
 use crate::library::{Album, Artist, Playlist, Song};
 use crate::sample_library::sample_library;
 use crate::settings::Settings;
+use crate::settings::VisualizerMode;
 use crate::settings::seam::SettingsWriter;
 use crate::state::TransportMode;
 use crate::test_support::{

@@ -877,3 +877,23 @@ fn preload_failure_report_names_the_url_and_the_cause() {
         "audio preload failed for \"https://example.com/preview?u=v\": download failed"
     );
 }
+
+// The scope's waveform decimates the window to one sample per analyzer column,
+// oldest first, keeping each decimation point's real amplitude around zero; it
+// clamps out-of-range samples to -1.0..=1.0 and maps NaN to silence.
+#[test]
+fn spectrum_waveform_decimates_one_sample_per_column() {
+    let samples: Vec<f32> = (0..780).map(|index| index as f32 / 1000.0).collect();
+    let wave = spectrum_waveform(&samples);
+    assert_eq!(wave.len(), ANALYZER_BINS);
+    assert_eq!(wave[0], 0.0, "the first column takes the oldest sample");
+    assert_eq!(wave[1], 0.01, "each column steps ten samples ahead");
+    assert_eq!(wave[77], 0.77, "the last column takes its decimation point");
+
+    let edge = spectrum_waveform(&[1.5, -2.0, f32::NAN]);
+    assert_eq!(edge[0], 1.0, "an over-loud sample clamps to 1.0");
+    assert_eq!(edge[26], -1.0, "an over-quiet sample clamps to -1.0");
+    assert_eq!(edge[52], 0.0, "NaN draws silence");
+    assert_eq!(edge[77], 0.0, "a short window still spreads its samples");
+    assert_eq!(spectrum_waveform(&[]), [0.0; ANALYZER_BINS]);
+}
