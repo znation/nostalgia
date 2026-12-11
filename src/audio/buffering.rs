@@ -277,4 +277,27 @@ mod tests {
         reader.read_exact(&mut out).unwrap();
         assert_eq!(out[0], b'b');
     }
+
+    #[test]
+    fn an_empty_read_answers_zero_without_touching_the_source_or_eof() {
+        let counting = CountingReader::new(b"abcd");
+        let mut reader = BufferingReader::new(counting);
+
+        let mut empty = [];
+        assert_eq!(reader.read(&mut empty).unwrap(), 0);
+        assert_eq!(
+            reader.inner.reads(),
+            0,
+            "an empty read must not read the source"
+        );
+        // A zero-length read is not end-of-source: pretending it is would
+        // make every later read report EOF with the stream untouched.
+        assert!(!reader.eof, "an empty read must not claim end-of-source");
+        assert!(reader.buffer.is_empty());
+        assert_eq!(reader.pos, 0);
+
+        let mut out = [0u8; 2];
+        assert_eq!(reader.read(&mut out).unwrap(), 2);
+        assert_eq!(&out, b"ab");
+    }
 }
