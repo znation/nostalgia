@@ -5,6 +5,33 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A direct URL play's natural end advances into the showing list's first song (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom:** Playing a finite URL through OPTIONS → `Play URL...` and letting it
+play to its end silently starts the showing list's first song. A URL is a plain
+play, not a row, so it should stop and leave itself queued for Play.
+
+**Reproduce:** Open `Play URL...`, submit an `https://` URL that reaches its
+end, and drive the one-second poll's finished reply. `playback_finished` reads
+the synthetic current track `url:<url>`, which is absent from the showing list;
+`transport::next_track_id` treats an unknown current track as "start at the
+first song", so the reply schedules `TrackSelected { index: 0 }`.
+
+**Cause:** `handlers::playback::preview::playback_finished` shared Next's
+unknown-current fallback with a direct URL play. The preview-end invariant
+described only list selections, so the URL case had no stated guarantee.
+
+**Fix:** `playback_finished` takes the Stop path for a `url:` synthetic current
+track before picking a successor, so the URL's end clears the readout and
+leaves the URL named for Play. Pinned by
+`a_finished_url_stops_instead_of_playing_the_showing_lists_first_song` (in
+`src/ui/tests/play_url_tests.rs`), and the Preview end section of
+`docs/invariants.md` records the reconstructed guarantee.
+
+**Validation gap:** unclear-invariant — the existing suite covered only list
+selections, so the URL end's intended behavior had to be reconstructed and
+recorded in `docs/invariants.md` before the failure could be pinned.
+
 ### Playing a URL keeps the previous song's elapsed/total, status row, and seek bar for the whole URL playback (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** With a song playing, opening the OPTIONS menu's `Play URL...` panel and submitting

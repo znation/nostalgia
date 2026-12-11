@@ -323,3 +323,31 @@ fn settled_failure_keeps_the_panel_open_with_the_report() {
     let _ = update(&mut player, Message::PlayUrlChanged("https://".to_string()));
     assert!(player.play_url_note.is_none());
 }
+
+// A URL is a plain play, not a row: it has no place in the showing list, so
+// its natural end must stop rather than adopt that list's first song. Without
+// the stop, a finite URL's end silently starts the library's first song.
+#[test]
+fn a_finished_url_stops_instead_of_playing_the_showing_lists_first_song() {
+    let (_recording, mut player, state) = player_with_play_url_open();
+    player.songs.items = stepping_songs();
+    let url = "https://example.com/episode.mp3".to_string();
+    let _ = update(&mut player, Message::PlayUrlChanged(url.clone()));
+    let task = update(&mut player, Message::PlayUrlSubmitted);
+    let settled = futures::executor::block_on(task_output(task, "play url"));
+    let _ = update(&mut player, settled);
+    let synthetic = format!("url:{url}");
+    assert_eq!(
+        state.blocking_lock().current_track.as_deref(),
+        Some(synthetic.as_str())
+    );
+
+    let finished = drive_playback_finished(&mut player);
+    assert!(
+        matches!(finished, Message::TransportSettled),
+        "a URL end must stop, not select a row: {finished:?}"
+    );
+    let state = state.blocking_lock();
+    assert!(!state.is_playing);
+    assert_eq!(state.current_track.as_deref(), Some(synthetic.as_str()));
+}

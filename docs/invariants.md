@@ -3848,8 +3848,10 @@ non-current song when Shuffle is on. With Shuffle off, Repeat wraps a one-song l
 itself, so it repeats that song rather than stopping; Shuffle with no other song still takes the
 Stop path. A finished preview on the last song with Repeat off takes
 the Stop path, so playback becomes stopped, the song stays queued for Play, and the elapsed
-readout, status row's reported format, visualizer, and seek bar clear together. Pause, Stop, a
-stale epoch, a pending transition, and a not-finished reply never advance. Ctrl+V arms a one-shot
+readout, status row's reported format, visualizer, and seek bar clear together. A direct URL play
+commits the synthetic id `url:<url>` but is not a row in the showing list, so its natural end takes
+the Stop path rather than stepping to that list's first song; the URL stays named for Play. Pause,
+Stop, a stale epoch, a pending transition, and a not-finished reply never advance. Ctrl+V arms a one-shot
 "Stop after current" flag (`WinampPlayer::stop_after_current`, not persisted): a finished reply that
 passes those checks then takes the Stop path instead of advancing and disarms the flag, while a
 dropped reply leaves it armed. With Manual playlist advance on (the shared
@@ -3901,6 +3903,7 @@ same list/Shuffle/Repeat rules as Next, and the no-next-song case reuses `handle
 - `preview_end_with_shuffle_on_picks_the_other_song` (in `src/ui/tests/preview_end_tests.rs`)
 - `preview_end_with_shuffle_on_a_single_song_stops` (in `src/ui/tests/preview_end_tests.rs`)
 - `preview_end_while_paused_or_stopped_does_not_advance` (in `src/ui/tests/preview_end_tests.rs`)
+- `a_finished_url_stops_instead_of_playing_the_showing_lists_first_song` (in `src/ui/tests/play_url_tests.rs`)
 - `preview_end_with_a_stale_epoch_or_pending_transition_is_dropped` (in `src/ui/tests/preview_end_tests.rs`)
 - `preview_end_with_stop_after_current_stops_and_clears_it` (in `src/ui/tests/stepping_tests.rs`)
 - `preview_end_after_stop_after_current_fired_advances_again` (in `src/ui/tests/stepping_tests.rs`)
