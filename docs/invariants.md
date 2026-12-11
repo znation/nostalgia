@@ -3473,9 +3473,12 @@ exactly the cap reaches EOF instead of tripping the limit on the read past it. R
 through `std::io::Read::take(MAX_RESPONSE_BYTES + 1)` bounds the decoded buffer and stops a
 `Content-Encoding: gzip` response smaller than the cap from expanding the buffered body past it; a
 decoded length above the cap is rejected with a message naming the cap before the body becomes a
-`String`. A read that hits the wire limit keeps the `reading the response body failed:` prefix.
-`text/*` responses keep `ureq`'s lossy UTF-8 replacement, as `Body::read_to_string()` had.
-A request that fails to send names the URL it was sending to — `ureq`'s own messages name no
+`String`. A read that hits the wire limit keeps the `reading the response body from` prefix. `text/*`
+responses keep `ureq`'s lossy UTF-8 replacement, as `Body::read_to_string()` had. Every
+failure after the response headers — a body-read error, a decoded body above the cap, or a body
+that is not UTF-8 — names the request URL, `escape_debug`-escaped like the send failure below, so
+an unnamed failure cannot be mistaken for a different request. A request that fails to
+send names the URL it was sending to — `ureq`'s own messages name no
 target, and the UI's report names the fetch, not the endpoint, so the URL is what distinguishes
 an album load's songs request from its albums request — with the URL `escape_debug`-escaped,
 matching the paging notices, because a followed `next` path is server-controlled.

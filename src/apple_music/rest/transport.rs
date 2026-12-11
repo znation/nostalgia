@@ -206,14 +206,21 @@ impl UreqTransport {
             .map_err(|error| {
                 if matches!(error, crate::http::CappedBodyReadError::TooLong) {
                     return AppleMusicError::new(format!(
-                        "the response body is larger than the {} MiB cap",
+                        "the response body from {} is larger than the {} MiB cap",
+                        url.escape_debug(),
                         MAX_RESPONSE_BYTES / (1024 * 1024)
                     ));
                 }
-                AppleMusicError::new(format!("reading the response body failed: {error}"))
+                AppleMusicError::new(format!(
+                    "reading the response body from {} failed: {error}",
+                    url.escape_debug()
+                ))
             })?;
         let body = String::from_utf8(bytes).map_err(|error| {
-            AppleMusicError::new(format!("reading the response body failed: {error}"))
+            AppleMusicError::new(format!(
+                "reading the response body from {} failed: {error}",
+                url.escape_debug()
+            ))
         })?;
 
         // `http_status_as_error(false)` leaves a non-2xx response as `Ok`, so

@@ -439,8 +439,12 @@ fn a_truncated_response_body_reports_a_read_error() {
         .to_string();
 
     assert!(
-        error.starts_with("reading the response body failed:"),
+        error.starts_with("reading the response body from"),
         "{error}"
+    );
+    assert!(
+        error.contains(&url),
+        "the body-read report must name the request URL: {error}"
     );
 }
 
@@ -523,6 +527,10 @@ fn a_compressed_response_larger_than_the_cap_is_rejected() {
         error.contains("larger than the 8 MiB cap"),
         "unexpected error: {error}"
     );
+    assert!(
+        error.contains(&url),
+        "the cap report must name the request URL: {error}"
+    );
 }
 
 // The decoded-byte cap alone would leave the transport willing to read an
@@ -555,8 +563,12 @@ fn a_response_with_more_wire_bytes_than_the_cap_is_rejected() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("reading the response body failed"),
+        error.contains("reading the response body from"),
         "unexpected error: {error}"
+    );
+    assert!(
+        error.contains(&url),
+        "the body-read report must name the request URL: {error}"
     );
 }
 
