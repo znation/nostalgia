@@ -325,6 +325,31 @@ impl AppleMusicService {
         let song_ids = song_ids.to_vec();
         threads::off_thread(move || rest.create_playlist(&session, &name, &song_ids)).await
     }
+
+    /// Deletes the signed-in user's Apple Music playlist `playlist_id` — the
+    /// cleanup half of a save that replaced that list's remote copy.
+    ///
+    /// The UI calls this only after a new create succeeded, so a failure here
+    /// leaves the new playlist recorded and the old one still in the library;
+    /// the caller reports it rather than rolling either save back. Like the
+    /// create, the blocking REST write runs on a worker thread through
+    /// [`threads::off_thread`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when no session is stored, when the
+    /// delete request fails (including the `Auth` kind), or when the transport
+    /// reports a failure.
+    pub async fn delete_playlist(&self, playlist_id: &str) -> Result<(), AppleMusicError> {
+        let Some(session) = self.session() else {
+            return Err(AppleMusicError::new_auth(
+                "no Apple Music session is stored; sign in first",
+            ));
+        };
+        let rest = Arc::clone(&self.rest);
+        let playlist_id = playlist_id.to_string();
+        threads::off_thread(move || rest.delete_playlist(&session, &playlist_id)).await
+    }
 }
 
 pub mod rest;

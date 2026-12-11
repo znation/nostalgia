@@ -405,6 +405,33 @@ impl RestLibrary {
         let reply = self.transport.post(&url, &body, session)?;
         parse_created_playlist_id(&reply)
     }
+
+    /// Deletes the signed-in user's library playlist `playlist_id`.
+    ///
+    /// This is the cleanup half of a save over a list that already has an
+    /// Apple Music copy: after the replacement playlist is created, this
+    /// `DELETE /me/library/playlists/{id}` removes the old one so re-saving
+    /// keeps a single copy. The reply body is ignored — the endpoint's contract
+    /// is the status, and an `Ok` means the remote playlist is gone. A 401
+    /// (again a developer token without the write scope) arrives as the `Auth`
+    /// kind, and the request is never retried.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when the request fails, including the
+    /// `Auth` kind above and the `Throttled` kind for a 429.
+    pub fn delete_playlist(
+        &self,
+        session: &MusicKitSession,
+        playlist_id: &str,
+    ) -> Result<(), AppleMusicError> {
+        let url = format!(
+            "{API_BASE}/me/library/playlists/{}",
+            encode_path_segment(playlist_id)
+        );
+        self.transport.delete(&url, session)?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]

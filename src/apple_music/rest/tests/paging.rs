@@ -202,6 +202,10 @@ impl HttpTransport for DeadlineRecordingTransport {
         unreachable!("the paginated fetch is read-only and must never POST")
     }
 
+    fn delete(&self, _url: &str, _session: &MusicKitSession) -> Result<String, AppleMusicError> {
+        unreachable!("the paginated fetch never deletes")
+    }
+
     fn get_within(
         &self,
         _url: &str,

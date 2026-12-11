@@ -723,6 +723,48 @@ fn a_post_carries_the_tokens_the_json_content_type_and_the_body() {
     assert!(lower.contains("content-length: 35\r\n"), "{request:?}");
 }
 
+// The DELETE verb the replacement save's cleanup uses signs like GET and POST
+// but declares no body: the same two credentials, the playlist's path, and no
+// `Content-Type`. The response-driven tests above never see a DELETE, so a
+// refactor that routed it through POST or dropped a header would leave the old
+// copy's removal unauthenticated with the suite green.
+#[test]
+fn a_delete_carries_the_tokens_and_no_body() {
+    let (address, receiver) = serve_one_response_capturing_request(&http_response(
+        "200 OK",
+        "application/json",
+        r#"{"data":[]}"#,
+    ));
+
+    let url = format!("http://{address}/me/library/playlists/p.1");
+    UreqTransport::new()
+        .delete(&url, &rest_session())
+        .expect("a 200 reply maps to its body");
+
+    let request = receiver
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("the server captured the request")
+        .request;
+    let lower = request.to_ascii_lowercase();
+
+    assert!(
+        lower.starts_with("delete /me/library/playlists/p.1 http/1.1\r\n"),
+        "{request:?}"
+    );
+    assert!(
+        lower.contains("authorization: bearer developer-token\r\n"),
+        "{request:?}"
+    );
+    assert!(
+        lower.contains("music-user-token: user-token\r\n"),
+        "{request:?}"
+    );
+    assert!(
+        !lower.contains("content-type:"),
+        "a DELETE must not declare a JSON body: {request:?}"
+    );
+}
+
 // A POST rejected with 401 must arrive as the `Auth` kind exactly as a GET
 // does — the create-playlist UI reports that kind as "sign in again" — and
 // Apple's error body must still be read, since the status handling is

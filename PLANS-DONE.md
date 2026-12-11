@@ -5,6 +5,94 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Keep a saved list's Apple Music copy in sync, part 2/2: re-saving replaces the remote playlist instead of making another (planned 2026-12-11 by the plan role; "requires part 1/2 landed") — done 2026-12-11 by the feature role
+
+**Goal.** Part 1/2 records the id of the playlist a signed-in save creates, but saving the same
+list again still POSTs a new playlist and leaves the old one behind, so every save stacks another
+copy of the list in the user's Apple Music library. After part 2/2, a signed-in save over a list
+that already has a stored remote id creates the replacement playlist first, then deletes the
+playlist that id named only after the create succeeds, and records the replacement's id. So
+re-saving updates a list's single Apple Music copy instead of making another. A failed create
+deletes nothing and leaves the old id and old remote playlist in place; a failed cleanup is
+logged and leaves the new id recorded. No control, panel note, or setting is added: the panel
+still shows the existing `Saving to Apple Music…`, `Saved to Apple Music`, and failure notes.
+Deleting or renaming a saved list locally still does not touch its remote playlist.
+
+**Approach.**
+
+- `src/apple_music/rest/transport.rs`: extend `HttpTransport` with
+  `fn delete(&self, url: &str, session: &MusicKitSession) -> Result<String, AppleMusicError>` —
+  the same signing headers, response cap, and error classification as `get`, with no request
+  body and the shared agent's timeout. `UreqTransport::request` currently selects GET vs POST by
+  its `body: Option<&str>` parameter; replace that parameter with a private verb enum (`Get`,
+  `Delete`, `Post(&str)`), add a DELETE branch (`self.agent.delete(url)` with the same
+  timeout/header chain as GET), and route the trait's `get`, `post`, and `delete` through it.
+  `DeadlineRecordingTransport` in `src/apple_music/rest/tests/paging.rs` gets a `delete` that is
+  `unreachable!` like its `post`, since its paginated tests never write. `StubTransport` in
+  `src/test_support/transport.rs` records deletes as `(url, session)` in a new `deletes` vector
+  with a `deletes()` accessor, and its `delete` pops the shared response queue like `post`.
+- `src/apple_music/rest.rs`: add
+  `pub fn delete_playlist(&self, session, playlist_id) -> Result<(), AppleMusicError>` building
+  `{API_BASE}/me/library/playlists/{}` through `encode_path_segment`, calling
+  `self.transport.delete(...)`, and returning `Ok(())`; its doc says the reply body is ignored, a
+  401 arrives as `Auth`, and the request is never retried.
+- `src/apple_music.rs`: add `pub async fn delete_playlist(&self, playlist_id: &str)` mirroring
+  `create_playlist` — no stored session is the same auth error, and `threads::off_thread` runs
+  `RestLibrary::delete_playlist`.
+- `src/ui/handlers/save_list.rs`: in `save_list_synced`, for an `Ok(new_id)` in the current epoch
+  whose `saved_playlist_index(player, name)` finds the list, capture
+  `player.saved_playlist_remotes.get(name).cloned()` before inserting the new id as part 1/2 does.
+  When the captured id is `Some(old)` and `old != new_id`, return a task that calls
+  `player.apple_music_service.clone().delete_playlist(&old)` and maps its outcome to
+  `Message::SaveListOldCopyRemoved { name, old_id, result }`. A stale epoch, a failed create, or a
+  saved list gone by reply time schedules no delete. Add `save_list_old_copy_removed` (no player
+  state) that logs `remote_copy_removal_report(...)` on `Err` and returns `Task::none()`, and add
+  that pure formatter beside `sync_failure_report`, naming the list, the old id, and the cause.
+- `src/ui/message.rs` and `src/ui/mod.rs`: add and route
+  `SaveListOldCopyRemoved { name: String, old_id: String, result: Result<(), AppleMusicError> }`,
+  documented as the cleanup half of the save.
+- `docs/usage.md`: in the signed-in save paragraph, say a save over a list that already has an
+  Apple Music copy creates the replacement and then removes the old copy, so re-saving keeps one
+  playlist; a failed create leaves the old copy and shows the failure note, and a failed removal
+  is reported on the terminal while the new copy stays recorded.
+- `docs/invariants.md` `## Saved playlists`: in the signed-in-save bullet, record the
+  create-before-delete order, the current-epoch and list-still-exists guards, the new id being
+  stored before cleanup runs, the failed-create and failed-cleanup outcomes, and that a local
+  rename or delete still leaves the remote playlist alone; extend `**Enforced by.**` with the new
+  symbols and `**Pinned by.**` with the new test names.
+- No `README.md` change: nothing the player shows changes.
+
+**Files touched.** `src/apple_music/rest/transport.rs`, `src/apple_music/rest.rs`,
+`src/apple_music.rs`, `src/test_support/transport.rs`,
+`src/apple_music/rest/tests/paging.rs`, `src/apple_music/rest/tests/transport.rs`,
+`src/apple_music/rest/tests/library.rs`, `src/apple_music/tests/browse_rest.rs`,
+`src/ui/handlers/save_list.rs`, `src/ui/message.rs`, `src/ui/mod.rs`,
+`src/ui/tests/save_list_tests.rs`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- Given a saved list `Mix` whose stored remote id is `p.1`, a signed-in save over it whose create
+  reply carries `p.2` sends exactly one POST to `/v1/me/library/playlists` and then exactly one
+  `DELETE /v1/me/library/playlists/p.1`; after the replies settle the panel shows
+  `Saved to Apple Music`, the saved list holds the newly saved ids, `saved_playlist_remotes` maps
+  `Mix` to `p.2`, and the next persist writes `user_playlist_remote=Mix:p.2`.
+- A save whose name has no stored remote id sends no DELETE, and a save whose create fails sends
+  no DELETE: the old id stays in the map and in the file, the panel shows the existing failure
+  note with the verbatim report on stderr, and the local list still holds the newly saved ids.
+- A reply that arrives after the sync epoch moved on (a closed-and-reopened panel or a newer
+  save) changes no remote id and schedules no DELETE.
+- When the old playlist's delete fails, the new id stays recorded, the panel note stays
+  `Saved to Apple Music`, and one terminal line names the saved list and the old id; neither the
+  local save nor the new remote copy is rolled back.
+- `RestLibrary::delete_playlist` sends a DELETE carrying `Authorization: Bearer <developer
+  token>` and `Music-User-Token: <user token>`, with no body and the id percent-encoded as one
+  path segment (`a/b c?d#e` reaches `a%2Fb%20c%3Fd%23e`); success maps to `Ok`, a 401 is the
+  `Auth` kind and is not retried, and a transport failure surfaces verbatim.
+  `AppleMusicService::delete_playlist` with no session is the same auth error and issues no
+  request.
+- `make check` passes, and `docs/usage.md` plus `docs/invariants.md` describe the
+  create-before-delete update and its failure outcomes.
+
 ### Remote control: reverse or randomize the showing list with `--reverse-browse` and `--randomize-browse` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** Ctrl+R reverses the showing browse list and Ctrl+Shift+R shuffles it, but no remote

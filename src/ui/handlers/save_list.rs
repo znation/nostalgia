@@ -256,10 +256,17 @@ pub(in crate::ui) fn sync_into(
 /// without the write scope answers 401 and the failure is reported, not
 /// retried — while the local save stands either way. A reply from an older
 /// save, or from a panel that was closed and reopened, leaves the note line
-/// alone. The panel stays open
+/// alone and schedules no cleanup. The panel stays open
 /// whether it was still open or not: a note set while the panel is closed
 /// is cleared by the next open, and the user closes, saves again, or
 /// deletes from here.
+///
+/// The created playlist's id replaces the saved list's stored one. When the
+/// list already had a different remote id, that old playlist is removed
+/// through [`AppleMusicService::delete_playlist`](crate::apple_music::AppleMusicService::delete_playlist)
+/// after the create succeeded, so re-saving updates the list's single Apple
+/// Music copy instead of stacking another. A first save, a failed create, or a
+/// stale reply schedules no delete.
 pub(in crate::ui) fn save_list_synced(
     player: &mut WinampPlayer,
     epoch: u64,
@@ -278,21 +285,75 @@ pub(in crate::ui) fn save_list_synced(
             })
         }
     };
+    let mut replacement = None;
     if epoch == player.save_list_sync_epoch {
         player.save_list_note = note;
         // The created playlist is recorded against the saved list as it is
         // stored, which may differ in casing from the typed name. A list
         // deleted or renamed away before this reply landed finds no entry, so
         // no remote id is stored for a list that is gone; a failed create
-        // leaves any earlier id in place.
+        // leaves any earlier id in place. The value the insert displaces is
+        // the old remote copy to remove once the new one exists.
         if let Ok(id) = &result
             && let Some(index) = saved_playlist_index(player, name)
         {
             let stored = player.saved_playlists[index].name.clone();
-            player.saved_playlist_remotes.insert(stored, id.clone());
+            let old = player
+                .saved_playlist_remotes
+                .insert(stored.clone(), id.clone());
+            if let Some(old) = old
+                && old != *id
+            {
+                replacement = Some((stored, old));
+            }
         }
     }
+    match replacement {
+        Some((name, old_id)) => {
+            let service = player.apple_music_service.clone();
+            let delete_id = old_id.clone();
+            Task::perform(
+                async move { service.delete_playlist(&delete_id).await },
+                move |result| Message::SaveListOldCopyRemoved {
+                    name,
+                    old_id,
+                    result,
+                },
+            )
+        }
+        None => Task::none(),
+    }
+}
+
+/// The remove half of a replacement save settled: a failure is logged
+/// verbatim — naming the saved list and the old playlist id — while the new
+/// copy stays recorded and the panel note stays `Saved to Apple Music`.
+/// Success needs only the log line's absence. A removal was already scheduled
+/// only for the current save, so this changes no player state and schedules
+/// nothing.
+pub(in crate::ui) fn save_list_old_copy_removed(
+    name: &str,
+    old_id: &str,
+    result: Result<(), AppleMusicError>,
+) -> Task<Message> {
+    if let Err(err) = result {
+        eprintln!("{}", remote_copy_removal_report(name, old_id, &err));
+    }
     Task::none()
+}
+
+/// Formats the replaced-copy removal report: names the saved list, the old
+/// playlist id, and the underlying error, the cleanup twin of
+/// [`sync_failure_report`]. Pure, so the contract is testable without
+/// capturing stderr.
+pub(in crate::ui) fn remote_copy_removal_report(
+    name: &str,
+    old_id: &str,
+    err: &AppleMusicError,
+) -> String {
+    format!(
+        "removing the replaced Apple Music copy {old_id:?} of saved playlist {name:?} failed: {err}"
+    )
 }
 
 /// Formats the sync failure report: names the list the create request was

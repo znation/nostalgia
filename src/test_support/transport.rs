@@ -40,6 +40,10 @@ pub(crate) struct StubTransport {
     /// first, separate from [`Self::calls`] so a GET-recording assertion
     /// (`assert_call_urls`, say) never counts a POST a test did not expect.
     posts: Arc<Mutex<Vec<(String, String, MusicKitSession)>>>,
+    /// The DELETE requests recorded so far, `(url, session)` oldest first,
+    /// kept apart from both [`Self::calls`] and [`Self::posts`] so each verb's
+    /// recording can be asserted without counting the others.
+    deletes: Arc<Mutex<Vec<(String, MusicKitSession)>>>,
 }
 
 impl StubTransport {
@@ -80,6 +84,7 @@ impl StubTransport {
             queue: Arc::new(Mutex::new(responses)),
             calls: Arc::new(Mutex::new(Vec::new())),
             posts: Arc::new(Mutex::new(Vec::new())),
+            deletes: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
@@ -90,6 +95,7 @@ impl StubTransport {
             queue: Arc::new(Mutex::new(VecDeque::new())),
             calls: Arc::new(Mutex::new(Vec::new())),
             posts: Arc::new(Mutex::new(Vec::new())),
+            deletes: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
@@ -103,6 +109,13 @@ impl StubTransport {
     /// request carries a payload this stub sees verbatim.
     pub(crate) fn posts(&self) -> Vec<(String, String, MusicKitSession)> {
         self.posts.lock().unwrap().clone()
+    }
+
+    /// The DELETE requests recorded so far, `(url, session)` oldest first.
+    /// The save-sync tests read these to prove the old remote copy was removed
+    /// exactly once, and only after a successful replacement create.
+    pub(crate) fn deletes(&self) -> Vec<(String, MusicKitSession)> {
+        self.deletes.lock().unwrap().clone()
     }
 }
 
@@ -129,6 +142,18 @@ impl HttpTransport for StubTransport {
             .lock()
             .unwrap()
             .push((url.to_string(), body.to_string(), session.clone()));
+        self.queue
+            .lock()
+            .unwrap()
+            .pop_front()
+            .unwrap_or_else(|| self.result.clone())
+    }
+
+    fn delete(&self, url: &str, session: &MusicKitSession) -> Result<String, AppleMusicError> {
+        self.deletes
+            .lock()
+            .unwrap()
+            .push((url.to_string(), session.clone()));
         self.queue
             .lock()
             .unwrap()

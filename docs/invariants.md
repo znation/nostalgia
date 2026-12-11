@@ -4155,10 +4155,21 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   `WinampPlayer::saved_playlist_remotes` under the saved list's stored name, and only while
   its `save_list_sync_epoch` is still current and a saved list still carries the submitted
   name: a reply from a closed-and-reopened panel or a superseded save, and a reply whose list
-  was deleted or renamed away before it landed, stores no id. A successful save over an
-  existing list replaces its id; a failed create leaves the prior id in place. Renaming a
-  list moves its entry to the new name, and deleting it through the panel or the Playlists
-  context menu removes its entry, so no remote-id line survives for a list that is gone.
+  was deleted or renamed away before it landed, stores no id and schedules no cleanup. The new
+  id is stored before any cleanup runs. A successful save over an existing list replaces its id;
+  a failed create leaves the prior id in place and schedules no cleanup.
+- When a successful create replaced a list's stored remote id with a different one,
+  `save_list_synced` returns a task that calls `AppleMusicService::delete_playlist` for the
+  captured old id after the create succeeded, and `RestLibrary::delete_playlist` sends one
+  `DELETE /me/library/playlists/{id}` through `HttpTransport::delete` (no body, the id as one
+  percent-encoded path segment, never retried). So re-saving updates a list's single Apple Music
+  copy instead of adding another. A first save or a save whose old id equals the new one
+  schedules no delete. `save_list_old_copy_removed` reports a failed removal through
+  `remote_copy_removal_report` (the saved list's name, the old id, and the cause) while the new
+  id stays recorded and the panel note stays `Saved to Apple Music`; neither the local save nor
+  the new remote copy is rolled back. Renaming a list moves its entry to the new name, and
+  deleting it through the panel or the Playlists context menu removes its entry, so no remote-id
+  line survives for a list that is gone; neither local operation touches the remote playlist.
 - `open_add_to_list` (the browse context menu's `Add to list` row) opens the `ADD TO LIST`
   naming panel for the selected row of `CurrentView::Songs`, `CurrentView::AllSongs`, or
   `CurrentView::RecentlyPlayed`, capturing that row's `Song::id` as `add_to_list_song`; it is a
@@ -4273,8 +4284,11 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 `set_` setters) and `settings::text`'s `user_playlist` and `user_playlist_remote` line handling
 (`parse_user_playlist`, `parse_user_playlist_remote`, capped by `parse_ids_capped`),
 `wire::parse_created_playlist_id`, `WinampPlayer::saved_playlist_remotes`,
+`AppleMusicService::delete_playlist`, `RestLibrary::delete_playlist`,
+`HttpTransport::delete`,
 `naming::checked_name`, `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
-sync_into, save_list_synced, sync_failure_report, delete_list_submitted,
+sync_into, save_list_synced, save_list_old_copy_removed, remote_copy_removal_report,
+sync_failure_report, delete_list_submitted,
 delete_selected_saved_list, rename_list_selected, rename_list_submitted,
 open_add_to_list, add_to_list_name_changed, add_to_list_submitted, close_add_to_list,
 saved_playlist_index, user_playlist_selected,
@@ -4351,6 +4365,15 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `a_save_sync_from_before_a_rename_panel_opened_changes_no_note` (in `src/ui/tests/save_list_tests.rs`)
 - `a_401_save_reports_the_auth_failure_and_keeps_the_local_save` (in `src/ui/tests/save_list_tests.rs`)
 - `the_sync_failure_report_names_the_playlist_and_carries_the_error` (in `src/ui/tests/save_list_tests.rs`)
+- `a_resave_creates_the_replacement_then_deletes_the_old_remote_copy` (in `src/ui/tests/save_list_tests.rs`)
+- `a_failed_old_copy_removal_keeps_the_new_copy_and_its_id` (in `src/ui/tests/save_list_tests.rs`)
+- `the_old_copy_removal_report_names_the_list_and_the_old_id` (in `src/ui/tests/save_list_tests.rs`)
+- `delete_playlist_deletes_the_encoded_library_playlist_endpoint` (in `src/apple_music/rest/tests/library.rs`)
+- `delete_playlist_reports_an_auth_failure_without_retrying` (in `src/apple_music/rest/tests/library.rs`)
+- `delete_playlist_surfaces_a_transport_failure_verbatim` (in `src/apple_music/rest/tests/library.rs`)
+- `delete_playlist_deletes_through_the_rest_library_when_signed_in` (in `src/apple_music/tests/browse_rest.rs`)
+- `delete_playlist_without_a_session_is_an_auth_error_and_issues_no_request` (in `src/apple_music/tests/browse_rest.rs`)
+- `a_delete_carries_the_tokens_and_no_body` (in `src/apple_music/rest/tests/transport.rs`)
 
 ## Transient panel dismissal
 

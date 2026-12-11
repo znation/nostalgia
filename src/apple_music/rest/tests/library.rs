@@ -1092,6 +1092,54 @@ fn create_playlist_surfaces_a_transport_failure_verbatim() {
     assert_eq!(error, "network down");
 }
 
+// The delete half of a replacement save addresses the created playlist by id
+// as one percent-encoded path segment, so an id carrying a slash, space, or
+// query/fragment character cannot change the endpoint it reaches. It sends no
+// body and returns `Ok(())` without parsing the reply.
+#[test]
+fn delete_playlist_deletes_the_encoded_library_playlist_endpoint() {
+    let stub = StubTransport::returning("");
+    let library = library_over(&stub);
+
+    library
+        .delete_playlist(&rest_session(), "a/b c?d#e")
+        .expect("a successful delete reply maps to Ok");
+
+    let deletes = stub.deletes();
+    assert_eq!(deletes.len(), 1);
+    assert_eq!(
+        deletes[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists/a%2Fb%20c%3Fd%23e"
+    );
+    assert_eq!(deletes[0].1, rest_session());
+    assert!(stub.posts().is_empty(), "a delete never posts");
+}
+
+// A 401 on the cleanup is the `Auth` kind and is reported verbatim without a
+// retry: the caller logs it and keeps the newly created copy recorded.
+#[test]
+fn delete_playlist_reports_an_auth_failure_without_retrying() {
+    let stub = StubTransport::returning_results(&[Err(AppleMusicError::new_auth(
+        "HTTP 401: Invalid developer token",
+    ))]);
+    let library = library_over(&stub);
+
+    let error = library.delete_playlist(&rest_session(), "p.1").unwrap_err();
+
+    assert_eq!(error.to_string(), "HTTP 401: Invalid developer token");
+    assert_eq!(error.kind(), crate::music_error::AppleMusicErrorKind::Auth);
+    assert_eq!(stub.deletes().len(), 1, "the failure must not be retried");
+}
+
+// A transport failure on the cleanup surfaces verbatim too, so the caller's
+// log line carries the underlying cause rather than a rewritten one.
+#[test]
+fn delete_playlist_surfaces_a_transport_failure_verbatim() {
+    let error = transport_error_over(|library| library.delete_playlist(&rest_session(), "p.1"));
+
+    assert_eq!(error, "network down");
+}
+
 // The create reply's documented shape names the playlist the write created;
 // the parser hands that id to the caller so the save can remember it.
 #[test]

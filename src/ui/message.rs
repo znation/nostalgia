@@ -812,6 +812,16 @@ pub(crate) enum Message {
         name: String,
         result: Result<String, crate::apple_music::AppleMusicError>,
     },
+    // The cleanup half of a replacement save: the old Apple Music playlist
+    // named by `old_id` was removed after the new copy was created. The new
+    // copy and its recorded id stay either way; a failure is logged on stderr
+    // naming `name` and `old_id`, and the panel's note is untouched. Schedules
+    // nothing.
+    SaveListOldCopyRemoved {
+        name: String,
+        old_id: String,
+        result: Result<(), crate::apple_music::AppleMusicError>,
+    },
     // The panel's `Delete` button: removes the saved song list matching the
     // typed name (reprompting inline on an empty name or a colon, and showing
     // `No such playlist` for a name no saved list carries) and closes the

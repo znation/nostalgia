@@ -280,7 +280,11 @@ open while the list is also offered to the user's Apple Music library: its note 
 playlist was created (it appears in the Playlists level on the next `Reload`), or
 `Apple Music save failed` — `Apple Music save failed — sign in again` when Apple Music rejected the
 request as unauthorized, typically a developer token without the write scope — when it did not,
-with the failure's verbatim report on the terminal. The saved list stays local either way; pressing
+with the failure's verbatim report on the terminal. When the saved list already has an Apple
+Music copy, the save creates the replacement first and then removes the old playlist, so
+re-saving keeps a single copy instead of adding another; a failed create leaves the old copy and
+shows the failure note, and a failed removal is reported on the terminal while the new copy stays
+recorded. The saved list stays local either way; pressing
 `Save` again saves and offers it again, and the panel's backdrop, `Close` button, or Escape closes
 it once the note is showing. The panel's button row reads
 `Save`, `Delete`, `Close`: the box's Enter keeps submitting `Save`, and deleting is the button only
@@ -658,7 +662,9 @@ naming the list instead of loading forever; a `user_playlist=` line without a `:
 empty id list is skipped like every other malformed line, and the other lines still load. A saved list whose
 signed-in save created an Apple Music playlist also carries a
 `user_playlist_remote=<name>:<playlist-id>` line, written only after that create succeeded, moved
-when the list is renamed and dropped when it is deleted; a line with no `:`, a blank name or id,
+when the list is renamed and dropped when it is deleted; a re-save replaces the id with the
+replacement playlist it created, and the settings file keeps no line for the removed copy. A line
+with no `:`, a blank name or id,
 or a name no saved list carries is skipped like every other malformed line. The signed-out Recently Played list is restored
 at the next launch too, instead of starting over from the sample stand-in: the saved ids are
 re-resolved at launch and the list reopens with those songs, ids the library no longer answers

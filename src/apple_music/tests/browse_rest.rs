@@ -1093,6 +1093,14 @@ async fn resolve_songs_overlaps_lookups_and_keeps_id_order() {
         ) -> Result<String, AppleMusicError> {
             Err(AppleMusicError::new("a resolve never posts"))
         }
+
+        fn delete(
+            &self,
+            _url: &str,
+            _session: &MusicKitSession,
+        ) -> Result<String, AppleMusicError> {
+            Err(AppleMusicError::new("a resolve never deletes"))
+        }
     }
 
     let peak = Arc::new(AtomicUsize::new(0));
@@ -1160,6 +1168,14 @@ async fn resolve_songs_caps_a_long_batch_and_keeps_every_id_in_order() {
             _session: &MusicKitSession,
         ) -> Result<String, AppleMusicError> {
             Err(AppleMusicError::new("a resolve never posts"))
+        }
+
+        fn delete(
+            &self,
+            _url: &str,
+            _session: &MusicKitSession,
+        ) -> Result<String, AppleMusicError> {
+            Err(AppleMusicError::new("a resolve never deletes"))
         }
     }
 
@@ -1297,5 +1313,41 @@ async fn create_playlist_without_a_session_is_an_auth_error_and_issues_no_reques
 
     assert_eq!(error.kind(), crate::music_error::AppleMusicErrorKind::Auth);
     assert_eq!(stub.posts().len(), 0);
+    assert_eq!(stub.calls().len(), 0);
+}
+
+// The service's cleanup write routes through the REST client's DELETE on a
+// worker thread; a signed-in delete surfaces `Ok` and the URL pins the
+// library-playlists endpoint through the stub's DELETE recording.
+#[tokio::test]
+async fn delete_playlist_deletes_through_the_rest_library_when_signed_in() {
+    let stub = StubTransport::returning("");
+    let service = signed_in_service(&stub);
+
+    service
+        .delete_playlist("p.1")
+        .await
+        .expect("a successful delete maps to Ok");
+
+    let deletes = stub.deletes();
+    assert_eq!(deletes.len(), 1);
+    assert_eq!(
+        deletes[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists/p.1"
+    );
+}
+
+// A signed-out service has no library to write to; a direct cleanup call fails
+// with the `Auth` kind rather than silently succeeding — no request is issued.
+#[tokio::test]
+async fn delete_playlist_without_a_session_is_an_auth_error_and_issues_no_request() {
+    let stub = StubTransport::returning("");
+    let state = Arc::new(tokio::sync::Mutex::new(AppState::default()));
+    let service = AppleMusicService::with_transport(state, Box::new(stub.clone()));
+
+    let error = service.delete_playlist("p.1").await.unwrap_err();
+
+    assert_eq!(error.kind(), crate::music_error::AppleMusicErrorKind::Auth);
+    assert_eq!(stub.deletes().len(), 0);
     assert_eq!(stub.calls().len(), 0);
 }
