@@ -1486,7 +1486,8 @@ docked library, from the same `WinampPlayer` state:
   `playlist_window_shaded=<bool>`, `playlist_window_position` as
   `playlist_window_position=<x>,<y>` (no line until a position is known), and
   `playlist_window_size` as `playlist_window_size=<w>,<h>` (no line until a resize leaves the size
-  different from the 550×320 default; a malformed, zero, or negative pair is reported and ignored).
+  different from the 550×320 default; a malformed, zero, negative, or larger-than-65,535 pair is
+  reported and ignored, so a damaged file cannot ask the window system for an enormous window).
   Opening, closing, or
   shading the window keeps those flags in sync, and boot restores them through
   `adopt_saved_settings`, then `restore_playlist_window` reopens the window at

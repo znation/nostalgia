@@ -5,6 +5,20 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Settings file: a saved playlist window size above 65,535 is adopted and opened as an enormous window (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+`parse_window_size` accepted any positive finite pair, so a damaged or hand-edited
+`playlist_window_size=1e38,1e38` line loaded, `adopt_saved_settings` copied it to
+`WinampPlayer::playlist_window_size`, and `playlist_window_target_size` (which only raises the
+minimum) passed it to `iced::window::open`, asking the window system for a window no display can
+hold. 65,535 is the largest dimension a 16-bit X11 window request can carry; larger values are now
+malformed and skipped like a zero or negative pair, leaving the setting unset (the 550×320
+default) unless an earlier line set it. The existing
+round-trip test's bad-value list pins `65536,420`, `700,65536`, and `1e38,1e38`, and the accepted
+boundary `65535,65535`.
+
+**Validation gap:** none — the existing settings parse test harness confirmed the acceptance with one added case; no new fixture or observer was needed.
+
 ### Settings file: a malformed duplicate keeps the earlier value while stderr says it keeps its default (found by the qa role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** A settings file with a valid line followed by a malformed duplicate of the same key

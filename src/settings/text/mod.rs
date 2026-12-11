@@ -475,9 +475,17 @@ fn parse_number_into(slot: &mut f32, value: &str) -> bool {
     }
 }
 
+/// The largest saved window dimension the player accepts, in logical pixels:
+/// 65,535, the widest or tallest window a 16-bit X11 protocol request can
+/// carry. A larger value is a damaged or hand-edited file — no display needs
+/// it, and some window systems cannot create the window — so it is malformed
+/// like a zero or negative size.
+const MAX_WINDOW_DIMENSION: f32 = 65_535.0;
+
 /// Assign a `width,height` pair to `slot` when both halves parse as positive
-/// finite numbers, leaving `slot` unchanged otherwise. Unlike a position, a
-/// size cannot be zero or negative.
+/// finite numbers no larger than [`MAX_WINDOW_DIMENSION`], leaving `slot`
+/// unchanged otherwise. Unlike a position, a size cannot be zero, negative, or
+/// beyond what a window system can open.
 fn parse_window_size(slot: &mut Option<(f32, f32)>, value: &str) -> bool {
     let Some((width, height)) = value.split_once(',') else {
         return false;
@@ -487,6 +495,8 @@ fn parse_window_size(slot: &mut Option<(f32, f32)>, value: &str) -> bool {
         && height.is_finite()
         && width > 0.0
         && height > 0.0
+        && width <= MAX_WINDOW_DIMENSION
+        && height <= MAX_WINDOW_DIMENSION
     {
         *slot = Some((width, height));
         true

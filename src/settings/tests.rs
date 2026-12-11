@@ -938,7 +938,20 @@ fn playlist_window_size_round_trips_and_ignores_malformed_values() {
     );
 
     for bad in [
-        "abc", "700", "0,420", "700,0", "-700,420", "700,-420", "NaN,420", "700,inf", "1,2,3",
+        "abc",
+        "700",
+        "0,420",
+        "700,0",
+        "-700,420",
+        "700,-420",
+        "NaN,420",
+        "700,inf",
+        "1,2,3",
+        // A size beyond what any window system can carry is a damaged file,
+        // not a window to open: 65,535 is the widest 16-bit X11 dimension.
+        "65536,420",
+        "700,65536",
+        "1e38,1e38",
     ] {
         assert_eq!(
             Settings::from_text(&format!("playlist_window_size={bad}\n")).playlist_window_size(),
@@ -946,6 +959,12 @@ fn playlist_window_size_round_trips_and_ignores_malformed_values() {
             "{bad:?} must leave the playlist size unset"
         );
     }
+
+    assert_eq!(
+        Settings::from_text("playlist_window_size=65535,65535\n").playlist_window_size(),
+        Some((65535.0, 65535.0)),
+        "the largest window dimension a target window system can carry is accepted"
+    );
 }
 
 // The `title_format=` line round-trips like the other free-text rows: an
