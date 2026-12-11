@@ -2,9 +2,39 @@ use super::*;
 use crate::music_error::AppleMusicErrorKind;
 
 #[test]
-fn silent_output_reports_success_for_every_command() {
+fn silent_output_reports_success_for_every_command_but_a_device_switch() {
     for (command, result) in every_command(&SilentOutput) {
-        assert!(result.is_ok(), "SilentOutput::{command} must succeed");
+        if command == "set_output_device" {
+            assert!(result.is_err(), "SilentOutput::{command} must be refused");
+        } else {
+            assert!(result.is_ok(), "SilentOutput::{command} must succeed");
+        }
+    }
+}
+
+// The silent fallback has no open device and no worker, so accepting a device
+// switch would let the Preferences row save the pick and claim success while
+// the player stayed silent. It must refuse with a plain (non-timeout) error
+// naming the silence and the restart, so the row draws a refusal instead of
+// saving a device that never took effect.
+#[test]
+fn silent_output_refuses_a_device_switch_it_cannot_make() {
+    let fallback = audio_with_fallback(|| Err(AppleMusicError::new("no device")));
+    for output in [
+        &SilentOutput as &dyn AudioOutput,
+        fallback.as_ref() as &dyn AudioOutput,
+    ] {
+        let error = output
+            .set_output_device("Speakers")
+            .expect_err("the silent fallback must refuse a device switch");
+        assert_eq!(error.kind(), AppleMusicErrorKind::Other);
+        let message = error.to_string();
+        assert!(message.contains("fell back to silence"), "got: {message}");
+        assert!(
+            message.contains("cannot switch output devices"),
+            "got: {message}"
+        );
+        assert!(message.contains("restart"), "got: {message}");
     }
 }
 
@@ -83,10 +113,17 @@ fn audio_with_fallback_falls_back_to_silence_when_open_fails() {
     let output = audio_with_fallback(|| Err(AppleMusicError::new("no device")));
 
     for (command, result) in every_command(output.as_ref()) {
-        assert!(
-            result.is_ok(),
-            "the silent fallback's {command} must succeed"
-        );
+        if command == "set_output_device" {
+            assert!(
+                result.is_err(),
+                "the silent fallback's {command} must be refused"
+            );
+        } else {
+            assert!(
+                result.is_ok(),
+                "the silent fallback's {command} must succeed"
+            );
+        }
     }
 }
 

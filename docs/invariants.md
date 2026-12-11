@@ -5741,7 +5741,11 @@ timeout does not prove the device was refused: the command may still be queued b
 download. The default-device open that misses its startup bound carries the same kind. A refused
 device logs
 `set_device_failure_report(name, error)` and leaves the current player sounding; picking the
-current device answers `Ok` and changes nothing. A `Stop` clears the remembered URL, and a failed
+current device answers `Ok` and changes nothing. The silent startup fallback has no worker to
+relay a switch, so `SilentOutput::set_output_device` refuses one with a plain `Other` error naming
+the silence and the restart (never `Timeout`, which the row would save as pending); a Preferences
+pick therefore draws that refusal and leaves the saved pick unchanged instead of claiming a
+switch that never happened. A `Stop` clears the remembered URL, and a failed
 play clears it too. Opening the Preferences panel asks the backend for the device list; a failed
 enumeration clears the row and shows `PREFERENCES_DEVICE_FAILURE_NOTE` with the backend's error,
 and a query that misses `DEVICE_QUERY_TIMEOUT` names the bound in its error and carries
@@ -5762,7 +5766,8 @@ with `non_empty`.
 **Enforced by.** `audio::player::device::{output_device_names, open_default_device,
 open_named_device, set_device_failure_report}`, `audio::player::worker::{Command::OutputDevices,
 Command::SetDevice}` and the device/current-URL state in `serve_commands`; `AudioOutput::
-{output_devices, set_output_device}` and its `RodioOutput` forwarding in `src/audio/player.rs`;
+{output_devices, set_output_device}` and its `RodioOutput` forwarding in `src/audio/player.rs`,
+plus `SilentOutput::set_output_device` in `src/audio/silent.rs`;
 `AppleMusicService::{output_devices, set_output_device}` in
 `src/apple_music/playback/output.rs`; `Settings::{audio_device, set_audio_device}` and the
 `audio_device=` codec; `WinampPlayer::{audio_device, preferences_devices,
@@ -5776,6 +5781,7 @@ preferences_device_picked, preferences_device_settled}`, and `views::view_prefer
 - `set_device_reopens_the_named_device_and_restarts_the_current_preview` (in `src/audio/tests/worker.rs`)
 - `a_refused_device_keeps_the_current_player_playing` (in `src/audio/tests/worker.rs`)
 - `rodio_output_relays_the_workers_device_switch_answer` (in `src/audio/tests/rodio_output.rs`)
+- `silent_output_refuses_a_device_switch_it_cannot_make` (in `src/audio/tests/rodio_output.rs`)
 - `rodio_output_bounds_a_device_switch_that_is_never_answered` (in `src/audio/tests/rodio_output.rs`)
 - `a_device_open_that_never_reports_is_bounded_by_the_timeout` (in `src/audio/tests/rodio_output.rs`)
 - `an_output_device_query_timeout_names_its_bound_and_kind` (in `src/audio/tests/rodio_output.rs`)
@@ -5799,6 +5805,9 @@ Updated 2026-12-11: the device pick forwards as a task instead of inside `update
 busy with a preview download cannot freeze the window for the switch's bound; the row shows the
 pending note while the answer is in flight, and `preferences_device_epoch` binds each reply to its
 pick.
+Updated 2026-12-11: `SilentOutput::set_output_device` refuses a switch it cannot make instead of
+reporting success, so the Preferences row shows the silent fallback rather than saving an
+ineffective pick.
 
 ## Sign out
 

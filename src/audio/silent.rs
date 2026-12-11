@@ -8,7 +8,8 @@ use super::{AudioOutput, EqSnapshot};
 use crate::music_error::AppleMusicError;
 
 /// An [`AudioOutput`] that produces no sound: it logs each command and reports
-/// success.
+/// success, except a device switch, which it refuses because it has no open
+/// output device to switch to.
 ///
 /// This is the stand-in when no output device opens (see
 /// [`audio_with_fallback`]) and the backend the browse-only tests use, so the
@@ -65,6 +66,16 @@ impl AudioOutput for SilentOutput {
     fn set_equalizer(&self, equalizer: EqSnapshot) -> Result<(), AppleMusicError> {
         println!("Audio output is silent; equalizer set to {equalizer:?}");
         Ok(())
+    }
+
+    /// Refuses the switch: the silent fallback has no worker and no device, so
+    /// reporting success would let the Preferences row save a pick while the
+    /// player stays silent. The caller names the device it tried.
+    fn set_output_device(&self, _name: &str) -> Result<(), AppleMusicError> {
+        Err(AppleMusicError::new(
+            "no output device is available: the player fell back to silence at startup, so it \
+             cannot switch output devices; check the audio device and restart",
+        ))
     }
 }
 

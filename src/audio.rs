@@ -276,8 +276,8 @@ pub trait AudioOutput: Send + Sync {
     /// so the timeout carries
     /// [`AppleMusicErrorKind::Timeout`](crate::music_error::AppleMusicErrorKind::Timeout)
     /// rather than the plain refusal kind. The default accepts the request, so
-    /// the silent fallback and every test fake that does not model devices keep
-    /// compiling without one.
+    /// every test fake that does not model devices keeps compiling without
+    /// one; [`SilentOutput`] overrides it to refuse a switch it cannot make.
     ///
     /// # Errors
     ///
