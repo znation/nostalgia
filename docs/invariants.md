@@ -3813,14 +3813,17 @@ library does not name, such as an internet radio stream:
   unconditionally, refusal or success or superseded submit, so the count cannot stick above zero;
   a refusal's readout then re-fills from whatever the backend still plays within one tick, the
   same self-healing a refused row selection's readout gets.
-- On a matching `PlayUrlSettled { result: Ok(()), .. }` the panel closes with an empty box and
-  the message's `url` becomes `WinampPlayer::last_play_url`, the seed the next open uses; on a
-  matching `Err(..)` it stays open with the error text as its inline note and the previous
-  last-played URL stays, the browse panel's
-  show-the-report behavior. A settled result whose `submission` no longer matches
+- On a matching `PlayUrlSettled { result: Ok(()), .. }` whose `generation` still matches
+  `WinampPlayer::plays_generation` the panel closes with an empty box and the message's `url`
+  becomes `WinampPlayer::last_play_url`, the seed the next open uses; on a matching `Err(..)` it
+  stays open with the error text as its inline note and the previous last-played URL stays, the
+  browse panel's show-the-report behavior. A settled result whose `submission` no longer matches
   `WinampPlayer::play_url_epoch` changes no panel state, including the last-played URL: it cannot
   close a panel the user closed
-  and reopened (or a newer submit replaced), surface that old refusal, or clear the open box.
+  and reopened (or a newer submit replaced), surface that old refusal, or clear the open box. An
+  `Ok` whose `generation` no longer matches changes nothing either: `play_url` answers `Ok(())`
+  without playing when a newer play, such as a row selection or transport step, has superseded
+  the task, so the panel stays open and no URL is recorded (`a_url_superseded_by_a_newer_play_records_nothing`).
 - A remote `play-url` command arrives as `Message::PlayUrlRemote(url)` and
   `handlers::play_url::play_url_remote` opens the panel exactly as the local toggle does — every
   other transient panel closes, a shaded window is restored first, the box is seeded, the note
@@ -3864,6 +3867,7 @@ and the overlay assembly in `src/ui/screen/overlay.rs`.
 - `a_successful_submit_records_the_last_played_url` (in `src/ui/tests/play_url_tests.rs`)
 - `a_failed_submit_keeps_the_previous_last_played_url` (in `src/ui/tests/play_url_tests.rs`)
 - `a_stale_success_does_not_record_the_last_played_url` (in `src/ui/tests/play_url_tests.rs`)
+- `a_url_superseded_by_a_newer_play_records_nothing` (in `src/ui/tests/play_url_tests.rs`)
 
 ## Saved playlists
 

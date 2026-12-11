@@ -295,8 +295,9 @@ closes it: the seek bar stays empty and the status row reports no length or form
 live stream has no end to measure, while the visualizer keeps following the audio. A blank box keeps the
 panel open with an inline `Type a URL` note and calls nothing, and a non-`https` URL keeps it open
 with the same wording the preview validation reports (typing clears the note, and the failure is
-also logged to stderr); neither a blank nor a refused submit changes the remembered URL, so the
-next open shows the last one that did succeed. The panel's button row reads `Save`, `Close` — no
+also logged to stderr); neither a blank nor a refused submit changes the remembered URL, and a
+submit another play supersedes leaves the panel open without changing it either, so the next open
+shows the last one that did succeed. The panel's button row reads `Save`, `Close` — no
 `Delete`, since the remembered URL replaces itself only when a play succeeds. `Close`, a click on
 the backdrop, or Escape closes the panel without
 playing, and opening any other panel closes it too. The OPTIONS menu's `Preferences...` row

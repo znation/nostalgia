@@ -2,6 +2,8 @@
 //! closing the panel, the blank-box refusal, and the submit path through
 //! `AppleMusicService::play_url`.
 
+use std::sync::atomic::Ordering;
+
 use super::*;
 
 /// A player with the Play URL panel open, over a recording backend the test
@@ -337,10 +339,12 @@ fn settled_after_the_panel_closed_is_a_noop() {
 
     let _ = update(&mut player, Message::TogglePlayUrl);
     let epoch = player.play_url_epoch;
+    let generation = player.plays_generation.load(Ordering::SeqCst);
     assert_message_schedules_no_work(
         &mut player,
         Message::PlayUrlSettled {
             submission: epoch,
+            generation,
             url: "https://example.com/live".to_string(),
             result: Ok(()),
         },
@@ -354,10 +358,12 @@ fn settled_after_the_panel_closed_is_a_noop() {
     );
     let _ = update(&mut player, Message::TogglePlayUrl);
     let epoch = player.play_url_epoch;
+    let generation = player.plays_generation.load(Ordering::SeqCst);
     assert_message_schedules_no_work(
         &mut player,
         Message::PlayUrlSettled {
             submission: epoch,
+            generation,
             url: "https://example.com/live".to_string(),
             result: Err("late failure".to_string()),
         },
@@ -388,11 +394,13 @@ fn a_settle_from_before_a_reopen_changes_nothing_in_the_new_session() {
         &mut player,
         Message::PlayUrlChanged("https://example.com/new".to_string()),
     );
+    let generation = player.plays_generation.load(Ordering::SeqCst);
 
     let _ = update(
         &mut player,
         Message::PlayUrlSettled {
             submission: stale,
+            generation,
             url: "https://example.com/old".to_string(),
             result: Err("stale failure".to_string()),
         },
@@ -405,6 +413,7 @@ fn a_settle_from_before_a_reopen_changes_nothing_in_the_new_session() {
         &mut player,
         Message::PlayUrlSettled {
             submission: stale,
+            generation,
             url: "https://example.com/old".to_string(),
             result: Ok(()),
         },
@@ -426,10 +435,12 @@ fn settled_failure_keeps_the_panel_open_with_the_report() {
     );
 
     let epoch = player.play_url_epoch;
+    let generation = player.plays_generation.load(Ordering::SeqCst);
     let _ = update(
         &mut player,
         Message::PlayUrlSettled {
             submission: epoch,
+            generation,
             url: "https://example.com/live".to_string(),
             result: Err("the backend could not start".to_string()),
         },
@@ -626,11 +637,13 @@ fn a_stale_success_does_not_record_the_last_played_url() {
 
     let _ = update(&mut player, Message::TogglePlayUrl);
     let _ = update(&mut player, Message::TogglePlayUrl);
+    let generation = player.plays_generation.load(Ordering::SeqCst);
 
     let _ = update(
         &mut player,
         Message::PlayUrlSettled {
             submission: stale,
+            generation,
             url: "https://example.test/stale".to_string(),
             result: Ok(()),
         },
@@ -639,4 +652,40 @@ fn a_stale_success_does_not_record_the_last_played_url() {
     assert!(player.play_url_open, "the reopened panel must stay open");
     assert_eq!(player.last_play_url.as_deref(), Some(previous));
     assert_eq!(player.play_url_url, previous);
+}
+
+// A play that a newer play superseded must not be recorded as a success. The
+// service's generation guard makes the URL task return `Ok(())` without
+// playing anything when another play has already claimed the transport; the
+// panel must stay open and the previous last-played URL must stand, exactly
+// as for a stale panel session.
+#[test]
+fn a_url_superseded_by_a_newer_play_records_nothing() {
+    let (recording, mut player, _state) = player_with_play_url_open();
+    let previous = "https://example.test/previous";
+    player.last_play_url = Some(previous.to_string());
+    let url = "https://example.test/superseded".to_string();
+    let _ = update(&mut player, Message::PlayUrlChanged(url.clone()));
+
+    let task = update(&mut player, Message::PlayUrlSubmitted);
+    // A newer play issues its own generation before this URL task runs, so the
+    // task's guard is no longer current and the service skips the URL.
+    let _newer = RequestGeneration::issue(&player.plays_generation);
+    let settled = futures::executor::block_on(task_output(task, "play url"));
+    assert!(
+        matches!(settled, Message::PlayUrlSettled { result: Ok(()), .. }),
+        "a superseded play reports Ok without running: {settled:?}"
+    );
+    assert!(
+        recording.calls().is_empty(),
+        "the newer play must keep the URL from reaching the backend: {:?}",
+        recording.calls()
+    );
+
+    let _ = update(&mut player, settled);
+    assert!(
+        player.play_url_open,
+        "a superseded URL must leave the panel open"
+    );
+    assert_eq!(player.last_play_url.as_deref(), Some(previous));
 }

@@ -785,18 +785,22 @@ pub(crate) enum Message {
     // open with an inline `Type a URL` note; otherwise the trimmed URL is
     // played through `AppleMusicService::play_url` as a task.
     PlayUrlSubmitted,
-    // One settled `play_url` call: on `Ok` the panel closes and the box
-    // clears, and the URL the call played becomes the last-played URL; on
-    // `Err` the panel stays open with the error's text as its inline note,
+    // One settled `play_url` call: on `Ok` a current play closes the panel and
+    // clears the box, and the URL the call played becomes the last-played URL;
+    // on `Err` the panel stays open with the error's text as its inline note,
     // exactly as the browse panel shows a failed fetch's report. The error is
     // carried as its `Display` text because only the wording is shown or
     // logged. `submission` is the `WinampPlayer::play_url_epoch` the submit
     // captured: a result whose id no longer matches is stale and changes no
-    // panel state or last-played URL. `url` is the trimmed URL that task
-    // played, so a settle records what ran rather than what a later keystroke
-    // typed.
+    // panel state or last-played URL. `generation` is the `plays_generation`
+    // value the task was issued with: `play_url` returns `Ok(())` without
+    // playing when a newer play has superseded it, so an `Ok` whose generation
+    // no longer matches changes nothing either. `url` is the trimmed URL that
+    // task played, so a settle records what ran rather than what a later
+    // keystroke typed.
     PlayUrlSettled {
         submission: u64,
+        generation: u64,
         url: String,
         result: Result<(), String>,
     },

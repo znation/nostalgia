@@ -12,6 +12,8 @@
 //! — the browse panel's show-the-report behavior, since `play_url`'s
 //! validation already names what it refused.
 
+use std::sync::atomic::Ordering;
+
 use iced::Task;
 
 use crate::ui::loading::{RequestGeneration, play_url_failure_report};
@@ -96,6 +98,7 @@ pub(in crate::ui) fn play_url_submitted(player: &mut WinampPlayer) -> Task<Messa
     // reach the service's transport lock in either order, so the service gets
     // the same generation guard a row selection's play uses.
     let generation = RequestGeneration::issue(&player.plays_generation);
+    let issued = generation.issued();
     let service = player.apple_music_service.clone();
     let log_url = url.clone();
     Task::perform(
@@ -111,6 +114,7 @@ pub(in crate::ui) fn play_url_submitted(player: &mut WinampPlayer) -> Task<Messa
             }
             Message::PlayUrlSettled {
                 submission,
+                generation: issued,
                 url: log_url,
                 result: settled,
             }
@@ -152,10 +156,15 @@ pub(in crate::ui) fn play_url_remote(player: &mut WinampPlayer, url: String) -> 
 /// last-played URL. On `Ok` the matching submission's panel closes, the box
 /// clears, and `url` becomes [`WinampPlayer::last_play_url`]; on `Err` it
 /// stays open with the error's text as its inline note and the prior
-/// last-played URL stays.
+/// last-played URL stays. `generation` guards the success: `play_url` answers
+/// `Ok(())` without playing when a newer play superseded this task, so an `Ok`
+/// whose generation is no longer the latest changes no panel state and
+/// records no URL, like the `TrackPlayed` completion a newer selection
+/// superseded.
 pub(in crate::ui) fn play_url_settled(
     player: &mut WinampPlayer,
     submission: u64,
+    generation: u64,
     url: String,
     settled: Result<(), String>,
 ) -> Task<Message> {
@@ -164,12 +173,13 @@ pub(in crate::ui) fn play_url_settled(
         return Task::none();
     }
     match settled {
-        Ok(()) => {
+        Ok(()) if generation == player.plays_generation.load(Ordering::SeqCst) => {
             player.play_url_open = false;
             player.play_url_url.clear();
             player.play_url_note = None;
             player.last_play_url = Some(url);
         }
+        Ok(()) => {}
         Err(report) => {
             player.play_url_note = Some(report);
         }

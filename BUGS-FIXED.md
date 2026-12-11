@@ -5,6 +5,24 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A Play URL success superseded by a newer play is recorded as the last-played URL (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** Submit a URL, then start another play (a browse row or a transport step) before the
+URL task settles. `AppleMusicService::play_url` sees its `RequestGeneration` is stale and returns
+`Ok(())` without playing, but `Message::PlayUrlSettled` carried only the panel epoch, so the UI
+closed the panel and recorded the URL in `last_play_url=` even though the backend never received
+it. The next open then seeded a URL that had never played.
+
+**Cause.** The service answers a superseded request with `Ok`, not an error; the settle path
+compared only `play_url_epoch`, which a different play path does not bump. `TrackPlayed` already
+binds a play outcome to `plays_generation`; `PlayUrlSettled` did not carry that token.
+
+**Fix.** `PlayUrlSettled` carries the task's `generation`; `play_url_settled` applies an `Ok` only
+while it still matches `plays_generation`. A stale `Ok` leaves the panel, its typed URL, and the
+remembered URL alone.
+
+**Validation gap:** unclear-invariant — the Play URL guarantee said only that an `Ok` closes the panel, so the generation binding had to be reconstructed and is now recorded in `docs/invariants.md`.
+
 ### Settings reports echo an unbounded key or keysym value to stderr (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** A settings file whose unrecognized key, `key-<action>` action name, or malformed
