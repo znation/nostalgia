@@ -169,7 +169,6 @@ pub fn init_service(
 /// and the sign-in starter injected, so a test records the skip, reuse, and
 /// saved-sign-in-refusal lines the startup wiring raises without touching the
 /// process environment or opening a browser.
-#[allow(dead_code)]
 fn init_service_with(
     state: Arc<Mutex<AppState>>,
     audio: Arc<dyn audio::AudioOutput>,
