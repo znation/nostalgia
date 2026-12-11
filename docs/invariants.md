@@ -846,6 +846,8 @@ is the `Delete list` row's handler; `WinampPlayer::browse_context_open` is the f
 - `a_selected_saved_playlist_draws_one_delete_list_row` (in `src/ui/views/tests/browse_context.rs`)
 - `delete_selected_saved_list_removes_the_row_and_the_saved_entry` (in `src/ui/tests/save_list_tests.rs`)
 - `delete_selected_saved_list_is_a_noop_off_the_playlists_view_or_without_a_saved_selection` (in `src/ui/tests/save_list_tests.rs`)
+- `a_deleted_saved_lists_in_flight_resolution_does_not_reopen_it` (in `src/ui/tests/save_list_tests.rs`)
+- `deleting_another_saved_list_keeps_a_pending_resolution` (in `src/ui/tests/save_list_tests.rs`)
 - `an_open_row_plays_the_selected_song_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_file_info_row_opens_the_panel_for_the_right_clicked_song_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_remove_row_drops_the_selected_song_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
@@ -4006,9 +4008,12 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   selected row exists, its id is `SAVED_PLAYLIST_ROW_ID`, and a saved list still carries the
   row's name; a library playlist row, no selection, or another view changes nothing. It
   schedules no work and opens no panel, and the shared persist sweep stores the shortened list.
-  The showing songs, playback, the current view, the played history, the browse cache, every
-  other saved list, and the library's playlists are untouched, and no Apple Music request is
-  sent.
+  When the deleted list's ids are still resolving, the handler also invalidates that resolution
+  (the shared songs list's generation moves on and its hidden buffer is stored empty), so a
+  reply that lands after the row is gone cannot switch back to Songs and show the deleted list;
+  a different saved list's pending resolution is left alone. The showing songs, playback, the
+  current view, the played history, the browse cache, every other saved list, and the library's
+  playlists are untouched, and no Apple Music request is sent.
 - The persisted form is a `user_playlist=<name>:<id>,<id,…` line per saved list; the file is
   line-based, so the writer flattens `\r`/`\n` to spaces in both a saved list's name and its
   song ids (the naming panel refuses a line-break name outright; the ids are copied verbatim
@@ -4056,6 +4061,8 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `a_saved_save_list_chord_replaces_ctrl_s` (in `src/ui/shortcuts/tests.rs`)
 - `delete_selected_saved_list_removes_the_row_and_the_saved_entry` (in `src/ui/tests/save_list_tests.rs`)
 - `delete_selected_saved_list_is_a_noop_off_the_playlists_view_or_without_a_saved_selection` (in `src/ui/tests/save_list_tests.rs`)
+- `a_deleted_saved_lists_in_flight_resolution_does_not_reopen_it` (in `src/ui/tests/save_list_tests.rs`)
+- `deleting_another_saved_list_keeps_a_pending_resolution` (in `src/ui/tests/save_list_tests.rs`)
 - `context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_delete_list_row_removes_the_selected_saved_playlist_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_delete_list_row_changes_nothing_for_a_library_row_or_no_selection` (in `src/ui/tests/browse_context_tests.rs`)

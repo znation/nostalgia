@@ -165,6 +165,12 @@ pub(in crate::ui) struct WinampPlayer {
     /// Recently Added view; `Playlist` returns to the Playlists view. Set by the selection arm from
     /// the view that rendered the pressed row, so Back always steps to the level the row came from.
     pub(in crate::ui) songs_origin: SongsOrigin,
+    /// The saved song list whose ids the loading shared songs list is
+    /// resolving, when `songs_origin` is [`SongsOrigin::UserPlaylist`]. Set
+    /// when a sentinel row opens and cleared when the resolution lands, so a
+    /// deletion can invalidate the reply for exactly the list it removes
+    /// instead of letting a late answer reopen a row that no longer exists.
+    pub(in crate::ui) resolving_saved_list: Option<String>,
     /// The library search box's text, as typed. `Message::SearchChanged`
     /// stores each keystroke here and the search box renders it back; a submit
     /// trims it into the fetch's query.
@@ -736,6 +742,7 @@ impl WinampPlayer {
             years: BrowseList::new(false),
             composers: BrowseList::new(false),
             songs_origin: SongsOrigin::Album,
+            resolving_saved_list: None,
             search_query: String::new(),
             search_active: false,
             known_tracks: HashMap::new(),

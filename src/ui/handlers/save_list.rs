@@ -279,11 +279,15 @@ pub(in crate::ui) fn delete_list_submitted(player: &mut WinampPlayer) -> Task<Me
 /// and a saved list still carries the row's name (a stale row changes
 /// nothing). The entry leaves `saved_playlists` and the showing list drops its
 /// row — cached title and label and the selection with it, keeping a sorted
-/// view's permutation consistent — in place. Returns no task: no fetch, no
-/// Apple Music request, and no panel open. The shared persist sweep stores the
-/// shortened `user_playlist=` lines afterwards, exactly as
-/// [`delete_list_submitted`] does. The showing songs, playback, and every
-/// other saved list are untouched.
+/// view's permutation consistent — in place. When the deleted list's ids are
+/// still resolving into the hidden shared songs buffer, that resolution is
+/// invalidated and the buffer left empty, so its late reply cannot switch back
+/// to Songs and show the list whose row is gone; another saved list's pending
+/// resolution is left alone. Returns no task: no fetch, no Apple Music
+/// request, and no panel open. The shared persist sweep stores the shortened
+/// `user_playlist=` lines afterwards, exactly as [`delete_list_submitted`]
+/// does. The showing songs, playback, and every other saved list are
+/// untouched.
 pub(in crate::ui) fn delete_selected_saved_list(player: &mut WinampPlayer) -> Task<Message> {
     if player.current_view != CurrentView::Playlists {
         return Task::none();
@@ -297,9 +301,21 @@ pub(in crate::ui) fn delete_selected_saved_list(player: &mut WinampPlayer) -> Ta
     if row.id != SAVED_PLAYLIST_ROW_ID {
         return Task::none();
     }
+    // A resolution for this row may still be in flight after the user backed
+    // out to Playlists. Its reply belongs to a saved list that is about to be
+    // gone, so invalidate it and leave the hidden songs buffer empty; applying
+    // it would switch back to Songs and show the deleted list.
+    let cancel_resolution = player.songs.loading
+        && player.songs_origin == SongsOrigin::UserPlaylist
+        && player.resolving_saved_list.as_deref() == Some(row.name.as_str());
     let Some(saved_index) = saved_playlist_index(player, &row.name) else {
         return Task::none();
     };
+    if cancel_resolution {
+        player.songs.begin_fetch();
+        player.songs.store(Vec::new());
+        player.resolving_saved_list = None;
+    }
     player.saved_playlists.remove(saved_index);
     player.playlists.remove_selected_row();
     Task::none()
@@ -346,6 +362,7 @@ pub(in crate::ui) fn user_playlist_selected(
     player.songs.clear();
     let generation = player.songs.begin_fetch();
     player.songs_origin = SongsOrigin::UserPlaylist;
+    player.resolving_saved_list = Some(row_name.to_string());
     switch_view(player, CurrentView::Songs);
     resolve_into(
         &service,
@@ -421,5 +438,6 @@ pub(in crate::ui) fn user_playlist_loaded(
     player: &mut WinampPlayer,
     songs: Vec<crate::library::Song>,
 ) -> Task<Message> {
+    player.resolving_saved_list = None;
     show_group_songs(player, songs, SongsOrigin::UserPlaylist)
 }

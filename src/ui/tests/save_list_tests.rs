@@ -768,6 +768,60 @@ async fn a_superseded_saved_list_reply_is_dropped() {
     assert!(player.songs.loading);
 }
 
+// A saved list can be deleted after its row was opened and before its ids
+// finish resolving: the user backs out to Playlists, deletes the row, and the
+// late reply arrives afterwards. That reply belongs to a list that no longer
+// exists, so it must be dropped instead of switching back to Songs and showing
+// the deleted list.
+#[tokio::test]
+async fn a_deleted_saved_lists_in_flight_resolution_does_not_reopen_it() {
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive"]);
+    let epoch = player.playlists.epoch;
+    let task = update(&mut player, Message::PlaylistSelected { epoch, index: 1 });
+    let reply = task_output(task, "saved-list resolution").await;
+    assert!(
+        player.songs.loading,
+        "the resolution must still be in flight"
+    );
+
+    // Back to Playlists without draining the reply, then delete the row.
+    let _ = update(&mut player, Message::Back);
+    assert_eq!(player.current_view, CurrentView::Playlists);
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let _ = update(&mut player, Message::DeleteSelectedSavedList);
+    assert!(player.saved_playlists.is_empty());
+
+    let _ = update(&mut player, reply);
+    assert_eq!(
+        player.current_view,
+        CurrentView::Playlists,
+        "a deleted saved list's late reply must not reopen Songs"
+    );
+    assert!(player.songs.items.is_empty());
+}
+
+// Deleting one saved list must not cancel a different saved list's pending
+// resolution: only the reply for the list whose row was removed is stale.
+#[tokio::test]
+async fn deleting_another_saved_list_keeps_a_pending_resolution() {
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive", "Evening Drive"]);
+    let epoch = player.playlists.epoch;
+    let task = update(&mut player, Message::PlaylistSelected { epoch, index: 2 });
+    let reply = task_output(task, "Evening Drive resolution").await;
+
+    let _ = update(&mut player, Message::Back);
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let _ = update(&mut player, Message::DeleteSelectedSavedList);
+    assert_eq!(player.saved_playlists.len(), 1);
+    assert_eq!(player.saved_playlists[0].name, "Evening Drive");
+
+    let _ = update(&mut player, reply);
+    assert_eq!(player.current_view, CurrentView::Songs);
+    assert_eq!(player.songs.items.len(), 1);
+}
+
 // A Sort of the Playlists view can move each sentinel row, so the press
 // must resolve the saved list by the row's name, not by its position among
 // trailing rows: sorting the Playlists rows, then pressing a sentinel row,

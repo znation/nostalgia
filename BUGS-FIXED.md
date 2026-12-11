@@ -5,6 +5,31 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A deleted saved list's in-flight resolution reopens it after its row is gone (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** Open a saved list from the Playlists view, press Back to Playlists
+before its ids finish resolving, and delete that row with the context menu's
+`Delete list`. When the earlier resolution lands, it switches to the Songs view
+and shows the songs of the saved list whose row and settings entry were just
+deleted.
+
+**Reproduce.** In `src/ui/tests/save_list_tests.rs`, the regression test
+`a_deleted_saved_lists_in_flight_resolution_does_not_reopen_it` drives that
+sequence: capture the resolution reply, back out to Playlists, delete the row,
+then apply the reply. Before the fix it ended on `CurrentView::Songs`; after the
+fix it stays on Playlists.
+
+**Cause and fix.** The reply is bound to the shared songs list's request
+generation, which deletion did not touch. `delete_selected_saved_list` now
+invalidates the resolution only when it belongs to the deleted list (tracked by
+`WinampPlayer::resolving_saved_list`), empties the hidden songs buffer, and
+leaves another saved list's pending resolution alone.
+
+**Validation gap:** unclear-invariant — no test pinned that deleting a saved
+list must invalidate its in-flight resolution; the guarantee was reconstructed
+from the asynchronous-result binding principle and is now recorded in
+`docs/invariants.md`.
+
 ### First launch's Artists view clips two artist rows, the list footer, and the docked library's transport strip below the 1024×768 window (found by the qa role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Following README.md's Usage section literally — `cargo run` with no saved settings — the
