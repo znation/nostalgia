@@ -77,6 +77,7 @@ Remote control (sent to the running player):
   --shade, --unshade
   --playlist-window, --visualization-window
   --equalizer, --library
+  --file-info, --preferences
   --repeat, --shuffle, --always-on-top
   --stop-after-current, --manual-advance
   --time-display, --autoscroll
@@ -125,6 +126,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--visualization-window" => CliAction::Remote(Command::VisualizationWindow),
         "--equalizer" => CliAction::Remote(Command::EqualizerPanel),
         "--library" => CliAction::Remote(Command::LibraryPanel),
+        "--file-info" => CliAction::Remote(Command::FileInfo),
+        "--preferences" => CliAction::Remote(Command::Preferences),
         "--repeat" => CliAction::Remote(Command::Repeat),
         "--shuffle" => CliAction::Remote(Command::Shuffle),
         "--stop-after-current" => CliAction::Remote(Command::StopAfterCurrent),
@@ -517,6 +520,11 @@ mod tests {
             run(&["--library"]),
             CliAction::Remote(Command::LibraryPanel)
         );
+        assert_eq!(run(&["--file-info"]), CliAction::Remote(Command::FileInfo));
+        assert_eq!(
+            run(&["--preferences"]),
+            CliAction::Remote(Command::Preferences)
+        );
         assert_eq!(run(&["--repeat"]), CliAction::Remote(Command::Repeat));
         assert_eq!(run(&["--shuffle"]), CliAction::Remote(Command::Shuffle));
         assert_eq!(
@@ -839,6 +847,20 @@ mod tests {
             }
         );
         assert_eq!(
+            run(&["--file-info", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--file-info".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--preferences", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--preferences".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
             run(&["--stop-after-current", "on"]),
             CliAction::ExtraArgument {
                 flag: "--stop-after-current".into(),
@@ -949,6 +971,8 @@ mod tests {
             "--visualization-window",
             "--equalizer",
             "--library",
+            "--file-info",
+            "--preferences",
             "--repeat",
             "--shuffle",
             "--stop-after-current",

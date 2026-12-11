@@ -31,6 +31,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::VisualizationWindow,
         Command::EqualizerPanel,
         Command::LibraryPanel,
+        Command::FileInfo,
+        Command::Preferences,
         Command::Repeat,
         Command::Shuffle,
         Command::StopAfterCurrent,
@@ -117,6 +119,14 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::LibraryPanel.message(),
         Message::ToggleLibraryPanel
+    ));
+    assert!(matches!(
+        Command::FileInfo.message(),
+        Message::ToggleFileInfo
+    ));
+    assert!(matches!(
+        Command::Preferences.message(),
+        Message::TogglePreferences
     ));
     assert!(matches!(Command::Repeat.message(), Message::ToggleRepeat));
     assert!(matches!(Command::Shuffle.message(), Message::ToggleShuffle));
@@ -403,6 +413,8 @@ fn an_unknown_or_malformed_line_is_refused() {
         "manual-advance now",
         "equalizer on",
         "library on",
+        "file-info now",
+        "preferences now",
         "time-display remaining",
         "autoscroll on",
         "seek-back now",
@@ -436,6 +448,8 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok last-track\n", &Command::LastTrack), None);
     assert_eq!(refusal("ok back-10\n", &Command::BackTen), None);
     assert_eq!(refusal("ok forward-10\n", &Command::ForwardTen), None);
+    assert_eq!(refusal("ok file-info\n", &Command::FileInfo), None);
+    assert_eq!(refusal("ok preferences\n", &Command::Preferences), None);
     assert_eq!(refusal("ok seek 42\n", &Command::Seek(42)), None);
     assert_eq!(refusal("ok seek-back\n", &Command::SeekBack), None);
     assert_eq!(refusal("ok seek-forward\n", &Command::SeekForward), None);

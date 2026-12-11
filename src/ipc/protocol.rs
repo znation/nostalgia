@@ -20,7 +20,8 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// player. The set mirrors the transport and window controls Winamp 2.x's
 /// `/PLAY`, `/NEXT`, … switches drive; the two window commands toggle their
 /// separate window open or closed, the equalizer and library panel commands
-/// toggle their docked main-window sections, and the repeat, shuffle,
+/// toggle their docked main-window sections, the file-info and preferences
+/// commands toggle their transient panels, and the repeat, shuffle,
 /// stop-after-current, manual-advance, always-on-top, time-display, and
 /// autoscroll commands toggle their flags, the fade-stop command runs the
 /// player's graceful fade-out and stop, the fade-out command stores a chosen
@@ -76,6 +77,12 @@ pub enum Command {
     EqualizerPanel,
     /// Show or hide the docked library section, like the OPTIONS row.
     LibraryPanel,
+    /// Toggle the transient File info panel, like Alt+3, the LCD strip's `I`,
+    /// and the browse context menu's `File info` row.
+    FileInfo,
+    /// Toggle the transient Preferences panel, like Ctrl+P and the OPTIONS
+    /// `Preferences...` row.
+    Preferences,
     /// Toggle the Repeat flag, like the transport button and its key.
     Repeat,
     /// Toggle the Shuffle flag, like the transport button and its key.
@@ -142,6 +149,8 @@ impl Command {
             Self::VisualizationWindow => "visualization-window".to_string(),
             Self::EqualizerPanel => "equalizer".to_string(),
             Self::LibraryPanel => "library".to_string(),
+            Self::FileInfo => "file-info".to_string(),
+            Self::Preferences => "preferences".to_string(),
             Self::Repeat => "repeat".to_string(),
             Self::Shuffle => "shuffle".to_string(),
             Self::StopAfterCurrent => "stop-after-current".to_string(),
@@ -188,6 +197,8 @@ impl Command {
             Self::VisualizationWindow => Message::ToggleVisualizationWindow,
             Self::EqualizerPanel => Message::ToggleEqualizerPanel,
             Self::LibraryPanel => Message::ToggleLibraryPanel,
+            Self::FileInfo => Message::ToggleFileInfo,
+            Self::Preferences => Message::TogglePreferences,
             Self::Repeat => Message::ToggleRepeat,
             Self::Shuffle => Message::ToggleShuffle,
             Self::StopAfterCurrent => Message::ToggleStopAfterCurrent,
@@ -221,7 +232,8 @@ impl Command {
 /// [`Command::Visualizer`] one of the three mode words, and for
 /// [`Command::PlayUrl`] the whole remainder of the line after the name,
 /// trimmed, so a URL's own spaces and punctuation survive. The panel commands
-/// [`Command::EqualizerPanel`], [`Command::LibraryPanel`], [`Command::FadeStop`],
+/// [`Command::EqualizerPanel`], [`Command::LibraryPanel`], [`Command::FileInfo`],
+/// [`Command::Preferences`], [`Command::FadeStop`],
 /// [`Command::FirstTrack`], [`Command::LastTrack`], the relative seeks
 /// [`Command::SeekBack`] and [`Command::SeekForward`], and the ten-song jumps
 /// [`Command::BackTen`] and [`Command::ForwardTen`], take no argument, like
@@ -284,6 +296,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "visualization-window" => Command::VisualizationWindow,
         "equalizer" => Command::EqualizerPanel,
         "library" => Command::LibraryPanel,
+        "file-info" => Command::FileInfo,
+        "preferences" => Command::Preferences,
         "repeat" => Command::Repeat,
         "shuffle" => Command::Shuffle,
         "stop-after-current" => Command::StopAfterCurrent,

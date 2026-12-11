@@ -4224,7 +4224,12 @@ by the same extra-argument check. The panel commands `equalizer` and `library` f
 rule: each takes no argument, parses back from its wire line, and maps to
 `Message::ToggleEqualizerPanel` and `Message::ToggleLibraryPanel`, so a remote toggle runs the
 local handler and persists through the existing snapshot; an argument after either is refused by
-the same extra-argument check. The flag toggles `repeat`, `shuffle`, `stop-after-current`, `manual-advance`, and `always-on-top`
+the same extra-argument check. The transient-panel commands `file-info` and `preferences` also
+take no argument, parse back from their wire lines, and map to `Message::ToggleFileInfo` and
+`Message::TogglePreferences`, so a remote toggle runs the local handler: it closes the other
+transient panels, restores a shaded window first, opens for a resolved selected song row or
+current track (and does nothing for `file-info` when neither resolves), and is not saved; an
+argument after either is refused by the same extra-argument check. The flag toggles `repeat`, `shuffle`, `stop-after-current`, `manual-advance`, and `always-on-top`
 follow the same rule: each takes no argument, parses back from its wire line, and maps to
 `Message::ToggleRepeat`, `Message::ToggleShuffle`, `Message::ToggleStopAfterCurrent`,
 `Message::ToggleManualAdvance`, and `Message::ToggleAlwaysOnTop`, so a remote toggle redraws and
@@ -4349,6 +4354,7 @@ CLI flags.
 - `remote_stop_after_current_command_flips_the_flag` (in `src/ui/tests/transport_tests.rs`)
 - `remote_manual_advance_command_flips_the_shared_flag` (in `src/ui/tests/transport_tests.rs`)
 - `remote_display_toggles_flip_the_readout_and_autoscroll` (in `src/ui/tests/panels_tests.rs`)
+- `remote_panel_commands_toggle_file_info_and_preferences` (in `src/ui/tests/panels_tests.rs`)
 - `remote_fade_stop_starts_the_fade_like_shift_v` (in `src/ui/tests/fade_tests.rs`)
 - `remote_fade_stop_on_a_stopped_player_acts_as_stop` (in `src/ui/tests/fade_tests.rs`)
 - `remote_seek_steps_seek_like_the_arrows` (in `src/ui/tests/transport_tests.rs`)

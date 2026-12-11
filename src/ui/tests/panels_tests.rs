@@ -577,3 +577,38 @@ fn remote_panel_commands_toggle_the_sections() {
     assert!(player.eq_panel_visible);
     assert!(player.library_panel_visible);
 }
+
+// The remote `--file-info` and `--preferences` commands publish the same
+// transient-panel messages as Alt+3 and Ctrl+P, so each opens and closes its
+// panel, and opening one closes the other.
+#[test]
+fn remote_panel_commands_toggle_file_info_and_preferences() {
+    let (mut player, _state) = test_player();
+    assert!(!player.file_info_visible);
+    assert!(!player.preferences_open);
+
+    // With no selected song row and no current track, File info stays closed.
+    let _ = update(&mut player, crate::ipc::Command::FileInfo.message());
+    assert!(!player.file_info_visible);
+
+    let _ = update(&mut player, Message::AllSongsLoaded(stepping_songs()));
+    player.current_view = CurrentView::AllSongs;
+    let epoch = player.all_songs.epoch;
+    player.all_songs.select_row(epoch, 0);
+
+    let _ = update(&mut player, crate::ipc::Command::FileInfo.message());
+    assert!(player.file_info_visible);
+
+    let _ = update(&mut player, crate::ipc::Command::Preferences.message());
+    assert!(player.preferences_open);
+    assert!(!player.file_info_visible);
+
+    let _ = update(&mut player, crate::ipc::Command::Preferences.message());
+    assert!(!player.preferences_open);
+
+    let _ = update(&mut player, crate::ipc::Command::FileInfo.message());
+    assert!(player.file_info_visible);
+
+    let _ = update(&mut player, crate::ipc::Command::FileInfo.message());
+    assert!(!player.file_info_visible);
+}
