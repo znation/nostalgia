@@ -895,10 +895,13 @@ mod tests {
         );
     }
 
-    // The socket carries one command per line and the URL is taken whole, so a
-    // control character inside it (rather than in the surrounding whitespace
-    // `trim` removes) would reach the UI raw. The listener refuses it, matching
-    // the `--play-url` client.
+    // A URL with a control character is refused at the listener too, not just
+    // by the CLI client: the socket is reachable by any local process, and the
+    // acceptance reply echoes the URL. The line carries one command and the URL
+    // is taken whole, so a control character inside it (rather than in the
+    // surrounding whitespace `trim` removes) would reach the UI raw; a newline
+    // would split the line. Leading and trailing whitespace is still trimmed
+    // from an ordinary URL.
     #[test]
     fn a_play_url_with_an_embedded_control_character_is_refused() {
         for line in [
@@ -918,7 +921,6 @@ mod tests {
             Ok(Command::PlayUrl("https://example.com/a b".to_string()))
         );
     }
-
     // The listener's read is bounded by the command cap: a line one byte over
     // it is refused before parsing, and one that fits at the new, larger cap is
     // accepted, so the cap raised for `play-url` still bounds the read.

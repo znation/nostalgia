@@ -4120,15 +4120,16 @@ poll; a missing or unknown word, or an argument after it, is refused in the same
 as a malformed `volume` level. The `play-url` command carries a URL: `parse_line` handles that
 name before the whitespace split and takes the whole trimmed remainder as the URL, so a URL's own
 punctuation and inner spaces survive, while a bare or blank `play-url`, or a URL containing a
-control character, is refused (the line carries one command, so the URL cannot carry a newline and
-no other control can ride the reply echo). Its wire line is
+control character, is refused: the line carries one command, so the URL cannot carry a newline,
+and the socket is reachable by any local process and an acceptance echoes the URL, so no other
+control may ride the line into the UI or the reply. Its wire line is
 `play-url <url>` and it maps to `Message::PlayUrlRemote(url)`, which opens the Play URL panel
 seeded with the URL and submits it through the panel's own path, so a success closes the panel and
 a refusal leaves it open with the same inline report a typed URL gets. Because the URL rides the
 line, the listener's cap is 4096 bytes (`MAX_COMMAND_BYTES`) and the client's reply cap is
 `MAX_COMMAND_BYTES + 16` (`MAX_REPLY_BYTES`), since an acceptance echoes `ok <line>`; both stay
 bounded, and a line over the command cap is refused by the listener. `--play-url` takes one
-non-blank URL with surrounding whitespace trimmed and no control characters (matching `parse_line`
+non-blank URL with surrounding whitespace trimmed and no control character (matching `parse_line`
 and the panel's submit), so the client's `ok` comparison sees the same URL the listener echoed: a
 missing or whitespace-only value, a value containing a control character, or a value followed by an
 extra argument exits with status 2 before the socket is resolved. When a client cannot resolve a socket path at all,

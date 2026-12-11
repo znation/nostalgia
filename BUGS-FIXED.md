@@ -5,6 +5,24 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Remote control accepts a `play-url` URL containing a control character (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** `parse_line("play-url https://example.com/a\tb")` returned
+`Ok(PlayUrl("https://example.com/a\tb"))`: the listener delivered the control character to the UI and
+echoed it raw in `ok play-url https://example.com/a\tb`. The `--play-url` client already refused such
+a value, but any local process can connect to the socket and bypass the client.
+
+**Cause.** The `play-url` branch of `ipc::parse_line` trimmed the remainder into a URL but never
+checked it for control characters, so the listener's own boundary accepted what the CLI rejected.
+
+**Fix.** After trimming, `parse_line` refuses a URL containing any control character with
+`play-url contains a control character`; surrounding whitespace on an ordinary URL is still trimmed.
+The regression test `a_play_url_with_an_embedded_control_character_is_refused` covers tab, carriage
+return, DEL, and NUL and fails before the fix (the tab case returned `Ok(PlayUrl(…))`).
+`docs/invariants.md` records the listener guarantee and pins the test.
+
+**Validation gap:** unclear-invariant — the listener's grammar did not say whether its URL may carry control characters; the reconstructed guarantee (refused, matching the CLI) is now in `docs/invariants.md`.
+
 ### Remote control's `play-url` accepts a control character inside the URL (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom:** A `play-url` line written straight to the listener's socket with a tab, CR, DEL, or
