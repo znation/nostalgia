@@ -570,10 +570,14 @@ impl FileStore {
     ///
     /// The whole snapshot is returned when there is no baseline (no successful
     /// load, which is the first run), or when the current file cannot be read
-    /// or has any unusable line: a missing value in a damaged file would
-    /// otherwise read as a default and replace a value this process kept. A
-    /// file written entirely by the player parses with no reports, so its
-    /// values are the other player's real snapshot.
+    /// or a recognized line cannot be applied: a missing value in a damaged
+    /// file would otherwise read as a default and replace a value this process
+    /// kept. A file written entirely by the player parses with no reports, so
+    /// its values are the other player's real snapshot. An unknown key — a
+    /// newer player's setting this build does not have, or a typo — does not
+    /// block the merge: every recognized field still parsed, so its other
+    /// values are still merged instead of being overwritten by this process's
+    /// stale copy.
     fn merged_for_save(&self, settings: &Settings) -> Settings {
         let Some(path) = self.path.as_ref() else {
             return settings.clone();
@@ -589,10 +593,9 @@ impl FileStore {
         let Ok(bytes) = read_settings_file(path) else {
             return settings.clone();
         };
-        let (theirs, reports) = Settings::from_text_with_reports(&String::from_utf8_lossy(&bytes));
-        if !reports.is_empty() {
+        let Some(theirs) = Settings::from_text_for_merge(&String::from_utf8_lossy(&bytes)) else {
             return settings.clone();
-        }
+        };
         settings.merged_with(&base, &theirs)
     }
 }

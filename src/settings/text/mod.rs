@@ -13,7 +13,7 @@ mod encode;
 mod keys;
 mod reports;
 
-use reports::{Reports, unknown_key_report, unusable_value_report};
+use reports::Reports;
 
 /// The most ids one `recently_played=` line can contribute to a snapshot.
 ///
@@ -86,6 +86,27 @@ impl Settings {
     /// can print the reports at load, and the round-trip tests can drive the
     /// file format too.
     pub(crate) fn from_text_with_reports(text: &str) -> (Self, Vec<String>) {
+        let (settings, reports) = Self::parse_text(text);
+        (settings, reports.finish())
+    }
+
+    /// Parse `text` for a save's merge with the file on disk: `Some` when
+    /// every recognized line could be applied, `None` when one could not.
+    ///
+    /// An unknown key does not spoil the snapshot — it names no field this
+    /// player has, so every recognized field still parsed — while a line
+    /// without an `=`, a recognized key with an unusable value, or a refused
+    /// key binding does, because the field it names could read as a default
+    /// and overwrite a value this process kept. See [`Settings::merged_with`].
+    pub(crate) fn from_text_for_merge(text: &str) -> Option<Self> {
+        let (settings, reports) = Self::parse_text(text);
+        (!reports.damaged()).then_some(settings)
+    }
+
+    /// The one parse behind [`Self::from_text_with_reports`] and
+    /// [`Self::from_text_for_merge`], returning the report collector so each
+    /// caller decides between the printed reports and the damage flag.
+    fn parse_text(text: &str) -> (Self, Reports) {
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let mut settings = Self::default();
         let mut reports = Reports::default();
@@ -311,22 +332,20 @@ impl Settings {
                 // key's own problem, and both report instead of resetting
                 // silently.
                 _ => {
-                    let applied = settings.parse_eq_band(key, value);
-                    let report = if applied {
-                        None
-                    } else if key
-                        .strip_prefix("eq_band_")
-                        .is_some_and(|index| index.parse::<usize>().is_ok())
-                    {
-                        Some(unusable_value_report(number, key))
-                    } else {
-                        Some(unknown_key_report(number, key))
-                    };
-                    reports.push(report);
+                    if !settings.parse_eq_band(key, value) {
+                        if key
+                            .strip_prefix("eq_band_")
+                            .is_some_and(|index| index.parse::<usize>().is_ok())
+                        {
+                            reports.unusable(number, key);
+                        } else {
+                            reports.unknown_key(number, key);
+                        }
+                    }
                 }
             }
         }
-        (settings, reports.finish())
+        (settings, reports)
     }
 }
 

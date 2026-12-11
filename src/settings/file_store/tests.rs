@@ -524,6 +524,79 @@ fn a_save_keeps_a_setting_another_store_changed_since_this_store_loaded() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// A newer player writes a setting this build does not know beside the fields it
+// does. That unknown key must not make the whole merge fall back to this
+// process's stale snapshot, or the newer player's recognized settings revert to
+// the values this process loaded.
+#[test]
+fn a_save_keeps_a_known_setting_when_the_file_has_an_unknown_key() {
+    let root = temporary_root("unknown-key-merge");
+    std::fs::create_dir_all(&root).unwrap();
+    // The save refuses a group-writable directory, so keep the test root
+    // private under this host's permissive umask.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(&root, permissions).unwrap();
+    }
+    let path = root.join("settings.ini");
+
+    FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
+
+    let store = FileStore::at(path.clone());
+    let loaded = store.load().expect("the seeded file is readable");
+
+    // A newer player writes its whole recognized snapshot plus its own key.
+    std::fs::write(&path, "volume=0.9\nbalance=0.0\nnew_player_setting=on\n").unwrap();
+
+    let mut mine = loaded;
+    mine.balance = 0.6;
+    store.save(&mine);
+
+    let saved = FileStore::at(path)
+        .load()
+        .expect("the merged file is readable");
+    assert_eq!(saved.volume, 0.9);
+    assert_eq!(saved.balance, 0.6);
+
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A recognized line this build cannot apply leaves the file's value for that
+// field unknown. Merging would read the field's default there and overwrite the
+// value this process loaded, so this save keeps its whole snapshot instead.
+#[test]
+fn a_save_with_a_damaged_known_line_does_not_merge_the_files_other_values() {
+    let root = temporary_root("damaged-line-merge");
+    std::fs::create_dir_all(&root).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(&root, permissions).unwrap();
+    }
+    let path = root.join("settings.ini");
+
+    FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
+
+    let store = FileStore::at(path.clone());
+    let loaded = store.load().expect("the seeded file is readable");
+
+    std::fs::write(&path, "volume=not-a-number\nbalance=0.7\n").unwrap();
+    store.save(&loaded);
+
+    let saved = FileStore::at(path)
+        .load()
+        .expect("the saved file is readable");
+    assert_eq!(saved.volume, 0.25);
+    assert_eq!(saved.balance, 0.0);
+
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // The visualization window's remembered size is one of the fields a save
 // merges with the file, like volume and balance. Without a merge arm for it,
 // the second player's stale copy would revert the first player's resize.

@@ -25,18 +25,23 @@ const REPORT_ECHO_LIMIT: usize = 80;
 pub(super) struct Reports {
     shown: Vec<String>,
     beyond_cap: usize,
+    damaged: bool,
 }
 
 impl Reports {
     /// Record a line's outcome: `applied` costs no report, while a skipped
     /// line is reported against its `number` and `key`.
     pub(super) fn applied(&mut self, applied: bool, number: usize, key: &str) {
+        if !applied {
+            self.damaged = true;
+        }
         self.push((!applied).then(|| unusable_value_report(number, key)));
     }
 
     /// Record a recognized key whose value cannot be used, so the setting
     /// keeps the value it already had.
     pub(super) fn unusable(&mut self, number: usize, key: &str) {
+        self.damaged = true;
         self.push(Some(unusable_value_report(number, key)));
     }
 
@@ -49,16 +54,32 @@ impl Reports {
         key: &str,
         value: &str,
     ) {
-        self.push(
-            result
-                .err()
-                .map(|problem| unusable_key_binding_report(number, key, value, problem)),
-        );
+        if let Err(problem) = result {
+            self.damaged = true;
+            self.push(Some(unusable_key_binding_report(
+                number, key, value, problem,
+            )));
+        }
     }
 
     /// Record a non-blank line with no `=`.
     pub(super) fn not_a_key_value(&mut self, number: usize, line: &str) {
+        self.damaged = true;
         self.push(Some(not_a_key_value_line_report(number, line)));
+    }
+
+    /// Record a key the player does not recognize — a newer player's setting,
+    /// or a typo — without marking the file damaged: every recognized line
+    /// still parsed, so the snapshot is complete for the fields it names.
+    pub(super) fn unknown_key(&mut self, number: usize, key: &str) {
+        self.push(Some(unknown_key_report(number, key)));
+    }
+
+    /// Whether a recognized line could not be applied, so the parsed snapshot
+    /// may hold a default where the file holds a value this player cannot
+    /// read.
+    pub(super) fn damaged(&self) -> bool {
+        self.damaged
     }
 
     /// Collect `report` unless the per-file cap is reached, counting every

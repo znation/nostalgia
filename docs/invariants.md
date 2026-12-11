@@ -1957,8 +1957,15 @@ keeps its reverted value instead of taking the file's earlier one
 since the file did not take that snapshot, while a write whose rename published the new file and
 then failed the directory sync still advances it, because the new file is already in place
 (`the_merge_base_advances_when_a_published_write_fails_its_directory_sync` in
-`src/settings/file_store/tests.rs`). The merge is skipped when the file cannot be read or has
-any unusable line. An
+`src/settings/file_store/tests.rs`). An unknown key — a newer player's setting, or a typo — does
+not skip the merge: every recognized field still parsed, so the newer player's known values merge
+instead of reverting to this process's stale copy
+(`a_save_keeps_a_known_setting_when_the_file_has_an_unknown_key` in
+`src/settings/file_store/tests.rs`). The merge is skipped when the file cannot be read or a recognized line
+cannot be applied — a line without an `=`, a value its field cannot use, or a refused key
+binding — because that field could read as a default and replace a value this process kept
+(`a_save_with_a_damaged_known_line_does_not_merge_the_files_other_values` in
+`src/settings/file_store/tests.rs`). An
 unwritable file is logged
 rather than crashing the player. Each save stages the whole snapshot in
 a sibling temp file of the file it writes — opened exclusively, so an entry already sitting at a
@@ -2291,6 +2298,9 @@ arm those controls press.
 - `settings_path_resolves_override_then_xdg_then_home_then_none` (in `src/settings/file_store/tests.rs`)
 - `settings_path_ignores_a_relative_xdg_config_home` (in `src/settings/file_store/tests.rs`)
 - `file_store_save_then_load_returns_the_same_settings` (in `src/settings/file_store/tests.rs`)
+- `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` (in `src/settings/file_store/tests.rs`)
+- `a_save_keeps_a_known_setting_when_the_file_has_an_unknown_key` (in `src/settings/file_store/tests.rs`)
+- `a_save_with_a_damaged_known_line_does_not_merge_the_files_other_values` (in `src/settings/file_store/tests.rs`)
 - `file_store_saves_and_loads_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store/tests.rs`)
 - `file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged` (in `src/settings/file_store/tests.rs`)
 - `file_store_refuses_a_group_writable_settings_directory` (in `src/settings/file_store/tests.rs`)
