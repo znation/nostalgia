@@ -209,8 +209,9 @@ fallback.
 
 **History.** Added the album-title match so typing an album name the browse lists show finds
 that album's songs offline. Added the genre and composer matches so typing a name the Genres and
-Composers lists show finds its songs offline. Matched each word separately so a query mixing
-fields, like Winamp's Media Library search, finds its songs offline.
+Composers lists show finds its songs offline. Added the release-year match so typing a year the
+Years list shows finds its songs offline. Matched each word separately so a query mixing fields,
+like Winamp's Media Library search, finds its songs offline.
 
 ## Catalog search
 
