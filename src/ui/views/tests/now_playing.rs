@@ -610,11 +610,6 @@ fn format_playback_prefix_formats_khz_and_bitrate() {
     );
 }
 
-// A track the library supplied without an artist must read as `Now Playing:
-// <title>`: the row pushes the artist and its " - " separator only when the
-// artist is non-empty, so an artist-less track shows no dangling separator.
-// The app's empty state takes the same path — `now_playing_artist` answers ""
-// for an unknown or an absent track (both pinned above), so the bar reads
 /// Asserts that `expected` is one of the captured `texts`, naming `what` on failure.
 fn assert_text_drawn(texts: &[String], expected: &str, what: &str) {
     assert!(
@@ -631,6 +626,11 @@ fn assert_text_not_drawn(texts: &[String], unexpected: &str, what: &str) {
     );
 }
 
+// A track the library supplied without an artist must read as `Now Playing:
+// <title>`: the row pushes the artist and its " - " separator only when the
+// artist is non-empty, so an artist-less track shows no dangling separator.
+// The app's empty state takes the same path — `now_playing_artist` answers ""
+// for an unknown or an absent track (both pinned above), so the bar reads
 // "Now Playing: Nothing" before anything is played. Nothing pinned the row's
 // half of that contract: the test above always passed an artist, and the
 // empty-artist row was only constructed by the smoke test, never read back.
