@@ -102,6 +102,23 @@ mod tests {
         assert!(picks.contains("song-1"));
         assert!(picks.contains("song-2"));
         assert!(!picks.contains("song-3"));
+
+        // That first assertion alone cannot see the restart: `pick` already
+        // excludes the current song, and the no-candidate fallback lands on
+        // the same two songs. Only the new round's contents can tell the
+        // difference, so play song-1 in the restarted round: the restart
+        // holding only the song that completed it leaves song-2 as the one
+        // unplayed song. A round that never restarted still holds all three
+        // and falls back to `shuffled_track_id`, which can hand back song-3
+        // even though song-2 has not played; one that restarted empty would
+        // still offer song-3 too.
+        round.record("song-1", &songs);
+        for roll in 0..10 {
+            assert_eq!(
+                round.pick(&songs, Some("song-1"), roll).as_deref(),
+                Some("song-2")
+            );
+        }
     }
 
     #[test]
