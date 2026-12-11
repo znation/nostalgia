@@ -695,10 +695,12 @@ pub(in crate::ui) fn options_activate(player: &mut WinampPlayer) -> Task<Message
         .map(|row| row.message())
     {
         Some(Message::OptionsChoice(choice)) => options_choice(player, choice),
-        Some(Message::ToggleAbout) => toggle_about(player),
-        Some(Message::ToggleOptions) => toggle_options(player),
-        Some(Message::TogglePreferences) => super::preferences::toggle_preferences(player),
-        _ => Task::none(),
+        // The remaining rows publish shared toggles rather than an
+        // `OptionsChoice`. Re-dispatch them through `update`, so a row's
+        // keyboard route is exactly its mouse route — including the Play URL
+        // row's `Message::TogglePlayUrl`.
+        Some(message) => crate::ui::update(player, message),
+        None => Task::none(),
     }
 }
 

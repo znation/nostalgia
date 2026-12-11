@@ -5,6 +5,27 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### OPTIONS menu: Enter on the Play URL row does nothing (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** With the OPTIONS menu open, move the highlight to `Play URL...` and press Enter:
+the menu stays open and the Play URL panel does not. Clicking the same row with the mouse opens
+the panel, so the row works only by mouse.
+
+**Repro.** `options_activate_on_play_url_opens_the_panel_and_closes_the_menu` (in
+`src/ui/tests/options_menu_tests.rs`): open the menu, select `OptionsRow::PlayUrl`, deliver
+`Message::OptionsActivate`; before the fix `play_url_open` stayed false and `options_visible`
+stayed true.
+
+**Cause.** `handlers::window::options_activate` matched `OptionsChoice`, `ToggleAbout`,
+`ToggleOptions`, and `TogglePreferences` explicitly and ignored every other message. The Play
+URL row publishes `Message::TogglePlayUrl`, so its keyboard route fell into the ignored arm. It
+now re-dispatches any non-`OptionsChoice` row message through `update`, the same route the
+mouse message takes.
+
+**Validation gap:** unclear-invariant — the guarantee that keyboard activation applies the
+highlighted row's own message was not recorded or tested for rows outside the four explicit
+arms; the `## Options menu` section of `docs/invariants.md` now pins it.
+
 ### Play URL panel: a settle from before a close and reopen changes the new panel (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Submit a URL, close the Play URL panel with `Ctrl+L` while the `play_url` call

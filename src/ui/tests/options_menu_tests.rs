@@ -358,6 +358,23 @@ fn options_keyboard_selection_clamps_and_activates_each_row() {
     assert!(!player.options_visible);
 }
 
+// The Play URL row's message is not an `OptionsChoice`, so keyboard activation
+// must still dispatch it: Enter opens the panel and closes the menu.
+#[test]
+fn options_activate_on_play_url_opens_the_panel_and_closes_the_menu() {
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Message::ToggleOptions);
+    assert!(player.options_visible);
+    player.options_selected = OptionsRow::ALL
+        .iter()
+        .position(|row| matches!(row, OptionsRow::PlayUrl))
+        .unwrap();
+
+    let _ = update(&mut player, Message::OptionsActivate);
+    assert!(player.play_url_open);
+    assert!(!player.options_visible);
+}
+
 // The options menu is transient like the other panels: opening it closes each
 // of them, opening any of them closes it, and with nothing shaded a toggle
 // schedules no work.

@@ -3005,6 +3005,12 @@ Jump to file, Play URL, Preferences, Playlist window, File info, About, and Clos
   `handlers::window::toggle_library_panel`, `handlers::playback::fade::fade_out_and_stop`,
   `handlers::playback::toggle_stop_after_current`, `handlers::playback::toggle_repeat`, `handlers::playback::toggle_shuffle`, `handlers::playback::toggle_manual_advance`, `handlers::playback::stepping::jump_ten_tracks` (back or forward, pinned by `options_ten_song_rows_jump_like_the_keypad`), `handlers::mixer::seek_backward` and `handlers::mixer::seek_forward` (the arrows' five-second step, pinned by `options_back_and_fwd_seconds_rows_seek_like_the_arrows`), `handlers::playback::stepping::jump_to_edge_track` (first or last song, pinned by `options_start_and_end_of_list_rows_jump_like_the_keys`), `handlers::jump::toggle_jump_time`, `handlers::jump::toggle_jump_file`, or `handlers::window::toggle_file_info` (pinned by `options_file_info_row_opens_the_panel_or_just_closes`) and returns its task, so each row's non-menu behavior is
   exactly that toggle's.
+- `handlers::window::options_activate` invokes the highlighted row through the same message its
+  mouse button publishes: an `OptionsChoice` goes through `options_choice`, and a row message
+  that is not an `OptionsChoice` (`TogglePlayUrl`, `TogglePreferences`, `ToggleAbout`, or
+  `ToggleOptions`) is re-dispatched through `update`, so keyboard activation cannot silently skip
+  a row whose message is not an `OptionsChoice` (pinned by
+  `options_activate_on_play_url_opens_the_panel_and_closes_the_menu`).
 - The overlay assembly in `src/ui/screen/overlay.rs` wraps the base tree only while `options_visible &&
   !shaded` holds and passes the current always-on-top, elapsed/remaining, autoscroll, visualizer,
   visualization-window, playlist-window, equalizer panel, library panel, stop-after-current, repeat,
@@ -3043,6 +3049,7 @@ flips `WinampPlayer::marquee_autoscroll`. `options_shortcut` and
 - `options_jump_rows_open_their_panels_or_just_close` (in `src/ui/tests/jump_tests.rs`)
 - `options_file_info_row_opens_the_panel_or_just_closes` (in `src/ui/tests/window_tests.rs`)
 - `options_keyboard_selection_clamps_and_activates_each_row` (in `src/ui/tests/options_menu_tests.rs`)
+- `options_activate_on_play_url_opens_the_panel_and_closes_the_menu` (in `src/ui/tests/options_menu_tests.rs`)
 - `options_choice_applies_each_toggle_and_closes_the_panel` (in `src/ui/tests/options_menu_tests.rs`)
 - `options_overlay_draws_each_row_with_its_state` (in `src/ui/views/tests/options.rs`)
 - `options_overlay_highlights_only_the_selected_row` (in `src/ui/views/tests/options.rs`)
@@ -3084,6 +3091,7 @@ The `Autoscroll song name: On/Off` row, the persisted `WinampPlayer::marquee_aut
 and the `autoscroll=` settings line added 2026-10-29 by the feature role.
 The `Preferences...` row and the Preferences panel added 2026-12-11 by the feature role.
 The Ctrl+P keyboard route for that row added 2026-12-11 by the feature role.
+The Play URL row's keyboard route through `options_activate` fixed 2026-12-11 by the bugfix role.
 
 ## File info panel
 
