@@ -367,9 +367,7 @@ pub(in crate::audio) fn serve_commands<P, D>(
                 // downloads normally, as it did before the preload existed.
                 let fetched = fetch(&url);
                 drain_pending(&receiver, &mut queued);
-                let superseded = queued
-                    .iter()
-                    .any(|command| matches!(command, Command::Play(_) | Command::Stop));
+                let superseded = queued.iter().any(supersedes_selection);
                 preload = None;
                 match fetched {
                     Ok(preview) if !superseded => preload = Some((url, preview)),
@@ -486,6 +484,16 @@ pub(in crate::audio) fn serve_commands<P, D>(
     }
 }
 
+/// Whether `command` leaves the worker's current selection behind: a newer
+/// `Play` names the next selection, and a `Stop` ends this one. The three
+/// places that drop a selection the UI has already replaced decide with this —
+/// the pre-download check in [`superseded_before_any_reply`] and the two
+/// post-download checks — so a future command that also replaces the selection
+/// only has to be named here.
+fn supersedes_selection(command: &Command) -> bool {
+    matches!(command, Command::Play(_) | Command::Stop)
+}
+
 /// Whether the `Play` just taken from the queue is superseded by a newer
 /// selection the UI has already committed: scanning what the worker drained,
 /// the first command that either names a new selection (`Play`, `Stop`) or
@@ -500,21 +508,18 @@ pub(in crate::audio) fn serve_commands<P, D>(
 /// transport and gain commands in between act on whichever player is installed
 /// and decide neither way.
 fn superseded_before_any_reply(queued: &VecDeque<Command>) -> bool {
-    matches!(
-        queued.iter().find(|command| {
-            matches!(
+    let first_decider = queued.iter().find(|command| {
+        supersedes_selection(command)
+            || matches!(
                 command,
-                Command::Play(_)
-                    | Command::Stop
-                    | Command::Finished(_)
+                Command::Finished(_)
                     | Command::Position(_)
                     | Command::Duration(_)
                     | Command::PlaybackFormat(_)
                     | Command::Spectrum(_)
             )
-        }),
-        Some(Command::Play(_) | Command::Stop)
-    )
+    });
+    first_decider.is_some_and(supersedes_selection)
 }
 
 /// Moves every command already waiting in the channel into `queued`, keeping
@@ -666,10 +671,7 @@ where
     // state, so playing this one would be the wrong audio under the right
     // title.
     drain_pending(receiver, queued);
-    if queued
-        .iter()
-        .any(|command| matches!(command, Command::Play(_) | Command::Stop))
-    {
+    if queued.iter().any(supersedes_selection) {
         return false;
     }
 
