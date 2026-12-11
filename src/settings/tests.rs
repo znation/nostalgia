@@ -35,6 +35,7 @@ fn to_text_round_trips_every_field() {
     settings.set_always_on_top(true);
     settings.set_shaded(true);
     settings.set_window_position(Some((120.0, -40.5)));
+    settings.set_title_format(Some("%n%a - %t".to_string()));
     settings.set_music_kit_user_token(Some("a.b.c".to_string()));
     settings.set_recently_played(vec!["song-3".to_string(), "song-1".to_string()]);
     assert_eq!(Settings::from_text(&settings.to_text()), settings);
@@ -758,6 +759,46 @@ fn window_position_round_trips_and_ignores_malformed_values() {
     }
 }
 
+// The `title_format=` line round-trips like the other free-text rows: an
+// unset format writes none, an empty value clears, and the tokens are
+// carried verbatim for the presentation layer to render.
+#[test]
+fn title_format_round_trips_and_defaults_to_none() {
+    let none = Settings::default();
+    assert_eq!(none.title_format(), None);
+    assert!(
+        !none.to_text().contains("title_format="),
+        "an unset format writes no line"
+    );
+    assert_eq!(
+        Settings::from_text("volume=0.5\n").title_format(),
+        None,
+        "a missing title_format line must fall back to no format"
+    );
+    assert_eq!(
+        Settings::from_text("title_format=\n").title_format(),
+        None,
+        "an empty value must fall back to no format"
+    );
+
+    let mut saved = none.clone();
+    saved.set_title_format(Some("%n%a - %t".to_string()));
+    assert!(saved.to_text().contains("title_format=%n%a - %t"));
+    assert_eq!(
+        Settings::from_text(&saved.to_text()).title_format(),
+        Some("%n%a - %t"),
+        "a saved format must survive the round trip"
+    );
+    // A literal `%%` and an unknown token are free text: the codec carries
+    // them verbatim and the presentation layer renders them.
+    saved.set_title_format(Some("%% %x".to_string()));
+    assert_eq!(
+        Settings::from_text(&saved.to_text()).title_format(),
+        Some("%% %x"),
+        "an escaped or unknown token must survive the round trip"
+    );
+}
+
 #[test]
 fn current_track_round_trips_and_defaults_to_none() {
     let none = Settings::default();
@@ -978,6 +1019,10 @@ fn scalars_match_reports_a_changed_scalar() {
     let mut token = Settings::default();
     token.set_music_kit_user_token(Some("ey1.user.ey".to_string()));
     assert!(!base.scalars_match(&token));
+
+    let mut format = Settings::default();
+    format.set_title_format(Some("%t".to_string()));
+    assert!(!base.scalars_match(&format));
 
     let track = Settings {
         current_track: Some("song-7".to_string()),

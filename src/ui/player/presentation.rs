@@ -86,12 +86,21 @@ impl WinampPlayer {
             return APP_TITLE.to_string();
         };
         let mut title = String::with_capacity(track.number.len() + track.artist.len() + 48);
-        title.push_str(&track.number);
-        if !track.artist.is_empty() {
-            title.push_str(&track.artist);
-            title.push_str(" - ");
+        // The user's `title_format=` line, when one is saved, names the
+        // track; the built-in naming (no line) reproduces the original
+        // `<number><artist> - <title>` string. The ` - nostalgia` app suffix
+        // and the paused/stopped suffixes below are chrome, not the naming,
+        // so they follow the format in both modes.
+        if let Some(format) = self.title_format.as_deref() {
+            title.push_str(&format_track_text(format, track));
+        } else {
+            title.push_str(&track.number);
+            if !track.artist.is_empty() {
+                title.push_str(&track.artist);
+                title.push_str(" - ");
+            }
+            title.push_str(&track.title);
         }
-        title.push_str(&track.title);
         title.push_str(" - ");
         title.push_str(APP_TITLE);
         match state.transport_mode() {
@@ -106,11 +115,21 @@ impl WinampPlayer {
     /// accumulated [`Self::known_tracks`] index rather than the currently
     /// loaded song list: `view` renders the bar from this, so the bar keeps
     /// naming a playing track even after a browse replaced the visible song
-    /// buffer. The browse-away regression test asserts this same path.
+    /// buffer. The browse-away regression test asserts this same path. With
+    /// a saved `title_format=` line the formatted text carries the whole
+    /// naming, so the artist and number resolvers below hand the view empty
+    /// strings and the bar draws the formatted text alone; the unknown-id
+    /// and no-track fallbacks keep the label path's shapes.
     pub(in crate::ui) fn now_playing_label<'a>(
         &'a self,
         current_track: Option<&str>,
     ) -> Cow<'a, str> {
+        if let Some(format) = self.title_format.as_deref() {
+            return match current_track.and_then(|id| self.known_tracks.get(id)) {
+                Some(track) => Cow::Owned(format_track_text(format, track)),
+                None => Cow::Owned(current_track.unwrap_or("Nothing").to_string()),
+            };
+        }
         views::now_playing_label(&self.known_tracks, current_track)
     }
 
@@ -123,6 +142,12 @@ impl WinampPlayer {
         &'a self,
         current_track: Option<&str>,
     ) -> Cow<'a, str> {
+        // A saved `title_format=` line moves the artist into the formatted
+        // label, so the view's `artist before the title` push gets nothing
+        // and draws no second artist.
+        if self.title_format.is_some() {
+            return Cow::Borrowed("");
+        }
         views::now_playing_artist(&self.known_tracks, current_track)
     }
 
@@ -135,6 +160,12 @@ impl WinampPlayer {
         &'a self,
         current_track: Option<&str>,
     ) -> Cow<'a, str> {
+        // A saved `title_format=` line moves the number into the formatted
+        // label, so the view's number push gets nothing and draws no second
+        // prefix.
+        if self.title_format.is_some() {
+            return Cow::Borrowed("");
+        }
         views::now_playing_number(&self.known_tracks, current_track)
     }
 
@@ -179,4 +210,37 @@ impl WinampPlayer {
             self.time_display,
         )
     }
+}
+
+/// Renders one track's naming text from the user's `title_format=` string:
+/// `%a` the artist, `%t` the title, `%n` the playlist-number prefix, `%l`
+/// the formatted length, and `%%` a literal percent. An unknown token, and
+/// a trailing lone `%`, render verbatim rather than failing, so a
+/// hand-edited format can only look odd, never break. [`WinampPlayer::
+/// window_title`] and the Now Playing bar's label path both feed through
+/// this one function, so the two cannot drift apart. Pure so the exact
+/// tokens are testable without a renderer.
+pub(in crate::ui) fn format_track_text(format: &str, track: &views::KnownTrack) -> String {
+    let mut text = String::with_capacity(format.len() + track.title.len() + track.artist.len());
+    let mut chars = format.chars();
+    while let Some(c) = chars.next() {
+        if c != '%' {
+            text.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('a') => text.push_str(&track.artist),
+            Some('t') => text.push_str(&track.title),
+            Some('n') => text.push_str(&track.number),
+            Some('l') => text.push_str(&track.time),
+            Some('%') => text.push('%'),
+            // An unknown token, or a trailing lone `%`, renders verbatim.
+            Some(other) => {
+                text.push('%');
+                text.push(other);
+            }
+            None => text.push('%'),
+        }
+    }
+    text
 }

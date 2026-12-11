@@ -194,6 +194,16 @@ impl Settings {
         text.push_str(&one_line(self.current_track.as_deref().unwrap_or("")));
         text.push('\n');
         text.push_str(&format!("library_view={}\n", self.library_view.key()));
+        // A conditional line, like `window_position` and
+        // `music_kit_user_token=` below: an unset format writes none, so its
+        // absence is the built-in naming's documentation. A format is free
+        // text; `one_line` keeps it on one whole row, like the id rows
+        // around it.
+        if let Some(format) = self.title_format.as_deref() {
+            text.push_str("title_format=");
+            text.push_str(&one_line(format));
+            text.push('\n');
+        }
         // A conditional line, like `window_position` and unlike
         // `current_track`'s always-line: an absent token's absence is itself
         // the clear-the-line documentation, and a token that was never stored
@@ -400,6 +410,13 @@ impl Settings {
                         key,
                     ),
                 ),
+                // An empty value leaves no format; any other text is the
+                // format verbatim (`split_once` stops at the first `=`), so
+                // a literal `%%` or an unknown token survives the round trip
+                // for the presentation layer to render or ignore.
+                "title_format" => {
+                    settings.title_format = non_empty(value);
+                }
                 // An empty or missing line leaves no track loaded; a
                 // non-empty value is the id verbatim (`split_once` stops at
                 // the first `=`), and an unknown or stale id falls back to

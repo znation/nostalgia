@@ -195,6 +195,31 @@ fn shaded_eq_toggle_saves_nothing() {
     assert!(store.snapshots().is_empty());
 }
 
+// The `title_format=` line has no menu (the settings file is its only
+// editor), so the round trip is driven through the field the launch adopts.
+#[test]
+fn the_title_format_reaches_the_saved_snapshot() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player.title_format = Some("%t [%l]".to_string());
+
+    let _ = update(&mut player, Message::Ignored);
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(
+        snapshots[0].title_format(),
+        Some("%t [%l]"),
+        "the format must reach the saved snapshot"
+    );
+
+    player.title_format = None;
+    let _ = update(&mut player, Message::Ignored);
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 2);
+    assert_eq!(snapshots[1].title_format(), None);
+}
+
 #[test]
 fn saved_autoscroll_choice_is_restored_on_boot() {
     let (mut player, _state) = test_player();
@@ -207,6 +232,21 @@ fn saved_autoscroll_choice_is_restored_on_boot() {
 
     player.adopt_saved_settings(Settings::default());
     assert!(player.marquee_autoscroll);
+}
+
+#[test]
+fn saved_title_format_is_restored_on_boot() {
+    let (mut player, _state) = test_player();
+    let mut formatted = Settings::default();
+    formatted.set_title_format(Some("%t [%l]".to_string()));
+
+    player.adopt_saved_settings(formatted.clone());
+    assert_eq!(player.title_format.as_deref(), Some("%t [%l]"));
+    assert_eq!(player.saved_settings, formatted);
+
+    player.adopt_saved_settings(Settings::default());
+    assert_eq!(player.title_format, None);
+    assert_eq!(player.saved_settings, Settings::default());
 }
 
 #[test]

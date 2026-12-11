@@ -591,3 +591,58 @@ fn window_title_marks_a_paused_or_stopped_track() {
     state.blocking_lock().pause();
     assert_eq!(player.window_title(), "nostalgia");
 }
+
+// A saved `title_format=` line rewrites the track naming the title shows:
+// the tokens render the known track's fields, and the ` - nostalgia` app
+// suffix and the paused/stopped suffixes stay chrome around it. A line that
+// spells the built-in naming's tokens reproduces its track portion.
+#[test]
+fn window_title_follows_the_title_format_tokens() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    state.blocking_lock().play();
+
+    player.title_format = Some("%t [%l]".to_string());
+    assert_eq!(player.window_title(), "Opening [3:30] - nostalgia");
+
+    player.title_format = Some("%n%a - %t".to_string());
+    assert_eq!(
+        player.window_title(),
+        "1. The Sample Band - Opening - nostalgia",
+        "the built-in naming's tokens must reproduce its track portion"
+    );
+
+    state.blocking_lock().stop();
+    player.title_format = Some("%t [%l]".to_string());
+    assert_eq!(
+        player.window_title(),
+        "Opening [3:30] - nostalgia [Stopped]"
+    );
+}
+
+// An unknown token, and a trailing lone `%`, render verbatim rather than
+// failing, and no current track still reads the plain app name whatever the
+// format says.
+#[test]
+fn window_title_renders_unknown_tokens_and_percents_verbatim() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    state.blocking_lock().play();
+
+    player.title_format = Some("%x %q%% %t".to_string());
+    assert_eq!(
+        player.window_title(),
+        "%x %q% Opening - nostalgia",
+        "an unknown token and an escaped percent must render verbatim"
+    );
+
+    player.title_format = Some("%t%".to_string());
+    assert_eq!(
+        player.window_title(),
+        "Opening% - nostalgia",
+        "a trailing lone percent must render"
+    );
+
+    state.blocking_lock().current_track = None;
+    assert_eq!(player.window_title(), "nostalgia");
+}

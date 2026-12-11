@@ -426,11 +426,17 @@ state, AUTO choice, curve, and preset, the equalizer's saved custom preset curve
 while signed out (`recently_played=<id>,<id>,…` one line, ids newest first), the elapsed/remaining readout choice, the visualizer's
 shown/hidden choice, the autoscroll song-name choice, the equalizer and library panels' shown/hidden choices, the always-on-top
 choice, the window-shade mode, the window's last screen position, the last-played track, the saved
-MusicKit sign-in token, and the library's top-level browse list (Artists, All
+MusicKit sign-in token, the track-name format, and the library's top-level browse list (Artists, All
 Songs, All Albums, Recently Added, Recently Played, Playlists, Genres, Years, or Composers; a list opened from one of them
 saves that one) are saved to `$XDG_CONFIG_HOME/nostalgia/settings.ini` (or
 `$HOME/.config/nostalgia/settings.ini`) and restored at the next launch; `NOSTALGIA_SETTINGS_PATH`
-overrides the path. The saved song lists survive relaunches too: the Playlists view lists them
+overrides the path. The track-name format is the file's `title_format=` line (a hand-edit: there is
+no menu row for it): the tokens `%a` artist, `%t` title, `%n` playlist-number prefix, `%l` formatted
+length, and `%%` a literal percent name the current track in both the window title and the LCD's
+`Now Playing:` line (with a format set, the line carries the whole naming), an unknown token and a
+trailing lone `%` render verbatim instead of failing, and no line keeps the built-in naming the
+player has always shown (`<number><artist> - <title>`, with the number only when the track came
+from a list row and the artist only when the track has one). The saved song lists survive relaunches too: the Playlists view lists them
 again after the library's playlists, and opening one shows the saved order (ids the library no
 longer answers are dropped); the whole list resolves within the same 30 seconds a browse fetch is
 given, and a list still unresolved when that bound expires shows the songs panel's failure report

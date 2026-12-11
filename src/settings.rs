@@ -108,6 +108,13 @@ pub struct Settings {
     /// straight through, so the file keeps the `resume-<song-id>=<seconds>`
     /// line and the boot `apply_to` replays it into the next launch's state.
     resume_positions: BTreeMap<String, u64>,
+    /// The user's track-name format from the file's `title_format=` line, or
+    /// `None` for the built-in `<number><artist> - <title>` naming. Free
+    /// text; the tokens (`%a`, `%t`, `%n`, `%l`, `%%`) are the presentation
+    /// layer's job, so the codec stores the value verbatim. The player owns
+    /// this value, so it reads it back when saving and restores it from the
+    /// loaded snapshot at boot.
+    title_format: Option<String>,
     /// Wrapped in [`Secret`] so printing a `Settings` snapshot — an
     /// `assert_eq!` failure, a log line, a panic payload — cannot leak the
     /// sign-in credential. The accessors below still hand out the value.
@@ -147,6 +154,7 @@ impl Default for Settings {
             window_position: None,
             library_view: LibraryView::Artists,
             resume_positions: BTreeMap::new(),
+            title_format: None,
             music_kit_user_token: Secret::none(),
         }
     }
@@ -187,6 +195,9 @@ impl Settings {
             window_position: None,
             library_view: LibraryView::Artists,
             resume_positions: state.resume_positions.clone(),
+            // The player's title format: same UI-owned rule as the flags
+            // below, `apply_to` deliberately leaves it alone.
+            title_format: None,
             music_kit_user_token: Secret::none(),
         }
     }
@@ -331,6 +342,22 @@ impl Settings {
         self.music_kit_user_token.set(token);
     }
 
+    /// The user's track-name format, if the settings file carries a
+    /// `title_format=` line. The player owns this value, so it reads it back
+    /// when saving and restores it from the loaded snapshot at boot;
+    /// [`Self::apply_to`] deliberately leaves the UI-owned value alone.
+    #[must_use]
+    pub fn title_format(&self) -> Option<&str> {
+        self.title_format.as_deref()
+    }
+
+    /// Set the user's track-name format. The player calls this on its fresh
+    /// snapshot before saving; [`Self::apply_to`] deliberately leaves the
+    /// UI-owned value alone.
+    pub fn set_title_format(&mut self, format: Option<String>) {
+        self.title_format = format;
+    }
+
     /// The top-level browse list the library reopens on. The player owns this
     /// value, so it reads it back when saving and restores it from the loaded
     /// snapshot at boot.
@@ -451,6 +478,7 @@ impl Settings {
             window_position,
             library_view,
             resume_positions,
+            title_format,
             music_kit_user_token,
         } = self;
         *volume == other.volume
@@ -474,6 +502,7 @@ impl Settings {
             && *window_position == other.window_position
             && *library_view == other.library_view
             && *resume_positions == other.resume_positions
+            && *title_format == other.title_format
             && *music_kit_user_token == other.music_kit_user_token
     }
 

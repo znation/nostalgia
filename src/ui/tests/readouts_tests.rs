@@ -520,3 +520,36 @@ fn known_tracks_record_the_played_songs_content_rating() {
         Some(crate::library::ContentRating::Clean)
     );
 }
+
+// A saved `title_format=` line feeds the Now Playing bar's label path too:
+// the formatted text carries the whole naming, so the artist and number
+// resolvers hand the view empty strings and the bar draws the formatted
+// text alone. The unknown-id and no-track fallbacks keep the label path's
+// shapes, and without a line the borrowed-label path is untouched.
+#[test]
+fn the_title_format_feeds_the_now_playing_bar() {
+    let (mut player, current_track) = play_song_1_then_browse_to_album_2();
+    player.title_format = Some("%t [%l]".to_string());
+
+    assert_eq!(
+        player.now_playing_label(current_track.as_deref()),
+        "One [3:30]",
+        "the formatted label must render from the tokens"
+    );
+    assert_eq!(player.now_playing_artist(current_track.as_deref()), "");
+    assert_eq!(player.now_playing_number(current_track.as_deref()), "");
+
+    assert_eq!(
+        player.now_playing_label(Some("no-such-song")),
+        "no-such-song",
+        "an unknown id must still read the raw id"
+    );
+    assert_eq!(player.now_playing_label(None), "Nothing");
+
+    player.title_format = None;
+    assert_eq!(
+        player.now_playing_label(current_track.as_deref()),
+        "One",
+        "clearing the format must restore the borrowed-title path"
+    );
+}

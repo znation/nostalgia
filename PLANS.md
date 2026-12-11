@@ -81,26 +81,6 @@ after A commits and the advance appends B without a Stop; a Preload the user
 superseded (Next twice) is dropped and the second advance downloads normally;
 `make check` passes.
 
-### Title formatting string (planned 2026-12-04 by the plan role)
-
-**Why:** the window title (`src/ui/player/presentation.rs::window_title`) and
-the LCD marquee both hardcode `<number><artist> - <title>`; Winamp 2.x lets the
-user name the title pattern (`%a %t` style) in Preferences.
-
-**Approach:** settings line `title_format=` with tokens `%a` artist, `%t`
-title, `%n` track number, `%l` formatted length, `%%` literal percent; the
-default (no line) reproduces today's exact strings. One formatter function in
-`src/ui/player/presentation.rs` feeds both `window_title` and the marquee label
-path; an unknown token renders verbatim rather than failing.
-
-**Files touched:** `src/settings.rs`, `src/settings/text.rs`,
-`src/ui/player/presentation.rs`, `src/ui/player.rs` (carry the format), tests,
-`docs/usage.md`.
-
-**Acceptance:** `title_format=%t [%l]` renders the window title and marquee
-from the tokens; no line keeps the current strings byte-for-byte (existing
-`window_tests` still pass); `make check` passes.
-
 ### Media notes (planned 2026-12-04 by the plan role)
 
 **Why:** Winamp 2.x stores a per-song note (the ID3 comment) and shows it in

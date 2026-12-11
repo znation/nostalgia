@@ -5,6 +5,26 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Title formatting string (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
+
+**Why:** the window title (`src/ui/player/presentation.rs::window_title`) and
+the LCD marquee both hardcode `<number><artist> - <title>`; Winamp 2.x lets the
+user name the title pattern (`%a %t` style) in Preferences.
+
+**Approach:** settings line `title_format=` with tokens `%a` artist, `%t`
+title, `%n` track number, `%l` formatted length, `%%` literal percent; the
+default (no line) reproduces today's exact strings. One formatter function in
+`src/ui/player/presentation.rs` feeds both `window_title` and the marquee label
+path; an unknown token renders verbatim rather than failing.
+
+**Files touched:** `src/settings.rs`, `src/settings/text.rs`,
+`src/ui/player/presentation.rs`, `src/ui/player.rs` (carry the format), tests,
+`docs/usage.md`.
+
+**Acceptance:** `title_format=%t [%l]` renders the window title and marquee
+from the tokens; no line keeps the current strings byte-for-byte (existing
+`window_tests` still pass); `make check` passes.
+
 ### Play-a-URL, part 1/2: the OPTIONS row and Play URL panel (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
 
 **Why:** the service entry point is already merged —
