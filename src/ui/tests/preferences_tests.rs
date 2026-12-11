@@ -7,8 +7,8 @@ use super::*;
 use super::window_tests::make_current_track_known;
 use crate::settings::{DEFAULT_FADE_OUT_SECS, MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
 use crate::ui::views::{
-    PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_INVALID_NOTE, PREFERENCES_SKIN_FAILURE_NOTE,
-    PREFERENCES_SKIN_RESTART_NOTE,
+    PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_INVALID_NOTE,
+    PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_RESTART_NOTE,
 };
 
 /// A player with the Preferences panel open over a recording backend, plus
@@ -541,6 +541,29 @@ fn preferences_lists_devices_and_a_pick_is_forwarded_and_saved() {
             AudioCall::SetDevice(String::new()),
         ],
         "the Default pick must clear the saved device"
+    );
+}
+
+// A backend whose device enumeration fails opens the panel with an empty row
+// and a note naming the failure, rather than keeping a stale list or showing
+// an unexplained empty row.
+#[test]
+fn toggle_preferences_reports_a_failed_device_enumeration() {
+    let (recording, mut player, _state) = player_with_recording();
+    recording.set_output_devices_error("the host refused enumeration");
+    player.preferences_devices = vec!["Stale".to_string()];
+
+    let _ = update(&mut player, Message::TogglePreferences);
+
+    assert!(player.preferences_open);
+    assert!(
+        player.preferences_devices.is_empty(),
+        "a failed enumeration must clear the previous list"
+    );
+    let expected = format!("{PREFERENCES_DEVICE_FAILURE_NOTE}: the host refused enumeration");
+    assert_eq!(
+        player.preferences_device_note.as_deref(),
+        Some(expected.as_str())
     );
 }
 

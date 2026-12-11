@@ -92,6 +92,9 @@ pub(crate) struct RecordingAudio {
     finished: AtomicBool,
     /// The names `output_devices` reports; empty is the trait's default.
     devices: Mutex<Vec<String>>,
+    /// The failure `output_devices` reports instead of a list, so a UI test
+    /// can drive the Preferences panel's failed-enumeration arm.
+    devices_error: Mutex<Option<String>>,
     /// Whether `set_output_device` reports the bounded-wait timeout instead of
     /// an accepted switch, so a test can pin what a pick queued behind a
     /// preview download does.
@@ -120,6 +123,13 @@ impl RecordingAudio {
     /// can fill the Preferences device row from a fixed list.
     pub(crate) fn set_output_devices(&self, devices: Vec<String>) {
         *self.devices.lock().unwrap() = devices;
+    }
+
+    /// Makes [`AudioOutput::output_devices`] report `message` as a failure
+    /// instead of a list, so a UI test can pin the Preferences panel's
+    /// failed-enumeration note without a host device query.
+    pub(crate) fn set_output_devices_error(&self, message: &str) {
+        *self.devices_error.lock().unwrap() = Some(message.to_string());
     }
 
     /// Makes [`AudioOutput::set_output_device`] report the bounded-wait timeout
@@ -206,6 +216,9 @@ impl AudioOutput for RecordingAudio {
     }
 
     fn output_devices(&self) -> Result<Vec<String>, AppleMusicError> {
+        if let Some(message) = self.devices_error.lock().unwrap().clone() {
+            return Err(AppleMusicError::new(message));
+        }
         Ok(self.devices.lock().unwrap().clone())
     }
 

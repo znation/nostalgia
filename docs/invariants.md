@@ -4770,8 +4770,9 @@ download. The default-device open that misses its startup bound carries the same
 device logs
 `set_device_failure_report(name, error)` and leaves the current player sounding; picking the
 current device answers `Ok` and changes nothing. A `Stop` clears the remembered URL, and a failed
-play clears it too. Opening the Preferences panel asks the backend for the device list; a query
-that misses `DEVICE_QUERY_TIMEOUT` names the bound in its error and carries
+play clears it too. Opening the Preferences panel asks the backend for the device list; a failed
+enumeration clears the row and shows `PREFERENCES_DEVICE_FAILURE_NOTE` with the backend's error,
+and a query that misses `DEVICE_QUERY_TIMEOUT` names the bound in its error and carries
 `AppleMusicErrorKind::Timeout`, so a deadline is not reported as an enumeration refusal, while a
 refused pick keeps the old device, leaves the saved pick unchanged, and shows the backend's error
 as the row's note. A timed-out pick instead saves the pick and shows
@@ -4801,6 +4802,7 @@ preferences_device_picked}`, and `views::view_preferences_overlay`; and `adopt_s
 - `a_device_open_that_never_reports_is_bounded_by_the_timeout` (in `src/audio/tests/rodio_output.rs`)
 - `an_output_device_query_timeout_names_its_bound_and_kind` (in `src/audio/tests/rodio_output.rs`)
 - `preferences_lists_devices_and_a_pick_is_forwarded_and_saved` (in `src/ui/tests/preferences_tests.rs`)
+- `toggle_preferences_reports_a_failed_device_enumeration` (in `src/ui/tests/preferences_tests.rs`)
 - `a_timed_out_pick_is_saved_as_pending_instead_of_refused` (in `src/ui/tests/preferences_tests.rs`)
 - `a_refused_pick_or_saved_device_keeps_the_current_device` (in `src/ui/tests/preferences_tests.rs`)
 - `preferences_overlay_draws_device_names_and_publishes_a_pick` (in `src/ui/views/tests/chrome.rs`)
