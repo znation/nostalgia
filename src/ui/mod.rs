@@ -144,6 +144,7 @@ pub fn init_ui(
             player.options_visible,
             player.transient_panel_open(),
             player.title_drag.is_some(),
+            player.visualization_fullscreen,
             &player.keymap,
             player.remote_commands.as_ref(),
         ))
@@ -479,6 +480,12 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             handlers::window::visualization_window_dragged(player)
         }
         Message::CloseVisualizationWindow => handlers::window::close_visualization_window(player),
+        Message::ToggleVisualizationFullscreen => {
+            handlers::window::toggle_visualization_fullscreen(player)
+        }
+        Message::ExitVisualizationFullscreen => {
+            handlers::window::exit_visualization_fullscreen(player)
+        }
         Message::MinimizeWindow => handlers::window::minimize_window(player),
         Message::CloseWindow => handlers::window::close_window(player),
         Message::WindowCloseRequested(id) => handlers::window::window_close_requested(player, id),

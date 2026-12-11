@@ -574,6 +574,13 @@ pub(crate) enum Message {
     // The visualization window's `✕` button: close that window, leaving the
     // main window and its saved position alone.
     CloseVisualizationWindow,
+    // A double click on the visualization window's field: flip fullscreen and
+    // ask the window system to follow. Without an open window only the flag
+    // flips, like the other window actions before an id resolves.
+    ToggleVisualizationFullscreen,
+    // Escape pressed while the visualization window is fullscreen: leave
+    // fullscreen and restore the windowed mode.
+    ExitVisualizationFullscreen,
     MinimizeWindow,
     CloseWindow,
     // The window manager asked to close a window. With `exit_on_close_request`

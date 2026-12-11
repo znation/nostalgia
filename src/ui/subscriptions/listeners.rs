@@ -32,6 +32,29 @@ pub(in crate::ui) fn escape_key_message(
     }
 }
 
+/// Subscribed only while the visualization window is fullscreen. A plain or
+/// Shift-held Escape press maps to [`Message::ExitVisualizationFullscreen`];
+/// Escape with Control, Alt, or Logo held, an Escape release, and every other
+/// event map to nothing. The status is ignored for the same reason as
+/// [`escape_key_message`]: the focused widget must not swallow the press.
+pub(in crate::ui) fn visualization_escape_message(
+    event: iced::Event,
+    _status: iced::event::Status,
+    _window: iced::window::Id,
+) -> Option<Message> {
+    use keyboard::key::Named;
+    match event {
+        iced::Event::Keyboard(keyboard::Event::KeyPressed {
+            key: keyboard::Key::Named(Named::Escape),
+            modifiers,
+            ..
+        }) if !modifiers.control() && !modifiers.alt() && !modifiers.logo() => {
+            Some(Message::ExitVisualizationFullscreen)
+        }
+        _ => None,
+    }
+}
+
 /// Always subscribed, since a slider's own change message sets the readout
 /// during the same event this must then see. Ends the readout on an arrow,
 /// Home/End, or Page key press, which a focused slider turns into a change

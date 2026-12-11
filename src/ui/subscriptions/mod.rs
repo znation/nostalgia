@@ -31,7 +31,7 @@ use spectrum::spectrum_ticks;
 
 pub(super) use listeners::{
     escape_key_message, mixer_key_message, mixer_wheel_message, modifiers_message,
-    title_drag_message, window_moved_message,
+    title_drag_message, visualization_escape_message, window_moved_message,
 };
 
 // The timer internals are exercised by `ui::tests`, so only a test build needs
@@ -164,6 +164,10 @@ fn route_key(
 /// because the panel boxes hold focus and the focused `TextInput` captures
 /// Escape, which an ignored-only keyboard feed would drop.
 ///
+/// The visualization Escape listener joins only while the visualization window is fullscreen, so
+/// Escape outside fullscreen rebuilds no screen. It uses the event-with-status form for the same
+/// reason as the panel Escape listener.
+///
 /// The title-drag listener joins only while a hand-scroll drag of the LCD title is active, so
 /// cursor moves rebuild the screen only then. The window close-request listener is always on:
 /// it turns the window manager's request into `Message::WindowCloseRequested`, which exits the
@@ -184,6 +188,7 @@ pub(super) fn subscriptions(
     options_open: bool,
     transient_panel_open: bool,
     title_drag_active: bool,
+    visualization_fullscreen: bool,
     keymap: &Keymap,
     remote_channel: Option<&std::sync::Arc<std::sync::Mutex<std::sync::mpsc::Receiver<Message>>>>,
 ) -> Vec<iced::Subscription<Message>> {
@@ -219,6 +224,9 @@ pub(super) fn subscriptions(
     }
     if title_drag_active {
         subscriptions.push(iced::event::listen_with(title_drag_message));
+    }
+    if visualization_fullscreen {
+        subscriptions.push(iced::event::listen_with(visualization_escape_message));
     }
     if let Some(remote) = remote_channel {
         subscriptions.push(remote_commands(std::sync::Arc::clone(remote)));

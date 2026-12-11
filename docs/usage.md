@@ -101,7 +101,9 @@ title-bar button, closes it. The window reopens at the next launch when it was o
 save, and stays closed when it was closed. The window's title band is draggable to move only that window, and
 the band frames the live visualization field: the same fine analyzer the LCD draws, scaled to the
 window with its green→yellow→orange ramp and gray peak markers, or the oscilloscope waveform when
-the LCD is switched to Scope, and black while the LCD is Off. The main window's docked library section is controlled by the options menu's
+the LCD is switched to Scope, and black while the LCD is Off. Double-click the field to switch the window
+to fullscreen and double-click again, or press Escape, to return it to its 480×270 size; closing the
+window while it is fullscreen reopens it windowed at the next launch. The main window's docked library section is controlled by the options menu's
 `Library: Shown/Hidden` row, which shows and hides the `NOSTALGIA LIBRARY` band, browse
 controls, search box, list, and footer while the title bar, Now Playing bar, seek bar,
 transport row, and equalizer stay drawn; the docked library is open on a first

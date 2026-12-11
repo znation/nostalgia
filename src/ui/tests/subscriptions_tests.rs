@@ -10,6 +10,7 @@ struct Active {
     mixer_readout: bool,
     panel: bool,
     drag: bool,
+    fullscreen: bool,
 }
 
 /// How many subscriptions `subscriptions` returns with only `active` turned on.
@@ -23,6 +24,7 @@ fn subscription_count(active: Active) -> usize {
         false,
         active.panel,
         active.drag,
+        active.fullscreen,
         &Keymap::default(),
         None,
     )
@@ -44,6 +46,7 @@ fn alt_o_routes_captured_text_with_options_open_or_closed() {
             jump_file_open,
             options_open,
             true,
+            false,
             false,
             &Keymap::default(),
             None,
@@ -195,6 +198,7 @@ fn options_navigation_routes_captured_search_keys_without_submitting() {
         false,
         true,
         true,
+        false,
         false,
         &Keymap::default(),
         None,
@@ -622,6 +626,72 @@ fn spectrum_tick_stream_emits_spectrum_ticks() {
             "{what} did not yield SpectrumTick: {tick:?}"
         );
     }
+}
+
+// The visualization window's Escape listener joins only while that window is
+// fullscreen, so Escape outside fullscreen rebuilds no screen and keeps its
+// normal bindings. A plain or Shift-held press leaves fullscreen; chords, the
+// release, and other keys send nothing.
+#[test]
+fn the_visualization_escape_listener_runs_only_while_fullscreen() {
+    use iced::{Event, event::Status, keyboard, window};
+    fn press(key: keyboard::Key, modifiers: keyboard::Modifiers) -> Event {
+        Event::Keyboard(keyboard::Event::KeyPressed {
+            key: key.clone(),
+            modified_key: key,
+            physical_key: keyboard::key::Physical::Unidentified(
+                keyboard::key::NativeCode::Unidentified,
+            ),
+            location: keyboard::Location::Standard,
+            modifiers,
+            text: None,
+            repeat: false,
+        })
+    }
+    let escape = keyboard::Key::Named(keyboard::key::Named::Escape);
+
+    assert_eq!(subscription_count(Active::default()), 6);
+    assert_eq!(
+        subscription_count(Active {
+            fullscreen: true,
+            ..Active::default()
+        }),
+        7
+    );
+
+    let map = |event| visualization_escape_message(event, Status::Captured, window::Id::unique());
+    assert!(matches!(
+        map(press(escape.clone(), keyboard::Modifiers::NONE)),
+        Some(Message::ExitVisualizationFullscreen)
+    ));
+    assert!(matches!(
+        map(press(escape.clone(), keyboard::Modifiers::SHIFT)),
+        Some(Message::ExitVisualizationFullscreen)
+    ));
+    for modifiers in [
+        keyboard::Modifiers::CTRL,
+        keyboard::Modifiers::ALT,
+        keyboard::Modifiers::LOGO,
+    ] {
+        assert!(map(press(escape.clone(), modifiers)).is_none());
+    }
+    let release = Event::Keyboard(keyboard::Event::KeyReleased {
+        key: escape.clone(),
+        modified_key: escape,
+        physical_key: keyboard::key::Physical::Unidentified(
+            keyboard::key::NativeCode::Unidentified,
+        ),
+        location: keyboard::Location::Standard,
+        modifiers: keyboard::Modifiers::NONE,
+    });
+    assert!(map(release).is_none());
+    assert!(
+        map(press(
+            keyboard::Key::Named(keyboard::key::Named::Enter),
+            keyboard::Modifiers::NONE
+        ))
+        .is_none()
+    );
 }
 
 // The title-drag listener joins only while a title drag is active, so cursor moves rebuild the

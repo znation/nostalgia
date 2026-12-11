@@ -73,6 +73,10 @@ pub(in crate::ui) struct WinampPlayer {
     /// window. Its open state is not persisted yet, so a relaunch starts with
     /// no visualization window.
     pub(in crate::ui) visualization_window: Option<iced::window::Id>,
+    /// Whether the visualization window is in fullscreen mode. A double click
+    /// on the field flips it and asks the window system to follow; Escape and
+    /// every close path clear it, so the next open starts windowed.
+    pub(in crate::ui) visualization_fullscreen: bool,
     /// Whether the window is rolled up into shade mode: `view` then renders
     /// only the title bar's single 14px shade bar, and the window is resized
     /// to [`views::SHADED_HEIGHT`]. The choice is saved and restored by
@@ -667,6 +671,7 @@ impl WinampPlayer {
             playlist_window: None,
             playlist_window_visible: false,
             visualization_window: None,
+            visualization_fullscreen: false,
             shaded: false,
             window_position: None,
             playlist_window_position: None,

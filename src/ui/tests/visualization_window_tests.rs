@@ -200,3 +200,161 @@ fn restore_visualization_window_opens_only_when_saved_visible() {
         "the id must be stored before the open task lands"
     );
 }
+
+// A double click on the visualization field is the fullscreen gesture; a
+// single click publishes nothing. The center point lands in the field below
+// the title band, not on the title band's own press region.
+#[test]
+fn double_clicking_the_visualization_field_toggles_fullscreen() {
+    let (mut player, _state) = test_player();
+    let id = iced::window::Id::unique();
+    player.visualization_window = Some(id);
+    let mut renderer = layout_capture::headless_renderer();
+    // The window's field spans 480 px below the 12 px title band; the root
+    // column is height-Fill, so its laid-out size is taller than the field.
+    let field_center = iced::Point::new(240.0, 12.0 + 129.0);
+
+    let single =
+        layout_capture::click_at(screen::view_for(&player, id), &mut renderer, field_center);
+    assert!(
+        !single
+            .iter()
+            .any(|message| matches!(message, Message::ToggleVisualizationFullscreen)),
+        "a single click on the field must not toggle fullscreen: {single:?}"
+    );
+
+    let double_click = [
+        iced::Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Left)),
+        iced::Event::Mouse(iced::mouse::Event::ButtonReleased(
+            iced::mouse::Button::Left,
+        )),
+        iced::Event::Mouse(iced::mouse::Event::ButtonPressed(iced::mouse::Button::Left)),
+        iced::Event::Mouse(iced::mouse::Event::ButtonReleased(
+            iced::mouse::Button::Left,
+        )),
+    ];
+    let messages = layout_capture::publish_at(
+        screen::view_for(&player, id),
+        &mut renderer,
+        &double_click,
+        field_center,
+    );
+    let toggles = messages
+        .iter()
+        .filter(|message| matches!(message, Message::ToggleVisualizationFullscreen))
+        .count();
+    assert_eq!(
+        toggles, 1,
+        "a double click on the field must publish exactly one ToggleVisualizationFullscreen: {messages:?}"
+    );
+}
+
+/// The single window action a fullscreen task schedules, awaited under
+/// [`TASK_TIMEOUT`].
+async fn fullscreen_window_action(task: Task<Message>) -> iced_runtime::Action<Message> {
+    use futures::StreamExt;
+
+    let mut stream =
+        iced_runtime::task::into_stream(task).expect("the fullscreen handler must schedule work");
+    await_or_timeout("visualization window mode", TASK_TIMEOUT, stream.next())
+        .await
+        .expect("the fullscreen handler must schedule one window action")
+}
+
+#[test]
+fn double_click_toggles_between_fullscreen_and_windowed_modes() {
+    use iced::window::Mode;
+    use iced_runtime::Action;
+    use iced_runtime::window::Action as WindowAction;
+
+    let (mut player, _state) = test_player();
+    let id = iced::window::Id::unique();
+    player.visualization_window = Some(id);
+
+    let task = update(&mut player, Message::ToggleVisualizationFullscreen);
+    assert!(player.visualization_fullscreen);
+    let action = futures::executor::block_on(fullscreen_window_action(task));
+    assert!(
+        matches!(
+            action,
+            Action::Window(WindowAction::SetMode(action_id, Mode::Fullscreen))
+                if action_id == id
+        ),
+        "the first double click must request fullscreen: {action:?}"
+    );
+
+    let task = update(&mut player, Message::ToggleVisualizationFullscreen);
+    assert!(!player.visualization_fullscreen);
+    let action = futures::executor::block_on(fullscreen_window_action(task));
+    assert!(
+        matches!(
+            action,
+            Action::Window(WindowAction::SetMode(action_id, Mode::Windowed))
+                if action_id == id
+        ),
+        "the second double click must request the windowed mode: {action:?}"
+    );
+}
+
+#[test]
+fn fullscreen_without_an_open_window_only_flips_the_flag() {
+    let (mut player, _state) = test_player();
+
+    assert_message_schedules_no_work(&mut player, Message::ToggleVisualizationFullscreen);
+    assert!(player.visualization_fullscreen);
+
+    assert_message_schedules_work(&mut player, Message::ToggleVisualizationWindow);
+    assert!(
+        !player.visualization_fullscreen,
+        "a newly opened visualization window must start windowed"
+    );
+}
+
+#[test]
+fn escape_leaves_fullscreen_and_restores_the_windowed_mode() {
+    use iced::window::Mode;
+    use iced_runtime::Action;
+    use iced_runtime::window::Action as WindowAction;
+
+    let (mut player, _state) = test_player();
+    let id = iced::window::Id::unique();
+    player.visualization_window = Some(id);
+    player.visualization_fullscreen = true;
+
+    let task = update(&mut player, Message::ExitVisualizationFullscreen);
+    assert!(!player.visualization_fullscreen);
+    let action = futures::executor::block_on(fullscreen_window_action(task));
+    assert!(
+        matches!(
+            action,
+            Action::Window(WindowAction::SetMode(action_id, Mode::Windowed))
+                if action_id == id
+        ),
+        "Escape must restore the windowed mode: {action:?}"
+    );
+}
+
+#[test]
+fn every_visualization_close_path_clears_fullscreen() {
+    let (mut player, _state) = player_with_window_id();
+    let visualization = iced::window::Id::unique();
+    player.visualization_window = Some(visualization);
+    player.visualization_fullscreen = true;
+    assert_message_schedules_work(&mut player, Message::CloseVisualizationWindow);
+    assert!(!player.visualization_fullscreen);
+
+    player.visualization_window = Some(visualization);
+    player.visualization_fullscreen = true;
+    assert_message_schedules_work(&mut player, Message::ToggleVisualizationWindow);
+    assert!(!player.visualization_fullscreen);
+
+    player.visualization_window = Some(visualization);
+    player.visualization_fullscreen = true;
+    assert_message_schedules_no_work(&mut player, Message::WindowClosed(visualization));
+    assert!(!player.visualization_fullscreen);
+
+    player.visualization_window = Some(visualization);
+    player.visualization_fullscreen = true;
+    assert_message_schedules_work(&mut player, Message::WindowCloseRequested(visualization));
+    assert!(!player.visualization_fullscreen);
+}

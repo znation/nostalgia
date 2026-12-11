@@ -133,8 +133,10 @@ pub(in crate::ui) fn visualization_window_settings() -> iced::window::Settings {
 pub(in crate::ui) fn toggle_visualization_window(player: &mut WinampPlayer) -> Task<Message> {
     if let Some(id) = player.visualization_window {
         player.visualization_window = None;
+        player.visualization_fullscreen = false;
         return iced::window::close(id);
     }
+    player.visualization_fullscreen = false;
     let (id, open) = iced::window::open(visualization_window_settings());
     player.visualization_window = Some(id);
     open.map(Message::VisualizationWindowOpened)
@@ -166,8 +168,37 @@ pub(in crate::ui) fn visualization_window_dragged(player: &mut WinampPlayer) -> 
 /// system to close that window. The main window and its saved position are
 /// untouched; `Message::WindowClosed` confirms the close.
 pub(in crate::ui) fn close_visualization_window(player: &mut WinampPlayer) -> Task<Message> {
+    player.visualization_fullscreen = false;
     match player.visualization_window.take() {
         Some(id) => iced::window::close(id),
+        None => Task::none(),
+    }
+}
+
+/// A double click on the visualization field: flip fullscreen and ask the
+/// window system to set the matching mode. Without an open window only the
+/// flag flips, the same guard shape as the other window actions before an id
+/// resolves.
+pub(in crate::ui) fn toggle_visualization_fullscreen(player: &mut WinampPlayer) -> Task<Message> {
+    player.visualization_fullscreen = !player.visualization_fullscreen;
+    let mode = if player.visualization_fullscreen {
+        iced::window::Mode::Fullscreen
+    } else {
+        iced::window::Mode::Windowed
+    };
+    match player.visualization_window {
+        Some(id) => iced::window::set_mode(id, mode),
+        None => Task::none(),
+    }
+}
+
+/// Escape pressed in the fullscreen visualization window: clear the flag and
+/// restore the windowed mode while the window is open. The Escape listener is
+/// subscribed only while the flag holds, so this only arrives in fullscreen.
+pub(in crate::ui) fn exit_visualization_fullscreen(player: &mut WinampPlayer) -> Task<Message> {
+    player.visualization_fullscreen = false;
+    match player.visualization_window {
+        Some(id) => iced::window::set_mode(id, iced::window::Mode::Windowed),
         None => Task::none(),
     }
 }
@@ -216,6 +247,7 @@ pub(in crate::ui) fn window_closed(
         player.playlist_window_visible = false;
     } else if player.visualization_window == Some(id) {
         player.visualization_window = None;
+        player.visualization_fullscreen = false;
     }
     Task::none()
 }
@@ -387,6 +419,7 @@ pub(in crate::ui) fn window_close_requested(
     }
     if player.visualization_window == Some(id) {
         player.visualization_window = None;
+        player.visualization_fullscreen = false;
         return iced::window::close(id);
     }
     match player.window_id {
