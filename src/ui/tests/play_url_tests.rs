@@ -135,7 +135,7 @@ fn https_submit_plays_and_the_settled_success_closes_the_panel() {
     let task = update(&mut player, Message::PlayUrlSubmitted);
     let settled = futures::executor::block_on(task_output(task, "play url"));
     assert!(
-        matches!(settled, Message::PlayUrlSettled(Ok(()))),
+        matches!(settled, Message::PlayUrlSettled { result: Ok(()), .. }),
         "the stub backend accepts the URL: {settled:?}"
     );
 
@@ -179,7 +179,11 @@ fn http_submit_keeps_the_panel_open_with_play_url_s_wording() {
     );
 
     let settled = futures::executor::block_on(task_output(task, "play url"));
-    let Message::PlayUrlSettled(Err(ref report)) = settled else {
+    let Message::PlayUrlSettled {
+        result: Err(ref report),
+        ..
+    } = settled
+    else {
         panic!("an http:// URL must be refused: {settled:?}")
     };
     assert_eq!(
@@ -241,7 +245,10 @@ fn a_played_url_resets_the_position_readout_the_previous_song_filled() {
     );
 
     let settled = futures::executor::block_on(task_output(task, "play url"));
-    assert!(matches!(settled, Message::PlayUrlSettled(Ok(()))));
+    assert!(matches!(
+        settled,
+        Message::PlayUrlSettled { result: Ok(()), .. }
+    ));
     let _ = update(&mut player, settled);
     assert_eq!(
         player.pending_position_transitions, 0,
@@ -285,7 +292,14 @@ fn settled_after_the_panel_closed_is_a_noop() {
     let (_recording, mut player, _state) = player_with_play_url_open();
 
     let _ = update(&mut player, Message::TogglePlayUrl);
-    assert_message_schedules_no_work(&mut player, Message::PlayUrlSettled(Ok(())));
+    let epoch = player.play_url_epoch;
+    assert_message_schedules_no_work(
+        &mut player,
+        Message::PlayUrlSettled {
+            submission: epoch,
+            result: Ok(()),
+        },
+    );
     assert!(!player.play_url_open);
 
     let _ = update(&mut player, Message::TogglePlayUrl);
@@ -294,14 +308,62 @@ fn settled_after_the_panel_closed_is_a_noop() {
         Message::PlayUrlChanged("https://example.com/live".to_string()),
     );
     let _ = update(&mut player, Message::TogglePlayUrl);
+    let epoch = player.play_url_epoch;
     assert_message_schedules_no_work(
         &mut player,
-        Message::PlayUrlSettled(Err("late failure".to_string())),
+        Message::PlayUrlSettled {
+            submission: epoch,
+            result: Err("late failure".to_string()),
+        },
     );
     assert!(!player.play_url_open);
     assert_eq!(
         player.play_url_note, None,
         "a settled failure for a closed panel must not surface as a note"
+    );
+}
+
+// A settle from a submit made before the panel was closed and reopened must
+// not touch the new session: its refusal is not this panel's note, and its
+// success must not close the reopened panel.
+#[test]
+fn a_settle_from_before_a_reopen_changes_nothing_in_the_new_session() {
+    let (_recording, mut player, _state) = player_with_play_url_open();
+    let _ = update(
+        &mut player,
+        Message::PlayUrlChanged("https://example.com/old".to_string()),
+    );
+    let _ = update(&mut player, Message::PlayUrlSubmitted);
+    let stale = player.play_url_epoch;
+
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    let _ = update(
+        &mut player,
+        Message::PlayUrlChanged("https://example.com/new".to_string()),
+    );
+
+    let _ = update(
+        &mut player,
+        Message::PlayUrlSettled {
+            submission: stale,
+            result: Err("stale failure".to_string()),
+        },
+    );
+    assert!(player.play_url_open, "the reopened panel must stay open");
+    assert_eq!(player.play_url_url, "https://example.com/new");
+    assert_eq!(player.play_url_note, None);
+
+    let _ = update(
+        &mut player,
+        Message::PlayUrlSettled {
+            submission: stale,
+            result: Ok(()),
+        },
+    );
+    assert!(
+        player.play_url_open,
+        "an old success must not close the reopened panel"
     );
 }
 
@@ -315,9 +377,13 @@ fn settled_failure_keeps_the_panel_open_with_the_report() {
         Message::PlayUrlChanged("https://example.com/live".to_string()),
     );
 
+    let epoch = player.play_url_epoch;
     let _ = update(
         &mut player,
-        Message::PlayUrlSettled(Err("the backend could not start".to_string())),
+        Message::PlayUrlSettled {
+            submission: epoch,
+            result: Err("the backend could not start".to_string()),
+        },
     );
     assert!(player.play_url_open);
     assert_eq!(

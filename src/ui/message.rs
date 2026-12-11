@@ -741,8 +741,13 @@ pub(crate) enum Message {
     // clears; on `Err` the panel stays open with the error's text as its
     // inline note, exactly as the browse panel shows a failed fetch's report.
     // The error is carried as its `Display` text because only the wording is
-    // shown or logged.
-    PlayUrlSettled(Result<(), String>),
+    // shown or logged. `submission` is the `WinampPlayer::play_url_epoch` the
+    // submit captured: a result whose id no longer matches is stale and
+    // changes no panel state.
+    PlayUrlSettled {
+        submission: u64,
+        result: Result<(), String>,
+    },
     // The OPTIONS menu's `Preferences...` row: flips the transient Preferences
     // panel. Opening it closes every other transient panel, seeds the fade
     // length box from the saved value, and while shaded first restores the

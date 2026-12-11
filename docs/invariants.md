@@ -3520,26 +3520,30 @@ library does not name, such as an internet radio stream:
   `views::play_url::PLAY_URL_EMPTY_NOTE` note (`Type a URL`), calls nothing, and schedules no
   work; a keystroke in the box (`Message::PlayUrlChanged`) stores the typed URL and clears the
   note. With any other text it runs `AppleMusicService::play_url` over the trimmed URL as a
-  `Task::perform` mapped to `Message::PlayUrlSettled(Result<(), String>)` — the error's `Display`
-  text — echoing a failure to stderr first through `loading::play_url_failure_report` (the same
-  report shape the transport failures use).
+  `Task::perform` mapped to `Message::PlayUrlSettled { submission, result }` — the error's
+  `Display` text, and the id of the panel session that submitted it — echoing a failure to
+  stderr first through `loading::play_url_failure_report` (the same report shape the transport
+  failures use). Opening the panel and each accepted submit bump `play_url_epoch`, so a reopen or
+  a newer submit makes the older task's id stale.
 - A non-blank submit takes the steps a row selection takes before its play: it ends a running
   fade-out through `fade::cancel_fade_out` and re-sends the saved volume, then resets the
   position readout through `reset_position_readout` (bumping `position_epoch`, so in-flight poll
   replies the previous source issued cannot land, and clearing position, format, duration,
   spectrum, and seek preview) and begins a position transition (`pending_position_transitions`),
   so the one-second poll waits out the play. `play_url_settled` ends that transition
-  unconditionally, refusal or success or superseded panel, so the count cannot stick above zero;
+  unconditionally, refusal or success or superseded submit, so the count cannot stick above zero;
   a refusal's readout then re-fills from whatever the backend still plays within one tick, the
   same self-healing a refused row selection's readout gets.
-- On `PlayUrlSettled(Ok(()))` the panel closes with an empty box; on `PlayUrlSettled(Err(..))` it
-  stays open with the error text as its inline note, the browse panel's show-the-report behavior.
-  A settled result for a panel the user closed while the task ran changes nothing: it reopens no
-  panel and stores no note.
+- On a matching `PlayUrlSettled { result: Ok(()), .. }` the panel closes with an empty box; on a
+  matching `Err(..)` it stays open with the error text as its inline note, the browse panel's
+  show-the-report behavior. A settled result whose `submission` no longer matches
+  `WinampPlayer::play_url_epoch` changes no panel state: it cannot close a panel the user closed
+  and reopened (or a newer submit replaced), surface that old refusal, or clear the open box.
 
 **Enforced by.** `handlers::play_url::{toggle_play_url, play_url_changed, play_url_submitted,
 play_url_settled}`; `views::play_url::view_play_url_overlay` and the naming-panel generalization in
-`views::modal`; `WinampPlayer::{play_url_open, play_url_url, play_url_note}`; `OptionsRow::PlayUrl`;
+`views::modal`; `WinampPlayer::{play_url_open, play_url_url, play_url_note, play_url_epoch}`;
+`OptionsRow::PlayUrl`;
 and the overlay assembly in `src/ui/screen/overlay.rs`.
 
 **Pinned by.**
@@ -3558,6 +3562,7 @@ and the overlay assembly in `src/ui/screen/overlay.rs`.
 - `https_submit_plays_and_the_settled_success_closes_the_panel` (in `src/ui/tests/play_url_tests.rs`)
 - `http_submit_keeps_the_panel_open_with_play_url_s_wording` (in `src/ui/tests/play_url_tests.rs`)
 - `settled_after_the_panel_closed_is_a_noop` (in `src/ui/tests/play_url_tests.rs`)
+- `a_settle_from_before_a_reopen_changes_nothing_in_the_new_session` (in `src/ui/tests/play_url_tests.rs`)
 - `settled_failure_keeps_the_panel_open_with_the_report` (in `src/ui/tests/play_url_tests.rs`)
 - `play_url_overlay_draws_its_heading_and_buttons_without_delete` (in `src/ui/views/tests/chrome.rs`)
 - `play_url_overlay_draws_a_stored_note` (in `src/ui/views/tests/chrome.rs`)

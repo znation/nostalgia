@@ -494,6 +494,11 @@ pub(in crate::ui) struct WinampPlayer {
     /// persisted. A `String`, unlike [`Self::save_list_note`], because a
     /// `play_url` error's wording is not a fixed constant.
     pub(in crate::ui) play_url_note: Option<String>,
+    /// The Play URL panel's current session id. Opening the panel and each
+    /// accepted submit bump it; a settled call carries the id its submit
+    /// captured, so a result from a panel that was closed and reopened, or
+    /// from an older submit in the same panel, changes no panel state.
+    pub(in crate::ui) play_url_epoch: u64,
     /// Whether the transient Preferences panel is drawn over the normal-mode
     /// screen. `Message::TogglePreferences` — the OPTIONS menu's
     /// `Preferences...` row — flips it; it is closed at launch and
@@ -760,6 +765,7 @@ impl WinampPlayer {
             play_url_open: false,
             play_url_url: String::new(),
             play_url_note: None,
+            play_url_epoch: 0,
             preferences_open: false,
             preferences_note: None,
             preferences_fade_text: String::new(),

@@ -34,6 +34,7 @@ pub(in crate::ui) fn toggle_play_url(player: &mut WinampPlayer) -> Task<Message>
         return Task::none();
     }
     player.close_transient_panels();
+    player.play_url_epoch += 1;
     player.play_url_open = true;
     player.play_url_url.clear();
     player.play_url_note = None;
@@ -88,6 +89,8 @@ pub(in crate::ui) fn play_url_submitted(player: &mut WinampPlayer) -> Task<Messa
     fade::cancel_fade_out(player);
     reset_position_readout(player);
     begin_position_transition(player);
+    player.play_url_epoch += 1;
+    let submission = player.play_url_epoch;
     let service = player.apple_music_service.clone();
     let log_url = url.clone();
     Task::perform(
@@ -96,24 +99,30 @@ pub(in crate::ui) fn play_url_submitted(player: &mut WinampPlayer) -> Task<Messa
             if let Err(report) = &settled {
                 eprintln!("{}", play_url_failure_report(&log_url, report));
             }
-            Message::PlayUrlSettled(settled)
+            Message::PlayUrlSettled {
+                submission,
+                result: settled,
+            }
         },
     )
 }
 
 /// One settled `play_url` call. It ends the poll hold the submit began —
 /// unconditionally, like the play completion's own transition end, so a
-/// settle the user superseded cannot leave the count stuck above zero. On
-/// `Ok` the panel closes and the box clears; on `Err` the panel stays open
-/// with the error's text as its inline note. A result for a panel the user
-/// already closed (the backdrop or `Close` while the task ran) changes
-/// nothing — it must not reopen the panel or clear a later session's state.
+/// settle the user superseded cannot leave the count stuck above zero. A
+/// result for a closed panel, or one whose `submission` no longer matches
+/// `WinampPlayer::play_url_epoch` (the panel was reopened, or a newer submit
+/// replaced it), changes no panel state: it must not close a later session's
+/// panel, surface its refusal, or clear its box. On `Ok` the matching
+/// submission's panel closes and the box clears; on `Err` it stays open with
+/// the error's text as its inline note.
 pub(in crate::ui) fn play_url_settled(
     player: &mut WinampPlayer,
+    submission: u64,
     settled: Result<(), String>,
 ) -> Task<Message> {
     end_position_transition(player);
-    if !player.play_url_open {
+    if !player.play_url_open || submission != player.play_url_epoch {
         return Task::none();
     }
     match settled {

@@ -5,6 +5,27 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Play URL panel: a settle from before a close and reopen changes the new panel (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** Submit a URL, close the Play URL panel with `Ctrl+L` while the `play_url` call
+runs, then reopen it and type a new URL. When the old call settles, an `Ok` closes the freshly
+reopened panel and clears the new text; an `Err` writes the old refusal into the new panel's
+note. A second submit made before the first settles has the same problem, because neither a
+reopen nor a newer submit invalidated the older result.
+
+**Repro.** `a_settle_from_before_a_reopen_changes_nothing_in_the_new_session` (in
+`src/ui/tests/play_url_tests.rs`): submit an old URL without driving its task, close and reopen
+the panel, type a new URL, then deliver the old task's `Err` and `Ok`. Before the fix the `Err`
+set `play_url_note` to `stale failure` and the `Ok` closed the panel.
+
+**Cause.** `Message::PlayUrlSettled` carried only the result, and `play_url_settled` checked
+only `play_url_open`, so it could not tell which panel session or submit the result belonged
+to. Opening the panel and each accepted submit now bump `WinampPlayer::play_url_epoch`; the
+settled message carries the id its submit captured, and a result whose id no longer matches
+changes no panel state (the poll transition still ends unconditionally).
+
+**Validation gap:** unclear-invariant — the guarantee that a settled submit applies only to the panel session that issued it was not recorded, so the reopened-panel path had no test; the `## Play URL panel` section in `docs/invariants.md` now pins it.
+
 ### Playlist editor window: the OPTIONS row shows Shown while its close is unconfirmed (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Close the playlist editor with its `✕`, a window-manager close, or the `PL`

@@ -530,7 +530,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::TogglePlayUrl => handlers::play_url::toggle_play_url(player),
         Message::PlayUrlChanged(text) => handlers::play_url::play_url_changed(player, text),
         Message::PlayUrlSubmitted => handlers::play_url::play_url_submitted(player),
-        Message::PlayUrlSettled(settled) => handlers::play_url::play_url_settled(player, settled),
+        Message::PlayUrlSettled { submission, result } => {
+            handlers::play_url::play_url_settled(player, submission, result)
+        }
         Message::TogglePreferences => handlers::preferences::toggle_preferences(player),
         Message::PreferencesFadeChanged(text) => {
             handlers::preferences::preferences_fade_changed(player, text)
