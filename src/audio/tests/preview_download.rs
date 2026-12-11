@@ -238,6 +238,32 @@ fn a_preview_download_with_an_error_status_is_reported() {
     );
 }
 
+// A preview URL is server-controlled text, and the download failure messages
+// reach stderr through the play failure report. The seam's
+// `preview_url_problem` rejects `char::is_control`, which is only the Cc
+// category, so a Unicode format character such as the right-to-left override
+// (`\u{202e}`, category Cf) passes it and would otherwise reach the terminal
+// raw. Every message must escape the URL itself; pin that the refused fetch
+// reports `\u{202e}` and never the raw character.
+#[test]
+fn a_preview_failure_escapes_format_characters_in_the_url() {
+    let agent = agent_with_timeout(Duration::from_secs(5));
+    let url = "http://127.0.0.1:1/a\u{202e}b.m4a";
+
+    let error = fetch_finite(&PreviewCache::default(), &agent, url)
+        .err()
+        .expect("a refused connection must not yield a preview");
+    let message = error.to_string();
+    assert!(
+        message.contains("\\u{202e}"),
+        "the URL must be escaped in the report, got: {message}"
+    );
+    assert!(
+        !message.contains('\u{202e}'),
+        "the raw format character must not reach the report, got: {message}"
+    );
+}
+
 // A preview URL's host is validated before it reaches this backend, but a
 // hostile or compromised API reply can point a public preview URL at a
 // server that answers 302 to an internal address, which the one-time host

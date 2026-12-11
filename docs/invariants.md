@@ -4334,15 +4334,17 @@ body still fails the read. Reading that reader through `std::io::Read::take(MAX_
 1)` stops a `Content-Encoding: gzip` response smaller than the cap from expanding the buffered
 preview past it; the decoded take rejects before the decoder when its extra byte is present. The
 decoded over-cap failure names the cap; every download and decode failure — transport, status,
-read, over-cap, decode — also names the URL it was fetching, echoed raw because
-`preview_url_problem` rejects control characters before the fetch, so a failed play's stderr
-report says which asset failed and how.
+read, over-cap, decode — also names the URL it was fetching, debug-escaped with `escaped_url`
+because the URL is API-supplied text and `preview_url_problem` rejects only the Cc control
+category, so a Unicode format character such as the right-to-left override would otherwise
+reach the report raw; a failed play's stderr report says which asset failed and how.
 
 **Enforced by.** `read_capped_preview_body` in `src/audio/preview.rs` calls
 `crate::http::read_capped_body(response.body_mut(), MAX_PREVIEW_BYTES, false)`, which sets the wire
 limit and the decoded `take` and checks the decoded length; `read_capped_preview_body` maps the
 helper's `CappedBodyReadError::TooLong` to the cap message and `CappedBodyReadError::Io` to the
-read prefix, both naming the URL. The failed-download stderr line is
+read prefix, both naming the URL escaped by `escaped_url`, which every download and decode
+failure in that module uses. The failed-download stderr line is
 `playback_failure_report` in `src/audio/player/worker.rs`, a named pure helper like the seek and
 fade report helpers, pinned by `playback_failure_report_names_the_url_and_the_cause`; it echoes the
 URL with `Debug` so a hostile value reads as escaped text. `fetch_audio_cached`'s finite branch
@@ -4359,6 +4361,7 @@ bytes. The shared sequence itself is pinned by `read_capped_body_accepts_up_to_c
 - `a_preview_of_exactly_the_cap_reaches_the_decoder` (in `src/audio/tests/preview_download.rs`)
 - `a_downloaded_preview_decodes_and_reports_its_encoded_length` (in `src/audio/tests/preview_download.rs`)
 - `playback_failure_report_names_the_url_and_the_cause` (in `src/audio/tests/sources.rs`)
+- `a_preview_failure_escapes_format_characters_in_the_url` (in `src/audio/tests/preview_download.rs`)
 
 **History.** Added 2026-10-23 after the wire-byte cap was found to let a small gzip body expand
 past 10 MiB before decoding; the decoded-byte fix keeps the original wire cap alongside it. The
@@ -4367,7 +4370,10 @@ of failing the limit on its last byte, the same boundary the REST transport rais
 playback failure report helper: the failed-download stderr line is a named pure helper
 (`playback_failure_report` in `src/audio/player/worker.rs`) pinned by
 `playback_failure_report_names_the_url_and_the_cause`, like the seek and fade report helpers, so a
-failed play's stderr line says which asset failed and how.
+failed play's stderr line says which asset failed and how. Updated 2026-12-11 by the security
+role: the download messages had echoed the URL raw on the claim that
+`preview_url_problem` rejects control characters, but that guard covers only Cc, so an
+API-supplied format character reached the terminal; each message now escapes the URL.
 
 ## Preview replay cache
 

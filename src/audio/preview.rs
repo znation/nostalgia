@@ -297,7 +297,10 @@ fn decode_streaming_audio(
     let mut chunk = [0u8; 1024];
     while head.len() < MPEG_SYNC_SEARCH_BYTES {
         let read = reader.read(&mut chunk).map_err(|error| {
-            AppleMusicError::new(format!("reading the stream from {url} failed: {error}"))
+            AppleMusicError::new(format!(
+                "reading the stream from {} failed: {error}",
+                escaped_url(url)
+            ))
         })?;
         if read == 0 {
             break;
@@ -306,12 +309,16 @@ fn decode_streaming_audio(
     }
     if !starts_with_mpeg_audio_frame(&head) {
         return Err(AppleMusicError::new(format!(
-            "decoding the stream from {url} failed: no mp3 frame in the first \
-             {MPEG_SYNC_SEARCH_BYTES} bytes"
+            "decoding the stream from {} failed: no mp3 frame in the first \
+             {MPEG_SYNC_SEARCH_BYTES} bytes",
+            escaped_url(url)
         )));
     }
     let source = rodio::Decoder::new_mp3(reader).map_err(|error| {
-        AppleMusicError::new(format!("decoding the stream from {url} failed: {error}"))
+        AppleMusicError::new(format!(
+            "decoding the stream from {} failed: {error}",
+            escaped_url(url)
+        ))
     })?;
     Ok(StreamingAudio { source })
 }
@@ -343,28 +350,40 @@ fn starts_with_mpeg_audio_frame(bytes: &[u8]) -> bool {
 ///
 /// Every failure names `url`, so a failed play's stderr report says which
 /// asset did not download rather than only that a download failed. `url` is
-/// echoed raw because the caller validated it through `preview_url_problem`
-/// (see [`crate::apple_music`]) before handing it to the audio backend, and
-/// that guard rejects control characters — the report can read as a human
-/// message, not as `Debug`-escaped bytes. This is the only place a request is
-/// sent, so [`fetch_audio_cached`]'s two agents — and the two requests an
-/// open-ended body costs — report the same failures.
+/// escaped (see [`escaped_url`]): it is API-supplied text, and the seam's
+/// `preview_url_problem` rejects only the Cc control category, so a Unicode
+/// format character would otherwise reach the report raw. This is the only
+/// place a request is sent, so [`fetch_audio_cached`]'s two agents — and the
+/// two requests an open-ended body costs — report the same failures.
 fn open_preview(
     agent: &ureq::Agent,
     url: &str,
 ) -> Result<ureq::http::Response<ureq::Body>, AppleMusicError> {
     let response = agent.get(url).call().map_err(|error| {
         AppleMusicError::new(format!(
-            "downloading the preview from {url} failed: {error}"
+            "downloading the preview from {} failed: {error}",
+            escaped_url(url)
         ))
     })?;
     let status = response.status();
     if !status.is_success() {
         return Err(AppleMusicError::new(format!(
-            "the preview download from {url} returned HTTP {status}"
+            "the preview download from {} returned HTTP {status}",
+            escaped_url(url)
         )));
     }
     Ok(response)
+}
+
+/// The preview URL as a failure message carries it: debug-escaped, so a
+/// Unicode format character such as the right-to-left override cannot reach
+/// the terminal raw. The seam's `preview_url_problem` rejects `char::is_control`
+/// characters, which is only the Cc category, so a Cf character passes it;
+/// escaping here closes every failure message at the sink instead. Ordinary
+/// URL text (letters, digits, punctuation) is unchanged, so a plain failure
+/// still reads naturally.
+fn escaped_url(url: &str) -> impl std::fmt::Display + '_ {
+    url.escape_debug()
 }
 
 /// Reads a finite response body through the capped download (see
@@ -374,11 +393,15 @@ fn read_capped_preview_body(body: &mut ureq::Body, url: &str) -> Result<Vec<u8>,
     crate::http::read_capped_body(body, MAX_PREVIEW_BYTES, false).map_err(|error| {
         if matches!(error, crate::http::CappedBodyReadError::TooLong) {
             return AppleMusicError::new(format!(
-                "the downloaded preview from {url} is larger than the {} MiB cap",
+                "the downloaded preview from {} is larger than the {} MiB cap",
+                escaped_url(url),
                 MAX_PREVIEW_BYTES / (1024 * 1024)
             ));
         }
-        AppleMusicError::new(format!("reading the preview from {url} failed: {error}"))
+        AppleMusicError::new(format!(
+            "reading the preview from {} failed: {error}",
+            escaped_url(url)
+        ))
     })
 }
 
@@ -387,13 +410,16 @@ fn read_capped_preview_body(body: &mut ureq::Body, url: &str) -> Result<Vec<u8>,
 ///
 /// `url` names the asset the body came from, so a decode failure names it too —
 /// including a replay's cached body, whose URL is the only hint at which track's
-/// preview would not decode (see [`PreviewCache`]). Like
-/// [`open_preview`]'s failures, the message echoes `url` raw: the caller
-/// validated it through `preview_url_problem` before the first fetch.
+/// preview would not decode (see [`PreviewCache`]). Like [`open_preview`]'s
+/// failures, the message escapes `url` with [`escaped_url`] so a Unicode
+/// format character in it cannot reach the terminal raw.
 fn decode_preview(url: &str, body: Arc<[u8]>) -> Result<DecodedPreview, AppleMusicError> {
     let encoded_bytes = u64::try_from(body.len()).unwrap_or(u64::MAX);
     let source = rodio::Decoder::new_mp4(Cursor::new(Arc::clone(&body))).map_err(|error| {
-        AppleMusicError::new(format!("decoding the preview from {url} failed: {error}"))
+        AppleMusicError::new(format!(
+            "decoding the preview from {} failed: {error}",
+            escaped_url(url)
+        ))
     })?;
     Ok(DecodedPreview {
         source,
