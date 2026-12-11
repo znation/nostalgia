@@ -39,6 +39,7 @@ fn to_text_round_trips_every_field() {
     settings.set_shaded(true);
     settings.set_window_position(Some((120.0, -40.5)));
     settings.set_title_format(Some("%n%a - %t".to_string()));
+    settings.set_skin(Some("/packs/classic.wsz".to_string()));
     settings.set_music_kit_user_token(Some("a.b.c".to_string()));
     settings.set_recently_played(vec!["song-3".to_string(), "song-1".to_string()]);
     assert_eq!(Settings::from_text(&settings.to_text()), settings);
@@ -820,6 +821,38 @@ fn title_format_round_trips_and_defaults_to_none() {
         Settings::from_text(&saved.to_text()).title_format(),
         Some("%% %x"),
         "an escaped or unknown token must survive the round trip"
+    );
+}
+
+// The `skin=` line round-trips like the other free-text rows: an unset path
+// writes none, an empty value clears it, and a path is carried verbatim for
+// the launch loader to open.
+#[test]
+fn skin_path_round_trips_and_defaults_to_none() {
+    let none = Settings::default();
+    assert_eq!(none.skin(), None);
+    assert!(
+        !none.to_text().contains("skin="),
+        "an unset skin writes no line"
+    );
+    assert_eq!(
+        Settings::from_text("volume=0.5\n").skin(),
+        None,
+        "a missing skin line must fall back to the base skin"
+    );
+    assert_eq!(
+        Settings::from_text("skin=\n").skin(),
+        None,
+        "an empty value must fall back to the base skin"
+    );
+
+    let mut saved = none.clone();
+    saved.set_skin(Some("/home/me/packs/classic.wsz".to_string()));
+    assert!(saved.to_text().contains("skin=/home/me/packs/classic.wsz"));
+    assert_eq!(
+        Settings::from_text(&saved.to_text()).skin(),
+        Some("/home/me/packs/classic.wsz"),
+        "a saved skin path must survive the round trip"
     );
 }
 

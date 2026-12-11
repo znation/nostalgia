@@ -267,6 +267,13 @@ impl Settings {
                 "title_format" => {
                     settings.title_format = non_empty(value);
                 }
+                // An empty value leaves the base skin; any other text is the
+                // pack path verbatim (`split_once` stops at the first `=`),
+                // so a path carrying punctuation survives the round trip for
+                // the launch loader to open.
+                "skin" => {
+                    settings.skin = non_empty(value);
+                }
                 // An empty or missing line leaves no track loaded; a
                 // non-empty value is the id verbatim (`split_once` stops at
                 // the first `=`), and an unknown or stale id falls back to

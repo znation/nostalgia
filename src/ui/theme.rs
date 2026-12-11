@@ -12,6 +12,8 @@ use std::sync::OnceLock;
 
 use iced::{Color, Font, Theme};
 
+use crate::skin::{Image, Skin};
+
 /// The chrome's full color palette as runtime data: one field per chrome
 /// color, plus the analyzer's ramp and peak marker. [`Colors::base()`] holds
 /// the Winamp 2.x base-skin values; a loaded skin pack supplies a different
@@ -105,6 +107,147 @@ impl Colors {
             analyzer_peak: Color::from_rgb8(150, 150, 150),
         }
     }
+
+    /// Derive a palette from a loaded pack.
+    ///
+    /// The face comes from `main.bmp`'s dominant color, the glyph colors from
+    /// `numbers.bmp`, `volume.bmp` and `balance.bmp` (each image's most
+    /// frequent color is treated as its background), and the playlist colors
+    /// from `pledit.txt`. The bevels, button faces, title bar and text colors
+    /// are derived from the face by the fractions documented on the private
+    /// `lighten`/`darken` helpers. A pack that supplies fewer images or color
+    /// tables still yields a complete palette: each missing input keeps the
+    /// corresponding [`Self::base`] value.
+    ///
+    /// The title tape's gold face, shadow and brushed fill always keep the
+    /// base values: the tape is drawn chrome and a classic pack has no
+    /// reliable color source for it.
+    #[must_use]
+    pub fn from_skin(skin: &Skin) -> Self {
+        let base = Self::base();
+        let face = skin
+            .images
+            .get("main.bmp")
+            .and_then(Image::dominant_color)
+            .map(color)
+            .unwrap_or(base.window_background);
+        let glyph = skin.images.get("numbers.bmp").and_then(glyph_color);
+        let volume = skin.images.get("volume.bmp").and_then(glyph_color);
+        let balance = skin.images.get("balance.bmp").and_then(glyph_color);
+        let title_bar_fill = darken(face, 0.10);
+        let row_highlight = skin
+            .playlist
+            .selected_bg
+            .map(color)
+            .unwrap_or_else(|| lighten(face, 0.30));
+        let button_face = lighten(face, 0.35);
+        let lcd_green = glyph.unwrap_or(base.lcd_green);
+        let led_on = glyph.unwrap_or(base.led_on);
+
+        let mut colors = Self {
+            window_background: face,
+            text: skin
+                .playlist
+                .normal
+                .map(color)
+                .unwrap_or_else(|| contrast(face)),
+            title_blue: row_highlight,
+            title_bar_fill,
+            title_text: contrast(title_bar_fill),
+            title_tape: base.title_tape,
+            title_tape_shadow: base.title_tape_shadow,
+            title_tape_brushed: base.title_tape_brushed,
+            lcd_green,
+            lcd_green_dim: scale(lcd_green, 0.35),
+            lcd_red: base.lcd_red,
+            row_highlight,
+            playing_row_text: skin
+                .playlist
+                .current
+                .map(color)
+                .unwrap_or_else(|| contrast(row_highlight)),
+            panel_edge_light: lighten(face, 0.20),
+            panel_edge_dark: darken(face, 0.12),
+            window_edge_outline: darken(face, 0.25),
+            button_face,
+            button_face_hovered: lighten(face, 0.40),
+            button_face_pressed: lighten(face, 0.26),
+            button_text: contrast(button_face),
+            button_edge_light: lighten(button_face, 0.25),
+            led_on,
+            led_off: darken(led_on, 0.80),
+            lcd_background: darken(face, 0.35),
+            lcd_inset_black: Color::from_rgb8(0, 0, 0),
+            volume_slider_fill: volume.unwrap_or(base.volume_slider_fill),
+            balance_slider_fill: balance.unwrap_or(base.balance_slider_fill),
+            eq_gain_low: base.eq_gain_low,
+            eq_gain_mid: base.eq_gain_mid,
+            eq_gain_high: base.eq_gain_high,
+            analyzer_ramp: base.analyzer_ramp,
+            analyzer_peak: base.analyzer_peak,
+        };
+
+        if skin.vis.len() >= 24 {
+            for (step, swatch) in colors.analyzer_ramp.iter_mut().enumerate() {
+                *swatch = color(skin.vis[step * 2]);
+            }
+            colors.analyzer_peak = color(skin.vis[skin.vis.len() - 1]);
+            colors.eq_gain_low = colors.analyzer_ramp[3];
+            colors.eq_gain_mid = colors.analyzer_ramp[8];
+            colors.eq_gain_high = colors.analyzer_ramp[11];
+        }
+        colors
+    }
+}
+
+/// Convert an 8-bit RGB triple to a color.
+fn color(rgb: [u8; 3]) -> Color {
+    Color::from_rgb8(rgb[0], rgb[1], rgb[2])
+}
+
+/// Multiply each channel by `fraction`, clamped to the color's range.
+///
+/// The alpha channel is kept, so a derived palette color is as opaque as the
+/// color it came from.
+fn scale(color: Color, fraction: f32) -> Color {
+    let channel = |value: f32| (value * fraction).clamp(0.0, 1.0);
+    Color::from_rgba(
+        channel(color.r),
+        channel(color.g),
+        channel(color.b),
+        color.a,
+    )
+}
+
+/// Scale each channel by `1 + fraction`: `lighten(face, 0.20)` adds 20% to
+/// every channel, so a face at half intensity becomes 60%.
+fn lighten(color: Color, fraction: f32) -> Color {
+    scale(color, 1.0 + fraction)
+}
+
+/// Scale each channel by `1 - fraction`: `darken(face, 0.20)` removes 20%
+/// from every channel, so a face at half intensity becomes 40%.
+fn darken(color: Color, fraction: f32) -> Color {
+    scale(color, 1.0 - fraction)
+}
+
+/// White or black, whichever contrasts with `color` by its luminance.
+///
+/// A color brighter than the midpoint gets black; a darker one gets white.
+fn contrast(color: Color) -> Color {
+    let luminance = 0.299 * color.r + 0.587 * color.g + 0.114 * color.b;
+    if luminance > 0.5 {
+        Color::from_rgb8(0, 0, 0)
+    } else {
+        Color::from_rgb8(255, 255, 255)
+    }
+}
+
+/// The most frequent color other than the image's own most frequent color,
+/// or `None` when the image is empty or draws one color only.
+fn glyph_color(image: &Image) -> Option<Color> {
+    let background = image.dominant_color()?;
+    image.dominant_color_except(background).map(color)
 }
 
 /// The process-wide palette, initialized once from [`Colors::base`] until a
@@ -114,6 +257,38 @@ static COLORS: OnceLock<Colors> = OnceLock::new();
 /// The palette every chrome color accessor reads.
 pub fn colors() -> &'static Colors {
     COLORS.get_or_init(Colors::base)
+}
+
+/// Install `colors` as the process-wide palette.
+///
+/// The first installer wins; a later call leaves the installed palette alone
+/// and returns `false`. [`boot_colors`] is the launch path that calls this
+/// before the first view reads an accessor.
+#[must_use]
+pub fn install_colors(colors: Colors) -> bool {
+    COLORS.set(colors).is_ok()
+}
+
+/// Resolve the launch palette from the saved `skin=` path.
+///
+/// `None` returns the base palette with no report. A readable pack is mapped
+/// through [`Colors::from_skin`]. A path that cannot be read or parsed falls
+/// back to the base palette with a report naming the path, the reason, and
+/// the fallback, for the caller to print once on stderr.
+#[must_use]
+pub fn boot_colors(path: Option<&str>) -> (Colors, Option<String>) {
+    let Some(path) = path else {
+        return (Colors::base(), None);
+    };
+    match crate::skin::load_file(std::path::Path::new(path)) {
+        Ok(skin) => (Colors::from_skin(&skin), None),
+        Err(error) => (Colors::base(), Some(skin_failure_report(path, &error))),
+    }
+}
+
+/// The one-line report a launch prints when its saved pack cannot be used.
+fn skin_failure_report(path: &str, error: &crate::skin::SkinError) -> String {
+    format!("could not load skin {path}: {error}; using the base skin")
 }
 
 /// The steel-blue window face every panel is drawn on, sampled from the
@@ -419,6 +594,10 @@ pub fn winamp_theme() -> Theme {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
+    use crate::skin::{Image, PlaylistColors, Skin};
+
     use super::*;
 
     #[test]
@@ -614,6 +793,194 @@ mod tests {
         assert!(face.r > window.r);
         assert!(hovered.r > face.r);
         assert!(pressed.r < face.r);
+    }
+
+    // A pack's face, glyph and playlist colors are mapped into the palette,
+    // and every chrome shade around them is derived from the face by the
+    // documented fractions. The fixture mirrors the acceptance pack: a
+    // mostly #101020 main.bmp, a #00cc44 numbers glyph, SelectedBG #204080,
+    // and a 24-row viscolor ramp.
+    #[test]
+    fn from_skin_maps_the_pack_colors_and_derives_the_chrome() {
+        let face = [0x10, 0x10, 0x20];
+        let glyph = [0x00, 0xcc, 0x44];
+        let selected = [0x20, 0x40, 0x80];
+        let normal = [0xaa, 0xbb, 0xcc];
+        let current = [0xff, 0xee, 0xdd];
+        let volume = [0x88, 0x44, 0x00];
+        let balance = [0x00, 0x44, 0x88];
+        let mut images = BTreeMap::new();
+        images.insert(
+            "main.bmp".to_string(),
+            Image::from_pixels(2, 2, vec![face, face, face, [0x20, 0x20, 0x30]]),
+        );
+        images.insert(
+            "numbers.bmp".to_string(),
+            Image::from_pixels(2, 2, vec![[0, 0, 0], [0, 0, 0], [0, 0, 0], glyph]),
+        );
+        images.insert(
+            "volume.bmp".to_string(),
+            Image::from_pixels(1, 3, vec![[0, 0, 0], [0, 0, 0], volume]),
+        );
+        images.insert(
+            "balance.bmp".to_string(),
+            Image::from_pixels(1, 3, vec![[0, 0, 0], [0, 0, 0], balance]),
+        );
+        let vis: Vec<[u8; 3]> = (0..24).map(|row| [row, row, row]).collect();
+        let skin = Skin {
+            images,
+            playlist: PlaylistColors {
+                normal: Some(normal),
+                current: Some(current),
+                selected_bg: Some(selected),
+                ..PlaylistColors::default()
+            },
+            vis,
+        };
+        let base = Colors::base();
+        let colors = Colors::from_skin(&skin);
+
+        assert_eq!(colors.window_background, color(face));
+        assert_eq!(colors.text, color(normal));
+        assert_eq!(colors.row_highlight, color(selected));
+        assert_eq!(colors.title_blue, color(selected));
+        assert_eq!(colors.playing_row_text, color(current));
+        assert_eq!(colors.lcd_green, color(glyph));
+        assert_eq!(colors.lcd_green_dim, scale(color(glyph), 0.35));
+        assert_eq!(colors.led_on, color(glyph));
+        assert_eq!(colors.led_off, darken(color(glyph), 0.80));
+        assert_eq!(colors.volume_slider_fill, color(volume));
+        assert_eq!(colors.balance_slider_fill, color(balance));
+        assert_eq!(colors.panel_edge_light, lighten(color(face), 0.20));
+        assert_eq!(colors.panel_edge_dark, darken(color(face), 0.12));
+        assert_eq!(colors.window_edge_outline, darken(color(face), 0.25));
+        assert_eq!(colors.title_bar_fill, darken(color(face), 0.10));
+        assert_eq!(colors.title_text, contrast(darken(color(face), 0.10)));
+        assert_eq!(colors.button_face, lighten(color(face), 0.35));
+        assert_eq!(colors.button_face_hovered, lighten(color(face), 0.40));
+        assert_eq!(colors.button_face_pressed, lighten(color(face), 0.26));
+        assert_eq!(colors.button_text, contrast(lighten(color(face), 0.35)));
+        assert_eq!(
+            colors.button_edge_light,
+            lighten(lighten(color(face), 0.35), 0.25)
+        );
+        assert_eq!(colors.lcd_background, darken(color(face), 0.35));
+        assert_eq!(colors.lcd_inset_black, Color::from_rgb8(0, 0, 0));
+        assert_eq!(colors.lcd_red, base.lcd_red);
+
+        // The tape is drawn chrome, so every pack keeps the base ribbon.
+        assert_eq!(colors.title_tape, base.title_tape);
+        assert_eq!(colors.title_tape_shadow, base.title_tape_shadow);
+        assert_eq!(colors.title_tape_brushed, base.title_tape_brushed);
+
+        // The ramp takes every even viscolor row and the peak takes the last
+        // row; the equalizer gains are steps 3, 8 and 11 of that ramp.
+        for (step, swatch) in colors.analyzer_ramp.iter().enumerate() {
+            let row = (step * 2) as u8;
+            assert_eq!(*swatch, Color::from_rgb8(row, row, row));
+        }
+        assert_eq!(colors.analyzer_peak, Color::from_rgb8(23, 23, 23));
+        assert_eq!(colors.eq_gain_low, colors.analyzer_ramp[3]);
+        assert_eq!(colors.eq_gain_mid, colors.analyzer_ramp[8]);
+        assert_eq!(colors.eq_gain_high, colors.analyzer_ramp[11]);
+    }
+
+    // A pack with only main.bmp still maps to a complete palette: the face
+    // and its derived shades come from the image, every missing input keeps
+    // its base value, and the tape stays base.
+    #[test]
+    fn from_skin_with_only_main_bmp_keeps_the_base_fallbacks() {
+        let face = [0x10, 0x10, 0x20];
+        let mut images = BTreeMap::new();
+        images.insert("main.bmp".to_string(), Image::from_pixels(1, 1, vec![face]));
+        let skin = Skin {
+            images,
+            playlist: PlaylistColors::default(),
+            vis: Vec::new(),
+        };
+        let base = Colors::base();
+        let colors = Colors::from_skin(&skin);
+
+        assert_eq!(colors.window_background, color(face));
+        assert_eq!(colors.text, contrast(color(face)));
+        assert_eq!(colors.row_highlight, lighten(color(face), 0.30));
+        assert_eq!(
+            colors.playing_row_text,
+            contrast(lighten(color(face), 0.30))
+        );
+        assert_eq!(colors.lcd_green, base.lcd_green);
+        assert_eq!(colors.led_on, base.led_on);
+        assert_eq!(colors.volume_slider_fill, base.volume_slider_fill);
+        assert_eq!(colors.balance_slider_fill, base.balance_slider_fill);
+        assert_eq!(colors.analyzer_ramp, base.analyzer_ramp);
+        assert_eq!(colors.analyzer_peak, base.analyzer_peak);
+        assert_eq!(colors.eq_gain_low, base.eq_gain_low);
+        assert_eq!(colors.eq_gain_mid, base.eq_gain_mid);
+        assert_eq!(colors.eq_gain_high, base.eq_gain_high);
+        assert_eq!(colors.title_tape, base.title_tape);
+        assert_eq!(colors.title_tape_shadow, base.title_tape_shadow);
+        assert_eq!(colors.title_tape_brushed, base.title_tape_brushed);
+
+        // Every field is a real color, not a transparent placeholder.
+        let fields = [
+            colors.window_background,
+            colors.text,
+            colors.title_blue,
+            colors.title_bar_fill,
+            colors.title_text,
+            colors.lcd_green,
+            colors.lcd_green_dim,
+            colors.lcd_red,
+            colors.row_highlight,
+            colors.playing_row_text,
+            colors.panel_edge_light,
+            colors.panel_edge_dark,
+            colors.window_edge_outline,
+            colors.button_face,
+            colors.button_face_hovered,
+            colors.button_face_pressed,
+            colors.button_text,
+            colors.button_edge_light,
+            colors.led_on,
+            colors.led_off,
+            colors.lcd_background,
+            colors.lcd_inset_black,
+            colors.volume_slider_fill,
+            colors.balance_slider_fill,
+            colors.eq_gain_low,
+            colors.eq_gain_mid,
+            colors.eq_gain_high,
+            colors.analyzer_peak,
+        ];
+        assert!(fields.iter().all(|color| color.a == 1.0));
+        assert!(colors.analyzer_ramp.iter().all(|color| color.a == 1.0));
+    }
+
+    #[test]
+    fn boot_colors_without_a_path_is_the_base_palette() {
+        assert_eq!(boot_colors(None), (Colors::base(), None));
+    }
+
+    #[test]
+    fn boot_colors_reports_a_missing_pack_and_keeps_the_base_palette() {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "nostalgia-missing-skin-{}-{nanos}.wsz",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let path = path.display().to_string();
+
+        let (colors, report) = boot_colors(Some(&path));
+
+        assert_eq!(colors, Colors::base());
+        let report = report.expect("a missing pack must be reported");
+        assert!(report.contains(&path), "{report}");
+        assert!(report.contains("could not read"), "{report}");
+        assert!(report.contains("base skin"), "{report}");
     }
 
     #[test]

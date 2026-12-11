@@ -161,6 +161,11 @@ pub struct Settings {
     /// names, and a name no device answers is reported while the default
     /// keeps playing.
     audio_device: Option<String>,
+    /// The `.wsz` skin pack path from the file's `skin=` line, or `None` for
+    /// the base skin. A hand-edit: the launch palette loader reads it before
+    /// the first view, and the player writes it back verbatim. The UI owns
+    /// this value, so [`Self::apply_to`] leaves it alone.
+    skin: Option<String>,
     /// Wrapped in [`Secret`] so printing a `Settings` snapshot — an
     /// `assert_eq!` failure, a log line, a panic payload — cannot leak the
     /// sign-in credential. The accessors below still hand out the value.
@@ -205,6 +210,7 @@ impl Default for Settings {
             keymap: Keymap::default(),
             fade_out_secs: DEFAULT_FADE_OUT_SECS,
             audio_device: None,
+            skin: None,
             music_kit_user_token: Secret::none(),
         }
     }
@@ -253,6 +259,7 @@ impl Settings {
             keymap: Keymap::default(),
             fade_out_secs: DEFAULT_FADE_OUT_SECS,
             audio_device: None,
+            skin: None,
             music_kit_user_token: Secret::none(),
         }
     }
@@ -460,6 +467,21 @@ impl Settings {
         self.audio_device = device;
     }
 
+    /// The `.wsz` skin pack path from the file's `skin=` line, or `None` for
+    /// the base skin. The launch reads it before the first view; the player
+    /// owns this value, so [`Self::apply_to`] deliberately leaves it alone.
+    #[must_use]
+    pub fn skin(&self) -> Option<&str> {
+        self.skin.as_deref()
+    }
+
+    /// Set the `.wsz` skin pack path, or `None` for the base skin. The player
+    /// calls this on its fresh snapshot before saving; [`Self::apply_to`]
+    /// deliberately leaves the value alone.
+    pub fn set_skin(&mut self, skin: Option<String>) {
+        self.skin = skin;
+    }
+
     /// The top-level browse list the library reopens on. The player owns this
     /// value, so it reads it back when saving and restores it from the loaded
     /// snapshot at boot.
@@ -596,6 +618,7 @@ impl Settings {
             keymap,
             fade_out_secs,
             audio_device,
+            skin,
             music_kit_user_token,
         } = self;
         *volume == other.volume
@@ -624,6 +647,7 @@ impl Settings {
             && *keymap == other.keymap
             && *fade_out_secs == other.fade_out_secs
             && *audio_device == other.audio_device
+            && *skin == other.skin
             && *music_kit_user_token == other.music_kit_user_token
     }
 

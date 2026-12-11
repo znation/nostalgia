@@ -78,6 +78,14 @@ pub fn init_ui(
     // here into boot. `exit_on_close_request` stays off: the daemon would keep
     // running after the main window closed, so `close_requests` forwards the
     // window manager's request to the update loop, which exits the process.
+    // Install the launch palette before the first view's `winamp_theme()`
+    // call reads it. A saved pack that cannot be read leaves the base palette
+    // installed and prints its one report here, at launch.
+    let (colors, skin_report) = theme::boot_colors(saved.skin());
+    let _ = theme::install_colors(colors);
+    if let Some(report) = skin_report {
+        eprintln!("{report}");
+    }
     let main_window = iced::window::Settings {
         decorations: false,
         resizable: false,

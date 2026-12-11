@@ -184,6 +184,14 @@ impl Settings {
             text.push_str(&one_line(format));
             text.push('\n');
         }
+        // A conditional line like `audio_device=` above: an unset skin writes
+        // none, so its absence means the base skin. A path is free text;
+        // `one_line` keeps it on one whole row like the format above.
+        if let Some(skin) = self.skin.as_deref() {
+            text.push_str("skin=");
+            text.push_str(&one_line(skin));
+            text.push('\n');
+        }
         // One line per keyboard override, after `title_format=` with the
         // other free-text rows: the action name and its canonical keysym (an
         // empty value is the unbound action). A `BTreeMap` keeps the lines in

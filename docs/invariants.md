@@ -1407,6 +1407,35 @@ the flat `#0D0D0D` field itself as the recess contract, so confirming the fix me
 reconstructing which app rows are the base skin's display surface, blocks, and playlist well
 (carrying a `unclear-invariant` validation gap).
 
+## Skin packs
+
+**Guarantee.** A settings file's `skin=<path>` line names a `.wsz` pack, and the launch installs
+that pack's palette before the first view reads a chrome color; with no `skin=` line the documented
+base-skin colors are installed unchanged. A readable pack's `main.bmp` dominant color becomes the
+window face, its bevels, title-bar fill, button faces and text are derived from that face by the
+fractions in `Colors::from_skin`, `numbers.bmp` supplies the LCD/LED glyph color, `volume.bmp` and
+`balance.bmp` their slider fills, and `pledit.txt`'s `Normal`, `Current` and `SelectedBG` the text,
+playing-row and highlight colors; a 24-row `viscolor.txt` supplies every even row as the analyzer
+ramp and the last row as its peak. Missing images and tables keep the base values, and the title
+tape always keeps the base ribbon because a classic pack has no reliable source for it. A path
+that cannot be read or parsed installs the base palette and prints exactly one stderr report
+naming the path, the reason, and the base-skin fallback, so a bad hand-edited line never prevents
+the launch from drawing.
+
+**Enforced by.** `theme::boot_colors` and `theme::install_colors` in `src/ui/theme.rs`, called by
+`init_ui` in `src/ui/mod.rs` before the iced application is built; `Colors::from_skin` in
+`src/ui/theme.rs`; `Skin::load_file` in `src/skin.rs`; `Settings::skin` and the `skin=` codec in
+`src/settings.rs` and `src/settings/text/{encode,mod}.rs`.
+
+**Pinned by.**
+- `from_skin_maps_the_pack_colors_and_derives_the_chrome` (in `src/ui/theme.rs`)
+- `from_skin_with_only_main_bmp_keeps_the_base_fallbacks` (in `src/ui/theme.rs`)
+- `boot_colors_without_a_path_is_the_base_palette` (in `src/ui/theme.rs`)
+- `boot_colors_reports_a_missing_pack_and_keeps_the_base_palette` (in `src/ui/theme.rs`)
+- `reads_a_pack_from_the_path_it_is_given` (in `src/skin.rs`)
+- `load_file_names_a_missing_path` (in `src/skin.rs`)
+- `skin_path_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)
+
 ## Settings persistence
 
 **Guarantee.** The values the user sets that outlive a track — volume, balance, Repeat, Shuffle, the

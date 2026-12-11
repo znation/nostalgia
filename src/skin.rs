@@ -10,6 +10,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{Cursor, Read};
+use std::path::Path;
 
 /// The images a classic skin may supply, in canonical lower-case form.
 const IMAGE_NAMES: [&str; 15] = [
@@ -158,6 +159,22 @@ impl Skin {
     }
 }
 
+/// Reads a pack from the file at `path`.
+///
+/// This is the launch path's entry point: it reads the file and hands the
+/// bytes to [`Skin::load`], naming the path when the file cannot be read.
+///
+/// # Errors
+///
+/// Returns [`SkinError`] when the file cannot be read or [`Skin::load`]
+/// rejects its bytes.
+pub fn load_file(path: &Path) -> Result<Skin, SkinError> {
+    let bytes = std::fs::read(path).map_err(|error| {
+        SkinError::new(None, format!("could not read {}: {error}", path.display()))
+    })?;
+    Skin::load(&bytes)
+}
+
 fn is_known(name: &str) -> bool {
     IMAGE_NAMES.contains(&name) || name == PLAYLIST_NAME || name == VISCOLOR_NAME
 }
@@ -173,6 +190,17 @@ pub struct Image {
 }
 
 impl Image {
+    /// Builds an image from top-down, row-major pixels for tests.
+    #[cfg(test)]
+    pub(crate) fn from_pixels(width: u32, height: u32, pixels: Vec<[u8; 3]>) -> Self {
+        assert_eq!(pixels.len(), (width * height) as usize);
+        Self {
+            width,
+            height,
+            pixels,
+        }
+    }
+
     /// The color at `(x, y)`, or `None` outside the image.
     pub fn pixel(&self, x: u32, y: u32) -> Option<[u8; 3]> {
         if x >= self.width || y >= self.height {
@@ -568,6 +596,28 @@ mod tests {
     }
 
     #[test]
+    fn reads_a_pack_from_the_path_it_is_given() {
+        let path = temp_path("skin-present");
+        let main = bmp_8(1, 1, &[FACE], &[0]);
+        std::fs::write(&path, zip_of(&[("main.bmp", &main)])).unwrap();
+
+        let skin = load_file(&path).expect("the written pack should load");
+
+        assert_eq!(skin.images["main.bmp"].dominant_color(), Some(FACE));
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    #[test]
+    fn load_file_names_a_missing_path() {
+        let path = temp_path("skin-missing");
+        let _ = std::fs::remove_file(&path);
+        let error = load_file(&path).unwrap_err();
+        let message = error.to_string();
+        assert!(message.contains(&path.display().to_string()), "{message}");
+        assert!(message.contains("could not read"), "{message}");
+    }
+
+    #[test]
     fn rejects_bytes_that_are_not_a_zip() {
         let error = Skin::load(b"not a zip archive").unwrap_err();
         assert!(error.to_string().contains("zip"), "{error}");
@@ -618,6 +668,14 @@ mod tests {
         let message = error.to_string();
         assert!(message.contains("main.bmp"), "{message}");
         assert!(message.contains("size"), "{message}");
+    }
+
+    fn temp_path(label: &str) -> std::path::PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!("nostalgia-{label}-{}-{nanos}", std::process::id()))
     }
 
     fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {

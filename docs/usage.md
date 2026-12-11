@@ -475,7 +475,9 @@ length, and `%%` a literal percent name the current track in both the window tit
 `Now Playing:` line (with a format set, the line carries the whole naming), an unknown token and a
 trailing lone `%` render verbatim instead of failing, and no line keeps the built-in naming the
 player has always shown (`<number><artist> - <title>`, with the number only when the track came
-from a list row and the artist only when the track has one). The classic keyboard table is editable
+from a list row and the artist only when the track has one). The skin pack is the file's
+`skin=<path>` line (a hand-edit: there is no menu row for it yet): a readable `.wsz` pack recolors
+the chrome at launch, and the base skin is used when the path cannot be read. The classic keyboard table is editable
 through `key-<action>=<keysym>` lines in the same file (a hand-edit: there is no menu row for it):
 the action names follow the classic keys — `next`, `previous`, `play`, `pause`, `stop`, `fade-out`,
 `repeat`, `shuffle`, `always-on-top`, `time-display`, `equalizer-panel`, `jump-file`,
