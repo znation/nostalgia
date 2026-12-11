@@ -103,7 +103,8 @@ pub fn init_ui(
             player.browse_cache = BrowseCache::beside_settings(store.cache_path().as_deref());
             player.adopt_saved_settings(saved.clone());
             let restore = handlers::browse::lists::restore_view(&mut player, saved.library_view());
-            (player, Task::batch([task, restore]))
+            let playlist = handlers::window::restore_playlist_window(&mut player);
+            (player, Task::batch([task, restore, playlist]))
         },
         update,
         view_for_window,

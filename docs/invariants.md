@@ -1406,6 +1406,13 @@ docked library, from the same `WinampPlayer` state:
   `✕` button publishes `Message::ClosePlaylistWindow`, which asks the window system to close that
   window. `Message::WindowClosed` clears the stored id and the PL button's pressed state, exactly
   as the window manager's close does.
+- The window's open state and position survive a relaunch: `playlist_window_visible` is saved as
+  `playlist_window_visible=<bool>` and `playlist_window_position` as
+  `playlist_window_position=<x>,<y>` (no line until a position is known). Opening or closing the
+  window keeps the flag in sync, and boot restores both through `adopt_saved_settings`, then
+  `restore_playlist_window` reopens the window at `playlist_launch_position`, whose point is
+  clamped inside the monitor like the main window's. A move of the playlist window stores only
+  `playlist_window_position`; a move of the main window stores only `window_position`.
 
 **Enforced by.** `screen::playlist::view_playlist` in `src/ui/screen/playlist.rs` stacks
 `views::view_playlist_title_bar` over `screen::library::view_library` with the footer from
@@ -1415,7 +1422,11 @@ docked library, from the same `WinampPlayer` state:
 `views::title_bar::title_bar_glyph_button` publishing `Message::ClosePlaylistWindow`;
 `handlers::window::playlist_window_dragged` and `handlers::window::close_playlist_window` act on
 the stored playlist id and return `Task::none()` with none open; `screen::view_for` routes the
-playlist id to `view_playlist`.
+playlist id to `view_playlist`. `handlers::window::window_moved` routes the playlist id to
+`playlist_window_position`; `handlers::window::restore_playlist_window` opens the window at boot
+through `playlist_window_settings(playlist_launch_position(saved))`, and `init_ui` batches it with
+the boot tasks; `playlist_launch_position` clamps through the same `clamp_into_monitor` as
+`launch_position`.
 
 **Pinned by.**
 - `playlist_title_bar_names_the_playlist_window` (in `src/ui/views/tests/playlist.rs`)
@@ -1425,6 +1436,11 @@ playlist id to `view_playlist`.
 - `main_window_view_keeps_the_main_title_bar` (in `src/ui/tests/playlist_window_tests.rs`)
 - `playlist_window_drag_schedules_work_only_with_an_open_playlist_id` (in `src/ui/tests/playlist_window_tests.rs`)
 - `close_playlist_window_schedules_work_only_with_an_open_playlist_id` (in `src/ui/tests/playlist_window_tests.rs`)
+- `playlist_window_restore_opens_only_when_the_saved_flag_holds` (in `src/ui/tests/window_tests.rs`)
+- `saved_playlist_window_state_is_adopted_at_boot` (in `src/ui/tests/window_tests.rs`)
+- `window_moved_stores_the_playlist_and_main_positions_independently` (in `src/ui/tests/window_tests.rs`)
+- `playlist_launch_position_clamps_the_saved_point_or_uses_the_default` (in `src/ui/tests/window_tests.rs`)
+- `playlist_window_state_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 
 ## Visualization window
 
@@ -1539,7 +1555,7 @@ nothing.
 **Guarantee.** The values the user sets that outlive a track — volume, balance, Repeat, Shuffle, the
 equalizer's on/off state, AUTO choice, preamp, ten band gains, and selected preset, the large readout's
 elapsed/remaining choice, the visualizer's spectrum/scope/off mode, the equalizer and library panels'
-shown/hidden choices, the LCD strip's always-on-top choice, the window's shade mode, the window's last screen position, the last-played track, the current track's whole-second resume position, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
+shown/hidden choices, the playlist window's open state, the LCD strip's always-on-top choice, the window's shade mode, the main and playlist windows' last screen positions, the last-played track, the current track's whole-second resume position, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
 loaded once before the first view is drawn and rewritten after any update that changes their snapshot, with the newest
 queued snapshot written once the worker is free: a burst of changes, such as a slider drag or key
 repeat, may collapse to its newest value instead of writing every intermediate one. An update that leaves the snapshot
@@ -1707,12 +1723,13 @@ Play arm reads beside `has_loaded_preview` — is pinned by
 (`src/apple_music/tests/transport.rs`): a Stop keeps the URL, a preview the
 backend refused leaves none, and a preview-less selection overwrites the
 remembered URL with none.
-The readout mode, the visualizer's spectrum/scope/off mode, the title's autoscroll choice, the two panel choices, the always-on-top choice, and the shade mode are the persisted
+The readout mode, the visualizer's spectrum/scope/off mode, the title's autoscroll choice, the two panel choices, the playlist window's open state, the always-on-top choice, and the shade mode are the persisted
 values not held in `AppState`: they live on `WinampPlayer::time_display`,
 `WinampPlayer::visualizer_visible` and `WinampPlayer::visualizer_scope` (the two flags
 `WinampPlayer::visualizer_mode` reads as one mode), `WinampPlayer::marquee_autoscroll`,
 `WinampPlayer::eq_panel_visible`,
-`WinampPlayer::library_panel_visible`, `WinampPlayer::always_on_top`, and
+`WinampPlayer::library_panel_visible`, `WinampPlayer::playlist_window_visible`,
+`WinampPlayer::always_on_top`, and
 `WinampPlayer::shaded`, `main` passes the loaded snapshot through to
 `WinampPlayer::adopt_saved_settings` (which restores them all before the first view), and
 `persist_settings_if_changed` copies them into the snapshot before comparing and saving. A missing
@@ -1720,20 +1737,26 @@ or malformed `time_display` line falls back to elapsed, a missing or malformed `
 falls back to unpinned, a missing or malformed `shade` line falls back to unshaded, and a missing
 or malformed `visualizer_mode` line falls back to the spectrum (an unknown word is rejected, and a
 file written before the three-state mode still parses its legacy `visualizer_visible=true|false`
-line as spectrum or hidden), a missing or malformed `autoscroll`, `eq_panel_visible`, or
-`library_panel_visible` line falls back to shown or autoscrolling respectively. The window's screen position is the eighth UI-owned value
-(`WinampPlayer::window_position`, restored by `adopt_saved_settings`): `Message::WindowMoved`,
-fed by `window_moved_message` from iced's `Moved` window event, stores it when the moved window is
-the main window's id and the update loop saves it as `window_position=<x>,<y>`, a line written
-only once a position is known; a playlist-window move is ignored here, since that window's position
-is not persisted yet. A missing line, or one
-that is not two finite numbers (`abc`, `10`, `NaN,5`, `inf,5`), leaves it unset and the window opens
-where the window system puts it; a set value is passed through `launch_position` as
+line as spectrum or hidden), a missing or malformed `autoscroll`, `eq_panel_visible`,
+`library_panel_visible`, or `playlist_window_visible` line falls back to shown, autoscrolling, or
+closed respectively. The main window's screen position (`WinampPlayer::window_position`) and the
+playlist editor window's (`WinampPlayer::playlist_window_position`) are UI-owned values restored
+by `adopt_saved_settings`: `Message::WindowMoved`, fed by `window_moved_message` from iced's
+`Moved` window event, stores the main position when the moved window is the main window's id and
+the playlist position when it is the playlist window's id, so a move of either window leaves the
+other's saved point alone. The update loop saves them as `window_position=<x>,<y>` and
+`playlist_window_position=<x>,<y>`, each line written only once that window's position is known. A
+missing line, or one that is not two finite numbers (`abc`, `10`, `NaN,5`, `inf,5`), leaves that
+position unset and the window opens where the window system puts it; a set value is passed through
+`launch_position` for the main window or `playlist_launch_position` for the playlist window as
 `Position::SpecificWith`, whose callback `clamp_into_monitor` clamps the point inside the monitor
 the window opens on at open time (each axis independently: beyond an edge snaps to monitor extent
 minus window extent, below zero snaps to zero, a monitor smaller than the window pins the axis at
-zero; the monitor's own origin is not queried). Wayland reports no
-moves, so no line is written there. The classic `A` key and Winamp's Ctrl+A reach
+zero; the monitor's own origin is not queried). At boot `init_ui` batches
+`handlers::window::restore_playlist_window` with the other boot tasks; when the restored
+`playlist_window_visible` flag holds it opens the playlist window at
+`playlist_launch_position(playlist_window_position)`, and otherwise leaves it closed. Wayland
+reports no moves, so neither line is written there. The classic `A` key and Winamp's Ctrl+A reach
 the same `Message::ToggleAlwaysOnTop` arm through `shortcuts::message_for`, so they flip the flag
 and schedule the same window-level call as the on-screen A controls. The saved always-on-top level
 waits for the window id every other window action uses: `window_id_resolved` stores the id, then
@@ -1761,10 +1784,11 @@ malformed values per key and reports each line it cannot use, and `apply_to` wri
 `set_eq_band` before restoring a preset through `apply_eq_preset`. `ui::init_ui` attaches the
 store to `WinampPlayer` and restores the snapshot through
 `WinampPlayer::adopt_saved_settings`, which restores `time_display`, the visualizer mode
-(`visualizer_visible` and `visualizer_scope`), `marquee_autoscroll`, `eq_panel_visible`, `library_panel_visible`, `always_on_top`, `shaded`, and
-`window_position` and records the snapshot; `update` calls
+(`visualizer_visible` and `visualizer_scope`), `marquee_autoscroll`, `eq_panel_visible`,
+`library_panel_visible`, `playlist_window_visible`, `always_on_top`, `shaded`,
+`window_position`, and `playlist_window_position` and records the snapshot; `update` calls
 `WinampPlayer::persist_settings_if_changed` once after every message, and that method copies
-the eight player-owned values into `Settings::from_state`, then compares that snapshot against the
+the player-owned values into `Settings::from_state`, then compares that snapshot against the
 last one before calling `settings::seam::SettingsWriter::save`. The autoscroll choice pinning lives
 in `saved_autoscroll_choice_is_restored_on_boot` (`src/ui/tests/toggle_persist_tests.rs`) and
 `toggle_autoscroll_reaches_the_saved_snapshot` (`src/ui/tests/toggle_persist_tests.rs`) and
@@ -1820,7 +1844,11 @@ arm those controls press.
 - `session_ready_refetches_only_the_flat_list_showing` (in `src/ui/tests/settings_tests.rs`)
 - `to_text_round_trips_every_field` (in `src/settings/tests.rs`)
 - `window_position_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
+- `playlist_window_state_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `window_moved_reaches_the_saved_snapshot` (in `src/ui/tests/window_tests.rs`)
+- `window_moved_stores_the_playlist_and_main_positions_independently` (in `src/ui/tests/window_tests.rs`)
+- `saved_playlist_window_state_is_adopted_at_boot` (in `src/ui/tests/window_tests.rs`)
+- `playlist_window_restore_opens_only_when_the_saved_flag_holds` (in `src/ui/tests/window_tests.rs`)
 - `saved_window_position_is_restored_on_boot` (in `src/ui/tests/window_tests.rs`)
 - `window_moved_message_maps_only_move_events` (in `src/ui/tests/ctrl_click_tests.rs`)
 - `launch_position_clamps_the_saved_point_or_uses_the_default` (in `src/ui/tests/window_tests.rs`)

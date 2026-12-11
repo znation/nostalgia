@@ -212,6 +212,16 @@ impl Settings {
                         key,
                     ),
                 ),
+                // A malformed value leaves the default closed playlist window.
+                "playlist_window_visible" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(
+                        parse_into(&mut settings.playlist_window_visible, value),
+                        number,
+                        key,
+                    ),
+                ),
                 // An empty or missing value leaves no token; any other text is
                 // the token verbatim (`split_once` stops at the first `=`).
                 // The shape check is `seed_session`'s job at boot, so the
@@ -238,6 +248,16 @@ impl Settings {
                     &mut beyond_cap,
                     unusable_value(
                         parse_window_position(&mut settings.window_position, value),
+                        number,
+                        key,
+                    ),
+                ),
+                // A malformed pair leaves the playlist position unset.
+                "playlist_window_position" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(
+                        parse_window_position(&mut settings.playlist_window_position, value),
                         number,
                         key,
                     ),

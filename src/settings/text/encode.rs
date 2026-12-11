@@ -150,10 +150,17 @@ impl Settings {
             "library_panel_visible={}\n",
             self.library_panel_visible
         ));
+        text.push_str(&format!(
+            "playlist_window_visible={}\n",
+            self.playlist_window_visible
+        ));
         text.push_str(&format!("always_on_top={}\n", self.always_on_top));
         text.push_str(&format!("shade={}\n", self.shade));
         if let Some((x, y)) = self.window_position {
             text.push_str(&format!("window_position={x},{y}\n"));
+        }
+        if let Some((x, y)) = self.playlist_window_position {
+            text.push_str(&format!("playlist_window_position={x},{y}\n"));
         }
         // The same line-based guard over the last-played id, from the same
         // seams: `one_line` keeps the `current_track=` row whole like the

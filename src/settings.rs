@@ -79,11 +79,13 @@ pub struct SavedPlaylist {
 ///
 /// The fields are private; build a state-backed snapshot with [`Settings::from_state`] and restore
 /// it with [`Settings::apply_to`]. `time_display_remaining`, `visualizer_mode`, `autoscroll`,
-/// `eq_panel_visible`, `library_panel_visible`, `always_on_top`, `shade`, `window_position`,
-/// `library_view`, and `music_kit_user_token`, like `eq_custom_presets`, `saved_playlists`, and
+/// `eq_panel_visible`, `library_panel_visible`, `playlist_window_visible`, `always_on_top`,
+/// `shade`, `window_position`, `playlist_window_position`, `library_view`, and
+/// `music_kit_user_token`, like `eq_custom_presets`, `saved_playlists`, and
 /// `recently_played`, are not held in [`AppState`]: `from_state` leaves them at their defaults —
-/// the elapsed readout, the spectrum visualizer, the autoscrolling title, both panels shown, an
-/// unpinned, unshaded window with no known position, Artists, no token, and empty lists — and the
+/// the elapsed readout, the spectrum visualizer, the autoscrolling title, both panels and the
+/// playlist window closed, an unpinned, unshaded window with no known position, Artists, no
+/// token, and empty lists — and the
 /// player overwrites them from its own values (the token through its
 /// [`crate::apple_music::AppleMusicService`]) before saving. `current_track` is the last-played
 /// track id, held in [`AppState`]: the snapshot carries it straight from the state, and `apply_to`
@@ -117,9 +119,18 @@ pub struct Settings {
     autoscroll: bool,
     eq_panel_visible: bool,
     library_panel_visible: bool,
+    /// Whether the separate playlist editor window is open. The player owns
+    /// this value, so it reads it back when saving and restores it from the
+    /// loaded snapshot at boot, reopening the window when it holds.
+    playlist_window_visible: bool,
     always_on_top: bool,
     shade: bool,
     window_position: Option<(f32, f32)>,
+    /// The playlist editor window's last reported screen position, if one
+    /// was saved. The player owns this value, so it reads it back when saving
+    /// and restores it from the loaded snapshot at boot, like
+    /// [`Self::window_position`] for the main window.
+    playlist_window_position: Option<(f32, f32)>,
     library_view: LibraryView,
     /// The resume position, in whole seconds, the current track reached,
     /// keyed by song id — the state's [`AppState::resume_positions`] carried
@@ -200,9 +211,11 @@ impl Default for Settings {
             autoscroll: true,
             eq_panel_visible: true,
             library_panel_visible: true,
+            playlist_window_visible: false,
             always_on_top: false,
             shade: false,
             window_position: None,
+            playlist_window_position: None,
             library_view: LibraryView::Artists,
             resume_positions: BTreeMap::new(),
             notes: BTreeMap::new(),
@@ -246,9 +259,11 @@ impl Settings {
             autoscroll: true,
             eq_panel_visible: true,
             library_panel_visible: true,
+            playlist_window_visible: false,
             always_on_top: false,
             shade: false,
             window_position: None,
+            playlist_window_position: None,
             library_view: LibraryView::Artists,
             resume_positions: state.resume_positions.clone(),
             notes: state.notes.clone(),
@@ -341,6 +356,21 @@ impl Settings {
         self.library_panel_visible = visible;
     }
 
+    /// Whether the separate playlist editor window is open. The player owns
+    /// this value, so it reads it back when saving and restores it from the
+    /// loaded snapshot at boot.
+    #[must_use]
+    pub fn playlist_window_visible(&self) -> bool {
+        self.playlist_window_visible
+    }
+
+    /// Set whether the playlist editor window is open. The player calls this
+    /// on its fresh snapshot before saving; [`Self::apply_to`] deliberately
+    /// leaves the UI-owned flag alone.
+    pub fn set_playlist_window_visible(&mut self, visible: bool) {
+        self.playlist_window_visible = visible;
+    }
+
     /// Whether the window is pinned above other windows. The player owns this
     /// value, so it reads it back when saving and restores it from the loaded
     /// snapshot at boot.
@@ -385,6 +415,21 @@ impl Settings {
     /// UI-owned value alone.
     pub fn set_window_position(&mut self, position: Option<(f32, f32)>) {
         self.window_position = position;
+    }
+
+    /// The playlist editor window's last reported screen position, if one was
+    /// saved. The player owns this value, so it reads it back when saving and
+    /// restores it from the loaded snapshot at boot.
+    #[must_use]
+    pub fn playlist_window_position(&self) -> Option<(f32, f32)> {
+        self.playlist_window_position
+    }
+
+    /// Set the playlist editor window's screen position. The player calls this
+    /// on its fresh snapshot before saving; [`Self::apply_to`] deliberately
+    /// leaves the UI-owned value alone.
+    pub fn set_playlist_window_position(&mut self, position: Option<(f32, f32)>) {
+        self.playlist_window_position = position;
     }
 
     /// The saved `MusicKit` sign-in's user token, if the settings file carries
@@ -608,9 +653,11 @@ impl Settings {
             autoscroll,
             eq_panel_visible,
             library_panel_visible,
+            playlist_window_visible,
             always_on_top,
             shade,
             window_position,
+            playlist_window_position,
             library_view,
             resume_positions,
             notes,
@@ -637,9 +684,11 @@ impl Settings {
             && *autoscroll == other.autoscroll
             && *eq_panel_visible == other.eq_panel_visible
             && *library_panel_visible == other.library_panel_visible
+            && *playlist_window_visible == other.playlist_window_visible
             && *always_on_top == other.always_on_top
             && *shade == other.shade
             && *window_position == other.window_position
+            && *playlist_window_position == other.playlist_window_position
             && *library_view == other.library_view
             && *resume_positions == other.resume_positions
             && *notes == other.notes

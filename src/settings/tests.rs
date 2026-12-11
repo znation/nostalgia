@@ -35,9 +35,11 @@ fn to_text_round_trips_every_field() {
     settings.set_autoscroll(false);
     settings.set_eq_panel_visible(false);
     settings.set_library_panel_visible(false);
+    settings.set_playlist_window_visible(true);
     settings.set_always_on_top(true);
     settings.set_shaded(true);
     settings.set_window_position(Some((120.0, -40.5)));
+    settings.set_playlist_window_position(Some((300.0, 40.0)));
     settings.set_title_format(Some("%n%a - %t".to_string()));
     settings.set_skin(Some("/packs/classic.wsz".to_string()));
     settings.set_music_kit_user_token(Some("a.b.c".to_string()));
@@ -51,6 +53,11 @@ fn to_text_round_trips_every_field() {
     assert!(!Settings::from_text(&settings.to_text()).autoscroll());
     assert!(!Settings::from_text(&settings.to_text()).eq_panel_visible());
     assert!(!Settings::from_text(&settings.to_text()).library_panel_visible());
+    assert!(Settings::from_text(&settings.to_text()).playlist_window_visible());
+    assert_eq!(
+        Settings::from_text(&settings.to_text()).playlist_window_position(),
+        Some((300.0, 40.0))
+    );
     assert!(Settings::from_text(&settings.to_text()).always_on_top());
     assert!(Settings::from_text(&settings.to_text()).shaded());
 
@@ -784,6 +791,40 @@ fn window_position_round_trips_and_ignores_malformed_values() {
     }
 }
 
+// The playlist window's flags are persisted beside the library panel's and the
+// main window's position, each with its own line and default, and share the
+// main position line's pair syntax.
+#[test]
+fn playlist_window_state_round_trips_and_ignores_malformed_values() {
+    let mut settings = Settings::default();
+    assert!(!settings.playlist_window_visible());
+    assert!(!settings.to_text().contains("playlist_window_position"));
+    assert!(settings.to_text().contains("playlist_window_visible=false"));
+
+    settings.set_playlist_window_visible(true);
+    settings.set_playlist_window_position(Some((300.0, -40.5)));
+    let written = settings.to_text();
+    assert!(written.contains("playlist_window_visible=true"));
+    assert!(written.contains("playlist_window_position=300,-40.5"));
+    let back = Settings::from_text(&written);
+    assert!(back.playlist_window_visible());
+    assert_eq!(back.playlist_window_position(), Some((300.0, -40.5)));
+
+    let unknown =
+        Settings::from_text("playlist_window_visible=maybe\nplaylist_window_position=abc\n");
+    assert!(!unknown.playlist_window_visible());
+    assert_eq!(unknown.playlist_window_position(), None);
+
+    for bad in ["abc", "10", "NaN,5", "inf,5", "5,-inf", "1,2,3"] {
+        assert_eq!(
+            Settings::from_text(&format!("playlist_window_position={bad}\n"))
+                .playlist_window_position(),
+            None,
+            "{bad:?} must leave the playlist position unset"
+        );
+    }
+}
+
 // The `title_format=` line round-trips like the other free-text rows: an
 // unset format writes none, an empty value clears, and the tokens are
 // carried verbatim for the presentation layer to render.
@@ -1256,6 +1297,14 @@ fn scalars_match_reports_a_changed_scalar() {
     let mut moved = Settings::default();
     moved.set_window_position(Some((12.0, 34.0)));
     assert!(!base.scalars_match(&moved));
+
+    let mut playlist_open = Settings::default();
+    playlist_open.set_playlist_window_visible(true);
+    assert!(!base.scalars_match(&playlist_open));
+
+    let mut playlist_moved = Settings::default();
+    playlist_moved.set_playlist_window_position(Some((5.0, 6.0)));
+    assert!(!base.scalars_match(&playlist_moved));
 
     let mut view = Settings::default();
     view.set_library_view(LibraryView::Playlists);

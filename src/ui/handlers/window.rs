@@ -35,10 +35,11 @@ pub(in crate::ui) fn window_title(player: &WinampPlayer, window: iced::window::I
     }
 }
 
-/// The window system moved a window: remember the main window's screen
-/// position so the update loop's settings comparison saves it. A playlist
-/// window's move is ignored here; its position is not persisted yet. The
-/// drag's burst of moves collapses in the background writer.
+/// The window system moved a window: remember the main window's or the
+/// playlist editor window's screen position, each in its own field, so the
+/// update loop's settings comparison saves it without disturbing the other
+/// window's saved point. The drag's burst of moves collapses in the background
+/// writer.
 pub(in crate::ui) fn window_moved(
     player: &mut WinampPlayer,
     id: iced::window::Id,
@@ -46,21 +47,42 @@ pub(in crate::ui) fn window_moved(
 ) -> Task<Message> {
     if player.window_id == Some(id) {
         player.window_position = Some((point.x, point.y));
+    } else if player.playlist_window == Some(id) {
+        player.playlist_window_position = Some((point.x, point.y));
     }
     Task::none()
 }
 
 /// The playlist editor window's settings: an undecorated, unresizable
-/// 550×320 window titled by [`window_title`]. Closing it through the window
-/// manager closes just that window (the default `exit_on_close_request`), and
-/// the resulting `Message::WindowClosed` clears the player's state.
-pub(in crate::ui) fn playlist_window_settings() -> iced::window::Settings {
+/// 550×320 window titled by [`window_title`], at `position`. Closing it
+/// through the window manager closes just that window (the default
+/// `exit_on_close_request`), and the resulting `Message::WindowClosed` clears
+/// the player's state.
+pub(in crate::ui) fn playlist_window_settings(
+    position: iced::window::Position,
+) -> iced::window::Settings {
     iced::window::Settings {
         size: iced::Size::new(550.0, 320.0),
+        position,
         decorations: false,
         resizable: false,
         ..Default::default()
     }
+}
+
+/// Reopen the playlist editor window at boot when the saved flag says it was
+/// open, at its saved position. With the flag clear (or no saved position) the
+/// window stays closed, or opens where the window system puts it. The stored
+/// id lets a later `Message::WindowClosed` clear the flag.
+pub(in crate::ui) fn restore_playlist_window(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.playlist_window_visible {
+        return Task::none();
+    }
+    let (id, open) = iced::window::open(playlist_window_settings(playlist_launch_position(
+        player.playlist_window_position,
+    )));
+    player.playlist_window = Some(id);
+    open.map(Message::WindowOpened)
 }
 
 /// The player row's PL button and Alt+E: open the playlist editor window when
@@ -74,7 +96,9 @@ pub(in crate::ui) fn toggle_playlist_window(player: &mut WinampPlayer) -> Task<M
         player.playlist_window_visible = false;
         return iced::window::close(id);
     }
-    let (id, open) = iced::window::open(playlist_window_settings());
+    let (id, open) = iced::window::open(playlist_window_settings(playlist_launch_position(
+        player.playlist_window_position,
+    )));
     player.playlist_window = Some(id);
     player.playlist_window_visible = true;
     open.map(Message::WindowOpened)
@@ -197,6 +221,37 @@ pub(in crate::ui) fn clamp_into_monitor(
 fn clamped_saved_position(window: iced::Size, monitor: iced::Size) -> iced::Point {
     let (x, y) = SAVED_LAUNCH_POSITION.get().copied().unwrap_or((0.0, 0.0));
     clamp_into_monitor(iced::Point::new(x, y), window, monitor)
+}
+
+/// The playlist editor window's launch position, stashed where its plain `fn`
+/// pointer can reach it (a `fn` cannot close over the saved point). The
+/// playlist window can open again after a move, so `playlist_launch_position`
+/// replaces the slot each time; a poisoned lock falls back to the origin.
+static PLAYLIST_LAUNCH_POSITION: std::sync::Mutex<Option<(f32, f32)>> = std::sync::Mutex::new(None);
+
+fn clamped_playlist_position(window: iced::Size, monitor: iced::Size) -> iced::Point {
+    let (x, y) = PLAYLIST_LAUNCH_POSITION
+        .lock()
+        .ok()
+        .and_then(|saved| *saved)
+        .unwrap_or((0.0, 0.0));
+    clamp_into_monitor(iced::Point::new(x, y), window, monitor)
+}
+
+/// Where the playlist editor window opens: its saved screen position, or the
+/// window system's choice when none was saved. Like [`launch_position`], the
+/// saved point is clamped inside the monitor the window opens on at creation
+/// time, so a point saved for a monitor that is no longer there reopens on
+/// screen.
+pub(in crate::ui) fn playlist_launch_position(saved: Option<(f32, f32)>) -> iced::window::Position {
+    if let Some((x, y)) = saved {
+        if let Ok(mut slot) = PLAYLIST_LAUNCH_POSITION.lock() {
+            *slot = Some((x, y));
+        }
+        iced::window::Position::SpecificWith(clamped_playlist_position)
+    } else {
+        iced::window::Position::Default
+    }
 }
 
 /// Where the window opens: the saved screen position, or the window

@@ -5,6 +5,67 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Playlist editor window, part 4/4: remembering the window (requires part 3/4 landed) (planned 2026-12-11 by the plan role; split 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
+
+**Why:** Winamp remembers whether the playlist editor was open and where it
+sat; part 3's window forgets both on relaunch, while the main window already
+saves `window_position=` and the shade/panel flags.
+
+**Approach:**
+
+- `src/settings.rs`: add `playlist_window_visible: bool` (default `false`) and
+  `playlist_window_position: Option<(f32, f32)>`, with
+  `playlist_window_visible()`/`set_playlist_window_visible` and
+  `playlist_window_position()`/`set_playlist_window_position`, included in the
+  derived equality.
+- `src/settings/text/{encode,mod}.rs`: write
+  `playlist_window_visible=<bool>` beside `library_panel_visible=` and a
+  conditional `playlist_window_position=<x>,<y>` beside `window_position=` (no
+  line when unset); parse it with `parse_into` and the existing
+  `parse_window_position`, reporting an unusable value like the neighbouring
+  keys.
+- `src/ui/player/persist.rs`: `persist_settings_if_changed` snapshots
+  `self.playlist_window_visible` and `self.playlist_window_position`;
+  `adopt_saved_settings` restores both.
+- `src/ui/mod.rs` boot: after `adopt_saved_settings`, batch
+  `handlers::window::restore_playlist_window(&mut player)`, which opens the
+  window (through `playlist_window_settings`) when the restored flag holds, at
+  `playlist_launch_position(player.playlist_window_position)`, and stores its
+  id.
+- `src/ui/handlers/window.rs`: `playlist_window_settings` takes the launch
+  `Position`; add `playlist_launch_position(saved)` with its own
+  `PLAYLIST_LAUNCH_POSITION: OnceLock<(f32, f32)>` and a
+  `clamped_playlist_position` counterpart to `clamped_saved_position`, sharing
+  `clamp_into_monitor`; `window_moved` stores `playlist_window_position` when
+  the moved id is `playlist_window` and `window_position` when it is
+  `window_id`; `toggle_playlist_window` and the `WindowClosed` arm keep
+  `playlist_window_visible` in sync.
+- Tests: `src/settings/tests.rs` and the text parse/encode tests for the two
+  lines and a bad position; `src/ui/tests/window_tests.rs` for boot restore
+  (true opens, false does not), a playlist move storing its own position, and
+  independence from the main position; the clamp test for the playlist launch
+  position.
+- `docs/usage.md`: add the playlist window's open state and position to the
+  persisted-settings paragraph. `docs/invariants.md`: extend `## Settings
+  persistence` and `## Playlist window`.
+
+**Files touched:** `src/settings.rs`, `src/settings/text/{encode,mod}.rs`,
+`src/settings/tests.rs`, `src/ui/player/persist.rs`, `src/ui/mod.rs`,
+`src/ui/handlers/window.rs`, `src/ui/tests/window_tests.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance:**
+
+- Opening or closing the playlist window writes
+  `playlist_window_visible=true`/`false`; the next launch opens it exactly when
+  the saved value is true.
+- Moving the playlist window writes `playlist_window_position=<x>,<y>`; the next
+  launch reopens it there, clamped on-screen like the main window when the
+  saved point is off-screen.
+- Moving the playlist window does not change `window_position=`, and moving the
+  main window does not change `playlist_window_position=`.
+- `make check` passes.
+
 ### Skins: load a .wsz skin pack, part 4/4: the Preferences skin row (requires part 3/4 landed) (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
 
 **Why:** after part 3/4 a pack can be selected only by hand-editing the

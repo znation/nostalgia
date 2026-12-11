@@ -19,8 +19,9 @@ impl WinampPlayer {
     /// without a save call in each handler; an unchanged snapshot writes
     /// nothing, which keeps timer and backend poll messages from touching the
     /// file. The snapshot also carries the player-owned readout mode,
-    /// visualizer choice, autoscroll choice, panel choices, always-on-top
-    /// flag, shade mode, and window position, and the saved `MusicKit`
+    /// visualizer choice, autoscroll choice, panel choices, playlist window
+    /// open state, always-on-top flag, shade mode, window position, and
+    /// playlist window position, and the saved `MusicKit`
     /// sign-in's user token — read from the
     /// service's session, so a browser sign-in's first persist after it lands
     /// records the token with no dedicated save call, while a no-session run
@@ -67,9 +68,11 @@ impl WinampPlayer {
         snapshot.set_autoscroll(self.marquee_autoscroll);
         snapshot.set_eq_panel_visible(self.eq_panel_visible);
         snapshot.set_library_panel_visible(self.library_panel_visible);
+        snapshot.set_playlist_window_visible(self.playlist_window_visible);
         snapshot.set_always_on_top(self.always_on_top);
         snapshot.set_shaded(self.shaded);
         snapshot.set_window_position(self.window_position);
+        snapshot.set_playlist_window_position(self.playlist_window_position);
         let token = self.apple_music_service.session_user_token().or_else(|| {
             self.saved_settings
                 .music_kit_user_token()
@@ -176,10 +179,11 @@ impl WinampPlayer {
 
     /// Adopt the snapshot `main` loaded before the first view: restore the
     /// player-owned readout mode, visualizer choice, autoscroll choice,
-    /// panel choices, always-on-top flag, shade mode, and window position and
-    /// remember the snapshot so the update loop's first comparison does not
-    /// re-save it. The state-backed values were already applied to `AppState`
-    /// by `main`, so this touches only those eight UI-owned values. The saved
+    /// panel choices, playlist window open state, always-on-top flag, shade
+    /// mode, window position, and playlist window position and remember the
+    /// snapshot so the update loop's first comparison does not re-save it. The
+    /// state-backed values were already applied to `AppState` by `main`, so
+    /// this touches only its own UI-owned values. The saved
     /// browse list is left alone:
     /// `handlers::browse::lists::restore_view` opens it as a task, and the saved
     /// sign-in token is left alone too: `main` passed it to `init_service` for
@@ -196,9 +200,11 @@ impl WinampPlayer {
         self.marquee_autoscroll = saved.autoscroll();
         self.eq_panel_visible = saved.eq_panel_visible();
         self.library_panel_visible = saved.library_panel_visible();
+        self.playlist_window_visible = saved.playlist_window_visible();
         self.always_on_top = saved.always_on_top();
         self.shaded = saved.shaded();
         self.window_position = saved.window_position();
+        self.playlist_window_position = saved.playlist_window_position();
         self.title_format = saved.title_format().map(str::to_string);
         self.keymap = saved.keymap().clone();
         self.fade_out_secs = saved.fade_out_secs();

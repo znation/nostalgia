@@ -62,9 +62,9 @@ pub(in crate::ui) struct WinampPlayer {
     /// clears it when the window manager closes the window.
     pub(in crate::ui) playlist_window: Option<iced::window::Id>,
     /// Whether the playlist editor window is open. The PL button is sunken
-    /// while it holds and a second press closes the window. The flag is layout
-    /// state only, set and cleared with [`Self::playlist_window`]; it is not
-    /// persisted yet, so a relaunch starts with no playlist window.
+    /// while it holds and a second press closes the window. The flag is set
+    /// and cleared with [`Self::playlist_window`], saved with the settings,
+    /// and restored at boot so a relaunch reopens the window.
     pub(in crate::ui) playlist_window_visible: bool,
     /// The visualization window's id while it is open, `None` while it is
     /// closed. `Message::ToggleVisualizationWindow` opens one with
@@ -83,6 +83,10 @@ pub(in crate::ui) struct WinampPlayer {
     /// with the settings so the next launch opens there. `None` until a move
     /// event arrives (none do on Wayland).
     pub(in crate::ui) window_position: Option<(f32, f32)>,
+    /// The playlist editor window's last screen position reported by the
+    /// window system, saved and restored independently of the main window's
+    /// position. `None` until a move event arrives (none do on Wayland).
+    pub(in crate::ui) playlist_window_position: Option<(f32, f32)>,
     /// Whether Control is held, tracked from modifier events so a click on Previous or Next can
     /// jump to the list's edge instead of stepping. Not saved in settings.
     pub(in crate::ui) control_held: bool,
@@ -665,6 +669,7 @@ impl WinampPlayer {
             visualization_window: None,
             shaded: false,
             window_position: None,
+            playlist_window_position: None,
             remote_commands: None,
             control_held: false,
             shift_held: false,

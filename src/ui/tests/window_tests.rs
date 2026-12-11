@@ -38,10 +38,10 @@ fn window_moved_reaches_the_saved_snapshot() {
     assert_eq!(store.snapshots().len(), 1);
 }
 
-// Part 2 opens the playlist window without persisting its position: a move of
-// that window must not overwrite the main window's saved point.
+// Each window's move lands in its own saved position: the playlist window's
+// point never overwrites the main window's, and vice versa.
 #[test]
-fn window_moved_ignores_a_playlist_window_position() {
+fn window_moved_stores_the_playlist_and_main_positions_independently() {
     let (mut player, _state) = player_with_window_id();
     let store = MemorySettingsStore::default();
     player.settings_store = Some(Box::new(store.clone()));
@@ -54,22 +54,50 @@ fn window_moved_ignores_a_playlist_window_position() {
         &mut player,
         Message::WindowMoved(main, iced::Point::new(300.0, 200.0)),
     );
+    assert_eq!(player.window_position, Some((300.0, 200.0)));
+    assert_eq!(player.playlist_window_position, None);
+
     let _ = update(
         &mut player,
         Message::WindowMoved(playlist, iced::Point::new(10.0, 20.0)),
     );
+    assert_eq!(player.window_position, Some((300.0, 200.0)));
+    assert_eq!(player.playlist_window_position, Some((10.0, 20.0)));
 
     let snapshots = store.snapshots();
-    assert_eq!(snapshots.len(), 1);
-    assert_eq!(snapshots[0].window_position(), Some((300.0, 200.0)));
-    assert_eq!(player.window_position, Some((300.0, 200.0)));
+    let last = snapshots.last().expect("both moves save a snapshot");
+    assert_eq!(last.window_position(), Some((300.0, 200.0)));
+    assert_eq!(last.playlist_window_position(), Some((10.0, 20.0)));
+}
+
+#[test]
+fn playlist_window_restore_opens_only_when_the_saved_flag_holds() {
+    let (mut player, _state) = test_player();
+    player.playlist_window_visible = false;
+    assert!(
+        player.playlist_window.is_none(),
+        "a fresh player has no playlist window"
+    );
+
+    let _ = crate::ui::handlers::window::restore_playlist_window(&mut player);
+    assert!(
+        player.playlist_window.is_none(),
+        "a saved closed flag must leave the playlist window closed"
+    );
+
+    player.playlist_window_visible = true;
+    let _ = crate::ui::handlers::window::restore_playlist_window(&mut player);
+    assert!(
+        player.playlist_window.is_some(),
+        "a saved open flag must reopen the playlist window"
+    );
 }
 
 #[test]
 fn playlist_window_settings_are_undecorated_and_fixed_size() {
     use crate::ui::handlers::window::playlist_window_settings;
 
-    let settings = playlist_window_settings();
+    let settings = playlist_window_settings(iced::window::Position::Default);
     assert_eq!(settings.size, iced::Size::new(550.0, 320.0));
     assert!(!settings.decorations);
     assert!(!settings.resizable);
@@ -194,6 +222,44 @@ fn saved_window_position_is_restored_on_boot() {
 
     player.adopt_saved_settings(Settings::default());
     assert_eq!(player.window_position, None);
+}
+
+#[test]
+fn saved_playlist_window_state_is_adopted_at_boot() {
+    let (mut player, _state) = test_player();
+    let mut saved = Settings::default();
+    saved.set_playlist_window_visible(true);
+    saved.set_playlist_window_position(Some((10.0, -20.0)));
+
+    player.adopt_saved_settings(saved);
+    assert!(player.playlist_window_visible);
+    assert_eq!(player.playlist_window_position, Some((10.0, -20.0)));
+
+    player.adopt_saved_settings(Settings::default());
+    assert!(!player.playlist_window_visible);
+    assert_eq!(player.playlist_window_position, None);
+}
+
+#[test]
+fn playlist_launch_position_clamps_the_saved_point_or_uses_the_default() {
+    use crate::ui::handlers::window::playlist_launch_position;
+
+    let iced::window::Position::SpecificWith(clamp) =
+        playlist_launch_position(Some((2000.0, 60.0)))
+    else {
+        panic!("a saved playlist point must use the clamping position");
+    };
+    assert_eq!(
+        clamp(
+            iced::Size::new(200.0, 100.0),
+            iced::Size::new(1280.0, 720.0)
+        ),
+        iced::Point::new(1080.0, 60.0)
+    );
+    assert!(matches!(
+        playlist_launch_position(None),
+        iced::window::Position::Default
+    ));
 }
 
 #[test]
