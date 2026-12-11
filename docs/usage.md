@@ -101,8 +101,8 @@ and rolled up as the 14px strip when it was left that way; closing it and reopen
 same run also keeps the rolled-up state. Moving it leaves the main window's saved position alone
 (and vice versa). The options menu's `Visualization window: Shown/Hidden` row opens
 or closes a separate undecorated 480×270 visualization window titled `NOSTALGIA VISUALIZATION`,
-leaving the main window and its saved position alone; pressing the row again, or the window's `✕`
-title-bar button, closes it. The window remembers whether it was open and where it sat: the next
+leaving the main window and its saved position alone; pressing the row again, the window's `✕`
+title-bar button, or Ctrl+Shift+E (the rebindable `visualization-window` action) closes it. The window remembers whether it was open and where it sat: the next
 launch reopens it when it was open, at its saved spot clamped on screen, and moving it leaves the
 main and playlist windows' saved positions alone (and vice versa). The window's title band is draggable to move only that window, and
 the band frames the live visualization field: the same fine analyzer the LCD draws, scaled to the
@@ -367,7 +367,9 @@ transport row, the shade strip, or the library footer, does the same, while a pl
 song. Ctrl+W rolls the window up into shade mode and back, like the title
 bar's shade button. Ctrl+P opens and closes the Preferences panel exactly like the OPTIONS
 menu's `Preferences...` row, restoring a shaded window first. Ctrl+L opens and closes the Play
-URL panel exactly like the OPTIONS menu's `Play URL...` row, restoring a shaded window first. Delete removes the selected song row from the showing songs list, like
+URL panel exactly like the OPTIONS menu's `Play URL...` row, restoring a shaded window first.
+Ctrl+Shift+E opens and closes the separate visualization window exactly like the OPTIONS menu's
+`Visualization window: Shown/Hidden` row. Delete removes the selected song row from the showing songs list, like
 Winamp's playlist editor's Remove selected: a no-op with no selection or on any list the shared
 songs buffer does not show, and it rides the same plain-key gate Backspace does: chords keep
 their window-manager meaning, so even Shift does not reach it.
@@ -525,6 +527,7 @@ through `key-<action>=<keysym>` lines in the same file (a hand-edit: there is no
 the action names follow the classic keys — `next`, `previous`, `play`, `pause`, `stop`, `fade-out`,
 `repeat`, `shuffle`, `always-on-top`, `time-display`, `equalizer-panel`, `preferences`, `jump-file`,
 `play-url`,
+`visualization-window`,
 `open-selected`, `back`, `remove-selected`, `scroll-top`, `scroll-bottom`, `scroll-page-down`,
 `scroll-page-up`, `reload-library`, `volume-up`, `volume-down`, `seek-backward`, `seek-forward`,
 `search`, `first-track`, `last-track`, `reverse-browse`, `randomize-browse`, `window-shade`,

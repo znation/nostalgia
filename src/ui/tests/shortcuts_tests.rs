@@ -236,6 +236,43 @@ fn ctrl_l_opens_and_closes_the_play_url_panel() {
     assert!(player.play_url_open);
 }
 
+// Ctrl+Shift+E is the visualization window's keyboard route: the same toggle
+// the OPTIONS menu's `Visualization window` row publishes. It opens, a second
+// press closes, and the close task resolves against the stored id.
+#[test]
+fn ctrl_shift_e_opens_and_closes_the_visualization_window() {
+    use iced::keyboard::{Event, Key, Modifiers, key};
+
+    let (mut player, _state) = test_player();
+    assert!(player.visualization_window.is_none());
+
+    let ctrl_shift_e = || Event::KeyPressed {
+        key: Key::Character("e".into()),
+        modified_key: Key::Character("E".into()),
+        physical_key: key::Physical::Code(key::Code::KeyE),
+        location: iced::keyboard::Location::Standard,
+        modifiers: Modifiers::CTRL | Modifiers::SHIFT,
+        text: None,
+        repeat: false,
+    };
+    let message = || {
+        let message = super::shortcuts::message_for(ctrl_shift_e())
+            .expect("Ctrl+Shift+E must map to a message");
+        assert!(matches!(message, Message::ToggleVisualizationWindow));
+        message
+    };
+
+    assert_message_schedules_work(&mut player, message());
+    let id = player
+        .visualization_window
+        .expect("opening must store the visualization window id at once");
+
+    assert_message_schedules_work(&mut player, message());
+    assert_eq!(player.visualization_window, None);
+    assert_message_schedules_no_work(&mut player, Message::WindowClosed(id));
+    assert_eq!(player.visualization_window, None);
+}
+
 #[test]
 fn t_toggles_the_time_display_from_the_keyboard() {
     use iced::keyboard::{Event, Key, Modifiers, key};

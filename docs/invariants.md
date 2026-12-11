@@ -916,7 +916,7 @@ extended with the Page Up and Page Down one-page scrolling.
 **Guarantee.** The settings file's `key-<action>=<keysym>` rows may move a configurable classic
 binding or, with an empty value, unbind it. The action names are the settings keymap's table
 (`previous`, `play`, `pause`, `stop`, `fade-out`, `next`, `repeat`, `shuffle`, `always-on-top`,
-`time-display`, `equalizer-panel`, `preferences`, `jump-file`, `play-url`, `open-selected`, `back`, `remove-selected`,
+`time-display`, `equalizer-panel`, `preferences`, `jump-file`, `play-url`, `visualization-window`, `open-selected`, `back`, `remove-selected`,
 `scroll-top`, `scroll-bottom`, `scroll-page-down`, `scroll-page-up`, `reload-library`,
 `volume-up`, `volume-down`, `seek-backward`, `seek-forward`, `search`, `first-track`,
 `last-track`, `reverse-browse`, `randomize-browse`, `window-shade`, `jump-time`,
@@ -946,6 +946,7 @@ changed table is a new subscription.
 - `a_second_override_for_the_same_keysym_is_rejected` (in `src/settings/keymap.rs`)
 - `keymap_lines_round_trip_and_report_their_bad_forms` (in `src/settings/tests.rs`)
 - `a_saved_keymap_rebinds_and_unbinds_next_without_changing_the_default_table` (in `src/ui/shortcuts/tests.rs`)
+- `a_saved_visualization_window_chord_replaces_ctrl_shift_e` (in `src/ui/shortcuts/tests.rs`)
 - `a_saved_chord_replaces_its_actions_default` (in `src/ui/shortcuts/tests.rs`)
 - `the_keymap_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `saved_keymap_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
@@ -1528,7 +1529,9 @@ would close directly and leave the close request's save point recording it open.
 every other id, and `handlers::window::window_title` names that id `NOSTALGIA VISUALIZATION`. The
 options menu's `Visualization window: Shown/Hidden` row reads the id through
 `OptionsState::visualization_window_visible` and applies the same
-`Message::ToggleVisualizationWindow` toggle. The window's open state is persisted (see
+`Message::ToggleVisualizationWindow` toggle. The configurable `visualization-window` action
+(`shortcuts::action_message`) binds Ctrl+Shift+E by default and publishes the same
+`Message::ToggleVisualizationWindow`, so the chord and the row run the one handler. The window's open state is persisted (see
 `## Settings persistence`): the boot closure calls
 `handlers::window::restore_visualization_window` with the loaded
 `visualization_window_visible` value, which opens the window through
@@ -1594,6 +1597,8 @@ scope_column_for, peak_marker_color}`;
 
 - `visualization_window_settings_are_undecorated_and_fixed_size` (in `src/ui/tests/visualization_window_tests.rs`)
 - `toggle_visualization_window_opens_then_closes` (in `src/ui/tests/visualization_window_tests.rs`)
+- `message_for_maps_ctrl_shift_e_to_the_visualization_window` (in `src/ui/shortcuts/tests.rs`)
+- `ctrl_shift_e_opens_and_closes_the_visualization_window` (in `src/ui/tests/shortcuts_tests.rs`)
 - `visualization_window_opened_ignores_a_stale_id` (in `src/ui/tests/visualization_window_tests.rs`)
 - `window_closed_clears_the_visualization_id_and_ignores_foreign_ids` (in `src/ui/tests/visualization_window_tests.rs`)
 - `a_close_request_for_the_visualization_window_closes_only_it` (in `src/ui/tests/visualization_window_tests.rs`)

@@ -307,6 +307,49 @@ fn a_saved_play_url_chord_replaces_ctrl_l() {
 }
 
 #[test]
+fn a_saved_visualization_window_chord_replaces_ctrl_shift_e() {
+    let mut keymap = Keymap::default();
+    assert!(keymap.set("visualization-window", "ctrl+shift+u"));
+    assert!(matches!(
+        message_for_with(
+            &keymap,
+            key_pressed(
+                Key::Character("u".into()),
+                Modifiers::CTRL | Modifiers::SHIFT
+            )
+        ),
+        Some(Message::ToggleVisualizationWindow)
+    ));
+    assert!(
+        message_for_with(
+            &keymap,
+            key_pressed(
+                Key::Character("e".into()),
+                Modifiers::CTRL | Modifiers::SHIFT
+            )
+        )
+        .is_none(),
+        "Ctrl+Shift+E must stop answering after the move"
+    );
+
+    let mut unbound = Keymap::default();
+    assert!(unbound.set("visualization-window", ""));
+    for character in ["e", "u"] {
+        assert!(
+            message_for_with(
+                &unbound,
+                key_pressed(
+                    Key::Character(character.into()),
+                    Modifiers::CTRL | Modifiers::SHIFT
+                )
+            )
+            .is_none(),
+            "an empty value must unbind Ctrl+Shift+{character}"
+        );
+    }
+}
+
+#[test]
 fn message_for_maps_each_bound_letter() {
     assert_letter_bindings(|letter| {
         message_for(key_pressed(Key::Character(letter.into()), Modifiers::NONE))
@@ -706,6 +749,40 @@ fn message_for_maps_ctrl_p_to_preferences() {
     ] {
         assert_unbound!(Key::Character("p".into()), modifiers);
     }
+}
+
+#[test]
+fn message_for_maps_ctrl_shift_e_to_the_visualization_window() {
+    for character in ["e", "E"] {
+        assert_maps!(
+            Key::Character(character.into()),
+            Modifiers::CTRL | Modifiers::SHIFT => Message::ToggleVisualizationWindow
+        );
+    }
+    for modifiers in [
+        Modifiers::CTRL,
+        Modifiers::ALT,
+        Modifiers::LOGO,
+        Modifiers::CTRL | Modifiers::ALT,
+        Modifiers::CTRL | Modifiers::LOGO,
+        Modifiers::ALT | Modifiers::SHIFT,
+        Modifiers::CTRL | Modifiers::SHIFT | Modifiers::ALT,
+        Modifiers::CTRL | Modifiers::SHIFT | Modifiers::LOGO,
+    ] {
+        assert_unbound!(Key::Character("e".into()), modifiers);
+    }
+    assert_maps!(Key::Character("e".into()), Modifiers::NONE => Message::ToggleEqualizerPanel);
+    assert_maps!(Key::Character("e".into()), Modifiers::SHIFT => Message::ToggleEqualizerPanel);
+    let alt_e = digit_pressed(
+        Key::Character("e".into()),
+        key::Code::KeyE,
+        Location::Standard,
+        Modifiers::ALT,
+    );
+    assert!(matches!(
+        message_for(alt_e),
+        Some(Message::TogglePlaylistWindow)
+    ));
 }
 
 #[test]

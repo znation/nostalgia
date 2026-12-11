@@ -283,6 +283,10 @@ pub(crate) const ACTIONS: &[ActionDef] = &[
         defaults: &[controlled(character('w'))],
     },
     ActionDef {
+        name: "visualization-window",
+        defaults: &[controlled_shifted(character('e'))],
+    },
+    ActionDef {
         name: "jump-time",
         defaults: &[controlled(character('j'))],
     },
