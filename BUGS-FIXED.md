@@ -5,6 +5,28 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Two players sharing a settings file overwrite each other's changes (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** With two players running against one `settings.ini`, each saves a whole snapshot
+built from its own load-time state, so the last player to save silently reverts every setting
+the other player changed since it loaded (for example, a volume change disappears when the other
+player later changes the balance).
+
+**Cause.** `FileStore::save` always rendered its caller's snapshot, even when the file on disk
+held a newer value for a field this process never touched.
+
+**Fix.** A store keeps the snapshot it loaded and, before staging a save, reads the current file
+and merges field by field: a field this process changed since the load keeps its value, and a
+field it left alone takes the on-disk value. The merge is skipped when the file cannot be read or
+has any unusable line, so a damaged file cannot turn a missing value into a default that
+overwrites a kept one. `Settings::merged_with` holds the field list; `FileStore::merged_for_save`
+performs the read. The regression test
+`a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` failed before the fix
+with the second save reverting the first player's volume (0.25 instead of 0.9).
+
+**Validation gap:** none — the new test drives both stores through the real file and reproduced
+the overwrite before the fix.
+
 ### Settings file: a saved playlist window size above 65,535 is adopted and opened as an enormous window (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 `parse_window_size` accepted any positive finite pair, so a damaged or hand-edited

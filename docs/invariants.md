@@ -1854,7 +1854,16 @@ plus one detection byte so an oversized file is not loaded whole. The save side 
 same cap: a snapshot whose encoded text exceeds it is refused before anything is staged, with
 one line naming the file, the attempted size and the limit (`oversized_settings_save_report`),
 leaving any previous file in place — so a save can never produce a file the next launch would
-treat as unreadable, reset to defaults, and refuse to overwrite. An
+treat as unreadable, reset to defaults, and refuse to overwrite. Because a second player may be
+running against the same file, a save merges field by field with the file currently on disk: a
+field whose value differs from the store's load-time snapshot keeps this process's value, and a
+field this process left alone takes the on-disk value, so two players changing different
+settings keep each other's changes (`FileStore`'s `merged_for_save` and
+`Settings::merged_with`; test
+`a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` in
+`src/settings/file_store/tests.rs`). The merge is skipped when the file cannot be read or has
+any unusable line, and a field changed and then changed back to its load-time value takes the
+file's value, since the snapshot carries no edit history. An
 unwritable file is logged
 rather than crashing the player. Each save stages the whole snapshot in
 a sibling temp file of the file it writes — opened exclusively, so an entry already sitting at a
@@ -2200,6 +2209,7 @@ arm those controls press.
 - `a_settings_file_that_could_not_be_read_is_not_overwritten` (in `src/settings/file_store/tests.rs`)
 - `a_writer_clone_shares_the_failed_read_and_refuses_to_overwrite` (in `src/settings/file_store/tests.rs`)
 - `a_missing_settings_file_still_allows_the_first_save` (in `src/settings/file_store/tests.rs`)
+- `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` (in `src/settings/file_store/tests.rs`)
 - `an_oversized_settings_file_is_refused_without_being_read_or_overwritten` (in `src/settings/file_store/tests.rs`)
 - `a_save_over_the_read_cap_is_refused_and_leaves_the_file_alone` (in `src/settings/file_store/tests.rs`)
 - `oversized_settings_save_report_names_the_file_the_size_and_the_cap` (in `src/settings/file_store/tests.rs`)

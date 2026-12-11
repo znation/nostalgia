@@ -476,6 +476,54 @@ fn file_store_save_then_load_returns_the_same_settings() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// Two players can run at once against one settings file. Each saves a whole
+// snapshot built from its own state, so without a merge the later save writes
+// its stale copy of every setting the other player changed. With the load-time
+// base, a field this process changed keeps its value and a field it left alone
+// takes the file's newer value.
+#[test]
+fn a_save_keeps_a_setting_another_store_changed_since_this_store_loaded() {
+    let root = temporary_root("two-players");
+    std::fs::create_dir_all(&root).unwrap();
+    // A permissive umask leaves the test's own directory group-writable,
+    // which the save refuses before it reads or writes anything.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(&root, permissions).unwrap();
+    }
+    let path = root.join("settings.ini");
+
+    FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
+
+    let first = FileStore::at(path.clone());
+    let second = FileStore::at(path.clone());
+    let first_base = first.load().expect("the seeded file is readable");
+    let second_base = second.load().expect("the seeded file is readable");
+    assert_eq!(first_base, second_base);
+
+    // The first player changes the volume and saves.
+    let mut from_first = first_base.clone();
+    from_first.volume = 0.9;
+    first.save(&from_first);
+
+    // The second player, still holding its load-time snapshot, changes only the
+    // balance and saves. Its save must keep the first player's volume.
+    let mut from_second = second_base.clone();
+    from_second.balance = 0.6;
+    second.save(&from_second);
+
+    let saved = FileStore::at(path)
+        .load()
+        .expect("the merged file is readable");
+    assert_eq!(saved.volume, 0.9);
+    assert_eq!(saved.balance, 0.6);
+
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // A save path with no directory component (`settings.ini`, say) belongs to
 // the process's current directory, whose `Path::parent` is the empty path.
 // The store must skip creating that empty parent and stage, rename, and
@@ -549,6 +597,7 @@ fn file_store_without_a_path_disables_load_and_save() {
     let store = FileStore {
         path: None,
         read_failed: Arc::new(AtomicBool::new(false)),
+        baseline: Arc::new(Mutex::new(None)),
     };
 
     assert_eq!(store.load(), None);

@@ -7,6 +7,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
 
 use super::Settings;
 use super::atomic_write::{sweep_stale_temporaries, write_atomically};
@@ -34,6 +35,14 @@ pub struct FileStore {
     /// defaults over a file the user never saw. Shared with clones: the
     /// production writer runs on a clone of the store `main` loaded from.
     read_failed: Arc<AtomicBool>,
+    /// The snapshot this store loaded before its first save, so a save can
+    /// tell which fields this process changed and keep the newer values
+    /// another player wrote to the same file. Shared with clones and left at
+    /// the load-time values: the current snapshot is always compared with
+    /// that base, so a field changed earlier in this run still counts as this
+    /// process's own. `None` until a load succeeds, which is the first-run and
+    /// disabled-persistence case where a whole snapshot is written.
+    baseline: Arc<Mutex<Option<Settings>>>,
 }
 
 impl FileStore {
@@ -55,6 +64,7 @@ impl FileStore {
         Self {
             path,
             read_failed: Arc::new(AtomicBool::new(false)),
+            baseline: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -128,6 +138,7 @@ impl FileStore {
         Self {
             path: Some(path),
             read_failed: Arc::new(AtomicBool::new(false)),
+            baseline: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -166,6 +177,10 @@ impl FileStore {
                 for report in reports {
                     eprintln!("{report}");
                 }
+                // Keep the load-time values for the save side's field-by-field
+                // merge with a second player's file.
+                *self.baseline.lock().unwrap_or_else(PoisonError::into_inner) =
+                    Some(settings.clone());
                 Some(settings)
             }
             Err(error) => {
@@ -500,9 +515,55 @@ impl SettingsWriter for FileStore {
                 return;
             }
         }
+        // A second player may have written a setting this process has not
+        // touched since it loaded; merge those values in before rendering the
+        // replacement. The merged snapshot can encode longer than this one
+        // (another player's lists may be larger), so re-check the cap.
+        let merged = self.merged_for_save(settings);
+        let text = merged.to_text();
+        let length = u64::try_from(text.len()).unwrap_or(u64::MAX);
+        if length > MAX_SETTINGS_BYTES {
+            eprintln!("{}", oversized_settings_save_report(path, length));
+            return;
+        }
         if let Err(error) = write_atomically(path, &text) {
             eprintln!("{}", settings_write_report(path, &error));
         }
+    }
+}
+
+impl FileStore {
+    /// `settings` with every field this process left at its load-time value
+    /// replaced by the value currently in the file, so two players changing
+    /// different settings keep each other's changes instead of the last save
+    /// writing a whole stale snapshot.
+    ///
+    /// The whole snapshot is returned when there is no baseline (no successful
+    /// load, which is the first run), or when the current file cannot be read
+    /// or has any unusable line: a missing value in a damaged file would
+    /// otherwise read as a default and replace a value this process kept. A
+    /// file written entirely by the player parses with no reports, so its
+    /// values are the other player's real snapshot.
+    fn merged_for_save(&self, settings: &Settings) -> Settings {
+        let Some(path) = self.path.as_ref() else {
+            return settings.clone();
+        };
+        let base = self
+            .baseline
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone();
+        let Some(base) = base else {
+            return settings.clone();
+        };
+        let Ok(bytes) = read_settings_file(path) else {
+            return settings.clone();
+        };
+        let (theirs, reports) = Settings::from_text_with_reports(&String::from_utf8_lossy(&bytes));
+        if !reports.is_empty() {
+            return settings.clone();
+        }
+        settings.merged_with(&base, &theirs)
     }
 }
 
