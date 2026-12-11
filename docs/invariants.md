@@ -3377,7 +3377,11 @@ The Play URL row's keyboard route through `options_activate` fixed 2026-12-11 by
   preview URL rule (absolute `https`, no local/private/internal/legacy-numeric host) — before
   any request, and the artwork agent carries `ARTWORK_TIMEOUT`, follows no redirect, disables
   the proxy, and resolves through `PublicAddressResolver`, so a hostname that resolves to an
-  internal address is refused before the connection. A panel reopened while a fetch is in flight
+  internal address is refused before the connection. The body is read through the bounded
+  `crate::http::read_capped_body` seam (`artwork::MAX_ARTWORK_BYTES`), and before an iced handle
+  is built `artwork::accept_artwork_body` reads the dimensions from the allowlisted JPEG or PNG
+  header and refuses any side above `artwork::MAX_ARTWORK_DIMENSION` (4096), so a small
+  compressed body cannot expand into an unbounded decoded image. A panel reopened while a fetch is in flight
   schedules no second fetch, and a permanently failed URL is not retried. The cache retains at most
   `artwork::MAX_ARTWORK_ENTRIES` (32) entries, evicting the oldest recorded URL first, so a long
   session that opens File info for many albums cannot keep every downloaded cover in memory.
@@ -3467,6 +3471,9 @@ note_edit_submitted, save_note}`, `artwork::{ArtworkCache, ArtworkFailure, load}
 - `file_info_overlay_draws_the_title_artist_album_and_length` (in `src/ui/views/tests/file_info.rs`)
 - `file_info_overlay_draws_the_cover_art_when_a_handle_is_available` (in `src/ui/views/tests/file_info.rs`)
 - `fetch_refuses_an_unsafe_artwork_url_before_any_request` (in `src/artwork.rs`)
+- `accept_artwork_body_refuses_an_image_over_the_dimension_cap` (in `src/artwork.rs`)
+- `accept_artwork_body_refuses_a_format_whose_dimensions_it_cannot_check` (in `src/artwork.rs`)
+- `accept_artwork_body_accepts_jpeg_and_png_at_the_cap` (in `src/artwork.rs`)
 - `the_artwork_agent_refuses_a_hostname_that_resolves_to_loopback` (in `src/artwork.rs`)
 - `the_cache_keeps_at_most_the_cap_and_evicts_the_oldest` (in `src/artwork.rs`)
 - `only_a_server_error_timeout_or_throttled_status_is_retryable` (in `src/artwork.rs`)

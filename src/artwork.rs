@@ -49,6 +49,17 @@ const ARTWORK_THREAD_NAME: &str = "nostalgia-artwork";
 /// the panel has shown most recently.
 const MAX_ARTWORK_ENTRIES: usize = 32;
 
+/// The largest width or height of an artwork image the fetch will hand to the
+/// decoder.
+///
+/// The body-byte cap alone does not bound the decoded image: a small, highly
+/// compressed PNG or JPEG can declare enormous dimensions, and `image`'s
+/// default limit allows up to 512 MiB of decoded pixels with no width or
+/// height limit. The panel draws the cover in a fixed 120×120 box, so nothing
+/// this app displays needs a huge source; refusing a header past this cap
+/// keeps a hostile API-supplied image from exhausting memory or the GPU.
+const MAX_ARTWORK_DIMENSION: u32 = 4096;
+
 /// The cached entries plus their recording order: a bounded cache needs both
 /// the handles and the order to evict, held under one lock so they stay in
 /// step.
@@ -231,7 +242,121 @@ fn fetch(url: &str) -> Result<Handle, ArtworkFailure> {
                 crate::http::CappedBodyReadError::Io(_) => ArtworkFailure::transient(message),
             }
         })?;
+    accept_artwork_body(bytes)
+}
+
+/// Accepts a bounded artwork body only when its own header names a JPEG or PNG
+/// image no larger than [`MAX_ARTWORK_DIMENSION`] on either side.
+///
+/// The body is server-controlled data. Checking its dimensions here, before
+/// `Handle::from_bytes` queues it for decoding on the render thread, keeps an
+/// image whose compressed bytes fit [`MAX_ARTWORK_BYTES`] but whose decoded
+/// pixel buffer does not from being decoded at all. Apple's artwork is JPEG,
+/// and PNG is accepted as the other common cover-art form; any other format is
+/// refused rather than handed to a decoder whose own dimensional limits are
+/// this app's to enforce. A malformed header is refused the same way, so a
+/// body that cannot name its dimensions is never decoded.
+fn accept_artwork_body(bytes: Vec<u8>) -> Result<Handle, ArtworkFailure> {
+    let (width, height) = artwork_dimensions(&bytes)
+        .map_err(|problem| ArtworkFailure::permanent(format!("artwork image {problem}")))?;
+    if width > MAX_ARTWORK_DIMENSION || height > MAX_ARTWORK_DIMENSION {
+        return Err(ArtworkFailure::permanent(format!(
+            "artwork image is {width}x{height}, over the {MAX_ARTWORK_DIMENSION} pixel per-side cap"
+        )));
+    }
     Ok(Handle::from_bytes(bytes))
+}
+
+/// The dimensions an encoded artwork's own header declares, or why the body is
+/// not one of the accepted image forms.
+fn artwork_dimensions(bytes: &[u8]) -> Result<(u32, u32), String> {
+    if bytes.starts_with(PNG_SIGNATURE) {
+        return png_dimensions(bytes)
+            .ok_or_else(|| "is a PNG with a malformed IHDR header".to_string());
+    }
+    if bytes.starts_with(&[0xFF, 0xD8]) {
+        return jpeg_dimensions(bytes)
+            .ok_or_else(|| "is a JPEG with a malformed frame header".to_string());
+    }
+    Err("is not a JPEG or PNG".to_string())
+}
+
+/// The PNG signature every PNG body starts with.
+const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+
+/// The width and height from a PNG's IHDR chunk, or `None` when the signature,
+/// chunk length, chunk type, or dimensions are malformed or zero.
+fn png_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+    if bytes.len() < 24 || !bytes.starts_with(PNG_SIGNATURE) {
+        return None;
+    }
+    let chunk_length = u32::from_be_bytes(bytes[8..12].try_into().ok()?);
+    if chunk_length != 13 || &bytes[12..16] != b"IHDR" {
+        return None;
+    }
+    let width = u32::from_be_bytes(bytes[16..20].try_into().ok()?);
+    let height = u32::from_be_bytes(bytes[20..24].try_into().ok()?);
+    (width != 0 && height != 0).then_some((width, height))
+}
+
+/// The width and height from a JPEG's first start-of-frame segment, or `None`
+/// when the markers, segment lengths, or dimensions are malformed or zero.
+///
+/// The scan walks the marker segments before the entropy-coded data, skipping
+/// each by its own length so a marker-like byte inside an APP payload is not
+/// mistaken for the frame header. Only the SOF markers that carry a frame
+/// header are considered; DHT, JPG, and DAC use the same marker range but are
+/// not frame headers.
+fn jpeg_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+    if bytes.len() < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
+        return None;
+    }
+    let mut offset = 2;
+    while offset + 1 < bytes.len() {
+        if bytes[offset] != 0xFF {
+            return None;
+        }
+        let mut marker = bytes[offset + 1];
+        offset += 2;
+        // A marker may be preceded by any number of 0xFF fill bytes.
+        while marker == 0xFF {
+            marker = *bytes.get(offset)?;
+            offset += 1;
+        }
+        match marker {
+            // Stand-alone markers carry no length: TEM and the restart markers.
+            0x01 | 0xD0..=0xD7 => continue,
+            // End of image before any frame header means no dimensions.
+            0xD9 => return None,
+            _ => {}
+        }
+        let length = usize::from(u16::from_be_bytes([
+            *bytes.get(offset)?,
+            *bytes.get(offset + 1)?,
+        ]));
+        if length < 2 || offset.checked_add(length)? > bytes.len() {
+            return None;
+        }
+        // SOF0 through SOF15 carry a frame header except DHT (C4), JPG (C8),
+        // and DAC (CC). Precision is the first payload byte, then the 16-bit
+        // height and width.
+        if matches!(marker, 0xC0..=0xCF) && !matches!(marker, 0xC4 | 0xC8 | 0xCC) {
+            if length < 7 {
+                return None;
+            }
+            let height = u32::from(u16::from_be_bytes([
+                *bytes.get(offset + 3)?,
+                *bytes.get(offset + 4)?,
+            ]));
+            let width = u32::from(u16::from_be_bytes([
+                *bytes.get(offset + 5)?,
+                *bytes.get(offset + 6)?,
+            ]));
+            return (width != 0 && height != 0).then_some((width, height));
+        }
+        offset += length;
+    }
+    None
 }
 
 /// Whether an HTTP status is worth another open: a timeout, a throttled
@@ -346,6 +471,78 @@ mod tests {
     // refused before the agent is asked to connect, so the test needs no
     // server; a plaintext or internal URL passing through would be a request
     // the hostile reply chose.
+    /// A JPEG whose SOI is followed directly by a minimal SOF0 carrying
+    /// `width` and `height`, which is all the dimension guard reads.
+    fn jpeg_header(width: u16, height: u16) -> Vec<u8> {
+        let mut bytes = vec![0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x07, 0x08];
+        bytes.extend_from_slice(&height.to_be_bytes());
+        bytes.extend_from_slice(&width.to_be_bytes());
+        bytes
+    }
+
+    /// A PNG signature and IHDR chunk carrying `width` and `height`; the
+    /// dimension guard needs no later chunk or CRC.
+    fn png_header(width: u32, height: u32) -> Vec<u8> {
+        let mut bytes = PNG_SIGNATURE.to_vec();
+        bytes.extend_from_slice(&13_u32.to_be_bytes());
+        bytes.extend_from_slice(b"IHDR");
+        bytes.extend_from_slice(&width.to_be_bytes());
+        bytes.extend_from_slice(&height.to_be_bytes());
+        bytes.extend_from_slice(&[8, 6, 0, 0, 0]);
+        bytes
+    }
+
+    // A server can answer with a tiny compressed image whose header declares
+    // huge dimensions. The body-byte cap passes it, so the dimension guard is
+    // what keeps the decoder from allocating the full pixel buffer.
+    #[test]
+    fn accept_artwork_body_refuses_an_image_over_the_dimension_cap() {
+        for (label, bytes) in [
+            ("jpeg", jpeg_header((MAX_ARTWORK_DIMENSION + 1) as u16, 10)),
+            ("png", png_header(10, MAX_ARTWORK_DIMENSION + 1)),
+        ] {
+            let error =
+                accept_artwork_body(bytes).expect_err("an oversized header must be refused");
+            assert!(
+                error.to_string().contains("pixel per-side cap"),
+                "the {label} refusal must name the dimension cap, got: {error}"
+            );
+            assert!(
+                !error.is_retryable(),
+                "an oversized {label} must be cached as a permanent miss"
+            );
+        }
+    }
+
+    // The decoder accepts more formats than Apple's JPEG artwork. A body in one
+    // of those could carry dimensions the guard never reads, so the fetch
+    // allowlists the forms whose headers it checks.
+    #[test]
+    fn accept_artwork_body_refuses_a_format_whose_dimensions_it_cannot_check() {
+        let error = accept_artwork_body(b"GIF89a\x10\x00\x10\x00".to_vec())
+            .expect_err("a GIF body must be refused before decoding");
+        assert!(
+            error.to_string().contains("not a JPEG or PNG"),
+            "the refusal must name the accepted formats, got: {error}"
+        );
+        assert!(
+            !error.is_retryable(),
+            "an unsupported format must be cached as a permanent miss"
+        );
+    }
+
+    #[test]
+    fn accept_artwork_body_accepts_jpeg_and_png_at_the_cap() {
+        for (label, bytes) in [
+            ("jpeg", jpeg_header(MAX_ARTWORK_DIMENSION as u16, 1)),
+            ("png", png_header(1, MAX_ARTWORK_DIMENSION)),
+        ] {
+            accept_artwork_body(bytes).unwrap_or_else(|error| {
+                panic!("a {label} at the dimension cap must pass: {error}")
+            });
+        }
+    }
+
     #[test]
     fn fetch_refuses_an_unsafe_artwork_url_before_any_request() {
         for (url, problem) in [
