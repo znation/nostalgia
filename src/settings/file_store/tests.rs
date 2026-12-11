@@ -1091,6 +1091,34 @@ fn file_store_refuses_to_load_a_settings_file_in_a_group_writable_directory() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// The directory guard must not wait for the file to exist: another account
+// with write access to the directory can create `settings.ini` (or a symlink
+// at it) after a missing-file check and before the read. A refused load must
+// never call the reader, so a file that appears in that window is not applied.
+#[cfg(unix)]
+#[test]
+fn a_missing_settings_file_in_a_group_writable_directory_is_not_read() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = temporary_root("unsafe-missing-load");
+    let config = root.join("config");
+    std::fs::create_dir_all(&config).unwrap();
+    let mut permissions = std::fs::metadata(&config).unwrap().permissions();
+    permissions.set_mode(0o775);
+    std::fs::set_permissions(&config, permissions).unwrap();
+    let store = FileStore::at(config.join("settings.ini"));
+
+    let mut read_called = false;
+    let loaded = store.load_with(|_| {
+        read_called = true;
+        Ok(b"volume=0.9\n".to_vec())
+    });
+
+    assert_eq!(loaded, None);
+    assert!(!read_called, "an unsafe directory must not reach the read");
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // A link its owner created on purpose is still followed; only one another
 // account owns is refused. The `/proc/self/exe` pair models the planted link
 // on Linux: the link is root-owned while `/proc/self` resolves to this

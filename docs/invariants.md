@@ -2118,15 +2118,17 @@ is still followed (`settings_symlink_is_foreign` and
 `file_store_still_saves_through_a_symlink_its_owner_created`, and
 `foreign_settings_symlink_report_names_the_link_and_the_recovery` in
 `src/settings/file_store/tests.rs`). The load applies the same two guards
-before it sweeps or reads: an existing settings file in a directory writable by
-group or other accounts, or behind a symlink another account owns, is not
-read and the stale-temp sweep does not run, so a planted file is never applied
-and a link cannot redirect a deletion into a directory of its owner's
-choosing; the launch uses defaults with one stderr line
-(`unsafe_settings_load_report` and `foreign_settings_load_report`), records the
-failed load so later saves keep refusing, and needs the same fix plus a
-restart (test
-`file_store_refuses_to_load_a_settings_file_in_a_group_writable_directory` in
+before it sweeps or reads, and checks the directory whether or not the file
+exists: a settings file (or one another account creates after a missing-file
+check) in a directory writable by group or other accounts, or behind a symlink
+another account owns, is not read and the stale-temp sweep does not run, so a
+planted file is never applied and a link cannot redirect a deletion into a
+directory of its owner's choosing; the launch uses defaults with one stderr
+line (`unsafe_settings_load_report` and `foreign_settings_load_report`), records
+the failed load so later saves keep refusing, and needs the same fix plus a
+restart (tests
+`file_store_refuses_to_load_a_settings_file_in_a_group_writable_directory` and
+`a_missing_settings_file_in_a_group_writable_directory_is_not_read` in
 `src/settings/file_store/tests.rs`). The last-played track is a plain `apply_to` field,
 not one of the UI-owned values: the id is held in `AppState` (`current_track`), `from_state`
 carries it straight from the snapshot, and the boot `apply_to` restores the track stopped with a

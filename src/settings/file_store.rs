@@ -170,11 +170,32 @@ impl FileStore {
         // settings directory it can write: a directory writable by group or
         // other, and a symlink it owns. Reading through them would apply its
         // chosen settings, and the sweep would follow the link to delete
-        // matching files in a directory of its choosing. A missing path is the
-        // normal first run, with nothing to check.
+        // matching files in a directory of its choosing. Check the directory
+        // before trusting the file's presence: in a directory it can write,
+        // another account can create the settings path (or a symlink at it)
+        // after a missing-file check, so a missing file is only the normal
+        // first run when the directory is missing or private.
+        if let Some(directory) = settings_parent(path) {
+            match settings_directory_is_private(directory) {
+                Ok(true) => {}
+                Ok(false) => {
+                    eprintln!("{}", unsafe_settings_load_report(directory, path));
+                    self.read_failed.store(true, Ordering::Relaxed);
+                    return None;
+                }
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                Err(error) => {
+                    if let Some(message) = read_failure_message(path, &error) {
+                        eprintln!("{message}");
+                    }
+                    self.read_failed.store(true, Ordering::Relaxed);
+                    return None;
+                }
+            }
+        }
         match std::fs::symlink_metadata(path) {
             Ok(_) => {
-                if !self.settings_location_is_private(path) {
+                if !self.settings_link_is_allowed(path) {
                     self.read_failed.store(true, Ordering::Relaxed);
                     return None;
                 }
@@ -219,27 +240,12 @@ impl FileStore {
         }
     }
 
-    /// Whether `path` may be read: its directory is not writable by group or
-    /// other accounts and it is not a symlink another account owns. A refusal
-    /// is reported on stderr, so a launch running on defaults says why.
-    fn settings_location_is_private(&self, path: &Path) -> bool {
-        let parent = settings_parent(path);
-        let directory = parent.unwrap_or_else(|| Path::new("."));
-        if parent.is_some() {
-            match settings_directory_is_private(directory) {
-                Ok(true) => {}
-                Ok(false) => {
-                    eprintln!("{}", unsafe_settings_load_report(directory, path));
-                    return false;
-                }
-                Err(error) => {
-                    if let Some(message) = read_failure_message(path, &error) {
-                        eprintln!("{message}");
-                    }
-                    return false;
-                }
-            }
-        }
+    /// Whether `path` may be read: it is not a symlink another account owns.
+    /// Its directory is checked separately, before the file's existence is
+    /// consulted, so a missing file in an unsafe directory is refused too. A
+    /// refusal is reported on stderr, so a launch running on defaults says why.
+    fn settings_link_is_allowed(&self, path: &Path) -> bool {
+        let directory = settings_parent(path).unwrap_or_else(|| Path::new("."));
         match settings_symlink_is_foreign(path, directory) {
             Ok(false) => true,
             Ok(true) => {
