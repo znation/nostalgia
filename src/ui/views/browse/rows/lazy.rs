@@ -19,6 +19,7 @@
 
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
+use std::marker::PhantomData;
 use std::rc::Rc;
 
 use iced::advanced::{
@@ -34,20 +35,22 @@ type CachedElement<Message, Theme, Renderer> =
 
 /// A widget that builds its `view` from `dependency` once and reuses the
 /// built element until the dependency's hash changes.
-pub(in crate::ui::views) struct LazyRow<'a, Message, Theme, Renderer, Dependency, View>
+pub(in crate::ui::views) struct LazyRow<Message, Theme, Renderer, Dependency, Build>
 where
     Renderer: iced::advanced::Renderer,
 {
     dependency: Dependency,
-    view: Box<dyn Fn(&Dependency) -> View + 'a>,
+    // The view builder is stored inline rather than boxed: a browse list
+    // builds one row per song on every refresh, and a box per row would be a
+    // heap allocation per row even when the row's cache hits and the builder
+    // never runs.
+    view: Build,
     element: RefCell<Option<CachedElement<Message, Theme, Renderer>>>,
 }
 
-impl<'a, Message, Theme, Renderer, Dependency, View>
-    LazyRow<'a, Message, Theme, Renderer, Dependency, View>
+impl<Message, Theme, Renderer, Dependency, Build>
+    LazyRow<Message, Theme, Renderer, Dependency, Build>
 where
-    Dependency: Hash + 'a,
-    View: Into<Element<'static, Message, Theme, Renderer>>,
     Renderer: iced::advanced::Renderer,
 {
     /// The size a row reports before its element is built: a browse row
@@ -59,13 +62,10 @@ where
 
     /// Creates a row whose element is `view(&dependency)`, rebuilt only when
     /// the dependency's hash changes.
-    pub(in crate::ui::views) fn new(
-        dependency: Dependency,
-        view: impl Fn(&Dependency) -> View + 'a,
-    ) -> Self {
+    pub(in crate::ui::views) fn new(dependency: Dependency, view: Build) -> Self {
         Self {
             dependency,
-            view: Box::new(view),
+            view,
             element: RefCell::new(None),
         }
     }
@@ -92,7 +92,10 @@ where
         Some(f(element))
     }
 
-    fn hash(&self) -> u64 {
+    fn hash(&self) -> u64
+    where
+        Dependency: Hash,
+    {
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         self.dependency.hash(&mut hasher);
         hasher.finish()
@@ -105,22 +108,24 @@ struct Internal<Message, Theme, Renderer> {
     hash: u64,
 }
 
-impl<'a, Message, Theme, Renderer, Dependency, View> Widget<Message, Theme, Renderer>
-    for LazyRow<'a, Message, Theme, Renderer, Dependency, View>
+impl<Message, Theme, Renderer, Dependency, Build> Widget<Message, Theme, Renderer>
+    for LazyRow<Message, Theme, Renderer, Dependency, Build>
 where
-    View: Into<Element<'static, Message, Theme, Renderer>> + 'static,
-    Dependency: Hash + 'a,
+    Build: Fn(&Dependency) -> Element<'static, Message, Theme, Renderer>,
+    Dependency: Hash + 'static,
     Message: 'static,
     Theme: 'static,
     Renderer: iced::advanced::Renderer + 'static,
 {
     fn tag(&self) -> tree::Tag {
-        struct Tag<T>(T);
-        tree::Tag::of::<Tag<View>>()
+        // The dependency type identifies the list this widget belongs to; the
+        // builder's output is always an `Element`, so it adds no identity.
+        struct Tag<T>(PhantomData<fn(T)>);
+        tree::Tag::of::<Tag<Dependency>>()
     }
 
     fn state(&self) -> tree::State {
-        let element = Rc::new(RefCell::new(Some((self.view)(&self.dependency).into())));
+        let element = Rc::new(RefCell::new(Some((self.view)(&self.dependency))));
         *self.element.borrow_mut() = Some(element.clone());
         tree::State::new(Internal {
             element,
@@ -143,7 +148,7 @@ where
             return;
         }
         current.hash = hash;
-        let element = Rc::new(RefCell::new(Some((self.view)(&self.dependency).into())));
+        let element = Rc::new(RefCell::new(Some((self.view)(&self.dependency))));
         current.element = element.clone();
         *self.element.borrow_mut() = Some(element);
         let _ = self.with_element(|element| {
@@ -275,17 +280,17 @@ where
     }
 }
 
-impl<'a, Message, Theme, Renderer, Dependency, View>
-    From<LazyRow<'a, Message, Theme, Renderer, Dependency, View>>
+impl<'a, Message, Theme, Renderer, Dependency, Build>
+    From<LazyRow<Message, Theme, Renderer, Dependency, Build>>
     for Element<'a, Message, Theme, Renderer>
 where
-    View: Into<Element<'static, Message, Theme, Renderer>> + 'static,
+    Build: Fn(&Dependency) -> Element<'static, Message, Theme, Renderer> + 'a,
     Message: 'static,
     Theme: 'static,
-    Dependency: Hash + 'a,
+    Dependency: Hash + 'static + 'a,
     Renderer: iced::advanced::Renderer + 'static,
 {
-    fn from(lazy: LazyRow<'a, Message, Theme, Renderer, Dependency, View>) -> Self {
+    fn from(lazy: LazyRow<Message, Theme, Renderer, Dependency, Build>) -> Self {
         Self::new(lazy)
     }
 }
@@ -305,9 +310,8 @@ mod tests {
     fn row(
         builds: Rc<Cell<usize>>,
         dependency: u64,
-    ) -> LazyRow<'static, Message, iced::Theme, iced::Renderer, u64, Element<'static, Message>>
-    {
-        LazyRow::new(dependency, move |_| {
+    ) -> impl Widget<Message, iced::Theme, iced::Renderer> {
+        LazyRow::new(dependency, move |_: &u64| {
             builds.set(builds.get() + 1);
             iced::widget::Text::new("row").into()
         })

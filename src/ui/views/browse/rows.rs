@@ -189,7 +189,7 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
             is_current,
             is_selected,
         };
-        let row = LazyRow::new(key, move |key| {
+        let row = LazyRow::new(key, move |key: &RowKey| {
             row_button(
                 title.to_string(),
                 label.to_string(),

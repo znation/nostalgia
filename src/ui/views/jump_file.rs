@@ -209,7 +209,7 @@ pub fn view_jump_file_overlay<'a>(
             title_count: titles.len(),
             selected,
         },
-        move |key| match_rows(query, titles, key),
+        move |key: &MatchListKey| match_rows(query, titles, key).into(),
     );
 
     let input = chrome_text_input(
