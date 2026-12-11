@@ -212,9 +212,10 @@ pub(in crate::ui) struct WinampPlayer {
     /// while stopped, the view clears a current track's time readout regardless
     /// of this flag, keeping only the `--:--` placeholder.
     pub(in crate::ui) blink_visible: bool,
-    /// The loaded preview's last reported live spectrum, or `None` when no
-    /// preview is loaded or the backend cannot answer. `Message::Spectrum`
-    /// stores it; the LCD's visualizer row reads it, and a missing value draws
+    /// The visualizer's bar levels: each band jumps to a louder reported level
+    /// at once and otherwise falls at most 0.25 per spectrum reply, advanced by
+    /// `views::next_spectrum_bars`; `None` when no preview is loaded or the
+    /// backend cannot answer. The LCD's visualizer row reads it, and a missing value draws
     /// zero-height bars without changing the row's height. Pause keeps it, so
     /// the bars freeze at their last levels, while Stop and a new selection
     /// clear it through `reset_position_readout`.

@@ -269,7 +269,8 @@ pub(in crate::ui) fn spectrum_tick(player: &mut WinampPlayer) -> Task<Message> {
 }
 
 /// The spectrum query's reply: advance the bars' falloff and the peak
-/// markers' hold-and-fall levels, or clear both when the backend reports no spectrum. A reply that
+/// markers' hold-and-fall levels, or clear both when the backend reports no spectrum. The peaks
+/// fall 0.125 per reply and the bars 0.25, so a peak never ends up below its bar. A reply that
 /// [`reply_is_current`] rejects is dropped, so a poll in flight across a Stop
 /// or a new selection cannot restore the previous preview's bars, and neither
 /// can one that lands while a transport transition is still in flight.
