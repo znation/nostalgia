@@ -382,15 +382,19 @@ dropped by every later store, clear, or fail, so a refreshed live list never kee
 marker. Writes go through `settings::atomic_write`, so a crash mid-write leaves the previous
 cache intact, and the write builds a missing settings directory (and every missing component
 above it) owner-only, exactly like the settings save, because a first launch's boot fetch can
-write the cache before the first save runs. The cache write also applies the settings save's two
+write the cache before the first save runs. Each write re-serializes only the level it replaces:
+the first write on a cache reads the file once into an in-memory snapshot of the other levels,
+and later writes splice those untouched texts back in, so a
+one-row level update on a large library does not pay for every other level's rows on the update
+thread. The cache write also applies the settings save's two
 link guards before staging: a settings directory writable by group or other accounts is refused,
 and so is a `browse-cache.json` symlink owned by another account, each with a cache-specific
 stderr report that leaves the link's target untouched; a link the owner created in a private
 directory is still followed. A write that fails for another reason is reported with the level
 whose rows were being written, the OS error, and the consequence — that level may keep its older
 cached rows — so a cache that stops refreshing is diagnosable. Both cache reads — `read_level`,
-and the read `write_level` does
-before rewriting — go through one bounded regular-file reader: the file is opened nonblocking and
+and the one read the first `write_level` on a cache does to load the file's existing levels — go
+through one bounded regular-file reader: the file is opened nonblocking and
 must be a regular file on the opened handle, and both its reported and actual lengths are capped
 at 16 MiB, because these reads run on iced's update thread and a FIFO or device planted at the
 cache path (which a legacy group-writable directory allows, and which can outlive a later
@@ -435,6 +439,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `foreign_cache_symlink_report_names_the_link_and_the_recovery` (in `src/settings/cache.rs`)
 - `cache_write_failure_report_names_the_level_the_error_and_the_loss` (in `src/settings/cache.rs`)
 - `writing_one_level_preserves_the_others` (in `src/settings/cache.rs`)
+- `a_later_write_keeps_the_levels_an_earlier_write_stored` (in `src/settings/cache.rs`)
 - `a_disabled_cache_reads_and_writes_nothing` (in `src/settings/cache.rs`)
 - `the_cache_file_sits_beside_the_settings_file_and_carries_every_level` (in `src/settings/cache.rs`)
 - `the_cache_path_follows_the_settings_path_or_is_disabled` (in `src/settings/cache.rs`)

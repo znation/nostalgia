@@ -7,8 +7,10 @@
 //! level whose cached rows are missing, empty, or unreadable falls back to
 //! the plain failure report.
 
+use std::collections::BTreeMap;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use serde::{Serialize, de::DeserializeOwned};
 
@@ -47,7 +49,8 @@ pub const LEVEL_YEARS: &str = "years";
 /// The Composers level's key.
 pub const LEVEL_COMPOSERS: &str = "composers";
 
-/// One JSON file holding every browse level's last successful fetch.
+/// One JSON file holding every browse level's last successful fetch, with the
+/// serialized levels kept in memory after the first write.
 ///
 /// The file holds a JSON object mapping each level's key to that level's row
 /// array; `write_level` rewrites it atomically through
@@ -56,16 +59,40 @@ pub const LEVEL_COMPOSERS: &str = "composers";
 /// missing, corrupt, or unwritable file degrades to no cache — the failure
 /// report the fetch would otherwise show is the fallback. Tests and the
 /// player before `init_ui` attach one use [`Self::disabled`].
-#[derive(Debug, Clone)]
+///
+/// The first write reads and parses the existing file into one serialized
+/// text per level; each later write serializes only the level it replaces and
+/// splices it into that snapshot. A large library's file is megabytes, so
+/// re-reading and re-serializing every other level on each write would make a
+/// one-row level update pay for the whole file on iced's update thread.
+#[derive(Clone)]
 pub struct BrowseCache {
     path: Option<PathBuf>,
+    /// The serialized levels, loaded from the file by the first write and
+    /// shared by clones. `None` until then; a missing or corrupt file loads
+    /// as an empty map.
+    levels: Arc<Mutex<Option<BTreeMap<String, String>>>>,
+}
+
+/// Shows the path alone: the cached level texts are megabytes on a large
+/// library and must not turn a test failure's `Debug` output into one.
+impl std::fmt::Debug for BrowseCache {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("BrowseCache")
+            .field("path", &self.path)
+            .finish_non_exhaustive()
+    }
 }
 
 impl BrowseCache {
     /// A cache that reads and writes nothing.
     #[must_use]
     pub fn disabled() -> Self {
-        Self { path: None }
+        Self {
+            path: None,
+            levels: Arc::new(Mutex::new(None)),
+        }
     }
 
     /// A cache for the file named beside `settings_path`, or
@@ -78,7 +105,10 @@ impl BrowseCache {
             .and_then(Path::parent)
             .filter(|dir| !dir.as_os_str().is_empty())
             .map(|dir| dir.join(CACHE_FILE_NAME));
-        Self { path }
+        Self {
+            path,
+            levels: Arc::new(Mutex::new(None)),
+        }
     }
 
     /// Replaces `level`'s cached rows with `rows`, preserving the other
@@ -86,22 +116,53 @@ impl BrowseCache {
     /// the previous cache intact. A file that cannot be read or parsed
     /// counts as empty, so one corrupt cache degrades to a rewrite instead
     /// of never updating again.
+    ///
+    /// Only the level being replaced is serialized; the others are the texts
+    /// the first write loaded, so an update's cost follows its own rows plus
+    /// the file's bytes, not every level's rows again.
     pub fn write_level<T: Serialize>(&self, level: &str, rows: &[T]) {
         let Some(path) = &self.path else { return };
-        let mut map: serde_json::Map<String, serde_json::Value> = read_cache_file(path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default();
-        let Ok(rows) = serde_json::to_value(rows) else {
+        let Ok(rows) = serde_json::to_string(rows) else {
             return;
         };
-        map.insert(level.to_string(), rows);
-        let Ok(text) = serde_json::to_string(&map) else {
-            return;
+        let text = {
+            let mut levels = self.loaded_levels();
+            let Some(levels) = levels.as_mut() else {
+                return;
+            };
+            levels.insert(level.to_string(), rows);
+            levels_text(levels)
         };
         if let Err(error) = write_cache(path, &text) {
             eprintln!("{}", cache_write_failure_report(path, level, &error));
         }
+    }
+
+    /// The cache's serialized levels, reading and parsing the file once on the
+    /// first call. A missing, unreadable, corrupt, or non-object file counts
+    /// as empty, so one corrupt cache degrades to a rewrite instead of never
+    /// updating again.
+    fn loaded_levels(&self) -> MutexGuard<'_, Option<BTreeMap<String, String>>> {
+        let mut levels = self.levels.lock().unwrap_or_else(PoisonError::into_inner);
+        if levels.is_none() {
+            *levels = Some(self.read_file_levels().unwrap_or_default());
+        }
+        levels
+    }
+
+    /// The file's levels as their serialized JSON texts, or `None` when the
+    /// file is missing, unreadable, or not a JSON object. The read goes
+    /// through the same bounded regular-file reader as [`Self::read_level`].
+    fn read_file_levels(&self) -> Option<BTreeMap<String, String>> {
+        let path = self.path.as_ref()?;
+        let bytes = read_cache_file(path).ok()?;
+        let value: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_slice(&bytes).ok()?;
+        let mut levels = BTreeMap::new();
+        for (level, rows) in value {
+            levels.insert(level, serde_json::to_string(&rows).ok()?);
+        }
+        Some(levels)
     }
 
     /// The rows cached for `level`, or `None` when the cache is disabled,
@@ -117,6 +178,29 @@ impl BrowseCache {
     }
 }
 
+/// The cache file's text for `levels`: a JSON object with each level's
+/// already serialized rows spliced in, keys in the same sorted order
+/// `serde_json`'s map writes them. Each key is escaped by `serde_json`, so an
+/// arbitrary level name still produces valid JSON.
+fn levels_text(levels: &BTreeMap<String, String>) -> String {
+    let mut text = String::from("{");
+    let mut first = true;
+    for (level, rows) in levels {
+        let Ok(key) = serde_json::to_string(level) else {
+            continue;
+        };
+        if !first {
+            text.push(',');
+        }
+        first = false;
+        text.push_str(&key);
+        text.push(':');
+        text.push_str(rows);
+    }
+    text.push('}');
+    text
+}
+
 /// The largest browse-cache file either read path will take.
 ///
 /// The cache holds the last successful rows for every level, so a large
@@ -127,8 +211,8 @@ const MAX_CACHE_BYTES: u64 = 16 * 1024 * 1024;
 
 /// Reads the cache file without trusting its path or reported length.
 ///
-/// Both [`BrowseCache::read_level`] and the read [`BrowseCache::write_level`]
-/// does before rewriting happen on the iced update thread, and the settings
+/// Both [`BrowseCache::read_level`] and the one file read the first
+/// [`BrowseCache::write_level`] does happen on iced's update thread, and the settings
 /// directory beside the file can be one another account wrote while a legacy
 /// install left it group-writable (or can still hold a file it planted before
 /// the directory was tightened). A plain `read_to_string` there would block the
@@ -354,6 +438,31 @@ mod tests {
         let root = scratch_dir("preserve");
         let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
         cache.write_level(LEVEL_ARTISTS, &artists());
+
+        let mut album = sample_album();
+        album.title = "Second".to_string();
+        cache.write_level(LEVEL_ALBUMS, &[album]);
+
+        let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists kept");
+        assert_eq!(read, vec![uncached_artist_count()]);
+        let read: Vec<Album> = cache.read_level(LEVEL_ALBUMS).expect("albums written");
+        assert_eq!(
+            read.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(),
+            ["Second"]
+        );
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    // Every write used to read and re-serialize the whole file, so a small
+    // level update paid for every other level's rows. The cache keeps the
+    // serialized levels from its first write: deleting the file in between
+    // must not lose the level that first write stored.
+    #[test]
+    fn a_later_write_keeps_the_levels_an_earlier_write_stored() {
+        let root = scratch_dir("in-memory-levels");
+        let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+        cache.write_level(LEVEL_ARTISTS, &artists());
+        std::fs::remove_file(root.join(CACHE_FILE_NAME)).unwrap();
 
         let mut album = sample_album();
         album.title = "Second".to_string();
