@@ -89,6 +89,7 @@ mod tests {
             "--shuffle",
             "--always-on-top",
             "--volume",
+            "--balance",
             "--seek",
         ] {
             assert!(

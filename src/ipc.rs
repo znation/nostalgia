@@ -69,6 +69,9 @@ pub enum Command {
     AlwaysOnTop,
     /// Set the volume, as a percentage from 0 (silent) to 100 (full).
     Volume(u8),
+    /// Set the balance, as a percentage from 0 (hard left) through 50 (center)
+    /// to 100 (hard right).
+    Balance(u8),
     /// Seek the loaded preview to a whole number of seconds from its start.
     Seek(u64),
 }
@@ -94,6 +97,7 @@ impl Command {
             Self::Shuffle => "shuffle".to_string(),
             Self::AlwaysOnTop => "always-on-top".to_string(),
             Self::Volume(level) => format!("volume {level}"),
+            Self::Balance(level) => format!("balance {level}"),
             Self::Seek(seconds) => format!("seek {seconds}"),
         }
     }
@@ -121,6 +125,9 @@ impl Command {
             // The player's volume is a 0.0–1.0 fraction; the wire uses the
             // same 0–100 percentage the slider shows.
             Self::Volume(level) => Message::VolumeChange(f32::from(level) / 100.0),
+            // The player's balance is a -1.0 (left) to 1.0 (right) fraction;
+            // the wire uses 0–100 with 50 as the center the slider snaps to.
+            Self::Balance(level) => Message::BalanceChange(f32::from(level) / 50.0 - 1.0),
             Self::Seek(seconds) => Message::RemoteSeek(seconds),
         }
     }
@@ -129,8 +136,8 @@ impl Command {
 /// Parses one socket line into a [`Command`].
 ///
 /// The grammar is one command per line: a lower-case command name, for
-/// [`Command::Volume`] one whole-number level from 0 to 100, and for
-/// [`Command::Seek`] one non-negative whole number of seconds. Surrounding
+/// [`Command::Volume`] and [`Command::Balance`] one whole-number level from 0
+/// to 100, and for [`Command::Seek`] one non-negative whole number of seconds. Surrounding
 /// whitespace (including the client's trailing newline) is ignored, but a
 /// missing or extra argument is refused rather than guessed at, so a garbled
 /// line cannot act as a different command.
@@ -138,8 +145,8 @@ impl Command {
 /// # Errors
 ///
 /// Returns the reason the line is not a command, ready to send back to the
-/// client: an empty line, an unknown command name, a volume level that is not
-/// a whole number from 0 to 100, a seek position that is not a non-negative
+/// client: an empty line, an unknown command name, a volume or balance level
+/// that is not a whole number from 0 to 100, a seek position that is not a non-negative
 /// whole number of seconds, or an argument after a command that takes none.
 pub fn parse_line(line: &str) -> Result<Command, String> {
     let mut parts = line.split_whitespace();
@@ -174,6 +181,20 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
                 ));
             }
             Command::Volume(level)
+        }
+        "balance" => {
+            let Some(value) = parts.next() else {
+                return Err("balance needs a level from 0 to 100".to_string());
+            };
+            let level: u8 = value.parse().map_err(|_| {
+                format!("balance level {value:?} is not a whole number from 0 to 100")
+            })?;
+            if level > 100 {
+                return Err(format!(
+                    "balance level {value:?} is above 100; the balance range is 0 to 100"
+                ));
+            }
+            Command::Balance(level)
         }
         "seek" => {
             let Some(value) = parts.next() else {
@@ -603,6 +624,9 @@ mod tests {
             Command::Volume(0),
             Command::Volume(42),
             Command::Volume(100),
+            Command::Balance(0),
+            Command::Balance(50),
+            Command::Balance(100),
             Command::Seek(0),
             Command::Seek(42),
         ];
@@ -652,6 +676,12 @@ mod tests {
             Message::VolumeChange(volume) => assert_eq!(volume, 0.25),
             other => panic!("volume mapped to {other:?}"),
         }
+        for (level, expected) in [(0, -1.0), (50, 0.0), (100, 1.0)] {
+            match Command::Balance(level).message() {
+                Message::BalanceChange(balance) => assert_eq!(balance, expected),
+                other => panic!("balance mapped to {other:?}"),
+            }
+        }
         match Command::Seek(42).message() {
             Message::RemoteSeek(seconds) => assert_eq!(seconds, 42),
             other => panic!("seek mapped to {other:?}"),
@@ -680,6 +710,21 @@ mod tests {
     }
 
     #[test]
+    fn a_malformed_balance_is_refused() {
+        for line in [
+            "balance",
+            "balance 101",
+            "balance 255",
+            "balance -1",
+            "balance centered",
+            "balance 12.5",
+            "balance 50 60",
+        ] {
+            assert!(parse_line(line).is_err(), "{line:?}");
+        }
+    }
+
+    #[test]
     fn a_malformed_seek_is_refused() {
         for line in ["seek", "seek -1", "seek 1.5", "seek 42 43", "seek soon"] {
             assert!(parse_line(line).is_err(), "{line:?}");
@@ -697,6 +742,7 @@ mod tests {
     fn an_accepted_reply_is_not_a_refusal() {
         assert_eq!(refusal("ok next\n", Command::Next), None);
         assert_eq!(refusal("  ok volume 25\r\n", Command::Volume(25)), None);
+        assert_eq!(refusal("ok balance 50\n", Command::Balance(50)), None);
         assert_eq!(refusal("ok seek 42\n", Command::Seek(42)), None);
     }
 

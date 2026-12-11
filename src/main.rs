@@ -107,6 +107,10 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::volume_argument_text(&value));
             std::process::exit(2);
         }
+        cli::CliAction::BalanceArgument(value) => {
+            eprintln!("{}", cli::balance_argument_text(&value));
+            std::process::exit(2);
+        }
         cli::CliAction::SeekArgument(value) => {
             eprintln!("{}", cli::seek_argument_text(&value));
             std::process::exit(2);

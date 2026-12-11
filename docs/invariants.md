@@ -3981,7 +3981,12 @@ by the same extra-argument check. The flag toggles `repeat`, `shuffle`, and `alw
 the same rule: each takes no argument, parses back from its wire line, and maps to
 `Message::ToggleRepeat`, `Message::ToggleShuffle`, and `Message::ToggleAlwaysOnTop`, so a remote
 toggle redraws and persists through the same path as the `R`/`S`/`A` keys and the OPTIONS rows,
-and an argument after any of them is refused by the same extra-argument check. When a client cannot resolve a socket path at all,
+and an argument after any of them is refused by the same extra-argument check. The `balance`
+command takes one whole number from 0 to 100 (0 hard left, 50 center, 100 hard right), parses back
+from its wire line `balance <level>`, and maps to `Message::BalanceChange` with the level scaled as
+`f32::from(level) / 50.0 - 1.0`, the same message the balance slider sends, so a remote balance
+reaches the backend and is saved through the local path; a missing, above-100, negative,
+fractional, or extra argument is refused like a malformed `volume` level. When a client cannot resolve a socket path at all,
 its one line reports that no player is reachable and names `XDG_RUNTIME_DIR`,
 `NOSTALGIA_SETTINGS_PATH`, `XDG_CONFIG_HOME`, and `HOME` as the variables that resolve one; it
 does not claim no player is running, since the player may be running with an environment this
@@ -4013,6 +4018,9 @@ CLI flags.
 - `unrecognized_text_escapes_control_and_format_characters` (in `src/cli.rs`)
 - `the_readme_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
 - `seek_takes_a_non_negative_whole_number_of_seconds` (in `src/cli.rs`)
+- `balance_takes_a_whole_number_from_zero_to_one_hundred` (in `src/cli.rs`)
+- `balance_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
+- `a_malformed_balance_is_refused` (in `src/ipc.rs`)
 - `seek_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
 - `every_command_parses_back_from_its_wire_line` (in `src/ipc.rs`)
 - `each_command_maps_to_its_player_message` (in `src/ipc.rs`)

@@ -26,6 +26,10 @@ pub enum CliAction {
     /// from 0 to 100. `value` is the argument as typed, lossily rendered, or
     /// `None` when the flag ended the line.
     VolumeArgument(Option<String>),
+    /// `--balance` without a level, or with one that is not a whole number
+    /// from 0 to 100. `value` is the argument as typed, lossily rendered, or
+    /// `None` when the flag ended the line.
+    BalanceArgument(Option<String>),
     /// `--seek` without a position, or with one that is not a non-negative
     /// whole number of seconds. `value` is the argument as typed, lossily
     /// rendered, or `None` when the flag ended the line.
@@ -60,6 +64,7 @@ Remote control (sent to the running player):
   --playlist-window, --visualization-window
   --repeat, --shuffle, --always-on-top
   --volume <0-100>
+  --balance <0-100>
   --seek <seconds>
 
 Environment:
@@ -95,6 +100,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--shuffle" => CliAction::Remote(Command::Shuffle),
         "--always-on-top" => CliAction::Remote(Command::AlwaysOnTop),
         "--volume" => return volume_action(&first, args),
+        "--balance" => return balance_action(&first, args),
         "--seek" => return seek_action(&first, args),
         _ => return CliAction::Unrecognized(first),
     };
@@ -131,6 +137,31 @@ fn volume_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAct
             extra: extra.to_string_lossy().into_owned(),
         },
         None => CliAction::Remote(Command::Volume(level)),
+    }
+}
+
+/// Parses `--balance` and the argument after it exactly as [`volume_action`]
+/// parses `--volume`: a level from 0 to 100 is a [`CliAction::Remote`] balance
+/// command, a missing or unusable level is [`CliAction::BalanceArgument`], and
+/// an argument after the level is the same extra-argument error every other
+/// flag reports.
+fn balance_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::BalanceArgument(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let Ok(level) = value.parse::<u8>() else {
+        return CliAction::BalanceArgument(Some(value));
+    };
+    if level > 100 {
+        return CliAction::BalanceArgument(Some(value));
+    }
+    match args.next() {
+        Some(extra) => CliAction::ExtraArgument {
+            flag: flag.to_string(),
+            extra: extra.to_string_lossy().into_owned(),
+        },
+        None => CliAction::Remote(Command::Balance(level)),
     }
 }
 
@@ -190,6 +221,17 @@ pub fn volume_argument_text(value: &Option<String>) -> String {
         None => error_text("--volume needs a whole number from 0 to 100"),
         Some(value) => error_text(&format!(
             "--volume takes a whole number from 0 to 100, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--balance` without a usable level, with its
+/// typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn balance_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--balance needs a whole number from 0 to 100"),
+        Some(value) => error_text(&format!(
+            "--balance takes a whole number from 0 to 100, not {value:?}"
         )),
     }
 }
@@ -336,6 +378,30 @@ mod tests {
     }
 
     #[test]
+    fn balance_takes_a_whole_number_from_zero_to_one_hundred() {
+        assert_eq!(
+            run(&["--balance", "0"]),
+            CliAction::Remote(Command::Balance(0))
+        );
+        assert_eq!(
+            run(&["--balance", "50"]),
+            CliAction::Remote(Command::Balance(50))
+        );
+        assert_eq!(
+            run(&["--balance", "100"]),
+            CliAction::Remote(Command::Balance(100))
+        );
+        for value in ["101", "255", "-1", "center", "12.5"] {
+            assert_eq!(
+                run(&["--balance", value]),
+                CliAction::BalanceArgument(Some(value.to_string())),
+                "{value}"
+            );
+        }
+        assert_eq!(run(&["--balance"]), CliAction::BalanceArgument(None));
+    }
+
+    #[test]
     fn seek_takes_a_non_negative_whole_number_of_seconds() {
         assert_eq!(run(&["--seek", "0"]), CliAction::Remote(Command::Seek(0)));
         assert_eq!(run(&["--seek", "42"]), CliAction::Remote(Command::Seek(42)));
@@ -377,6 +443,13 @@ mod tests {
             }
         );
         assert_eq!(
+            run(&["--balance", "50", "60"]),
+            CliAction::ExtraArgument {
+                flag: "--balance".into(),
+                extra: "60".into(),
+            }
+        );
+        assert_eq!(
             run(&["--repeat", "now"]),
             CliAction::ExtraArgument {
                 flag: "--repeat".into(),
@@ -391,6 +464,17 @@ mod tests {
         assert!(missing.contains("--volume"));
         assert!(missing.contains("0 to 100"));
         let refused = volume_argument_text(&Some("101".to_string()));
+        assert!(refused.contains("\"101\""), "{refused}");
+        assert!(refused.contains("0 to 100"));
+        assert_eq!(refused.lines().count(), 2);
+    }
+
+    #[test]
+    fn balance_argument_text_names_the_rule_and_the_typed_value() {
+        let missing = balance_argument_text(&None);
+        assert!(missing.contains("--balance"));
+        assert!(missing.contains("0 to 100"));
+        let refused = balance_argument_text(&Some("101".to_string()));
         assert!(refused.contains("\"101\""), "{refused}");
         assert!(refused.contains("0 to 100"));
         assert_eq!(refused.lines().count(), 2);
@@ -429,6 +513,7 @@ mod tests {
             "--shuffle",
             "--always-on-top",
             "--volume",
+            "--balance",
             "--seek",
             "APPLE_MUSIC_DEVELOPER_TOKEN",
             "NOSTALGIA_SETTINGS_PATH",

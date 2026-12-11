@@ -610,7 +610,7 @@ be running with an environment this shell does not share — and exits with stat
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
 `--next`, `--prev`, `--next-album`, `--prev-album`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--repeat`, `--shuffle`, `--always-on-top`,
-`--volume <0-100>`, and `--seek <seconds>` each
+`--volume <0-100>`, `--balance <0-100>`, and `--seek <seconds>` each
 send one command and exit with status 0. When no
 player answers, the
 command's one error line names the socket and the connection failure and exits with status 1.
@@ -626,7 +626,8 @@ toggle their window exactly like the `PL` button and `Playlist window` row and t
 `repeat`, `shuffle`, and `always-on-top` toggle the same flags as the `R`/`S`/`A` keys and the
 `Repeat: On/Off`, `Shuffle: On/Off`, and `Always on Top: On/Off` OPTIONS rows, and the setting is
 saved like the local toggles, `volume` sets the same 0–100 level the
-slider shows, and `seek` moves the loaded preview to that many whole seconds from its start
+slider shows, `balance` sets the same balance the slider shows with 0 hard
+left, 50 center, and 100 hard right, and `seek` moves the loaded preview to that many whole seconds from its start
 exactly as releasing the seek bar does. `playlist-window`, `visualization-window`, `repeat`,
 `shuffle`, and `always-on-top` take no argument and refuse one in the same usage-error style as a
 malformed `volume` level. A seek past
