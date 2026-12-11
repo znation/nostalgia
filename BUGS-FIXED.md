@@ -5,6 +5,32 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A window-manager close of the playlist or visualization window can save it as open (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** Close either auxiliary window from its window manager's close button and then exit
+before `Message::WindowClosed` is handled: the last persisted snapshot still records the window
+open, so the next launch reopens it. The close request never reached the handler that clears the
+open state.
+
+**Reproduce.** Open the playlist or visualization window, close it through the window manager,
+and exit before the closed event is processed. The settings file keeps
+`playlist_window_visible=true` or `visualization_window_visible=true`; a deterministic offline
+reproduction needs the real window-manager event sequence.
+
+**Cause.** Both auxiliary windows left `iced::window::Settings::exit_on_close_request` at its
+default `true`, so iced closed the window directly instead of forwarding the request to
+`Message::WindowCloseRequested`. `window_close_requested` already clears the playlist pressed
+state or the visualization id before asking for the close, but it only receives close requests
+when the setting is false (as the main window already sets it).
+
+**Fix.** `playlist_window_settings` and `visualization_window_settings` set
+`exit_on_close_request: false`, routing a window-manager close through the update loop so the
+close message's save point records the window closed. The two settings tests pin the flag.
+
+**Validation gap:** no-repro — the stale save needs a window-manager close followed by an exit
+before `WindowClosed`, which the offline suite cannot drive; the tests pin the close routing
+instead.
+
 ### The playlist title-bar close button saves the window as open (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Clicking the playlist editor's title-bar `✕` leaves `playlist_window_visible` true

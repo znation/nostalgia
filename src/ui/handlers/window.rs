@@ -54,10 +54,11 @@ pub(in crate::ui) fn window_moved(
 }
 
 /// The playlist editor window's settings: an undecorated, unresizable
-/// 550×320 window titled by [`window_title`], at `position`. Closing it
-/// through the window manager closes just that window (the default
-/// `exit_on_close_request`), and the resulting `Message::WindowClosed` clears
-/// the player's state.
+/// 550×320 window titled by [`window_title`], at `position`. A window-manager
+/// close is forwarded to `Message::WindowCloseRequested`
+/// (`exit_on_close_request: false`), whose handler clears the pressed state
+/// before asking the window system to close it; the resulting
+/// `Message::WindowClosed` clears the stored id.
 pub(in crate::ui) fn playlist_window_settings(
     position: iced::window::Position,
 ) -> iced::window::Settings {
@@ -66,6 +67,9 @@ pub(in crate::ui) fn playlist_window_settings(
         position,
         decorations: false,
         resizable: false,
+        // The default would close the window without a message, so the close
+        // request's save point could persist the window as open.
+        exit_on_close_request: false,
         ..Default::default()
     }
 }
@@ -105,14 +109,18 @@ pub(in crate::ui) fn toggle_playlist_window(player: &mut WinampPlayer) -> Task<M
 }
 
 /// The visualization window's settings: an undecorated, unresizable 480×270
-/// window titled by [`window_title`]. Closing it through the window manager
-/// closes just that window (the default `exit_on_close_request`), and the
-/// resulting `Message::WindowClosed` clears the player's state.
+/// window titled by [`window_title`]. A window-manager close is forwarded to
+/// `Message::WindowCloseRequested` (`exit_on_close_request: false`), whose
+/// handler clears the stored id before asking the window system to close it;
+/// the resulting `Message::WindowClosed` then confirms it.
 pub(in crate::ui) fn visualization_window_settings() -> iced::window::Settings {
     iced::window::Settings {
         size: iced::Size::new(480.0, 270.0),
         decorations: false,
         resizable: false,
+        // The default would close the window without a message, so the close
+        // request's save point could persist the window as open.
+        exit_on_close_request: false,
         ..Default::default()
     }
 }

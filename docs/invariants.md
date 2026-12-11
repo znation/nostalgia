@@ -1415,6 +1415,9 @@ docked library, from the same `WinampPlayer` state:
   `restore_playlist_window` reopens the window at `playlist_launch_position`, whose point is
   clamped inside the monitor like the main window's. A move of the playlist window stores only
   `playlist_window_position`; a move of the main window stores only `window_position`.
+  `playlist_window_settings` sets `exit_on_close_request: false`, so a window-manager close
+  reaches `window_close_requested`, which clears the pressed state before the close task runs;
+  the default would close directly and leave the close request's save point recording it open.
 
 **Enforced by.** `screen::playlist::view_playlist` in `src/ui/screen/playlist.rs` stacks
 `views::view_playlist_title_bar` over `screen::library::view_library` with the footer from
@@ -1457,7 +1460,10 @@ while the id is still present, so a late open task cannot reopen a closed window
 `Message::VisualizationWindowDragged` schedules `iced::window::drag` for the stored id and is a
 no-op without one; `Message::CloseVisualizationWindow` closes only that window. Closing the
 visualization window through the window manager leaves the main window running, while the main
-window's close request still exits. `screen::view_for` draws
+window's close request still exits. `visualization_window_settings` sets
+`exit_on_close_request: false`, so that window-manager close reaches
+`window_close_requested`, which clears the stored id before the close task runs; the default
+would close directly and leave the close request's save point recording it open. `screen::view_for` draws
 `screen::visualization::view_visualization` for the stored visualization id and the main tree for
 every other id, and `handlers::window::window_title` names that id `NOSTALGIA VISUALIZATION`. The
 options menu's `Visualization window: Shown/Hidden` row reads the id through

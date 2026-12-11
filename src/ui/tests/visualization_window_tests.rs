@@ -8,6 +8,10 @@ fn visualization_window_settings_are_undecorated_and_fixed_size() {
     assert_eq!(settings.size, iced::Size::new(480.0, 270.0));
     assert!(!settings.decorations);
     assert!(!settings.resizable);
+    assert!(
+        !settings.exit_on_close_request,
+        "a window-manager close must reach the update loop to clear the saved open state"
+    );
 }
 
 #[test]
