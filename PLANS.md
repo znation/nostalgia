@@ -83,6 +83,84 @@ like the key or button that already opens it.
 - `docs/usage.md` lists all three flags and their panels, `--help` and `README.md` name all three,
   and `make check` passes.
 
+### Remote control: open the OPTIONS and Sort menus with `--options` and `--sort-menu` (planned 2026-12-11 by the plan role)
+
+**Goal.** The remote control can toggle the separate windows, the docked sections, and the transient
+panels, but the two menus those commands' labels come from still have no remote opener: the OPTIONS
+menu (the LCD strip's `O`, the transport row's `≡` button, and a right-press on the player chrome)
+and the browse button row's Sort panel. Add `--options` and `--sort-menu`, two no-argument commands
+that map to the existing `Message::ToggleOptions` and `Message::ToggleSortMenu`, so a script opens
+and closes each menu exactly as the local control does. Neither is saved: both are layout-only
+transient overlays, not settings.
+
+**Approach.**
+
+- `src/ipc/protocol.rs`: add `Command::OptionsMenu` and `Command::SortMenu` after
+  `Command::LibraryPanel`, keeping the panel commands together; `line()` returns `"options"` and
+  `"sort-menu"`, and `message()` returns the existing `Message::ToggleOptions` and
+  `Message::ToggleSortMenu`, which `src/ui/mod.rs` already routes to
+  `handlers::window::toggle_options` and `handlers::browse::ordering::toggle_sort_menu`.
+  `parse_line` gets one-word `"options"` and `"sort-menu"` arms after `"library"`, and the existing
+  trailing extra-argument check refuses an argument after either. Update the enum, `line`,
+  `message`, and `parse_line` doc comments to name both commands (the last one's no-argument panel
+  list).
+- No new message, handler, setting, or persistence change. `toggle_options` opens with
+  `options_selected = 0`, closes every other transient panel, and restores a shaded window first;
+  closing only clears the flag. `toggle_sort_menu` opens the Sort panel over the current view,
+  closes every other transient panel, and restores a shaded window first; closing only clears the
+  flag. The commands inherit all of that by publishing those messages.
+- `src/cli.rs`: map `--options` and `--sort-menu` to those commands in `parse`, beside `--library`;
+  add the line `  --options, --sort-menu` to `HELP_TEXT` after `  --equalizer, --library`.
+- Tests: `src/ipc/tests.rs` adds both to `every_command_parses_back_from_its_wire_line` after
+  `Command::LibraryPanel` and their message mappings to `each_command_maps_to_its_player_message`;
+  adds `"options now"` and `"sort-menu now"` to `an_unknown_or_malformed_line_is_refused`; adds
+  `"ok options\n"` and `"ok sort-menu\n"` to `an_accepted_reply_is_not_a_refusal`.
+  `src/cli.rs` adds both to `remote_flags_parse_to_their_commands` after `--library`, both to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized` (say `["--options", "on"]`
+  and `["--sort-menu", "now"]`), and both to `help_text_names_every_flag_and_variable`.
+  `src/repo_hygiene.rs` adds both to `the_readme_documents_the_cli_flags`'s flag list after
+  `--library`.
+- `src/ui/tests/remote_menus_tests.rs` (new; declare `mod remote_menus_tests;` in
+  `src/ui/tests/mod.rs`, and `use crate::ipc::Command;` inside its test) adds
+  `remote_menu_commands_toggle_options_and_sort`: on a fresh `test_player`, dispatch
+  `Command::OptionsMenu.message()` and assert `options_visible` is true with `options_selected` 0,
+  dispatch it again and assert it is false; then open Options and dispatch
+  `Command::SortMenu.message()` and assert Options closed and `sort_menu_open` true, dispatch Sort
+  again and assert it is false; finally on `player_with_window_id` with `shade_with_known_size`,
+  dispatch `Command::SortMenu.message()` and assert the window is no longer shaded and the Sort
+  panel is open. Use `update` and inspect the flags rather than
+  `assert_message_schedules_no_work`, because a shaded opener returns a window task.
+- `docs/usage.md` `## Remote control`: add both to the command list and say `options` toggles the
+  OPTIONS menu exactly like the `O` letter, the `≡` button, and a right-press on the player chrome,
+  and `sort-menu` toggles the Sort panel exactly like the browse button row's `Sort` button; both
+  open with the other transient panel closed, restore a shaded window first, take no value, and
+  close on a second command. Add both to the no-argument paragraph's list.
+- `docs/invariants.md` `## Command line`: after the `equalizer`/`library` sentence, record that
+  `options` and `sort-menu` take no argument, parse back from their wire lines, and map to
+  `Message::ToggleOptions` and `Message::ToggleSortMenu`, so a remote toggle runs the local
+  handler, closes the other transient panels, and restores a shaded window first; add
+  `remote_menu_commands_toggle_options_and_sort` to `Pinned by`. `README.md`'s Usage remote-flag
+  list gets both flags after `--library`.
+
+**Files touched.** `src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`, `src/repo_hygiene.rs`,
+`src/ui/tests/mod.rs`, `src/ui/tests/remote_menus_tests.rs`, `docs/usage.md`,
+`docs/invariants.md`, `README.md`.
+
+**Acceptance criteria.**
+
+- `nostalgia --options` exits 0 and opens the OPTIONS menu over the current view with its first row
+  selected, closing any other transient panel and restoring a shaded window first; running it again
+  exits 0 and closes the menu. It changes no setting and does not start, stop, or select a track.
+- `nostalgia --sort-menu` exits 0 and opens the Sort panel for the current view, closing any other
+  transient panel and restoring a shaded window first; running it again exits 0 and closes the
+  panel. It reorders no list and changes no setting.
+- `--options` or `--sort-menu` followed by another argument prints the usual two-line usage error
+  and exits 2 without contacting the player; the wire lines `options now` and `sort-menu now` are
+  refused by the listener with the unexpected-argument error, while `options` and `sort-menu` alone
+  are accepted and echoed as `ok options` and `ok sort-menu`.
+- `docs/usage.md` lists both flags and their menus, `--help` and `README.md` name both, and
+  `make check` passes.
+
 ## Done
 
 ### Share one song-grouping module between the Genres and Years lists (planned 2026-10-29 by the plan role) — done 2026-12-11 by the feature role
