@@ -51,7 +51,7 @@ pub(super) fn cache_location_is_safe(path: &Path) -> io::Result<bool> {
         }
         Err(error) => return Err(error),
     }
-    match crate::settings::file_store::settings_symlink_is_foreign(path, dir) {
+    match crate::settings::file_store::settings_symlink_is_foreign(path) {
         Ok(false) => {}
         Ok(true) => {
             eprintln!("{}", foreign_cache_symlink_report(path));

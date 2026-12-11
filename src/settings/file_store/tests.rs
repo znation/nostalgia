@@ -1135,7 +1135,7 @@ fn a_settings_symlink_is_foreign_only_when_another_account_owns_it() {
     std::fs::write(&target, "volume=0.25\n").unwrap();
     let link = private.join("settings.ini");
     symlink(&target, &link).unwrap();
-    assert!(!settings_symlink_is_foreign(&link, &private).unwrap());
+    assert!(!settings_symlink_is_foreign(&link).unwrap());
 
     #[cfg(target_os = "linux")]
     {
@@ -1149,10 +1149,80 @@ fn a_settings_symlink_is_foreign_only_when_another_account_owns_it() {
         ) && link_metadata.is_symlink()
             && link_metadata.uid() != directory_metadata.uid()
         {
-            assert!(settings_symlink_is_foreign(system_link, system_dir).unwrap());
+            assert!(settings_symlink_is_foreign(system_link).unwrap());
         }
     }
     std::fs::remove_dir_all(&root).unwrap();
+}
+
+// The guard must compare a link's owner with this process's effective user,
+// not with the settings directory's owner: a directory owned by another
+// account is writable by that account even when its mode is 0755, so a link
+// it planted is not owner-intended. The `/proc/1` pair models that shape on
+// Linux, where the link and its directory are both root-owned while this test
+// runs as an ordinary user. Skipped when `/proc/1` is not readable or when the
+// test itself runs as root.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_settings_symlink_owned_by_a_foreign_directory_owner_is_still_foreign() {
+    use std::os::unix::fs::MetadataExt;
+
+    let link = Path::new("/proc/1/exe");
+    let directory = Path::new("/proc/1");
+    let (Ok(link_metadata), Ok(directory_metadata)) = (
+        std::fs::symlink_metadata(link),
+        std::fs::metadata(directory),
+    ) else {
+        return;
+    };
+    if !link_metadata.is_symlink()
+        || link_metadata.uid() == rustix::process::geteuid().as_raw()
+        || link_metadata.uid() != directory_metadata.uid()
+    {
+        return;
+    }
+
+    assert!(settings_symlink_is_foreign(link).unwrap());
+}
+
+// The production directory guard applies the owner rule to real metadata:
+// `/proc/1` is the kernel's root-owned process directory, foreign to an
+// ordinary test user and carrying no group or other write bit, so the old
+// mode-only rule called it private. Skipped where `/proc/1` is unavailable or
+// this test runs as root.
+#[cfg(unix)]
+#[test]
+fn settings_directory_is_private_refuses_a_directory_owned_by_another_account() {
+    use std::os::unix::fs::MetadataExt;
+
+    let directory = Path::new("/proc/1");
+    let Ok(metadata) = std::fs::metadata(directory) else {
+        return;
+    };
+    if metadata.uid() == rustix::process::geteuid().as_raw()
+        || metadata.mode() & 0o022 != 0
+        || !metadata.is_dir()
+    {
+        return;
+    }
+
+    assert!(!settings_directory_is_private(directory).unwrap());
+}
+
+// The directory privacy rule needs both properties: no group or other write
+// bit, and an owner that is this process's effective user. A foreign-owned
+// 0755 directory has no write bit for group or other, yet its owner can plant
+// or replace the token-bearing settings file inside it, so it must not be
+// treated as private.
+#[cfg(unix)]
+#[test]
+fn directory_privacy_requires_the_effective_owner_and_no_group_or_other_write() {
+    assert!(directory_is_private(true, 0o700, 1000, 1000));
+    assert!(directory_is_private(true, 0o755, 1000, 1000));
+    assert!(!directory_is_private(true, 0o700, 1001, 1000));
+    assert!(!directory_is_private(true, 0o770, 1000, 1000));
+    assert!(!directory_is_private(true, 0o702, 1000, 1000));
+    assert!(!directory_is_private(false, 0o700, 1000, 1000));
 }
 
 // The foreign-link guard must not reject the supported case: a settings file

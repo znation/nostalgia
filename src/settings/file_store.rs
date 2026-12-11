@@ -245,8 +245,7 @@ impl FileStore {
     /// consulted, so a missing file in an unsafe directory is refused too. A
     /// refusal is reported on stderr, so a launch running on defaults says why.
     fn settings_link_is_allowed(&self, path: &Path) -> bool {
-        let directory = settings_parent(path).unwrap_or_else(|| Path::new("."));
-        match settings_symlink_is_foreign(path, directory) {
+        match settings_symlink_is_foreign(path) {
             Ok(false) => true,
             Ok(true) => {
                 eprintln!("{}", foreign_settings_load_report(path));
@@ -514,21 +513,45 @@ pub(crate) fn create_owner_only_dir(directory: &Path) -> io::Result<()> {
 const SETTINGS_DIR_MODE: u32 = 0o700;
 
 /// Whether `directory` is private enough to hold the token-bearing settings
-/// file on Unix: no group or other write bit. A save never tightens an
-/// existing directory (see [`create_owner_only_dir`]), so a legacy `0775` or
-/// `0777` directory would let another account plant or replace the settings
-/// file — for example with a symlink the save would follow — and publish the
-/// token through it; such a save is refused instead. The remote-control
-/// listener uses the same check before it binds its socket, because a
-/// directory another account can write lets that account replace the socket
-/// path the listener's path-based permission change follows. Directory modes
-/// do not apply on non-Unix platforms, where this always answers `true`.
+/// file on Unix: it is a directory owned by this process's effective user and
+/// carries no group or other write bit. A save never tightens an existing
+/// directory (see [`create_owner_only_dir`]), so a legacy `0775` or `0777`
+/// directory would let another account plant or replace the settings file —
+/// for example with a symlink the save would follow — and publish the token
+/// through it; such a save is refused instead. Ownership is checked as well as
+/// the mode: a directory owned by another account is writable by that account
+/// even when its mode is `0755`, so it could plant the settings file or a link
+/// at it. The remote-control listener uses the same check before it binds its
+/// socket, because a directory another account controls lets that account
+/// replace the socket path the listener's path-based permission change
+/// follows. Directory modes do not apply on non-Unix platforms, where this
+/// always answers `true`.
 #[cfg(unix)]
 pub(crate) fn settings_directory_is_private(directory: &Path) -> io::Result<bool> {
     use std::os::unix::fs::MetadataExt;
 
     let metadata = std::fs::metadata(directory)?;
-    Ok(metadata.is_dir() && metadata.mode() & 0o022 == 0)
+    Ok(directory_is_private(
+        metadata.is_dir(),
+        metadata.mode(),
+        metadata.uid(),
+        effective_uid(),
+    ))
+}
+
+/// Whether a directory with `is_directory`, `mode`, and `owner` belongs to
+/// `effective_uid` and cannot be written by group or other accounts. Kept pure
+/// so the owner rule is testable with a chosen effective user, which a test
+/// cannot otherwise become on a shared host.
+#[cfg(unix)]
+fn directory_is_private(is_directory: bool, mode: u32, owner: u32, effective_uid: u32) -> bool {
+    is_directory && mode & 0o022 == 0 && owner == effective_uid
+}
+
+/// This process's effective user id, the account whose files a save may trust.
+#[cfg(unix)]
+fn effective_uid() -> u32 {
+    rustix::process::geteuid().as_raw()
 }
 /// Directory modes do not apply on non-Unix platforms, so this always
 /// answers `true`.
@@ -650,13 +673,16 @@ fn settings_lock_failure_report(path: &Path, error: &io::Error) -> String {
     )
 }
 
-/// Whether the settings path is a symlink created by an account other than the
-/// settings directory's owner, on Unix. A link its owner put there on purpose
-/// is followed like before, but one another account planted while the
-/// directory was writable can outlive a later `chmod 700`; following it would
-/// publish the token into the link's target, so the save is refused instead.
+/// Whether the settings path is a symlink created by an account other than
+/// this process's effective user, on Unix. A link its owner put there on
+/// purpose is followed like before, but one another account planted — even
+/// the owner of the settings directory itself, who can write there whatever
+/// its mode — can outlive a later `chmod 700`; following it would publish the
+/// token into the link's target, so the save is refused instead. Comparing
+/// with the process's own user, not the directory's owner, is what refuses a
+/// link planted by a directory owner that is not this account.
 #[cfg(unix)]
-pub(super) fn settings_symlink_is_foreign(path: &Path, directory: &Path) -> io::Result<bool> {
+pub(super) fn settings_symlink_is_foreign(path: &Path) -> io::Result<bool> {
     use std::os::unix::fs::MetadataExt;
 
     let link = match std::fs::symlink_metadata(path) {
@@ -667,13 +693,12 @@ pub(super) fn settings_symlink_is_foreign(path: &Path, directory: &Path) -> io::
     if !link.file_type().is_symlink() {
         return Ok(false);
     }
-    let directory = std::fs::metadata(directory)?;
-    Ok(link.uid() != directory.uid())
+    Ok(link.uid() != effective_uid())
 }
 /// A symlink has no owner check on non-Unix platforms, so this always
 /// answers `false`.
 #[cfg(not(unix))]
-pub(super) fn settings_symlink_is_foreign(_path: &Path, _directory: &Path) -> io::Result<bool> {
+pub(super) fn settings_symlink_is_foreign(_path: &Path) -> io::Result<bool> {
     Ok(false)
 }
 
@@ -739,8 +764,7 @@ impl FileStore {
                 }
             }
         }
-        let directory = settings_parent(path).unwrap_or_else(|| Path::new("."));
-        match settings_symlink_is_foreign(path, directory) {
+        match settings_symlink_is_foreign(path) {
             Ok(false) => {}
             Ok(true) => {
                 eprintln!("{}", foreign_settings_symlink_report(path));

@@ -401,8 +401,9 @@ a lock still held after a bounded wait skips that update with a cache-specific r
 blocking iced's update thread or racing the holder. A file deleted after the snapshot was loaded
 keeps the snapshot, so a removal does not lose the levels the process already stored. The cache
 applies the settings save's two location guards before staging a write and before every read: a
-settings directory writable by group or other accounts is refused, and so is a
-`browse-cache.json` symlink owned by another account, each with a cache-specific stderr report
+settings directory owned by another account or writable by group or other accounts is refused,
+and so is a `browse-cache.json` symlink owned by an account other than this process's effective
+user, each with a cache-specific stderr report
 that leaves the link's target untouched; a link the owner created in a private directory is
 still followed. A write that fails for another reason is reported with the level
 whose rows were being written, the OS error, and the consequence — that level may keep its older
@@ -2095,38 +2096,45 @@ before the first save, so an umask-default directory it created would leave the 
 save's owner-only guard refusing to write (`src/ipc/unix.rs`'s `bind` calls the same
 `create_owner_only_dir`; test `a_listener_created_socket_directory_is_owner_only` in
 `src/ipc/tests.rs`). The listener also applies the save's privacy check to an existing directory and
-refuses to bind in one writable by group or other accounts, so another account cannot replace the
-socket path that `bind`'s path-based permission change follows or answer its clients
+refuses to bind in one owned by another account or writable by group or other accounts, so
+another account cannot replace the socket path that `bind`'s path-based permission change follows
+or answer its clients
 (`settings_directory_is_private`; test `a_listener_refuses_a_socket_directory_other_accounts_can_write`
 in `src/ipc/tests.rs`). An existing directory's mode is left untouched, but a
-save whose parent directory is writable by group or other accounts is refused
-before anything is staged and prints one stderr line naming the directory, why
-it stopped, and the `chmod 700` recovery: such a directory lets another account
-plant a `settings.ini` symlink that the save would follow and publish the token
-through, and the prior `0o600` file mode cannot stop the redirection
+save whose parent directory is owned by another account or is writable by group
+or other accounts is refused before anything is staged and prints one stderr
+line naming the directory, why it stopped, and the `chmod 700` recovery: such a
+directory lets another account plant a `settings.ini` symlink that the save
+would follow and publish the token through, and the prior `0o600` file mode
+cannot stop the redirection. Ownership matters as well as the mode: a directory
+owned by another account is writable by that account even with mode `0755`
 (`settings_directory_is_private` and `unsafe_settings_dir_report` in
 `src/settings/file_store.rs`; tests
-`file_store_refuses_a_group_writable_settings_directory` and
+`file_store_refuses_a_group_writable_settings_directory`,
+`settings_directory_is_private_refuses_a_directory_owned_by_another_account`,
+`directory_privacy_requires_the_effective_owner_and_no_group_or_other_write`, and
 `unsafe_settings_dir_report_names_the_directory_and_the_recovery` in
-`src/settings/file_store/tests.rs`). A settings symlink whose owner is not the
-settings directory's owner is refused the same way, with a report naming the
-link and the removal recovery, so a link another account planted before the
-directory was tightened cannot redirect a later save; a link its owner created
-is still followed (`settings_symlink_is_foreign` and
+`src/settings/file_store/tests.rs`). A settings symlink whose owner is not this
+process's effective user is refused the same way, with a report naming the link
+and the removal recovery, so a link another account planted — including the
+owner of a foreign settings directory, whose link ownership matches the
+directory but not this process — cannot redirect a later save; a link this
+account created is still followed (`settings_symlink_is_foreign` and
 `foreign_settings_symlink_report` in `src/settings/file_store.rs`; tests
 `a_settings_symlink_is_foreign_only_when_another_account_owns_it`,
+`a_settings_symlink_owned_by_a_foreign_directory_owner_is_still_foreign`,
 `file_store_still_saves_through_a_symlink_its_owner_created`, and
 `foreign_settings_symlink_report_names_the_link_and_the_recovery` in
 `src/settings/file_store/tests.rs`). The load applies the same two guards
 before it sweeps or reads, and checks the directory whether or not the file
 exists: a settings file (or one another account creates after a missing-file
-check) in a directory writable by group or other accounts, or behind a symlink
-another account owns, is not read and the stale-temp sweep does not run, so a
-planted file is never applied and a link cannot redirect a deletion into a
-directory of its owner's choosing; the launch uses defaults with one stderr
-line (`unsafe_settings_load_report` and `foreign_settings_load_report`), records
-the failed load so later saves keep refusing, and needs the same fix plus a
-restart (tests
+check) in a directory owned by another account or writable by group or other
+accounts, or behind a symlink another account owns, is not read and the
+stale-temp sweep does not run, so a planted file is never applied and a link
+cannot redirect a deletion into a directory of its owner's choosing; the launch
+uses defaults with one stderr line (`unsafe_settings_load_report` and
+`foreign_settings_load_report`), records the failed load so later saves keep
+refusing, and needs the same fix plus a restart (tests
 `file_store_refuses_to_load_a_settings_file_in_a_group_writable_directory` and
 `a_missing_settings_file_in_a_group_writable_directory_is_not_read` in
 `src/settings/file_store/tests.rs`). The last-played track is a plain `apply_to` field,
@@ -2418,6 +2426,9 @@ arm those controls press.
 - `two_launches_replacing_the_same_stale_socket_leave_one_live_listener` (in `src/ipc/tests.rs`)
 - `file_store_still_saves_through_a_symlink_its_owner_created` (in `src/settings/file_store/tests.rs`)
 - `a_settings_symlink_is_foreign_only_when_another_account_owns_it` (in `src/settings/file_store/tests.rs`)
+- `a_settings_symlink_owned_by_a_foreign_directory_owner_is_still_foreign` (in `src/settings/file_store/tests.rs`)
+- `settings_directory_is_private_refuses_a_directory_owned_by_another_account` (in `src/settings/file_store/tests.rs`)
+- `directory_privacy_requires_the_effective_owner_and_no_group_or_other_write` (in `src/settings/file_store/tests.rs`)
 - `file_store_sweeps_a_stale_temp_file_left_by_a_killed_save` (in `src/settings/file_store/tests.rs`)
 - `the_sweep_covers_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store/tests.rs`)
 - `the_sweep_follows_a_symlink_to_the_targets_directory` (in `src/settings/file_store/tests.rs`)
