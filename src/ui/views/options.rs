@@ -157,6 +157,7 @@ pub(super) fn options_row_label(row: OptionsRow, state: OptionsState) -> &'stati
         OptionsRow::JumpTime => "Jump to time",
         OptionsRow::JumpFile => "Jump to file",
         OptionsRow::PlayUrl => "Play URL...",
+        OptionsRow::Preferences => "Preferences...",
         OptionsRow::FileInfo => "File info",
         OptionsRow::About => "About Nostalgia",
         OptionsRow::Close => "Close",

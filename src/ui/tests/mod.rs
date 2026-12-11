@@ -55,6 +55,7 @@ mod panels_tests;
 mod play_url_tests;
 mod position_poll_tests;
 mod position_tick_tests;
+mod preferences_tests;
 mod preview_end_tests;
 mod randomize_tests;
 mod readouts_tests;

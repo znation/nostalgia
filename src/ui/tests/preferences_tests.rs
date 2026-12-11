@@ -1,0 +1,249 @@
+//! The OPTIONS menu's `Preferences...` row and its Preferences panel: the
+//! panel's open/close script, the fade-length submit validation, the saved
+//! `fade_out_secs=` value, and the fade the setting drives.
+
+use super::*;
+
+use crate::settings::{DEFAULT_FADE_OUT_SECS, MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
+use crate::ui::views::PREFERENCES_INVALID_NOTE;
+
+/// A player with the Preferences panel open over a recording backend, plus
+/// the shared state the test keeps.
+fn player_with_preferences_open() -> (Arc<RecordingAudio>, WinampPlayer, Arc<Mutex<AppState>>) {
+    let (recording, mut player, state) = player_with_recording();
+    let _ = update(&mut player, Message::TogglePreferences);
+    (recording, player, state)
+}
+
+/// The default fade-length box text, derived from the default rather than
+/// from the handler's own formatting.
+fn default_fade_text() -> String {
+    DEFAULT_FADE_OUT_SECS.to_string()
+}
+
+// The OPTIONS row's message opens the panel seeded from the saved length,
+// closes every other transient panel, and pressing it again closes it.
+#[test]
+fn toggle_preferences_opens_seeded_and_closes_the_others() {
+    let (mut player, _state) = test_player();
+    player.about_visible = true;
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    assert!(player.preferences_open);
+    assert!(!player.about_visible);
+    assert_eq!(player.preferences_fade_text, default_fade_text());
+    assert!(player.preferences_note.is_none());
+    assert!(player.transient_panel_open());
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    assert!(!player.preferences_open);
+    assert!(!player.transient_panel_open());
+}
+
+// Enter on the OPTIONS menu's highlighted Preferences row opens the panel
+// through the same handler a click uses.
+#[test]
+fn options_activate_on_preferences_opens_the_panel_and_closes_the_menu() {
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Message::ToggleOptions);
+    player.options_selected = OptionsRow::ALL
+        .iter()
+        .position(|row| matches!(row, OptionsRow::Preferences))
+        .unwrap();
+
+    let _ = update(&mut player, Message::OptionsActivate);
+    assert!(!player.options_visible);
+    assert!(player.preferences_open);
+    assert_eq!(player.preferences_fade_text, default_fade_text());
+}
+
+// A keystroke stores the typed text and clears a stale inline note.
+#[test]
+fn preferences_fade_changed_stores_the_text_and_clears_the_note() {
+    let (_recording, mut player, _state) = player_with_preferences_open();
+    player.preferences_note = Some("stale".to_string());
+
+    let _ = update(
+        &mut player,
+        Message::PreferencesFadeChanged(" 3 ".to_string()),
+    );
+    assert_eq!(player.preferences_fade_text, " 3 ");
+    assert!(player.preferences_note.is_none());
+}
+
+// A whole number of seconds in 1..=10 is saved and closes the panel; every
+// other value keeps it open with the inline note and leaves the saved length
+// alone.
+#[test]
+fn preferences_fade_submit_accepts_the_range_and_refuses_everything_else() {
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(
+        &mut player,
+        Message::PreferencesFadeChanged(" 3 ".to_string()),
+    );
+    assert_message_schedules_no_work(&mut player, Message::PreferencesFadeSubmitted);
+    assert!(!player.preferences_open);
+    assert_eq!(player.fade_out_secs, 3);
+    assert!(player.preferences_note.is_none());
+
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Message::TogglePreferences);
+    for bad in ["", "0", "11", "abc", "2.5", "-1"] {
+        let _ = update(
+            &mut player,
+            Message::PreferencesFadeChanged(bad.to_string()),
+        );
+        assert_message_schedules_no_work(&mut player, Message::PreferencesFadeSubmitted);
+        assert!(player.preferences_open, "{bad:?} must keep the panel open");
+        assert_eq!(
+            player.fade_out_secs, DEFAULT_FADE_OUT_SECS,
+            "{bad:?} must leave the saved length alone"
+        );
+        assert_eq!(
+            player.preferences_note.as_deref(),
+            Some(PREFERENCES_INVALID_NOTE)
+        );
+    }
+
+    // The range endpoints themselves are accepted.
+    for good in [MIN_FADE_OUT_SECS, MAX_FADE_OUT_SECS] {
+        let (mut player, _state) = test_player();
+        let _ = update(&mut player, Message::TogglePreferences);
+        let _ = update(
+            &mut player,
+            Message::PreferencesFadeChanged(good.to_string()),
+        );
+        let _ = update(&mut player, Message::PreferencesFadeSubmitted);
+        assert!(!player.preferences_open, "{good} must close the panel");
+        assert_eq!(player.fade_out_secs, good);
+    }
+}
+
+// A submit for a panel the user already closed changes nothing.
+#[test]
+fn preferences_fade_submit_with_the_panel_closed_is_a_noop() {
+    let (mut player, _state) = test_player();
+    player.preferences_fade_text = "5".to_string();
+
+    let _ = update(&mut player, Message::PreferencesFadeSubmitted);
+    assert!(!player.preferences_open);
+    assert_eq!(player.fade_out_secs, DEFAULT_FADE_OUT_SECS);
+}
+
+// An accepted submit reaches the settings snapshot the player saves; an
+// adopted saved snapshot restores the length and seeds the box with it.
+#[test]
+fn preferences_fade_length_survives_the_saved_snapshot() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(
+        &mut player,
+        Message::PreferencesFadeChanged("3".to_string()),
+    );
+    let _ = update(&mut player, Message::PreferencesFadeSubmitted);
+    assert_eq!(store.snapshots().len(), 1);
+    assert_eq!(store.snapshots()[0].fade_out_secs(), 3);
+
+    let saved = Settings::from_text("fade_out_secs=3\n");
+    player.adopt_saved_settings(saved);
+    assert_eq!(player.fade_out_secs, 3);
+    let _ = update(&mut player, Message::TogglePreferences);
+    assert_eq!(player.preferences_fade_text, "3");
+}
+
+/// A player playing `song-1` over a recording backend, the fade tests' start
+/// shape.
+fn playing_with_recording() -> (Arc<RecordingAudio>, WinampPlayer, Arc<Mutex<AppState>>) {
+    let (recording, player, state) = player_with_recording();
+    {
+        let mut state = state.blocking_lock();
+        state.current_track = Some("song-1".to_string());
+        state.play();
+    }
+    (recording, player, state)
+}
+
+fn volumes(recording: &RecordingAudio) -> Vec<f32> {
+    recording
+        .calls()
+        .into_iter()
+        .filter_map(|call| match call {
+            AudioCall::SetVolume(volume) => Some(volume),
+            _ => None,
+        })
+        .collect()
+}
+
+// A saved three-second length makes Shift+V forward 11/12 … 1/12 of the
+// saved volume over twelve LCD ticks, then stop and restore the saved level.
+// The slider and the settings volume keep the pre-fade value.
+#[test]
+fn a_saved_three_second_fade_takes_twelve_ticks() {
+    let (recording, mut player, state) = playing_with_recording();
+    let saved = state.blocking_lock().volume();
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(
+        &mut player,
+        Message::PreferencesFadeChanged("3".to_string()),
+    );
+    let _ = update(&mut player, Message::PreferencesFadeSubmitted);
+    assert_eq!(player.fade_out_secs, 3);
+
+    let _ = update(&mut player, Message::FadeOutAndStop);
+    assert_eq!(player.fade_out_ticks, 12);
+    assert_eq!(player.fade_out_total, 12);
+    assert!(recording.calls().is_empty());
+
+    for _ in 0..11 {
+        let _ = update(&mut player, Message::MarqueeTick);
+    }
+    let steps = volumes(&recording);
+    assert_eq!(steps.len(), 11);
+    for (index, step) in steps.iter().enumerate() {
+        let expected = saved * (11 - index) as f32 / 12.0;
+        assert!((step - expected).abs() < 1e-6, "{step} vs {expected}");
+    }
+
+    let task = update(&mut player, Message::MarqueeTick);
+    futures::executor::block_on(assert_transport_settled(task, "fade stop"));
+    let calls = recording.calls();
+    assert_eq!(calls[11], AudioCall::Stop);
+    assert_eq!(calls[12], AudioCall::SetVolume(saved));
+    assert_eq!(calls.len(), 13);
+    assert_eq!(state.blocking_lock().volume(), saved);
+}
+
+// Submitting a new length while a fade runs leaves that fade's step fractions
+// unchanged: the running countdown keeps the total it started with.
+#[test]
+fn a_preference_change_mid_fade_does_not_retune_the_running_steps() {
+    let (recording, mut player, state) = playing_with_recording();
+    let saved = state.blocking_lock().volume();
+    let _ = update(&mut player, Message::FadeOutAndStop);
+    let _ = update(&mut player, Message::MarqueeTick);
+    assert_eq!(player.fade_out_total, 8);
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(
+        &mut player,
+        Message::PreferencesFadeChanged("3".to_string()),
+    );
+    let _ = update(&mut player, Message::PreferencesFadeSubmitted);
+    assert_eq!(player.fade_out_secs, 3);
+    assert_eq!(player.fade_out_total, 8);
+    assert_eq!(player.fade_out_ticks, 7);
+
+    let _ = update(&mut player, Message::MarqueeTick);
+    let steps = volumes(&recording);
+    assert_eq!(steps.len(), 2);
+    let expected = saved * 6.0 / 8.0;
+    assert!(
+        (steps[1] - expected).abs() < 1e-6,
+        "the running fade must keep its eighth steps: {} vs {expected}",
+        steps[1]
+    );
+}

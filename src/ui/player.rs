@@ -42,10 +42,6 @@ mod timers;
 /// one second at `MARQUEE_TICK`.
 pub(in crate::ui) const MIXER_FLASH_TICKS: u8 = 4;
 
-/// How many LCD ticks Shift+V's fade-out takes before it stops: two seconds at
-/// `MARQUEE_TICK`.
-pub(in crate::ui) const FADE_OUT_TICKS: u8 = 8;
-
 /// The app model the iced loop owns: the shared playback state, the Apple
 /// Music service, the browse lists and their view state, the Now Playing
 /// readouts and drag state, and the window flags and settings writer.
@@ -267,6 +263,12 @@ pub(in crate::ui) struct WinampPlayer {
     /// [`Self::persist_settings_if_changed`] and
     /// [`Self::adopt_saved_settings`], like [`Self::title_format`].
     pub(in crate::ui) keymap: crate::settings::keymap::Keymap,
+    /// How many seconds Shift+V's fade-out takes, adopted from the settings
+    /// file's `fade_out_secs=` line and edited by the Preferences panel. Each
+    /// tick is `MARQUEE_TICK` (250 ms), so a fade takes `fade_out_secs * 4`
+    /// ticks; it is saved and restored by `persist_settings_if_changed` and
+    /// `adopt_saved_settings`, like [`Self::title_format`].
+    pub(in crate::ui) fade_out_secs: u8,
     /// The transient "Stop after current" one-shot: `Message::ToggleStopAfterCurrent`
     /// (Ctrl+V) flips it, and a natural preview end that finds it set stops
     /// playback instead of advancing and clears it. False at launch and never
@@ -431,6 +433,19 @@ pub(in crate::ui) struct WinampPlayer {
     /// persisted. A `String`, unlike [`Self::save_list_note`], because a
     /// `play_url` error's wording is not a fixed constant.
     pub(in crate::ui) play_url_note: Option<String>,
+    /// Whether the transient Preferences panel is drawn over the normal-mode
+    /// screen. `Message::TogglePreferences` — the OPTIONS menu's
+    /// `Preferences...` row — flips it; it is closed at launch and
+    /// deliberately not persisted, like the values it edits. At most one of
+    /// this and the other transient panel flags holds.
+    pub(in crate::ui) preferences_open: bool,
+    /// The Preferences panel's inline message after a refused submit
+    /// (`Enter a whole number of seconds (1-10)`), cleared when the panel
+    /// opens or the text changes. Layout-only and not persisted.
+    pub(in crate::ui) preferences_note: Option<String>,
+    /// The Preferences panel's fade-length box text, seeded from
+    /// [`Self::fade_out_secs`] each time the panel opens.
+    pub(in crate::ui) preferences_fade_text: String,
     /// The song lists saved through the browse `Save list` button, in saved
     /// order. `SaveListSubmitted` pushes one (or replaces an existing save of
     /// the same name in place); the settings file carries them through the
@@ -467,6 +482,10 @@ pub(in crate::ui) struct WinampPlayer {
     /// fade runs. Counted down by `marquee_tick`; transient, never saved to
     /// settings.
     pub(in crate::ui) fade_out_ticks: u8,
+    /// The tick count the running fade started from: `fade_out_secs * 4` at
+    /// the press, kept so a preference change mid-fade cannot retune the
+    /// running steps. Means nothing while `fade_out_ticks` is 0.
+    pub(in crate::ui) fade_out_total: u8,
     /// The slider whose readout the flash shows; means nothing while
     /// `mixer_flash_ticks` is 0, and is never saved to settings.
     pub(in crate::ui) mixer_flash: views::MixerDrag,
@@ -617,6 +636,7 @@ impl WinampPlayer {
             marquee_autoscroll: true,
             title_format: None,
             keymap: crate::settings::keymap::Keymap::default(),
+            fade_out_secs: crate::settings::DEFAULT_FADE_OUT_SECS,
             stop_after_current: false,
             sign_in_pending: false,
             eq_panel_visible: true,
@@ -642,6 +662,9 @@ impl WinampPlayer {
             play_url_open: false,
             play_url_url: String::new(),
             play_url_note: None,
+            preferences_open: false,
+            preferences_note: None,
+            preferences_fade_text: String::new(),
             saved_playlists: Vec::new(),
             jump_file_visible: false,
             jump_file_query: String::new(),
@@ -651,6 +674,7 @@ impl WinampPlayer {
             mixer_drag: None,
             mixer_flash_ticks: 0,
             fade_out_ticks: 0,
+            fade_out_total: 0,
             mixer_flash: views::MixerDrag::Volume,
             balance_drag_raw: None,
             position_epoch: 0,
@@ -665,8 +689,9 @@ impl WinampPlayer {
     }
 
     /// Close every transient panel — About, Options, File info, Jump to
-    /// time, Save preset, Save list, Play URL, Sort, Jump to File, and the
-    /// browse context menu — and the File info panel's Edit note box, so that
+    /// time, Save preset, Save list, Play URL, Preferences, Sort, Jump to
+    /// File, and the browse context menu — and the File info panel's Edit
+    /// note box, so that
     /// at most one panel is open (the invariant the `*_visible`/`*_open`
     /// fields document). A toggle handler that opens its panel calls this
     /// first, then sets its own flag, so the full set of panels lives here
@@ -681,15 +706,16 @@ impl WinampPlayer {
         self.save_preset_open = false;
         self.save_list_open = false;
         self.play_url_open = false;
+        self.preferences_open = false;
         self.jump_file_visible = false;
         self.sort_menu_open = false;
         self.browse_context_open = false;
     }
 
     /// Whether any transient panel — About, Options, File info, Jump to
-    /// time, Save preset, Save list, Play URL, Sort, Jump to File, or the
-    /// browse context menu — or the File info panel's Edit note box is open.
-    /// The read side of the same eleven flags
+    /// time, Save preset, Save list, Play URL, Preferences, Sort, Jump to
+    /// File, or the browse context menu — or the File info panel's Edit note
+    /// box is open. The read side of the same twelve flags
     /// [`Self::close_transient_panels`] clears, so the subscription gate and
     /// the closer cannot drift.
     pub(in crate::ui) fn transient_panel_open(&self) -> bool {
@@ -701,6 +727,7 @@ impl WinampPlayer {
             || self.save_preset_open
             || self.save_list_open
             || self.play_url_open
+            || self.preferences_open
             || self.jump_file_visible
             || self.sort_menu_open
             || self.browse_context_open

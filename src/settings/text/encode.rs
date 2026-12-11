@@ -162,6 +162,9 @@ impl Settings {
         text.push_str(&one_line(self.current_track.as_deref().unwrap_or("")));
         text.push('\n');
         text.push_str(&format!("library_view={}\n", self.library_view.key()));
+        // Always written, like `volume=` above: the fade length always has a
+        // value, and its absence at load means the default.
+        text.push_str(&format!("fade_out_secs={}\n", self.fade_out_secs));
         // A conditional line, like `window_position` and
         // `music_kit_user_token=` below: an unset format writes none, so its
         // absence is the built-in naming's documentation. A format is free

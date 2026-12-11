@@ -249,6 +249,7 @@ pub(in crate::ui) fn options_activate(player: &mut WinampPlayer) -> Task<Message
         Some(Message::OptionsChoice(choice)) => options_choice(player, choice),
         Some(Message::ToggleAbout) => toggle_about(player),
         Some(Message::ToggleOptions) => toggle_options(player),
+        Some(Message::TogglePreferences) => super::preferences::toggle_preferences(player),
         _ => Task::none(),
     }
 }

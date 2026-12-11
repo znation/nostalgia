@@ -664,6 +664,18 @@ pub(in crate::ui) enum Message {
     // The error is carried as its `Display` text because only the wording is
     // shown or logged.
     PlayUrlSettled(Result<(), String>),
+    // The OPTIONS menu's `Preferences...` row: flips the transient Preferences
+    // panel. Opening it closes every other transient panel, seeds the fade
+    // length box from the saved value, and while shaded first restores the
+    // window, exactly like the other panel toggles. The flag is not persisted.
+    TogglePreferences,
+    // A keystroke in the Preferences fade-length box: stores the typed text
+    // and clears the panel's inline note.
+    PreferencesFadeChanged(String),
+    // Enter in the Preferences fade-length box: a whole number of seconds in
+    // 1..=10 saves the new fade length and closes the panel; anything else
+    // keeps the panel open with an inline note.
+    PreferencesFadeSubmitted,
     // Plain J: flips the transient Jump to File panel. Opening needs a showing
     // song list (Songs or All Songs), closes About, Options, File info, and Jump
     // to time, and while shaded first restores the window. The flag is not

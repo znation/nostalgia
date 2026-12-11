@@ -5,6 +5,90 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Preferences panel, part 1/3: the panel and the fade-out length row (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
+
+**Why:** Winamp 2.x's Options menu opens a real Preferences dialog; Nostalgia's
+OPTIONS menu only flips booleans, so a setting with no toggle has no surface.
+This part builds the panel and its first row, and leaves the shell that part
+2/3's title-format row and part 3/3's device pick plug into. The fade length is
+fixed today: `FADE_OUT_TICKS` (`src/ui/player.rs`, 8) `MarqueeTick`s of 250 ms
+(`MARQUEE_TICK`, `src/ui/subscriptions/marquee.rs`), about two seconds, on
+every Shift+V and `Stop with fadeout`.
+
+**Approach:**
+
+- `src/settings.rs`: a player-owned `fade_out_secs: u8` field with
+  `DEFAULT_FADE_OUT_SECS = 2`, `fade_out_secs()`/`set_fade_out_secs`, carried
+  through `Settings::default`, `from_state`, and `scalars_match`; `apply_to`
+  leaves it alone, like `title_format`.
+- `src/settings/text/encode.rs` writes `fade_out_secs=<n>`;
+  `src/settings/text/mod.rs` parses it with `parse_into` and keeps the default
+  for anything outside 1..=10 (reported through `unusable_value` like the other
+  scalar lines).
+- `src/ui/player.rs`: `fade_out_secs: u8` plus `fade_out_total: u8` (the tick
+  count a running fade started from), and layout-only `preferences_open: bool`,
+  `preferences_note: Option<String>`, and `preferences_fade_text: String`; add
+  `preferences_open` to `close_transient_panels` and `transient_panel_open`.
+  Remove `FADE_OUT_TICKS`: `fade_out_and_stop` sets `fade_out_ticks` and
+  `fade_out_total` from `fade_out_secs * 4` (the 250 ms tick), and
+  `fade_out_tick` divides by `fade_out_total`, so a preference change mid-fade
+  cannot retune the running steps.
+- `src/ui/player/persist.rs`: `persist_settings_if_changed` sets
+  `snapshot.set_fade_out_secs(self.fade_out_secs)`; `adopt_saved_settings`
+  restores it.
+- `src/ui/message.rs`, `src/ui/mod.rs`, and a new
+  `src/ui/handlers/preferences.rs` (registered in `src/ui/handlers/mod.rs`):
+  `TogglePreferences`, `PreferencesFadeChanged(String)`, and
+  `PreferencesFadeSubmitted`. Opening mirrors
+  `handlers::play_url::toggle_play_url` (close other panels, seed the box from
+  `fade_out_secs`, clear the note, focus and select
+  `PREFERENCES_FADE_INPUT_ID`, restore the window first when shaded); a submit
+  trims the text, accepts a `u8` in 1..=10, and otherwise keeps the panel open
+  with the inline note `Enter a whole number of seconds (1-10)`.
+- `src/ui/views/preferences.rs`: `view_preferences_overlay` built from
+  `views::modal::{modal_overlay, panel_column}`, heading `PREFERENCES`, the
+  label `Fade out (seconds):`, `chrome_text_input` bound to the box, the note
+  when present, and a `Close` button; export it from `src/ui/views/mod.rs` and
+  draw it in `src/ui/screen/overlay.rs` after the Options menu and before File
+  info.
+- `src/ui/message/options.rs`: add `OptionsRow::Preferences` (label
+  `Preferences...`) between `PlayUrl` and `FileInfo`, whose message is
+  `Message::TogglePreferences`; `handlers::window::options_activate` gains the
+  matching arm so Enter opens it as a click does.
+- `src/ui/tests/panels_tests.rs`'s
+  `escape_closes_each_transient_panel_without_touching_anything_else` gains
+  `Message::TogglePreferences`; `src/ui/message/options/tests.rs` gains the new
+  row in its expected message list.
+- `docs/usage.md` (the OPTIONS row list and a Preferences paragraph) and
+  `docs/invariants.md` (`## Fade-out stop` and `## Options panel`: the fade
+  length is the saved setting and the row list names `Preferences...`).
+
+**Files touched:** `src/settings.rs`, `src/settings/text/{encode,mod}.rs`,
+`src/ui/player.rs`, `src/ui/player/persist.rs`, `src/ui/message.rs`,
+`src/ui/message/options.rs`, `src/ui/mod.rs`,
+`src/ui/handlers/{mod,window,preferences}.rs`,
+`src/ui/views/{mod,preferences}.rs`, `src/ui/screen/overlay.rs`, tests
+(`src/ui/tests/{fade_tests,panels_tests,options_menu_tests}.rs`, a new
+`src/ui/tests/preferences_tests.rs`, `src/ui/views/tests/chrome.rs`,
+`src/ui/message/options/tests.rs`, `src/settings/tests.rs`), `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance:**
+
+- `Preferences...` shows in OPTIONS; a click or Enter on it opens `PREFERENCES`
+  with `Fade out (seconds): 2`, and Close, the backdrop, or Escape closes it
+  with nothing else changed.
+- Entering `3` and submitting makes the next Shift+V take 12 `MarqueeTick`s,
+  forwarding 11/12 … 1/12 of the saved volume and stopping on the twelfth; the
+  slider and the settings `volume=` keep the pre-fade level.
+- A saved `fade_out_secs=3` line restores `3` at boot and seeds the box with
+  `3`; a saved value of `0`, `11`, or `abc` leaves `2` and is reported on
+  stderr like the other unusable lines.
+- Submitting a new value mid-fade leaves the running fade's step fractions
+  unchanged.
+- With no saved line the fade still takes 8 ticks.
+- `make check` passes.
+
 ### Oscilloscope visualizer mode (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
 
 **Why:** parked QUESTIONS.md option 3, now planned at the user's request. The

@@ -11,7 +11,7 @@
 //! controls in `mixer`; the Save preset naming panel in `save_preset`; the
 //! File info panel's Edit note box and its note write in `file_info`; the
 //! OPTIONS menu's `Play URL...` row and its panel in `play_url`; the
-//! browse row presses in `browse::selection`, the
+//! Preferences panel in `preferences`; the browse row presses in `browse::selection`, the
 //! Artist-view lists and the Back/Reload navigation in `browse::lists`, and
 //! the row-order edits in `browse::ordering`; the library search with its
 //! Clear button in `browse::search`; the list's scroll
@@ -27,6 +27,7 @@ pub(super) mod jump;
 pub(super) mod mixer;
 pub(super) mod play_url;
 pub(super) mod playback;
+pub(super) mod preferences;
 pub(super) mod save_list;
 pub(super) mod save_preset;
 pub(super) mod window;

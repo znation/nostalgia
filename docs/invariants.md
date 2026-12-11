@@ -2538,7 +2538,7 @@ on each rebuild rather than caching the source in UI state.
 **Guarantee.** The LCD strip's `O`, the transport row's `≡` button, and a right-press on the player panels or shade strip (not the library) open a transient,
 unpersisted options menu listing the app's existing on/off choices plus the Stop with fadeout row, the Manual playlist advance row, the 10 songs back, 10 songs forward, Back 5 seconds, Fwd 5 seconds, Start of list and End of list
 rows, the Jump to time,
-Jump to file, and Play URL rows, File info, About, and Close:
+Jump to file, Play URL, and Preferences rows, File info, About, and Close:
 
 - Alt+O (without Control, Shift, or Logo) toggles the menu, as does a right-press on the player panels (`MouseArea::on_right_press(Message::ToggleOptions)`, attached only while no transient panel is open, so the right-press never opens the menu behind another panel's back); with the menu open the base is ignored, so a second right-press does nothing. Opening resets the layout-only
   `options_selected` index to zero. Up/Down clamp the highlight to the first/last row; Enter
@@ -2560,9 +2560,9 @@ Jump to file, and Play URL rows, File info, About, and Close:
   `Column` around that heading). Its rows are `Always on Top: On/Off`, `Time:
   Remaining/Elapsed`, `Autoscroll song name: On/Off`, `Visualizer: Shown/Hidden`, `Equalizer: Shown/Hidden`, `Library:
   Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5
-  seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `File info`, `About Nostalgia`, and `Close`, with the labels resolved from the passed current
-  state on every rebuild (the Stop with fadeout, Back 5 seconds, Fwd 5 seconds, Start of list, End of list, and Play URL labels are fixed). Each choice row publishes `Message::OptionsChoice(..)`; the Play URL row
-  publishes `Message::TogglePlayUrl` and the About row
+  seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `Preferences...`, `File info`, `About Nostalgia`, and `Close`, with the labels resolved from the passed current
+  state on every rebuild (the Stop with fadeout, Back 5 seconds, Fwd 5 seconds, Start of list, End of list, Play URL, and Preferences labels are fixed). Each choice row publishes `Message::OptionsChoice(..)`; the Play URL row
+  publishes `Message::TogglePlayUrl`, the Preferences row publishes `Message::TogglePreferences`, and the About row
   publishes `Message::ToggleAbout`; `Close`, the full-window backdrop, and Escape close the menu.
 - `handlers::window::options_choice` clears `options_visible` first, then dispatches to the
   existing `toggle_always_on_top`, `handlers::playback::toggle_time_display`,
@@ -2626,12 +2626,17 @@ flips `WinampPlayer::marquee_autoscroll`. `options_shortcut` and
 - `right_press_behind_an_open_panel_does_not_open_options` (in `src/ui/tests/options_menu_tests.rs`)
 - `right_press_on_the_shade_strip_toggles_options` (in `src/ui/tests/options_menu_tests.rs`)
 - `options_panel_draws_over_the_player_and_drops_out_in_shade_mode` (in `src/ui/tests/screen_tests.rs`)
+- `toggle_preferences_opens_seeded_and_closes_the_others` (in `src/ui/tests/preferences_tests.rs`)
+- `options_activate_on_preferences_opens_the_panel_and_closes_the_menu` (in `src/ui/tests/preferences_tests.rs`)
+- `preferences_overlay_draws_its_heading_label_and_close` (in `src/ui/views/tests/chrome.rs`)
+- `preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop` (in `src/ui/views/tests/chrome.rs`)
 
 **History.** Added 2026-10-26 with the Winamp-style options menu; the menu is transient and
 unpersisted because every row reuses an existing toggle.
 Keyboard access and the transient row highlight added 2026-10-26 by the feature role.
 The `Autoscroll song name: On/Off` row, the persisted `WinampPlayer::marquee_autoscroll` flag,
 and the `autoscroll=` settings line added 2026-10-29 by the feature role.
+The `Preferences...` row and the Preferences panel added 2026-12-11 by the feature role.
 
 ## File info panel
 
@@ -4219,10 +4224,12 @@ never snapped.
 
 ## Fade-out stop
 
-**Guarantee.** Shift+V (`Message::FadeOutAndStop`) while a preview plays starts a fade of
-`FADE_OUT_TICKS` (8) LCD ticks, about two seconds, and makes no backend call on the press. Each of
-the next seven `MarqueeTick`s forwards a lower fraction (7/8 … 1/8) of the saved volume to the
-backend; the eighth stops like Stop and then restores the saved volume. The shared state's volume
+**Guarantee.** Shift+V (`Message::FadeOutAndStop`) while a preview plays starts a fade of the saved
+length's LCD ticks — `fade_out_secs * 4` quarter-second `MarqueeTick`s, eight ticks (about two
+seconds) at the default `fade_out_secs=2` — and makes no backend call on the press. The player keeps
+the total the fade started with, so a Preferences change mid-fade cannot retune the running steps.
+Each of the next seven ticks (at eight) forwards a lower fraction (7/8 … 1/8) of the saved volume to
+the backend; the last stops like Stop and then restores the saved volume. The shared state's volume
 is never written, so the slider and the settings file keep the pre-fade level. While paused or
 stopped it acts as Stop, and a second press mid-fade does not restart the countdown. Play, Pause,
 the Play/Pause toggle, a track selection, and a direct URL play (`Message::PlayUrlSubmitted`)
@@ -4250,8 +4257,11 @@ menu and then fades while a preview plays or stops while paused or stopped.
 - `shift_click_stop_starts_the_fade` (in `src/ui/tests/fade_tests.rs`)
 - `plain_stop_click_stops_at_once` (in `src/ui/tests/fade_tests.rs`)
 - `shift_release_restores_a_plain_stop_click` (in `src/ui/tests/fade_tests.rs`)
+- `a_saved_three_second_fade_takes_twelve_ticks` (in `src/ui/tests/preferences_tests.rs`)
+- `a_preference_change_mid_fade_does_not_retune_the_running_steps` (in `src/ui/tests/preferences_tests.rs`)
 
 **History.** Added 2026-10-28 with the Shift+V fade-out plan.
+Added 2026-12-11 with the Preferences panel: the fade length comes from the saved `fade_out_secs=` setting, and the running fade keeps the total it started with.
 Added 2026-12-05 with the fade report helpers: the two fade stderr lines are named pure report helpers (`fade_step_report`, `fade_restore_report`) pinned by tests, like the seek and transport report helpers.
 
 ## Service failure reporting

@@ -866,6 +866,57 @@ fn keymap_lines_round_trip_and_report_their_bad_forms() {
     );
 }
 
+// The `fade_out_secs=` line is always written and round-trips a whole
+// number in 1..=10; an absent line and every out-of-range or non-numeric
+// value fall back to the two-second default.
+#[test]
+fn fade_out_secs_round_trips_and_keeps_the_default_for_unusable_values() {
+    let default = Settings::default();
+    assert_eq!(default.fade_out_secs(), DEFAULT_FADE_OUT_SECS);
+    assert!(
+        default
+            .to_text()
+            .lines()
+            .any(|line| line == "fade_out_secs=2"),
+        "the default length must be written even when unset: {}",
+        default.to_text()
+    );
+    assert_eq!(
+        Settings::from_text("volume=0.5\n").fade_out_secs(),
+        DEFAULT_FADE_OUT_SECS,
+        "a missing line must fall back to the default"
+    );
+
+    let mut saved = default.clone();
+    saved.set_fade_out_secs(7);
+    assert!(
+        saved
+            .to_text()
+            .lines()
+            .any(|line| line == "fade_out_secs=7")
+    );
+    assert_eq!(
+        Settings::from_text(&saved.to_text()).fade_out_secs(),
+        7,
+        "a saved in-range length must survive the round trip"
+    );
+
+    for bad in ["0", "11", "abc", "2.5", "-1"] {
+        assert_eq!(
+            Settings::from_text(&format!("fade_out_secs={bad}\n")).fade_out_secs(),
+            DEFAULT_FADE_OUT_SECS,
+            "{bad:?} must leave the default length"
+        );
+    }
+    let (_, reports) = Settings::from_text_with_reports("fade_out_secs=11\n");
+    assert!(
+        reports
+            .iter()
+            .any(|report| report.contains("fade_out_secs")),
+        "an unusable value must be reported: {reports:?}"
+    );
+}
+
 #[test]
 fn current_track_round_trips_and_defaults_to_none() {
     let none = Settings::default();

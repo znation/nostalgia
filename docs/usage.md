@@ -251,14 +251,21 @@ panel open with an inline `Type a URL` note and calls nothing, and a non-`https`
 with the same wording the preview validation reports (typing clears the note, and the failure is
 also logged to stderr). The panel's button row reads `Save`, `Close` — no `Delete`, since a URL is
 played, never stored. `Close`, a click on the backdrop, or Escape closes the panel without
-playing, and opening any other panel closes it too. The LCD's `O` letter, Alt+O, the options button at the
+playing, and opening any other panel closes it too. The OPTIONS menu's `Preferences...` row
+(between `Play URL...` and `File info`) opens a transient `PREFERENCES` panel whose
+`Fade out (seconds):` box holds the saved fade-out length (two seconds until you change it):
+type a whole number from 1 to 10 and press Enter to save it — the next Shift+V or `Stop with
+fadeout` fades over that many seconds, and a fade already running keeps the length it started
+with — while any other text keeps the panel open with the inline note
+`Enter a whole number of seconds (1-10)`. `Close`, a click on the backdrop, or Escape closes the
+panel without saving, and opening any other panel closes it too. The LCD's `O` letter, Alt+O, the options button at the
 end of the transport row, or a right-click anywhere on the player (title bar, LCD, seek strip,
 transport row, equalizer, or the rolled-up shade strip, but not the library), like Winamp's
 main-window menu, opens an `OPTIONS` menu over the player listing `Always on Top: On/Off`,
 `Time: Remaining/Elapsed`, `Autoscroll song name: On/Off`, `Visualizer: Shown/Hidden`, `Equalizer: Shown/Hidden`,
-`Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `File info`, `About Nostalgia`, and `Close`, with each label reflecting the current
+`Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `Preferences...`, `File info`, `About Nostalgia`, and `Close`, with each label reflecting the current
 state. `Autoscroll song name: Off` stops a too-long title's automatic scrolling — the roller coasts to a stop at the offset it had, the hand drag still scrolls the title by holding the left button on it, and turning the row back on resumes the scroll from the stopped offset — while its LCD tick duties (the mixer-level readout flashes and the fade-out countdown) keep running. Choosing a row applies that one toggle and closes the menu; `Stop with fadeout` fades out and stops exactly like Shift+V while a preview plays and stops like V while paused or stopped; `10 songs back` and `10 songs forward` jump ten songs back or forward exactly like keypad 1 and 3 (doing nothing beyond closing the menu with no song list showing); `Back 5 seconds` and `Fwd 5 seconds` seek five seconds back or forward exactly like the Left and Right arrows (scheduling no work, exactly like the arrows); `Start of list` and `End of list` jump to the first or last song of the list exactly like Ctrl+Z and Ctrl+B (only closing the menu with no song list showing); `Jump to time` and `Jump to file` open the Ctrl+J and J panels (doing nothing beyond closing
-the menu while that panel is unavailable); `Play URL...` opens the Play URL panel (it needs nothing from the library, so it is always available); `File info` opens the Alt+3 File info panel for the showing song list's selected row when one
+the menu while that panel is unavailable); `Play URL...` opens the Play URL panel (it needs nothing from the library, so it is always available); `Preferences...` opens the Preferences panel; `File info` opens the Alt+3 File info panel for the showing song list's selected row when one
 is picked and for the current track otherwise (doing nothing beyond closing the menu when there
 is neither a song row selected nor a current track); `About Nostalgia` opens the
 About panel, and `Close`, a click on the backdrop, or Escape closes the menu. Opening it while the
@@ -284,7 +291,7 @@ while stopped, like Winamp's taskbar title. It keeps the interrupted track's nam
 reads just `nostalgia` when no known track is current.
 With the window focused, the classic Winamp keys drive playback: Z and B step back and forward
 (a Z press restarts the loaded preview from its start once it has played at least three seconds),
-X plays, C pauses (or resumes while paused), V stops, Shift+V fades the playing song out over about two seconds and then stops (the volume setting is left unchanged; while paused or stopped it acts as Stop; a Shift-held click on the Stop button, in the transport row, the shade strip, or the library footer, and the options menu's `Stop with fadeout` row do the same, while a plain click stops at once), Ctrl+V arms (or disarms) Stop after current — the playing song then
+X plays, C pauses (or resumes while paused), V stops, Shift+V fades the playing song out over the saved fade length (two seconds by default) and then stops (the volume setting is left unchanged; while paused or stopped it acts as Stop; a Shift-held click on the Stop button, in the transport row, the shade strip, or the library footer, and the options menu's `Stop with fadeout` row do the same, while a plain click stops at once), Ctrl+V arms (or disarms) Stop after current — the playing song then
 plays to its natural end and playback stops instead of advancing, once, shown only by the
 options-menu row (`Stop after current: On/Off`), R toggles Repeat and S toggles Shuffle, A (or Ctrl+A) toggles
 always-on-top and T (or Ctrl+T) switches the large readout between elapsed and remaining time (the
@@ -435,7 +442,8 @@ state, AUTO choice, curve, and preset, the equalizer's saved custom preset curve
 while signed out (`recently_played=<id>,<id>,…` one line, ids newest first), the elapsed/remaining readout choice, the visualizer's
 spectrum/scope/hidden mode, the autoscroll song-name choice, the equalizer and library panels' shown/hidden choices, the always-on-top
 choice, the window-shade mode, the window's last screen position, the last-played track, the saved
-MusicKit sign-in token, the track-name format, the per-song notes the File info panel's `Edit note`
+MusicKit sign-in token, the track-name format, the fade-out length (`fade_out_secs=<seconds>`),
+the per-song notes the File info panel's `Edit note`
 box saves (`note-<song-id>=<one line>` rows, one per noted song), and the library's top-level browse list (Artists, All
 Songs, All Albums, Recently Added, Recently Played, Playlists, Genres, Years, or Composers; a list opened from one of them
 saves that one) are saved to `$XDG_CONFIG_HOME/nostalgia/settings.ini` (or

@@ -1,5 +1,5 @@
 //! Shift+V "Fade out and stop": the output volume steps down to silence over
-//! [`FADE_OUT_TICKS`] LCD ticks and then the transport stops.
+//! the saved fade length's LCD ticks and then the transport stops.
 //!
 //! The fade only lowers the backend's gain. The saved volume in shared state is
 //! never written, so the slider, the settings file, and the next play keep the
@@ -9,7 +9,6 @@
 use iced::Task;
 
 use crate::ui::loading::transport_into;
-use crate::ui::player::FADE_OUT_TICKS;
 use crate::ui::{Message, WinampPlayer};
 
 use super::{begin_position_transition, reset_position_readout, stop};
@@ -37,7 +36,11 @@ pub(in crate::ui) fn fade_out_and_stop(player: &mut WinampPlayer) -> Task<Messag
         return stop(player);
     }
     if player.fade_out_ticks == 0 {
-        player.fade_out_ticks = FADE_OUT_TICKS;
+        // A quarter-second LCD tick, so the saved whole seconds become ticks;
+        // the total is kept apart from the countdown so a preference change
+        // mid-fade cannot retune the running steps.
+        player.fade_out_total = player.fade_out_secs.saturating_mul(4);
+        player.fade_out_ticks = player.fade_out_total;
     }
     Task::none()
 }
@@ -61,7 +64,7 @@ pub(in crate::ui) fn fade_out_tick(player: &mut WinampPlayer) -> Task<Message> {
     if player.fade_out_ticks == 0 {
         return stop_restoring_volume(player);
     }
-    let remaining = f32::from(player.fade_out_ticks) / f32::from(FADE_OUT_TICKS);
+    let remaining = f32::from(player.fade_out_ticks) / f32::from(player.fade_out_total.max(1));
     let volume = player.state.blocking_lock().volume() * remaining;
     if let Err(error) = player.apple_music_service.set_output_volume(volume) {
         eprintln!("{}", fade_step_report(volume, &error));

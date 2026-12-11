@@ -4,9 +4,9 @@
 //! in `encode`, each key's parse rule in `keys`, and the stderr report
 //! wording in `reports`.
 
-use super::Settings;
 use super::library_view::LibraryView;
 use super::visualizer_mode::VisualizerMode;
+use super::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS, Settings};
 
 mod encode;
 mod keys;
@@ -242,6 +242,17 @@ impl Settings {
                         key,
                     ),
                 ),
+                // A whole number outside 1..=10 leaves the default fade
+                // length, like any other malformed value.
+                "fade_out_secs" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(
+                        parse_fade_out_secs(&mut settings.fade_out_secs, value),
+                        number,
+                        key,
+                    ),
+                ),
                 // An empty value leaves no format; any other text is the
                 // format verbatim (`split_once` stops at the first `=`), so
                 // a literal `%%` or an unknown token survives the round trip
@@ -346,6 +357,20 @@ fn parse_into<T: std::str::FromStr>(slot: &mut T, value: &str) -> bool {
             true
         }
         Err(_) => false,
+    }
+}
+
+/// Assign `value`'s parsed whole number to `slot` when it is inside
+/// [`MIN_FADE_OUT_SECS`]..=[`MAX_FADE_OUT_SECS`], leaving `slot` unchanged
+/// otherwise. The range is part of the format: a saved `0`, `11`, or `abc`
+/// falls back to the default like any other unusable scalar value.
+fn parse_fade_out_secs(slot: &mut u8, value: &str) -> bool {
+    match value.parse::<u8>() {
+        Ok(parsed) if (MIN_FADE_OUT_SECS..=MAX_FADE_OUT_SECS).contains(&parsed) => {
+            *slot = parsed;
+            true
+        }
+        _ => false,
     }
 }
 

@@ -184,7 +184,9 @@ fn shift_click_stop_starts_the_fade() {
 
     let _ = update(&mut player, Message::StopButton);
     assert!(recording.calls().is_empty());
-    assert_eq!(player.fade_out_ticks, crate::ui::player::FADE_OUT_TICKS);
+    assert_eq!(player.fade_out_secs, crate::settings::DEFAULT_FADE_OUT_SECS);
+    assert_eq!(player.fade_out_total, 8);
+    assert_eq!(player.fade_out_ticks, player.fade_out_total);
 
     for _ in 0..7 {
         let _ = tick(&mut player);
@@ -240,7 +242,9 @@ fn options_stop_with_fadeout_row_fades_or_stops_and_closes() {
             },
         );
         assert!(!player.options_visible, "the row must close the menu");
-        assert_eq!(player.fade_out_ticks, crate::ui::player::FADE_OUT_TICKS);
+        assert_eq!(player.fade_out_secs, crate::settings::DEFAULT_FADE_OUT_SECS);
+        assert_eq!(player.fade_out_total, 8);
+        assert_eq!(player.fade_out_ticks, player.fade_out_total);
         assert!(recording.calls().is_empty());
         assert_no_task(task);
 

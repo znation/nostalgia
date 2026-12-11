@@ -187,10 +187,10 @@ fn about_overlay_captures_the_wheel_from_the_base_beneath() {
 // through `panel_column` and directly by the Options menu, the Sort panel, and
 // the browse context menu), so one pin here covers the whole chrome: each
 // sampled heading's pixels must carry the tape's red and must stay under the
-// tape's blue, which the ordinary chrome text exceeds. Six panels are sampled
-// here — five reach the heading through `panel_column` (About, Jump to time,
-// the two Save naming panels, and Play URL) and Options shares only the
-// heading.
+// tape's blue, which the ordinary chrome text exceeds. Seven panels are
+// sampled here — six reach the heading through `panel_column` (About, Jump to
+// time, the two Save naming panels, Play URL, and Preferences) and Options
+// shares only the heading.
 #[test]
 fn panel_headings_draw_in_tape_gold_not_the_chrome_text_color() {
     let mut renderer = layout_capture::headless_renderer();
@@ -207,6 +207,7 @@ fn panel_headings_draw_in_tape_gold_not_the_chrome_text_color() {
         ("SAVE PRESET", save_preset_element()),
         ("SAVE LIST", save_list_element()),
         ("PLAY URL", play_url_element()),
+        ("PREFERENCES", preferences_element()),
         ("OPTIONS", options_overlay_element(false)),
     ] {
         let (capture, pixels) = layout_capture::capture_text_and_pixels(
@@ -271,6 +272,11 @@ fn save_list_element() -> Element<'static, Message> {
 fn play_url_element() -> Element<'static, Message> {
     let base: Element<'_, Message> = fill_base();
     super::super::view_play_url_overlay(base, "https://example.com/live", None)
+}
+
+fn preferences_element() -> Element<'static, Message> {
+    let base: Element<'_, Message> = fill_base();
+    super::super::view_preferences_overlay(base, "2", None)
 }
 
 // The Save list overlay draws its heading, box, note, and buttons through the
@@ -420,6 +426,60 @@ fn play_url_overlay_buttons_and_backdrop_publish_their_messages() {
         assert!(
             matches!(messages.as_slice(), [Message::TogglePlayUrl]),
             "{target} must publish one TogglePlayUrl: {messages:?}"
+        );
+    }
+}
+
+// The Preferences overlay draws its heading, the fade-length label, and its
+// `Close` button — the first settings row with a surface of its own.
+#[test]
+fn preferences_overlay_draws_its_heading_label_and_close() {
+    let mut element = preferences_element();
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    for expected in ["PREFERENCES", "Fade out (seconds):", "Close"] {
+        assert!(
+            texts.contains(&expected),
+            "the Preferences overlay must draw {expected:?}: {texts:?}"
+        );
+    }
+    assert!(
+        !texts.contains(&"Save"),
+        "the Preferences overlay saves on Enter, not a Save button: {texts:?}"
+    );
+}
+
+// A refused submit's inline note draws beneath the box; `Close` and the
+// backdrop each publish the panel's own toggle.
+#[test]
+fn preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop() {
+    let base: Element<'static, Message> = fill_base();
+    let mut element = super::super::view_preferences_overlay(
+        base,
+        "11",
+        Some(super::super::preferences::PREFERENCES_INVALID_NOTE),
+    );
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.contains(&super::super::preferences::PREFERENCES_INVALID_NOTE),
+        "a stored note must draw: {texts:?}"
+    );
+
+    let mut renderer = layout_capture::headless_renderer();
+    for target in ["Close", "BACKDROP"] {
+        let mut element = preferences_element();
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        let point = if target == "BACKDROP" {
+            iced::Point::new(2.0, capture.size().height - 2.0)
+        } else {
+            let bounds = capture.find(target);
+            iced::Point::new(bounds.center_x(), bounds.center_y())
+        };
+        let messages = layout_capture::click_at(element, &mut renderer, point);
+        assert!(
+            matches!(messages.as_slice(), [Message::TogglePreferences]),
+            "{target} must publish one TogglePreferences: {messages:?}"
         );
     }
 }

@@ -53,6 +53,7 @@ fn options_overlay_highlights_only_the_selected_row() {
         "Jump to time",
         "Jump to file",
         "Play URL...",
+        "Preferences...",
         "File info",
         "About Nostalgia",
         "Close",
@@ -181,6 +182,7 @@ fn options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop() {
         "Jump to time",
         "Jump to file",
         "Play URL...",
+        "Preferences...",
         "File info",
         "About Nostalgia",
         "Close",
@@ -346,6 +348,12 @@ fn options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop() {
                     .iter()
                     .any(|message| matches!(message, Message::TogglePlayUrl)),
                 "the Play URL row must publish TogglePlayUrl: {messages:?}"
+            ),
+            "Preferences..." => assert!(
+                messages
+                    .iter()
+                    .any(|message| matches!(message, Message::TogglePreferences)),
+                "the Preferences row must publish TogglePreferences: {messages:?}"
             ),
             "About Nostalgia" => assert!(
                 messages

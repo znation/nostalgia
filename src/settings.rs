@@ -45,6 +45,19 @@ use library_view::LibraryView;
 use secret::Secret;
 pub use visualizer_mode::VisualizerMode;
 
+/// The default length, in seconds, of the Shift+V fade-out: the value used
+/// when the settings file carries no `fade_out_secs=` line and by
+/// [`Settings::default`].
+pub const DEFAULT_FADE_OUT_SECS: u8 = 2;
+
+/// The shortest fade-out a saved `fade_out_secs=` line may name and the
+/// Preferences panel may submit.
+pub const MIN_FADE_OUT_SECS: u8 = 1;
+
+/// The longest fade-out a saved `fade_out_secs=` line may name and the
+/// Preferences panel may submit.
+pub const MAX_FADE_OUT_SECS: u8 = 10;
+
 /// A song list the user saved from the browse view's `Save list` button, by
 /// name, through the naming panel. It stores only the song ids in showing
 /// order — the same ids a row press resolves to `play_track` — because the
@@ -132,6 +145,13 @@ pub struct Settings {
     /// is its only editor), so it reads it back when saving and restores it
     /// from the loaded snapshot at boot, like [`Self::title_format`].
     keymap: Keymap,
+    /// How many seconds the Shift+V fade-out takes, from the file's
+    /// `fade_out_secs=` line. The player owns this value, so it reads it back
+    /// when saving and restores it from the loaded snapshot at boot;
+    /// [`Self::apply_to`] deliberately leaves the UI-owned value alone. A
+    /// value outside [`MIN_FADE_OUT_SECS`]..=[`MAX_FADE_OUT_SECS`] is
+    /// unusable, so the parser keeps the default instead.
+    fade_out_secs: u8,
     /// Wrapped in [`Secret`] so printing a `Settings` snapshot — an
     /// `assert_eq!` failure, a log line, a panic payload — cannot leak the
     /// sign-in credential. The accessors below still hand out the value.
@@ -174,6 +194,7 @@ impl Default for Settings {
             notes: BTreeMap::new(),
             title_format: None,
             keymap: Keymap::default(),
+            fade_out_secs: DEFAULT_FADE_OUT_SECS,
             music_kit_user_token: Secret::none(),
         }
     }
@@ -215,11 +236,12 @@ impl Settings {
             library_view: LibraryView::Artists,
             resume_positions: state.resume_positions.clone(),
             notes: state.notes.clone(),
-            // The player's title format and keyboard overrides: same
-            // UI-owned rule as the flags below, `apply_to` deliberately
+            // The player's title format, keyboard overrides, and fade length:
+            // same UI-owned rule as the flags below, `apply_to` deliberately
             // leaves them alone.
             title_format: None,
             keymap: Keymap::default(),
+            fade_out_secs: DEFAULT_FADE_OUT_SECS,
             music_kit_user_token: Secret::none(),
         }
     }
@@ -394,6 +416,22 @@ impl Settings {
         self.keymap = keymap;
     }
 
+    /// How many seconds the Shift+V fade-out takes. The player owns this
+    /// value, so it reads it back when saving and restores it from the loaded
+    /// snapshot at boot; [`Self::apply_to`] deliberately leaves the UI-owned
+    /// value alone.
+    #[must_use]
+    pub fn fade_out_secs(&self) -> u8 {
+        self.fade_out_secs
+    }
+
+    /// Set the Shift+V fade-out length in seconds. The player calls this on
+    /// its fresh snapshot before saving; [`Self::apply_to`] deliberately
+    /// leaves the UI-owned value alone.
+    pub fn set_fade_out_secs(&mut self, seconds: u8) {
+        self.fade_out_secs = seconds;
+    }
+
     /// The top-level browse list the library reopens on. The player owns this
     /// value, so it reads it back when saving and restores it from the loaded
     /// snapshot at boot.
@@ -528,6 +566,7 @@ impl Settings {
             notes,
             title_format,
             keymap,
+            fade_out_secs,
             music_kit_user_token,
         } = self;
         *volume == other.volume
@@ -554,6 +593,7 @@ impl Settings {
             && *notes == other.notes
             && *title_format == other.title_format
             && *keymap == other.keymap
+            && *fade_out_secs == other.fade_out_secs
             && *music_kit_user_token == other.music_kit_user_token
     }
 
