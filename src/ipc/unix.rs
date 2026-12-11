@@ -170,24 +170,24 @@ mod transport {
     /// the returned message, preserving the queued-then-reply order for every
     /// other command.
     fn reply_for(stream: &UnixStream, sender: &Sender<Message>) -> (String, Option<Message>) {
-        match read_line(stream) {
-            Ok(line) => match crate::ipc::parse_line(&line) {
-                Ok(command) => {
-                    let reply = format!("ok {}\n", command.line());
-                    if matches!(command, Command::Quit) {
-                        return (reply, Some(command.message()));
-                    }
-                    match sender.send(command.message()) {
-                        Ok(()) => (reply, None),
-                        Err(_) => (
-                            "error: the player is not accepting commands\n".to_string(),
-                            None,
-                        ),
-                    }
-                }
-                Err(error) => (format!("error: {error}\n"), None),
-            },
-            Err(error) => (format!("error: {error}\n"), None),
+        let line = match read_line(stream) {
+            Ok(line) => line,
+            Err(error) => return (format!("error: {error}\n"), None),
+        };
+        let command = match crate::ipc::parse_line(&line) {
+            Ok(command) => command,
+            Err(error) => return (format!("error: {error}\n"), None),
+        };
+        let reply = format!("ok {}\n", command.line());
+        if matches!(command, Command::Quit) {
+            return (reply, Some(command.message()));
+        }
+        match sender.send(command.message()) {
+            Ok(()) => (reply, None),
+            Err(_) => (
+                "error: the player is not accepting commands\n".to_string(),
+                None,
+            ),
         }
     }
 
@@ -229,31 +229,43 @@ mod transport {
             match stream.read(&mut chunk[..limit]) {
                 Ok(0) => break,
                 Ok(read) => {
-                    bytes.extend_from_slice(&chunk[..read]);
-                    if bytes.len() > MAX_COMMAND_BYTES {
-                        return Err(command_line_too_long());
-                    }
-                    if let Some(newline) = bytes.iter().position(|byte| *byte == b'\n') {
-                        bytes.truncate(newline + 1);
+                    if append_read(&mut bytes, &chunk[..read])? {
                         break;
                     }
                 }
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        io::ErrorKind::WouldBlock
-                            | io::ErrorKind::TimedOut
-                            | io::ErrorKind::Interrupted
-                    ) =>
-                {
-                    continue;
-                }
+                Err(error) if retryable_read(error.kind()) => continue,
                 Err(error) => return Err(error),
             }
         }
         String::from_utf8(bytes).map_err(|_| {
             io::Error::new(io::ErrorKind::InvalidData, "the command line is not UTF-8")
         })
+    }
+
+    /// Appends one read to the command buffer. Returns whether the buffer now
+    /// holds a whole line, truncating it through the first newline so bytes a
+    /// client sent after its command are not parsed as part of it; an
+    /// over-long line is an error rather than an unbounded buffer.
+    fn append_read(bytes: &mut Vec<u8>, read: &[u8]) -> io::Result<bool> {
+        bytes.extend_from_slice(read);
+        if bytes.len() > MAX_COMMAND_BYTES {
+            return Err(command_line_too_long());
+        }
+        let Some(newline) = bytes.iter().position(|byte| *byte == b'\n') else {
+            return Ok(false);
+        };
+        bytes.truncate(newline + 1);
+        Ok(true)
+    }
+
+    /// Whether a failed read is one this loop retries: a data wait, an expired
+    /// per-read timeout, or an interruption, rather than a real transport
+    /// failure the caller should see.
+    fn retryable_read(kind: io::ErrorKind) -> bool {
+        matches!(
+            kind,
+            io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
+        )
     }
 
     /// The error for a command line longer than [`MAX_COMMAND_BYTES`].
