@@ -22,11 +22,14 @@ Nostalgia's own captures, not the target.
 A 0.1.0 iced (0.14) desktop clone of the Winamp 2.x UI: a themed player (Now Playing LCD with a
 fine-grained spectrum analyzer, transport with Repeat and Shuffle, volume and balance, equalizer
 with named custom presets, window-shade mode that remembers its rolled-up state) and an artist →
-album → song browser with library search, one-shot per-field sorts, a right-click context menu on
-every row (Open, Sort, Reload, and Remove/Clear/Save list on song lists), saved user playlists, and
-flat All Songs, All Albums, Playlists, Genres, Years, Composers, Recently Added, and Recently
-Played views. A settings file persists the last-played track, the saved lists and presets, a
-MusicKit sign-in, and the window-shade choice across relaunches; Apple Music
+album → song browser with library and catalog search, one-shot per-field sorts, a right-click context
+menu on every row (Open, Sort, Reload, and Remove/Clear/Save list on song lists), saved user
+playlists that a signed-in save also creates in the Apple Music library, and flat All Songs, All
+Albums, Playlists, Genres, Years, Composers, Recently Added, and Recently Played views. Failed
+browse fetches serve cached rows marked stale; a stale sign-in offers Sign in again without a
+restart. A settings
+file persists the last-played track and where it stopped, the saved lists and presets, a MusicKit
+sign-in, and the window-shade choice across relaunches; Apple Music
 browse/search and preview playback sit behind injectable seams and fall back to the sample library
 and silence.
 Open work lives in PLANS.md, BUGS.md, and QUESTIONS.md.
