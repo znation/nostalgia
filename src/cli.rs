@@ -158,37 +158,50 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
     // A recognized flag takes the rest of the line with it. Naming the second
     // argument unrecognized would contradict the help text, which lists it as
     // a flag, so it is named as an extra argument after the flag instead.
+    extra_or(&first, args, action)
+}
+
+/// Returns `action` when no argument follows, or the extra-argument error
+/// naming `flag` when one does. Every flag shares this rule: a recognized flag
+/// takes the rest of the line with it.
+fn extra_or(flag: &str, mut args: impl Iterator<Item = OsString>, action: CliAction) -> CliAction {
     match args.next() {
         Some(extra) => CliAction::ExtraArgument {
-            flag: first,
+            flag: flag.to_string(),
             extra: extra.to_string_lossy().into_owned(),
         },
         None => action,
     }
 }
 
+/// Parses a required whole-number level from 0 to 100 after `flag`, then the
+/// same extra-argument guard every flag reports. `invalid` names the flag's
+/// own argument error and `command` wraps an accepted level.
+fn level_action(
+    flag: &str,
+    mut args: impl Iterator<Item = OsString>,
+    invalid: fn(Option<String>) -> CliAction,
+    command: fn(u8) -> Command,
+) -> CliAction {
+    let Some(value) = args.next() else {
+        return invalid(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let Ok(level) = value.parse::<u8>() else {
+        return invalid(Some(value));
+    };
+    if level > 100 {
+        return invalid(Some(value));
+    }
+    extra_or(flag, args, CliAction::Remote(command(level)))
+}
+
 /// Parses `--volume` and the argument after it: a level from 0 to 100 is a
 /// [`CliAction::Remote`] volume command, a missing or unusable level is
 /// [`CliAction::VolumeArgument`], and an argument after the level is the same
 /// extra-argument error every other flag reports.
-fn volume_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::VolumeArgument(None);
-    };
-    let value = value.to_string_lossy().into_owned();
-    let Ok(level) = value.parse::<u8>() else {
-        return CliAction::VolumeArgument(Some(value));
-    };
-    if level > 100 {
-        return CliAction::VolumeArgument(Some(value));
-    }
-    match args.next() {
-        Some(extra) => CliAction::ExtraArgument {
-            flag: flag.to_string(),
-            extra: extra.to_string_lossy().into_owned(),
-        },
-        None => CliAction::Remote(Command::Volume(level)),
-    }
+fn volume_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    level_action(flag, args, CliAction::VolumeArgument, Command::Volume)
 }
 
 /// Parses `--balance` and the argument after it exactly as [`volume_action`]
@@ -196,24 +209,8 @@ fn volume_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAct
 /// command, a missing or unusable level is [`CliAction::BalanceArgument`], and
 /// an argument after the level is the same extra-argument error every other
 /// flag reports.
-fn balance_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::BalanceArgument(None);
-    };
-    let value = value.to_string_lossy().into_owned();
-    let Ok(level) = value.parse::<u8>() else {
-        return CliAction::BalanceArgument(Some(value));
-    };
-    if level > 100 {
-        return CliAction::BalanceArgument(Some(value));
-    }
-    match args.next() {
-        Some(extra) => CliAction::ExtraArgument {
-            flag: flag.to_string(),
-            extra: extra.to_string_lossy().into_owned(),
-        },
-        None => CliAction::Remote(Command::Balance(level)),
-    }
+fn balance_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    level_action(flag, args, CliAction::BalanceArgument, Command::Balance)
 }
 
 /// Parses `--seek` and the argument after it: a non-negative whole number of
@@ -228,13 +225,7 @@ fn seek_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliActio
     let Ok(seconds) = value.parse::<u64>() else {
         return CliAction::SeekArgument(Some(value));
     };
-    match args.next() {
-        Some(extra) => CliAction::ExtraArgument {
-            flag: flag.to_string(),
-            extra: extra.to_string_lossy().into_owned(),
-        },
-        None => CliAction::Remote(Command::Seek(seconds)),
-    }
+    extra_or(flag, args, CliAction::Remote(Command::Seek(seconds)))
 }
 
 /// Parses `--fade-out` and the argument after it: a whole number of seconds
@@ -253,13 +244,7 @@ fn fade_out_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliA
     if !(MIN_FADE_OUT_SECS..=MAX_FADE_OUT_SECS).contains(&seconds) {
         return CliAction::FadeOutArgument(Some(value));
     }
-    match args.next() {
-        Some(extra) => CliAction::ExtraArgument {
-            flag: flag.to_string(),
-            extra: extra.to_string_lossy().into_owned(),
-        },
-        None => CliAction::Remote(Command::FadeOut(seconds)),
-    }
+    extra_or(flag, args, CliAction::Remote(Command::FadeOut(seconds)))
 }
 
 /// Parses `--visualizer` and the argument after it: one of the three saved
@@ -274,13 +259,7 @@ fn visualizer_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> Cl
     let Some(mode) = VisualizerMode::from_key(&value) else {
         return CliAction::VisualizerArgument(Some(value));
     };
-    match args.next() {
-        Some(extra) => CliAction::ExtraArgument {
-            flag: flag.to_string(),
-            extra: extra.to_string_lossy().into_owned(),
-        },
-        None => CliAction::Remote(Command::Visualizer(mode)),
-    }
+    extra_or(flag, args, CliAction::Remote(Command::Visualizer(mode)))
 }
 
 /// Parses `--play-url` and the argument after it: a non-blank value is a
@@ -303,13 +282,11 @@ fn play_url_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliA
     if url.is_empty() || url.chars().any(char::is_control) {
         return CliAction::PlayUrlArgument(Some(value));
     }
-    match args.next() {
-        Some(extra) => CliAction::ExtraArgument {
-            flag: flag.to_string(),
-            extra: extra.to_string_lossy().into_owned(),
-        },
-        None => CliAction::Remote(Command::PlayUrl(url.to_string())),
-    }
+    extra_or(
+        flag,
+        args,
+        CliAction::Remote(Command::PlayUrl(url.to_string())),
+    )
 }
 
 /// The two-line error printed for an unrecognized argument.
