@@ -159,12 +159,22 @@ pub(super) fn write_atomically_syncing(
     sync_directory(&path)
 }
 
-/// The target's mode (`st_mode` permission bits) resolved before the staged
-/// bytes are written: a metadata failure there fails the save instead of
-/// publishing it with the default mode. `None` when the target does not exist.
+/// The owner-only mode (`st_mode` permission bits) the staged replacement is
+/// published with, resolved before its bytes are written: a target that already
+/// exists keeps its owner bits, but every group and world bit is dropped, and
+/// owner read/write are set so the staging file can be filled. The settings
+/// file can carry the `MusicKit` user token, so an existing file written before
+/// the owner-only guarantee — or by another tool, with a permissive umask —
+/// must not publish that token to other accounts just because it happened to be
+/// group- or world-readable. `None` when the target does not exist, which
+/// publishes the new file owner-only too.
 #[cfg(unix)]
 fn existing_stage_mode(path: &Path) -> Option<std::fs::Permissions> {
-    std::fs::metadata(path).ok().map(|meta| meta.permissions())
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path).ok().map(|meta| {
+        let mode = (meta.permissions().mode() & 0o700) | NEW_SETTINGS_FILE_MODE;
+        std::fs::Permissions::from_mode(mode)
+    })
 }
 #[cfg(not(unix))]
 fn existing_stage_mode(path: &Path) -> Option<std::fs::Permissions> {
@@ -199,12 +209,12 @@ fn open_staged_file_beside(
         .unwrap_or_else(|| io::Error::other("the staged replacement could not be opened")))
 }
 
-/// Create the staged replacement file already carrying the mode it will end
-/// up with — the existing target's mode, or owner-only for a new one — and
-/// exclusively, so no interval exists between the staging and the rename
-/// where the staged settings (which can carry the sign-in token) are readable
-/// beyond the mode the rename publishes them under, and so an existing entry
-/// at the name is never followed.
+/// Create the staged replacement file already carrying the owner-only mode it
+/// will end up with (see [`existing_stage_mode`]) and exclusively, so no
+/// interval exists between the staging and the rename where the staged
+/// settings (which can carry the sign-in token) are readable beyond the mode
+/// the rename publishes them under, and so an existing entry at the name is
+/// never followed.
 #[cfg(unix)]
 fn open_staged_file(temporary: &Path, existing: Option<std::fs::Permissions>) -> io::Result<File> {
     use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
@@ -226,10 +236,10 @@ fn open_staged_file(temporary: &Path, existing: Option<std::fs::Permissions>) ->
     File::create_new(temporary)
 }
 
-/// Keep the existing file's mode exactly, as writing in place would have:
-/// `open`'s mode argument is filtered by the process umask, so the staging
-/// mode alone could have dropped a pre-existing bit, and a brand-new file is
-/// made umask-proof against the default mode it would otherwise take.
+/// Apply the owner-only mode exactly: `open`'s mode argument is filtered by
+/// the process umask, so the staging mode alone could have dropped a
+/// pre-existing owner bit, and this also clears any group or world bit an
+/// older target carried (see [`existing_stage_mode`]).
 #[cfg(unix)]
 fn set_staged_mode(temporary: &Path, existing: Option<std::fs::Permissions>) -> io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
@@ -390,10 +400,11 @@ mod tests {
     }
 
     // A symlinked settings file must stay a symlink: the save replaces the
-    // file it points at, and the previous file's mode carries over.
+    // file it points at, and publishes it owner-only rather than carrying a
+    // group/world bit the target had.
     #[cfg(unix)]
     #[test]
-    fn saving_through_a_symlink_updates_its_target_and_keeps_mode() {
+    fn saving_through_a_symlink_updates_its_target_and_publishes_owner_only() {
         use std::os::unix::fs::PermissionsExt;
 
         let root = temporary_root("symlink");
@@ -409,7 +420,30 @@ mod tests {
         assert!(std::fs::symlink_metadata(&link).unwrap().is_symlink());
         assert_eq!(std::fs::read_to_string(&target).unwrap(), "volume=0.9\n");
         let mode = std::fs::metadata(&target).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o640);
+        assert_eq!(mode & 0o777, 0o600);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    // An existing settings file that is group/world-readable — created before
+    // the owner-only guarantee, or by another tool with a permissive umask —
+    // must be republished owner-only when a save carries the sign-in token.
+    // Keeping its old mode would leave the token readable by another local
+    // account whenever the settings directory is traversable.
+    #[cfg(unix)]
+    #[test]
+    fn saving_over_a_world_readable_file_republishes_it_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = temporary_root("existing-mode");
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("settings.ini");
+        std::fs::write(&path, "volume=0.25\n").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+        write_atomically(&path, "volume=0.9\nmusic_kit_user_token=x.y.z\n").unwrap();
+
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
         std::fs::remove_dir_all(&root).unwrap();
     }
 

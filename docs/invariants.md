@@ -1413,8 +1413,9 @@ rather than crashing the player. Each save stages the whole snapshot in
 a sibling temp file of the file it writes — opened exclusively, so an entry already sitting at a
 drawn sibling name (a killed save's stale temp, or one planted at the predictable name) is never
 truncated or written through, and the save retries with the next sibling name, giving up only
-after its bound of draws — flushes it to disk, gives the staged file the existing
-target's mode, and renames it over that target and then syncs its directory, so a failed,
+after its bound of draws — flushes it to disk, gives the staged file an owner-only mode
+(the target's owner bits kept, every group and world bit dropped, owner read/write set), and
+renames it over that target and then syncs its directory, so a failed,
 interrupted, or crashed write leaves the previous file intact instead of a truncated one; the
 staged file is created with the mode it will end up with, so the staged bytes are never readable
 beyond the mode the rename publishes them under; a failed
@@ -1425,8 +1426,11 @@ at, so the link is never replaced; a dangling link or a missing file is used as 
 and published owner-only (`0o600` on Unix, whatever the umask): the settings file can carry
 the `music_kit_user_token=` sign-in token, so it is readable by its owner alone like the
 sign-in bootstrap files (`src/settings/atomic_write.rs`'s `open_staged_file` and
-`set_staged_mode`, test
-`a_new_settings_file_is_written_owner_only_whatever_the_umask`). The settings
+`set_staged_mode`, tests
+`a_new_settings_file_is_written_owner_only_whatever_the_umask` and
+`saving_over_a_world_readable_file_republishes_it_owner_only`), so an older
+target that was group- or world-readable cannot publish a newly saved token to
+other accounts. The settings
 directory the save has to create (and every component above it the save
 creates) is itself made owner-only at creation (`0o700` on Unix, whatever the
 umask — `src/settings/file_store.rs`'s `create_owner_only_dir`, tests
@@ -1662,7 +1666,8 @@ arm those controls press.
 - `the_sweep_follows_a_symlink_to_the_targets_directory` (in `src/settings/file_store/tests.rs`)
 - `a_failed_half_write_leaves_the_previous_settings_file_intact` (in `src/settings/atomic_write.rs`)
 - `staged_settings_are_synced_before_the_rename_and_a_failed_sync_keeps_the_old_file` (in `src/settings/atomic_write.rs`)
-- `saving_through_a_symlink_updates_its_target_and_keeps_mode` (in `src/settings/atomic_write.rs`)
+- `saving_through_a_symlink_updates_its_target_and_publishes_owner_only` (in `src/settings/atomic_write.rs`)
+- `saving_over_a_world_readable_file_republishes_it_owner_only` (in `src/settings/atomic_write.rs`)
 - `the_directory_sync_follows_a_symlink_to_the_target` (in `src/settings/atomic_write.rs`)
 - `a_planted_link_at_the_staged_sibling_name_is_never_followed` (in `src/settings/atomic_write.rs`)
 - `a_taken_staged_sibling_name_does_not_block_the_save` (in `src/settings/atomic_write.rs`)

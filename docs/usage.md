@@ -407,10 +407,11 @@ reply carries one) stays signed in and only needs the browse panel's Retry butto
 wait is over. a user who wants a fresh flow
 anyway deletes the `music_kit_user_token=` line (with the variable still set) and relaunches. The
 token is stored unencrypted in the settings file like the rest of its content
-(a brand-new settings file is created readable only by its owner, `0600` on
-Unix, so the token is not exposed to other accounts on the machine, and the
-settings directory the player creates for it is made owner-only at creation
-too) — delete the line to
+(the settings file is published readable only by its owner, `0600` on Unix,
+whether it is brand new or an older file that was group- or world-readable, so
+the token is not exposed to other accounts on the machine, and the settings
+directory the player creates for it is made owner-only at creation too) —
+delete the line to
 force the browser flow — and the developer token itself is never saved: it keeps coming from the
 environment, so a saved-token relaunch with the variable unset skips sign-in as today. A browse
 level whose fetch fails while an earlier fetch of the same level succeeded (this run or a previous
@@ -497,7 +498,8 @@ unreadable the same way, so a stray FIFO or device is not read; on Unix the open
 a FIFO cannot wait for a writer. A larger file stops at the cap plus one detection byte instead of
 being loaded whole. Repair or remove that file and restart to save settings again. Each save
 replaces the file atomically; a symlinked settings file stays a link, with the write going to
-the file it points at and that file's mode kept. A save that cannot create its settings directory
+the file it points at, which is republished owner-only (any group or world access cleared).
+A save that cannot create its settings directory
 or replace the file prints one line naming the path, the error, what is lost (settings return to
 their defaults at the next launch, or the changes since the last saved file are), and how to
 recover: make that path writable, or point `NOSTALGIA_SETTINGS_PATH` at a writable file path. The always-on-top choice
