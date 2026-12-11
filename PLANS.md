@@ -2,48 +2,6 @@
 
 ## Planned
 
-### Preferences panel, part 2/3: the title-format row (requires part 1/3 landed) (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing)
-
-**Why:** `title_format=` is rendered (the window title, the Now Playing label,
-and the marquee all read it in `src/ui/player/presentation.rs`) and saved, but
-it has no surface: `src/ui/tests/toggle_persist_tests.rs` records that the line
-has no menu, so a user must hand-edit the settings file. Winamp's Preferences
-is where the display format lives.
-
-**Approach:** add a second row to `views::preferences`: the label
-`Title format:`, a `chrome_text_input` (`PREFERENCES_TITLE_INPUT_ID`) seeded
-when the panel opens from `player.title_format` (empty for the built-in
-naming), the hint `%a artist  %t title  %n number  %l length  %% percent`, and
-the panel's inline note for a refused submit. New player fields
-`preferences_title_text` and `preferences_title_note`, and the messages
-`PreferencesTitleChanged(String)`/`PreferencesTitleSubmitted` dispatched in
-`handlers::preferences`. A submit stores the trimmed text as
-`Some(format)`, or `None` when the box is empty so the presentation layer
-falls back to its built-in `<number><artist> - <title>` naming; there is no
-token validation, because the presentation ignores unknown tokens today and
-the hint says which ones it reads. Persistence already flows through
-`set_title_format` in `persist_settings_if_changed`, so no new settings line.
-
-**Files touched:** `src/ui/views/preferences.rs`, `src/ui/player.rs`,
-`src/ui/message.rs`, `src/ui/mod.rs`, `src/ui/handlers/preferences.rs`, tests
-(`src/ui/tests/preferences_tests.rs`, `src/ui/views/tests/chrome.rs`),
-`docs/usage.md`.
-
-**Acceptance:**
-
-- Opening Preferences seeds the title box with the saved format, or an empty
-  box when none is saved.
-- Submitting `%a - %t` changes the window title, the Now Playing label, and the
-  marquee to the formatted text, and the next save writes
-  `title_format=%a - %t`; a relaunch renders the same format and seeds the box
-  with it.
-- Submitting an empty box restores the built-in naming, and the next save drops
-  the `title_format=` line.
-- Submitting a format with an unknown token keeps the rest of the text and
-  leaves the unknown token's slot empty, as the presentation layer already
-  does.
-- `make check` passes.
-
 ### Preferences panel, part 3/3: the output-device pick (requires part 1/3 landed) (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing)
 
 **Why:** the worker always opens the default output device

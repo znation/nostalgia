@@ -693,6 +693,14 @@ pub(crate) enum Message {
     // 1..=10 saves the new fade length and closes the panel; anything else
     // keeps the panel open with an inline note.
     PreferencesFadeSubmitted,
+    // A keystroke in the Preferences title-format box: stores the typed text
+    // and clears the panel's inline note.
+    PreferencesTitleChanged(String),
+    // Enter in the Preferences title-format box: the trimmed text becomes the
+    // saved `title_format=` naming, or the built-in naming when empty, and the
+    // panel closes. No token is validated; `presentation` renders unknown
+    // tokens verbatim.
+    PreferencesTitleSubmitted,
     // Plain J: flips the transient Jump to File panel. Opening needs a showing
     // song list (Songs or All Songs), closes About, Options, File info, and Jump
     // to time, and while shaded first restores the window. The flag is not

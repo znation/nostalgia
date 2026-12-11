@@ -1717,6 +1717,9 @@ arm those controls press.
 - `window_title_follows_the_title_format_tokens` (in `src/ui/tests/window_tests.rs`)
 - `window_title_renders_unknown_tokens_and_percents_verbatim` (in `src/ui/tests/window_tests.rs`)
 - `the_title_format_feeds_the_now_playing_bar` (in `src/ui/tests/readouts_tests.rs`)
+- `preferences_title_submit_saves_the_format_and_empty_restores_builtin` (in `src/ui/tests/preferences_tests.rs`)
+- `preferences_title_submit_keeps_an_unknown_token_verbatim` (in `src/ui/tests/preferences_tests.rs`)
+- `toggle_preferences_seeds_the_title_box_and_title_changes_clear_the_note` (in `src/ui/tests/preferences_tests.rs`)
 - `keymap_lines_round_trip_and_report_their_bad_forms` (in `src/settings/tests.rs`)
 - `the_keymap_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `saved_keymap_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
@@ -1748,7 +1751,9 @@ directory could not be created, settings file could not be written) began naming
 loses and how to recover instead of only the OS error, since a bare `fs` error left no way to act
 on it. On 2026-12-11 the track-name format joined the file as `title_format=`, naming the current
 track in the window title and the LCD marquee through one formatter (`presentation::format_track_text`)
-so the two cannot drift; the line has no menu — the settings file is its only editor. On
+so the two cannot drift; the line was settings-file-only until the Preferences panel's
+`Title format:` box became its editor on 2026-12-11, which saves the trimmed text or clears the
+line when the box is empty. On
 2026-12-11 the keyboard overrides joined the file as `key-<action>=<keysym>` rows, the eleventh
 UI-owned value; they likewise have no menu editor.
 

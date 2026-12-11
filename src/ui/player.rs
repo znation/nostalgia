@@ -263,8 +263,8 @@ pub(in crate::ui) struct WinampPlayer {
     /// `<number><artist> - <title>` naming). `window_title` and the Now
     /// Playing bar's label path resolve every current-track name through
     /// `presentation::format_track_text` with it, so the two cannot drift
-    /// apart. It has no menu — the settings-file line is its only editor —
-    /// and it is saved and restored by `persist_settings_if_changed` and
+    /// apart. The Preferences panel's title-format box edits it; it is saved
+    /// and restored by `persist_settings_if_changed` and
     /// `adopt_saved_settings`, like [`Self::marquee_autoscroll`].
     pub(in crate::ui) title_format: Option<String>,
     /// The user's `key-<action>=<keysym>` overrides of the classic keyboard
@@ -457,6 +457,10 @@ pub(in crate::ui) struct WinampPlayer {
     /// The Preferences panel's fade-length box text, seeded from
     /// [`Self::fade_out_secs`] each time the panel opens.
     pub(in crate::ui) preferences_fade_text: String,
+    /// The Preferences panel's title-format box text, seeded from
+    /// [`Self::title_format`] each time the panel opens (empty for the
+    /// built-in naming).
+    pub(in crate::ui) preferences_title_text: String,
     /// The song lists saved through the browse `Save list` button, in saved
     /// order. `SaveListSubmitted` pushes one (or replaces an existing save of
     /// the same name in place); the settings file carries them through the
@@ -678,6 +682,7 @@ impl WinampPlayer {
             preferences_open: false,
             preferences_note: None,
             preferences_fade_text: String::new(),
+            preferences_title_text: String::new(),
             saved_playlists: Vec::new(),
             jump_file_visible: false,
             jump_file_query: String::new(),

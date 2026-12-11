@@ -228,8 +228,8 @@ fn shaded_eq_toggle_saves_nothing() {
     assert!(store.snapshots().is_empty());
 }
 
-// The `title_format=` line has no menu (the settings file is its only
-// editor), so the round trip is driven through the field the launch adopts.
+// The `title_format=` line's round trip is driven through the field the
+// launch adopts and the Preferences panel's title box writes.
 #[test]
 fn the_title_format_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();

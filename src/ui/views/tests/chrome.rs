@@ -276,7 +276,7 @@ fn play_url_element() -> Element<'static, Message> {
 
 fn preferences_element() -> Element<'static, Message> {
     let base: Element<'_, Message> = fill_base();
-    super::super::view_preferences_overlay(base, "2", None)
+    super::super::view_preferences_overlay(base, "2", "%a - %t", None)
 }
 
 // The Save list overlay draws its heading, box, note, and buttons through the
@@ -430,14 +430,21 @@ fn play_url_overlay_buttons_and_backdrop_publish_their_messages() {
     }
 }
 
-// The Preferences overlay draws its heading, the fade-length label, and its
-// `Close` button — the first settings row with a surface of its own.
+// The Preferences overlay draws its heading, both settings labels, the
+// title-token hint, and its `Close` button — the saved settings with a
+// surface of their own.
 #[test]
 fn preferences_overlay_draws_its_heading_label_and_close() {
     let mut element = preferences_element();
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
     let texts: Vec<&str> = capture.texts().collect();
-    for expected in ["PREFERENCES", "Fade out (seconds):", "Close"] {
+    for expected in [
+        "PREFERENCES",
+        "Fade out (seconds):",
+        "Title format:",
+        super::super::preferences::PREFERENCES_TITLE_HINT,
+        "Close",
+    ] {
         assert!(
             texts.contains(&expected),
             "the Preferences overlay must draw {expected:?}: {texts:?}"
@@ -457,6 +464,7 @@ fn preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop() 
     let mut element = super::super::view_preferences_overlay(
         base,
         "11",
+        "%a - %t",
         Some(super::super::preferences::PREFERENCES_INVALID_NOTE),
     );
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());

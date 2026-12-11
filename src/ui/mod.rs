@@ -473,6 +473,12 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::PreferencesFadeSubmitted => {
             handlers::preferences::preferences_fade_submitted(player)
         }
+        Message::PreferencesTitleChanged(text) => {
+            handlers::preferences::preferences_title_changed(player, text)
+        }
+        Message::PreferencesTitleSubmitted => {
+            handlers::preferences::preferences_title_submitted(player)
+        }
         Message::ToggleSavePreset => handlers::save_preset::toggle_save_preset(player),
         Message::SavePresetNameChanged(text) => {
             handlers::save_preset::save_preset_name_changed(player, text)

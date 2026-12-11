@@ -45,6 +45,7 @@ pub(super) fn apply_overlays<'a>(
         views::view_preferences_overlay(
             base,
             &player.preferences_fade_text,
+            &player.preferences_title_text,
             player.preferences_note.as_deref(),
         )
     } else if player.note_edit_open && player.file_info_visible && !player.shaded {

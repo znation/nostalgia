@@ -1,13 +1,15 @@
 //! The OPTIONS menu's `Preferences...` row and its Preferences panel: the
-//! fade-out length is the first saved setting with a surface of its own.
+//! saved fade-out length and title format are the first settings with a
+//! surface of their own.
 //!
 //! The toggle mirrors the other panel openers (see [`super::play_url`]): it
-//! closes every other transient panel, seeds the box from the saved value,
-//! clears the note, and focuses the box; while shaded it first restores the
-//! window. A submit accepts a whole number of seconds in the saved range and
-//! closes the panel; anything else keeps it open with an inline note. Nothing
-//! touches playback here, and a running fade keeps the step count it started
-//! with.
+//! closes every other transient panel, seeds both boxes from the saved values,
+//! clears the note, and focuses the fade box; while shaded it first restores
+//! the window. A fade submit accepts a whole number of seconds in the saved
+//! range and closes the panel; anything else keeps it open with an inline
+//! note. A title submit always accepts the trimmed text (empty restores the
+//! built-in naming) and closes the panel. Nothing touches playback here, and
+//! a running fade keeps the step count it started with.
 
 use iced::Task;
 
@@ -18,10 +20,10 @@ use crate::ui::{Message, WinampPlayer};
 use super::window::toggle_window_shade;
 
 /// The OPTIONS menu's `Preferences...` row: flip the Preferences panel.
-/// Opening closes every other transient panel, seeds the fade-length box from
-/// the saved value, and focuses the box; while shaded it first restores the
-/// window. Closing only clears the flag. The flag is layout-only and not
-/// persisted.
+/// Opening closes every other transient panel, seeds the fade-length and
+/// title-format boxes from the saved values, and focuses the fade box; while
+/// shaded it first restores the window. Closing only clears the flag. The
+/// flag is layout-only and not persisted.
 pub(in crate::ui) fn toggle_preferences(player: &mut WinampPlayer) -> Task<Message> {
     if player.preferences_open {
         player.preferences_open = false;
@@ -30,6 +32,7 @@ pub(in crate::ui) fn toggle_preferences(player: &mut WinampPlayer) -> Task<Messa
     player.close_transient_panels();
     player.preferences_open = true;
     player.preferences_fade_text = player.fade_out_secs.to_string();
+    player.preferences_title_text = player.title_format.clone().unwrap_or_default();
     player.preferences_note = None;
     let focus = Task::batch([
         iced::widget::operation::focus(PREFERENCES_FADE_INPUT_ID),
@@ -72,5 +75,38 @@ pub(in crate::ui) fn preferences_fade_submitted(player: &mut WinampPlayer) -> Ta
         }
         _ => player.preferences_note = Some(PREFERENCES_INVALID_NOTE.to_string()),
     }
+    Task::none()
+}
+
+/// A keystroke in the Preferences title-format box: store the typed text and
+/// clear the panel's inline note, so the next submit re-asks from a clean
+/// slate.
+pub(in crate::ui) fn preferences_title_changed(
+    player: &mut WinampPlayer,
+    text: String,
+) -> Task<Message> {
+    player.preferences_title_text = text;
+    player.preferences_note = None;
+    Task::none()
+}
+
+/// Enter in the Preferences title-format box: the trimmed text becomes the
+/// player's track-name format and the panel closes; an empty box clears the
+/// format, restoring the built-in `<number><artist> - <title>` naming. No
+/// token is validated, since `presentation::format_track_text` renders an
+/// unknown token verbatim.
+pub(in crate::ui) fn preferences_title_submitted(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.preferences_open {
+        return Task::none();
+    }
+    let trimmed = player.preferences_title_text.trim();
+    player.title_format = if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    };
+    player.preferences_open = false;
+    player.preferences_title_text.clear();
+    player.preferences_note = None;
     Task::none()
 }

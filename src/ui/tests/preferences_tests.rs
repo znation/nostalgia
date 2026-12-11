@@ -4,6 +4,7 @@
 
 use super::*;
 
+use super::window_tests::make_current_track_known;
 use crate::settings::{DEFAULT_FADE_OUT_SECS, MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
 use crate::ui::views::PREFERENCES_INVALID_NOTE;
 
@@ -32,6 +33,7 @@ fn toggle_preferences_opens_seeded_and_closes_the_others() {
     assert!(player.preferences_open);
     assert!(!player.about_visible);
     assert_eq!(player.preferences_fade_text, default_fade_text());
+    assert_eq!(player.preferences_title_text, "");
     assert!(player.preferences_note.is_none());
     assert!(player.transient_panel_open());
 
@@ -129,6 +131,106 @@ fn preferences_fade_submit_with_the_panel_closed_is_a_noop() {
     let _ = update(&mut player, Message::PreferencesFadeSubmitted);
     assert!(!player.preferences_open);
     assert_eq!(player.fade_out_secs, DEFAULT_FADE_OUT_SECS);
+}
+
+// Opening the panel seeds the title box from the saved format; a keystroke
+// stores the typed text and clears a stale inline note.
+#[test]
+fn toggle_preferences_seeds_the_title_box_and_title_changes_clear_the_note() {
+    let (mut player, _state) = test_player();
+    player.title_format = Some("%a - %t".to_string());
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    assert_eq!(player.preferences_title_text, "%a - %t");
+    player.preferences_note = Some("stale".to_string());
+
+    let _ = update(
+        &mut player,
+        Message::PreferencesTitleChanged("  %t [%l] ".to_string()),
+    );
+    assert_eq!(player.preferences_title_text, "  %t [%l] ");
+    assert!(player.preferences_note.is_none());
+}
+
+// Enter in the title box saves the trimmed format, which the window title and
+// the Now Playing bar (and so the marquee) render on the next update; an
+// empty box clears the format and restores the built-in naming. Both reach
+// the settings snapshot the player saves.
+#[test]
+fn preferences_title_submit_saves_the_format_and_empty_restores_builtin() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    state.blocking_lock().play();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(
+        &mut player,
+        Message::PreferencesTitleChanged("  %a - %t  ".to_string()),
+    );
+    let saves_before = store.snapshots().len();
+    let _ = update(&mut player, Message::PreferencesTitleSubmitted);
+    assert!(!player.preferences_open);
+    assert_eq!(player.title_format.as_deref(), Some("%a - %t"));
+    assert_eq!(
+        player.window_title(),
+        "The Sample Band - Opening - nostalgia"
+    );
+    assert_eq!(
+        player.now_playing_label(Some("song-1")),
+        "The Sample Band - Opening"
+    );
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), saves_before + 1);
+    assert_eq!(snapshots.last().unwrap().title_format(), Some("%a - %t"));
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    assert_eq!(player.preferences_title_text, "%a - %t");
+    let _ = update(
+        &mut player,
+        Message::PreferencesTitleChanged("   ".to_string()),
+    );
+    let saves_before = store.snapshots().len();
+    let _ = update(&mut player, Message::PreferencesTitleSubmitted);
+    assert_eq!(player.title_format, None);
+    assert_eq!(
+        player.window_title(),
+        "1. The Sample Band - Opening - nostalgia"
+    );
+    assert_eq!(player.now_playing_label(Some("song-1")), "Opening");
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), saves_before + 1);
+    assert_eq!(snapshots.last().unwrap().title_format(), None);
+}
+
+// The title submit does not validate tokens: an unknown one is saved as
+// typed and renders verbatim, like the presentation formatter already does.
+#[test]
+fn preferences_title_submit_keeps_an_unknown_token_verbatim() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    state.blocking_lock().play();
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(
+        &mut player,
+        Message::PreferencesTitleChanged("%x %t".to_string()),
+    );
+    let _ = update(&mut player, Message::PreferencesTitleSubmitted);
+    assert_eq!(player.title_format.as_deref(), Some("%x %t"));
+    assert_eq!(player.window_title(), "%x Opening - nostalgia");
+}
+
+// A title submit for a panel the user already closed changes nothing.
+#[test]
+fn preferences_title_submit_with_the_panel_closed_is_a_noop() {
+    let (mut player, _state) = test_player();
+    player.preferences_title_text = "%t".to_string();
+
+    let _ = update(&mut player, Message::PreferencesTitleSubmitted);
+    assert!(!player.preferences_open);
+    assert_eq!(player.title_format, None);
 }
 
 // An accepted submit reaches the settings snapshot the player saves; an
