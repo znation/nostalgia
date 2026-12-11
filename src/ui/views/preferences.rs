@@ -26,6 +26,10 @@ pub const PREFERENCES_SKIN_LABEL: &str = "Skin file:";
 /// The skin box's placeholder when no pack is saved.
 pub const PREFERENCES_SKIN_PLACEHOLDER: &str = "Base skin";
 
+/// The skin row's note while the submitted pack is being read and decoded on
+/// a task, rather than inside `update`.
+pub const PREFERENCES_SKIN_PENDING_NOTE: &str = "Checking the skin pack";
+
 /// The skin row's note after an accepted or cleared path: the palette is
 /// installed before the first view, so the pick cannot recolor this launch.
 pub const PREFERENCES_SKIN_RESTART_NOTE: &str = "The skin applies at the next launch";

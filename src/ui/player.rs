@@ -602,11 +602,16 @@ pub(in crate::ui) struct WinampPlayer {
     /// The Preferences panel's skin-file box text, seeded from
     /// [`Self::skin_path`] each time the panel opens.
     pub(in crate::ui) preferences_skin_text: String,
-    /// The Preferences panel's skin-row note after a submit: the restart note
-    /// for an accepted or cleared path, the load failure otherwise. Cleared
-    /// when the panel opens or the text changes. Layout-only and not
-    /// persisted.
+    /// The Preferences panel's skin-row note after a submit: the pending note
+    /// while a submitted pack is checked, the restart note for an accepted or
+    /// cleared path, the load failure otherwise. Cleared when the panel opens
+    /// or the text changes. Layout-only and not persisted.
     pub(in crate::ui) preferences_skin_note: Option<String>,
+    /// Counts the skin checks issued from the Preferences row. Each check's
+    /// reply carries the count it was issued at and applies only while it is
+    /// still the newest check, so a slow earlier check cannot overwrite the
+    /// path or note a later check sets. Layout-only and not persisted.
+    pub(in crate::ui) preferences_skin_epoch: u64,
     /// The `.wsz` skin pack path the settings file carries as `skin=`, or
     /// `None` for the base skin. The palette was installed before the first
     /// view, so a pick made in Preferences applies at the next launch; the
@@ -878,6 +883,7 @@ impl WinampPlayer {
             preferences_device_epoch: 0,
             preferences_skin_text: String::new(),
             preferences_skin_note: None,
+            preferences_skin_epoch: 0,
             skin_path: None,
             saved_playlists: Vec::new(),
             saved_playlist_remotes: BTreeMap::new(),

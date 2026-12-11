@@ -22,7 +22,7 @@ use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
 use crate::ui::views::{
     PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_FADE_INPUT_ID,
     PREFERENCES_INVALID_NOTE, PREFERENCES_SIGNED_OUT_NOTE, PREFERENCES_SKIN_FAILURE_NOTE,
-    PREFERENCES_SKIN_RESTART_NOTE,
+    PREFERENCES_SKIN_PENDING_NOTE, PREFERENCES_SKIN_RESTART_NOTE,
 };
 use crate::ui::{Message, WinampPlayer};
 
@@ -204,26 +204,63 @@ pub(in crate::ui) fn preferences_skin_changed(
     Task::none()
 }
 
-/// Enter in the Preferences skin-file box: trim the text, then load the pack
-/// to check it. An empty box clears the saved path; a readable `.wsz` pack
-/// saves its path; a path that cannot be read keeps the previous pick. Every
-/// outcome leaves the panel open, and an accepted or cleared path shows
+/// Enter in the Preferences skin-file box: trim the text, then check the pack.
+/// An empty box clears the saved path at once. A non-empty path is checked on
+/// a task, not here: the read can involve up to 64 MiB and the unzip and BMP
+/// decode run over every recognized entry, so a large pack — or a filesystem
+/// read that hangs — would otherwise stall the window with no deadline.
+/// [`preferences_skin_settled`] applies the answer; a [`PREFERENCES_SKIN_PENDING_NOTE`]
+/// shows while it is in flight. A readable `.wsz` pack saves its path; a path
+/// that cannot be read keeps the previous pick. Every outcome leaves the panel
+/// open, and an accepted or cleared path shows
 /// [`PREFERENCES_SKIN_RESTART_NOTE`] because the palette was installed before
-/// the first view. A failure names the path and reason after
-/// [`PREFERENCES_SKIN_FAILURE_NOTE`], like the device row's note.
+/// the first view. A failure names the reason after
+/// [`PREFERENCES_SKIN_FAILURE_NOTE`], like the device row's note. Each submit
+/// bumps [`WinampPlayer::preferences_skin_epoch`] so a check superseded by a
+/// newer one changes nothing.
 pub(in crate::ui) fn preferences_skin_submitted(player: &mut WinampPlayer) -> Task<Message> {
     if !player.preferences_open {
         return Task::none();
     }
     let trimmed = player.preferences_skin_text.trim();
+    player.preferences_skin_epoch += 1;
     if trimmed.is_empty() {
         player.skin_path = None;
         player.preferences_skin_note = Some(PREFERENCES_SKIN_RESTART_NOTE.to_string());
         return Task::none();
     }
-    match crate::skin::load_file(std::path::Path::new(trimmed)) {
-        Ok(_) => {
-            player.skin_path = Some(trimmed.to_string());
+    let epoch = player.preferences_skin_epoch;
+    let path = trimmed.to_string();
+    player.preferences_skin_note = Some(PREFERENCES_SKIN_PENDING_NOTE.to_string());
+    let request = path.clone();
+    Task::perform(
+        async move { crate::skin::load_file(std::path::Path::new(&request)).map(|_skin| ()) },
+        move |result| Message::PreferencesSkinSettled {
+            epoch,
+            path,
+            result,
+        },
+    )
+}
+
+/// A skin check's reply: `epoch` is the check's
+/// [`WinampPlayer::preferences_skin_epoch`] and `path` the pick it was issued
+/// for. A reply a newer check superseded changes nothing. A success saves the
+/// path with the restart note; a failure keeps the previous pick and draws the
+/// pack's error. The panel stays open whether it was still open or not: a
+/// note set while the panel is closed is cleared by the next open.
+pub(in crate::ui) fn preferences_skin_settled(
+    player: &mut WinampPlayer,
+    epoch: u64,
+    path: String,
+    result: Result<(), crate::skin::SkinError>,
+) -> Task<Message> {
+    if epoch != player.preferences_skin_epoch {
+        return Task::none();
+    }
+    match result {
+        Ok(()) => {
+            player.skin_path = Some(path);
             player.preferences_skin_note = Some(PREFERENCES_SKIN_RESTART_NOTE.to_string());
         }
         Err(error) => {

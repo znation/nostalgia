@@ -908,10 +908,19 @@ pub(crate) enum Message {
     // clears the row's inline note.
     PreferencesSkinChanged(String),
     // Enter in the Preferences skin-file box: an empty box clears the saved
-    // path, and a readable `.wsz` pack saves its path. Either shows the
-    // restart note; a path that cannot be read keeps the previous pick with
-    // the reason as the row's note.
+    // path at once; a non-empty path is read and decoded as a task, and its
+    // outcome arrives as `PreferencesSkinSettled`. The row shows the pending
+    // note while the check runs.
     PreferencesSkinSubmitted,
+    // A skin check's reply, carrying the check's epoch and the path it was
+    // issued for. The handler applies it only while that epoch is still the
+    // newest check, so a superseded or reopened-panel reply cannot overwrite a
+    // newer pick.
+    PreferencesSkinSettled {
+        epoch: u64,
+        path: String,
+        result: Result<(), crate::skin::SkinError>,
+    },
     // Plain J: flips the transient Jump to File panel. Opening needs a showing
     // song list (Songs or All Songs), closes every other transient panel, and
     // while shaded first restores the window. The flag is not persisted.

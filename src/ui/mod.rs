@@ -600,6 +600,11 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::PreferencesSkinSubmitted => {
             handlers::preferences::preferences_skin_submitted(player)
         }
+        Message::PreferencesSkinSettled {
+            epoch,
+            path,
+            result,
+        } => handlers::preferences::preferences_skin_settled(player, epoch, path, result),
         Message::ToggleSavePreset => handlers::save_preset::toggle_save_preset(player),
         Message::SavePresetNameChanged(text) => {
             handlers::save_preset::save_preset_name_changed(player, text)

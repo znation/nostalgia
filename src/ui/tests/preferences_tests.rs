@@ -8,7 +8,8 @@ use super::window_tests::make_current_track_known;
 use crate::settings::{DEFAULT_FADE_OUT_SECS, MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
 use crate::ui::views::{
     PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_INVALID_NOTE,
-    PREFERENCES_SIGNED_OUT_NOTE, PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_RESTART_NOTE,
+    PREFERENCES_SIGNED_OUT_NOTE, PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_PENDING_NOTE,
+    PREFERENCES_SKIN_RESTART_NOTE,
 };
 
 /// A player with the Preferences panel open over a recording backend, plus
@@ -32,6 +33,16 @@ fn default_fade_text() -> String {
 fn pick_device(player: &mut WinampPlayer, name: &str) {
     let task = update(player, Message::PreferencesDevicePicked(name.to_string()));
     let reply = futures::executor::block_on(task_output(task, "device pick"));
+    let _ = update(player, reply);
+}
+
+/// Drives a non-empty Preferences skin submit the way iced's runtime would:
+/// the arm returns a task that checks the pack on the executor, and the one
+/// reply it produces is fed back through `update`. An empty box returns no
+/// task and is not driven through here.
+fn submit_skin(player: &mut WinampPlayer) {
+    let task = update(player, Message::PreferencesSkinSubmitted);
+    let reply = futures::executor::block_on(task_output(task, "skin check"));
     let _ = update(player, reply);
 }
 
@@ -453,7 +464,7 @@ fn preferences_skin_submit_accepts_a_readable_pack_and_saves_the_path() {
     player.preferences_skin_note = Some("stale".to_string());
     let _ = update(&mut player, Message::PreferencesSkinChanged(text.clone()));
     assert!(player.preferences_skin_note.is_none());
-    let _ = update(&mut player, Message::PreferencesSkinSubmitted);
+    submit_skin(&mut player);
 
     assert!(player.preferences_open);
     assert_eq!(player.skin_path.as_deref(), Some(text.as_str()));
@@ -465,6 +476,72 @@ fn preferences_skin_submit_accepts_a_readable_pack_and_saves_the_path() {
     assert_eq!(snapshots.len(), saves_before + 1);
     assert_eq!(snapshots.last().unwrap().skin(), Some(text.as_str()));
     std::fs::remove_file(&path).unwrap();
+}
+
+// The pack is read by the submitted task, not inside `update`: a pack deleted
+// after the submit but before the task runs is reported as a failure and the
+// previous pick is kept. A synchronous check would already have saved the path
+// before the deletion.
+#[test]
+fn a_skin_check_does_not_block_the_update_thread() {
+    let (mut player, _state) = test_player();
+    player.skin_path = Some("/packs/previous.wsz".to_string());
+    let path = write_fixture_pack("deferred");
+    let text = path.to_string_lossy().into_owned();
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(&mut player, Message::PreferencesSkinChanged(text));
+    let task = update(&mut player, Message::PreferencesSkinSubmitted);
+
+    assert_eq!(player.skin_path.as_deref(), Some("/packs/previous.wsz"));
+    assert_eq!(
+        player.preferences_skin_note.as_deref(),
+        Some(PREFERENCES_SKIN_PENDING_NOTE)
+    );
+
+    std::fs::remove_file(&path).unwrap();
+    let reply = futures::executor::block_on(task_output(task, "skin check"));
+    let _ = update(&mut player, reply);
+
+    assert_eq!(player.skin_path.as_deref(), Some("/packs/previous.wsz"));
+    let note = player.preferences_skin_note.as_deref().unwrap();
+    assert!(note.contains(PREFERENCES_SKIN_FAILURE_NOTE), "{note}");
+    assert!(note.contains("could not read"), "{note}");
+}
+
+// A late reply from a check a newer submit superseded changes neither the
+// saved path nor the note, even though its own pack was readable.
+#[test]
+fn a_superseded_skin_check_cannot_overwrite_a_newer_pick() {
+    let (mut player, _state) = test_player();
+    let first = write_fixture_pack("first");
+    let second = write_fixture_pack("second");
+    let first_text = first.to_string_lossy().into_owned();
+    let second_text = second.to_string_lossy().into_owned();
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(
+        &mut player,
+        Message::PreferencesSkinChanged(first_text.clone()),
+    );
+    let stale = update(&mut player, Message::PreferencesSkinSubmitted);
+    let _ = update(
+        &mut player,
+        Message::PreferencesSkinChanged(second_text.clone()),
+    );
+    submit_skin(&mut player);
+    assert_eq!(player.skin_path.as_deref(), Some(second_text.as_str()));
+
+    let stale_reply = futures::executor::block_on(task_output(stale, "stale skin check"));
+    let _ = update(&mut player, stale_reply);
+
+    assert_eq!(player.skin_path.as_deref(), Some(second_text.as_str()));
+    assert_eq!(
+        player.preferences_skin_note.as_deref(),
+        Some(PREFERENCES_SKIN_RESTART_NOTE)
+    );
+    std::fs::remove_file(&first).unwrap();
+    std::fs::remove_file(&second).unwrap();
 }
 
 // A missing pack keeps the previous pick and the panel open, with a note
@@ -484,7 +561,7 @@ fn preferences_skin_submit_rejects_a_missing_pack_and_keeps_the_previous_path() 
         &mut player,
         Message::PreferencesSkinChanged(missing.to_string_lossy().into_owned()),
     );
-    let _ = update(&mut player, Message::PreferencesSkinSubmitted);
+    submit_skin(&mut player);
 
     assert!(player.preferences_open);
     assert_eq!(player.skin_path.as_deref(), Some("/packs/previous.wsz"));

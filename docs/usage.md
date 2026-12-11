@@ -361,8 +361,10 @@ same track. The preview saves nothing: Enter still saves the trimmed box text as
 Its `Skin file:` box holds the saved `.wsz` skin pack path, or an empty box for
 the base skin: type a path and press Enter to save it — a readable pack is saved, an unreadable
 or unparseable path keeps the previous pick with a note naming the error, and an empty box clears
-the saved path. A saved or cleared path shows `The skin applies at the next launch`, because the
-palette is installed before the first view. A pack's `pledit.txt` supplies its `Normal`, `Current`,
+the saved path. The pack is checked on a background task, so the window keeps responding while a
+large pack is read and decoded; the row shows `Checking the skin pack` while the check runs, and a
+new submit replaces a pending one. A saved or cleared path shows `The skin applies at the next
+launch`, because the palette is installed before the first view. A pack's `pledit.txt` supplies its `Normal`, `Current`,
 and `SelectedBG` row colors and its `NormalBG` list-well fill, so `NormalBG` replaces the base
 skin's pure-black browse and playlist well. The panel's `Output device:` row lists the host's
 output devices and highlights the saved one; clicking a name routes playback there and restarts
