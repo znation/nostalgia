@@ -153,6 +153,59 @@ fn unsafe_settings_dir_report_names_the_directory_and_the_recovery() {
     assert!(report.contains("restart"), "{report}");
 }
 
+// A load refused because the settings directory is not private would otherwise
+// leave the launch on defaults silently, so the report must name the file and
+// directory, say why it stopped, and give the mode fix.
+#[test]
+fn unsafe_settings_load_report_names_the_directory_and_the_recovery() {
+    let report = unsafe_settings_load_report(
+        Path::new("/cfg/nostalgia"),
+        Path::new("/cfg/nostalgia/settings.ini"),
+    );
+    assert!(report.contains("/cfg/nostalgia/settings.ini"), "{report}");
+    assert!(report.contains("writable by group or other"), "{report}");
+    assert!(report.contains("using defaults instead"), "{report}");
+    assert!(report.contains("chmod 700 /cfg/nostalgia"), "{report}");
+    assert!(report.contains("restart"), "{report}");
+}
+
+// A load refused through a symlink another account owns also runs on defaults,
+// so the report must name the link, why it stopped, and how to recover.
+#[test]
+fn foreign_settings_load_report_names_the_link_and_the_recovery() {
+    let report = foreign_settings_load_report(Path::new("/cfg/nostalgia/settings.ini"));
+    assert!(report.contains("/cfg/nostalgia/settings.ini"), "{report}");
+    assert!(
+        report.contains("symbolic link created by another account"),
+        "{report}"
+    );
+    assert!(report.contains("using defaults instead"), "{report}");
+    assert!(report.contains("remove that link"), "{report}");
+    assert!(report.contains("restart"), "{report}");
+}
+
+// A save that cannot take the lock still proceeds, so the report must name the
+// file and cause and say the concurrent loss it accepted instead of pretending
+// the save was serialized.
+#[test]
+fn settings_lock_failure_report_names_the_file_the_cause_and_the_loss() {
+    let error = std::io::Error::new(
+        std::io::ErrorKind::TimedOut,
+        "another process held the settings lock",
+    );
+    let report = settings_lock_failure_report(Path::new("/cfg/nostalgia/settings.ini"), &error);
+    assert!(report.contains("/cfg/nostalgia/settings.ini"), "{report}");
+    assert!(
+        report.contains("another process held the settings lock"),
+        "{report}"
+    );
+    assert!(report.contains("proceeds without the lock"), "{report}");
+    assert!(
+        report.contains("concurrent change in the other player may be lost"),
+        "{report}"
+    );
+}
+
 // A link another account planted outlives a later directory fix, so the
 // report must name it, say why the save stopped, and give the recovery.
 #[test]

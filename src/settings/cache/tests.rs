@@ -1,6 +1,6 @@
 use super::reports::{
-    cache_serialize_failure_report, cache_write_failure_report, foreign_cache_symlink_report,
-    unsafe_cache_dir_report,
+    cache_lock_failure_report, cache_serialize_failure_report, cache_write_failure_report,
+    foreign_cache_symlink_report, unsafe_cache_dir_report,
 };
 use super::*;
 use crate::library::{Album, Artist, Song};
@@ -417,6 +417,27 @@ fn a_cache_symlink_its_owner_created_in_a_private_directory_is_still_followed() 
     let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists cached");
     assert_eq!(read, vec![uncached_artist_count()]);
     std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn cache_lock_failure_report_names_the_file_the_level_and_the_loss() {
+    let report = cache_lock_failure_report(
+        Path::new("/cfg/nostalgia/browse-cache.json"),
+        LEVEL_SONGS,
+        &io::Error::other("another process holds the cache lock"),
+    );
+    assert!(
+        report.contains("/cfg/nostalgia/browse-cache.json"),
+        "{report}"
+    );
+    assert!(report.contains(LEVEL_SONGS), "{report}");
+    assert!(
+        report.contains("another process holds the cache lock"),
+        "{report}"
+    );
+    assert!(report.contains("were not cached"), "{report}");
+    assert!(report.contains("may show older rows"), "{report}");
+    assert!(report.contains("close any other player"), "{report}");
 }
 
 #[test]
