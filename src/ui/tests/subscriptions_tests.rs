@@ -8,21 +8,25 @@ struct Active {
     position: bool,
     spectrum: bool,
     mixer_readout: bool,
-    panel: bool,
+    jump_file: bool,
+    options: bool,
+    transient_panel: bool,
     drag: bool,
     fullscreen: bool,
 }
 
 /// How many subscriptions `subscriptions` returns with only `active` turned on.
+/// `jump_file` and `options` swap which mapper the single key listener routes
+/// through, so they never change the count.
 fn subscription_count(active: Active) -> usize {
     subscriptions(
         active.marquee,
         active.position,
         active.spectrum,
         active.mixer_readout,
-        false,
-        false,
-        active.panel,
+        active.jump_file,
+        active.options,
+        active.transient_panel,
         active.drag,
         active.fullscreen,
         &Keymap::default(),
@@ -279,7 +283,7 @@ fn the_escape_listener_runs_only_while_a_transient_panel_is_open() {
     assert_eq!(subscription_count(Active::default()), 6);
     assert_eq!(
         subscription_count(Active {
-            panel: true,
+            transient_panel: true,
             ..Active::default()
         }),
         7
