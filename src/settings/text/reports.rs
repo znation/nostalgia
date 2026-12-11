@@ -37,6 +37,10 @@ pub(super) fn record_report(
 /// The report for a non-blank line with no `=`: names the line number and an
 /// echo truncated to [`REPORT_ECHO_LIMIT`], and says the other lines still
 /// load, so a hand-edited stray line is located instead of silently ignored.
+/// The echo is escaped first: a settings file can be replaced by another
+/// account while a legacy directory is group-writable, and the reports go to
+/// the user's terminal, so a line carrying a terminal escape sequence must
+/// read as text rather than reach the terminal raw.
 pub(super) fn not_a_key_value_line_report(number: usize, line: &str) -> String {
     format!(
         "ignoring settings line {number} ({}): it is not a key=value line, so \
@@ -47,11 +51,14 @@ pub(super) fn not_a_key_value_line_report(number: usize, line: &str) -> String {
 
 /// The report for a key the player does not recognize (a misspelled one,
 /// say): names the line number and the key, and says nothing was loaded from
-/// it, so a typo'd key is explained instead of silently ignored.
+/// it, so a typo'd key is explained instead of silently ignored. The key is
+/// escaped like a line echo, since it, too, comes from the settings file and
+/// reaches the terminal.
 pub(super) fn unknown_key_report(number: usize, key: &str) -> String {
     format!(
-        "ignoring settings line {number}: unknown key '{key}', so no setting \
-         is loaded from it; the other settings lines still load"
+        "ignoring settings line {number}: unknown key '{}', so no setting \
+         is loaded from it; the other settings lines still load",
+        escaped(key),
     )
 }
 
@@ -59,10 +66,13 @@ pub(super) fn unknown_key_report(number: usize, key: &str) -> String {
 /// number, boolean, word, position, band index, preset name, or line shape):
 /// names the line number and the key, and says the setting keeps its
 /// default, so a value that resets a control is explained instead of silent.
+/// The key is escaped like a line echo: an `eq_band_` family key keeps the
+/// file's own text, so it is not all constant.
 pub(super) fn unusable_value_report(number: usize, key: &str) -> String {
     format!(
-        "ignoring settings line {number}: the '{key}' value cannot be used, \
-         so that setting keeps its default; the other settings lines still load"
+        "ignoring settings line {number}: the '{}' value cannot be used, \
+         so that setting keeps its default; the other settings lines still load",
+        escaped(key),
     )
 }
 
@@ -78,13 +88,23 @@ pub(super) fn line_reports_capped_report(hidden: usize) -> String {
 
 /// The line as a report echoes it: whole when it fits
 /// [`REPORT_ECHO_LIMIT`], else the leading characters and a truncation
-/// marker, so a bloated id-list line does not fill the report.
+/// marker, so a bloated id-list line does not fill the report. Each echoed
+/// character is escaped, so a control character or a direction-override
+/// character reads as text instead of driving the terminal.
 fn echo_line(line: &str) -> String {
-    if line.chars().count() <= REPORT_ECHO_LIMIT {
-        line.to_owned()
-    } else {
-        let mut echo: String = line.chars().take(REPORT_ECHO_LIMIT).collect();
-        echo.push('…');
-        echo
+    let mut chars = line.chars();
+    let mut echo = String::new();
+    for character in chars.by_ref().take(REPORT_ECHO_LIMIT) {
+        echo.extend(character.escape_debug());
     }
+    if chars.next().is_some() {
+        echo.push('…');
+    }
+    echo
+}
+
+/// Text from the settings file as a report carries it: debug-escaped, so a
+/// control character cannot reach the terminal raw.
+fn escaped(text: &str) -> String {
+    text.escape_debug().to_string()
 }

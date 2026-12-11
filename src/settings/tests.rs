@@ -1534,6 +1534,28 @@ fn from_text_truncates_a_line_past_the_report_limit_and_marks_it() {
     );
 }
 
+// A settings line is untrusted text: another account can replace the file
+// while a legacy settings directory is group-writable, and the reports print
+// to the user's terminal at launch. An escape sequence in a line or in an
+// unknown eq_band_ key must therefore be escaped instead of reaching the
+// terminal raw. Both report shapes are covered: the non-key line's echo and
+// the key named by the unusable-value report.
+#[test]
+fn from_text_escapes_terminal_control_characters_in_reports() {
+    let text = "\u{1b}]52;c;captured\u{7}\neq_band_\u{1b}[31m=1\n";
+    let (loaded, reports) = Settings::from_text_with_reports(text);
+    assert_eq!(loaded, Settings::default());
+    assert_eq!(reports.len(), 2, "{reports:?}");
+    assert!(
+        !reports.iter().any(|report| report.contains('\u{1b}')),
+        "a report must not carry a raw escape: {reports:?}"
+    );
+    assert!(
+        reports.iter().all(|report| report.contains("\\u{1b}")),
+        "each report must name the escaped escape: {reports:?}"
+    );
+}
+
 // The player's own file parses without a report: a report on it would be
 // noise on every launch, so every line to_text writes must be accepted.
 #[test]
