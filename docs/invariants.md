@@ -804,10 +804,11 @@ something for the showing level. `Open`, `Sort`, and `Reload` appear on every le
 appears on the three song levels — `CurrentView::Songs`, `CurrentView::AllSongs`, and
 `CurrentView::RecentlyPlayed`, the same levels `WinampPlayer::file_info_track` resolves a selected
 song from — and maps to the Alt+3 toggle `Message::ToggleFileInfo`, so it opens the panel for the
-row the menu was opened on and leaves playback unchanged. `Remove`, `Clear`, and `Save list` appear
-only on the shared **Songs** buffer, the same `CurrentView::Songs` restriction
-`handlers::browse::ordering::remove_selected`, `remove_all`, and
-`save_list::can_save_showing_list` put on the browse button row's own buttons. `Delete list`
+row the menu was opened on and leaves playback unchanged. `Remove` and `Clear` appear only on the
+shared **Songs** buffer, the same `CurrentView::Songs` restriction
+`handlers::browse::ordering::remove_selected` and `remove_all` put on the browse button row's own
+buttons. `Save list` follows `save_list::can_save_showing_list` and so appears on all three song
+levels. `Delete list`
 appears only on the Playlists level when the right-pressed row is a saved list's sentinel
 (`row.id == SAVED_PLAYLIST_ROW_ID`); a library playlist row and every other level draw no such row.
 It maps to `Message::DeleteSelectedSavedList`, whose handler re-checks the Playlists view, the
@@ -851,6 +852,7 @@ is the `Delete list` row's handler; `WinampPlayer::browse_context_open` is the f
 - `a_clear_row_empties_the_showing_songs_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_sort_row_closes_the_menu_and_opens_the_sort_panel` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_save_list_row_closes_the_menu_and_opens_the_naming_panel` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_save_list_row_opens_on_the_flat_song_lists` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_save_list_row_is_a_noop_where_the_button_is_one` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_reload_row_closes_the_menu_and_refetches` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_menu_row_on_a_closed_menu_still_runs_its_action` (in `src/ui/tests/browse_context_tests.rs`)
@@ -3965,10 +3967,10 @@ and the overlay assembly in `src/ui/screen/overlay.rs`.
 **Guarantee.** The browse button row's `Save list` button opens a naming panel that saves the
 showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 
-- The toggle is a no-op off the shared songs buffer (`CurrentView::Songs`) and while that list
+- The toggle saves the list under `CurrentView::Songs`, `CurrentView::AllSongs`, or
+  `CurrentView::RecentlyPlayed` and is a no-op on every other level and while the showing list
   is empty, loading, or failed — no panel opens, nothing is persisted, and no fetch is
-  disturbed. This covers All Songs and Recently Played: their buffers (`all_songs`,
-  `recently_played`) are not the shared one, so the press saves nothing there either.
+  disturbed. The saved ids are the shown list's ids in showing order.
 - Ctrl+S (Control held, without Shift, Alt, or Logo) is the `Save list` button's keyboard
   route: it publishes `Message::ToggleSaveList`, so it opens and closes the panel exactly
   like the button (restoring a shaded window before it opens). Ctrl+Shift+S, Alt+S, Logo+S,
@@ -4047,6 +4049,9 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 **Pinned by.**
 - `ctrl_s_opens_and_closes_the_save_list_panel` (in `src/ui/tests/save_list_tests.rs`)
 - `ctrl_s_is_a_noop_without_a_saveable_songs_list` (in `src/ui/tests/save_list_tests.rs`)
+- `toggle_save_list_is_a_noop_without_a_saveable_flat_song_list` (in `src/ui/tests/save_list_tests.rs`)
+- `the_save_list_panel_opens_on_the_flat_song_lists` (in `src/ui/tests/save_list_tests.rs`)
+- `save_list_submitted_saves_the_flat_song_lists_ids` (in `src/ui/tests/save_list_tests.rs`)
 - `message_for_maps_ctrl_s_to_save_list` (in `src/ui/shortcuts/tests.rs`)
 - `a_saved_save_list_chord_replaces_ctrl_s` (in `src/ui/shortcuts/tests.rs`)
 - `delete_selected_saved_list_removes_the_row_and_the_saved_entry` (in `src/ui/tests/save_list_tests.rs`)

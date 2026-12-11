@@ -439,9 +439,11 @@ pub fn view_sort_button() -> Element<'static, Message> {
 
 /// The browse view's Save list button: open the naming panel that saves the
 /// showing song list's song ids under a name the Playlists view reopens.
-/// Rendered above every browse level beside Top, Sort, and Reload; the
-/// update loop's `ToggleSaveList` arm is a no-op off the shared songs list
-/// and while it is empty, loading, or failed, exactly like Sort's no-ops.
+/// Saves the shared `Songs` list and the flat All Songs and Recently Played
+/// lists. Rendered above every browse level beside Top, Sort, and Reload; the
+/// update loop's `ToggleSaveList` arm is a no-op on every other level and
+/// while the showing list is empty, loading, or failed, exactly like Sort's
+/// no-ops.
 pub fn view_save_list_button() -> Element<'static, Message> {
     labeled_button("Save list", Message::ToggleSaveList).into()
 }

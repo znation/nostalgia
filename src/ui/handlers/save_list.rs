@@ -1,5 +1,6 @@
 //! The `Save list` button's naming panel and the saved song lists' open path:
-//! saving the showing song list's ids under a name, deleting a list by name
+//! saving the showing song list's ids under a name — the shared `Songs` list
+//! and the flat All Songs and Recently Played lists — deleting a list by name
 //! from that panel, deleting the selected list from the Playlists view's
 //! context menu, and resolving a saved list's ids back to songs when its
 //! Playlists row opens.
@@ -15,9 +16,11 @@ use std::time::Duration;
 use iced::Task;
 
 use crate::apple_music::AppleMusicError;
+use crate::library::Song;
 use crate::music_error::AppleMusicErrorKind;
 use crate::settings::SavedPlaylist;
 use crate::timeout::with_timeout;
+use crate::ui::browse::BrowseList;
 use crate::ui::loading::{FETCH_TIMEOUT, RequestGeneration, fetch_timeout_report};
 use crate::ui::views::{
     SAVE_LIST_COLON_NAME_NOTE, SAVE_LIST_EMPTY_NAME_NOTE, SAVE_LIST_INPUT_ID,
@@ -38,9 +41,10 @@ fn saved_playlist_index(player: &WinampPlayer, name: &str) -> Option<usize> {
 }
 
 /// The browse button row's `Save list` button: flip the naming panel that
-/// saves the showing song list. On a view other than the shared songs list,
-/// or with it empty, loading, or failed, the press is a no-op like Sort's
-/// no-ops — there is no list to save. Opening closes every other transient
+/// saves the showing song list. The shared `Songs` list and the flat All
+/// Songs and Recently Played lists are saveable; on any other view, or with
+/// the showing list empty, loading, or failed, the press is a no-op like
+/// Sort's no-ops — there is no list to save. Opening closes every other transient
 /// panel, starts with an empty box, and focuses and selects the name box;
 /// while shaded it first restores the window. Closing only clears the flag.
 /// The flag is layout-only and not persisted.
@@ -67,15 +71,26 @@ pub(in crate::ui) fn toggle_save_list(player: &mut WinampPlayer) -> Task<Message
     }
 }
 
-/// Whether the shared songs list is showing something saveable: a loaded,
-/// failed-free, non-empty `Songs` view. The flat lists and every parent level
-/// are out — the button saves what the rows show, and only the shared songs
-/// buffer holds song rows this run assembled.
+/// The song list the showing view saves, if any: the shared `Songs` buffer
+/// under `CurrentView::Songs`, the flat whole-library list under
+/// `CurrentView::AllSongs`, and the flat recently-played list under
+/// `CurrentView::RecentlyPlayed`. Every other browse level is `None` — the
+/// button saves what song rows show, and only these three views draw songs.
+fn saveable_songs(player: &WinampPlayer) -> Option<&BrowseList<Song>> {
+    match player.current_view {
+        CurrentView::Songs => Some(&player.songs),
+        CurrentView::AllSongs => Some(&player.all_songs),
+        CurrentView::RecentlyPlayed => Some(&player.recently_played),
+        _ => None,
+    }
+}
+
+/// Whether the showing song list is loaded, failed-free, and non-empty: the
+/// three saveable views are in, and every parent level and any loading,
+/// failed, or empty song list is out.
 fn can_save_showing_list(player: &WinampPlayer) -> bool {
-    player.current_view == CurrentView::Songs
-        && !player.songs.loading
-        && player.songs.error.is_none()
-        && !player.songs.items.is_empty()
+    saveable_songs(player)
+        .is_some_and(|songs| !songs.loading && songs.error.is_none() && !songs.items.is_empty())
 }
 
 /// A keystroke in the Save list box: store the typed name and clear the
@@ -133,12 +148,10 @@ pub(in crate::ui) fn save_list_submitted(player: &mut WinampPlayer) -> Task<Mess
         player.save_list_note = Some(SAVE_LIST_LINE_BREAK_NAME_NOTE);
         return Task::none();
     }
-    let song_ids: Vec<String> = player
-        .songs
-        .items
-        .iter()
-        .map(|song| song.id.clone())
-        .collect();
+    let Some(songs) = saveable_songs(player) else {
+        return Task::none();
+    };
+    let song_ids: Vec<String> = songs.items.iter().map(|song| song.id.clone()).collect();
     if let Some(index) = saved_playlist_index(player, name) {
         player.saved_playlists[index].song_ids = song_ids.clone();
     } else {

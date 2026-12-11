@@ -16,6 +16,27 @@ fn songs_view(player: &mut WinampPlayer) -> u64 {
     player.songs.epoch
 }
 
+/// A flat song level showing the three stepping songs, loaded and not
+/// searching; returns that list's epoch.
+fn flat_songs_view(player: &mut WinampPlayer, view: &CurrentView) -> u64 {
+    player.current_view = match view {
+        CurrentView::AllSongs => CurrentView::AllSongs,
+        CurrentView::RecentlyPlayed => CurrentView::RecentlyPlayed,
+        other => panic!("{other:?} is not a flat song list"),
+    };
+    match view {
+        CurrentView::AllSongs => {
+            let _ = update(player, Message::AllSongsLoaded(stepping_songs()));
+            player.all_songs.epoch
+        }
+        CurrentView::RecentlyPlayed => {
+            let _ = update(player, Message::RecentlyPlayedLoaded(stepping_songs()));
+            player.recently_played.epoch
+        }
+        other => panic!("{other:?} is not a flat song list"),
+    }
+}
+
 /// The artists level showing two loaded artists; returns that list's epoch.
 fn artists_view(player: &mut WinampPlayer) -> u64 {
     player.current_view = CurrentView::Artists;
@@ -196,16 +217,18 @@ fn context_rows_for_lists_each_levels_actions() {
             BrowseContextAction::Reload,
         ]
     );
-    // The two flat song lists offer File info too, but not the edits that are
-    // the shared Songs buffer's alone: Remove, Clear, and Save list are the
+    // The two flat song lists offer File info and Save list, but not the
+    // edits that are the shared Songs buffer's alone: Remove and Clear are the
     // browse buttons' songs-view-only edits, so the menu omits them where
-    // their message is a no-op.
+    // their message is a no-op. Save list follows the save guard on all three
+    // song levels.
     for view in [CurrentView::AllSongs, CurrentView::RecentlyPlayed] {
         assert_eq!(
             actions(&view, false),
             [
                 BrowseContextAction::Open,
                 BrowseContextAction::FileInfo,
+                BrowseContextAction::SaveList,
                 BrowseContextAction::Sort,
                 BrowseContextAction::Reload,
             ],
@@ -438,6 +461,31 @@ fn a_save_list_row_closes_the_menu_and_opens_the_naming_panel() {
         "the Save list row must run the panel opener's focus work"
     );
     assert_eq!(player.save_list_name, "");
+}
+
+#[test]
+fn a_save_list_row_opens_on_the_flat_song_lists() {
+    for view in [CurrentView::AllSongs, CurrentView::RecentlyPlayed] {
+        let (mut player, _state) = test_player();
+        let epoch = flat_songs_view(&mut player, &view);
+        let _ = right_press(&mut player, epoch, 0);
+
+        let task = run_context_action(&mut player, BrowseContextAction::SaveList, "ToggleSaveList");
+
+        assert!(
+            !player.browse_context_open,
+            "a {view:?} Save list row left the menu open"
+        );
+        assert!(
+            player.save_list_open,
+            "a {view:?} Save list row must open the naming panel"
+        );
+        assert_eq!(player.save_list_name, "", "{view:?}");
+        assert!(
+            iced_runtime::task::into_stream(task).is_some(),
+            "a {view:?} Save list row must run the panel opener's focus work"
+        );
+    }
 }
 
 #[test]

@@ -739,16 +739,17 @@ pub(crate) enum Message {
     // flag is not persisted.
     DeletePresetSubmitted,
     // The browse button row's `Save list` button: flips the naming panel for
-    // the showing song list, when the shared songs list is showing, loaded,
-    // and non-empty (the toggle is a no-op otherwise, like Sort's no-ops).
-    // Opening it closes every other transient panel, and while shaded first
-    // restores the window, exactly like the other panel toggles. The flag is
-    // not persisted.
+    // the showing song list when the shared `Songs`, flat All Songs, or flat
+    // Recently Played list is showing, loaded, and non-empty (the toggle is a
+    // no-op otherwise, like Sort's no-ops). Opening it closes every other
+    // transient panel, and while shaded first restores the window, exactly
+    // like the other panel toggles. The flag is not persisted.
     ToggleSaveList,
     // A keystroke in the Save list box: stores the typed name and clears
     // the panel's inline note.
     SaveListNameChanged(String),
     // Enter or the panel's `Save` button: saves the showing song list's ids
+    // — the shared `Songs`, flat All Songs, or flat Recently Played list —
     // under the typed name (reprompting inline on an empty name or a colon)
     // and, when signed out, closes the panel. Signed in, the panel stays
     // open while the list is also offered to the user's Apple Music

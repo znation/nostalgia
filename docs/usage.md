@@ -189,9 +189,9 @@ transient context menu over the list — Winamp's playlist right-click, on Nosta
 headings read `BROWSE`, and its rows are the browse button row's own actions. Every level offers
 `Open`, `Sort`, and `Reload`. The song lists (`Songs`, `All Songs`, and Recently Played) also offer
 `File info`, which opens the File info panel for the row you right-clicked — the same panel Alt+3
-toggles — and the other levels omit it. The shared songs list (the `Songs` view) also offers
-`Remove`, `Clear`, and `Save list`, the same three the button row restricts to that view, and the
-other levels leave them out. The Playlists level also offers `Delete list` on a saved list's row —
+toggles — and the other levels omit it. `Save list` appears on all three song lists (`Songs`,
+`All Songs`, and `Recently Played`), while `Remove` and `Clear` remain the shared `Songs` list's
+alone, and no other level draws them. The Playlists level also offers `Delete list` on a saved list's row —
 one of the saved lists below the library's playlists — and not on a library playlist row: choosing
 it closes the menu and removes exactly that saved list and its Playlists row, persists the
 shortened list, and sends nothing to Apple Music, and a row whose list is not saved locally is not
@@ -279,10 +279,10 @@ playlist` note and removes nothing (with the panel staying open, like every othe
 deleting a list whose songs are showing
 changes nothing about the showing rows or playback — it touches only the saved list. The panel's
 backdrop, `Close` button, or Escape closes it without saving, and opening any other panel closes it too.
-The press changes nothing when the showing list is not a song list the shared songs buffer holds
-(an album's or server playlist's songs, a search result, a genre/year/composer group, or a saved
-list's songs) or when that list is empty, loading, or failed — like Sort's no-ops, no panel
-opens, nothing is persisted, and no fetch is disturbed. The title bar's `M` button (or `Ctrl+F1`) opens
+The press saves the shared `Songs` list and the flat All Songs and Recently Played lists. It
+changes nothing on the other eight levels (Artists, Albums, All Albums, Recently Added,
+Playlists, Genres, Years, and Composers) or when the showing list is empty, loading, or failed —
+like Sort's no-ops, no panel opens, nothing is persisted, and no fetch is disturbed. The title bar's `M` button (or `Ctrl+F1`) opens
 a transient About panel naming the app, showing its `v`-prefixed package version, the line
 `The classic Winamp look, rebuilt in Rust — with Apple Music as the library.`, and the active
 library source (`Library: Apple Music` once a MusicKit session is stored, `Library: Sample
@@ -728,8 +728,9 @@ Jump to time only while a preview with a known length is loaded, Jump to File on
 list is showing, and About always. Opening one closes any other transient panel and restores a
 shaded window first, and none of the three changes a setting or is saved. `save-list` toggles the
 Save list naming panel exactly like the browse row's `Save list` button, Ctrl+S, and the row
-context menu — opening only while the shared Songs view shows a loaded, failed-free, non-empty
-list and doing nothing otherwise — while `save-preset` toggles the preset naming panel exactly
+context menu — opening only while the shared `Songs`, flat `All Songs`, or flat `Recently Played`
+view shows a loaded, failed-free, non-empty list and doing nothing otherwise — while `save-preset`
+toggles the preset naming panel exactly
 like the pick list's `Save preset…` row and always opens. Both start with an empty name box, close
 any other transient panel, restore a shaded window first, take no value, and change no setting;
 neither saves anything by itself, because a name still has to be typed and submitted in the panel. `repeat`, `shuffle`, and

@@ -54,13 +54,13 @@ fn context_menu_draws_the_heading_and_the_levels_rows() {
     assert_eq!(expected_labels(&CurrentView::Songs, false).len(), 7);
     assert_eq!(expected_labels(&CurrentView::Artists, false).len(), 3);
     assert_eq!(expected_labels(&CurrentView::Albums, false).len(), 3);
-    // The flat song lists offer File info but keep the browse buttons'
-    // restriction: their Remove, Clear, and Save list buttons do not appear
+    // The flat song lists offer File info and Save list but keep the browse
+    // buttons' restriction: their Remove and Clear buttons do not appear
     // there either.
-    assert_eq!(expected_labels(&CurrentView::AllSongs, false).len(), 4);
+    assert_eq!(expected_labels(&CurrentView::AllSongs, false).len(), 5);
     assert_eq!(
         expected_labels(&CurrentView::RecentlyPlayed, false).len(),
-        4
+        5
     );
 }
 

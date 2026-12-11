@@ -76,6 +76,26 @@ fn player_showing_playlists(names: &[&str]) -> (WinampPlayer, Arc<Mutex<AppState
     (player, state)
 }
 
+/// A player whose flat All Songs or Recently Played list shows two loaded
+/// rows under that view — the shape the `Save list` button acts on there.
+fn player_showing_flat_songs(view: &CurrentView) -> (WinampPlayer, Arc<Mutex<AppState>>) {
+    let (mut player, state) = test_player();
+    player.current_view = match view {
+        CurrentView::AllSongs => CurrentView::AllSongs,
+        CurrentView::RecentlyPlayed => CurrentView::RecentlyPlayed,
+        other => panic!("{other:?} is not a flat song list"),
+    };
+    let _ = update(
+        &mut player,
+        match view {
+            CurrentView::AllSongs => Message::AllSongsLoaded(numbered_songs(2)),
+            CurrentView::RecentlyPlayed => Message::RecentlyPlayedLoaded(numbered_songs(2)),
+            other => panic!("{other:?} is not a flat song list"),
+        },
+    );
+    (player, state)
+}
+
 // The button is a no-op like Sort's no-ops: off the shared songs list, and
 // while the list is loading, failed, or empty, it opens no panel, schedules
 // no work, and saves nothing.
@@ -103,6 +123,114 @@ fn toggle_save_list_is_a_noop_without_a_saveable_songs_list() {
     let _ = update(&mut player, Message::ToggleSaveList);
     assert!(!player.save_list_open);
     assert!(player.saved_playlists.is_empty());
+}
+
+// The button is a no-op over a loading, failed, or empty flat All Songs or
+// Recently Played list, and over a parent level even while a flat song
+// buffer holds rows.
+#[test]
+fn toggle_save_list_is_a_noop_without_a_saveable_flat_song_list() {
+    fn flat_list<'a>(
+        player: &'a mut WinampPlayer,
+        view: &CurrentView,
+    ) -> &'a mut crate::ui::browse::BrowseList<crate::library::Song> {
+        match view {
+            CurrentView::AllSongs => &mut player.all_songs,
+            CurrentView::RecentlyPlayed => &mut player.recently_played,
+            other => panic!("{other:?} is not a flat song list"),
+        }
+    }
+
+    for view in [CurrentView::AllSongs, CurrentView::RecentlyPlayed] {
+        let (mut player, _state) = test_player();
+        player.current_view = match &view {
+            CurrentView::AllSongs => CurrentView::AllSongs,
+            CurrentView::RecentlyPlayed => CurrentView::RecentlyPlayed,
+            other => panic!("{other:?} is not a flat song list"),
+        };
+
+        flat_list(&mut player, &view).loading = true;
+        let _ = update(&mut player, Message::ToggleSaveList);
+        assert!(!player.save_list_open, "{view:?} loading opened the panel");
+
+        flat_list(&mut player, &view).loading = false;
+        flat_list(&mut player, &view).error = Some("boom".to_string());
+        let _ = update(&mut player, Message::ToggleSaveList);
+        assert!(!player.save_list_open, "{view:?} failed opened the panel");
+
+        flat_list(&mut player, &view).error = None;
+        let empty = match &view {
+            CurrentView::AllSongs => Message::AllSongsLoaded(Vec::new()),
+            CurrentView::RecentlyPlayed => Message::RecentlyPlayedLoaded(Vec::new()),
+            other => panic!("{other:?} is not a flat song list"),
+        };
+        let _ = update(&mut player, empty);
+        let _ = update(&mut player, Message::ToggleSaveList);
+        assert!(!player.save_list_open, "{view:?} empty opened the panel");
+        assert!(
+            player.saved_playlists.is_empty(),
+            "{view:?} saved something"
+        );
+    }
+
+    // A non-song level stays a no-op even while a loaded flat song buffer is
+    // present, so the view, not a buffer's contents, decides.
+    let (mut player, _state) = player_showing_flat_songs(&CurrentView::AllSongs);
+    player.current_view = CurrentView::Artists;
+    let _ = update(&mut player, Message::ToggleSaveList);
+    assert!(!player.save_list_open, "Artists opened the panel");
+}
+
+// The button opens the same empty naming panel over either flat song list.
+#[test]
+fn the_save_list_panel_opens_on_the_flat_song_lists() {
+    for view in [CurrentView::AllSongs, CurrentView::RecentlyPlayed] {
+        let (mut player, _state) = player_showing_flat_songs(&view);
+
+        let _ = update(&mut player, Message::ToggleSaveList);
+
+        assert!(player.save_list_open, "{view:?} did not open the panel");
+        assert_eq!(player.save_list_name, "", "{view:?}");
+        assert_eq!(player.save_list_note, None, "{view:?}");
+    }
+}
+
+// Submitting a name over either flat song list stores that list's ids in
+// showing order and closes the panel when signed out.
+#[test]
+fn save_list_submitted_saves_the_flat_song_lists_ids() {
+    for view in [CurrentView::AllSongs, CurrentView::RecentlyPlayed] {
+        let (mut player, _state) = player_showing_flat_songs(&view);
+        let _ = update(&mut player, Message::ToggleSaveList);
+        let _ = update(
+            &mut player,
+            Message::SaveListNameChanged("Flat Drive".to_string()),
+        );
+
+        let _ = update(&mut player, Message::SaveListSubmitted);
+
+        assert!(!player.save_list_open, "{view:?} left the panel open");
+        assert_eq!(player.save_list_note, None, "{view:?}");
+        assert_eq!(player.saved_playlists.len(), 1, "{view:?}");
+        let saved = &player.saved_playlists[0];
+        assert_eq!(saved.name, "Flat Drive", "{view:?}");
+        assert_eq!(
+            saved.song_ids,
+            numbered_songs(2)
+                .iter()
+                .map(|song| song.id.clone())
+                .collect::<Vec<_>>(),
+            "{view:?}"
+        );
+        assert!(
+            matches!(
+                (&player.current_view, &view),
+                (CurrentView::AllSongs, CurrentView::AllSongs)
+                    | (CurrentView::RecentlyPlayed, CurrentView::RecentlyPlayed)
+            ),
+            "{view:?} changed the showing view"
+        );
+    }
 }
 
 // On a loaded, non-empty songs list the button opens the panel with an empty
