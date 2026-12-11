@@ -201,6 +201,99 @@ snapshot (`eq_enabled=` and `eq_auto=`); neither is a panel-visibility toggle, s
 - `docs/usage.md` lists both flags and their buttons, `--help` and `README.md` name both, and
   `make check` passes.
 
+### Save list: save the flat All Songs and Recently Played lists too (planned 2026-12-11 by the plan role)
+
+**Goal.** The `Save list` button, Ctrl+S, and the row context menu's `Save list` row all exist on
+every browse level, and the panel saves the shared `Songs` buffer — which holds an album's,
+playlist's, search's, genre's, year's, composer's, or saved list's songs. The flat **All Songs**
+and **Recently Played** lists are drawn by the same button row but live in their own buffers, so
+the panel silently does nothing there; the original Save list plan narrowed its "All Songs" goal
+to that shared-buffer rule. Extend the save guard and submit path to those two flat song lists, so
+a whole-library or recently-played list can be saved by name and reopened from Playlists like any
+other saved list. The eight non-song levels (Artists, Albums, All Albums, Recently Added,
+Playlists, Genres, Years, Composers) and any loading, failed, or empty song list stay no-ops. No
+new message, setting, persistence, remote command, or panel layout: the existing panel and
+`user_playlist=` format carry the wider payload.
+
+**Approach.**
+
+- `src/ui/handlers/save_list.rs`: replace `can_save_showing_list`'s
+  `player.current_view == CurrentView::Songs` test with a private
+  `fn saveable_songs(player: &WinampPlayer) -> Option<&BrowseList<Song>>` that returns
+  `&player.songs` for `CurrentView::Songs`, `&player.all_songs` for `CurrentView::AllSongs`, and
+  `&player.recently_played` for `CurrentView::RecentlyPlayed`, and `None` for every other view.
+  Keep `can_save_showing_list` as the same guard over that list: `Some`, not loading, no error,
+  non-empty. `save_list_submitted` gathers its ids from that helper (still in showing order)
+  instead of `player.songs.items`. Update the module doc, `toggle_save_list`'s doc, and
+  `can_save_showing_list`'s doc to name the three saveable views and the non-song no-op. Import
+  `crate::library::Song` and `crate::ui::browse::BrowseList`.
+- `src/ui/handlers/browse/context.rs`: `context_rows_for` already computes `rows_are_songs(view)`
+  for the three song levels (Songs, All Songs, Recently Played); add `Save list` whenever that
+  holds, while `Remove` and `Clear` stay gated on the shared `Songs` buffer (`songs_level`). The
+  row order becomes `Open`, `File info`, [`Remove`, `Clear`,] `Save list`, `Sort`, `Reload`, so
+  Songs keeps its current order. Update the function's doc comment: Save list follows the save
+  guard on all three song levels, Remove/Clear remain Songs-only.
+- `src/ui/views/browse.rs`: `view_save_list_button`'s doc currently says the handler is a no-op
+  off the shared songs list; say it saves the shared Songs, All Songs, or Recently Played list and
+  is a no-op on every other level or a loading, failed, or empty list.
+- `src/ui/message.rs`: the `ToggleSaveList` and `SaveListSubmitted` doc comments name the shared
+  songs list; extend them to the three saveable views. No variant, field, or routing change.
+- Tests: `src/ui/tests/save_list_tests.rs` adds
+  `the_save_list_panel_opens_on_the_flat_song_lists`, loading All Songs and Recently Played through
+  `Message::AllSongsLoaded`/`Message::RecentlyPlayedLoaded`, setting the view, dispatching
+  `Message::ToggleSaveList`, and asserting the panel opens with an empty box; it also adds
+  `save_list_submitted_saves_the_flat_song_lists_ids`, doing the same then submitting a name and
+  asserting the stored `song_ids` are that flat list's ids in order and that the panel closed
+  signed out. Extend `toggle_save_list_is_a_noop_without_a_saveable_songs_list` (or add a sibling)
+  to show a loading, failed, and empty `all_songs`/`recently_played` list and an Artists view open
+  nothing. `src/ui/tests/browse_context_tests.rs` updates
+  `context_rows_for_lists_each_levels_actions`' flat-song expected arrays to include
+  `BrowseContextAction::SaveList` between `FileInfo` and `Sort`, and adds
+  `a_save_list_row_opens_on_the_flat_song_lists`, which right-presses a loaded All Songs and
+  Recently Played row and runs the row, asserting `ToggleSaveList` and an open panel.
+  `src/ui/views/tests/browse_context.rs` updates the drawn-row counts for `AllSongs` and
+  `RecentlyPlayed` from 4 to 5.
+- `docs/usage.md`: in the context-menu paragraph, say `Save list` appears on all three song lists
+  (`Songs`, `All Songs`, `Recently Played`) while `Remove` and `Clear` remain the shared `Songs`
+  list's alone, and drop the claim that only Songs draws it. In the Save list paragraph, replace
+  the stale no-op sentence that names an album's, server playlist's, search's,
+  genre/year/composer's, and saved list's songs with the accurate rule: the shared `Songs` list
+  and the flat All Songs and Recently Played lists save; the other eight levels and any loading,
+  failed, or empty list open nothing. The Ctrl+S sentence already says "showing list" and needs no
+  change.
+- `docs/invariants.md`: in `## Saved playlists`, change the first bullet from the shared-buffer
+  rule (and its "This covers All Songs and Recently Played" sentence) to the three saveable views
+  and the non-song/loading/failed/empty no-ops, and say the saved ids are the shown list's ids in
+  showing order. In `## Browse row context menu`, split the `Remove`/`Clear`/`Save list` sentence:
+  `Remove` and `Clear` stay on shared Songs, `Save list` follows the save guard on the three song
+  levels. Add the new tests to the relevant `Pinned by` lists: the two save-panel tests under
+  `## Saved playlists` and the context-row test under `## Browse row context menu`.
+
+**Files touched.** `src/ui/handlers/save_list.rs`, `src/ui/handlers/browse/context.rs`,
+`src/ui/views/browse.rs`, `src/ui/message.rs`, `src/ui/tests/save_list_tests.rs`,
+`src/ui/tests/browse_context_tests.rs`, `src/ui/views/tests/browse_context.rs`,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With the flat All Songs list loaded, the `Save list` button (or Ctrl+S, or the row context
+  menu's `Save list` row) opens the naming panel with an empty box; typing a name and submitting
+  it stores that flat list's song ids in showing order, closes the panel when signed out, and the
+  next Playlists open lists the saved name. Opening that saved row shows the same songs in the
+  same order, and Back returns to Playlists.
+- The same holds for the flat Recently Played list loaded through `Message::RecentlyPlayedLoaded`,
+  including the signed-out list of this run's played songs.
+- The shared `Songs` view keeps its current behavior for every origin (album, server playlist,
+  search, genre, year, composer, saved list): the panel opens and stores that list's ids.
+- On Artists, Albums, All Albums, Recently Added, Playlists, Genres, Years, and Composers, and on
+  a loading, failed, or empty Songs, All Songs, or Recently Played list, the button, Ctrl+S, and
+  any context row open no panel, persist nothing, and disturb no fetch.
+- The context menu draws `Save list` on Songs, All Songs, and Recently Played and on no other
+  level; it still draws `Remove` and `Clear` only on Songs, and choosing any row dispatches the
+  button's own message.
+- `docs/usage.md` states the saveable levels and the context menu's rows, `docs/invariants.md`
+  matches, and `make check` passes.
+
 ## Done
 
 ### Share one song-grouping module between the Genres and Years lists (planned 2026-10-29 by the plan role) — done 2026-12-11 by the feature role
