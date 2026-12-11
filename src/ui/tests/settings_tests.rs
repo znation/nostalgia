@@ -17,6 +17,32 @@ fn a_changed_setting_is_saved_once_and_unchanged_updates_are_not() {
     assert_eq!(store.snapshots().len(), 1);
 }
 
+#[test]
+fn a_note_change_is_saved_and_an_unchanged_note_is_not() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let _ = update(
+        &mut player,
+        Message::SaveNote {
+            id: "song-1".to_string(),
+            text: "Great take".to_string(),
+        },
+    );
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(
+        snapshots[0].notes().get("song-1").map(String::as_str),
+        Some("Great take")
+    );
+
+    // The state-owned map is compared by reference before the snapshot fills
+    // it, so an unchanged message still decides without copying it.
+    let _ = update(&mut player, Message::Ignored);
+    assert_eq!(store.snapshots().len(), 1);
+}
+
 // A launch adopts a hand-edited `skin=` line and the palette it names, but
 // the save snapshot is built from `AppState`, which has no skin field: the
 // player must carry the adopted path onto it. Otherwise the first save (a

@@ -42,63 +42,6 @@ impl WinampPlayer {
         if self.settings_store.is_none() {
             return;
         }
-        let mut snapshot = {
-            let mut state = self.state.blocking_lock();
-            // The current track's resume position, recorded each persist so
-            // the file's `resume-<song-id>=<seconds>` line follows the play:
-            // the poll's reported position while a preview is loaded, skipped
-            // under one second (the opening of a fresh play carries no
-            // position worth resuming) and after a natural end (the ended
-            // song's entry was removed, and the readout cleared with it). A
-            // position at or past one second replaces the map's contents with
-            // the current track's entry, so the file carries the current
-            // track's line alone: an id the play moved away from falls out at
-            // the next recorded position, like a stale saved-playlist id.
-            if let (Some(id), Some(position)) =
-                (state.current_track.clone(), self.playback_position)
-                && position >= Duration::from_secs(1)
-            {
-                let seconds = position.as_secs();
-                if state.resume_positions.get(&id) != Some(&seconds) {
-                    state.resume_positions.retain(|song, _| song == &id);
-                    state.resume_positions.insert(id, seconds);
-                }
-            }
-            Settings::from_state(&state)
-        };
-        snapshot.set_time_display_remaining(self.time_display == views::TimeDisplay::Remaining);
-        snapshot.set_visualizer_mode(self.visualizer_mode());
-        snapshot.set_autoscroll(self.marquee_autoscroll);
-        snapshot.set_eq_panel_visible(self.eq_panel_visible);
-        snapshot.set_library_panel_visible(self.library_panel_visible);
-        snapshot.set_playlist_window_visible(self.playlist_window_visible);
-        snapshot.set_visualization_window_visible(self.visualization_window.is_some());
-        snapshot.set_always_on_top(self.always_on_top);
-        snapshot.set_shaded(self.shaded);
-        snapshot.set_window_position(self.window_position);
-        snapshot.set_playlist_window_position(self.playlist_window_position);
-        snapshot.set_visualization_window_position(self.visualization_window_position);
-        let token = if self.signed_out {
-            None
-        } else {
-            self.apple_music_service.session_user_token().or_else(|| {
-                self.saved_settings
-                    .music_kit_user_token()
-                    .map(str::to_string)
-            })
-        };
-        snapshot.set_music_kit_user_token(token);
-        snapshot.set_library_view(self.library_view());
-        snapshot.set_title_format(self.title_format.clone());
-        snapshot.set_keymap(self.keymap.clone());
-        snapshot.set_fade_out_secs(self.fade_out_secs);
-        snapshot.set_audio_device(self.audio_device.clone());
-        // Carry the player-owned skin path onto the snapshot. Without this
-        // the first save drops the `skin=` line, and `scalars_match` sees a
-        // mismatch on the boot's first message and rewrites the file even
-        // when nothing changed. `skin_path` is seeded from the saved
-        // settings at boot and updated by the Preferences skin row.
-        snapshot.set_skin(self.skin_path.clone());
         // The signed-out Recently Played rows while they are non-empty, or
         // the launch's seed while they are not: the seed holds snapshot
         // parity with the saved file until the boot restore answers, so the
@@ -135,17 +78,88 @@ impl WinampPlayer {
             self.played_songs.newest_first_ids()
         };
         // The three list fields the player owns are compared against the last
-        // saved snapshot by reference, and the scalars by `scalars_match`, so
-        // an unchanged message decides without copying the lists into the
-        // snapshot first. A saved list's id vector grows with every row of
+        // saved snapshot by reference, so an unchanged message decides without
+        // copying the lists. A saved list's id vector grows with every row of
         // the browse page it was saved from, and `update` calls this after
         // every message, including every timer and backend poll.
         let lists_match = self.saved_settings.eq_custom_presets() == self.custom_eq_presets
             && self.saved_settings.saved_playlists() == self.saved_playlists
             && self.saved_settings.recently_played() == recently_played.as_slice();
-        if lists_match && self.saved_settings.scalars_match(&snapshot) {
-            return;
-        }
+        let mut snapshot = {
+            let mut state = self.state.blocking_lock();
+            // The current track's resume position, recorded each persist so
+            // the file's `resume-<song-id>=<seconds>` line follows the play:
+            // the poll's reported position while a preview is loaded, skipped
+            // under one second (the opening of a fresh play carries no
+            // position worth resuming) and after a natural end (the ended
+            // song's entry was removed, and the readout cleared with it). A
+            // position at or past one second replaces the map's contents with
+            // the current track's entry, so the file carries the current
+            // track's line alone: an id the play moved away from falls out at
+            // the next recorded position, like a stale saved-playlist id.
+            if let (Some(id), Some(position)) =
+                (state.current_track.clone(), self.playback_position)
+                && position >= Duration::from_secs(1)
+            {
+                let seconds = position.as_secs();
+                if state.resume_positions.get(&id) != Some(&seconds) {
+                    state.resume_positions.retain(|song, _| song == &id);
+                    state.resume_positions.insert(id, seconds);
+                }
+            }
+            // Compare the state-owned maps by reference before cloning them:
+            // the notes map grows with the library, and an unchanged message
+            // must not copy it. The snapshot below leaves both maps empty;
+            // they are filled in only when a save is due.
+            let state_maps_match = self.saved_settings.resume_positions()
+                == &state.resume_positions
+                && self.saved_settings.notes() == &state.notes;
+            let mut snapshot = Settings::from_state_without_state_maps(&state);
+            snapshot.set_time_display_remaining(self.time_display == views::TimeDisplay::Remaining);
+            snapshot.set_visualizer_mode(self.visualizer_mode());
+            snapshot.set_autoscroll(self.marquee_autoscroll);
+            snapshot.set_eq_panel_visible(self.eq_panel_visible);
+            snapshot.set_library_panel_visible(self.library_panel_visible);
+            snapshot.set_playlist_window_visible(self.playlist_window_visible);
+            snapshot.set_visualization_window_visible(self.visualization_window.is_some());
+            snapshot.set_always_on_top(self.always_on_top);
+            snapshot.set_shaded(self.shaded);
+            snapshot.set_window_position(self.window_position);
+            snapshot.set_playlist_window_position(self.playlist_window_position);
+            snapshot.set_visualization_window_position(self.visualization_window_position);
+            let token = if self.signed_out {
+                None
+            } else {
+                self.apple_music_service.session_user_token().or_else(|| {
+                    self.saved_settings
+                        .music_kit_user_token()
+                        .map(str::to_string)
+                })
+            };
+            snapshot.set_music_kit_user_token(token);
+            snapshot.set_library_view(self.library_view());
+            snapshot.set_title_format(self.title_format.clone());
+            snapshot.set_keymap(self.keymap.clone());
+            snapshot.set_fade_out_secs(self.fade_out_secs);
+            snapshot.set_audio_device(self.audio_device.clone());
+            // Carry the player-owned skin path onto the snapshot. Without this
+            // the first save drops the `skin=` line, and `scalars_match` sees a
+            // mismatch on the boot's first message and rewrites the file even
+            // when nothing changed. `skin_path` is seeded from the saved
+            // settings at boot and updated by the Preferences skin row.
+            snapshot.set_skin(self.skin_path.clone());
+            if lists_match
+                && state_maps_match
+                && self
+                    .saved_settings
+                    .scalars_match_without_state_maps(&snapshot)
+            {
+                return;
+            }
+            snapshot.set_resume_positions(state.resume_positions.clone());
+            snapshot.set_notes(state.notes.clone());
+            snapshot
+        };
         snapshot.set_eq_custom_presets(self.custom_eq_presets.clone());
         snapshot.set_saved_playlists(self.saved_playlists.clone());
         snapshot.set_recently_played(recently_played);

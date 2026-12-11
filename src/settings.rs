@@ -248,6 +248,25 @@ impl Settings {
     /// its getters for the private clamped values.
     #[must_use]
     pub fn from_state(state: &AppState) -> Self {
+        Self::from_state_with_maps(state, state.resume_positions.clone(), state.notes.clone())
+    }
+
+    /// Build the same snapshot as [`Self::from_state`] but leave the two
+    /// state-owned maps, [`Self::resume_positions`] and [`Self::notes`], empty.
+    /// The persist path compares those maps by reference against the state and
+    /// clones them onto the snapshot only when a save is actually due, so a
+    /// message that changes nothing does not copy a note map that grows with
+    /// the library. A caller that does save must fill them in.
+    #[must_use]
+    pub(crate) fn from_state_without_state_maps(state: &AppState) -> Self {
+        Self::from_state_with_maps(state, BTreeMap::new(), BTreeMap::new())
+    }
+
+    fn from_state_with_maps(
+        state: &AppState,
+        resume_positions: BTreeMap<String, u64>,
+        notes: BTreeMap<String, String>,
+    ) -> Self {
         Self {
             volume: state.volume(),
             balance: state.balance(),
@@ -281,8 +300,8 @@ impl Settings {
             playlist_window_position: None,
             visualization_window_position: None,
             library_view: LibraryView::Artists,
-            resume_positions: state.resume_positions.clone(),
-            notes: state.notes.clone(),
+            resume_positions,
+            notes,
             // The player's title format, keyboard overrides, and fade length:
             // same UI-owned rule as the flags below, `apply_to` deliberately
             // leaves them alone.
@@ -661,6 +680,20 @@ impl Settings {
         &self.notes
     }
 
+    /// Set the state-owned resume positions on a snapshot built by
+    /// [`Self::from_state_without_state_maps`], which leaves them empty until
+    /// a save is due.
+    pub(crate) fn set_resume_positions(&mut self, positions: BTreeMap<String, u64>) {
+        self.resume_positions = positions;
+    }
+
+    /// Set the state-owned notes on a snapshot built by
+    /// [`Self::from_state_without_state_maps`], which leaves them empty until
+    /// a save is due.
+    pub(crate) fn set_notes(&mut self, notes: BTreeMap<String, String>) {
+        self.notes = notes;
+    }
+
     /// The song lists the player saved through the browse `Save list`
     /// button, in saved order. The player owns this value, so it overwrites
     /// it on its fresh snapshot before saving and restores it from the loaded
@@ -680,6 +713,20 @@ impl Settings {
     /// [`Settings`] fails to compile here until it is compared.
     #[must_use]
     pub fn scalars_match(&self, other: &Self) -> bool {
+        self.scalars_match_with_state_maps(other, true)
+    }
+
+    /// [`Self::scalars_match`] without the two state-owned maps, for the
+    /// persist path's comparison snapshot built by
+    /// [`Self::from_state_without_state_maps`]: the caller has already compared
+    /// `resume_positions` and `notes` by reference, so leaving them out here
+    /// avoids cloning them for a message that changes nothing.
+    #[must_use]
+    pub(crate) fn scalars_match_without_state_maps(&self, other: &Self) -> bool {
+        self.scalars_match_with_state_maps(other, false)
+    }
+
+    fn scalars_match_with_state_maps(&self, other: &Self, compare_state_maps: bool) -> bool {
         let Self {
             volume,
             balance,
@@ -741,8 +788,8 @@ impl Settings {
             && *playlist_window_position == other.playlist_window_position
             && *visualization_window_position == other.visualization_window_position
             && *library_view == other.library_view
-            && *resume_positions == other.resume_positions
-            && *notes == other.notes
+            && (!compare_state_maps || *resume_positions == other.resume_positions)
+            && (!compare_state_maps || *notes == other.notes)
             && *title_format == other.title_format
             && *keymap == other.keymap
             && *fade_out_secs == other.fade_out_secs
