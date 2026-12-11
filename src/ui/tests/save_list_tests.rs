@@ -1000,6 +1000,47 @@ async fn a_deleted_saved_lists_in_flight_resolution_does_not_reopen_it() {
     assert!(player.songs.items.is_empty());
 }
 
+// The panel's typed-name `Delete` is the by-name way to remove a saved list,
+// and it can run while that same list is still resolving into the hidden
+// shared songs buffer: open the list, back out, and open a flat song level
+// whose Save list panel accepts any name. The late reply belongs to a list
+// that no longer exists, so it must be dropped exactly as the Playlists row's
+// Delete drops it, or it switches back to Songs showing the deleted list.
+#[tokio::test]
+async fn a_saved_list_deleted_by_name_does_not_reopen_its_in_flight_resolution() {
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive"]);
+    let epoch = player.playlists.epoch;
+    let task = update(&mut player, Message::PlaylistSelected { epoch, index: 1 });
+    let reply = task_output(task, "saved-list resolution").await;
+    assert!(
+        player.songs.loading,
+        "the resolution must still be in flight"
+    );
+
+    // Back to Playlists without draining the reply, then show the flat All
+    // Songs level, whose Save list panel can delete a saved list by typed name.
+    let _ = update(&mut player, Message::Back);
+    assert_eq!(player.current_view, CurrentView::Playlists);
+    player.current_view = CurrentView::AllSongs;
+    let _ = update(&mut player, Message::AllSongsLoaded(numbered_songs(2)));
+    let _ = update(&mut player, Message::ToggleSaveList);
+    assert!(player.save_list_open);
+    let _ = update(
+        &mut player,
+        Message::SaveListNameChanged("  MORNING drive ".to_string()),
+    );
+    let _ = update(&mut player, Message::DeleteListSubmitted);
+    assert!(player.saved_playlists.is_empty());
+
+    let _ = update(&mut player, reply);
+    assert_eq!(
+        player.current_view,
+        CurrentView::AllSongs,
+        "a by-name deleted saved list's late reply must not reopen Songs"
+    );
+    assert!(player.songs.items.is_empty());
+}
+
 // Renaming a saved list while its ids are resolving keeps the pending
 // resolution named after the list, so deleting the renamed list still cancels
 // that reply. Otherwise the delete's name-based check misses the old name and

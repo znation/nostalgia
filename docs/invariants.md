@@ -4139,17 +4139,22 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   carries shows `No such playlist` with the panel staying open and the typed name kept, and the
   button acts only while the panel is open. Deleting a list whose songs are currently showing
   touches only the saved list: the showing rows, the playing track, and the transport are
-  untouched, like a removed preset's applied curve.
+  untouched, like a removed preset's applied curve. When the deleted list's ids are still
+  resolving, that resolution is cancelled through `cancel_pending_resolution` exactly as
+  `delete_selected_saved_list` cancels it, so a reply that lands after the entry is gone cannot
+  switch back to Songs and show the deleted list; a different saved list's pending resolution is
+  left alone.
 - `delete_selected_saved_list` (the Playlists context menu's `Delete list` row) removes the saved
   list the selected sentinel row names, and that row, through
   `BrowseList::remove_selected_row`. It acts only while `CurrentView::Playlists` shows, the
   selected row exists, its id is `SAVED_PLAYLIST_ROW_ID`, and a saved list still carries the
   row's name; a library playlist row, no selection, or another view changes nothing. It
   schedules no work and opens no panel, and the shared persist sweep stores the shortened list.
-  When the deleted list's ids are still resolving, the handler also invalidates that resolution
-  (the shared songs list's generation moves on and its hidden buffer is stored empty), so a
-  reply that lands after the row is gone cannot switch back to Songs and show the deleted list;
-  a different saved list's pending resolution is left alone. The showing songs, playback, the
+  When the deleted list's ids are still resolving, `cancel_pending_resolution` invalidates that
+  resolution (the shared songs list's generation moves on and its hidden buffer is stored
+  empty), so a reply that lands after the row is gone cannot switch back to Songs and show the
+  deleted list; a different saved list's pending resolution is left alone. The panel's typed-name
+  `Delete` cancels the same way. The showing songs, playback, the
   current view, the played history, the browse cache, every other saved list, and the library's
   playlists are untouched, and no Apple Music request is sent.
 - `rename_list_selected` (the Playlists context menu's `Rename list` row) opens the naming panel

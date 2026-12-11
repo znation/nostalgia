@@ -42,6 +42,27 @@ fn saved_playlist_index(player: &WinampPlayer, name: &str) -> Option<usize> {
         .position(|saved| saved.name.eq_ignore_ascii_case(name))
 }
 
+/// Cancels the pending saved-list resolution for the saved list named `name`
+/// when the shared songs buffer still holds that resolution: bumps the songs
+/// request generation, empties the hidden buffer, and forgets the pending
+/// record, so a reply that lands later is dropped instead of switching back
+/// to Songs and showing a list that is being — or already — removed. A
+/// pending resolution for another saved list, a loaded or failed list, and a
+/// list that is not resolving are left alone.
+fn cancel_pending_resolution(player: &mut WinampPlayer, name: &str) {
+    let resolving = player.songs.loading
+        && matches!(player.songs_origin, SongsOrigin::UserPlaylist(_))
+        && player
+            .resolving_saved_list
+            .as_ref()
+            .is_some_and(|(pending, issued)| pending == name && player.songs.is_current(*issued));
+    if resolving {
+        player.songs.begin_fetch();
+        player.songs.store(Vec::new());
+        player.resolving_saved_list = None;
+    }
+}
+
 /// The shared open path of the panel's Save and Rename modes: close every
 /// other transient panel, open this one with `name` in the box and no note,
 /// start a fresh sync session so a reply to an earlier open is stale, and
@@ -257,11 +278,14 @@ pub(in crate::ui) fn sync_failure_report(name: &str, err: &AppleMusicError) -> S
 /// exactly that entry in stored order from
 /// [`WinampPlayer::saved_playlists`], keeping every other list's position;
 /// a name matching no saved list shows `No such playlist` and keeps the
-/// panel open. No dedicated write: the shared persist sweep stores the
-/// shortened `user_playlist=` lines. Deleting a list whose songs are
-/// currently showing touches only the saved list — the showing rows, the
+/// panel open. When the deleted list's ids are still resolving into the
+/// hidden shared songs buffer, that resolution is cancelled like the
+/// Playlists row's `Delete list` cancels it, so its late reply cannot switch
+/// back to Songs and show the deleted list; deleting a list whose songs are
+/// already showing touches only the saved list — the showing rows, the
 /// playing track, and the transport are untouched, like a removed preset's
-/// applied curve.
+/// applied curve. No dedicated write: the shared persist sweep stores the
+/// shortened `user_playlist=` lines.
 pub(in crate::ui) fn delete_list_submitted(player: &mut WinampPlayer) -> Task<Message> {
     if !player.save_list_open {
         return Task::none();
@@ -277,6 +301,8 @@ pub(in crate::ui) fn delete_list_submitted(player: &mut WinampPlayer) -> Task<Me
         }
     };
     if let Some(index) = saved_playlist_index(player, name) {
+        let stored_name = player.saved_playlists[index].name.clone();
+        cancel_pending_resolution(player, &stored_name);
         player.saved_playlists.remove(index);
         player.save_list_open = false;
         player.save_list_note = None;
@@ -500,23 +526,15 @@ pub(in crate::ui) fn delete_selected_saved_list(player: &mut WinampPlayer) -> Ta
     }
     // A resolution for this row may still be in flight after the user backed
     // out to Playlists. Its reply belongs to a saved list that is about to be
-    // gone, so invalidate it and leave the hidden songs buffer empty; applying
-    // it would switch back to Songs and show the deleted list. The generation
-    // check keeps a superseded resolution from being mistaken for this one.
-    let cancel_resolution = player.songs.loading
-        && matches!(player.songs_origin, SongsOrigin::UserPlaylist(_))
-        && player
-            .resolving_saved_list
-            .as_ref()
-            .is_some_and(|(name, issued)| name == &row.name && player.songs.is_current(*issued));
+    // gone, so cancel it and leave the hidden songs buffer empty; applying it
+    // would switch back to Songs and show the deleted list. The saved-list
+    // name and generation checks keep a superseded or other list's resolution
+    // untouched.
     let Some(saved_index) = saved_playlist_index(player, &row.name) else {
         return Task::none();
     };
-    if cancel_resolution {
-        player.songs.begin_fetch();
-        player.songs.store(Vec::new());
-        player.resolving_saved_list = None;
-    }
+    let row_name = row.name.clone();
+    cancel_pending_resolution(player, &row_name);
     player.saved_playlists.remove(saved_index);
     player.playlists.remove_selected_row();
     Task::none()
