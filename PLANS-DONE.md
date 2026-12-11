@@ -8559,16 +8559,17 @@ they do now; only the preview-end advance stops.
 - `src/ui/transport/round.rs`: add a field `completed_by: Option<String>` to `ShuffleRound`; the
   derived `Default` gives `None`. In `record`, set it to `Some(track_id.to_owned())` in the branch
   that clears `played` (this play completed the round). Otherwise set it to `None`, so any later
-  committed play clears it. That includes Play restarting the same song, which then counts as the
-  first play of the new round. Add
-  `#[must_use] pub fn ends_round(&self, current: Option<&str>) -> bool`, which returns true when
-  `current` is `Some` and equals `completed_by`. Its doc comment says that the round is the list
-  that was showing when that song's play was recorded. Leave `pick` unchanged, along with the
-  existing eager clear and restart.
+  committed play clears it. `playback_finished` consumes the mark when its stop fires, so a Play
+  after that stop restarts the queued song as the first play of the new round rather than stopping
+  again. Add `#[must_use] pub fn ends_round(&self, current: Option<&str>) -> bool`, which returns
+  true when `current` is `Some` and equals `completed_by`, plus `clear_round_end`, which consumes
+  the mark. Their doc comments say that the round is the list that was showing when that song's
+  play was recorded. Leave `pick` unchanged, along with the existing eager clear and restart.
 - `src/ui/handlers/playback/preview.rs` `playback_finished`: under the same lock, after the
   `stop_after_current` check and before `forward_track_id`, add a check: if `state.shuffle &&
   !state.repeat && player.shuffle_round.ends_round(state.current_track.as_deref())`, drop the
-  state lock and `return stop(player)`, in the same way as the `stop_after_current` branch. Extend
+  state lock, consume the mark with `clear_round_end`, and `return stop(player)`, in the same
+  way as the `stop_after_current` branch. Extend
   the function's doc comment to cover this. Leave `stepping::forward_track_id` and `step_track`
   untouched, so Next still starts a new round.
 
@@ -8591,6 +8592,8 @@ they do now; only the preview-end advance stops.
     Shuffle on and Repeat off, and song-1, song-2, and song-3 have been recorded. The finished
     reply takes the Stop path (`Message::TransportSettled`, and `recording.calls()` is
     `[AudioCall::Stop]`), `is_playing` is false, and `current_track` stays `song-3`.
+  - `preview_end_after_a_round_end_stop_advances_again`: after that stop, a Play restart of
+    song-3 makes the next finished reply advance into the new round instead of stopping again.
   - `preview_end_with_shuffle_and_repeat_on_starts_a_new_round`: the same setup with Repeat on
     advances instead of stopping. The landing is random, so check that `drive_playback_finished`
     returns `Message::TrackSelected` with `index` 0 or 1 (song-1 or song-2), not the Stop path.

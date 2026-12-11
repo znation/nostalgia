@@ -52,6 +52,12 @@ impl ShuffleRound {
         current.is_some() && current == self.completed_by.as_deref()
     }
 
+    /// Clears the round-end mark once its stop has been taken, so a later
+    /// replay of that song starts the new round instead of stopping again.
+    pub fn clear_round_end(&mut self) {
+        self.completed_by = None;
+    }
+
     /// The song a shuffled forward step selects: `roll` picks among the songs
     /// of `songs` that are neither `current` nor played this round. With none
     /// left it falls back to [`shuffled_track_id`].

@@ -443,7 +443,8 @@ showing list: to the next song, to the first song with Repeat on at the end, or,
 a shuffled song when another exists. Shuffle plays each song of the showing list once before any
 repeats, like Winamp. With Repeat off on the last song it stops instead and keeps
 that song queued for Play; with Shuffle on and Repeat off it likewise stops once every song of the
-round has played, and Repeat on or Next starts a new round. With Manual playlist advance on (the
+round has played, and Repeat on, Next, or Play after that stop starts a new round. With Manual
+playlist advance on (the
 options menu's `Manual playlist advance: On/Off` row, persisted in the settings file like Repeat and
 Shuffle), a song that plays to its end stops instead of advancing, whatever Repeat or Shuffle say;
 Repeat, Next, Previous, Ctrl+Z/Ctrl+B, and the jump rows still move you, and turning it off restores

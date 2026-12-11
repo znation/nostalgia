@@ -313,6 +313,30 @@ fn preview_end_with_shuffle_on_and_repeat_off_stops_after_the_round() {
     assert_eq!(state.current_track.as_deref(), Some("song-3"));
 }
 
+// The round-end stop is one-shot: after it, Play restarts the queued song as
+// the first play of the new round, so the next natural end advances.
+#[test]
+fn preview_end_after_a_round_end_stop_advances_again() {
+    let recording = Arc::new(RecordingAudio::default());
+    let (mut player, state) = player_playing_stepping_song(&recording, "song-3");
+    state.blocking_lock().shuffle = true;
+    for id in ["song-1", "song-2", "song-3"] {
+        record_a_play(&mut player, &state, id);
+    }
+    let settled = drive_playback_finished(&mut player);
+    assert!(matches!(settled, Message::TransportSettled));
+    let _ = update(&mut player, settled);
+
+    {
+        let mut state = state.blocking_lock();
+        state.play();
+    }
+    match drive_playback_finished(&mut player) {
+        Message::TrackSelected { index, .. } => assert!(index == 0 || index == 1),
+        other => panic!("expected a new round's TrackSelected, got {other:?}"),
+    }
+}
+
 // Repeat on starts a new round instead of stopping.
 #[test]
 fn preview_end_with_shuffle_and_repeat_on_starts_a_new_round() {

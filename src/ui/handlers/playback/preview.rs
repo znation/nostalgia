@@ -171,11 +171,11 @@ pub(in crate::ui) fn playback_duration(
 /// whatever Repeat or Shuffle say — so the ended song stays current and queued
 /// for Play exactly as that Shuffle-round end does. With Shuffle on and
 /// Repeat off, a reply on the song that completed the Shuffle round also
-/// takes the [`stop`] path; Next and Repeat on start a new round. A direct
-/// URL play (`url:<url>`, the synthetic id `AppleMusicService::play_url`
-/// commits) is a plain play, not a row, so it has no place in the showing list
-/// and its end takes the [`stop`] path rather than stepping to that list's
-/// first song.
+/// takes the [`stop`] path, once; Next, Repeat on, and a later Play start a
+/// new round. A direct URL play (`url:<url>`, the synthetic id
+/// `AppleMusicService::play_url` commits) is a plain play, not a row, so it
+/// has no place in the showing list and its end takes the [`stop`] path
+/// rather than stepping to that list's first song.
 pub(in crate::ui) fn playback_finished(
     player: &mut WinampPlayer,
     epoch: u64,
@@ -214,6 +214,9 @@ pub(in crate::ui) fn playback_finished(
                 .ends_round(state.current_track.as_deref())
         {
             drop(state);
+            // Consume the round end so a later Play of the same song starts
+            // the new round instead of stopping again at its end.
+            player.shuffle_round.clear_round_end();
             return stop(player);
         }
         // A direct URL play commits the synthetic track id `url:<url>` but is
