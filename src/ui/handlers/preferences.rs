@@ -13,9 +13,11 @@
 
 use iced::Task;
 
+use crate::music_error::AppleMusicErrorKind;
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
 use crate::ui::views::{
-    PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_FADE_INPUT_ID, PREFERENCES_INVALID_NOTE,
+    PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_FADE_INPUT_ID,
+    PREFERENCES_INVALID_NOTE,
 };
 use crate::ui::{Message, WinampPlayer};
 
@@ -59,7 +61,10 @@ pub(in crate::ui) fn toggle_preferences(player: &mut WinampPlayer) -> Task<Messa
 /// A press on the Preferences device row: a named device forwards to the
 /// audio backend and becomes the saved pick; an empty name selects the host
 /// default. Picking the current device changes nothing. A refused pick keeps
-/// the old device and draws the backend's error as the row's note.
+/// the old device and draws the backend's error as the row's note. A pick the
+/// backend could not answer within its bound is not a refusal — the command is
+/// still queued behind a preview download — so it saves the pick and notes
+/// that the switch is pending until that download finishes.
 pub(in crate::ui) fn preferences_device_picked(
     player: &mut WinampPlayer,
     name: String,
@@ -75,6 +80,10 @@ pub(in crate::ui) fn preferences_device_picked(
         Ok(()) => {
             player.audio_device = target;
             player.preferences_device_note = None;
+        }
+        Err(error) if error.kind() == AppleMusicErrorKind::Timeout => {
+            player.audio_device = target;
+            player.preferences_device_note = Some(PREFERENCES_DEVICE_PENDING_NOTE.to_string());
         }
         Err(error) => player.preferences_device_note = Some(error.to_string()),
     }

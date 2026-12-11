@@ -4404,13 +4404,17 @@ and equalizer carry over and the loaded preview restarts from its beginning on t
 answers over a bounded reply channel: `Ok` once the new sink is installed (before the preview
 restart), or the open error when the device is refused, so `RodioOutput::set_output_device`
 returns the refusal rather than the queued send. The wait is bounded by
-`DEVICE_OPEN_TIMEOUT`, so an unanswered command reports a timeout rather than blocking;
-a timeout does not by itself prove the device was refused. A refused device logs
+`DEVICE_OPEN_TIMEOUT`, so an unanswered command reports a timeout rather than blocking. The
+timeout's kind is `AppleMusicErrorKind::Timeout`, distinct from the plain refusal kind, because a
+timeout does not prove the device was refused: the command may still be queued behind a preview
+download. A refused device logs
 `set_device_failure_report(name, error)` and leaves the current player sounding; picking the
 current device answers `Ok` and changes nothing. A `Stop` clears the remembered URL, and a failed
 play clears it too. Opening the Preferences panel asks the backend for the device list; a refused
 pick keeps the old device, leaves the saved pick unchanged, and shows the backend's error as the
-row's note. A saved `audio_device=` line is sent once at boot by `adopt_saved_settings`; a
+row's note. A timed-out pick instead saves the pick and shows
+`PREFERENCES_DEVICE_PENDING_NOTE`, so the row does not deny a device the worker switches to when
+the queued command runs. A saved `audio_device=` line is sent once at boot by `adopt_saved_settings`; a
 refused saved name is logged while the default keeps playing and the line stays in the file. The
 settings codec writes `audio_device=<name>` only when the value is set and reads it back verbatim
 with `non_empty`.
@@ -4433,12 +4437,15 @@ preferences_device_picked}`, and `views::view_preferences_overlay`; and `adopt_s
 - `rodio_output_relays_the_workers_device_switch_answer` (in `src/audio/tests/rodio_output.rs`)
 - `rodio_output_bounds_a_device_switch_that_is_never_answered` (in `src/audio/tests/rodio_output.rs`)
 - `preferences_lists_devices_and_a_pick_is_forwarded_and_saved` (in `src/ui/tests/preferences_tests.rs`)
+- `a_timed_out_pick_is_saved_as_pending_instead_of_refused` (in `src/ui/tests/preferences_tests.rs`)
 - `a_refused_pick_or_saved_device_keeps_the_current_device` (in `src/ui/tests/preferences_tests.rs`)
 - `preferences_overlay_draws_device_names_and_publishes_a_pick` (in `src/ui/views/tests/chrome.rs`)
 
 **History.** Added 2026-12-11 with the Preferences output-device pick (part 3/3).
 Updated 2026-12-11: `SetDevice` answers over a bounded reply channel, so a worker-side refusal
 reaches the Preferences row instead of being saved as an accepted pick.
+Updated 2026-12-11: a missed `DEVICE_OPEN_TIMEOUT` carries `AppleMusicErrorKind::Timeout`, and a
+timed-out pick is saved with the pending note instead of being reported as a refusal.
 
 ## Service failure reporting
 

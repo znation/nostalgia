@@ -1,4 +1,5 @@
 use super::*;
+use crate::music_error::AppleMusicErrorKind;
 
 #[test]
 fn silent_output_reports_success_for_every_command() {
@@ -220,10 +221,16 @@ fn rodio_output_relays_the_workers_device_switch_answer() {
         }
         _ => panic!("set_output_device did not send Command::SetDevice"),
     });
+    let refusal = output.set_output_device("Broken").unwrap_err();
     assert_eq!(
-        output.set_output_device("Broken").unwrap_err().to_string(),
+        refusal.to_string(),
         "no output device named \"Broken\"",
         "a worker-side refusal must reach the caller instead of reading as success"
+    );
+    assert_eq!(
+        refusal.kind(),
+        AppleMusicErrorKind::Other,
+        "a refusal must not be classified as a timeout"
     );
     worker.join().unwrap();
 }
@@ -242,12 +249,12 @@ fn rodio_output_bounds_a_device_switch_that_is_never_answered() {
         _ => panic!("set_output_device did not send Command::SetDevice"),
     });
     let started = Instant::now();
+    let error = output.set_output_device("Speakers").unwrap_err();
+    assert_eq!(error.to_string(), "switching the output device timed out");
     assert_eq!(
-        output
-            .set_output_device("Speakers")
-            .unwrap_err()
-            .to_string(),
-        "switching the output device timed out"
+        error.kind(),
+        AppleMusicErrorKind::Timeout,
+        "a missed bound must stay distinct from a worker-side refusal"
     );
     assert!(
         started.elapsed() < DEVICE_OPEN_TIMEOUT * 2,

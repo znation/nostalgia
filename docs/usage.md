@@ -266,7 +266,10 @@ built-in naming. The panel's `Output device:` row lists the host's
 output devices and highlights the saved one; clicking a name routes playback there and restarts
 the current preview from its beginning (a button reads `Default` when the host reports no names,
 and selecting it returns to the default device). A refused name keeps the current device playing,
-draws the backend's error as the row's note, and leaves the saved pick unchanged. A saved device
+draws the backend's error as the row's note, and leaves the saved pick unchanged. A switch the
+backend cannot answer within its bound — typically a pick queued behind a preview still loading —
+saves the pick and notes `The output device change is pending; the audio backend has not answered
+yet`; the worker applies the queued command when it reaches it. A saved device
 is restored on the next launch; a saved name the backend refuses at launch is logged with its
 error and stays in the settings file. `Close`, a click on the backdrop, or Escape closes the
 panel without saving, and opening any other panel closes it too. The LCD's `O` letter, Alt+O, the options button at the

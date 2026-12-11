@@ -270,16 +270,19 @@ pub trait AudioOutput: Send + Sync {
     /// leaves the current device playing, while a successful switch reopens
     /// the sink and restarts the loaded preview from its beginning, because
     /// the worker keeps no decoded source to move between devices. The wait is
-    /// bounded by the backend's device-open bound, so a wedged host reports a
-    /// timeout instead of blocking forever. The default accepts the request,
-    /// so the silent fallback and every test fake that does not model devices
-    /// keep compiling without one.
+    /// bounded by the backend's device-open bound. Missing that bound is not a
+    /// refusal — the command may still be queued behind a preview download —
+    /// so the timeout carries [`AppleMusicErrorKind::Timeout`](crate::music_error::AppleMusicErrorKind::Timeout) rather than the
+    /// plain refusal kind. The default accepts the request, so the silent
+    /// fallback and every test fake that does not model devices keep compiling
+    /// without one.
     ///
     /// # Errors
     ///
     /// Returns an [`AppleMusicError`] when the backend cannot accept the
     /// request (see [`AudioOutput::play`]), refuses the named device, or
-    /// misses its bound before the switch is answered.
+    /// misses its bound before the switch is answered (with
+    /// [`AppleMusicErrorKind::Timeout`](crate::music_error::AppleMusicErrorKind::Timeout).
     fn set_output_device(&self, name: &str) -> Result<(), AppleMusicError> {
         let _ = name;
         Ok(())

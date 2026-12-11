@@ -201,7 +201,11 @@ impl AudioOutput for RodioOutput {
         self.send(Command::SetDevice(name.to_string(), reply))?;
         replies
             .recv_timeout(DEVICE_OPEN_TIMEOUT)
-            .map_err(|_| AppleMusicError::new("switching the output device timed out"))?
+            .map_err(|_| {
+                // A miss is not a refusal: the command stays queued behind any
+                // download in flight and the worker applies it later.
+                AppleMusicError::new_timeout("switching the output device timed out")
+            })?
             .map_err(AppleMusicError::new)
     }
 

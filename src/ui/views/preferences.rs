@@ -34,6 +34,12 @@ pub const PREFERENCES_DEFAULT_DEVICE: &str = "Default";
 /// names; the backend's own error text follows it.
 pub const PREFERENCES_DEVICE_FAILURE_NOTE: &str = "Could not list output devices";
 
+/// The device row's note when the backend missed its bounded wait for a switch
+/// instead of refusing it: the command is still queued behind a preview
+/// download, so the worker applies it once that download finishes.
+pub const PREFERENCES_DEVICE_PENDING_NOTE: &str =
+    "The output device change is pending; the audio backend has not answered yet";
+
 /// A device button: the current name draws with the OPTIONS menu's row
 /// highlight, and a press publishes the name (empty for the host default).
 fn device_button<'a>(name: &'a str, selected: bool) -> Button<'a, Message> {
@@ -55,10 +61,10 @@ fn device_button<'a>(name: &'a str, selected: bool) -> Button<'a, Message> {
 /// device button publishes [`Message::PreferencesDevicePicked`]. The boxes
 /// show `fade_text` and `title_text`, the device row lists `devices` (a
 /// `Default` button when the list is empty) with `audio_device` highlighted,
-/// and the `note` a refused fade submit, failed enumeration, or refused pick
-/// stored draws beneath the rows when present. No playback state is touched
-/// here; the handlers save the new settings, forward the pick, and close the
-/// panel.
+/// and the `note` a refused fade submit, failed enumeration, refused pick, or
+/// pending device switch stored draws beneath the rows when present. No
+/// playback state is touched here; the handlers save the new settings, forward
+/// the pick, and close the panel.
 pub fn view_preferences_overlay<'a>(
     base: Element<'a, Message>,
     fade_text: &'a str,

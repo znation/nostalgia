@@ -92,6 +92,10 @@ pub(crate) struct RecordingAudio {
     finished: AtomicBool,
     /// The names `output_devices` reports; empty is the trait's default.
     devices: Mutex<Vec<String>>,
+    /// Whether `set_output_device` reports the bounded-wait timeout instead of
+    /// an accepted switch, so a test can pin what a pick queued behind a
+    /// preview download does.
+    device_timeout: AtomicBool,
 }
 
 impl RecordingAudio {
@@ -116,6 +120,13 @@ impl RecordingAudio {
     /// can fill the Preferences device row from a fixed list.
     pub(crate) fn set_output_devices(&self, devices: Vec<String>) {
         *self.devices.lock().unwrap() = devices;
+    }
+
+    /// Makes [`AudioOutput::set_output_device`] report the bounded-wait timeout
+    /// instead of an accepted switch, so a UI test can pin the pending-pick
+    /// path a slow preview download reaches.
+    pub(crate) fn set_device_timeout(&self, timed_out: bool) {
+        self.device_timeout.store(timed_out, Ordering::Relaxed);
     }
 }
 
@@ -199,7 +210,14 @@ impl AudioOutput for RecordingAudio {
     }
 
     fn set_output_device(&self, name: &str) -> Result<(), AppleMusicError> {
-        self.record(AudioCall::SetDevice(name.to_string()))
+        let call = AudioCall::SetDevice(name.to_string());
+        if self.device_timeout.load(Ordering::Relaxed) {
+            self.calls.lock().unwrap().push(call);
+            return Err(AppleMusicError::new_timeout(
+                "switching the output device timed out",
+            ));
+        }
+        self.record(call)
     }
 }
 

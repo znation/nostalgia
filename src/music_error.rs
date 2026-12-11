@@ -38,8 +38,9 @@ pub struct AppleMusicError {
 /// error so a consumer that knows what it can do about a failure — the UI's
 /// browse failure report, say — can read it without parsing the message.
 /// New constructors default to [`AppleMusicErrorKind::Other`]; only the REST
-/// transport's auth-rejection branch builds [`AppleMusicErrorKind::Auth`] and
-/// its 429 branch builds [`AppleMusicErrorKind::Throttled`].
+/// transport's auth-rejection branch builds [`AppleMusicErrorKind::Auth`], its
+/// 429 branch builds [`AppleMusicErrorKind::Throttled`], and the audio
+/// backend's bounded device-switch wait builds [`AppleMusicErrorKind::Timeout`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AppleMusicErrorKind {
     /// Apple Music rejected the request's authorization — a stale or revoked
@@ -51,6 +52,11 @@ pub enum AppleMusicErrorKind {
     /// recovery is waiting a bit and retrying (the browse panel's Retry
     /// button), not signing in again.
     Throttled,
+    /// The backend missed its bounded wait for an answer. Unlike the other
+    /// failures this does not prove the operation was refused: the request may
+    /// still be queued and complete later, so a consumer must not report it as
+    /// a rejection.
+    Timeout,
     /// Every other failure: a transport error, an unreadable or oversized
     /// response body, a non-success status that is neither an auth rejection
     /// nor a rate limit, an invalid id, a failed sign-in flow.
@@ -119,9 +125,24 @@ impl AppleMusicError {
         }
     }
 
+    /// Builds a failure whose [`Display`](std::fmt::Display) output is
+    /// `message` and whose [`kind`](AppleMusicError::kind) is
+    /// [`AppleMusicErrorKind::Timeout`] — the constructor the audio backend
+    /// uses when a device switch is not answered within its bound. The message
+    /// text is unchanged from what a plain `new` would carry; only the kind
+    /// differs.
+    #[must_use]
+    pub fn new_timeout(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            kind: AppleMusicErrorKind::Timeout,
+        }
+    }
+
     /// The failure's category. `Other` for every failure but a transport
-    /// 401/403 reply (which is [`AppleMusicErrorKind::Auth`]) and a transport
-    /// 429 reply (which is [`AppleMusicErrorKind::Throttled`]).
+    /// 401/403 reply (which is [`AppleMusicErrorKind::Auth`]), a transport 429
+    /// reply (which is [`AppleMusicErrorKind::Throttled`]), and a bounded wait
+    /// that missed its deadline (which is [`AppleMusicErrorKind::Timeout`]).
     #[must_use]
     pub fn kind(&self) -> AppleMusicErrorKind {
         self.kind.clone()
@@ -232,6 +253,26 @@ mod tests {
         );
         assert_ne!(throttled.kind(), auth.kind());
         assert_ne!(throttled.kind(), other.kind());
+    }
+
+    // The timed-out kind marks a missing answer, not a refusal, so it is
+    // pinned on its own constructor and kept distinct from the other kinds.
+    #[test]
+    fn new_timeout_carries_the_timeout_kind_and_renders_bare() {
+        assert_eq!(
+            AppleMusicError::new_timeout("x").kind(),
+            AppleMusicErrorKind::Timeout
+        );
+        assert_eq!(AppleMusicError::new("x").kind(), AppleMusicErrorKind::Other);
+        assert_eq!(
+            AppleMusicError::new_timeout("switching timed out").to_string(),
+            "switching timed out"
+        );
+        assert_ne!(
+            AppleMusicError::new_timeout("m"),
+            AppleMusicError::new("m"),
+            "equal messages with different kinds differ"
+        );
     }
 
     // The kind is metadata, not message text: an auth-classified error's

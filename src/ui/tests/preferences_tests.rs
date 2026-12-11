@@ -6,7 +6,7 @@ use super::*;
 
 use super::window_tests::make_current_track_known;
 use crate::settings::{DEFAULT_FADE_OUT_SECS, MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
-use crate::ui::views::PREFERENCES_INVALID_NOTE;
+use crate::ui::views::{PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_INVALID_NOTE};
 
 /// A player with the Preferences panel open over a recording backend, plus
 /// the shared state the test keeps.
@@ -402,6 +402,47 @@ fn preferences_lists_devices_and_a_pick_is_forwarded_and_saved() {
             AudioCall::SetDevice(String::new()),
         ],
         "the Default pick must clear the saved device"
+    );
+}
+
+// A pick the backend could not answer within its bound is queued behind a
+// preview download, not refused: it is saved and the row notes the switch is
+// pending rather than denying a device the worker will move to.
+#[test]
+fn a_timed_out_pick_is_saved_as_pending_instead_of_refused() {
+    let (recording, mut player, _state) = player_with_recording();
+    recording.set_output_devices(vec!["Speakers".to_string(), "Headphones".to_string()]);
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    recording.set_device_timeout(true);
+    let _ = update(
+        &mut player,
+        Message::PreferencesDevicePicked("Headphones".to_string()),
+    );
+
+    assert_eq!(
+        player.audio_device.as_deref(),
+        Some("Headphones"),
+        "a timed-out pick must not leave the old device saved"
+    );
+    assert_eq!(
+        player.preferences_device_note.as_deref(),
+        Some(PREFERENCES_DEVICE_PENDING_NOTE),
+        "a timeout must read as a pending switch, not as the backend's refusal"
+    );
+    assert_eq!(
+        recording.calls(),
+        vec![AudioCall::SetDevice("Headphones".to_string())],
+        "the timed-out pick must still reach the backend"
+    );
+    assert!(
+        store
+            .snapshots()
+            .iter()
+            .any(|saved| saved.audio_device() == Some("Headphones")),
+        "the pending pick must reach the settings snapshot"
     );
 }
 
