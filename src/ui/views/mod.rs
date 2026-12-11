@@ -19,8 +19,8 @@
 //! `file_info`, `jump_time`, `jump_file`, `save_list`, and `save_preset` — while the chrome
 //! helpers, slider specs, and track-length formatting the panels share ([`spacer`],
 //! [`labeled_button`], [`fixed_width_button`], [`chrome_text_input`], [`chrome_slider`], and
-//! [`format_track_time`]) live here. The transient overlays are `about`, `options`, `file_info`, `jump_time`, `jump_file`,
-//! `save_list`, and `save_preset`.
+//! [`format_track_time`]) live here. The transient overlays are `about`, `options`, `file_info`,
+//! `jump_time`, `jump_file`, `save_list`, `save_preset`, `sort_menu`, and `browse_context`.
 
 use iced::{
     Color, Element, Length,
@@ -165,8 +165,9 @@ fn spacer(width: f32) -> Space {
 
 /// A button showing a single text label that emits `message` on press.
 ///
-/// The browse Back, Open, Top, Sort, Reload, Clear, All Songs, All Albums,
-/// Playlists, and Retry buttons, the options menu's rows, and the transient
+/// The browse Back, Open, Top, Sort, Reload, Save list, Clear, All Songs,
+/// All Albums, Playlists, Genres, Years, Composers, Recently Added, Recently
+/// Played, and Retry buttons, the options menu's rows, and the transient
 /// panels' Close / Save / Delete buttons call this directly; the equalizer panel's
 /// on/off button reaches it through [`toggle_button`] with its own face
 /// (the pixel-font split's part 3/4);

@@ -1,6 +1,6 @@
 use super::*;
 
-/// Which of `subscriptions`' eight inputs a test turns on; the rest stay off.
+/// Which six of `subscriptions`' eight inputs a test turns on; the other two stay off.
 #[derive(Default)]
 struct Active {
     marquee: bool,

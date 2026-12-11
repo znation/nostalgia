@@ -19,8 +19,9 @@ impl WinampPlayer {
     /// without a save call in each handler; an unchanged snapshot writes
     /// nothing, which keeps timer and backend poll messages from touching the
     /// file. The snapshot also carries the player-owned readout mode,
-    /// visualizer choice, panel choices, always-on-top flag, shade mode, and window
-    /// position, and the saved `MusicKit` sign-in's user token — read from the
+    /// visualizer choice, autoscroll choice, panel choices, always-on-top
+    /// flag, shade mode, and window position, and the saved `MusicKit`
+    /// sign-in's user token — read from the
     /// service's session, so a browser sign-in's first persist after it lands
     /// records the token with no dedicated save call, while a no-session run
     /// keeps the token the launch adopted from the settings file (so a
@@ -164,11 +165,12 @@ impl WinampPlayer {
     }
 
     /// Adopt the snapshot `main` loaded before the first view: restore the
-    /// player-owned readout mode, visualizer choice, panel choices,
-    /// always-on-top flag, shade mode, and window position and remember the snapshot so the
-    /// update loop's first comparison does not re-save it. The state-backed
-    /// values were already applied to `AppState` by `main`, so this touches
-    /// only those seven UI-owned values. The saved browse list is left alone:
+    /// player-owned readout mode, visualizer choice, autoscroll choice,
+    /// panel choices, always-on-top flag, shade mode, and window position and
+    /// remember the snapshot so the update loop's first comparison does not
+    /// re-save it. The state-backed values were already applied to `AppState`
+    /// by `main`, so this touches only those eight UI-owned values. The saved
+    /// browse list is left alone:
     /// `handlers::browse::lists::restore_view` opens it as a task, and the saved
     /// sign-in token is left alone too: `main` passed it to `init_service` for
     /// the seed, and the save path refreshes it from the service's session —

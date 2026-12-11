@@ -586,7 +586,8 @@ impl WinampPlayer {
     }
 
     /// Close every transient panel — About, Options, File info, Jump to
-    /// time, Save preset, Save list, Sort, and Jump to File — so that at most
+    /// time, Save preset, Save list, Sort, Jump to File, and the browse
+    /// context menu — so that at most
     /// one is open (the invariant the `*_visible`/`*_open` fields document). A
     /// toggle handler that opens its panel calls this first, then sets its
     /// own flag, so the full set of panels lives here instead of being listed

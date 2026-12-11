@@ -1498,10 +1498,10 @@ malformed values per key and reports each line it cannot use, and `apply_to` wri
 `set_eq_band` before restoring a preset through `apply_eq_preset`. `ui::init_ui` attaches the
 store to `WinampPlayer` and restores the snapshot through
 `WinampPlayer::adopt_saved_settings`, which restores `time_display`, `visualizer_visible`,
-`marquee_autoscroll`, `eq_panel_visible`, `library_panel_visible`, `always_on_top`, and `shaded` and
-records the snapshot; `update` calls
+`marquee_autoscroll`, `eq_panel_visible`, `library_panel_visible`, `always_on_top`, `shaded`, and
+`window_position` and records the snapshot; `update` calls
 `WinampPlayer::persist_settings_if_changed` once after every message, and that method copies
-the seven player-owned values into `Settings::from_state`, then compares that snapshot against the
+the eight player-owned values into `Settings::from_state`, then compares that snapshot against the
 last one before calling `settings::seam::SettingsWriter::save`. The autoscroll choice pinning lives
 in `saved_autoscroll_choice_is_restored_on_boot` (`src/ui/tests/toggle_persist_tests.rs`) and
 `toggle_autoscroll_reaches_the_saved_snapshot` (`src/ui/tests/toggle_persist_tests.rs`) and

@@ -197,7 +197,7 @@ fn region_has_color(region: &[u8], color: Color) -> bool {
     region.as_chunks::<4>().0.contains(&[r, g, b, a])
 }
 
-// The seven transient panels re-based their 18 px texts onto the 8-px grid the
+// The nine transient panels re-based their 18 px texts onto the 8-px grid the
 // vendored pixel faces draw crisp at (the pixel-font split's part 4/4); the
 // shared constant keeps the claim in one pin instead of ten literals.
 #[test]

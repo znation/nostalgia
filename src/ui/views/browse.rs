@@ -1,8 +1,10 @@
-//! The browse views — the artist → album → song drill-down, the flat All
-//! Songs and All Albums lists, and the Playlists list: the per-level view
-//! builders, the search box (tagged with [`BROWSE_SEARCH_ID`] so Ctrl+F can
-//! focus it), the Clear button beside it, and the Back, Open, Top, Sort,
-//! Reload, All Songs, All Albums, Playlists, and Retry buttons above them. The
+//! The browse views — the artist → album → song drill-down and the flat All
+//! Songs, All Albums, Playlists, Genres, Years, Composers, Recently Added,
+//! and Recently Played lists: the per-level view builders, the search box
+//! (tagged with [`BROWSE_SEARCH_ID`] so Ctrl+F can focus it), the Clear
+//! button beside it, and the Back, Open, Top, Sort, Reload, Save list,
+//! All Songs, All Albums, Playlists, Genres, Years, Composers, Recently
+//! Added, Recently Played, and Retry buttons above them. The
 //! scrollable list and list builders live in the [`rows`] submodule; the pure
 //! wording, row-label, and summary helpers live in [`rows::text`].
 //!

@@ -637,9 +637,9 @@ pub(in crate::ui) enum Message {
     },
     // A plain or Shift-held Escape press while a transient panel is open:
     // close the showing About, Options, File info, Jump to time, Save preset,
-    // Save list, Sort, or Jump to File panel by clearing only those eight
-    // visibility flags. No other state changes and no work is scheduled; with no panel
-    // open the arm is a no-op.
+    // Save list, Sort, Jump to File, or browse context panel by clearing
+    // only those nine visibility flags. No other state changes and no work is
+    // scheduled; with no panel open the arm is a no-op.
     EscapePressed,
     // The LCD strip's always-on-top toggle. The arm flips the flag and
     // schedules `iced::window::set_level` for the resolved window, which is a
