@@ -128,6 +128,8 @@ at boot; `make check` passes.
 
 ### Visualization window (planned 2026-12-04 by the plan role)
 
+**Needs review 2026-12-11 by feature: too large for one run**
+
 **Why:** Winamp 2.x runs its visualization in a separate window (fullscreen on
 double-click); Nostalgia's only visualizer is the 15 px LCD strip, so the
 analyzer can never be more than ten-ish rows tall. This plan builds directly on
