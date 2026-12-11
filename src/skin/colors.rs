@@ -18,6 +18,9 @@ pub struct PlaylistColors {
 }
 
 impl PlaylistColors {
+    /// Parses a `pledit.txt` color table, reading the keys of its `[Text]`
+    /// section; a key that is missing or carries no valid color keeps its
+    /// field `None`.
     pub(super) fn parse(bytes: &[u8]) -> PlaylistColors {
         let text = String::from_utf8_lossy(bytes);
         let mut colors = PlaylistColors::default();
@@ -51,6 +54,8 @@ impl PlaylistColors {
     }
 }
 
+/// Parses a `viscolor.txt` table into its colors, one per line, skipping a
+/// line that is not a color.
 pub(super) fn parse_viscolor(bytes: &[u8]) -> Vec<[u8; 3]> {
     String::from_utf8_lossy(bytes)
         .lines()

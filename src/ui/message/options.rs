@@ -88,6 +88,7 @@ pub(crate) enum OptionsRow {
 }
 
 impl OptionsRow {
+    /// Every row, in the menu's drawing order and the keyboard's move order.
     pub(in crate::ui) const ALL: [Self; 26] = [
         Self::AlwaysOnTop,
         Self::TimeDisplay,
@@ -117,6 +118,8 @@ impl OptionsRow {
         Self::Close,
     ];
 
+    /// The message a press on this row sends, reusing the matching shared
+    /// toggle where one exists.
     pub(in crate::ui) fn message(self) -> Message {
         match self {
             Self::AlwaysOnTop => Message::OptionsChoice(OptionsChoice::AlwaysOnTop),

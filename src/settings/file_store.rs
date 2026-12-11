@@ -434,6 +434,8 @@ pub(super) fn settings_directory_is_private(directory: &Path) -> io::Result<bool
     let metadata = std::fs::metadata(directory)?;
     Ok(metadata.is_dir() && metadata.mode() & 0o022 == 0)
 }
+/// Directory modes do not apply on non-Unix platforms, so this always
+/// answers `true`.
 #[cfg(not(unix))]
 pub(super) fn settings_directory_is_private(_directory: &Path) -> io::Result<bool> {
     Ok(true)
@@ -466,6 +468,8 @@ pub(super) fn settings_symlink_is_foreign(path: &Path, directory: &Path) -> io::
     let directory = std::fs::metadata(directory)?;
     Ok(link.uid() != directory.uid())
 }
+/// A symlink has no owner check on non-Unix platforms, so this always
+/// answers `false`.
 #[cfg(not(unix))]
 pub(super) fn settings_symlink_is_foreign(_path: &Path, _directory: &Path) -> io::Result<bool> {
     Ok(false)

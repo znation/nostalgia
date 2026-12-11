@@ -803,9 +803,9 @@ mod unix {
 
     use super::{Command, Message};
 
-    // Remote control needs a Unix-domain socket, which std exposes only on
-    // Unix; on other platforms the flags still parse but every command reports
-    // that no listener can exist.
+    /// Reports that remote control is unsupported: the listener needs a
+    /// Unix-domain socket, which std exposes only on Unix, so the flags still
+    /// parse but no listener can exist.
     pub(crate) fn spawn_listener(_path: &Path) -> io::Result<Receiver<Message>> {
         Err(io::Error::new(
             io::ErrorKind::Unsupported,
@@ -813,6 +813,8 @@ mod unix {
         ))
     }
 
+    /// Reports that remote control is unsupported: sending a command needs a
+    /// Unix-domain socket, which std exposes only on Unix.
     pub(crate) fn send(_path: &Path, _command: Command) -> Result<(), super::SendFailure> {
         Err(super::SendFailure::Unreachable(io::Error::new(
             io::ErrorKind::Unsupported,

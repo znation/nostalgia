@@ -23,6 +23,7 @@ pub const PREFERENCES_SKIN_INPUT_ID: &str = "nostalgia-preferences-skin";
 
 /// The skin row's label and the box's placeholder when no pack is saved.
 pub const PREFERENCES_SKIN_LABEL: &str = "Skin file:";
+/// The skin box's placeholder when no pack is saved.
 pub const PREFERENCES_SKIN_PLACEHOLDER: &str = "Base skin";
 
 /// The skin row's note after an accepted or cleared path: the palette is
@@ -45,6 +46,7 @@ pub const PREFERENCES_TITLE_HINT: &str =
 /// The device row's label and the button that selects the host default when
 /// the host reports no enumerated names.
 pub const PREFERENCES_DEVICE_LABEL: &str = "Output device:";
+/// The device button's label when the host default is selected.
 pub const PREFERENCES_DEFAULT_DEVICE: &str = "Default";
 
 /// The prefix of the device row's note when the backend cannot enumerate its
@@ -70,6 +72,8 @@ pub const PREFERENCES_SIGN_IN_LABEL: &str = "Sign in again";
 /// start: it reruns the browser flow with the developer token that attempt
 /// retained, so the user does not have to relaunch.
 pub const PREFERENCES_SIGN_IN_FRESH_LABEL: &str = "Sign in";
+/// The panel's note after a sign-out: the session is cleared and browse uses
+/// the sample library.
 pub const PREFERENCES_SIGNED_OUT_NOTE: &str = "Signed out; using the sample library";
 
 /// A device button: the current name draws with the OPTIONS menu's row

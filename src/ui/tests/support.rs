@@ -486,6 +486,7 @@ pub(super) struct BrowseScrollEffects {
 }
 
 impl BrowseScrollEffects {
+    /// Whether the capture recorded any browse scroll effect.
     pub(super) fn any(&self) -> bool {
         self.snapped.is_some() || self.scrolled.is_some() || self.scrolled_by.is_some()
     }
