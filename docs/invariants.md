@@ -1657,7 +1657,10 @@ ramp and the last row as its peak. Missing images and tables keep the base value
 tape always keeps the base ribbon because a classic pack has no reliable source for it. A path
 that cannot be read or parsed installs the base palette and prints exactly one stderr report
 naming the path, the reason, and the base-skin fallback, so a bad hand-edited line never prevents
-the launch from drawing. The pack file is read without trusting its path: the open is nonblocking
+the launch from drawing. The report debug-escapes control characters in the saved path and in any
+pack entry name it quotes, because both are file text another account can choose (a legacy
+settings directory can be left group-writable) and a raw terminal escape sequence would drive the
+user's terminal. The pack file is read without trusting its path: the open is nonblocking
 on Unix, the metadata comes from the opened handle, and a non-regular file (a planted FIFO or a
 device such as `/dev/zero`) or a file larger than 64 MiB is refused as unreadable instead of being
 waited on or loaded whole, because both read paths run on iced's update thread. The adopted path is
@@ -1676,9 +1679,11 @@ nothing.
 - `boot_colors_without_a_path_is_the_base_palette` (in `src/ui/theme/tests.rs`)
 - `boot_colors_reports_a_missing_pack_and_keeps_the_base_palette` (in `src/ui/theme/tests.rs`)
 - `boot_colors_reports_an_unparseable_pack_and_keeps_the_base_palette` (in `src/ui/theme/tests.rs`)
+- `boot_colors_escapes_terminal_controls_in_a_skin_path` (in `src/ui/theme/tests.rs`)
 - `boot_colors_maps_a_readable_pack_without_a_report` (in `src/ui/theme/tests.rs`)
 - `reads_a_pack_from_the_path_it_is_given` (in `src/skin.rs`)
 - `load_file_names_a_missing_path` (in `src/skin.rs`)
+- `a_skin_error_escapes_terminal_controls_in_an_entry_name` (in `src/skin.rs`)
 - `load_file_refuses_a_pack_file_larger_than_the_cap` (in `src/skin.rs`)
 - `load_file_refuses_a_non_regular_pack_file_without_blocking` (in `src/skin.rs`)
 - `skin_path_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)

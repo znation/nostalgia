@@ -45,8 +45,14 @@ pub fn boot_colors(path: Option<&str>) -> (Colors, Option<String>) {
 }
 
 /// The one-line report a launch prints when its saved pack cannot be used.
+/// The path is escaped: the `skin=` line comes from the settings file, which
+/// a legacy group-writable install can let another account replace, and the
+/// report goes to the user's terminal.
 fn skin_failure_report(path: &str, error: &crate::skin::SkinError) -> String {
-    format!("could not load skin {path}: {error}; using the base skin")
+    format!(
+        "could not load skin {}: {error}; using the base skin",
+        crate::skin::escaped_report_text(path)
+    )
 }
 
 /// The base-skin colors as an iced [`Palette`](iced::theme::Palette): the

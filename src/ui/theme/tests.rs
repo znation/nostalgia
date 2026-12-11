@@ -386,6 +386,25 @@ fn boot_colors_reports_a_missing_pack_and_keeps_the_base_palette() {
     assert!(report.contains("base skin"), "{report}");
 }
 
+// The saved `skin=` path comes from a settings file a legacy install may leave
+// group-writable, and the launch report goes to the user's terminal: a path
+// carrying terminal controls must read as text, both where the report names
+// the path and in the read error the report quotes.
+#[test]
+fn boot_colors_escapes_terminal_controls_in_a_skin_path() {
+    let path = format!("{}\u{1b}[31m", temp_path("escaped-skin").display());
+    let _ = std::fs::remove_file(&path);
+
+    let (colors, report) = boot_colors(Some(&path));
+
+    assert_eq!(colors, Colors::base());
+    let report = report.expect("a missing pack must be reported");
+    assert!(!report.contains('\u{1b}'), "{report}");
+    assert!(report.contains("\\u{1b}[31m"), "{report}");
+    assert!(report.contains("could not read"), "{report}");
+    assert!(report.contains("using the base skin"), "{report}");
+}
+
 // The missing-pack test above pins the read failure. A saved path that
 // reads but is not a zip is the other documented reject arm: it must
 // fall back to the base palette with a report naming the reason, not

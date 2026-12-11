@@ -189,9 +189,23 @@ impl Skin {
 /// contents are read.
 pub fn load_file(path: &Path) -> Result<Skin, SkinError> {
     let bytes = read_pack_file(path).map_err(|error| {
-        SkinError::new(None, format!("could not read {}: {error}", path.display()))
+        SkinError::new(
+            None,
+            format!(
+                "could not read {}: {error}",
+                escaped_report_text(&path.display().to_string())
+            ),
+        )
     })?;
     Skin::load(&bytes)
+}
+
+/// Text from a saved path or an archive entry name as a report carries it:
+/// debug-escaped, so a control character cannot reach the terminal raw. Both
+/// are file text another account can choose, and the skin reports go to the
+/// user's terminal at launch and from the Preferences row.
+pub(crate) fn escaped_report_text(text: &str) -> String {
+    text.escape_debug().to_string()
 }
 
 /// Reads a pack file without trusting its path or reported length.
@@ -567,7 +581,9 @@ fn parse_color(value: &str) -> Option<[u8; 3]> {
 
 /// A pack could not be loaded.
 ///
-/// The message names the offending entry when the problem belongs to one.
+/// The message names the offending entry when the problem belongs to one;
+/// both that entry name and a path the reason quotes are debug-escaped,
+/// since both are file text that reaches the terminal.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SkinError {
     entry: Option<String>,
@@ -586,7 +602,12 @@ impl SkinError {
 impl fmt::Display for SkinError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.entry {
-            Some(entry) => write!(formatter, "skin entry {entry}: {}", self.reason),
+            Some(entry) => write!(
+                formatter,
+                "skin entry {}: {}",
+                escaped_report_text(entry),
+                self.reason
+            ),
             None => write!(formatter, "skin pack: {}", self.reason),
         }
     }
@@ -680,6 +701,19 @@ mod tests {
         let message = error.to_string();
         assert!(message.contains(&path.display().to_string()), "{message}");
         assert!(message.contains("could not read"), "{message}");
+    }
+
+    // An entry name is archive text, and the launch and Preferences reports
+    // quote it: a name carrying terminal controls must read as text rather
+    // than drive the terminal.
+    #[test]
+    fn a_skin_error_escapes_terminal_controls_in_an_entry_name() {
+        let error = SkinError::new(Some("evil\u{1b}[31m.bmp"), "unusable");
+
+        let message = error.to_string();
+
+        assert!(!message.contains('\u{1b}'), "{message}");
+        assert!(message.contains("evil\\u{1b}[31m.bmp"), "{message}");
     }
 
     // `load_file` runs at launch and from the Preferences row on iced's update
