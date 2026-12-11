@@ -26,8 +26,8 @@ const MARQUEE_SEPARATOR: &str = "  ***  ";
 ///
 /// The bar shows the line whole while it fits [`MARQUEE_WIDTH`] and windows it
 /// when it does not, so this is the one measure both the view and the marquee
-/// timer read — the timer runs only while the line is too long, and the view
-/// windows exactly the lines the timer scrolls.
+/// timer read — the timer's scrolling ticks run only while the line is too
+/// long, and the view windows exactly the lines the timer scrolls.
 pub(in crate::ui::views) fn display_len(label: &str, artist: &str, number: &str) -> usize {
     number.chars().count()
         + label.chars().count()
@@ -42,10 +42,11 @@ pub(in crate::ui::views) fn display_len(label: &str, artist: &str, number: &str)
 /// and so has to scroll: the number prefix plus the combined artist and title
 /// exceed [`MARQUEE_WIDTH`] characters.
 ///
-/// The marquee timer runs only while this holds. A line that fits is shown
+/// The marquee timer scrolls only while this holds. A line that fits is shown
 /// whole, so ticking for it would advance an offset the view ignores — and
 /// every tick makes iced rebuild the whole visible screen, the library panel
-/// included while it shows.
+/// included while it shows. A volume flash can also run the timer, but it
+/// holds the offset rather than advancing it.
 pub fn needs_marquee(label: &str, artist: &str, number: &str) -> bool {
     display_len(label, artist, number) > MARQUEE_WIDTH
 }

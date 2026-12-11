@@ -226,9 +226,9 @@ fn options_navigation_routes_captured_search_keys_without_submitting() {
 }
 
 // The marquee timer advances the title window by one character without
-// scheduling any work. The timer itself runs only while the line is too long
-// to fit the LCD (see `the_marquee_timer_runs_only_while_the_line_needs_to_scroll`),
-// so every tick scrolls the bar.
+// scheduling any work. The timer itself runs only while the LCD needs a tick
+// (see `the_marquee_timer_runs_only_while_the_lcd_needs_a_tick`), so a tick
+// either scrolls the bar or counts down a volume flash.
 #[test]
 fn marquee_tick_advances_the_offset() {
     let (mut player, _state) = test_player();
@@ -241,11 +241,11 @@ fn marquee_tick_advances_the_offset() {
 
 // Every message makes iced rebuild the whole visible screen, the library panel
 // included while it shows, so the marquee timer must not run for a line that
-// fits the LCD whole: it would rebuild the UI four times a second to redraw a
-// bar that cannot change. The keyboard listener always runs, so the
-// subscription set is the four listeners until the line needs to scroll.
+// fits the LCD whole with no flash: it would rebuild the UI four times a second
+// to redraw a bar that cannot change. The keyboard listener always runs, so the
+// subscription set is the four listeners until the LCD needs a tick.
 #[test]
-fn the_marquee_timer_runs_only_while_the_line_needs_to_scroll() {
+fn the_marquee_timer_runs_only_while_the_lcd_needs_a_tick() {
     assert_eq!(subscription_count(Active::default()), 4);
     assert_eq!(
         subscription_count(Active {

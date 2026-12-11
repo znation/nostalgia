@@ -141,8 +141,8 @@ fn route_key(
 /// would advance nothing. Every message makes iced rebuild the whole visible
 /// screen (the library panel included while it shows), so an always-on timer
 /// would rebuild the UI four times a second to redraw a bar that cannot change.
-/// The timer is therefore subscribed only while the line needs to scroll, and
-/// dropped again once it fits.
+/// The timer is therefore subscribed only while the line needs to scroll or a
+/// volume flash counts down, and dropped again once neither holds.
 ///
 /// The position poll has the same shape: each tick and its replies rebuild the same whole screen,
 /// and a stopped player's view clears its current track's time readout (except the `--:--`

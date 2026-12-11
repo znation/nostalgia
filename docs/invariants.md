@@ -2155,18 +2155,20 @@ its internal id, whenever the id is in the known-track index:
   blank and keeps its fixed height until the backend reports both a position and a positive preview
   length.
 - A number-prefixed artist/title line longer than `MARQUEE_WIDTH` characters is windowed by
-  `views::now_playing::marquee_text`, advanced one character per `Message::MarqueeTick`, and
-  reset to the start by `TrackSelected`; the window wraps through `MARQUEE_SEPARATOR`
-  (`  ***  `), and a line that fits is shown whole and borrowed, never with the separator.
-- The marquee timer is subscribed only while the line needs to scroll: `WinampPlayer::needs_marquee`
-  measures the same number, label, and artist the bar renders, so a line that fits leaves the timer
-  out (every message makes iced rebuild the whole visible screen, the library panel included while
-  it shows), and the OPTIONS menu's `Autoscroll song name: Off` choice leaves it out for a too-long
-  line too: `marquee_autoscroll` false short-circuits `needs_marquee` ahead of the measure, so the
-  roller coasts to a stop at its last offset instead of resetting, and turning autoscroll back on
-  resumes the scroll from there. The hand-scroll title drag and the LCD tick's mixer-flash and
-  fade-out duties are untouched. The choice persists as `autoscroll=`; a missing or malformed line
-  falls back to autoscrolling.
+  `views::now_playing::marquee_text`, advanced one character per `Message::MarqueeTick` unless a
+  mixer flash is counting down, and reset to the start by `TrackSelected`; the window wraps through
+  `MARQUEE_SEPARATOR` (`  ***  `), and a line that fits is shown whole and borrowed, never with the
+  separator.
+- The marquee timer is subscribed while the LCD needs a tick: `WinampPlayer::needs_lcd_tick`
+  combines `needs_marquee` (which measures the same number, label, and artist the bar renders),
+  `mixer_flash_ticks`, and `fade_out_ticks`, so a line that fits with no flash and no fade leaves the
+  timer out (every message makes iced rebuild the whole visible screen, the library panel included
+  while it shows), and the OPTIONS menu's `Autoscroll song name: Off` choice leaves it out for a
+  too-long line too: `marquee_autoscroll` false short-circuits `needs_marquee` ahead of the measure,
+  so the roller coasts to a stop at its last offset instead of resetting, and turning autoscroll
+  back on resumes the scroll from there. The autoscroll choice gates only `needs_marquee`; the
+  hand-scroll title drag and the LCD tick's mixer-flash and fade-out duties still run. The choice
+  persists as `autoscroll=`; a missing or malformed line falls back to autoscrolling.
 - The position poll is subscribed only while there is a position to refresh:
   `WinampPlayer::needs_position_poll` includes it while playback is running, the backend still holds
   a preview (paused, even before its first position reply, so a seek can still move it), or a stored
@@ -2219,8 +2221,9 @@ when it scrolls). `views::now_playing::marquee_text` windows an overlong line, a
 Ctrl+T) by `shortcuts::message_for`) flips it without touching playback state.
 `views::now_playing::display_len` and `views::now_playing::needs_marquee` measure the line, and
 `ui::subscriptions::subscriptions` subscribes `marquee_ticks` only while that measure exceeds
-`MARQUEE_WIDTH`, and `position_ticks` only while `WinampPlayer::needs_position_poll` reports a
-preview whose position can still change. `audio::PlaybackFormat` carries the preview's sample rate,
+`MARQUEE_WIDTH` or a volume flash counts down (through `WinampPlayer::needs_lcd_tick`), and
+`position_ticks` only while `WinampPlayer::needs_position_poll` reports a preview whose position
+can still change. `audio::PlaybackFormat` carries the preview's sample rate,
 channel count, and average bitrate; `audio::preview::DecodedPreview` hands the download's encoded
 byte count to `format_for_source` in `src/audio/player/format.rs`, which reads the rate and channels
 from the decoded `rodio` source and computes the bitrate through `preview_bitrate_kbps` from the
@@ -2377,7 +2380,7 @@ rather than the panic unwinding the event loop.
 - `a_refused_spectrum_thread_reports_the_cause_and_the_loss` (in `src/ui/tests/timer_thread_tests.rs`)
 - `the_spectrum_thread_is_named_nostalgia_spectrum_poll` (in `src/ui/tests/timer_thread_tests.rs`)
 - `playback_spectrum_forwards_the_audio_output_spectrum` (in `src/apple_music/tests/audio_forwarding.rs`)
-- `the_marquee_timer_runs_only_while_the_line_needs_to_scroll` (in `src/ui/tests/subscriptions_tests.rs`)
+- `the_marquee_timer_runs_only_while_the_lcd_needs_a_tick` (in `src/ui/tests/subscriptions_tests.rs`)
 - `track_selected_resets_the_marquee_offset` (in `src/ui/tests/subscriptions_tests.rs`)
 - `a_refused_marquee_thread_ends_the_tick_stream_instead_of_panicking` (in `src/ui/tests/timer_thread_tests.rs`)
 - `a_refused_marquee_thread_reports_the_cause_and_the_loss` (in `src/ui/tests/timer_thread_tests.rs`)
@@ -4234,14 +4237,16 @@ held, the Now Playing LCD draws that slider's live level (`Volume: 72%`, `Balanc
 held, and a mixer drag wins if both were set; without a `playback_duration` the title stays; the
 glyph, elapsed readout, and total stay. The release shows the
 title again. The EQ on/off button and preset picks never set the readout. The global arrow-key
-handlers and wheel never set the readout; a slider's own arrow-key or Ctrl+wheel change message
-does. `subscriptions::mixer_key_message` turns a navigation key press
+handlers and wheel do not set `mixer_drag`; a volume nudge from either shows the timed
+`Volume: N%` flash instead (see `## Volume wheel`), while a slider's own arrow-key or Ctrl+wheel
+change message sets the drag readout. `subscriptions::mixer_key_message` turns a navigation key press
 (arrows, Home/End, Page) into `MixerReleased` and is always subscribed, because the slider sets the
 readout during the event it must then see; other keys send nothing. `subscriptions::mixer_wheel_message`
 does the same for a wheel roll but is subscribed only while a readout shows (the
 `mixer_readout_showing` argument of `subscriptions`), so plain list scrolling rebuilds no screen.
 Known limit: the Ctrl+wheel change that sets a readout leaves it until the next wheel roll or
-navigation key. The marquee timer is off during a drag, seek drags included. Nothing is persisted.
+navigation key. `marquee_offset` does not advance during a drag, seek drags included; an active
+volume flash still counts down and holds it. Nothing is persisted.
 Known limit: iced sends no release if a slider is removed mid-drag, so
 the readout would then stay until the next mixer-slider release.
 

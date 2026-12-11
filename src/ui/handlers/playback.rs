@@ -409,9 +409,13 @@ fn preload_failure_report(url: &str, error: &impl std::fmt::Display) -> String {
     format!("preview preload of {url:?} failed: {error}")
 }
 
-/// The marquee timer only advances the title window, and it runs only while
-/// the line is too long to fit the LCD's character budget (see
-/// `crate::ui::subscriptions::subscriptions`), so every tick scrolls the bar.
+/// The marquee timer's tick: while a mixer flash is counting down, spend the
+/// tick on the flash and hold the title window, so the title resumes where it
+/// paused; otherwise advance the title window by one character. The timer also
+/// counts down a running fade-out (see `fade::fade_out_tick`), and is
+/// subscribed while the line is too long to fit the LCD's character budget, a
+/// mixer flash shows, or a fade-out is running (see
+/// `crate::ui::subscriptions::subscriptions`).
 pub(in crate::ui) fn marquee_tick(player: &mut WinampPlayer) -> Task<Message> {
     let fade = fade::fade_out_tick(player);
     if player.mixer_flash_ticks > 0 {

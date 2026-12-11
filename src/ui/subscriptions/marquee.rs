@@ -1,5 +1,5 @@
 //! The Now Playing marquee timer: the tick that advances the title window
-//! while the line is too long to fit the LCD.
+//! while the line is too long to fit the LCD, and counts down a volume flash.
 //!
 //! Like the other timers, it feeds iced from the shared std-thread tick source
 //! in [`super::ticks`], because iced's timed subscription is gated behind
@@ -11,8 +11,9 @@ use super::ticks;
 use crate::ui::Message;
 
 /// How often the Now Playing title window advances one character while an
-/// overlong line scrolls. The timer runs only while the line is too long to
-/// fit the LCD's character budget (see [`super::subscriptions`]).
+/// overlong line scrolls. The timer also runs while a volume flash counts down;
+/// otherwise it runs only while the line is too long to fit the LCD's character
+/// budget (see [`super::subscriptions`]).
 pub(in crate::ui) const MARQUEE_TICK: Duration = Duration::from_millis(250);
 
 /// A subscription that emits [`Message::MarqueeTick`] once per [`MARQUEE_TICK`]. iced's timed

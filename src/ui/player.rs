@@ -187,9 +187,10 @@ pub(in crate::ui) struct WinampPlayer {
     /// How far an overlong Now Playing title has scrolled: the character
     /// offset `views::view_now_playing` windows the combined number, artist,
     /// and title line by.
-    /// `Message::MarqueeTick` advances it, and a `TrackSelected` resets it so
-    /// a new song starts at the beginning of its title. The view ignores it
-    /// whenever the line fits the LCD's character budget.
+    /// `Message::MarqueeTick` advances it unless a volume flash is counting
+    /// down, and a `TrackSelected` resets it so a new song starts at the
+    /// beginning of its title. The view ignores it whenever the line fits the
+    /// LCD's character budget.
     pub(in crate::ui) marquee_offset: usize,
     /// The hand-scroll drag of an overlong Now Playing title while the left button is held, or
     /// `None`. The marquee timer pauses for its duration, and a new selection clears it.
