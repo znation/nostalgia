@@ -1,0 +1,323 @@
+//! Tests for reading and decoding a skin pack.
+
+use std::io::Write;
+
+use super::*;
+
+const FACE: [u8; 3] = [0x10, 0x10, 0x20];
+const OTHER: [u8; 3] = [0x40, 0x50, 0x60];
+const GLYPH: [u8; 3] = [0x00, 0xcc, 0x44];
+
+#[test]
+fn loads_a_pack_with_bmp_images_and_color_tables() {
+    let main = bmp_8(2, 2, &[FACE, OTHER], &[0, 0, 0, 1]);
+    let numbers = bmp_24(2, -2, &[[0, 0, 0], GLYPH, GLYPH, GLYPH]);
+    let text = bmp_8(2, 1, &[GLYPH], &[0, 0]);
+    let pledit = b"[Text]\r\nNormal=#aabbcc\r\nCurrent=32, 64, 128\r\n\
+        NormalBG=#000010\r\nSelectedBG=#204080\r\nMbFG=1,2,3\r\n\
+        MbBG=#112233\r\nBogus=not-a-color\r\n";
+    let vis: String = (0..24).map(|row| format!("{row},0,0\n")).collect();
+    let vis = format!("not a row\n{vis}");
+    let pack = zip_of(&[
+        ("MAIN.BMP", &main),
+        ("numbers.bmp", &numbers),
+        ("Text.BMP", &text),
+        ("Pledit.TXT", pledit),
+        ("viscolor.txt", vis.as_bytes()),
+    ]);
+
+    let skin = Skin::load(&pack).expect("pack should load");
+
+    let main = &skin.images["main.bmp"];
+    assert_eq!((main.width, main.height), (2, 2));
+    assert_eq!(main.pixel(0, 0), Some(FACE));
+    assert_eq!(main.pixel(1, 1), Some(OTHER));
+    assert_eq!(main.pixel(2, 0), None);
+    assert_eq!(main.pixel(0, 2), None);
+    assert_eq!(main.dominant_color(), Some(FACE));
+
+    let numbers = &skin.images["numbers.bmp"];
+    assert_eq!(numbers.pixel(0, 0), Some([0, 0, 0]));
+    assert_eq!(numbers.pixel(1, 0), Some(GLYPH));
+    assert_eq!(numbers.pixel(0, 1), Some(GLYPH));
+    assert_eq!(numbers.dominant_color_except([0, 0, 0]), Some(GLYPH));
+
+    assert_eq!(skin.images["text.bmp"].pixel(1, 0), Some(GLYPH));
+    assert_eq!(skin.playlist.normal, Some([0xaa, 0xbb, 0xcc]));
+    assert_eq!(skin.playlist.current, Some([32, 64, 128]));
+    assert_eq!(skin.playlist.normal_bg, Some([0x00, 0x00, 0x10]));
+    assert_eq!(skin.playlist.selected_bg, Some([0x20, 0x40, 0x80]));
+    assert_eq!(skin.playlist.mb_fg, Some([1, 2, 3]));
+    assert_eq!(skin.playlist.mb_bg, Some([0x11, 0x22, 0x33]));
+    assert_eq!(skin.vis.len(), 24);
+    assert_eq!(skin.vis[0], [0, 0, 0]);
+    assert_eq!(skin.vis[23], [23, 0, 0]);
+}
+
+#[test]
+fn a_pack_with_only_main_bmp_has_empty_optional_tables() {
+    let main = bmp_8(1, 1, &[FACE], &[0]);
+    let pack = zip_of(&[("main.bmp", &main)]);
+    let skin = Skin::load(&pack).expect("main.bmp alone is enough");
+    assert_eq!(skin.images.len(), 1);
+    assert_eq!(skin.playlist, PlaylistColors::default());
+    assert!(skin.vis.is_empty());
+}
+
+#[test]
+fn reads_a_pack_from_the_path_it_is_given() {
+    let path = temp_path("skin-present");
+    let main = bmp_8(1, 1, &[FACE], &[0]);
+    std::fs::write(&path, zip_of(&[("main.bmp", &main)])).unwrap();
+
+    let skin = load_file(&path).expect("the written pack should load");
+
+    assert_eq!(skin.images["main.bmp"].dominant_color(), Some(FACE));
+    std::fs::remove_file(&path).unwrap();
+}
+
+#[test]
+fn load_file_names_a_missing_path() {
+    let path = temp_path("skin-missing");
+    let _ = std::fs::remove_file(&path);
+    let error = load_file(&path).unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains(&path.display().to_string()), "{message}");
+    assert!(message.contains("could not read"), "{message}");
+}
+
+// An entry name is archive text, and the launch and Preferences reports
+// quote it: a name carrying terminal controls must read as text rather
+// than drive the terminal.
+#[test]
+fn a_skin_error_escapes_terminal_controls_in_an_entry_name() {
+    let error = SkinError::new(Some("evil\u{1b}[31m.bmp"), "unusable");
+
+    let message = error.to_string();
+
+    assert!(!message.contains('\u{1b}'), "{message}");
+    assert!(message.contains("evil\\u{1b}[31m.bmp"), "{message}");
+}
+
+// `load_file` runs at launch and from the Preferences row on iced's update
+// thread, and the saved path can sit in a settings directory a legacy
+// install left group-writable. Before the cap it read the whole file into
+// memory before discovering it was not a zip; a sparse file reports the
+// oversize without writing it to disk.
+#[test]
+fn load_file_refuses_a_pack_file_larger_than_the_cap() {
+    let path = temp_path("skin-oversized");
+    let file = std::fs::File::create(&path).unwrap();
+    file.set_len(MAX_PACK_BYTES + 1).unwrap();
+    drop(file);
+
+    let error = load_file(&path).unwrap_err();
+    let message = error.to_string();
+    let _ = std::fs::remove_file(&path);
+
+    assert!(message.contains(&path.display().to_string()), "{message}");
+    assert!(message.contains("larger than the 64 MiB cap"), "{message}");
+}
+
+// A FIFO planted at the saved pack path used to make `std::fs::read` wait
+// for a writer forever, freezing iced's update thread at launch; a symlink
+// to `/dev/zero` would have been read until memory ran out. The read must
+// refuse the non-regular file on the opened handle instead.
+#[cfg(unix)]
+#[test]
+fn load_file_refuses_a_non_regular_pack_file_without_blocking() {
+    let path = temp_path("skin-fifo");
+    rustix::fs::mkfifoat(
+        rustix::fs::CWD,
+        &path,
+        rustix::fs::Mode::from_raw_mode(0o600),
+    )
+    .unwrap();
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let thread_path = path.clone();
+    std::thread::spawn(move || {
+        let message = match load_file(&thread_path) {
+            Ok(_) => String::new(),
+            Err(error) => error.to_string(),
+        };
+        let _ = sender.send(message);
+    });
+
+    let message = receiver
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("a non-regular pack path must be refused without waiting for a writer");
+    let _ = std::fs::remove_file(&path);
+    assert!(message.contains("not a regular file"), "{message}");
+}
+
+#[test]
+fn rejects_bytes_that_are_not_a_zip() {
+    let error = Skin::load(b"not a zip archive").unwrap_err();
+    assert!(error.to_string().contains("zip"), "{error}");
+}
+
+#[test]
+fn rejects_a_pack_without_main_bmp() {
+    let numbers = bmp_24(2, 1, &[GLYPH, GLYPH]);
+    let pack = zip_of(&[("numbers.bmp", &numbers)]);
+    let error = Skin::load(&pack).unwrap_err();
+    assert!(error.to_string().contains("main.bmp"), "{error}");
+}
+
+#[test]
+fn rejects_an_unsupported_bmp_depth_naming_the_entry() {
+    let main = bmp_32(2, 2);
+    let pack = zip_of(&[("main.bmp", &main)]);
+    let error = Skin::load(&pack).unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("main.bmp"), "{message}");
+    assert!(message.contains("32"), "{message}");
+}
+
+#[test]
+fn rejects_a_compressed_bmp_naming_the_entry() {
+    let mut main = bmp_8(1, 1, &[FACE], &[0]);
+    main[30..34].copy_from_slice(&1u32.to_le_bytes());
+    let pack = zip_of(&[("main.bmp", &main)]);
+    let error = Skin::load(&pack).unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("main.bmp"), "{message}");
+    assert!(message.contains("compression"), "{message}");
+}
+
+// An 8-bit pixel indexes the palette it declares, and a pack can name an
+// index the palette does not have. That must be a load error naming the
+// entry, not a panic while the palette is looked up on the update thread.
+#[test]
+fn rejects_an_8bit_pixel_index_outside_its_palette() {
+    let main = bmp_8(1, 1, &[FACE], &[1]);
+    let pack = zip_of(&[("main.bmp", &main)]);
+    let error = Skin::load(&pack).unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("main.bmp"), "{message}");
+    assert!(message.contains("palette index 1"), "{message}");
+}
+
+// The declared palette count sizes the palette read, so a count past the
+// 8-bit ceiling must be refused before any color is read from the entry.
+#[test]
+fn rejects_a_palette_declaring_more_than_256_colors() {
+    let mut main = bmp_8(1, 1, &[FACE], &[0]);
+    main[46..50].copy_from_slice(&257u32.to_le_bytes());
+    let pack = zip_of(&[("main.bmp", &main)]);
+    let error = Skin::load(&pack).unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("main.bmp"), "{message}");
+    assert!(message.contains("257"), "{message}");
+}
+
+#[test]
+fn rejects_a_pack_over_the_entry_cap() {
+    let names: Vec<String> = (0..=MAX_ENTRIES).map(|i| format!("{i}.bin")).collect();
+    let pack = zip_of_names(&names);
+    let error = Skin::load(&pack).unwrap_err();
+    assert!(error.to_string().contains("entries"), "{error}");
+}
+
+#[test]
+fn rejects_an_entry_over_the_size_cap_naming_it() {
+    let oversized = vec![0u8; MAX_ENTRY_BYTES as usize + 1];
+    let pack = zip_of(&[("main.bmp", &oversized)]);
+    let error = Skin::load(&pack).unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("main.bmp"), "{message}");
+    assert!(message.contains("size"), "{message}");
+}
+
+fn temp_path(label: &str) -> std::path::PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    std::env::temp_dir().join(format!("nostalgia-{label}-{}-{nanos}", std::process::id()))
+}
+
+fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for (name, data) in entries {
+        writer.start_file(*name, options).unwrap();
+        writer.write_all(data).unwrap();
+    }
+    writer.finish().unwrap().into_inner()
+}
+
+fn zip_of_names(names: &[String]) -> Vec<u8> {
+    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for name in names {
+        writer.start_file(name, options).unwrap();
+        writer.write_all(b"x").unwrap();
+    }
+    writer.finish().unwrap().into_inner()
+}
+
+/// A 40-byte BITMAPINFOHEADER plus file header, sized for `stride` rows.
+fn bmp_file(width: i32, height: i32, bpp: u16, stride: usize, pixel_offset: usize) -> Vec<u8> {
+    let rows = height.unsigned_abs() as usize;
+    let file_len = pixel_offset + stride * rows;
+    let mut bytes = vec![0u8; file_len];
+    bytes[0..2].copy_from_slice(b"BM");
+    bytes[2..6].copy_from_slice(&(file_len as u32).to_le_bytes());
+    bytes[10..14].copy_from_slice(&(pixel_offset as u32).to_le_bytes());
+    bytes[14..18].copy_from_slice(&40u32.to_le_bytes());
+    bytes[18..22].copy_from_slice(&width.to_le_bytes());
+    bytes[22..26].copy_from_slice(&height.to_le_bytes());
+    bytes[26..28].copy_from_slice(&1u16.to_le_bytes());
+    bytes[28..30].copy_from_slice(&bpp.to_le_bytes());
+    bytes[34..38].copy_from_slice(&((stride * rows) as u32).to_le_bytes());
+    bytes
+}
+
+fn bmp_8(width: i32, height: i32, palette: &[[u8; 3]], indices: &[u8]) -> Vec<u8> {
+    let width_u = width.unsigned_abs() as usize;
+    let rows = height.unsigned_abs() as usize;
+    let stride = width_u.div_ceil(4) * 4;
+    let pixel_offset = 54 + palette.len() * 4;
+    let mut bytes = bmp_file(width, height, 8, stride, pixel_offset);
+    bytes[46..50].copy_from_slice(&(palette.len() as u32).to_le_bytes());
+    for (index, color) in palette.iter().enumerate() {
+        let offset = 54 + index * 4;
+        bytes[offset] = color[2];
+        bytes[offset + 1] = color[1];
+        bytes[offset + 2] = color[0];
+    }
+    for y in 0..rows {
+        let file_row = if height > 0 { rows - 1 - y } else { y };
+        for x in 0..width_u {
+            bytes[pixel_offset + file_row * stride + x] = indices[y * width_u + x];
+        }
+    }
+    bytes
+}
+
+fn bmp_24(width: i32, height: i32, pixels: &[[u8; 3]]) -> Vec<u8> {
+    let width_u = width.unsigned_abs() as usize;
+    let rows = height.unsigned_abs() as usize;
+    let stride = (width_u * 3).div_ceil(4) * 4;
+    let mut bytes = bmp_file(width, height, 24, stride, 54);
+    for y in 0..rows {
+        let file_row = if height > 0 { rows - 1 - y } else { y };
+        for x in 0..width_u {
+            let color = pixels[y * width_u + x];
+            let offset = 54 + file_row * stride + x * 3;
+            bytes[offset] = color[2];
+            bytes[offset + 1] = color[1];
+            bytes[offset + 2] = color[0];
+        }
+    }
+    bytes
+}
+
+fn bmp_32(width: i32, height: i32) -> Vec<u8> {
+    let width_u = width.unsigned_abs() as usize;
+    let stride = width_u * 4;
+    bmp_file(width, height, 32, stride, 54)
+}

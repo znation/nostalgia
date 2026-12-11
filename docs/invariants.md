@@ -1694,7 +1694,7 @@ nothing.
 
 **Enforced by.** `theme::boot_colors` and `theme::install_colors` in `src/ui/theme/boot.rs`, called by
 `init_ui` in `src/ui/mod.rs` before the iced application is built; `Colors::from_skin` in
-`src/ui/theme/skin.rs`; `Skin::load_file` in `src/skin.rs`; `Settings::skin` and the `skin=` codec in
+`src/ui/theme/skin.rs`; `Skin::load_file` in `src/skin/mod.rs`; `Settings::skin` and the `skin=` codec in
 `src/settings.rs` and `src/settings/text/{encode,mod}.rs`.
 
 **Pinned by.**
@@ -1705,11 +1705,11 @@ nothing.
 - `boot_colors_reports_an_unparseable_pack_and_keeps_the_base_palette` (in `src/ui/theme/tests.rs`)
 - `boot_colors_escapes_terminal_controls_in_a_skin_path` (in `src/ui/theme/tests.rs`)
 - `boot_colors_maps_a_readable_pack_without_a_report` (in `src/ui/theme/tests.rs`)
-- `reads_a_pack_from_the_path_it_is_given` (in `src/skin.rs`)
-- `load_file_names_a_missing_path` (in `src/skin.rs`)
-- `a_skin_error_escapes_terminal_controls_in_an_entry_name` (in `src/skin.rs`)
-- `load_file_refuses_a_pack_file_larger_than_the_cap` (in `src/skin.rs`)
-- `load_file_refuses_a_non_regular_pack_file_without_blocking` (in `src/skin.rs`)
+- `reads_a_pack_from_the_path_it_is_given` (in `src/skin/tests.rs`)
+- `load_file_names_a_missing_path` (in `src/skin/tests.rs`)
+- `a_skin_error_escapes_terminal_controls_in_an_entry_name` (in `src/skin/tests.rs`)
+- `load_file_refuses_a_pack_file_larger_than_the_cap` (in `src/skin/tests.rs`)
+- `load_file_refuses_a_non_regular_pack_file_without_blocking` (in `src/skin/tests.rs`)
 - `skin_path_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)
 - `a_launch_skin_is_carried_into_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
 

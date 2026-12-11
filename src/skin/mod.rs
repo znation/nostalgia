@@ -1,0 +1,304 @@
+//! Reading a Winamp `.wsz` skin pack.
+//!
+//! A `.wsz` is a zip archive of classic-skin bitmaps plus two text color
+//! tables. [`Skin::load`] reads the zip and decodes the uncompressed
+//! (`BI_RGB`) 8- and 24-bit BMPs a classic skin uses. The launch reads the pack
+//! named by the saved `skin=` path and maps its colors into the chrome palette;
+//! no view draws the pack's bitmaps yet. A pack is untrusted input from disk, so
+//! [`load_file`] reads it without trusting its path or reported length — a
+//! nonblocking open of a regular file, capped in bytes — and the loader caps the
+//! archive's entry count and declared sizes and rejects any other BMP depth or
+//! compression before allocating pixel storage. The file it reads from disk
+//! must be a regular file no larger than the read cap, so a FIFO or an oversized
+//! path cannot stall the UI thread or be read without bound.
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::io::{self, Cursor, Read};
+use std::path::Path;
+
+/// The images a classic skin may supply, in canonical lower-case form.
+const IMAGE_NAMES: [&str; 15] = [
+    "main.bmp",
+    "titlebar.bmp",
+    "cbuttons.bmp",
+    "text.bmp",
+    "numbers.bmp",
+    "playpaus.bmp",
+    "shufrep.bmp",
+    "posbar.bmp",
+    "volume.bmp",
+    "balance.bmp",
+    "eqmain.bmp",
+    "eq_ex.bmp",
+    "pledit.bmp",
+    "monoster.bmp",
+    "video.bmp",
+];
+
+/// The playlist color table.
+const PLAYLIST_NAME: &str = "pledit.txt";
+
+/// The visualizer palette.
+const VISCOLOR_NAME: &str = "viscolor.txt";
+
+/// The most entries one pack may contain.
+const MAX_ENTRIES: usize = 64;
+
+/// The largest declared uncompressed size of one pack entry.
+const MAX_ENTRY_BYTES: u64 = 8 * 1024 * 1024;
+
+/// The largest declared uncompressed size of all entries together.
+const MAX_TOTAL_BYTES: u64 = 32 * 1024 * 1024;
+
+/// The largest `.wsz` file [`load_file`] will read from disk.
+///
+/// A classic pack is under a megabyte, and the archive's declared entries are
+/// already capped at [`MAX_TOTAL_BYTES`]; this leaves room for the zip's
+/// headers and central directory while bounding a path that names an
+/// accidental or oversized file before its bytes are read into memory. Both
+/// [`load_file`] callers — the launch install in `init_ui` and the Preferences
+/// row's check — run on iced's update thread, and the saved path can sit in a
+/// settings directory a legacy install left group-writable, so a huge file, a
+/// device, or a FIFO there must not be read into memory or waited on.
+const MAX_PACK_BYTES: u64 = 64 * 1024 * 1024;
+
+/// The largest width or height of a decoded BMP, in pixels.
+const MAX_DIMENSION: u32 = 4096;
+
+/// A loaded skin pack.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Skin {
+    /// The decoded images, keyed by their canonical lower-case file name.
+    pub images: BTreeMap<String, Image>,
+    /// The colors the pack's `pledit.txt` supplies.
+    pub playlist: PlaylistColors,
+    /// The `r,g,b` rows from `viscolor.txt`, in file order.
+    pub vis: Vec<[u8; 3]>,
+}
+
+impl Skin {
+    /// Reads a pack from its zip bytes.
+    ///
+    /// Only `main.bmp` is required; any of [`IMAGE_NAMES`], the playlist
+    /// table, and the visualizer palette may be absent. Entry names are
+    /// matched case-insensitively and stored in canonical lower-case form.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SkinError`] when `bytes` is not a zip, the pack exceeds an
+    /// entry or size cap, an image is not a supported uncompressed BMP, or the
+    /// pack has no `main.bmp`.
+    pub fn load(bytes: &[u8]) -> Result<Skin, SkinError> {
+        let mut archive = zip::ZipArchive::new(Cursor::new(bytes))
+            .map_err(|error| SkinError::new(None, format!("not a zip archive: {error}")))?;
+        if archive.len() > MAX_ENTRIES {
+            return Err(SkinError::new(
+                None,
+                format!(
+                    "pack has {} entries, more than the {MAX_ENTRIES} allowed",
+                    archive.len()
+                ),
+            ));
+        }
+
+        let mut entries = BTreeMap::new();
+        let mut total = 0u64;
+        for index in 0..archive.len() {
+            let entry = archive
+                .by_index_raw(index)
+                .map_err(|error| SkinError::new(None, format!("entry {index}: {error}")))?;
+            let name = entry
+                .name()
+                .map_err(|error| {
+                    SkinError::new(None, format!("entry {index}: unusable name: {error}"))
+                })?
+                .to_ascii_lowercase();
+            let size = entry.size();
+            if size > MAX_ENTRY_BYTES {
+                return Err(SkinError::new(
+                    Some(&name),
+                    format!(
+                        "declared size {size} exceeds the {MAX_ENTRY_BYTES}-byte per-entry cap"
+                    ),
+                ));
+            }
+            total = total.saturating_add(size);
+            if total > MAX_TOTAL_BYTES {
+                return Err(SkinError::new(
+                    Some(&name),
+                    format!("pack's declared size exceeds the {MAX_TOTAL_BYTES}-byte cap"),
+                ));
+            }
+            if is_known(&name) {
+                entries.insert(name, (index, size));
+            }
+        }
+
+        let mut images = BTreeMap::new();
+        let mut playlist = PlaylistColors::default();
+        let mut vis = Vec::new();
+        for (name, (index, size)) in entries {
+            let entry = archive.by_index(index).map_err(|error| {
+                SkinError::new(Some(&name), format!("could not open entry: {error}"))
+            })?;
+            let mut data = Vec::new();
+            entry
+                .take(size + 1)
+                .read_to_end(&mut data)
+                .map_err(|error| {
+                    SkinError::new(Some(&name), format!("could not read entry: {error}"))
+                })?;
+            if data.len() as u64 > size {
+                return Err(SkinError::new(
+                    Some(&name),
+                    "entry holds more data than its declared size",
+                ));
+            }
+            match name.as_str() {
+                PLAYLIST_NAME => playlist = PlaylistColors::parse(&data),
+                VISCOLOR_NAME => vis = parse_viscolor(&data),
+                _ => {
+                    let image = Image::decode(&name, &data)?;
+                    images.insert(name, image);
+                }
+            }
+        }
+
+        if !images.contains_key("main.bmp") {
+            return Err(SkinError::new(Some("main.bmp"), "pack has no main.bmp"));
+        }
+        Ok(Skin {
+            images,
+            playlist,
+            vis,
+        })
+    }
+}
+
+/// Reads a pack from the file at `path`.
+///
+/// This is the launch path's entry point: it reads the file and hands the
+/// bytes to [`Skin::load`], naming the path when the file cannot be read.
+///
+/// # Errors
+///
+/// Returns [`SkinError`] when the file cannot be read or [`Skin::load`]
+/// rejects its bytes. A path that is not a regular file, or whose file is
+/// larger than [`MAX_PACK_BYTES`], is reported as unreadable before its
+/// contents are read.
+pub fn load_file(path: &Path) -> Result<Skin, SkinError> {
+    let bytes = read_pack_file(path).map_err(|error| {
+        SkinError::new(
+            None,
+            format!(
+                "could not read {}: {error}",
+                escaped_report_text(&path.display().to_string())
+            ),
+        )
+    })?;
+    Skin::load(&bytes)
+}
+
+/// Text from a saved path or an archive entry name as a report carries it:
+/// debug-escaped, so a control character cannot reach the terminal raw. Both
+/// are file text another account can choose, and the skin reports go to the
+/// user's terminal at launch and from the Preferences row.
+pub(crate) fn escaped_report_text(text: &str) -> String {
+    text.escape_debug().to_string()
+}
+
+/// Reads a pack file without trusting its path or reported length.
+///
+/// The open is nonblocking on Unix and the metadata comes from the opened
+/// handle, so a path swapped between naming and opening still cannot make the
+/// read block on a FIFO, and a character device such as `/dev/zero` is refused
+/// rather than read forever. The length check and the bounded read both enforce
+/// the cap, so a file whose reported length is unreliable (a device may report
+/// zero) is still bounded.
+fn read_pack_file(path: &Path) -> io::Result<Vec<u8>> {
+    let mut options = std::fs::File::options();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32);
+    }
+    let file = options.open(path)?;
+    let metadata = file.metadata()?;
+    if !metadata.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "the skin pack path is not a regular file",
+        ));
+    }
+    if metadata.len() > MAX_PACK_BYTES {
+        return Err(oversized_pack_error());
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_PACK_BYTES + 1).read_to_end(&mut bytes)?;
+    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_PACK_BYTES {
+        return Err(oversized_pack_error());
+    }
+    Ok(bytes)
+}
+
+/// The error for a pack file larger than [`MAX_PACK_BYTES`], naming the cap so
+/// the launch and Preferences reports explain why the file was not read.
+fn oversized_pack_error() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!(
+            "the skin pack is larger than the {} MiB cap",
+            MAX_PACK_BYTES / (1024 * 1024)
+        ),
+    )
+}
+fn is_known(name: &str) -> bool {
+    IMAGE_NAMES.contains(&name) || name == PLAYLIST_NAME || name == VISCOLOR_NAME
+}
+
+mod colors;
+mod image;
+#[cfg(test)]
+mod tests;
+
+pub use colors::PlaylistColors;
+use colors::parse_viscolor;
+pub use image::Image;
+
+/// A pack could not be loaded.
+///
+/// The message names the offending entry when the problem belongs to one;
+/// both that entry name and a path the reason quotes are debug-escaped,
+/// since both are file text that reaches the terminal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SkinError {
+    entry: Option<String>,
+    reason: String,
+}
+
+impl SkinError {
+    fn new(entry: Option<&str>, reason: impl Into<String>) -> Self {
+        Self {
+            entry: entry.map(str::to_string),
+            reason: reason.into(),
+        }
+    }
+}
+
+impl fmt::Display for SkinError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match &self.entry {
+            Some(entry) => write!(
+                formatter,
+                "skin entry {}: {}",
+                escaped_report_text(entry),
+                self.reason
+            ),
+            None => write!(formatter, "skin pack: {}", self.reason),
+        }
+    }
+}
+
+impl std::error::Error for SkinError {}
