@@ -4073,10 +4073,11 @@ per-control prose itself lives only in `docs/usage.md`, and the live letters are
 - `the_usage_prose_scan_ignores_a_cli_flag_name` (in `src/repo_hygiene.rs`)
 - `the_readme_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
 
-**History.** Reconstructed from the `BUGS.md` entry reporting that README called the `O` and `I`
-letters decorative while `src/ui/views/now_playing/indicator.rs` wired them to the options menu and
-the File info panel; that README prose was already trimmed out in `6ab8f88c6` before the entry was
-filed, so the guarantee recorded here is the one that keeps the duplicate from growing back.
+**History.** Reconstructed from the `BUGS-FIXED.md` entry reporting that README called the `O` and
+`I` letters decorative while `src/ui/views/now_playing/indicator.rs` wired them to the options
+menu and the File info panel; that README prose was already trimmed out in `6ab8f88c6` before the
+entry was filed, so the guarantee recorded here is the one that keeps the duplicate from growing
+back.
 
 ## Sign-in server
 

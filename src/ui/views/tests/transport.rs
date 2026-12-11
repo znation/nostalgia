@@ -463,7 +463,7 @@ fn repeat_face_glyph_measures_and_paints_the_loop_icon() {
 // reports is its own box, not the word's advance: measured against the 92 px
 // pin this test used to check, the fragment read the leftover 58 px while iced
 // still painted `SHUFFLE` at its full 76 px advance, so the final `E` landed
-// outside the chrome (the qa capture filed in BUGS.md on 2026-12-05). So the
+// outside the chrome (the qa capture filed in BUGS-FIXED.md on 2026-12-05). So the
 // pin's fit is pinned two ways: the fragment must be the label's full
 // Silkscreen advance (76.0, the value
 // `transport_tooltip_words_and_shuffle_label_draw_the_silkscreen_face` pins),
