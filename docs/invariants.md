@@ -1864,8 +1864,9 @@ running against the same file, a save merges field by field with the file curren
 field whose value differs from the store's load-time snapshot keeps this process's value, and a
 field this process left alone takes the on-disk value, so two players changing different
 settings keep each other's changes (`FileStore`'s `merged_for_save` and
-`Settings::merged_with`; test
-`a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` in
+`Settings::merged_with`; tests
+`a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` and
+`a_save_keeps_a_visualization_window_size_another_store_changed_since_this_store_loaded` in
 `src/settings/file_store/tests.rs`). The merge is skipped when the file cannot be read or has
 any unusable line, and a field changed and then changed back to its load-time value takes the
 file's value, since the snapshot carries no edit history. An

@@ -5,6 +5,27 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Settings merge omits the visualization window size, so the crate does not build and a save would revert another player's resize (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** At the tip that merged the two-player settings merge with the visualization-window-size
+persistence, `cargo check` fails with `error[E0063]: missing field 'visualization_window_size' in
+initializer of 'settings::Settings'` at `src/settings.rs:887`: the merge's exhaustive field list
+predates the newer setting. A save from a player that had not resized would also revert another
+player's remembered size instead of merging it.
+
+**Cause.** `Settings::merged_with` lists every field explicitly, and that list omitted
+`visualization_window_size`.
+
+**Fix.** The merge now keeps this process's size when it changed since load and otherwise takes
+the file's value, like every other field. `docs/invariants.md` `## Settings persistence` names the
+new test. The regression test
+`a_save_keeps_a_visualization_window_size_another_store_changed_since_this_store_loaded` seeds
+480×270, has one store resize to 700×420, has a second store change only the volume, and checks
+both survive; before the fix its test build failed with the error above, and after it the test
+passes.
+
+**Validation gap:** none — `cargo check` and the new test reproduced the failure directly.
+
 ### Two players sharing a settings file overwrite each other's changes (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** With two players running against one `settings.ini`, each saves a whole snapshot

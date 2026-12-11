@@ -981,6 +981,11 @@ impl Settings {
                 &base.visualization_window_position,
                 &theirs.visualization_window_position,
             ),
+            visualization_window_size: merged_field(
+                &self.visualization_window_size,
+                &base.visualization_window_size,
+                &theirs.visualization_window_size,
+            ),
             library_view: merged_field(
                 &self.library_view,
                 &base.library_view,

@@ -524,6 +524,52 @@ fn a_save_keeps_a_setting_another_store_changed_since_this_store_loaded() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// The visualization window's remembered size is one of the fields a save
+// merges with the file, like volume and balance. Without a merge arm for it,
+// the second player's stale copy would revert the first player's resize.
+#[test]
+fn a_save_keeps_a_visualization_window_size_another_store_changed_since_this_store_loaded() {
+    let root = temporary_root("two-players-visualization-size");
+    std::fs::create_dir_all(&root).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(&root, permissions).unwrap();
+    }
+    let path = root.join("settings.ini");
+
+    FileStore::at(path.clone()).save(&Settings::from_text(
+        "volume=0.25\nvisualization_window_size=480,270\n",
+    ));
+
+    let first = FileStore::at(path.clone());
+    let second = FileStore::at(path.clone());
+    let first_base = first.load().expect("the seeded file is readable");
+    let second_base = second.load().expect("the seeded file is readable");
+    assert_eq!(first_base, second_base);
+
+    // The first player resizes the visualization window and saves.
+    let mut from_first = first_base.clone();
+    from_first.set_visualization_window_size(Some((700.0, 420.0)));
+    first.save(&from_first);
+
+    // The second player, still holding its load-time snapshot, changes only the
+    // volume and saves. Its save must keep the first player's size.
+    let mut from_second = second_base.clone();
+    from_second.volume = 0.9;
+    second.save(&from_second);
+
+    let saved = FileStore::at(path)
+        .load()
+        .expect("the merged file is readable");
+    assert_eq!(saved.visualization_window_size(), Some((700.0, 420.0)));
+    assert_eq!(saved.volume, 0.9);
+
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // A save path with no directory component (`settings.ini`, say) belongs to
 // the process's current directory, whose `Path::parent` is the empty path.
 // The store must skip creating that empty parent and stage, rename, and
