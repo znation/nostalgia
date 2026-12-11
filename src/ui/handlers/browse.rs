@@ -154,6 +154,7 @@ pub(super) fn refresh_saved_playlist_rows(player: &mut WinampPlayer) {
     player.playlists.store(rows);
 }
 
+/// Runs a browse fetch and then snaps the list it fills to the top.
 /// Navigation replaces the visible list, so leaving the new level at the
 /// previous list's scroll offset would hide its first rows; batching the
 /// scroll with the fetch keeps the two one operation from the update loop.
