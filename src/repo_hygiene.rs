@@ -93,6 +93,8 @@ mod tests {
             "--visualization-window",
             "--equalizer",
             "--library",
+            "--options",
+            "--sort-menu",
             "--file-info",
             "--preferences",
             "--jump-time",

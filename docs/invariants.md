@@ -4239,7 +4239,11 @@ by the same extra-argument check. The panel commands `equalizer` and `library` f
 rule: each takes no argument, parses back from its wire line, and maps to
 `Message::ToggleEqualizerPanel` and `Message::ToggleLibraryPanel`, so a remote toggle runs the
 local handler and persists through the existing snapshot; an argument after either is refused by
-the same extra-argument check. The transient-panel commands `file-info` and `preferences` also
+the same extra-argument check. The transient-menu commands `options` and `sort-menu` also take no
+argument, parse back from their wire lines, and map to `Message::ToggleOptions` and
+`Message::ToggleSortMenu`, so a remote toggle runs the local handler: it opens with every other
+transient panel closed, restores a shaded window first, and is not saved; an argument after either
+is refused by the same extra-argument check. The transient-panel commands `file-info` and `preferences` also
 take no argument, parse back from their wire lines, and map to `Message::ToggleFileInfo` and
 `Message::TogglePreferences`, so a remote toggle runs the local handler: it closes the other
 transient panels, restores a shaded window first, opens for a resolved selected song row or
@@ -4375,6 +4379,7 @@ CLI flags.
 - `remote_stop_after_current_command_flips_the_flag` (in `src/ui/tests/transport_tests.rs`)
 - `remote_manual_advance_command_flips_the_shared_flag` (in `src/ui/tests/transport_tests.rs`)
 - `remote_display_toggles_flip_the_readout_and_autoscroll` (in `src/ui/tests/panels_tests.rs`)
+- `remote_menu_commands_toggle_options_and_sort` (in `src/ui/tests/remote_menus_tests.rs`)
 - `remote_panel_commands_toggle_file_info_and_preferences` (in `src/ui/tests/panels_tests.rs`)
 - `remote_jump_and_about_commands_toggle_their_panels` (in `src/ui/tests/remote_panels_tests.rs`)
 - `remote_fade_stop_starts_the_fade_like_shift_v` (in `src/ui/tests/fade_tests.rs`)

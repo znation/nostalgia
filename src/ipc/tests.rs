@@ -31,6 +31,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::VisualizationWindow,
         Command::EqualizerPanel,
         Command::LibraryPanel,
+        Command::OptionsMenu,
+        Command::SortMenu,
         Command::FileInfo,
         Command::Preferences,
         Command::JumpTime,
@@ -122,6 +124,14 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::LibraryPanel.message(),
         Message::ToggleLibraryPanel
+    ));
+    assert!(matches!(
+        Command::OptionsMenu.message(),
+        Message::ToggleOptions
+    ));
+    assert!(matches!(
+        Command::SortMenu.message(),
+        Message::ToggleSortMenu
     ));
     assert!(matches!(
         Command::FileInfo.message(),
@@ -425,6 +435,8 @@ fn an_unknown_or_malformed_line_is_refused() {
         "manual-advance now",
         "equalizer on",
         "library on",
+        "options now",
+        "sort-menu now",
         "file-info now",
         "preferences now",
         "jump-time now",
@@ -463,6 +475,8 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok last-track\n", &Command::LastTrack), None);
     assert_eq!(refusal("ok back-10\n", &Command::BackTen), None);
     assert_eq!(refusal("ok forward-10\n", &Command::ForwardTen), None);
+    assert_eq!(refusal("ok options\n", &Command::OptionsMenu), None);
+    assert_eq!(refusal("ok sort-menu\n", &Command::SortMenu), None);
     assert_eq!(refusal("ok file-info\n", &Command::FileInfo), None);
     assert_eq!(refusal("ok preferences\n", &Command::Preferences), None);
     assert_eq!(refusal("ok jump-time\n", &Command::JumpTime), None);

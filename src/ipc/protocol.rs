@@ -20,7 +20,8 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// player. The set mirrors the transport and window controls Winamp 2.x's
 /// `/PLAY`, `/NEXT`, … switches drive; the two window commands toggle their
 /// separate window open or closed, the equalizer and library panel commands
-/// toggle their docked main-window sections, the file-info and preferences
+/// toggle their docked main-window sections, the options and sort-menu
+/// commands open their transient menus, the file-info and preferences
 /// commands toggle their transient panels, the jump-time, jump-file, and about
 /// commands toggle their transient panels, and the repeat, shuffle,
 /// stop-after-current, manual-advance, always-on-top, time-display, and
@@ -78,6 +79,12 @@ pub enum Command {
     EqualizerPanel,
     /// Show or hide the docked library section, like the OPTIONS row.
     LibraryPanel,
+    /// Toggle the transient OPTIONS menu, like the LCD strip's `O`, the
+    /// transport row's `≡` button, and a right-press on the player chrome.
+    OptionsMenu,
+    /// Toggle the transient Sort panel, like the browse button row's `Sort`
+    /// button.
+    SortMenu,
     /// Toggle the transient File info panel, like Alt+3, the LCD strip's `I`,
     /// and the browse context menu's `File info` row.
     FileInfo,
@@ -156,6 +163,8 @@ impl Command {
             Self::VisualizationWindow => "visualization-window".to_string(),
             Self::EqualizerPanel => "equalizer".to_string(),
             Self::LibraryPanel => "library".to_string(),
+            Self::OptionsMenu => "options".to_string(),
+            Self::SortMenu => "sort-menu".to_string(),
             Self::FileInfo => "file-info".to_string(),
             Self::Preferences => "preferences".to_string(),
             Self::JumpTime => "jump-time".to_string(),
@@ -207,6 +216,8 @@ impl Command {
             Self::VisualizationWindow => Message::ToggleVisualizationWindow,
             Self::EqualizerPanel => Message::ToggleEqualizerPanel,
             Self::LibraryPanel => Message::ToggleLibraryPanel,
+            Self::OptionsMenu => Message::ToggleOptions,
+            Self::SortMenu => Message::ToggleSortMenu,
             Self::FileInfo => Message::ToggleFileInfo,
             Self::Preferences => Message::TogglePreferences,
             Self::JumpTime => Message::ToggleJumpTime,
@@ -245,7 +256,8 @@ impl Command {
 /// [`Command::Visualizer`] one of the three mode words, and for
 /// [`Command::PlayUrl`] the whole remainder of the line after the name,
 /// trimmed, so a URL's own spaces and punctuation survive. The panel commands
-/// [`Command::EqualizerPanel`] and [`Command::LibraryPanel`], the transient
+/// [`Command::EqualizerPanel`] and [`Command::LibraryPanel`],
+/// [`Command::OptionsMenu`], [`Command::SortMenu`], the transient
 /// panels [`Command::FileInfo`], [`Command::Preferences`], [`Command::JumpTime`],
 /// [`Command::JumpFile`], and [`Command::About`], [`Command::FadeStop`],
 /// [`Command::FirstTrack`], [`Command::LastTrack`], the relative seeks
@@ -310,6 +322,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "visualization-window" => Command::VisualizationWindow,
         "equalizer" => Command::EqualizerPanel,
         "library" => Command::LibraryPanel,
+        "options" => Command::OptionsMenu,
+        "sort-menu" => Command::SortMenu,
         "file-info" => Command::FileInfo,
         "preferences" => Command::Preferences,
         "jump-time" => Command::JumpTime,

@@ -77,6 +77,7 @@ Remote control (sent to the running player):
   --shade, --unshade
   --playlist-window, --visualization-window
   --equalizer, --library
+  --options, --sort-menu
   --file-info, --preferences
   --jump-time, --jump-file, --about
   --repeat, --shuffle, --always-on-top
@@ -127,6 +128,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--visualization-window" => CliAction::Remote(Command::VisualizationWindow),
         "--equalizer" => CliAction::Remote(Command::EqualizerPanel),
         "--library" => CliAction::Remote(Command::LibraryPanel),
+        "--options" => CliAction::Remote(Command::OptionsMenu),
+        "--sort-menu" => CliAction::Remote(Command::SortMenu),
         "--file-info" => CliAction::Remote(Command::FileInfo),
         "--preferences" => CliAction::Remote(Command::Preferences),
         "--jump-time" => CliAction::Remote(Command::JumpTime),
@@ -524,6 +527,8 @@ mod tests {
             run(&["--library"]),
             CliAction::Remote(Command::LibraryPanel)
         );
+        assert_eq!(run(&["--options"]), CliAction::Remote(Command::OptionsMenu));
+        assert_eq!(run(&["--sort-menu"]), CliAction::Remote(Command::SortMenu));
         assert_eq!(run(&["--file-info"]), CliAction::Remote(Command::FileInfo));
         assert_eq!(
             run(&["--preferences"]),
@@ -854,6 +859,20 @@ mod tests {
             }
         );
         assert_eq!(
+            run(&["--options", "on"]),
+            CliAction::ExtraArgument {
+                flag: "--options".into(),
+                extra: "on".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--sort-menu", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--sort-menu".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
             run(&["--file-info", "now"]),
             CliAction::ExtraArgument {
                 flag: "--file-info".into(),
@@ -999,6 +1018,8 @@ mod tests {
             "--visualization-window",
             "--equalizer",
             "--library",
+            "--options",
+            "--sort-menu",
             "--file-info",
             "--preferences",
             "--jump-time",

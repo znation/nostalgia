@@ -656,7 +656,8 @@ be running with an environment this shell does not share — and exits with stat
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
 `--fade-stop`, `--next`, `--prev`, `--next-album`, `--prev-album`, `--first-track`,
 `--last-track`, `--back-10`, `--forward-10`, `--shade`, `--unshade`,
-`--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--file-info`,
+`--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--options`,
+`--sort-menu`, `--file-info`,
 `--preferences`, `--jump-time`, `--jump-file`, `--about`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
@@ -693,7 +694,12 @@ toggle their window exactly like the `PL` button and `Playlist window` row and t
 equalizer section like the `EQ` button, the `E` key, and Alt+G, and the library section like its
 OPTIONS row. Their visibility is saved like the local toggles, both do nothing while the window is
 rolled up, and `equalizer` is the panel's shown/hidden state only: it never changes the
-equalizer's on/off state, curve, or preset, nor the LCD's drawing. `file-info` and `preferences`
+equalizer's on/off state, curve, or preset, nor the LCD's drawing. `options` and `sort-menu` open the
+transient OPTIONS menu and Sort panel exactly like the LCD strip's `O`, the transport row's `≡`
+button, and a right-press on the player chrome for the former, and the browse button row's `Sort`
+button for the latter. Both open with every other transient panel closed, restore a shaded window
+first, take no value, and close on a second command; neither reorders a list or changes a saved
+setting. `file-info` and `preferences`
 toggle the File info and Preferences panels exactly like Alt+3, the LCD strip's `I`, and the
 browse context menu's `File info` row, and Ctrl+P and the OPTIONS `Preferences...` row: `file-info`
 opens for the showing song list's selected row or, without one, the current track, and does nothing
@@ -729,8 +735,7 @@ closing any other transient panel first — and the URL plays through the panel'
 closes the panel with an empty box while a refusal (a non-`https` URL, an internal host, or a backend failure)
 leaves it open with the same inline report a typed URL gets; the command still exits 0 because the player
 accepted it before the play resolved. `playlist-window`, `visualization-window`, `equalizer`,
-`library`, `file-info`, `preferences`, `jump-time`, `jump-file`, `about`, `repeat`, `shuffle`, `always-on-top`,
-`time-display`, `autoscroll`,
+`library`, `options`, `sort-menu`, `file-info`, `preferences`, `jump-time`, `jump-file`, `about`, `repeat`, `shuffle`, `always-on-top`, `time-display`, `autoscroll`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
 `last-track`, `back-10`, and `forward-10` take no argument and refuse one in the same usage-error style as a
 malformed `volume` level. `--fade-out` needs one whole number of seconds from 1 to 10: a missing
