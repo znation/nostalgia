@@ -2,51 +2,6 @@
 
 ## Planned
 
-### Playlist editor window, part 1/4: the daemon shell (planned 2026-12-11 by the plan role; split 2026-12-11 by the plan role after a needs-review sizing)
-
-**Why:** Winamp 2.x's playlist editor is its own window, and iced 0.14 can
-open a second one, but Nostalgia is built with `iced::application`, whose
-`Instance::view` discards the window id (`iced-0.14.0/src/application.rs`) and
-which exits when its single window closes. `iced::daemon`
-(`iced-0.14.0/src/daemon.rs`) is the multi-window builder: its view receives
-the id and it opens no window itself, so the main window must move into boot.
-This part migrates the shell with no visible change; parts 2–4 add the
-playlist window.
-
-**Approach:**
-
-- `src/ui/mod.rs`: change `init_ui` from `iced::application(boot, update, view)`
-  to `iced::daemon(boot, update, view)`. Drop the builder's `.position`,
-  `.decorations`, and `.resizable`; keep `.title`, `.theme`, `.default_font`,
-  `.font`, and `.subscription`. The daemon view closure becomes
-  `|player, _window| screen::view(player)`, and the title and theme closures
-  gain the window-id argument and ignore it.
-- Move the main window into `boot`: build
-  `iced::window::Settings { decorations: false, resizable: false, position:
-  handlers::window::launch_position(saved.window_position()),
-  ..Default::default() }`, call `iced::window::open(settings)`, and batch the
-  returned `Task<Id>` mapped to `Message::WindowIdResolved(Some(id))` with the
-  existing boot tasks. Delete the `iced::window::latest()` task.
-- Close behavior: `handlers::window::close_window` returns `iced::exit()`;
-  subscribe `iced::window::close_requests()` as
-  `Message::WindowCloseRequested(iced::window::Id)` and have that handler exit
-  for the main id (this part has one window, so an unresolved id exits too).
-- Update the doc comments on `window_id_resolved` and
-  `Message::WindowIdResolved` that name `latest()`.
-
-**Files touched:** `src/ui/mod.rs`, `src/ui/handlers/window.rs`,
-`src/ui/message.rs`, `src/ui/subscriptions/mod.rs`,
-`src/ui/tests/window_tests.rs`, `src/ui/tests/subscriptions_tests.rs`.
-
-**Acceptance:**
-
-- Running the app opens the same main window at the saved position with the
-  same title-bar, LCD, and library chrome; the title bar's close button and a
-  window-manager close request each end the process.
-- The window id still resolves at boot, so a saved always-on-top level and a
-  saved shade measurement still apply.
-- `make check` passes.
-
 ### Playlist editor window, part 2/4: the independent window (requires part 1/4 landed) (planned 2026-12-11 by the plan role; split 2026-12-11 by the plan role after a needs-review sizing)
 
 **Why:** `PL` currently toggles the docked library instead of opening the

@@ -65,9 +65,10 @@ pub(in crate::ui) fn launch_position(saved: Option<(f32, f32)>) -> iced::window:
     }
 }
 
-/// The app window's id, resolved once at boot by `iced::window::latest()`:
-/// store it, so the title bar's window actions can act on the window. Until
-/// it lands (or if the query fails) those actions are no-ops (see
+/// The app window's id, resolved once at boot by the main window's
+/// `iced::window::open` task: store it, so the title bar's window actions can
+/// act on the window. Until it lands (or if the open fails) those actions are
+/// no-ops (see
 /// `with_window_id`). A saved always-on-top choice waits for the same id, so
 /// its level is applied once the window exists instead of before boot. A
 /// restored shade mode also waits for the id: because no pre-shade size was
@@ -105,9 +106,26 @@ pub(in crate::ui) fn minimize_window(player: &mut WinampPlayer) -> Task<Message>
     with_window_id(player, |id| iced::window::minimize(id, true))
 }
 
-/// The title bar's close button.
-pub(in crate::ui) fn close_window(player: &mut WinampPlayer) -> Task<Message> {
-    with_window_id(player, iced::window::close)
+/// The title bar's close button: exit the daemon. The close button ends the
+/// process rather than closing a window, because a daemon with no windows
+/// left would otherwise keep running; this part has only the main window.
+pub(in crate::ui) fn close_window(_player: &mut WinampPlayer) -> Task<Message> {
+    iced::exit()
+}
+
+/// A window manager close request. With `exit_on_close_request` off, iced
+/// forwards the request here instead of closing on its own; the main window's
+/// request exits the daemon. An unresolved id exits too, since this part has
+/// no window that closing could leave the process running for. Any other
+/// window's request is ignored (a no-op for now; part 2 routes it).
+pub(in crate::ui) fn window_close_requested(
+    player: &WinampPlayer,
+    id: iced::window::Id,
+) -> Task<Message> {
+    match player.window_id {
+        Some(main) if main != id => Task::none(),
+        _ => iced::exit(),
+    }
 }
 
 /// The title bar's shade toggle: double-clicking the drag region rolls the
@@ -363,12 +381,13 @@ pub(in crate::ui) fn window_level(always_on_top: bool) -> iced::window::Level {
 }
 
 /// Runs `action` with the resolved window id, or returns no task when it has
-/// not resolved yet. The title bar's window actions — drag, minimize, close,
-/// the shade size query and resize, and the always-on-top level — all guard on
+/// not resolved yet. The title bar's window actions — drag, minimize, the
+/// shade size query and resize, and the always-on-top level — all guard on
 /// [`WinampPlayer::window_id`] the same way: a `None` (before boot's
-/// `iced::window::latest()` query resolves, or if it fails) makes the action a
+/// `iced::window::open` task resolves, or if it fails) makes the action a
 /// no-op. The guard lives here once, so each handler names only the
-/// `iced::window` call it schedules.
+/// `iced::window` call it schedules. Close is not guarded: it exits the
+/// process rather than acting on the window (see `close_window`).
 fn with_window_id(
     player: &WinampPlayer,
     action: impl FnOnce(iced::window::Id) -> Task<Message>,

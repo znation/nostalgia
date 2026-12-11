@@ -354,12 +354,12 @@ async fn boot_schedules_loading_the_artist_list() {
     let service =
         AppleMusicService::with_transport(state.clone(), Box::new(StubTransport::returning("")));
 
-    let (player, task) = boot(state, service);
+    let (player, task) = boot(state, service, iced::window::Settings::default());
     assert_view(&player, CurrentView::Artists);
 
-    // The batched task carries both the artists fetch and the window-id query,
-    // and iced runs both after the window opens; the fetch's `LoadArtists`
-    // output is the first the stream yields.
+    // The batched task carries the artists fetch and the main window's open
+    // action; the fetch's `LoadArtists` output is the first output the stream
+    // yields (the open action is a window action, not an output).
     await_boot_artist_loads(task, false).await;
 }
 
@@ -376,7 +376,7 @@ async fn boot_reloads_artists_after_the_startup_sign_in_stores_a_session() {
     let service = AppleMusicService::new(state.clone());
     let sign_in_service = service.clone();
 
-    let (player, task) = boot(state, service);
+    let (player, task) = boot(state, service, iced::window::Settings::default());
     assert_view(&player, CurrentView::Artists);
 
     // Store the session from a background thread, as `init_service` does, so

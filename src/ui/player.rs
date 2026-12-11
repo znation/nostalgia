@@ -50,10 +50,11 @@ pub(in crate::ui) const MIXER_FLASH_TICKS: u8 = 4;
 pub(in crate::ui) struct WinampPlayer {
     pub(in crate::ui) state: Arc<Mutex<AppState>>,
     pub(in crate::ui) apple_music_service: AppleMusicService,
-    /// The app window's id, resolved at boot by `iced::window::latest()`. The
-    /// custom title bar's window messages — drag, minimize, close, shade, and
-    /// always-on-top — act on this window; a `None` (before the query
-    /// resolves, or if it fails) makes their window calls no-ops.
+    /// The app window's id, resolved at boot by the main window's
+    /// `iced::window::open` task. The custom title bar's window messages —
+    /// drag, minimize, close, shade, and always-on-top — act on this window; a
+    /// `None` (before the task resolves, or if it fails) makes their window
+    /// calls no-ops.
     pub(in crate::ui) window_id: Option<iced::window::Id>,
     /// Whether the window is rolled up into shade mode: `view` then renders
     /// only the title bar's single 14px shade bar, and the window is resized

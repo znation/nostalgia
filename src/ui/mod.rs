@@ -73,10 +73,20 @@ pub fn init_ui(
     store: FileStore,
     saved: Settings,
 ) -> iced::Result {
-    let position = handlers::window::launch_position(saved.window_position());
-    iced::application(
+    // The daemon opens no window itself, so the main window's settings move
+    // here into boot. `exit_on_close_request` stays off: the daemon would keep
+    // running after its only window closed, so `close_requests` forwards the
+    // window manager's request to the update loop, which exits the process.
+    let main_window = iced::window::Settings {
+        decorations: false,
+        resizable: false,
+        position: handlers::window::launch_position(saved.window_position()),
+        exit_on_close_request: false,
+        ..Default::default()
+    };
+    iced::daemon(
         move || {
-            let (mut player, task) = boot(state.clone(), service.clone());
+            let (mut player, task) = boot(state.clone(), service.clone(), main_window.clone());
             player.settings_store = Some(Box::new(BackgroundWriter::new(store.clone())));
             // The offline browse cache sits beside the same settings file the
             // writer resolved, so it follows `NOSTALGIA_SETTINGS_PATH` too;
@@ -87,10 +97,10 @@ pub fn init_ui(
             (player, Task::batch([task, restore]))
         },
         update,
-        view,
+        view_for_window,
     )
-    .title(|player: &WinampPlayer| player.window_title())
-    .theme(|_: &WinampPlayer| theme::winamp_theme())
+    .title(|player: &WinampPlayer, _window: iced::window::Id| player.window_title())
+    .theme(|_: &WinampPlayer, _window: iced::window::Id| theme::winamp_theme())
     // The vendored pixel faces the chrome's text will render in: the bytes
     // load at startup, so `Font::with_name` addresses them app-wide. The
     // letterform face is also the app-wide default, so no future text falls
@@ -104,9 +114,6 @@ pub fn init_ui(
     .font(std::borrow::Cow::Borrowed(
         include_bytes!("../../assets/fonts/Tiny5.ttf").as_slice(),
     ))
-    .decorations(false)
-    .resizable(false)
-    .position(position)
     .subscription(|player| {
         iced::Subscription::batch(subscriptions(
             player.needs_lcd_tick(),
@@ -124,11 +131,23 @@ pub fn init_ui(
     .run()
 }
 
-fn boot(state: Arc<Mutex<AppState>>, service: AppleMusicService) -> (WinampPlayer, Task<Message>) {
-    // `iced` runs the boot task only after the window opens, so `latest()`
-    // resolves to the app window. The three run together: the artists fetch
-    // does not wait on the window id, and the sign-in wait does not block the
-    // first fetch.
+/// The daemon view: the same single-window screen every window id draws for
+/// now. A named function, not a closure, so iced's `for<'a>` view bound holds
+/// for every borrow of the player.
+fn view_for_window(player: &WinampPlayer, _window: iced::window::Id) -> iced::Element<'_, Message> {
+    view(player)
+}
+
+fn boot(
+    state: Arc<Mutex<AppState>>,
+    service: AppleMusicService,
+    main_window: iced::window::Settings,
+) -> (WinampPlayer, Task<Message>) {
+    // The daemon opens no window, so boot opens the main one. Its id arrives
+    // with the open task, together with the fetch and sign-in work: the
+    // artists fetch does not wait on the id, and the sign-in wait does not
+    // block the first fetch.
+    let (_, open_main_window) = iced::window::open(main_window);
     let sign_in_service = service.clone();
     let mut player = WinampPlayer::new(state, service);
     // The remote-control listener is opt-out only when no socket path
@@ -162,7 +181,7 @@ fn boot(state: Arc<Mutex<AppState>>, service: AppleMusicService) -> (WinampPlaye
                 async move { sign_in_service.wait_for_session().await },
                 |()| Message::SessionReady,
             ),
-            iced::window::latest().map(Message::WindowIdResolved),
+            open_main_window.map(|id| Message::WindowIdResolved(Some(id))),
         ]),
     )
 }
@@ -428,6 +447,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::WindowDragged => handlers::window::window_dragged(player),
         Message::MinimizeWindow => handlers::window::minimize_window(player),
         Message::CloseWindow => handlers::window::close_window(player),
+        Message::WindowCloseRequested(id) => handlers::window::window_close_requested(player, id),
         Message::ToggleWindowShade => handlers::window::toggle_window_shade(player),
         Message::SetWindowShade(shaded) => handlers::window::set_window_shade(player, shaded),
         Message::WindowShadeMeasured(size) => handlers::window::window_shade_measured(player, size),

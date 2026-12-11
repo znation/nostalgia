@@ -213,7 +213,8 @@ pub(super) fn shade_with_known_size(player: &mut WinampPlayer) {
 /// A fresh player with a resolved window id — the precondition the title-bar
 /// action and window-shade tests need before driving a message, since
 /// [`test_player`] leaves `window_id` as `None`. The id is unique per call,
-/// matching the one `iced::window::latest()` resolves at boot.
+/// matching the one the main window's `iced::window::open` task resolves at
+/// boot.
 pub(super) fn player_with_window_id() -> (WinampPlayer, Arc<Mutex<AppState>>) {
     let (mut player, state) = test_player();
     player.window_id = Some(iced::window::Id::unique());
@@ -1043,18 +1044,17 @@ pub(super) fn assert_message_schedules_work(player: &mut WinampPlayer, message: 
     );
 }
 
-/// The three custom-title-bar window actions that are complete no-ops without
-/// a window id, in the order the title bar renders them: the draggable band,
-/// minimize, and close. The always-on-top, shade, and About toggles also touch
-/// the window, but each flips a player flag before its window call, so they
-/// keep their own tests. The `window_tests` pair drives this set against the
-/// two window-id states — no work before `boot`'s query resolves, work after —
-/// so a new no-op window action is added here once rather than to both loops.
-pub(super) const TITLE_BAR_WINDOW_ACTIONS: [Message; 3] = [
-    Message::WindowDragged,
-    Message::MinimizeWindow,
-    Message::CloseWindow,
-];
+/// The two custom-title-bar window actions that are complete no-ops without a
+/// window id, in the order the title bar renders them: the draggable band and
+/// minimize. Close is not here: it exits the daemon instead of acting on a
+/// window id, so it has its own test. The always-on-top, shade, and About
+/// toggles also touch the window, but each flips a player flag before its
+/// window call, so they keep their own tests. The `window_tests` pair drives
+/// this set against the two window-id states — no work before `boot`'s task
+/// resolves, work after — so a new no-op window action is added here once
+/// rather than to both loops.
+pub(super) const TITLE_BAR_WINDOW_ACTIONS: [Message; 2] =
+    [Message::WindowDragged, Message::MinimizeWindow];
 
 /// Drives a step `message` twice from `start` — once with Repeat off (the
 /// default) and once with Repeat on — and asserts the index it lands on

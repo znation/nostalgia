@@ -528,14 +528,18 @@ pub(crate) enum Message {
     // asynchronous transition, exactly as `TrackPlayed` re-renders after a
     // play. The arm is a no-op.
     TransportSettled,
-    // The app window's id, resolved once at boot by `iced::window::latest()`.
-    // The custom title bar's window actions — drag, minimize, close, shade,
-    // and always-on-top — need it; until the query resolves (or if it fails)
-    // their window calls are no-ops.
+    // The app window's id, resolved once at boot by the main window's
+    // `iced::window::open` task. The custom title bar's window actions — drag,
+    // minimize, close, shade, and always-on-top — need it; until it lands (or
+    // if the open fails) their window calls are no-ops.
     WindowIdResolved(Option<iced::window::Id>),
     WindowDragged,
     MinimizeWindow,
     CloseWindow,
+    // The window manager asked to close a window. With `exit_on_close_request`
+    // off, iced forwards the request instead of closing; the main window's
+    // request exits the daemon.
+    WindowCloseRequested(iced::window::Id),
     // Double-clicking the title bar's drag region rolls the window up into
     // shade mode, or restores it. The first shade measures the window so the
     // pre-shade inner size can be restored; later shades reuse it.

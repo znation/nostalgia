@@ -431,7 +431,7 @@ async fn boot_resolves_the_saved_recently_played_after_the_last_played_track() {
     let service =
         AppleMusicService::with_transport(state.clone(), Box::new(StubTransport::returning("")));
 
-    let (_player, task) = boot(state, service);
+    let (_player, task) = boot(state, service, iced::window::Settings::default());
     let mut stream = iced_runtime::task::into_stream(task).expect("boot must schedule work");
     let mut current_track = false;
     let mut recently_played = false;

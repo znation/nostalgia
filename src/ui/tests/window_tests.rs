@@ -156,6 +156,53 @@ fn title_bar_window_actions_schedule_work_with_a_window_id() {
     }
 }
 
+// The close button exits the daemon rather than closing a window, so unlike
+// the other title-bar actions it needs no resolved id: a daemon whose only
+// window closed would keep running.
+#[test]
+fn close_button_exits_with_or_without_a_window_id() {
+    let (mut player, _state) = test_player();
+    assert_eq!(player.window_id, None);
+    assert_message_schedules_work(&mut player, Message::CloseWindow);
+
+    let (mut player, _state) = player_with_window_id();
+    assert_message_schedules_work(&mut player, Message::CloseWindow);
+}
+
+// A window manager close request is forwarded (the main window's settings turn
+// off iced's own close) and exits the daemon. Before the main id resolves there
+// is nothing else to keep the process alive for, so that request exits too.
+#[test]
+fn a_close_request_exits_before_the_main_id_resolves() {
+    let (mut player, _state) = test_player();
+    assert_eq!(player.window_id, None);
+
+    assert_message_schedules_work(
+        &mut player,
+        Message::WindowCloseRequested(iced::window::Id::unique()),
+    );
+}
+
+#[test]
+fn a_close_request_for_the_main_window_exits() {
+    let (mut player, _state) = player_with_window_id();
+    let main = player.window_id.expect("the player has a window id");
+
+    assert_message_schedules_work(&mut player, Message::WindowCloseRequested(main));
+}
+
+// Part 2 will route other windows' close requests; until then only the main
+// window's request exits, so a foreign id cannot end the process.
+#[test]
+fn a_close_request_for_another_window_is_a_noop() {
+    let (mut player, _state) = player_with_window_id();
+
+    assert_message_schedules_no_work(
+        &mut player,
+        Message::WindowCloseRequested(iced::window::Id::unique()),
+    );
+}
+
 #[test]
 fn toggle_always_on_top_flips_the_flag_and_sets_the_window_level() {
     let (mut player, _state) = player_with_window_id();
