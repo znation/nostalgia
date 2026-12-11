@@ -6,8 +6,11 @@
 //! subscribes to. A second invocation with a command flag ([`Command`])
 //! connects, sends one canonical line, and exits. The protocol is deliberately
 //! one line per connection with no state: a client that cannot connect has
-//! found no running instance, and a line the listener cannot parse is answered
-//! with an error rather than acted on.
+//! found no reachable instance, and a line the listener cannot parse is
+//! answered with an error rather than acted on. A client that cannot resolve a
+//! socket path at all says so — naming the variables that resolve one — rather
+//! than claiming no player is running, since the player may be running with an
+//! environment this process does not share.
 
 use std::ffi::OsString;
 use std::io;
@@ -200,6 +203,20 @@ fn refusal(reply: &str, command: Command) -> Option<String> {
         Some(_) => Some("the player sent an empty error reply".to_string()),
         None => Some(format!("the player answered {reply:?}, not an acceptance")),
     }
+}
+
+/// The error line `main` prints when a client cannot resolve a socket path.
+///
+/// The player may be running, so this does not claim none is: it names the
+/// three variables that resolve the path and says the values must match the
+/// ones the player was started with. Without that, a shell launched outside a
+/// desktop session (no `XDG_RUNTIME_DIR`, no settings location) reports the
+/// running player as absent and leaves the reader with no fix.
+pub(crate) fn unresolved_socket_path_report() -> String {
+    "nostalgia: no player is reachable: no remote-control socket path could be resolved from \
+     this environment; set XDG_RUNTIME_DIR, NOSTALGIA_SETTINGS_PATH or HOME to the values the \
+     player was started with"
+        .to_string()
 }
 
 /// The socket path for the resolved environment: `$XDG_RUNTIME_DIR` joined
@@ -564,6 +581,19 @@ mod tests {
             "{report}"
         );
         assert!(report.contains("connection refused"), "{report}");
+    }
+
+    #[test]
+    fn the_unresolved_socket_path_report_names_the_variables_that_resolve_one() {
+        let report = unresolved_socket_path_report();
+        assert!(
+            report.contains("no remote-control socket path could be resolved"),
+            "{report}"
+        );
+        for variable in ["XDG_RUNTIME_DIR", "NOSTALGIA_SETTINGS_PATH", "HOME"] {
+            assert!(report.contains(variable), "{report}");
+        }
+        assert!(!report.contains("no running player"), "{report}");
     }
 
     #[test]

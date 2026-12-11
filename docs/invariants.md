@@ -3470,11 +3470,15 @@ rather than panicking, because `main` reads `std::env::args_os()`. A remote-cont
 failure line distinguishes the two cases: a socket no player answered (the connection error is
 named) from a player that answered and refused the command (the listener's reason is named). A
 refusal is never reported as an absent player, and an empty or unexpected reply is a refusal with
-an unexpected reply `Debug`-escaped. README.md's usage prose documents
+an unexpected reply `Debug`-escaped. When a client cannot resolve a socket path at all, its one
+line reports that no player is reachable and names `XDG_RUNTIME_DIR`, `NOSTALGIA_SETTINGS_PATH`,
+and `HOME` as the variables that resolve one; it does not claim no player is running, since the
+player may be running with an environment this process does not share. README.md's usage prose documents
 those two flags and never claims the program takes no CLI flags.
 
 **Enforced by.** `cli::parse` and `main` (`src/cli.rs`, `src/main.rs`), and `ipc::send`,
-`ipc::refusal`, and `SendFailure::report` for remote-control failures (`src/ipc.rs`).
+`ipc::refusal`, `SendFailure::report`, and `ipc::unresolved_socket_path_report`
+for remote-control failures (`src/ipc.rs`).
 
 **Pinned by.**
 
@@ -3496,13 +3500,15 @@ those two flags and never claims the program takes no CLI flags.
 - `an_unreachable_report_names_the_socket_and_the_io_error` (in `src/ipc.rs`)
 - `a_refusal_from_a_running_player_is_not_reported_as_no_player` (in `src/ipc.rs`)
 - `sending_with_no_listener_is_an_error` (in `src/ipc.rs`)
+- `the_unresolved_socket_path_report_names_the_variables_that_resolve_one` (in `src/ipc.rs`)
 
 **History.** An extra argument after a recognized flag was reported as unrecognized until
 2026-12-04: `nostalgia --help --version` told the reader `--version` was an unrecognized argument
 while `--help`'s own text lists it as a flag. `CliAction::ExtraArgument` and `extra_argument_text`
 name it as an unexpected argument after the flag instead. Remote-control failures were all
 reported as `no running player answered` until 2026-12-11: a player that answered and refused is
-now named as a refusal.
+now named as a refusal, and a client that could not resolve a socket path now names the variables
+that resolve one instead of reporting that no player is running.
 
 ## Usage documentation
 

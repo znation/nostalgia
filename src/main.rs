@@ -112,9 +112,7 @@ fn main() -> iced::Result {
                 std::env::var_os("XDG_RUNTIME_DIR"),
                 settings_path.as_deref(),
             ) else {
-                eprintln!(
-                    "nostalgia: no running player: no remote-control socket path could be resolved"
-                );
+                eprintln!("{}", ipc::unresolved_socket_path_report());
                 std::process::exit(1);
             };
             if let Err(failure) = ipc::send(&path, command) {

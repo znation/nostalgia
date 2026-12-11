@@ -535,7 +535,9 @@ prints an error and exits with status 2.
 A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that
 variable is unset or relative, the socket sits beside the settings file instead, and when neither
 resolves remote control is off for that run (one stderr line says so). Only your user can connect
-to it.
+to it. A second invocation that cannot resolve a socket path at all reports that no player is
+reachable and names the variables to set instead of claiming no player is running — the player may
+be running with an environment this shell does not share — and exits with status 1.
 
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
 `--next`, `--prev`, `--next-album`, `--prev-album`, `--shade`, `--unshade`, and
