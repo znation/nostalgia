@@ -15,7 +15,7 @@ use rodio::Source;
 use super::super::balance::BalanceSource;
 use super::super::equalizer::{EqSettings, EqSnapshot, EqSource};
 use super::super::meter::{MeterSource, SpectrumMeter};
-use super::super::preview::DecodedPreview;
+use super::super::preview::{DecodedPreview, FetchedAudio};
 use super::super::{PlaybackFormat, Spectrum};
 use super::format::{duration_for_source, format_for_source};
 use super::seek::{clamp_seek, seek_failure_report, seek_player};
@@ -42,8 +42,10 @@ pub(in crate::audio) struct RodioPlayer {
     /// The format of the preview appended to this player, set by the latest
     /// append. Each played track builds a fresh player, but a gapless advance
     /// appends the next preview to the live one, so the cell updates with
-    /// every append instead of being set once.
-    format: Mutex<Option<PlaybackFormat>>,
+    /// every append instead of being set once. The outer option says a
+    /// preview is loaded; the inner one is absent for a streaming append,
+    /// which has no sample rate, channel count, or bitrate to report.
+    format: Mutex<Option<Option<PlaybackFormat>>>,
     /// The appended preview's own length, set beside the format by the latest
     /// append. The outer option says a preview is loaded; the inner one can
     /// be absent even then, when the source cannot report a length.
@@ -90,9 +92,19 @@ impl RodioPlayer {
     {
         Self::store_cell(
             &self.format,
-            Some(format_for_source(&source, encoded_bytes)),
+            Some(Some(format_for_source(&source, encoded_bytes))),
         );
         Self::store_cell(&self.duration, Some(duration_for_source(&source)));
+        self.append_wrapped(source);
+    }
+
+    /// Appends `source` behind the meter, equalizer, and balance adapters
+    /// without touching the cells, so the two append kinds share the wiring
+    /// and differ only in what they report.
+    fn append_wrapped<S>(&self, source: S)
+    where
+        S: Source<Item = f32> + Send + 'static,
+    {
         let metered = MeterSource::new(source, Arc::clone(&self.spectrum));
         let equalized = EqSource::new(metered, Arc::clone(&self.equalizer));
         self.player
@@ -127,17 +139,17 @@ impl RodioPlayer {
     pub(in crate::audio) fn mark_loaded_for_test(&self) {
         Self::store_cell(
             &self.format,
-            Some(PlaybackFormat {
+            Some(Some(PlaybackFormat {
                 sample_rate_hz: 44_100,
                 channels: 1,
                 bitrate_kbps: None,
-            }),
+            })),
         );
     }
 }
 
 impl WorkerPlayer for RodioPlayer {
-    type Preview = DecodedPreview;
+    type Preview = FetchedAudio;
 
     fn set_volume(&self, volume: f32) {
         self.player.set_volume(volume);
@@ -167,7 +179,7 @@ impl WorkerPlayer for RodioPlayer {
     }
 
     fn playback_format(&self) -> Option<PlaybackFormat> {
-        Self::load_cell(&self.format)
+        Self::load_cell(&self.format).flatten()
     }
 
     fn spectrum(&self) -> Option<Spectrum> {
@@ -188,16 +200,27 @@ impl WorkerPlayer for RodioPlayer {
     }
 
     fn append(&self, preview: Self::Preview) {
-        // Read the format and length from the decoded source before moving it
-        // into the adapter chain; the encoded length comes from the download
-        // so the format can report the bitrate. A fresh player per track sets
-        // each cell once.
-        let DecodedPreview {
-            source,
-            encoded_bytes,
-            ..
-        } = preview;
-        self.append_source(source, encoded_bytes);
+        match preview {
+            // Read the format and length from the decoded source before moving
+            // it into the adapter chain; the encoded length comes from the
+            // download so the format can report the bitrate. A fresh player
+            // per track sets each cell once.
+            FetchedAudio::Decoded(DecodedPreview {
+                source,
+                encoded_bytes,
+                ..
+            }) => self.append_source(source, encoded_bytes),
+            // A stream has no known length and no encoded size to divide by,
+            // so the length cell reports none and the format cell is left
+            // empty inside the loaded flag. The spectrum still flows from the
+            // appended source, and the stream ends only when the server
+            // closes, which is when the finished gate may answer true.
+            FetchedAudio::Streaming(stream) => {
+                Self::store_cell(&self.format, Some(None));
+                Self::store_cell(&self.duration, Some(None));
+                self.append_wrapped(stream.source);
+            }
+        }
     }
 
     fn pause(&self) {

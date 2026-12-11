@@ -18,8 +18,9 @@ use super::player::worker::{
 };
 use super::player::{DEVICE_OPEN_TIMEOUT, WORKER_QUERY_TIMEOUT};
 use super::preview::{
-    MAX_PREVIEW_BYTES, PREVIEW_TIMEOUT, PreviewCache, PublicAddressResolver, download_and_decode,
-    download_and_decode_cached, preview_agent, preview_agent_with_timeout,
+    FetchedAudio, MAX_PREVIEW_BYTES, PREVIEW_TIMEOUT, PreviewCache, PublicAddressResolver,
+    fetch_audio_cached, preview_agent, preview_agent_with_timeout, stream_agent,
+    stream_agent_for_tests, stream_agent_with_timeout,
 };
 use super::*;
 use crate::equalizer::BAND_COUNT;
@@ -388,6 +389,7 @@ fn run_with_superseding_command(supersede: Command) -> (Vec<RecordingPlayer>, Ve
 }
 
 mod preview_download;
+mod preview_stream;
 mod rodio_output;
 mod sources;
 mod worker;

@@ -3611,14 +3611,16 @@ read, over-cap, decode — also names the URL it was fetching, echoed raw becaus
 `preview_url_problem` rejects control characters before the fetch, so a failed play's stderr
 report says which asset failed and how.
 
-**Enforced by.** `download_preview` in `src/audio/preview.rs` calls
+**Enforced by.** `read_capped_preview_body` in `src/audio/preview.rs` calls
 `crate::http::read_capped_body(response.body_mut(), MAX_PREVIEW_BYTES, false)`, which sets the wire
-limit and the decoded `take` and checks the decoded length; `download_preview` maps the helper's
-`CappedBodyReadError::TooLong` to the cap message and `CappedBodyReadError::Io` to the read prefix,
-both naming the URL. The failed-download stderr line is
+limit and the decoded `take` and checks the decoded length; `read_capped_preview_body` maps the
+helper's `CappedBodyReadError::TooLong` to the cap message and `CappedBodyReadError::Io` to the
+read prefix, both naming the URL. The failed-download stderr line is
 `playback_failure_report` in `src/audio/player/worker.rs`, a named pure helper like the seek and
 fade report helpers, pinned by `playback_failure_report_names_the_url_and_the_cause`; it echoes the
-URL with `Debug` so a hostile value reads as escaped text. `download_and_decode` composes the download with the decode. The download does
+URL with `Debug` so a hostile value reads as escaped text. `fetch_audio_cached`'s finite branch
+composes the request (`open_preview`, whose status check names the URL), the capped read, and the
+decode. The download does
 not use `Body::read_to_vec`, whose limiter sits under `ureq`'s gzip decoder and so counts compressed
 bytes. The shared sequence itself is pinned by `read_capped_body_accepts_up_to_cap_bytes` and
 `read_capped_body_refuses_a_body_one_byte_over_cap`, and the binary pass-through is pinned by
@@ -3648,15 +3650,59 @@ whose remembered preview URL Play restarts, or when Repeat replays a one-song li
 one body, bounded by `MAX_PREVIEW_BYTES`, and a different URL replaces it, so it does not grow with
 the tracks played. A download or decode that fails is not cached, so the next play tries again.
 
-**Enforced by.** `audio::preview::PreviewCache::load_or_decode` in `src/audio/preview.rs`, used by
-`download_and_decode_cached` from the `run_worker` fetch closure in
-`src/audio/player/worker.rs`. `DecodedPreview` carries the encoded body it decodes, so a cache miss
-stores the body the download produced.
+**Enforced by.** `audio::preview::PreviewCache::get` and `store` in `src/audio/preview.rs`, used by
+`fetch_audio_cached` — the `run_worker` fetch closure in `src/audio/player/worker.rs` checks the
+URL before it opens a request and stores a body only after it decoded. `DecodedPreview` carries
+the encoded body it decodes, so a cache miss stores the body the download produced; a streamed
+body (see Preview streaming) has no end to store and is never cached.
 
 **Pinned by.**
 - `preview_cache_replays_the_same_url_without_loading_it_again` (in `src/audio/tests/preview_download.rs`)
 - `preview_cache_keeps_only_the_last_url_and_never_caches_a_failed_load` (in `src/audio/tests/preview_download.rs`)
 - `a_cached_preview_replays_the_same_decodable_body_without_the_server` (in `src/audio/tests/preview_download.rs`)
+
+## Preview streaming
+
+**Guarantee.** A URL the play guard accepted whose response carries no known body length and a
+streamed-audio shape — a chunked transfer encoding, or the Shoutcast media types `audio/mpeg` and
+`audio/aacp` — plays while it downloads: the worker fetches it twice (a first request through the
+bounded preview agent reads the headers and is dropped unread, because that agent's global bound
+would cut an open-ended body thirty seconds into the stream, then a re-open through the streaming
+agent), decodes it as mp3 through the forward-buffering adapter, and the source reads the network
+as the player pulls it. The streaming agent carries no global body bound, keeps the preview agent's
+no-redirect, no-proxy, and internal-address-resolver guards, and bounds its connect and
+response-header phases at `PREVIEW_TIMEOUT`, so a server that stalls before the body cannot block
+the worker forever; the body reads themselves are unbounded, which is the point. The adapter
+buffers every byte it reads and answers seeks only within the bytes already read, so a seek past
+them — or an end-relative seek, since a stream has no end — is refused without another network
+read. Before the decoder opens, the first 4 KiB are checked for an MPEG audio frame header, so an
+endless body that is not mp3 is refused instead of hunted through forever (no cap bounds a
+stream). A streamed append loads the player but reports no duration, no format, and no bitrate
+(a stream has no known end to measure), while the spectrum flows from the appended source as for
+any preview; the stream ends only when the server closes, which is when the finished gate may
+answer true. A streamed body is never cached, so the next play of the URL fetches it again. Every
+response with a known length, a preview media type, or an unrecognizable shape plays through the
+capped download exactly as before, from its first request.
+
+**Enforced by.** `audio::preview::fetch_audio_cached`, `streams_by_shape`, `decode_streaming_audio`,
+and `stream_agent` in `src/audio/preview.rs` (the branch, the streaming decode with its
+frame-header gate, and the streaming agent), `audio::buffering::BufferingReader` in
+`src/audio/buffering.rs` (the forward-buffering `Read + Seek` adapter), and the `FetchedAudio`
+append arms in `audio::player::rodio_player::RodioPlayer` in `src/audio/player/rodio_player.rs`,
+whose format and length cells are overwritten by every append in either arm.
+
+**Pinned by.**
+- `an_open_ended_stream_plays_through_the_worker` (in `src/audio/tests/preview_stream.rs`)
+- `a_streamed_url_is_never_cached` (in `src/audio/tests/preview_stream.rs`)
+- `the_stream_agent_carries_the_documented_transport_settings` (in `src/audio/tests/preview_stream.rs`)
+- `the_stream_agent_builder_takes_an_injectable_bound` (in `src/audio/tests/preview_stream.rs`)
+- `the_stream_agent_refuses_a_hostname_that_resolves_to_loopback` (in `src/audio/tests/preview_stream.rs`)
+- `a_read_serves_new_bytes_and_then_the_buffer_without_rereading` (in `src/audio/buffering.rs`)
+- `a_seek_into_the_read_bytes_rereads_from_the_buffer` (in `src/audio/buffering.rs`)
+- `a_seek_past_the_read_bytes_is_refused_without_reading_the_source` (in `src/audio/buffering.rs`)
+
+**History.** Added 2026-12-11 with "Play-a-URL, part 2/2" — an open-ended body could not play at
+all before: the worker buffered the whole body under the cap and waited on a body that never ends.
 
 ## Preview preload
 
@@ -3778,8 +3824,9 @@ analyzes outside the lock, `clear` empties the ring while keeping the partial do
 `src/audio/meter.rs`; `MeterSource` records each sample while returning it unchanged and clears
 the ring on `try_seek` without resetting that frame. `AudioOutput::spectrum`
 in `src/audio.rs` defaults to `None`, and `RodioPlayer::spectrum` in
-`src/audio/player/rodio_player.rs` answers `Some` only once the player holds a preview's format,
-through the worker's `Command::Spectrum`
+`src/audio/player/rodio_player.rs` answers `Some` only once the player holds a preview (a
+streaming append loads the player without a format, see Preview streaming), through the worker's
+`Command::Spectrum`
 handled beside `Command::PlaybackFormat`; `RodioOutput::spectrum` bounds the query like the other
 backend queries. On the UI side, `views::now_playing::visualizer::visualizer_bar_heights` and
 `views::now_playing::visualizer::visualizer_bar_segments` scale the bands and split each bar into
@@ -3869,7 +3916,8 @@ end.
 
 **Enforced by.** `audio::AudioOutput::is_finished` in `src/audio.rs` defaults to false, and
 `audio::player::rodio_player::RodioPlayer::is_finished` in `src/audio/player/rodio_player.rs`
-answers true only once the player holds a preview's format and `rodio::Player::empty` reports the
+answers true only once the player holds a preview (a streaming append loads the player without a
+format, see Preview streaming) and `rodio::Player::empty` reports the
 queued source has drained; `RodioOutput::is_finished` bounds the worker's `Command::Finished` reply
 like the other backend queries, mapping a missing reply to false.
 `audio::player::worker::serve_commands` counts consecutive failed `Play` downloads in

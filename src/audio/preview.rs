@@ -1,13 +1,15 @@
-//! Preview download and its SSRF guard: the process-wide `ureq` agent, the
-//! resolver that refuses internal addresses, and the MP4/AAC decode.
+//! Preview download and its SSRF guard: the process-wide `ureq` agents, the
+//! resolver that refuses internal addresses, the MP4/AAC decode, and the
+//! streaming decode for open-ended bodies.
 
-use std::io::Cursor;
+use std::io::{Cursor, Read};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
 use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
 
+use super::buffering::BufferingReader;
 use crate::apple_music::ip_is_internal;
 use crate::http::config_builder_with_timeout;
 use crate::music_error::AppleMusicError;
@@ -22,14 +24,14 @@ use crate::music_error::AppleMusicError;
 pub(super) const PREVIEW_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The largest preview body, in both wire and decoded bytes,
-/// [`download_and_decode`] accepts.
+/// [`fetch_audio_cached`]'s finite branch accepts.
 ///
 /// `ureq`'s `Body::read_to_vec` cap counts the bytes on the wire, not the
 /// bytes its gzip decoder produces: the limiter sits under the decoder, so a
 /// small `Content-Encoding: gzip` body can expand without bound and exhaust
 /// memory. The download reads through [`crate::http::read_capped_body`], which
 /// keeps the wire limit through `Body::with_config` and additionally reads the
-/// decoded stream through this cap (see [`download_and_decode`]). Ten
+/// decoded stream through this cap (see [`fetch_audio_cached`]). Ten
 /// mebibytes matches `ureq`'s wire cap and is well above an Apple Music preview
 /// (about a mebibyte for 30 seconds of AAC). The shared read sets the wire limit
 /// one byte above this cap so a body of exactly the cap reaches EOF instead of
@@ -64,6 +66,52 @@ pub(super) fn preview_agent_with_timeout(timeout: Duration) -> ureq::Agent {
         config_builder_with_timeout(timeout).proxy(None).build(),
         DefaultConnector::default(),
         PublicAddressResolver::default(),
+    )
+}
+
+/// The agent the audio worker streams open-ended bodies through.
+///
+/// [`preview_agent`]'s [`PREVIEW_TIMEOUT`] global bound is end-to-end — it
+/// would cut an open-ended radio body thirty seconds into the stream, mid
+/// playback. This agent therefore carries no global timeout, so the stream
+/// reads are unbounded, while everything before the body keeps its guard:
+/// the connect and response-header phases are bounded at [`PREVIEW_TIMEOUT`]
+/// each, so a server that accepts the connection or accepts the request and
+/// then stalls cannot block the worker forever (the body itself is only ever
+/// reached after [`open_preview`]'s status check, on a response whose headers
+/// already arrived). Like [`preview_agent`] it follows no redirect, refuses
+/// to resolve an internal address through [`PublicAddressResolver`], and
+/// disables the proxy so that resolver always sees the target host.
+pub(super) fn stream_agent() -> &'static ureq::Agent {
+    static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
+    AGENT.get_or_init(|| stream_agent_with_timeout(PREVIEW_TIMEOUT))
+}
+
+/// [`stream_agent`]'s builder, with an injectable bound so a test can build
+/// the same guarded agent without waiting out [`PREVIEW_TIMEOUT`].
+pub(super) fn stream_agent_with_timeout(bound: Duration) -> ureq::Agent {
+    stream_agent_with(bound, PublicAddressResolver::default())
+}
+
+/// [`stream_agent_with_timeout`]'s parts, with the resolver a parameter so a
+/// test can swap in the default resolver: loopback fixtures serve the bodies
+/// the guard exists to refuse in production, and the guard itself is pinned
+/// directly on [`stream_agent`] by the resolver tests.
+#[cfg(test)]
+pub(super) fn stream_agent_for_tests(bound: Duration) -> ureq::Agent {
+    stream_agent_with(bound, DefaultResolver::default())
+}
+
+fn stream_agent_with(bound: Duration, resolver: impl Resolver + 'static) -> ureq::Agent {
+    ureq::Agent::with_parts(
+        config_builder_with_timeout(bound)
+            .timeout_global(None)
+            .timeout_connect(Some(bound))
+            .timeout_recv_response(Some(bound))
+            .proxy(None)
+            .build(),
+        DefaultConnector::default(),
+        resolver,
     )
 }
 
@@ -140,95 +188,204 @@ impl PreviewCache {
     }
 
     /// Stores `body` as the preview for `url`, replacing any earlier body.
+    /// Called by [`fetch_audio_cached`] only after a body decoded, so a body
+    /// that does not decode is never replayed from memory and the next play
+    /// tries again.
     fn store(&self, url: &str, body: Arc<[u8]>) {
         *self
             .last
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some((url.to_owned(), body));
     }
-
-    /// Decodes the cached body for `url`, or runs `load` and then caches the
-    /// body it returns. `load` covers both the download and the decode, so a
-    /// failure at either step leaves the cache untouched and the next play
-    /// tries again. The cache stores only after `load` succeeds, so a body
-    /// that does not decode is never replayed from memory.
-    pub(super) fn load_or_decode<T>(
-        &self,
-        url: &str,
-        load: impl FnOnce() -> Result<(T, Arc<[u8]>), AppleMusicError>,
-        decode: impl FnOnce(Arc<[u8]>) -> Result<T, AppleMusicError>,
-    ) -> Result<T, AppleMusicError> {
-        if let Some(body) = self.get(url) {
-            return decode(body);
-        }
-        let (decoded, body) = load()?;
-        self.store(url, body);
-        Ok(decoded)
-    }
 }
 
-/// Downloads `url` through `agent` and decodes it as an `MP4`/`AAC` preview.
+/// Audio fetched for one play: a finite body downloaded whole and decoded,
+/// or an open-ended body decoded while it streams.
+pub(super) enum FetchedAudio {
+    /// A finite preview: the whole body is in memory, so the worker's replay
+    /// cache can hold it and the decoder can seek inside it.
+    Decoded(DecodedPreview),
+    /// An open-ended stream: the decoder reads through the network as it
+    /// plays, and there is no body to replay from memory.
+    Streaming(StreamingAudio),
+}
+
+/// A decoded open-ended stream. A stream has no encoded length to report and
+/// no body to cache, so it carries the source and nothing else.
+pub(super) struct StreamingAudio {
+    /// The decoded audio source, reading through the network as it plays.
+    pub source: rodio::Decoder<BufferingReader<ureq::BodyReader<'static>>>,
+}
+
+/// The audio worker's fetch: the replay cache first, then the capped download
+/// for a body with a known length, and the streaming decode for an open-ended
+/// body — chunked or connection-close, a Shoutcast-style live stream that
+/// never ends.
 ///
-/// The Apple Music preview is an `M4A` (AAC in an `MP4` container), so the
-/// decoder is hinted with that format. The whole asset is buffered in memory
-/// before decoding because the preview is short and the decoder needs a
-/// `Seek` source. The download keeps `ureq`'s wire-byte limit (one byte above
-/// the cap, so an exactly-at-cap body reaches EOF rather than failing that
-/// limit) and also reads the *decoded* body through [`MAX_PREVIEW_BYTES`], so
-/// neither a large wire body nor a compressed response can expand past the cap
-/// (see that constant).
+/// A finite body is downloaded whole and decoded as an `MP4`/`AAC` preview:
+/// the Apple Music preview is an `M4A` (AAC in an `MP4` container), and the
+/// whole asset is buffered in memory before decoding because the decoder
+/// needs a `Seek` source. The download keeps `ureq`'s wire-byte limit (one
+/// byte above the cap, so an exactly-at-cap body reaches EOF rather than
+/// failing that limit) and also reads the *decoded* body through
+/// [`MAX_PREVIEW_BYTES`], so neither a large wire body nor a compressed
+/// response can expand past the cap (see that constant). The returned
+/// [`DecodedPreview`] carries the encoded body's length, so the player can
+/// compute the preview's average bitrate.
+///
+/// The branch is decided on the response, so the first request goes out
+/// through `agent` (the bounded, guarded preview agent) and only its headers
+/// are read. A body whose length is known plays from that response through
+/// the capped download. Without a known length the body cannot play under
+/// that agent's global bound, so the response is dropped unread and the body
+/// is re-opened through `stream_agent`, whose body reads are unbounded — the
+/// open-ended body is then decoded as mp3 through [`BufferingReader`] while
+/// it streams, with no [`MAX_PREVIEW_BYTES`] cap: a live stream has no end
+/// to bound. A finite body keeps the whole capped download-and-decode from
+/// the first request. A streamed body is never cached: there is no end to
+/// store, so the next play of the URL fetches it again.
+///
+/// Because the branch is observable, it stays conservative: a response that
+/// only *might* be an open-ended stream — chunked, or a stream media type —
+/// streams, and every other length-less response plays through the capped
+/// download as before. `ureq` hides a compressed body's `Content-Length`
+/// (RFC 9110 §8.7: it no longer matches the decoded size), so the media type
+/// is what separates a gzipped preview (finite, capped) from a radio stream.
 ///
 /// # Errors
 ///
-/// Returns an [`AppleMusicError`] when the download fails (including its
-/// timeout), the response is not a success status, the body cannot be read or
-/// is larger than [`MAX_PREVIEW_BYTES`] on the wire or after decoding, or the
-/// bytes do not decode.
-///
-/// The returned [`DecodedPreview`] carries the encoded body's length, so the
-/// player can compute the preview's average bitrate.
-pub(super) fn download_and_decode(
-    agent: &ureq::Agent,
-    url: &str,
-) -> Result<DecodedPreview, AppleMusicError> {
-    let body = download_preview(agent, url)?;
-    decode_preview(url, body)
-}
-
-/// [`download_and_decode`] through `cache`: when `url` names the body the
-/// worker last decoded, decode that body again instead of downloading it.
-///
-/// A cache miss downloads and decodes once through [`download_and_decode`] and
-/// stores the body only after that succeeds, so a failed download or decode is
-/// retried on the next play.
-pub(super) fn download_and_decode_cached(
+/// Returns an [`AppleMusicError`] when a download fails (including its
+/// timeout), a response is not a success status, a finite body cannot be read
+/// or is larger than [`MAX_PREVIEW_BYTES`] on the wire or after decoding, a
+/// body does not decode, or a stream's first bytes are not mp3 (see
+/// [`decode_streaming_audio`]).
+pub(super) fn fetch_audio_cached(
     cache: &PreviewCache,
     agent: &ureq::Agent,
+    stream_agent: &ureq::Agent,
     url: &str,
-) -> Result<DecodedPreview, AppleMusicError> {
-    cache.load_or_decode(
-        url,
-        || {
-            download_and_decode(agent, url).map(|preview| {
-                let body = Arc::clone(&preview.body);
-                (preview, body)
-            })
-        },
-        |body| decode_preview(url, body),
-    )
+) -> Result<FetchedAudio, AppleMusicError> {
+    if let Some(body) = cache.get(url) {
+        return decode_preview(url, body).map(FetchedAudio::Decoded);
+    }
+    let mut response = open_preview(agent, url)?;
+    if !streams_by_shape(&mut response) {
+        let bytes = read_capped_preview_body(response.body_mut(), url)?;
+        let preview = decode_preview(url, Arc::from(bytes))?;
+        cache.store(url, Arc::clone(&preview.body));
+        return Ok(FetchedAudio::Decoded(preview));
+    }
+    drop(response);
+    let response = open_preview(stream_agent, url)?;
+    decode_streaming_audio(response, url).map(FetchedAudio::Streaming)
 }
 
-/// Downloads `url` and returns its body without decoding, enforcing the wire
-/// and decoded body caps described on [`download_and_decode`].
+/// Whether the response's shape says its body may never end: no known length
+/// (chunked, close-delimited, or hidden by transparent decompression) plus a
+/// streamed-audio shape — a chunked transfer encoding, or a Shoutcast-style
+/// media type (`audio/mpeg`, `audio/aacp`). Every other response — a known
+/// length, a preview media type, anything unrecognizable — plays through the
+/// capped download, exactly as every response did before streaming existed.
+fn streams_by_shape(response: &mut ureq::http::Response<ureq::Body>) -> bool {
+    if response.body_mut().content_length().is_some() {
+        return false;
+    }
+    let chunked = response
+        .headers()
+        .get(ureq::http::header::TRANSFER_ENCODING)
+        .is_some();
+    let streamed_media_type = response
+        .headers()
+        .get(ureq::http::header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|media_type| {
+            let media_type = media_type
+                .split(';')
+                .next()
+                .unwrap_or(media_type)
+                .trim()
+                .to_ascii_lowercase();
+            media_type == "audio/mpeg" || media_type == "audio/aacp"
+        });
+    chunked || streamed_media_type
+}
+
+/// Decodes an open-ended response body as an mp3 stream.
+///
+/// The body reader is wrapped in a [`BufferingReader`] — rodio's decoders
+/// require a `Read + Seek` source, and the format probe seeks back over the
+/// bytes it reads at open, which the buffer answers without touching the
+/// network again. Before the decoder is built, the first bytes are checked
+/// for an MPEG audio frame header: the mp3 demuxer hunts for a sync word
+/// through the whole body when it opens, and on an endless body that is not
+/// mp3 that hunt would never end (no cap bounds a stream), so a stream whose
+/// first 4 KiB carries no plausible frame header is refused here instead.
+fn decode_streaming_audio(
+    response: ureq::http::Response<ureq::Body>,
+    url: &str,
+) -> Result<StreamingAudio, AppleMusicError> {
+    let mut reader = BufferingReader::new(response.into_body().into_reader());
+    let mut head = Vec::new();
+    let mut chunk = [0u8; 1024];
+    while head.len() < MPEG_SYNC_SEARCH_BYTES {
+        let read = reader.read(&mut chunk).map_err(|error| {
+            AppleMusicError::new(format!("reading the stream from {url} failed: {error}"))
+        })?;
+        if read == 0 {
+            break;
+        }
+        head.extend_from_slice(&chunk[..read]);
+    }
+    if !starts_with_mpeg_audio_frame(&head) {
+        return Err(AppleMusicError::new(format!(
+            "decoding the stream from {url} failed: no mp3 frame in the first \
+             {MPEG_SYNC_SEARCH_BYTES} bytes"
+        )));
+    }
+    let source = rodio::Decoder::new_mp3(reader).map_err(|error| {
+        AppleMusicError::new(format!("decoding the stream from {url} failed: {error}"))
+    })?;
+    Ok(StreamingAudio { source })
+}
+
+/// How far into an open-ended body the mp3 frame-header check looks before
+/// refusing, in bytes: a live mp3 stream carries a frame header (417 bytes
+/// apart at 128 kbps / 44.1 kHz) within a few hundred bytes of its start.
+const MPEG_SYNC_SEARCH_BYTES: usize = 4096;
+
+/// Whether the bytes carry a plausible MPEG audio frame header: the 11 sync
+/// bits, a defined MPEG version and layer, and a defined bitrate and sample
+/// rate — the same shape the mp3 demuxer syncs on, checked here so a
+/// non-mp3 endless body is refused instead of hunted through forever.
+fn starts_with_mpeg_audio_frame(bytes: &[u8]) -> bool {
+    bytes.windows(4).any(|window| {
+        let (a, b, c) = (window[0], window[1], window[2]);
+        a == 0xFF
+            && (b & 0xE0) == 0xE0
+            && (b >> 3) & 0x03 != 0x01
+            && (b >> 1) & 0x03 != 0x00
+            && (c >> 4) & 0x0F != 0x00
+            && (c >> 4) & 0x0F != 0x0F
+            && (c >> 2) & 0x03 != 0x03
+    })
+}
+
+/// Sends the preview request through `agent` and checks its status, so every
+/// fetch starts from a success response or a named failure.
 ///
 /// Every failure names `url`, so a failed play's stderr report says which
 /// asset did not download rather than only that a download failed. `url` is
 /// echoed raw because the caller validated it through `preview_url_problem`
 /// (see [`crate::apple_music`]) before handing it to the audio backend, and
 /// that guard rejects control characters — the report can read as a human
-/// message, not as `Debug`-escaped bytes.
-fn download_preview(agent: &ureq::Agent, url: &str) -> Result<Arc<[u8]>, AppleMusicError> {
-    let mut response = agent.get(url).call().map_err(|error| {
+/// message, not as `Debug`-escaped bytes. This is the only place a request is
+/// sent, so [`fetch_audio_cached`]'s two agents — and the two requests an
+/// open-ended body costs — report the same failures.
+fn open_preview(
+    agent: &ureq::Agent,
+    url: &str,
+) -> Result<ureq::http::Response<ureq::Body>, AppleMusicError> {
+    let response = agent.get(url).call().map_err(|error| {
         AppleMusicError::new(format!(
             "downloading the preview from {url} failed: {error}"
         ))
@@ -239,17 +396,22 @@ fn download_preview(agent: &ureq::Agent, url: &str) -> Result<Arc<[u8]>, AppleMu
             "the preview download from {url} returned HTTP {status}"
         )));
     }
-    let bytes = crate::http::read_capped_body(response.body_mut(), MAX_PREVIEW_BYTES, false)
-        .map_err(|error| {
-            if matches!(error, crate::http::CappedBodyReadError::TooLong) {
-                return AppleMusicError::new(format!(
-                    "the downloaded preview from {url} is larger than the {} MiB cap",
-                    MAX_PREVIEW_BYTES / (1024 * 1024)
-                ));
-            }
-            AppleMusicError::new(format!("reading the preview from {url} failed: {error}"))
-        })?;
-    Ok(Arc::from(bytes))
+    Ok(response)
+}
+
+/// Reads a finite response body through the capped download (see
+/// [`MAX_PREVIEW_BYTES`] for the wire and decoded caps), naming `url` on every
+/// failure the read can raise.
+fn read_capped_preview_body(body: &mut ureq::Body, url: &str) -> Result<Vec<u8>, AppleMusicError> {
+    crate::http::read_capped_body(body, MAX_PREVIEW_BYTES, false).map_err(|error| {
+        if matches!(error, crate::http::CappedBodyReadError::TooLong) {
+            return AppleMusicError::new(format!(
+                "the downloaded preview from {url} is larger than the {} MiB cap",
+                MAX_PREVIEW_BYTES / (1024 * 1024)
+            ));
+        }
+        AppleMusicError::new(format!("reading the preview from {url} failed: {error}"))
+    })
 }
 
 /// Decodes an encoded preview body, recording its length for the bitrate
@@ -257,8 +419,8 @@ fn download_preview(agent: &ureq::Agent, url: &str) -> Result<Arc<[u8]>, AppleMu
 ///
 /// `url` names the asset the body came from, so a decode failure names it too —
 /// including a replay's cached body, whose URL is the only hint at which track's
-/// preview would not decode (see [`PreviewCache::load_or_decode`]). Like
-/// [`download_preview`]'s failures, the message echoes `url` raw: the caller
+/// preview would not decode (see [`PreviewCache`]). Like
+/// [`open_preview`]'s failures, the message echoes `url` raw: the caller
 /// validated it through `preview_url_problem` before the first fetch.
 fn decode_preview(url: &str, body: Arc<[u8]>) -> Result<DecodedPreview, AppleMusicError> {
     let encoded_bytes = u64::try_from(body.len()).unwrap_or(u64::MAX);

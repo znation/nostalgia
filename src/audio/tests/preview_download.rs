@@ -1,5 +1,18 @@
 use super::*;
 
+/// The worker's fetch, driven down its finite branch: every response the
+/// preview-download fixtures serve carries a `Content-Length`, so the two
+/// agents are the same guarded agent and the streaming branch is never
+/// reached. Errors and the decoded preview come back exactly as the worker
+/// sees them.
+fn fetch_finite(
+    cache: &PreviewCache,
+    agent: &ureq::Agent,
+    url: &str,
+) -> Result<FetchedAudio, AppleMusicError> {
+    fetch_audio_cached(cache, agent, agent, url)
+}
+
 // A preview URL is server-controlled data (it arrives in the Apple Music API
 // reply), and the preview agent allows any public host by design, so a hostile
 // preview server can answer the download. The 10 MiB body cap must count the
@@ -22,7 +35,7 @@ fn a_compressed_preview_larger_than_the_cap_is_rejected() {
     let agent = agent_with_timeout(Duration::from_secs(10));
     let url = format!("http://{address}/bomb.m4a");
 
-    let error = download_and_decode(&agent, &url)
+    let error = fetch_finite(&PreviewCache::default(), &agent, &url)
         .err()
         .expect("an over-cap preview must not reach the decoder");
     let message = error.to_string();
@@ -51,7 +64,7 @@ fn a_preview_with_more_wire_bytes_than_the_cap_is_rejected() {
     let agent = agent_with_timeout(Duration::from_secs(10));
     let url = format!("http://{address}/bomb.m4a");
 
-    let error = download_and_decode(&agent, &url)
+    let error = fetch_finite(&PreviewCache::default(), &agent, &url)
         .err()
         .expect("an over-cap wire body must not reach the decoder");
     let message = error.to_string();
@@ -79,7 +92,7 @@ fn a_preview_of_exactly_the_cap_reaches_the_decoder() {
     let agent = agent_with_timeout(Duration::from_secs(10));
     let url = format!("http://{address}/preview.m4a");
 
-    let error = download_and_decode(&agent, &url)
+    let error = fetch_finite(&PreviewCache::default(), &agent, &url)
         .err()
         .expect("zero bytes are not a decodable preview");
     let message = error.to_string();
@@ -89,72 +102,82 @@ fn a_preview_of_exactly_the_cap_reaches_the_decoder() {
     );
 }
 
-/// The replay path through the worker's fetch: the first play of a URL runs
-/// the load (download plus decode) and the second decodes the cached body
-/// without loading it again.
+/// The replay path through the worker's fetch: the first fetch of a URL runs
+/// the load (download plus decode) and the second decodes the stored body
+/// without loading it again — the one-shot server is gone by then, so a
+/// second load could only fail.
 #[test]
 fn preview_cache_replays_the_same_url_without_loading_it_again() {
-    fn decode_len(body: Arc<[u8]>) -> Result<usize, AppleMusicError> {
-        Ok(body.len())
-    }
-
+    let address = serve_one_response_bytes(&preview_response(DECODABLE_PREVIEW));
+    let agent = agent_with_timeout(Duration::from_secs(5));
+    let url = format!("http://{address}/preview.m4a");
     let cache = PreviewCache::default();
-    let loads = std::cell::Cell::new(0);
-    let load = || {
-        loads.set(loads.get() + 1);
-        Ok::<_, AppleMusicError>((3, Arc::<[u8]>::from(&[1u8, 2, 3][..])))
+
+    let FetchedAudio::Decoded(mut first) = fetch_audio_cached(&cache, &agent, &agent, &url)
+        .expect("the first fetch loads and decodes the fixture")
+    else {
+        panic!("a Content-Length body must decode through the download path");
     };
-    assert_eq!(cache.load_or_decode("a", load, decode_len).unwrap(), 3);
-    let load = || {
-        loads.set(loads.get() + 1);
-        Ok::<_, AppleMusicError>((3, Arc::<[u8]>::from(&[1u8, 2, 3][..])))
+    assert!(first.source.next().is_some());
+
+    let FetchedAudio::Decoded(second) = fetch_audio_cached(&cache, &agent, &agent, &url)
+        .expect("the replay decodes the stored body without loading again")
+    else {
+        panic!("the replay must decode through the download path");
     };
-    assert_eq!(cache.load_or_decode("a", load, decode_len).unwrap(), 3);
-    assert_eq!(loads.get(), 1);
+    assert_eq!(second.body.as_ref(), first.body.as_ref());
 }
 
-/// The cache is single-entry: a different URL replaces the body, and a load
-/// that fails (a download or decode error) is not cached, so the next play of
-/// that URL tries again.
+/// The cache is single-entry, through the worker's fetch: a different URL
+/// replaces the body (the replaced URL then loads again), and a load that
+/// fails — a body that does not decode — is not cached, so the next play of
+/// that URL tries the network again.
 #[test]
 fn preview_cache_keeps_only_the_last_url_and_never_caches_a_failed_load() {
-    fn decode_len(body: Arc<[u8]>) -> Result<usize, AppleMusicError> {
-        Ok(body.len())
-    }
-
+    let agent = agent_with_timeout(Duration::from_secs(5));
     let cache = PreviewCache::default();
-    let loads = std::cell::Cell::new(0);
-    let load = || {
-        loads.set(loads.get() + 1);
-        Ok::<_, AppleMusicError>((1, Arc::<[u8]>::from(&[1u8][..])))
-    };
-    assert_eq!(cache.load_or_decode("a", load, decode_len).unwrap(), 1);
-    let load = || {
-        loads.set(loads.get() + 1);
-        Ok::<_, AppleMusicError>((2, Arc::<[u8]>::from(&[2u8, 3][..])))
-    };
-    assert_eq!(cache.load_or_decode("b", load, decode_len).unwrap(), 2);
-    // The older URL was replaced, so replaying it loads again.
-    let load = || {
-        loads.set(loads.get() + 1);
-        Ok::<_, AppleMusicError>((1, Arc::<[u8]>::from(&[1u8][..])))
-    };
-    assert_eq!(cache.load_or_decode("a", load, decode_len).unwrap(), 1);
-    assert_eq!(loads.get(), 3);
 
-    let cache = PreviewCache::default();
-    let loads = std::cell::Cell::new(0);
-    let fail = || {
-        loads.set(loads.get() + 1);
-        Err::<(usize, Arc<[u8]>), _>(AppleMusicError::new("download failed"))
-    };
-    assert!(cache.load_or_decode("a", fail, decode_len).is_err());
-    let fail = || {
-        loads.set(loads.get() + 1);
-        Err::<(usize, Arc<[u8]>), _>(AppleMusicError::new("download failed"))
-    };
-    assert!(cache.load_or_decode("a", fail, decode_len).is_err());
-    assert_eq!(loads.get(), 2);
+    let address_a = serve_one_response_bytes(&preview_response(DECODABLE_PREVIEW));
+    let url_a = format!("http://{address_a}/a.m4a");
+    assert!(
+        fetch_audio_cached(&cache, &agent, &agent, &url_a).is_ok(),
+        "the first URL must load and cache"
+    );
+
+    let address_b = serve_one_response_bytes(&preview_response(DECODABLE_PREVIEW));
+    let url_b = format!("http://{address_b}/b.m4a");
+    assert!(
+        fetch_audio_cached(&cache, &agent, &agent, &url_b).is_ok(),
+        "the second URL must load and cache"
+    );
+    // The older URL was replaced, so replaying it loads again — and the
+    // one-shot server is gone, so the load fails instead of replaying.
+    assert!(
+        fetch_audio_cached(&cache, &agent, &agent, &url_a).is_err(),
+        "a replaced URL must load again, not replay"
+    );
+
+    // A body that fails to decode is never cached: the retry goes back to
+    // the network, whose one-shot server is gone, instead of replaying the
+    // junk body from memory.
+    let address_junk = serve_one_response(
+        "HTTP/1.1 200 OK\r\nContent-Type: audio/mp4\r\nContent-Length: 4\r\nConnection: close\r\n\r\nJUNK",
+    );
+    let url_junk = format!("http://{address_junk}/junk.m4a");
+    let first = fetch_audio_cached(&cache, &agent, &agent, &url_junk)
+        .err()
+        .expect("junk bytes must not decode as an MP4 preview");
+    assert!(
+        first.to_string().contains("decoding the preview from"),
+        "unexpected error: {first}"
+    );
+    let second = fetch_audio_cached(&cache, &agent, &agent, &url_junk)
+        .err()
+        .expect("the one-shot server is gone, so the retry must fail");
+    assert!(
+        second.to_string().contains("downloading the preview from"),
+        "the retry should have gone back to the network, got: {second}"
+    );
 }
 
 // `ureq` defaults every network timeout to `None`, so a preview server
@@ -172,7 +195,7 @@ fn a_stalled_preview_download_is_bounded_by_the_timeout() {
     let (sender, receiver) = mpsc::channel();
     let started = Instant::now();
     std::thread::spawn(move || {
-        let _ = sender.send(download_and_decode(&agent, &url));
+        let _ = sender.send(fetch_finite(&PreviewCache::default(), &agent, &url));
     });
     let result = receiver
         .recv_timeout(Duration::from_secs(5))
@@ -191,7 +214,7 @@ fn a_stalled_preview_download_is_bounded_by_the_timeout() {
 // A preview URL that answers with a non-2xx status must be reported as a
 // status failure, before its body reaches the decoder. The agent disables
 // `ureq`'s status-as-error shortcut (`http_status_as_error(false)`), so
-// this 404 arrives as an `Ok` response and `download_and_decode`'s own
+// this 404 arrives as an `Ok` response and `fetch_audio_cached`'s own
 // status check runs. The body is deliberately non-empty: were that check
 // removed, these bytes would go to `new_mp4` and the function would report
 // a decode failure, so pinning the exact status message keeps the check
@@ -206,7 +229,7 @@ fn a_preview_download_with_an_error_status_is_reported() {
     let agent = agent_with_timeout(Duration::from_secs(5));
     let url = format!("http://{address}/missing.m4a");
 
-    let error = download_and_decode(&agent, &url)
+    let error = fetch_finite(&PreviewCache::default(), &agent, &url)
         .err()
         .expect("a 404 preview must not decode");
     assert_eq!(
@@ -244,7 +267,7 @@ fn a_redirecting_preview_is_not_followed() {
     let expected = format!("the preview download from {url} returned HTTP 302 Found");
     let (sender, receiver) = mpsc::channel();
     std::thread::spawn(move || {
-        let _ = sender.send(download_and_decode(&agent, &url));
+        let _ = sender.send(fetch_finite(&PreviewCache::default(), &agent, &url));
     });
     let result = receiver
         .recv_timeout(Duration::from_secs(5))
@@ -274,7 +297,7 @@ fn a_truncated_preview_body_reports_a_read_error() {
     let agent = agent_with_timeout(Duration::from_secs(5));
     let url = format!("http://{address}/truncated.m4a");
 
-    let error = download_and_decode(&agent, &url)
+    let error = fetch_finite(&PreviewCache::default(), &agent, &url)
         .err()
         .expect("a truncated preview must not reach the decoder");
     let message = error.to_string();
@@ -295,7 +318,7 @@ fn a_preview_download_that_does_not_decode_is_reported() {
     let agent = agent_with_timeout(Duration::from_secs(5));
     let url = format!("http://{address}/not-a-preview.m4a");
 
-    let error = download_and_decode(&agent, &url)
+    let error = fetch_finite(&PreviewCache::default(), &agent, &url)
         .err()
         .expect("garbage bytes must not decode as an MP4 preview");
     let message = error.to_string();
@@ -504,7 +527,7 @@ fn a_cached_fetch_does_not_replay_a_body_that_failed_to_decode() {
     let url = format!("http://{address}/not-a-preview.m4a");
     let cache = PreviewCache::default();
 
-    let first = download_and_decode_cached(&cache, &agent, &url)
+    let first = fetch_audio_cached(&cache, &agent, &agent, &url)
         .err()
         .expect("garbage bytes must not decode as an MP4 preview");
     let first = first.to_string();
@@ -513,7 +536,7 @@ fn a_cached_fetch_does_not_replay_a_body_that_failed_to_decode() {
         "unexpected error: {first}"
     );
 
-    let second = download_and_decode_cached(&cache, &agent, &url)
+    let second = fetch_audio_cached(&cache, &agent, &agent, &url)
         .err()
         .expect("the one-shot server is gone, so the retry must fail");
     let second = second.to_string();
@@ -561,7 +584,11 @@ fn a_downloaded_preview_decodes_and_reports_its_encoded_length() {
     let agent = agent_with_timeout(Duration::from_secs(5));
     let url = format!("http://{address}/preview.m4a");
 
-    let mut preview = download_and_decode(&agent, &url).expect("the fixture is a decodable M4A");
+    let FetchedAudio::Decoded(mut preview) = fetch_finite(&PreviewCache::default(), &agent, &url)
+        .expect("the fixture is a decodable M4A")
+    else {
+        panic!("a Content-Length body must decode through the download path");
+    };
     assert_eq!(
         preview.encoded_bytes,
         u64::try_from(DECODABLE_PREVIEW.len()).unwrap()
@@ -587,8 +614,11 @@ fn a_cached_preview_replays_the_same_decodable_body_without_the_server() {
     let url = format!("http://{address}/preview.m4a");
     let cache = PreviewCache::default();
 
-    let mut first = download_and_decode_cached(&cache, &agent, &url)
-        .expect("the first play downloads and decodes the fixture");
+    let FetchedAudio::Decoded(mut first) = fetch_audio_cached(&cache, &agent, &agent, &url)
+        .expect("the first play downloads and decodes the fixture")
+    else {
+        panic!("a Content-Length body must decode through the download path");
+    };
     assert_eq!(
         first.encoded_bytes,
         u64::try_from(DECODABLE_PREVIEW.len()).unwrap()
@@ -596,8 +626,11 @@ fn a_cached_preview_replays_the_same_decodable_body_without_the_server() {
     assert_eq!(first.body.as_ref(), DECODABLE_PREVIEW);
     assert!(first.source.next().is_some());
 
-    let mut second = download_and_decode_cached(&cache, &agent, &url)
-        .expect("the replay decodes the cached body after the one-shot server is gone");
+    let FetchedAudio::Decoded(mut second) = fetch_audio_cached(&cache, &agent, &agent, &url)
+        .expect("the replay decodes the cached body after the one-shot server is gone")
+    else {
+        panic!("the replay must decode through the download path");
+    };
     assert_eq!(second.encoded_bytes, first.encoded_bytes);
     assert_eq!(second.body.as_ref(), DECODABLE_PREVIEW);
     assert!(second.source.next().is_some());

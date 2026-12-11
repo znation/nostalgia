@@ -239,7 +239,10 @@ rolled up restores the window first. The OPTIONS menu's `Play URL...` row (betwe
 and `File info`) opens a transient `PLAY URL` panel that plays a URL the library does not name —
 an internet radio stream, say: type an `https://` URL and press Enter (or the panel's `Save`
 button) to play it directly through the audio backend, and a successful play closes the panel and
-clears the box (the Now Playing bar names the synthetic track `url:<url>`). A blank box keeps the
+clears the box (the Now Playing bar names the synthetic track `url:<url>`). A URL that answers
+with an open-ended mp3 stream — an internet radio stream — plays as it downloads, until the server
+closes it: the seek bar stays empty and the status row reports no length or format for it, since a
+live stream has no end to measure, while the visualizer keeps following the audio. A blank box keeps the
 panel open with an inline `Type a URL` note and calls nothing, and a non-`https` URL keeps it open
 with the same wording the preview validation reports (typing clears the note, and the failure is
 also logged to stderr). The panel's button row reads `Save`, `Close` — no `Delete`, since a URL is

@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use crate::music_error::AppleMusicError;
 
-use super::super::preview::{PreviewCache, download_and_decode_cached, preview_agent};
+use super::super::preview::{PreviewCache, fetch_audio_cached, preview_agent, stream_agent};
 use super::super::{EqSnapshot, PlaybackFormat, Spectrum};
 use super::rodio_player::RodioPlayer;
 
@@ -174,7 +174,7 @@ pub(in crate::audio) fn run_worker(
     serve_commands(
         receiver,
         || RodioPlayer::new(rodio::Player::connect_new(device.mixer())),
-        |url| download_and_decode_cached(&cache, preview_agent(), url),
+        |url| fetch_audio_cached(&cache, preview_agent(), stream_agent(), url),
     );
 }
 
@@ -219,7 +219,7 @@ fn with_player<P>(player: &Option<P>, act: impl FnOnce(&P)) {
 /// device and calling the guarded download directly — so its state
 /// transitions are testable without an output device (see [`WorkerPlayer`]);
 /// production passes `rodio::Player::connect_new` over the opened device and
-/// [`download_and_decode_cached`] over [`preview_agent`].
+/// [`fetch_audio_cached`] over the two preview agents.
 ///
 /// A `Preload` the UI issues after a play commit downloads and decodes the
 /// likely successor while the current preview still plays, so the next
