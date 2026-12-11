@@ -391,3 +391,103 @@ fn visualization_resize_grip_press_publishes_the_resize_drag() {
         "the resize grip must not start a window move: {messages:?}"
     );
 }
+
+// The filling field is cached by the levels it draws, its mode, and its size:
+// an unchanged field reuses the built analyzer columns and their resolved
+// layout, while a spectrum reply or a window resize rebuilds them. The
+// visualization window lays its tree out on every message — the position and
+// marquee polls included — so an uncached field would rebuild all 78 columns
+// for messages that cannot change them.
+#[test]
+fn filling_visualization_field_reuses_its_layout_until_the_spectrum_or_size_changes() {
+    fn field(bars: f32) -> iced::Element<'static, Message, iced::Theme, ()> {
+        view_visualization_field_filling(
+            Some(Spectrum {
+                bars: [bars; ANALYZER_BINS],
+                ..Spectrum::default()
+            }),
+            None,
+            VisualizerMode::Spectrum,
+        )
+    }
+
+    let before = layout_computation_count();
+    let mut first = field(0.5);
+    let mut tree = Tree::new(first.as_widget());
+    let _ = first
+        .as_widget_mut()
+        .layout(&mut tree, &(), &layout_capture::limits());
+    assert_eq!(
+        layout_computation_count() - before,
+        1,
+        "the first view lays the field out once"
+    );
+
+    let mut same = field(0.5);
+    tree.diff(same.as_widget());
+    let _ = same
+        .as_widget_mut()
+        .layout(&mut tree, &(), &layout_capture::limits());
+    assert_eq!(
+        layout_computation_count() - before,
+        1,
+        "an unchanged field reuses its resolved layout"
+    );
+
+    let mut changed = field(0.9);
+    tree.diff(changed.as_widget());
+    let _ = changed
+        .as_widget_mut()
+        .layout(&mut tree, &(), &layout_capture::limits());
+    assert_eq!(
+        layout_computation_count() - before,
+        2,
+        "a spectrum reply rebuilds the field"
+    );
+
+    let mut narrower = field(0.9);
+    tree.diff(narrower.as_widget());
+    let _ = narrower.as_widget_mut().layout(
+        &mut tree,
+        &(),
+        &iced::advanced::layout::Limits::new(iced::Size::ZERO, iced::Size::new(800.0, 1000.0)),
+    );
+    assert_eq!(
+        layout_computation_count() - before,
+        3,
+        "a width-only resize rebuilds the field"
+    );
+
+    let mut shorter = field(0.9);
+    tree.diff(shorter.as_widget());
+    let _ = shorter.as_widget_mut().layout(
+        &mut tree,
+        &(),
+        &iced::advanced::layout::Limits::new(iced::Size::ZERO, iced::Size::new(800.0, 800.0)),
+    );
+    assert_eq!(
+        layout_computation_count() - before,
+        4,
+        "a height-only resize rebuilds the field"
+    );
+
+    let mut scoped: iced::Element<'_, Message, iced::Theme, ()> = view_visualization_field_filling(
+        Some(Spectrum {
+            bars: [0.9; ANALYZER_BINS],
+            ..Spectrum::default()
+        }),
+        None,
+        VisualizerMode::Scope,
+    );
+    tree.diff(scoped.as_widget());
+    let _ = scoped.as_widget_mut().layout(
+        &mut tree,
+        &(),
+        &iced::advanced::layout::Limits::new(iced::Size::ZERO, iced::Size::new(800.0, 800.0)),
+    );
+    assert_eq!(
+        layout_computation_count() - before,
+        5,
+        "a mode change rebuilds the field"
+    );
+}

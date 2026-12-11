@@ -2,13 +2,16 @@
 //! waveform filling the window below the draggable `NOSTALGIA VISUALIZATION`
 //! band.
 
+use std::hash::{Hash, Hasher};
+
 use iced::alignment::Vertical;
 use iced::widget::{Container, MouseArea, Row, container, responsive};
-use iced::{Color, Element, Length};
+use iced::{Color, Element, Length, Size};
 
 use crate::audio::{ANALYZER_BINS, Spectrum};
 use crate::settings::VisualizerMode;
 use crate::ui::handlers::window::VISUALIZATION_WINDOW_TITLE;
+use crate::ui::views::browse::rows::LazyRow;
 use crate::ui::{Message, bevel, style, theme};
 
 use super::now_playing::visualizer::{bar_column_for, bar_heights_for, scope_column_for};
@@ -140,15 +143,77 @@ pub fn view_visualization_field_filling<'a, Theme, Renderer>(
     mode: VisualizerMode,
 ) -> Element<'a, Message, Theme, Renderer>
 where
-    Theme: iced::widget::container::Catalog + 'a,
-    <Theme as iced::widget::container::Catalog>::Class<'a>:
-        From<iced::widget::container::StyleFn<'a, Theme>>,
-    Renderer: iced::advanced::text::Renderer + 'a,
+    Theme: iced::widget::container::Catalog + 'static,
+    <Theme as iced::widget::container::Catalog>::Class<'static>:
+        From<iced::widget::container::StyleFn<'static, Theme>>,
+    Renderer: iced::advanced::text::Renderer + 'static,
 {
+    // iced's `responsive` rebuilds its content on every layout, and every
+    // window is rebuilt and laid out on every message — the position and
+    // marquee polls included. The built field is cached by
+    // [`VisualizationFieldKey`], so only a spectrum reply (four a second), a
+    // mode change, or a resize rebuilds its 78 columns.
     responsive(move |size| {
-        view_visualization_field_sized(spectrum, peaks, mode, size.width, size.height)
+        let width = size.width.max(1.0);
+        let height = size.height.max(1.0);
+        let field = LazyRow::with_size_hint(
+            VisualizationFieldKey {
+                spectrum,
+                peaks,
+                mode,
+                width,
+                height,
+            },
+            Size::new(Length::Fixed(width), Length::Fixed(height)),
+            |key: &VisualizationFieldKey| -> Element<'static, Message, Theme, Renderer> {
+                view_visualization_field_sized(
+                    key.spectrum,
+                    key.peaks,
+                    key.mode,
+                    key.width,
+                    key.height,
+                )
+            },
+        );
+        field.into()
     })
     .into()
+}
+
+/// The filling field's cache key: the drawing mode, the levels it draws, and
+/// the size the window gives it. A spectrum reply or a resize revises it; the
+/// other playback messages leave it alone.
+#[derive(Clone, Copy)]
+struct VisualizationFieldKey {
+    spectrum: Option<Spectrum>,
+    peaks: Option<Spectrum>,
+    mode: VisualizerMode,
+    width: f32,
+    height: f32,
+}
+
+impl Hash for VisualizationFieldKey {
+    /// Hashes the levels the built field draws. `f32` has no [`Hash`]
+    /// implementation (NaN is not equal to itself), so each level and the size
+    /// are hashed by their bit patterns; the field draws `bars` in spectrum
+    /// mode and `wave` in scope mode, so both arrays take part and a changed
+    /// drawing always rebuilds it. The unused `bands` array is left out.
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.mode.hash(state);
+        state.write_u32(self.width.to_bits());
+        state.write_u32(self.height.to_bits());
+        for spectrum in [self.spectrum, self.peaks] {
+            match spectrum {
+                Some(spectrum) => {
+                    state.write_u8(1);
+                    for level in spectrum.bars.iter().chain(spectrum.wave.iter()) {
+                        state.write_u32(level.to_bits());
+                    }
+                }
+                None => state.write_u8(0),
+            }
+        }
+    }
 }
 
 /// The visualization window's bottom-right resize grip: the shared
