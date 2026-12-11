@@ -156,12 +156,12 @@ async fn open_selected_opens_the_selected_song() {
 }
 
 // The Open button opens whatever row the showing list has selected, not only
-// a song: docs/usage.md promises it drills into an artist, album, or playlist
-// exactly as a second row press does. `open_selected` resolves the selection
-// against the current view and `open_row` maps that view to its selection
-// message, so pin every arm the song-only test above leaves out. A dropped or
-// swapped arm would make Open silently do nothing (or open the wrong level)
-// on that browse screen.
+// a song: docs/usage.md promises it drills into an artist, album, playlist, or
+// genre exactly as a second row press does. `open_selected` resolves the
+// selection against the current view and `open_row` maps that view to its
+// selection message, so pin every arm the song-only test above leaves out. A
+// dropped or swapped arm would make Open silently do nothing (or open the
+// wrong level) on that browse screen.
 #[test]
 fn open_selected_opens_the_selected_row_on_every_browse_level() {
     for view in [
@@ -170,6 +170,7 @@ fn open_selected_opens_the_selected_row_on_every_browse_level() {
         CurrentView::AllSongs,
         CurrentView::AllAlbums,
         CurrentView::Playlists,
+        CurrentView::Genres,
     ] {
         let (mut player, _state) = test_player();
         seed_browse_lists(&mut player);
@@ -180,10 +181,10 @@ fn open_selected_opens_the_selected_row_on_every_browse_level() {
             CurrentView::AllSongs => player.all_songs.epoch,
             CurrentView::AllAlbums => player.all_albums.epoch,
             CurrentView::Playlists => player.playlists.epoch,
+            CurrentView::Genres => player.genres.epoch,
             CurrentView::Songs => unreachable!("the Songs level has its own Open test"),
             CurrentView::RecentlyAdded
             | CurrentView::RecentlyPlayed
-            | CurrentView::Genres
             | CurrentView::Years
             | CurrentView::Composers => {
                 unreachable!("not in the views iterated above")
@@ -207,10 +208,10 @@ fn open_selected_opens_the_selected_row_on_every_browse_level() {
             CurrentView::Playlists => {
                 matches!(&opened, Message::PlaylistSelected { epoch: e, index: 0 } if *e == epoch)
             }
-            CurrentView::Songs
-            | CurrentView::Genres
-            | CurrentView::Years
-            | CurrentView::Composers => {
+            CurrentView::Genres => {
+                matches!(&opened, Message::GenreSelected { epoch: e, index: 0 } if *e == epoch)
+            }
+            CurrentView::Songs | CurrentView::Years | CurrentView::Composers => {
                 unreachable!("not in the views iterated above")
             }
         };

@@ -437,7 +437,7 @@ fn song_row_marks_the_current_track() {
 // The Back button is a browse-navigation control: it must exist only
 // where there is a level above to return to, so the visibility predicate
 // is pinned alongside the other pure browse helpers. Every view below
-// Artists must offer Back, including the flat lists and Playlists: the
+// Artists must offer Back, including the flat lists, Playlists, and Genres: the
 // update arms route their Back presses, but a hidden button would leave the
 // user with no way to press it. Drive the shared view list so a newly added
 // level is covered here too.
@@ -669,6 +669,7 @@ fn empty_list_label_names_the_empty_browse_level() {
         "No recently played songs"
     );
     assert_eq!(empty_list_label(&CurrentView::Playlists), "No playlists");
+    assert_eq!(empty_list_label(&CurrentView::Genres), "No genres");
 }
 
 // The placeholder distinguishes a list whose first reply has not landed

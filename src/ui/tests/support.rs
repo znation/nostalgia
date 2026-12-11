@@ -222,10 +222,10 @@ pub(super) fn player_with_window_id() -> (WinampPlayer, Arc<Mutex<AppState>>) {
 }
 
 /// Seeds `player`'s browse buffers with the shared [`sample_artist`],
-/// [`sample_album`], [`sample_song`], and [`sample_playlist`] fixtures — the
-/// "loaded" browse shape. The browse, window, screen, shade, shortcut and
-/// file-info tests all build this same six-list setup before exercising their
-/// own contract, so it lives here once.
+/// [`sample_album`], [`sample_song`], and [`sample_playlist`] fixtures plus a
+/// sample genre row — the "loaded" browse shape. The browse, window, screen,
+/// shade, shortcut and file-info tests all build this same seven-list setup
+/// before exercising their own contract, so it lives here once.
 pub(super) fn seed_browse_lists(player: &mut WinampPlayer) {
     player.artists.items = vec![sample_artist()];
     player.albums.items = vec![sample_album()];
@@ -233,6 +233,10 @@ pub(super) fn seed_browse_lists(player: &mut WinampPlayer) {
     player.all_songs.items = vec![sample_song()];
     player.all_albums.items = vec![sample_album()];
     player.playlists.items = vec![sample_playlist()];
+    player.genres.items = vec![Genre {
+        name: "Sample Genre".to_string(),
+        songs: vec![sample_song()],
+    }];
 }
 
 /// Asserts the player has no rows in any of its browse buffers. The

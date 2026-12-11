@@ -398,6 +398,7 @@ fn root_view_offers_back_retry_and_flat_list_buttons_only_where_they_belong() {
         "All Songs",
         "All Albums",
         "Playlists",
+        "Genres",
         "Recently Added",
         "Recently Played",
     ];
@@ -439,6 +440,7 @@ fn root_view_offers_back_retry_and_flat_list_buttons_only_where_they_belong() {
         CurrentView::RecentlyAdded,
         CurrentView::RecentlyPlayed,
         CurrentView::Playlists,
+        CurrentView::Genres,
     ] {
         let level = format!("{view:?}");
         player.current_view = view;
@@ -481,6 +483,10 @@ fn root_view_draws_the_current_browse_levels_own_rows() {
     recently_played_song.duration_ms = 125_000;
     let mut playlist = sample_playlist();
     playlist.name = "Playlist Level Row".to_string();
+    let genre = Genre {
+        name: "Genre Level Row".to_string(),
+        songs: Vec::new(),
+    };
 
     player.artists.items = vec![artist];
     player.albums.items = vec![album];
@@ -495,6 +501,8 @@ fn root_view_draws_the_current_browse_levels_own_rows() {
     player.recently_played.labels = vec!["9:03".to_string()];
     player.all_albums.items = vec![all_album];
     player.playlists.items = vec![playlist];
+    player.genres.items = vec![genre];
+    player.genres.labels = vec!["2 songs".to_string()];
     // All three song lists hold the playing track, so each arm must pass the
     // current id through to mark its own row.
     state.blocking_lock().current_track = Some("song-1".to_string());
@@ -551,6 +559,13 @@ fn root_view_draws_the_current_browse_levels_own_rows() {
             "",
             false,
         ),
+        (
+            CurrentView::Genres,
+            "Genre Level Row",
+            "1 genre - 0:00",
+            "2 songs",
+            false,
+        ),
     ];
     let row_texts = [
         "Artist Level Row",
@@ -560,6 +575,7 @@ fn root_view_draws_the_current_browse_levels_own_rows() {
         "Recently Played Cached Row",
         "The Sample Band - All Albums Level Row",
         "Playlist Level Row",
+        "Genre Level Row",
     ];
 
     for (view, row, footer, label, marked) in cases {

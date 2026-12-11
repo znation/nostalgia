@@ -9,9 +9,9 @@
 //! wording, row-label, and summary helpers live in [`rows::text`].
 //!
 //! Every builder is pure — it turns `&[Artist]` / `&[Album]` / `&[Song]` /
-//! `&[Playlist]` (or the rows they map to) into an `Element` and knows nothing
-//! about `WinampPlayer` or the update loop — so the browse UI is testable
-//! without an iced renderer.
+//! `&[Playlist]` / `&[Genre]` (or the rows they map to) into an `Element` and
+//! knows nothing about `WinampPlayer` or the update loop — so the browse UI is
+//! testable without an iced renderer.
 
 use std::borrow::Cow;
 

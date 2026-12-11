@@ -11,10 +11,9 @@ use crate::ui::CurrentView;
 use crate::ui::views::{album_row_label, format_minutes_seconds, format_track_time};
 
 /// The placeholder a browse view shows when its list has no rows: one wording
-/// per browse level, so an empty Artists, Albums, Songs, All Songs, All
-/// Albums, or Playlists panel names the list rather than showing a blank
-/// panel. Pure so the per-level wording is testable without an iced renderer,
-/// like the button label helpers below.
+/// per browse level, so an empty browse panel names the list rather than
+/// showing a blank panel. Pure so the per-level wording is testable without
+/// an iced renderer, like the button label helpers below.
 pub(in crate::ui::views) fn empty_list_label(view: &CurrentView) -> &'static str {
     match view {
         CurrentView::Artists => "No artists",

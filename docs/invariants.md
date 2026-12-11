@@ -55,7 +55,7 @@ Every level also offers Reload. Reload clears an active search, returns the brow
 Artists, and refetches the artists list through the same clear-then-issue fetch path Retry uses,
 so previous artists rows and any previous failure are dropped and the loading placeholder shows
 until the reply lands; the reloaded list snaps to its first row. It leaves playback, the search
-box's typed text, and the other browse buffers (Songs, All Songs, All Albums, Playlists) alone.
+box's typed text, and the other browse buffers (Songs, All Songs, All Albums, Genres, Playlists) alone.
 `Message::LoadArtists` keeps its boot and Retry behavior and does not change the current browse
 level; the startup sign-in's refetch goes through `Message::SessionReady` (see `## Settings
 persistence`). A plain or Shift-held F5 key press takes the same `Message::ReloadLibrary`
@@ -121,8 +121,8 @@ clears the search flag and view and calls `fetch_at_top(fetch::load_artists(play
 - `back_button_is_available_only_below_the_artist_list` (in `src/ui/views/tests/browse.rs`)
 
 **History.** Reconstructed from "Browse view can only move forward — no way back from
-Albums/Songs, a dead end" in `BUGS-FIXED.md`. The All Songs, All Albums, and Playlists levels
-were added later and are covered here too. Reload was added to refresh the artists list without
+Albums/Songs, a dead end" in `BUGS-FIXED.md`. The All Songs, All Albums, Playlists, and Genres
+levels were added later and are covered here too. Reload was added to refresh the artists list without
 restarting the app; F5 later became its keyboard route.
 
 ## Search focus
@@ -547,13 +547,13 @@ epoch. Song lists sort by Title (the rendered text), Artist, Album, Track #, and
 lists by Title, Artist, Year, and Length; the artist, playlist, genre, year, and composer lists by
 Name. A row with no reported track number, year, or length (`duration_ms` 0) sorts last in either
 direction, so a descending sort is the exact reverse of the ascending one only where the keys
-differ. Ascending sorts the rows by each row's rendered text compared case-insensitively: Artists
-and Playlists by name, Albums and All
+differ. Ascending sorts the rows by each row's rendered text compared case-insensitively: Artists,
+Playlists, and Genres by name, Albums and All
 Albums by `artist - title`, and Songs and All Songs by `artist - title`. Rows whose keys compare
 equal keep their library order. The song and album lists reorder their cached titles and labels
 by the same permutation as their rows, so each row keeps its own title and duration; the artists
-list does the same for its cached album-count labels (it caches no titles, because each name is
-borrowed from the row). The reorder
+and Genres lists do the same for their cached count labels (neither caches titles, because each
+name is borrowed from the row). The reorder
 is one-shot: it bumps only that list's epoch, so a selection press rendered before the sort is
 rejected while the post-sort indices resolve to the sorted rows, and it leaves the other lists,
 the current view, the search state, and playback unchanged. Descending is applied inside the same
@@ -669,6 +669,7 @@ draw beside Top.
 - `sort_is_stable_for_equal_keys_and_back_restores_them` (in `src/ui/tests/sort_tests.rs`)
 - `sort_reorders_albums_by_their_display_title` (in `src/ui/tests/sort_tests.rs`)
 - `sort_reorders_playlists_by_name` (in `src/ui/tests/sort_tests.rs`)
+- `sort_reorders_genres_by_name` (in `src/ui/tests/sort_tests.rs`)
 - `sort_reorders_songs_and_keeps_their_cached_text_aligned` (in `src/ui/tests/sort_tests.rs`)
 - `sort_reorders_all_songs_and_keeps_their_cached_text_aligned` (in `src/ui/tests/sort_tests.rs`)
 - `sort_reorders_all_albums_by_their_display_title` (in `src/ui/tests/sort_tests.rs`)
@@ -3494,7 +3495,7 @@ preview:
   through `WinampPlayer::close_transient_panels`, and while `shaded` first calls
   `toggle_window_shade`. Opening any other transient panel closes Jump to File, and the flag is
   never persisted. Navigation that changes the showing view
-  (Reload, Back, search, and the All Songs/All Albums/Playlists buttons) clears it, so a panel left
+  (Reload, Back, search, and the All Songs/All Albums/Playlists/Genres buttons) clears it, so a panel left
   open cannot reappear over a later song list. A plain or Shift-held Escape press also closes it (see
   `## Transient panel dismissal`).
 - `views::jump_file::jump_file_matches` splits the query on whitespace; an index matches when its
