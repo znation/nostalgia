@@ -14,7 +14,7 @@ use super::player::seek::{
 };
 use super::player::worker::{
     Command, WorkerPlayer, await_device_ready, playback_failure_report, preload_failure_report,
-    serve_commands,
+    serve_commands as run_commands,
 };
 use super::player::{DEVICE_OPEN_TIMEOUT, WORKER_QUERY_TIMEOUT};
 use super::preview::{
@@ -36,6 +36,23 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use rodio::source::SeekError;
+/// Drives [`run_commands`] with a device-less factory, keeping the existing
+/// command-loop tests' `Fn() -> P` shape: a test that models devices calls
+/// [`run_commands`] directly with the device-named factory.
+fn serve_commands<P, D>(
+    receiver: mpsc::Receiver<Command>,
+    create_player: impl Fn() -> P,
+    fetch: impl Fn(&str) -> Result<D, AppleMusicError>,
+) where
+    P: WorkerPlayer<Preview = D>,
+{
+    run_commands(
+        receiver,
+        move |_device| Ok::<P, String>(create_player()),
+        fetch,
+    )
+}
+
 use rodio::{ChannelCount, Sample, SampleRate, Source};
 use ureq::unversioned::resolver::Resolver;
 use ureq::unversioned::transport::NextTimeout;
@@ -55,6 +72,7 @@ fn every_command(output: &dyn AudioOutput) -> Vec<(&'static str, Result<(), Appl
         ("seek_by", output.seek_by(-5)),
         ("seek_to", output.seek_to(Duration::from_secs(10))),
         ("set_equalizer", output.set_equalizer(EqSnapshot::default())),
+        ("set_output_device", output.set_output_device("Speakers")),
     ]
 }
 

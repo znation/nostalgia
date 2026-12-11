@@ -1,5 +1,5 @@
 //! The OPTIONS menu's `Preferences...` row and its Preferences panel: the
-//! saved fade-out length and title format are the first settings with a
+//! saved fade-out length, title format, and output-device pick each have a
 //! surface of their own.
 //!
 //! The toggle mirrors the other panel openers (see [`super::play_url`]): it
@@ -14,7 +14,9 @@
 use iced::Task;
 
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
-use crate::ui::views::{PREFERENCES_FADE_INPUT_ID, PREFERENCES_INVALID_NOTE};
+use crate::ui::views::{
+    PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_FADE_INPUT_ID, PREFERENCES_INVALID_NOTE,
+};
 use crate::ui::{Message, WinampPlayer};
 
 use super::window::toggle_window_shade;
@@ -34,6 +36,15 @@ pub(in crate::ui) fn toggle_preferences(player: &mut WinampPlayer) -> Task<Messa
     player.preferences_fade_text = player.fade_out_secs.to_string();
     player.preferences_title_text = player.title_format.clone().unwrap_or_default();
     player.preferences_note = None;
+    player.preferences_device_note = None;
+    match player.apple_music_service.output_devices() {
+        Ok(devices) => player.preferences_devices = devices,
+        Err(error) => {
+            player.preferences_devices.clear();
+            player.preferences_device_note =
+                Some(format!("{PREFERENCES_DEVICE_FAILURE_NOTE}: {error}"));
+        }
+    }
     let focus = Task::batch([
         iced::widget::operation::focus(PREFERENCES_FADE_INPUT_ID),
         iced::widget::operation::select_all(PREFERENCES_FADE_INPUT_ID),
@@ -43,6 +54,31 @@ pub(in crate::ui) fn toggle_preferences(player: &mut WinampPlayer) -> Task<Messa
     } else {
         focus
     }
+}
+
+/// A press on the Preferences device row: a named device forwards to the
+/// audio backend and becomes the saved pick; an empty name selects the host
+/// default. Picking the current device changes nothing. A refused pick keeps
+/// the old device and draws the backend's error as the row's note.
+pub(in crate::ui) fn preferences_device_picked(
+    player: &mut WinampPlayer,
+    name: String,
+) -> Task<Message> {
+    if !player.preferences_open {
+        return Task::none();
+    }
+    let target = (!name.is_empty()).then_some(name.clone());
+    if player.audio_device == target {
+        return Task::none();
+    }
+    match player.apple_music_service.set_output_device(&name) {
+        Ok(()) => {
+            player.audio_device = target;
+            player.preferences_device_note = None;
+        }
+        Err(error) => player.preferences_device_note = Some(error.to_string()),
+    }
+    Task::none()
 }
 
 /// A keystroke in the Preferences fade-length box: store the typed text and

@@ -1240,3 +1240,101 @@ fn a_second_append_updates_the_reported_format_and_duration() {
     assert_eq!(format.sample_rate_hz, 22_050);
     assert_eq!(format.channels, 2);
 }
+
+#[test]
+fn set_device_reopens_the_named_device_and_restarts_the_current_preview() {
+    let (sender, receiver) = mpsc::channel();
+    let opened: Arc<Mutex<Vec<Option<String>>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&opened);
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let installed = Arc::clone(&players);
+    let create_player = move |name: Option<&str>| -> Result<RecordingPlayer, String> {
+        recorded.lock().unwrap().push(name.map(str::to_string));
+        let player = RecordingPlayer::default();
+        installed.lock().unwrap().push(player.clone());
+        Ok(player)
+    };
+    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&fetched);
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        seen.lock().unwrap().push(url.to_string());
+        Ok(())
+    };
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    sender
+        .send(Command::SetDevice("Speakers".to_string()))
+        .unwrap();
+    // Picking the device already selected changes nothing.
+    sender
+        .send(Command::SetDevice("Speakers".to_string()))
+        .unwrap();
+    drop(sender);
+    run_commands(receiver, create_player, fetch);
+
+    assert_eq!(
+        opened.lock().unwrap().as_slice(),
+        [
+            None,
+            Some("Speakers".to_string()),
+            Some("Speakers".to_string())
+        ],
+        "the initial play opens the default, and the switch opens the named device and restarts through it"
+    );
+    assert_eq!(
+        fetched.lock().unwrap().as_slice(),
+        ["A", "A"],
+        "the current preview must be re-fetched once on the new device"
+    );
+    let players = players.lock().unwrap();
+    assert_eq!(players.len(), 3, "the restart installs a fresh player");
+    assert!(
+        players[0].stopped.load(Ordering::SeqCst),
+        "the previous device's player must be stopped"
+    );
+    assert_eq!(players[2].appended.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_refused_device_keeps_the_current_player_playing() {
+    let (sender, receiver) = mpsc::channel();
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    let create_player = move |name: Option<&str>| -> Result<RecordingPlayer, String> {
+        if name == Some("Broken") {
+            return Err("no output device named \"Broken\"".to_string());
+        }
+        let player = RecordingPlayer::default();
+        recorded.lock().unwrap().push(player.clone());
+        Ok(player)
+    };
+    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&fetched);
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        seen.lock().unwrap().push(url.to_string());
+        Ok(())
+    };
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    sender
+        .send(Command::SetDevice("Broken".to_string()))
+        .unwrap();
+    drop(sender);
+    run_commands(receiver, create_player, fetch);
+
+    let players = players.lock().unwrap();
+    assert_eq!(
+        players.len(),
+        1,
+        "a refused device must not install a player"
+    );
+    assert!(
+        !players[0].stopped.load(Ordering::SeqCst),
+        "the current device must keep playing"
+    );
+    assert_eq!(
+        fetched.lock().unwrap().as_slice(),
+        ["A"],
+        "a refused device must not restart the preview"
+    );
+}

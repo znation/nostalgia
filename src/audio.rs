@@ -41,6 +41,7 @@ pub use equalizer::EqSnapshot;
 pub use meter::ANALYZER_BINS;
 pub use meter::Spectrum;
 pub use player::RodioOutput;
+pub(crate) use player::device::set_device_failure_report;
 pub use silent::SilentOutput;
 pub(crate) use silent::audio_with_fallback;
 
@@ -244,6 +245,40 @@ pub trait AudioOutput: Send + Sync {
     /// state of its own.
     fn is_finished(&self) -> bool {
         false
+    }
+
+    /// Reports the host's output device names, in enumeration order.
+    ///
+    /// The Preferences panel fills its device row from this list, and a saved
+    /// `audio_device=` line is matched against it by the worker. The default
+    /// answers an empty list, so the silent fallback and every test fake that
+    /// does not model devices keep compiling without one.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when the host enumeration fails or the
+    /// backend cannot answer before its bound.
+    fn output_devices(&self) -> Result<Vec<String>, AppleMusicError> {
+        Ok(Vec::new())
+    }
+
+    /// Routes playback to the output device `name`, or to the host default
+    /// when `name` is empty.
+    ///
+    /// The production backend queues the switch: a refused name is logged on
+    /// the worker and the current device keeps playing, while a successful
+    /// switch reopens the sink and restarts the loaded preview from its
+    /// beginning, because the worker keeps no decoded source to move between
+    /// devices. The default accepts the request, so the silent fallback and
+    /// every test fake that does not model devices keep compiling without one.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when the backend cannot accept the
+    /// request (see [`AudioOutput::play`]).
+    fn set_output_device(&self, name: &str) -> Result<(), AppleMusicError> {
+        let _ = name;
+        Ok(())
     }
 
     /// Sets the equalizer curve applied to the output.

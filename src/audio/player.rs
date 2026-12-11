@@ -19,6 +19,7 @@ use crate::music_error::AppleMusicError;
 use super::equalizer::EqSnapshot;
 use super::{AudioOutput, PlaybackFormat, Spectrum};
 
+pub(super) mod device;
 pub(super) mod format;
 pub(super) mod rodio_player;
 pub(super) mod seek;
@@ -52,6 +53,11 @@ pub(super) const DEVICE_OPEN_TIMEOUT: Duration = Duration::from_secs(5);
 /// the preview's length, and whether the preview has finished — because the
 /// same download sits in front of any of them.
 pub(super) const WORKER_QUERY_TIMEOUT: Duration = Duration::from_millis(100);
+
+/// The longest [`RodioOutput::output_devices`] waits for the worker to answer
+/// the host enumeration. Device discovery can take longer than a playback
+/// query but must not stall the Preferences panel indefinitely.
+pub(super) const DEVICE_QUERY_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// The production [`AudioOutput`], backed by `rodio`.
 ///
@@ -178,6 +184,19 @@ impl AudioOutput for RodioOutput {
 
     fn is_finished(&self) -> bool {
         self.query(Command::Finished).unwrap_or(false)
+    }
+
+    fn output_devices(&self) -> Result<Vec<String>, AppleMusicError> {
+        let (reply, replies) = mpsc::channel();
+        self.send(Command::OutputDevices(reply))?;
+        replies
+            .recv_timeout(DEVICE_QUERY_TIMEOUT)
+            .map_err(|_| AppleMusicError::new("listing the output devices timed out"))?
+            .map_err(AppleMusicError::new)
+    }
+
+    fn set_output_device(&self, name: &str) -> Result<(), AppleMusicError> {
+        self.send(Command::SetDevice(name.to_string()))
     }
 
     fn set_equalizer(&self, equalizer: EqSnapshot) -> Result<(), AppleMusicError> {

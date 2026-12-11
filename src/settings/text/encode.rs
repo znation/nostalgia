@@ -166,6 +166,15 @@ impl Settings {
         // value, and its absence at load means the default.
         text.push_str(&format!("fade_out_secs={}\n", self.fade_out_secs));
         // A conditional line, like `window_position` and
+        // `music_kit_user_token=` below: an unset device writes none, so its
+        // absence is the host-default documentation. A device name is free
+        // text; `one_line` keeps it on one whole row, like the format below.
+        if let Some(device) = self.audio_device.as_deref() {
+            text.push_str("audio_device=");
+            text.push_str(&one_line(device));
+            text.push('\n');
+        }
+        // A conditional line, like `window_position` and
         // `music_kit_user_token=` below: an unset format writes none, so its
         // absence is the built-in naming's documentation. A format is free
         // text; `one_line` keeps it on one whole row, like the id rows

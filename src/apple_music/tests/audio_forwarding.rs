@@ -14,6 +14,25 @@ async fn set_output_volume_forwards_to_the_audio_backend() {
     assert_eq!(state.lock().await.volume(), 0.5);
 }
 
+// `output_devices` reports the backend's list and `set_output_device` forwards
+// the pick, so the Preferences row has one seam to the host's devices.
+#[tokio::test]
+async fn output_devices_and_set_output_device_forward_to_the_audio_backend() {
+    let recording = Arc::new(RecordingAudio::default());
+    recording.set_output_devices(vec!["Speakers".to_string(), "Headphones".to_string()]);
+    let (service, _state) = service_with_audio(Arc::clone(&recording) as Arc<dyn AudioOutput>);
+
+    assert_eq!(
+        service.output_devices().unwrap(),
+        vec!["Speakers".to_string(), "Headphones".to_string()]
+    );
+    service.set_output_device("Headphones").unwrap();
+    assert_eq!(
+        recording.calls(),
+        vec![AudioCall::SetDevice("Headphones".to_string())]
+    );
+}
+
 // `set_output_balance` forwards to the injected backend without touching the
 // shared state: the UI stores the clamped value itself, so this method is only
 // the seam to the output's stereo image.

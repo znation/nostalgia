@@ -40,6 +40,11 @@ pub(in crate::audio) enum Command {
     Stop,
     /// Set the output gain (`1.0` is full volume).
     SetVolume(f32),
+    /// Report the host's output device names on `reply`.
+    OutputDevices(Sender<Result<Vec<String>, String>>),
+    /// Switch playback to the named output device; an empty name selects the
+    /// host default.
+    SetDevice(String),
     /// Set the stereo balance (`-1.0` hard left, `1.0` hard right).
     SetBalance(f32),
     /// Seek the current player by this many seconds (negative moves backward).
@@ -159,23 +164,36 @@ pub(in crate::audio) fn run_worker(
     receiver: Receiver<Command>,
     ready: Sender<Result<(), AppleMusicError>>,
 ) {
-    let device = match rodio::DeviceSinkBuilder::open_default_sink() {
+    let device = match super::device::open_default_device() {
         Ok(device) => device,
         Err(error) => {
-            let _ = ready.send(Err(AppleMusicError::new(format!(
-                "opening the default audio device failed: {error}"
-            ))));
+            let _ = ready.send(Err(AppleMusicError::new(error)));
             return;
         }
     };
     let _ = ready.send(Ok(()));
 
+    // The first player reuses the device opened for readiness; every later
+    // default player opens a fresh one, and a named player opens its own
+    // sink, which `RodioPlayer::with_device` keeps alive beside the player.
+    let mut initial_sink = Some(device);
+    let mut create_player = move |name: Option<&str>| -> Result<RodioPlayer, String> {
+        let sink = match name {
+            Some(name) => super::device::open_named_device(name)?,
+            None => match initial_sink.take() {
+                Some(sink) => sink,
+                None => super::device::open_default_device()?,
+            },
+        };
+        Ok(RodioPlayer::with_device(
+            rodio::Player::connect_new(sink.mixer()),
+            sink,
+        ))
+    };
     let cache = PreviewCache::default();
-    serve_commands(
-        receiver,
-        || RodioPlayer::new(rodio::Player::connect_new(device.mixer())),
-        |url| fetch_audio_cached(&cache, preview_agent(), stream_agent(), url),
-    );
+    serve_commands(receiver, &mut create_player, |url| {
+        fetch_audio_cached(&cache, preview_agent(), stream_agent(), url)
+    });
 }
 
 /// The gain, stereo balance, and equalizer curve a player starts at. The
@@ -254,13 +272,20 @@ fn with_player<P>(player: &Option<P>, act: impl FnOnce(&P)) {
 /// download every selection the user has already moved past.
 pub(in crate::audio) fn serve_commands<P, D>(
     receiver: Receiver<Command>,
-    create_player: impl Fn() -> P,
+    mut create_player: impl FnMut(Option<&str>) -> Result<P, String>,
     fetch: impl Fn(&str) -> Result<D, AppleMusicError>,
 ) where
     P: WorkerPlayer<Preview = D>,
 {
     let mut player: Option<P> = None;
     let mut settings = PlaybackSettings::default();
+    // The device the current player opened: `None` is the host default, and
+    // `Some(name)` is the name the user picked. A later Play opens the same
+    // device, and a refused SetDevice leaves it unchanged.
+    let mut device_name: Option<String> = None;
+    // The preview the player last installed, so SetDevice can restart it on
+    // the new device from its beginning. Cleared by Stop and a failed Play.
+    let mut current_url: Option<String> = None;
     // Commands that arrived while a download was in flight, handled in order
     // once it finishes. A later `Play` or `Stop` among them supersedes the
     // preview the download produced.
@@ -310,7 +335,13 @@ pub(in crate::audio) fn serve_commands<P, D>(
                 let matched = preload.take().filter(|(held, _)| *held == url);
                 let failed = match matched {
                     Some((_, preview)) => {
-                        install_preloaded(&mut player, settings, &create_player, preview);
+                        install_preloaded(
+                            &mut player,
+                            settings,
+                            &mut create_player,
+                            device_name.as_deref(),
+                            preview,
+                        );
                         false
                     }
                     None => handle_play(
@@ -319,10 +350,12 @@ pub(in crate::audio) fn serve_commands<P, D>(
                         &mut queued,
                         &mut player,
                         settings,
-                        &create_player,
+                        &mut create_player,
+                        device_name.as_deref(),
                         &fetch,
                     ),
                 };
+                current_url = (!failed).then(|| url.clone());
                 failed_fetches = if failed { failed_fetches + 1 } else { 0 };
             }
             Command::Preload(url) => {
@@ -352,6 +385,7 @@ pub(in crate::audio) fn serve_commands<P, D>(
             Command::Stop => {
                 with_player(&player, WorkerPlayer::stop);
                 player = None;
+                current_url = None;
                 failed_fetches = 0;
                 // Nothing will Play the held URL until a new selection
                 // commits, and that commit preloads its own successor.
@@ -360,6 +394,48 @@ pub(in crate::audio) fn serve_commands<P, D>(
             Command::SetVolume(new_volume) => {
                 settings.volume = new_volume;
                 with_player(&player, |player| player.set_volume(settings.volume));
+            }
+            Command::OutputDevices(reply) => {
+                let _ = reply
+                    .send(super::device::output_device_names().map_err(|error| error.to_string()));
+            }
+            Command::SetDevice(name) => {
+                let target = (!name.is_empty()).then_some(name.as_str());
+                if device_name.as_deref() == target {
+                    continue;
+                }
+                let next = match create_player(target) {
+                    Ok(player) => player,
+                    Err(error) => {
+                        eprintln!(
+                            "{}",
+                            super::device::set_device_failure_report(name.as_str(), &error)
+                        );
+                        continue;
+                    }
+                };
+                // Drop the old player before installing the new one, so the
+                // previous device's stream is gone even with no preview to
+                // restart. The new player starts empty; a restart below
+                // installs the current preview with the remembered settings.
+                with_player(&player, WorkerPlayer::stop);
+                player = Some(next);
+                device_name = target.map(str::to_string);
+                if let Some(url) = current_url.clone() {
+                    let failed = handle_play(
+                        &url,
+                        &receiver,
+                        &mut queued,
+                        &mut player,
+                        settings,
+                        &mut create_player,
+                        device_name.as_deref(),
+                        &fetch,
+                    );
+                    if failed {
+                        current_url = None;
+                    }
+                }
             }
             Command::SetBalance(new_balance) => {
                 settings.balance = new_balance;
@@ -477,7 +553,8 @@ pub(in crate::audio) fn preload_failure_report(url: &str, error: &impl Display) 
 fn install_preloaded<P, D>(
     player: &mut Option<P>,
     settings: PlaybackSettings,
-    create_player: &impl Fn() -> P,
+    create_player: &mut impl FnMut(Option<&str>) -> Result<P, String>,
+    device_name: Option<&str>,
     preview: D,
 ) where
     P: WorkerPlayer<Preview = D>,
@@ -489,14 +566,25 @@ fn install_preloaded<P, D>(
             // committed the new track as playing, so it must sound.
             player.play();
         }
-        _ => {
-            let next = create_player();
-            next.set_volume(settings.volume);
-            next.set_balance(settings.balance);
-            next.set_equalizer(settings.equalizer);
-            next.append(preview);
-            *player = Some(next);
-        }
+        _ => match create_player(device_name) {
+            Ok(next) => {
+                next.set_volume(settings.volume);
+                next.set_balance(settings.balance);
+                next.set_equalizer(settings.equalizer);
+                next.append(preview);
+                *player = Some(next);
+            }
+            Err(error) => {
+                eprintln!(
+                    "{}",
+                    super::device::set_device_failure_report(
+                        device_name.unwrap_or_default(),
+                        &error
+                    )
+                );
+                *player = None;
+            }
+        },
     }
 }
 
@@ -511,13 +599,15 @@ fn install_preloaded<P, D>(
 /// stops and drops the previous player (as `Command::Stop` does), so the old
 /// preview is not left audible under the new track's name. Returns whether the
 /// fetch failed.
+#[allow(clippy::too_many_arguments)]
 fn handle_play<P, D>(
     url: &str,
     receiver: &Receiver<Command>,
     queued: &mut VecDeque<Command>,
     player: &mut Option<P>,
     settings: PlaybackSettings,
-    create_player: &impl Fn() -> P,
+    create_player: &mut impl FnMut(Option<&str>) -> Result<P, String>,
+    device_name: Option<&str>,
     fetch: &impl Fn(&str) -> Result<D, AppleMusicError>,
 ) -> bool
 where
@@ -554,7 +644,20 @@ where
     // A fresh player per track replaces the previous one, so a new selection
     // does not queue behind the old track. It starts at the remembered gain
     // rather than rodio's full-volume default.
-    let next = create_player();
+    let next = match create_player(device_name) {
+        Ok(next) => next,
+        Err(error) => {
+            if let Some(player) = player.as_ref() {
+                player.stop();
+            }
+            *player = None;
+            eprintln!(
+                "{}",
+                super::device::set_device_failure_report(device_name.unwrap_or_default(), &error)
+            );
+            return true;
+        }
+    };
     next.set_volume(settings.volume);
     next.set_balance(settings.balance);
     next.set_equalizer(settings.equalizer);

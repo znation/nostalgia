@@ -349,3 +349,86 @@ fn a_preference_change_mid_fade_does_not_retune_the_running_steps() {
         steps[1]
     );
 }
+// Opening the panel fills the device row from the backend's list; a named
+// pick forwards to the backend and becomes the saved value, a Default pick
+// clears it, and picking the current device changes nothing.
+#[test]
+fn preferences_lists_devices_and_a_pick_is_forwarded_and_saved() {
+    let (recording, mut player, _state) = player_with_recording();
+    recording.set_output_devices(vec!["Speakers".to_string(), "Headphones".to_string()]);
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    assert_eq!(
+        player.preferences_devices,
+        vec!["Speakers".to_string(), "Headphones".to_string()]
+    );
+    assert!(player.preferences_device_note.is_none());
+
+    let _ = update(
+        &mut player,
+        Message::PreferencesDevicePicked("Headphones".to_string()),
+    );
+    assert_eq!(player.audio_device.as_deref(), Some("Headphones"));
+    assert_eq!(
+        recording.calls(),
+        vec![AudioCall::SetDevice("Headphones".to_string())]
+    );
+    assert!(
+        store
+            .snapshots()
+            .iter()
+            .any(|saved| saved.audio_device() == Some("Headphones")),
+        "the pick must reach the settings snapshot"
+    );
+
+    let _ = update(
+        &mut player,
+        Message::PreferencesDevicePicked("Headphones".to_string()),
+    );
+    assert_eq!(
+        recording.calls().len(),
+        1,
+        "picking the current device must not forward again"
+    );
+
+    let _ = update(&mut player, Message::PreferencesDevicePicked(String::new()));
+    assert_eq!(player.audio_device, None);
+    assert_eq!(
+        recording.calls(),
+        vec![
+            AudioCall::SetDevice("Headphones".to_string()),
+            AudioCall::SetDevice(String::new()),
+        ],
+        "the Default pick must clear the saved device"
+    );
+}
+
+// A refused pick keeps the old device and draws the backend's error; a saved
+// device is sent once at boot, and a refused saved name leaves the line in
+// place.
+#[test]
+fn a_refused_pick_or_saved_device_keeps_the_current_device() {
+    let (audio, mut player, _state) = player_with_failing_audio(FailingAudio::failing_device());
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(
+        &mut player,
+        Message::PreferencesDevicePicked("Broken".to_string()),
+    );
+    assert_eq!(player.audio_device, None);
+    assert_eq!(
+        player.preferences_device_note.as_deref(),
+        Some("the audio device is gone")
+    );
+    assert_eq!(audio.attempts(FailingCommand::Device), 1);
+
+    let (recording, mut player, _state) = player_with_recording();
+    player.adopt_saved_settings(Settings::from_text("audio_device=Headphones\n"));
+    assert_eq!(player.audio_device.as_deref(), Some("Headphones"));
+    assert_eq!(
+        recording.calls(),
+        vec![AudioCall::SetDevice("Headphones".to_string())],
+        "adopting a saved device must send it once"
+    );
+}

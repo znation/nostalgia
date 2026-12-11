@@ -3870,7 +3870,8 @@ surfaced as a play error. Preloading touches no shared state.
 
 **Enforced by.** `audio::player::worker::Command::Preload` and the hold/supersede rules in
 `serve_commands` plus `install_preloaded` and `preload_failure_report` in
-`src/audio/player/worker.rs`; `audio::AudioOutput::preload` in `src/audio.rs` defaults to a
+`src/audio/player/worker.rs` (the player factory is device-named and fallible, so a refused
+device leaves no player rather than an unheard swap); `audio::AudioOutput::preload` in `src/audio.rs` defaults to a
 no-op, `RodioOutput::preload` sends the command, and `RodioPlayer`'s format and length cells in
 `src/audio/player/rodio_player.rs` are overwritten by every `append`, so a gapless advance's
 second append reports the new preview. `SilentOutput::preload` logs and succeeds.
@@ -4338,6 +4339,45 @@ menu and then fades while a preview plays or stops while paused or stopped.
 **History.** Added 2026-10-28 with the Shift+V fade-out plan.
 Added 2026-12-11 with the Preferences panel: the fade length comes from the saved `fade_out_secs=` setting, and the running fade keeps the total it started with.
 Added 2026-12-05 with the fade report helpers: the two fade stderr lines are named pure report helpers (`fade_step_report`, `fade_restore_report`) pinned by tests, like the seek and transport report helpers.
+
+## Output device
+
+**Guarantee.** The audio worker can route playback to a host output device named with
+`audio_device=<name>` in the settings file or picked in the Preferences panel. The enumeration
+comes from the host's output-device descriptions, matching `rodio::cpal`'s `DeviceTrait::description().name()`;
+a named open matches one of those names exactly, and a name no device answers is an error naming
+it. The worker keeps the current device name and the URL of the preview it last installed. A
+`SetDevice` opens the new sink, stops and drops the old player, installs a fresh player, and — when
+a preview is loaded — re-fetches and installs it through the normal play path, so gain, balance,
+and equalizer carry over and the loaded preview restarts from its beginning on the new device. A
+refused device logs `set_device_failure_report(name, error)` and leaves the current player
+sounding; picking the current device changes nothing. A `Stop` clears the remembered URL, and a
+failed play clears it too. Opening the Preferences panel asks the backend for the device list; a
+refused pick keeps the old device and shows the backend's error as the row's note. A saved
+`audio_device=` line is sent once at boot by `adopt_saved_settings`; a refused saved name is
+logged while the default keeps playing and the line stays in the file. The settings codec writes
+`audio_device=<name>` only when the value is set and reads it back verbatim with `non_empty`.
+
+**Enforced by.** `audio::player::device::{output_device_names, open_default_device,
+open_named_device, set_device_failure_report}`, `audio::player::worker::{Command::OutputDevices,
+Command::SetDevice}` and the device/current-URL state in `serve_commands`; `AudioOutput::
+{output_devices, set_output_device}` and its `RodioOutput` forwarding in `src/audio/player.rs`;
+`AppleMusicService::{output_devices, set_output_device}` in
+`src/apple_music/playback/output.rs`; `Settings::{audio_device, set_audio_device}` and the
+`audio_device=` codec; `WinampPlayer::{audio_device, preferences_devices,
+preferences_device_note}`, `handlers::preferences::{toggle_preferences,
+preferences_device_picked}`, and `views::view_preferences_overlay`; and `adopt_saved_settings`.
+
+**Pinned by.**
+- `output_devices_and_set_output_device_forward_to_the_audio_backend` (in `src/apple_music/tests/audio_forwarding.rs`)
+- `audio_device_round_trips_and_absent_means_the_default` (in `src/settings/tests.rs`)
+- `set_device_reopens_the_named_device_and_restarts_the_current_preview` (in `src/audio/tests/worker.rs`)
+- `a_refused_device_keeps_the_current_player_playing` (in `src/audio/tests/worker.rs`)
+- `preferences_lists_devices_and_a_pick_is_forwarded_and_saved` (in `src/ui/tests/preferences_tests.rs`)
+- `a_refused_pick_or_saved_device_keeps_the_current_device` (in `src/ui/tests/preferences_tests.rs`)
+- `preferences_overlay_draws_device_names_and_publishes_a_pick` (in `src/ui/views/tests/chrome.rs`)
+
+**History.** Added 2026-12-11 with the Preferences output-device pick (part 3/3).
 
 ## Service failure reporting
 

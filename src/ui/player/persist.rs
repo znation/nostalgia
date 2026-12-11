@@ -80,6 +80,7 @@ impl WinampPlayer {
         snapshot.set_title_format(self.title_format.clone());
         snapshot.set_keymap(self.keymap.clone());
         snapshot.set_fade_out_secs(self.fade_out_secs);
+        snapshot.set_audio_device(self.audio_device.clone());
         // The signed-out Recently Played rows while they are non-empty, or
         // the launch's seed while they are not: the seed holds snapshot
         // parity with the saved file until the boot restore answers, so the
@@ -195,6 +196,12 @@ impl WinampPlayer {
         self.title_format = saved.title_format().map(str::to_string);
         self.keymap = saved.keymap().clone();
         self.fade_out_secs = saved.fade_out_secs();
+        self.audio_device = saved.audio_device().map(str::to_string);
+        if let Some(name) = self.audio_device.clone()
+            && let Err(error) = self.apple_music_service.set_output_device(&name)
+        {
+            eprintln!("{}", crate::audio::set_device_failure_report(&name, &error));
+        }
         self.custom_eq_presets = saved.eq_custom_presets().to_vec();
         self.saved_playlists = saved.saved_playlists().to_vec();
         self.recently_played_seeded = saved.recently_played().to_vec();

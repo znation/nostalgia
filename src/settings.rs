@@ -152,6 +152,14 @@ pub struct Settings {
     /// value outside [`MIN_FADE_OUT_SECS`]..=[`MAX_FADE_OUT_SECS`] is
     /// unusable, so the parser keeps the default instead.
     fade_out_secs: u8,
+    /// The output device the user picked, from the file's `audio_device=`
+    /// line, or `None` for the host default. A free-text device name, stored
+    /// verbatim like [`Self::title_format`]; the player owns this value, so
+    /// it reads it back when saving and restores it from the loaded snapshot
+    /// at boot. The audio worker matches it against the host's enumerated
+    /// names, and a name no device answers is reported while the default
+    /// keeps playing.
+    audio_device: Option<String>,
     /// Wrapped in [`Secret`] so printing a `Settings` snapshot — an
     /// `assert_eq!` failure, a log line, a panic payload — cannot leak the
     /// sign-in credential. The accessors below still hand out the value.
@@ -195,6 +203,7 @@ impl Default for Settings {
             title_format: None,
             keymap: Keymap::default(),
             fade_out_secs: DEFAULT_FADE_OUT_SECS,
+            audio_device: None,
             music_kit_user_token: Secret::none(),
         }
     }
@@ -242,6 +251,7 @@ impl Settings {
             title_format: None,
             keymap: Keymap::default(),
             fade_out_secs: DEFAULT_FADE_OUT_SECS,
+            audio_device: None,
             music_kit_user_token: Secret::none(),
         }
     }
@@ -432,6 +442,23 @@ impl Settings {
         self.fade_out_secs = seconds;
     }
 
+    /// The output device the user picked, if the settings file carries an
+    /// `audio_device=` line. `None` means the host default. The player owns
+    /// this value, so it reads it back when saving and restores it from the
+    /// loaded snapshot at boot; [`Self::apply_to`] deliberately leaves the
+    /// audio worker's device alone.
+    #[must_use]
+    pub fn audio_device(&self) -> Option<&str> {
+        self.audio_device.as_deref()
+    }
+
+    /// Set the picked output device, or `None` for the host default. The
+    /// player calls this on its fresh snapshot before saving; [`Self::apply_to`]
+    /// deliberately leaves the audio worker's device alone.
+    pub fn set_audio_device(&mut self, device: Option<String>) {
+        self.audio_device = device;
+    }
+
     /// The top-level browse list the library reopens on. The player owns this
     /// value, so it reads it back when saving and restores it from the loaded
     /// snapshot at boot.
@@ -567,6 +594,7 @@ impl Settings {
             title_format,
             keymap,
             fade_out_secs,
+            audio_device,
             music_kit_user_token,
         } = self;
         *volume == other.volume
@@ -594,6 +622,7 @@ impl Settings {
             && *title_format == other.title_format
             && *keymap == other.keymap
             && *fade_out_secs == other.fade_out_secs
+            && *audio_device == other.audio_device
             && *music_kit_user_token == other.music_kit_user_token
     }
 

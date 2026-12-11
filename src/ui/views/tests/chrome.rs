@@ -276,7 +276,7 @@ fn play_url_element() -> Element<'static, Message> {
 
 fn preferences_element() -> Element<'static, Message> {
     let base: Element<'_, Message> = fill_base();
-    super::super::view_preferences_overlay(base, "2", "%a - %t", None)
+    super::super::view_preferences_overlay(base, "2", "%a - %t", &[], None, None)
 }
 
 // The Save list overlay draws its heading, box, note, and buttons through the
@@ -443,6 +443,8 @@ fn preferences_overlay_draws_its_heading_label_and_close() {
         "Fade out (seconds):",
         "Title format:",
         super::super::preferences::PREFERENCES_TITLE_HINT,
+        "Output device:",
+        "Default",
         "Close",
     ] {
         assert!(
@@ -456,6 +458,42 @@ fn preferences_overlay_draws_its_heading_label_and_close() {
     );
 }
 
+// The device row draws one button per enumerated name and highlights the
+// saved one; a press publishes that name.
+#[test]
+fn preferences_overlay_draws_device_names_and_publishes_a_pick() {
+    let devices = vec!["Speakers".to_string(), "Headphones".to_string()];
+    let base: Element<'static, Message> = fill_base();
+    let mut element = super::super::view_preferences_overlay(
+        base,
+        "2",
+        "%a - %t",
+        &devices,
+        Some("Headphones"),
+        None,
+    );
+    let mut renderer = layout_capture::headless_renderer();
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    let texts: Vec<&str> = capture.texts().collect();
+    for expected in ["Output device:", "Speakers", "Headphones"] {
+        assert!(
+            texts.contains(&expected),
+            "the device row must draw {expected:?}: {texts:?}"
+        );
+    }
+
+    let bounds = capture.find("Speakers");
+    let point = iced::Point::new(bounds.center_x(), bounds.center_y());
+    let messages = layout_capture::click_at(element, &mut renderer, point);
+    assert!(
+        matches!(
+            messages.as_slice(),
+            [Message::PreferencesDevicePicked(name)] if name == "Speakers"
+        ),
+        "a device press must publish its name: {messages:?}"
+    );
+}
+
 // A refused submit's inline note draws beneath the box; `Close` and the
 // backdrop each publish the panel's own toggle.
 #[test]
@@ -465,6 +503,8 @@ fn preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop() 
         base,
         "11",
         "%a - %t",
+        &[],
+        None,
         Some(super::super::preferences::PREFERENCES_INVALID_NOTE),
     );
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());

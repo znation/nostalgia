@@ -252,7 +252,7 @@ with the same wording the preview validation reports (typing clears the note, an
 also logged to stderr). The panel's button row reads `Save`, `Close` — no `Delete`, since a URL is
 played, never stored. `Close`, a click on the backdrop, or Escape closes the panel without
 playing, and opening any other panel closes it too. The OPTIONS menu's `Preferences...` row
-(between `Play URL...` and `File info`) opens a transient `PREFERENCES` panel with two saved
+(between `Play URL...` and `File info`) opens a transient `PREFERENCES` panel with three saved
 settings. Its `Fade out (seconds):` box holds the saved fade-out length (two seconds until you
 change it): type a whole number from 1 to 10 and press Enter to save it — the next Shift+V or
 `Stop with fadeout` fades over that many seconds, and a fade already running keeps the length it
@@ -262,8 +262,13 @@ format, or an empty box for the built-in `<number><artist> - <title>` naming: ty
 `%a` (artist), `%t` (title), `%n` (number), `%l` (length), and `%%` (a percent sign) and press
 Enter to save it — the window title and the scrolling Now Playing title use it, and an unknown
 token or a trailing `%` is shown verbatim rather than refused, while an empty box restores the
-built-in naming. `Close`, a click on the backdrop, or Escape closes the panel without saving, and
-opening any other panel closes it too. The LCD's `O` letter, Alt+O, the options button at the
+built-in naming. The panel's `Output device:` row lists the host's
+output devices and highlights the saved one; clicking a name routes playback there and restarts
+the current preview from its beginning (a button reads `Default` when the host reports no names,
+and selecting it returns to the default device). A saved device is restored on the next launch;
+a name the backend refuses is logged with its error, keeps the current device playing, and stays
+in the settings file. `Close`, a click on the backdrop, or Escape closes the
+panel without saving, and opening any other panel closes it too. The LCD's `O` letter, Alt+O, the options button at the
 end of the transport row, or a right-click anywhere on the player (title bar, LCD, seek strip,
 transport row, equalizer, or the rolled-up shade strip, but not the library), like Winamp's
 main-window menu, opens an `OPTIONS` menu over the player listing `Always on Top: On/Off`,

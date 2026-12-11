@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use rodio::Source;
+use rodio::{MixerDeviceSink, Source};
 
 use super::super::balance::BalanceSource;
 use super::super::equalizer::{EqSettings, EqSnapshot, EqSource};
@@ -37,6 +37,10 @@ pub(in crate::audio) fn spectrum_for_loaded_player(
 /// equalizer shared with the source adapters wrapping each preview it appends.
 pub(in crate::audio) struct RodioPlayer {
     player: rodio::Player,
+    /// The sink the player's mixer feeds, when this player opened one. The
+    /// cpal stream stops when its sink drops, so the player keeps it alive
+    /// beside the mixer; the device-less test constructor leaves it absent.
+    _sink: Option<MixerDeviceSink>,
     balance: Arc<AtomicU32>,
     equalizer: Arc<EqSettings>,
     /// The format of the preview appended to this player, set by the latest
@@ -56,12 +60,13 @@ pub(in crate::audio) struct RodioPlayer {
 }
 
 impl RodioPlayer {
-    /// Builds a player around an already opened `rodio::Player`, with a
-    /// neutral balance, the default equalizer settings, empty format and
-    /// length cells, and a fresh spectrum meter.
-    pub(in crate::audio) fn new(player: rodio::Player) -> Self {
+    /// Builds a player around an already opened `rodio::Player` and keeps
+    /// `sink` alive beside it, so the device's stream stays open as long as
+    /// the player does. Production builds every player through here.
+    pub(in crate::audio) fn with_device(player: rodio::Player, sink: MixerDeviceSink) -> Self {
         Self {
             player,
+            _sink: Some(sink),
             balance: Arc::new(AtomicU32::new(0.0_f32.to_bits())),
             equalizer: Arc::new(EqSettings::default()),
             format: Mutex::new(None),
@@ -124,6 +129,7 @@ impl RodioPlayer {
         (
             Self {
                 player,
+                _sink: None,
                 balance: Arc::new(AtomicU32::new(0.0_f32.to_bits())),
                 equalizer: Arc::new(EqSettings::default()),
                 format: Mutex::new(None),

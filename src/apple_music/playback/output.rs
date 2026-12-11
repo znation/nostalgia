@@ -29,6 +29,34 @@ impl AppleMusicService {
         self.audio.set_volume(volume)
     }
 
+    /// Reports the audio backend's output device names, so the Preferences
+    /// panel can draw its device row and a saved `audio_device=` line can be
+    /// matched against the host's list. Synchronous and touches no shared
+    /// state; the backend bounds the wait.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when the backend cannot enumerate its
+    /// devices or misses its bound.
+    pub(crate) fn output_devices(&self) -> Result<Vec<String>, AppleMusicError> {
+        self.audio.output_devices()
+    }
+
+    /// Forwards a device pick to the audio backend, where an empty `name`
+    /// selects the host default. A successful switch reopens the sink and
+    /// restarts the loaded preview from its beginning; a refused name is
+    /// logged on the worker and the current device keeps playing.
+    /// Synchronous, and touches no shared state, like the other output
+    /// forwards.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when the backend cannot accept the
+    /// request.
+    pub(crate) fn set_output_device(&self, name: &str) -> Result<(), AppleMusicError> {
+        self.audio.set_output_device(name)
+    }
+
     /// Forwards `balance` to the audio backend, so the balance slider reaches
     /// the output's stereo image. Synchronous, and touches no shared state:
     /// the UI already stored the clamped value under its own lock, and

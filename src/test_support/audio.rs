@@ -37,6 +37,8 @@ pub(crate) enum AudioCall {
     SeekTo(Duration),
     /// `set_equalizer` was called with this curve.
     SetEqualizer(EqSnapshot),
+    /// `set_output_device` was called with this name (empty is the default).
+    SetDevice(String),
 }
 
 /// Asserts `calls` recorded the four [`AudioCall`]s that starting a preview
@@ -88,6 +90,8 @@ pub(crate) fn record_call(
 pub(crate) struct RecordingAudio {
     calls: Mutex<Vec<AudioCall>>,
     finished: AtomicBool,
+    /// The names `output_devices` reports; empty is the trait's default.
+    devices: Mutex<Vec<String>>,
 }
 
 impl RecordingAudio {
@@ -106,6 +110,12 @@ impl RecordingAudio {
     /// can drive both values of a preview's completion without a real player.
     pub(crate) fn set_finished(&self, finished: bool) {
         self.finished.store(finished, Ordering::Relaxed);
+    }
+
+    /// Sets the names [`AudioOutput::output_devices`] reports, so a UI test
+    /// can fill the Preferences device row from a fixed list.
+    pub(crate) fn set_output_devices(&self, devices: Vec<String>) {
+        *self.devices.lock().unwrap() = devices;
     }
 }
 
@@ -183,6 +193,14 @@ impl AudioOutput for RecordingAudio {
     fn set_equalizer(&self, equalizer: EqSnapshot) -> Result<(), AppleMusicError> {
         self.record(AudioCall::SetEqualizer(equalizer))
     }
+
+    fn output_devices(&self) -> Result<Vec<String>, AppleMusicError> {
+        Ok(self.devices.lock().unwrap().clone())
+    }
+
+    fn set_output_device(&self, name: &str) -> Result<(), AppleMusicError> {
+        self.record(AudioCall::SetDevice(name.to_string()))
+    }
 }
 
 /// The commands an [`AudioOutput`] fake refuses, so a test can name the
@@ -202,6 +220,8 @@ pub(crate) enum FailingCommand {
     Seek,
     /// `set_equalizer`.
     Equalizer,
+    /// `set_output_device`.
+    Device,
 }
 
 /// An [`AudioOutput`] that refuses the commands a test names and accepts the
@@ -225,6 +245,7 @@ pub(crate) struct FailingAudio {
     balance_attempts: AtomicUsize,
     seek_attempts: AtomicUsize,
     equalizer_attempts: AtomicUsize,
+    device_attempts: AtomicUsize,
 }
 
 impl FailingAudio {
@@ -255,6 +276,12 @@ impl FailingAudio {
         Self::refusing(&[FailingCommand::Equalizer])
     }
 
+    /// A fake whose device pick fails, so a UI test can pin that a refused
+    /// pick keeps the old device and draws the backend's error as its note.
+    pub(crate) fn failing_device() -> Self {
+        Self::refusing(&[FailingCommand::Device])
+    }
+
     /// A fake whose pause, resume, and stop commands fail along with absolute
     /// seeks, so a UI test can reach a loaded preview and then drive each
     /// transport arm through `loading::transport_into`'s error branch —
@@ -273,6 +300,7 @@ impl FailingAudio {
             balance_attempts: AtomicUsize::new(0),
             seek_attempts: AtomicUsize::new(0),
             equalizer_attempts: AtomicUsize::new(0),
+            device_attempts: AtomicUsize::new(0),
         }
     }
 
@@ -291,6 +319,7 @@ impl FailingAudio {
             FailingCommand::Balance => &self.balance_attempts,
             FailingCommand::Seek => &self.seek_attempts,
             FailingCommand::Equalizer => &self.equalizer_attempts,
+            FailingCommand::Device => &self.device_attempts,
         }
     }
 
@@ -340,5 +369,9 @@ impl AudioOutput for FailingAudio {
 
     fn set_equalizer(&self, _equalizer: EqSnapshot) -> Result<(), AppleMusicError> {
         self.attempt(FailingCommand::Equalizer)
+    }
+
+    fn set_output_device(&self, _name: &str) -> Result<(), AppleMusicError> {
+        self.attempt(FailingCommand::Device)
     }
 }

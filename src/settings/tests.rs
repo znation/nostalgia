@@ -866,6 +866,39 @@ fn keymap_lines_round_trip_and_report_their_bad_forms() {
     );
 }
 
+// The `audio_device=` line is conditional: absent or empty means the host
+// default, and a name round-trips verbatim.
+#[test]
+fn audio_device_round_trips_and_absent_means_the_default() {
+    let default = Settings::default();
+    assert_eq!(default.audio_device(), None);
+    assert!(
+        !default
+            .to_text()
+            .lines()
+            .any(|line| line.starts_with("audio_device=")),
+        "an unset device must write no line"
+    );
+
+    let mut saved = default.clone();
+    saved.set_audio_device(Some("Headphones".to_string()));
+    let text = saved.to_text();
+    assert!(
+        text.lines().any(|line| line == "audio_device=Headphones"),
+        "the picked device must be written: {text}"
+    );
+    assert_eq!(
+        Settings::from_text(&text).audio_device(),
+        Some("Headphones"),
+        "the saved name must round-trip"
+    );
+    assert_eq!(
+        Settings::from_text("audio_device=\n").audio_device(),
+        None,
+        "an empty line is the host default"
+    );
+}
+
 // The `fade_out_secs=` line is always written and round-trips a whole
 // number in 1..=10; an absent line and every out-of-range or non-numeric
 // value fall back to the two-second default.

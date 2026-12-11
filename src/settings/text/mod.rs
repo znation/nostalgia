@@ -253,6 +253,13 @@ impl Settings {
                         key,
                     ),
                 ),
+                // An empty value leaves the host default; any other text is
+                // the device name verbatim (`split_once` stops at the first
+                // `=`), so a name carrying punctuation survives the round
+                // trip for the worker to match against the host's list.
+                "audio_device" => {
+                    settings.audio_device = non_empty(value);
+                }
                 // An empty value leaves no format; any other text is the
                 // format verbatim (`split_once` stops at the first `=`), so
                 // a literal `%%` or an unknown token survives the round trip

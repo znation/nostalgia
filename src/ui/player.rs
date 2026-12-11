@@ -281,6 +281,12 @@ pub(in crate::ui) struct WinampPlayer {
     /// ticks; it is saved and restored by `persist_settings_if_changed` and
     /// `adopt_saved_settings`, like [`Self::title_format`].
     pub(in crate::ui) fade_out_secs: u8,
+    /// The output device the launch adopted from the settings file's
+    /// `audio_device=` line (`None` for the host default), and the device the
+    /// Preferences pick sets. It is saved and restored by
+    /// [`Self::persist_settings_if_changed`] and [`Self::adopt_saved_settings`],
+    /// like [`Self::fade_out_secs`].
+    pub(in crate::ui) audio_device: Option<String>,
     /// The transient "Stop after current" one-shot: `Message::ToggleStopAfterCurrent`
     /// (Ctrl+V) flips it, and a natural preview end that finds it set stops
     /// playback instead of advancing and clears it. False at launch and never
@@ -462,6 +468,14 @@ pub(in crate::ui) struct WinampPlayer {
     /// [`Self::title_format`] each time the panel opens (empty for the
     /// built-in naming).
     pub(in crate::ui) preferences_title_text: String,
+    /// The output device names the panel's device row draws, filled when the
+    /// panel opens from [`crate::apple_music::AppleMusicService::output_devices`].
+    /// Layout-only and not persisted.
+    pub(in crate::ui) preferences_devices: Vec<String>,
+    /// The Preferences panel's device-row note after a failed enumeration or
+    /// a refused pick, cleared when the panel opens. Layout-only and not
+    /// persisted.
+    pub(in crate::ui) preferences_device_note: Option<String>,
     /// The song lists saved through the browse `Save list` button, in saved
     /// order. `SaveListSubmitted` pushes one (or replaces an existing save of
     /// the same name in place); the settings file carries them through the
@@ -655,6 +669,7 @@ impl WinampPlayer {
             title_format: None,
             keymap: crate::settings::keymap::Keymap::default(),
             fade_out_secs: crate::settings::DEFAULT_FADE_OUT_SECS,
+            audio_device: None,
             stop_after_current: false,
             sign_in_pending: false,
             eq_panel_visible: true,
@@ -684,6 +699,8 @@ impl WinampPlayer {
             preferences_note: None,
             preferences_fade_text: String::new(),
             preferences_title_text: String::new(),
+            preferences_devices: Vec::new(),
+            preferences_device_note: None,
             saved_playlists: Vec::new(),
             jump_file_visible: false,
             jump_file_query: String::new(),

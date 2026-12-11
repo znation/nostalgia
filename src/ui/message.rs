@@ -702,6 +702,11 @@ pub(crate) enum Message {
     // panel closes. No token is validated; `presentation` renders unknown
     // tokens verbatim.
     PreferencesTitleSubmitted,
+    // A press on one of the Preferences panel's output-device buttons: the
+    // name is forwarded to the audio backend and saved, or the empty name
+    // selects the host default. A refused pick keeps the old device with the
+    // backend's error as the row's note.
+    PreferencesDevicePicked(String),
     // Plain J: flips the transient Jump to File panel. Opening needs a showing
     // song list (Songs or All Songs), closes About, Options, File info, and Jump
     // to time, and while shaded first restores the window. The flag is not

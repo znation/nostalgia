@@ -479,6 +479,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::PreferencesTitleSubmitted => {
             handlers::preferences::preferences_title_submitted(player)
         }
+        Message::PreferencesDevicePicked(name) => {
+            handlers::preferences::preferences_device_picked(player, name)
+        }
         Message::ToggleSavePreset => handlers::save_preset::toggle_save_preset(player),
         Message::SavePresetNameChanged(text) => {
             handlers::save_preset::save_preset_name_changed(player, text)
