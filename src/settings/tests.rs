@@ -339,6 +339,12 @@ fn manual_advance_round_trips_and_ignores_malformed_values() {
         Settings::from_text(&on.to_text()).manual_advance,
         "an enabled manual advance must survive the round trip"
     );
+    let mut restored = AppState::default();
+    Settings::from_text(&on.to_text()).apply_to(&mut restored);
+    assert!(
+        restored.manual_advance,
+        "a saved manual advance must be restored on launch"
+    );
 
     assert!(
         !Settings::from_text("manual_advance=false\n").manual_advance,
@@ -409,7 +415,6 @@ fn from_text_ignores_malformed_and_unknown_lines() {
                 shuffle=1\n\
                 manual_advance=maybe\n\
                 eq_enabled=maybe\n\
-                eq_auto=maybe\n\
                 eq_auto=maybe\n\
                 eq_preamp=high\n\
                 eq_band_10=3\n\

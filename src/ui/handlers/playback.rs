@@ -502,13 +502,14 @@ pub(super) fn end_position_transition(player: &mut WinampPlayer) {
 }
 
 /// Locks the shared playback state, applies `mutation` to it, and returns no
-/// task. The synchronous handlers — the Repeat and Shuffle toggles — repeat
-/// the same shared-state update — `blocking_lock`, one mutation, then
-/// `Task::none()` — so the lock-and-noop shape lives here once and each
-/// handler only names its mutation. The transport arms and asynchronous work
-/// (fetches, plays) go through the service instead (see `transport_into` and
-/// `fetch_level`), and the volume, balance, and equalizer arms use the
-/// mixer's own helpers because they also forward their value to the backend.
+/// task. The synchronous handlers — the Repeat, Shuffle, and Manual playlist
+/// advance toggles — repeat the same shared-state update — `blocking_lock`,
+/// one mutation, then `Task::none()` — so the lock-and-noop shape lives here
+/// once and each handler only names its mutation. The transport arms and
+/// asynchronous work (fetches, plays) go through the service instead (see
+/// `transport_into` and `fetch_level`), and the volume, balance, and
+/// equalizer arms use the mixer's own helpers because they also forward their
+/// value to the backend.
 fn mutate_state(player: &WinampPlayer, mutation: impl FnOnce(&mut AppState)) -> Task<Message> {
     let mut state = player.state.blocking_lock();
     mutation(&mut state);

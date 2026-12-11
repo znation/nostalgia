@@ -1924,7 +1924,7 @@ nothing.
 
 ## Settings persistence
 
-**Guarantee.** The values the user sets that outlive a track — volume, balance, Repeat, Shuffle, the
+**Guarantee.** The values the user sets that outlive a track — volume, balance, Repeat, Shuffle, Manual playlist advance, the
 equalizer's on/off state, AUTO choice, preamp, ten band gains, and selected preset, the large readout's
 elapsed/remaining choice, the visualizer's spectrum/scope/off mode, the equalizer and library panels'
 shown/hidden choices, the playlist and visualization windows' open states, the playlist window's
@@ -2343,6 +2343,7 @@ arm those controls press.
 - `apply_to_clamps_out_of_range_values_through_the_state_setters` (in `src/settings/tests.rs`)
 - `apply_to_restores_a_saved_preset` (in `src/settings/tests.rs`)
 - `eq_auto_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
+- `manual_advance_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `a_printed_settings_snapshot_omits_the_saved_user_token` (in `src/settings/tests.rs`)
 - `a_stored_secret_never_prints_its_value` (in `src/settings/secret.rs`)
 - `an_absent_secret_prints_as_none_and_stays_comparable` (in `src/settings/secret.rs`)
