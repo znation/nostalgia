@@ -5161,9 +5161,10 @@ in-memory retained developer token and the `Sign in again` recovery row.
 it cannot do what was asked: a sign-in that fails at the flow or whose thread the OS refuses to
 start, a startup sign-in that is skipped (unset, blank, or non-UTF-8 token, or a reused saved
 sign-in), a saved sign-in the boot reseed refuses (a blank or malformed `music_kit_user_token=`
-line, reported with the reason before the browser flow starts), and a Play with no preview and no remembered URL — is handed to the shared `Reporter`
-seam at the point it is raised, instead of going through a `println!`/`eprintln!` only the
-operator could read. `ReportChannel` records the destination the direct calls had
+line, reported with the reason before the browser flow starts), a Play with no preview and no
+remembered URL, and a Pause (or Play/Pause toggle) with no loaded preview — is handed to the
+shared `Reporter` seam at the point it is raised, instead of going through a `println!`/`eprintln!`
+only the operator could read. `ReportChannel` records the destination the direct calls had
 (`Stdout` for the progress skips, `Stderr` for the failures), and the production `StdReporter`
 keeps both, so operator output is unchanged; a test stub records the lines, so the next
 `no-observability` bug in this area is confirmable by a test instead of reconstructing nothing.
@@ -5173,8 +5174,8 @@ UI output are not service failures and stay direct calls.
 **Enforced by.** `ReportChannel`, the `Reporter` trait, `StdReporter`, and the `reporter` field
 on `AppleMusicService` in `src/apple_music.rs`; the report routes in `init_service_with`
 (`src/apple_music.rs`), `sign_in` (`src/apple_music/session.rs`), `saved_seed_refusal_line`
-(`src/apple_music.rs`), `start_sign_in_with` (`src/apple_music/threads.rs`), and
-`resume_locked` (`src/apple_music/playback.rs`). The recording stub lives in
+(`src/apple_music.rs`), `start_sign_in_with` (`src/apple_music/threads.rs`), `resume_locked`,
+`pause`, and `toggle_play_pause` (`src/apple_music/playback.rs`). The recording stub lives in
 `src/test_support/reporter.rs`.
 
 **Pinned by.**
@@ -5184,8 +5185,12 @@ on `AppleMusicService` in `src/apple_music.rs`; the report routes in `init_servi
 - `a_reused_saved_sign_in_is_reported_through_the_reporter_seam` (in `src/apple_music/tests/threads_and_session.rs`)
 - `an_unreusable_saved_sign_in_is_reported_and_the_browser_flow_still_runs` (in `src/apple_music/tests/threads_and_session.rs`)
 - `resume_with_nothing_to_resume_reports_through_the_reporter_seam` (in `src/apple_music/tests/transport.rs`)
+- `pause_without_a_loaded_preview_reports_through_the_reporter_seam` (in `src/apple_music/tests/transport.rs`)
+- `toggle_without_a_loaded_preview_reports_through_the_reporter_seam` (in `src/apple_music/tests/transport.rs`)
 
 **History.** Added 2026-10-29 with the reporter-seam plan, after three `no-observability`
 validation gaps carried failures whose only trace was an operator line. The saved-sign-in-refusal
 line added 2026-12-04: that fall-through was the one startup path that changed what the launch does
-(reopening the browser) while raising no line at all.
+(reopening the browser) while raising no line at all. The Pause dead end added 2026-12-11: it
+printed `Paused playback` while stopping the transport, so the progress line claimed a state the
+transport was not in.

@@ -40,7 +40,8 @@ impl AppleMusicService {
     /// it before shared state claims playback stopped. A pause with no loaded
     /// preview stops the shared transport instead: the backend has nothing to
     /// pause, and claiming `Paused` would report a state Play could never
-    /// resume.
+    /// resume. That dead end is reported through the reporter seam as
+    /// `Nothing to pause`, not the `Paused playback` progress line.
     ///
     /// # Errors
     ///
@@ -56,11 +57,16 @@ impl AppleMusicService {
         let mut state = self.state.lock().await;
         if transport.loaded {
             state.pause();
+            drop(state);
+            println!("Paused playback");
         } else {
             state.stop();
+            drop(state);
+            // The transport stopped rather than paused, so the progress line
+            // must not claim a pause; the dead end goes through the reporter
+            // seam, like the resume path's "Nothing to resume".
+            self.report(ReportChannel::Stdout, "Nothing to pause");
         }
-        drop(state);
-        println!("Paused playback");
         Ok(())
     }
 
@@ -106,10 +112,11 @@ impl AppleMusicService {
     /// Flips the transport: pauses when playing, and resumes (or restarts)
     /// when not. A track marked playing with no loaded preview (a source that
     /// supplied no playable asset) has nothing to pause, so the toggle stops it
-    /// rather than claiming `Paused` for a preview Play could not resume. The
-    /// flag read, the backend call, and the flag write all happen under the
-    /// transport lock, so two toggles that arrive together cannot both read the
-    /// same flag and both pause.
+    /// rather than claiming `Paused` for a preview Play could not resume, and
+    /// reports `Nothing to pause` through the reporter seam. The flag read, the
+    /// backend call, and the flag write all happen under the transport lock, so
+    /// two toggles that arrive together cannot both read the same flag and both
+    /// pause.
     ///
     /// # Errors
     ///
@@ -123,11 +130,13 @@ impl AppleMusicService {
             let mut state = self.state.lock().await;
             if transport.loaded {
                 state.toggle_playing();
+                drop(state);
+                println!("Paused playback");
             } else {
                 state.stop();
+                drop(state);
+                self.report(ReportChannel::Stdout, "Nothing to pause");
             }
-            drop(state);
-            println!("Paused playback");
             Ok(())
         } else {
             self.resume_locked(&mut transport).await

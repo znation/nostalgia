@@ -64,6 +64,41 @@ async fn toggle_without_a_loaded_preview_stops_the_transport() {
     assert_transport_mode(&state, TransportMode::Stopped).await;
 }
 
+// A pause with nothing loaded is a dead end, not a pause: it reports that
+// through the reporter seam instead of printing the pause progress line.
+#[tokio::test]
+async fn pause_without_a_loaded_preview_reports_through_the_reporter_seam() {
+    let (service, recorder) = test_service_with_reporter();
+    let state = service.state.clone();
+
+    service.pause().await.unwrap();
+
+    assert_eq!(
+        recorder.recorded(),
+        vec![(ReportChannel::Stdout, "Nothing to pause".to_string())]
+    );
+    assert_playback_state(&state, None, false).await;
+    assert_transport_mode(&state, TransportMode::Stopped).await;
+}
+
+// The Play/Pause toggle's no-preview half is the same dead end, so it reports
+// through the reporter seam too rather than claiming a pause.
+#[tokio::test]
+async fn toggle_without_a_loaded_preview_reports_through_the_reporter_seam() {
+    let (service, recorder) = test_service_with_reporter();
+    let state = service.state.clone();
+
+    service.play_track("song-1", None, || true).await.unwrap();
+    service.toggle_play_pause().await.unwrap();
+
+    assert_eq!(
+        recorder.recorded(),
+        vec![(ReportChannel::Stdout, "Nothing to pause".to_string())]
+    );
+    assert_playback_state(&state, Some("song-1"), false).await;
+    assert_transport_mode(&state, TransportMode::Stopped).await;
+}
+
 // Stop discards the backend's player, so a Pause after it has nothing to hold
 // paused. The track stays named, but the transport remains stopped rather than
 // claiming a paused preview Play could not resume.
