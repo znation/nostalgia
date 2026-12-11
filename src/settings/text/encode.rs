@@ -1,0 +1,169 @@
+//! Rendering a [`Settings`] snapshot as the line-based `key=value` text the
+//! settings file holds, plus the free-text flattening the writer applies to
+//! every name and seam id it emits.
+
+use super::Settings;
+
+/// The free-text form of a name or a seam id as the writer emits it: every
+/// line break flattened to a space.
+///
+/// The file is line-based, so a value carrying a line break would split its
+/// `key=value` row in two and let the value's tail be read as settings lines
+/// of its own (`song-7\neq_auto=on` would even flip a visible setting), so
+/// the writer flattens every line break and the value keeps one whole row.
+/// The naming panels (`save_preset.rs`, `save_list.rs`) refuse a line-broken
+/// name outright; this guard covers the producers that have no panel — the
+/// play and save seams' ids — and stays as defense in depth over those
+/// panels. The writer applies it to every free-text row it emits: the
+/// `eq_custom_preset=` and `user_playlist=` names, the `user_playlist=` and
+/// `recently_played=` id lists (through [`push_joined_ids`]), and
+/// `current_track=`.
+fn one_line(value: &str) -> String {
+    value.replace(['\r', '\n'], " ")
+}
+
+/// Pushes `ids` onto `text` joined with commas, each flattened through
+/// [`one_line`]: ids are seam text copied verbatim from the showing list or
+/// the play reply, and the seams have no naming panel to refuse a line-broken
+/// id at, so the writer flattens each one itself.
+fn push_joined_ids(text: &mut String, ids: &[String]) {
+    for (position, id) in ids.iter().enumerate() {
+        if position > 0 {
+            text.push(',');
+        }
+        text.push_str(&one_line(id));
+    }
+}
+
+impl Settings {
+    /// Render the snapshot as the line-based `key=value` text the settings
+    /// file holds. Floats use their shortest round-tripping `Display` form,
+    /// and a custom curve stores an empty `eq_preset` value. Visible crate-
+    /// wide so the UI-level round-trip tests can drive the file format too.
+    pub(crate) fn to_text(&self) -> String {
+        let mut text = String::new();
+        text.push_str(&format!("volume={}\n", self.volume));
+        text.push_str(&format!("balance={}\n", self.balance));
+        text.push_str(&format!("repeat={}\n", self.repeat));
+        text.push_str(&format!("shuffle={}\n", self.shuffle));
+        text.push_str(&format!("manual_advance={}\n", self.manual_advance));
+        text.push_str(&format!("eq_enabled={}\n", self.eq_enabled));
+        text.push_str(&format!("eq_auto={}\n", self.eq_auto));
+        text.push_str(&format!("eq_preamp={}\n", self.eq_preamp));
+        for (band, gain) in self.eq_bands.iter().enumerate() {
+            text.push_str(&format!("eq_band_{band}={gain}\n"));
+        }
+        // One line per saved custom curve, written before `eq_preset=` like
+        // the equalizer values it repeats. The gains use the same float
+        // format the `eq_preamp`/`eq_band_*` lines use.
+        for preset in &self.eq_custom_presets {
+            text.push_str("eq_custom_preset=");
+            // A preset name is free text; `one_line` keeps it on one whole
+            // row. The naming panel refuses a line-broken name outright;
+            // this guard covers any other producer of a saved curve.
+            text.push_str(&one_line(&preset.name));
+            text.push(':');
+            text.push_str(&format!("{}", preset.preamp));
+            for gain in preset.bands {
+                text.push(',');
+                text.push_str(&format!("{gain}"));
+            }
+            text.push('\n');
+        }
+        text.push_str(&format!(
+            "eq_preset={}\n",
+            self.eq_preset.map_or("", |preset| preset.name)
+        ));
+        // One line per saved song list, after `eq_preset=` like the
+        // equalizer values before it. A name is file text and a song id is
+        // a catalog id or a `song-N`-shaped sample id, so the comma-split
+        // after the first `:` is safe; `parse_user_playlist` skips its
+        // malformed forms.
+        for saved in &self.saved_playlists {
+            text.push_str("user_playlist=");
+            // A list's name is free text; `one_line` keeps it on one whole
+            // row. The naming panel refuses a line-broken name outright;
+            // this guard covers any other producer of a saved list.
+            text.push_str(&one_line(&saved.name));
+            text.push(':');
+            // A list's ids are seam text, copied verbatim from the showing
+            // list by the save flow: `push_joined_ids` flattens each one,
+            // like the `recently_played=`/`current_track=` id rows below.
+            push_joined_ids(&mut text, &saved.song_ids);
+            text.push('\n');
+        }
+        // One line per saved resume position, beside the id rows above: the
+        // key is `resume-` plus the song id, so a later play of that song
+        // starts where the last one stopped. The map holds at most the
+        // current track's entry, so the file carries one such line at a
+        // time; a `BTreeMap` keeps the lines in id order so a rewritten file
+        // is stable. A conditional line, like `window_position=`: an empty
+        // map writes none, so its absence is the no-resume-position
+        // documentation.
+        for (id, seconds) in &self.resume_positions {
+            text.push_str("resume-");
+            text.push_str(&one_line(id));
+            text.push_str(&format!("={seconds}\n"));
+        }
+        // One line for the signed-out Recently Played list, beside the saved
+        // lists it shares the id-list shape with: ids only (an id is a
+        // catalog id or a `song-N`-shaped sample id), no name, so no `:`
+        // split, newest first — the order the view shows and the newest-first
+        // reply restores. A conditional line, like `window_position=` and
+        // unlike `current_track=`: an empty list writes no line, so its
+        // absence is the empty-list documentation.
+        if !self.recently_played.is_empty() {
+            text.push_str("recently_played=");
+            // A played id is seam text: `push_joined_ids` flattens each one,
+            // like the `user_playlist=`/`current_track=` id rows around it
+            // (the play seams have no naming panel to refuse at).
+            push_joined_ids(&mut text, &self.recently_played);
+            text.push('\n');
+        }
+        text.push_str(&format!(
+            "time_display={}\n",
+            if self.time_display_remaining {
+                "remaining"
+            } else {
+                "elapsed"
+            }
+        ));
+        text.push_str(&format!("visualizer_visible={}\n", self.visualizer_visible));
+        text.push_str(&format!("autoscroll={}\n", self.autoscroll));
+        text.push_str(&format!("eq_panel_visible={}\n", self.eq_panel_visible));
+        text.push_str(&format!(
+            "library_panel_visible={}\n",
+            self.library_panel_visible
+        ));
+        text.push_str(&format!("always_on_top={}\n", self.always_on_top));
+        text.push_str(&format!("shade={}\n", self.shade));
+        if let Some((x, y)) = self.window_position {
+            text.push_str(&format!("window_position={x},{y}\n"));
+        }
+        // The same line-based guard over the last-played id, from the same
+        // seams: `one_line` keeps the `current_track=` row whole like the
+        // `recently_played=` row above.
+        text.push_str("current_track=");
+        text.push_str(&one_line(self.current_track.as_deref().unwrap_or("")));
+        text.push('\n');
+        text.push_str(&format!("library_view={}\n", self.library_view.key()));
+        // A conditional line, like `window_position` and
+        // `music_kit_user_token=` below: an unset format writes none, so its
+        // absence is the built-in naming's documentation. A format is free
+        // text; `one_line` keeps it on one whole row, like the id rows
+        // around it.
+        if let Some(format) = self.title_format.as_deref() {
+            text.push_str("title_format=");
+            text.push_str(&one_line(format));
+            text.push('\n');
+        }
+        // A conditional line, like `window_position` and unlike
+        // `current_track`'s always-line: an absent token's absence is itself
+        // the clear-the-line documentation, and a token that was never stored
+        // must not put an empty line into the file.
+        if let Some(token) = self.music_kit_user_token.as_ref() {
+            text.push_str(&format!("music_kit_user_token={token}\n"));
+        }
+        text
+    }
+}

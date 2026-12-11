@@ -1,0 +1,182 @@
+//! The parse rule each recognized `key=value` line follows: one method per
+//! key or key family, dispatched by [`Settings::from_text_with_reports`].
+
+use super::RECENTLY_PLAYED_LIMIT;
+use super::Settings;
+use super::parse_number_into;
+use crate::equalizer::{self, CustomPreset};
+use crate::settings::SavedPlaylist;
+
+/// Parse a comma-separated id list, trimming each id and dropping empty
+/// tokens. Used by the saved-playlist rows; the Recently Played row goes
+/// through [`parse_ids_capped`] instead, because its line is unbounded.
+fn parse_ids(value: &str) -> Vec<String> {
+    value
+        .split(',')
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// Comma-split `value` into at most `limit` trimmed, non-empty ids, keeping the
+/// leading ones. Splitting stops at the cap, so an overlong value costs no work
+/// past it.
+fn parse_ids_capped(value: &str, limit: usize) -> Vec<String> {
+    value
+        .split(',')
+        .map(str::trim)
+        .filter(|id| !id.is_empty())
+        .take(limit)
+        .map(str::to_string)
+        .collect()
+}
+
+impl Settings {
+    /// Apply an `eq_custom_preset` line as `<name>:<preamp>,<band>,…,<band>`.
+    /// A line without a `:`, a blank name, a field count other than
+    /// `BAND_COUNT + 1`, or a malformed-or-NaN gain is skipped like the other
+    /// malformed-value lines, and the return says which: `true` only when a
+    /// preset was pushed, so the caller can report the skipped forms. The
+    /// text before the first `:` becomes the name and `from_curve` clamps
+    /// the gains it keeps. Repeated lines each push one preset in file
+    /// order, as `.bak`-free repeated keys behave today: every valid line
+    /// loads, and a name equal to an already-loaded one is a later row, not
+    /// a replacement (the player's own replace-on-save rule is the naming
+    /// panel's, not the file's).
+    pub(super) fn parse_eq_custom_preset(&mut self, value: &str) -> bool {
+        let Some((name, curve)) = value.split_once(':') else {
+            return false;
+        };
+        if name.is_empty() {
+            return false;
+        }
+        let fields: Vec<&str> = curve.split(',').collect();
+        if fields.len() != equalizer::BAND_COUNT + 1 {
+            return false;
+        }
+        let mut numbers = Vec::with_capacity(fields.len());
+        for field in &fields {
+            let Ok(number) = field.parse::<f32>() else {
+                return false;
+            };
+            if number.is_nan() {
+                return false;
+            }
+            numbers.push(number);
+        }
+        // The count check above makes the slice pattern and `try_from`
+        // below succeed; the `else` arm is only the borrow checker's proof
+        // of that.
+        if let [gain, rest @ ..] = numbers.as_slice()
+            && let Ok(bands) = <[f32; equalizer::BAND_COUNT]>::try_from(rest)
+        {
+            self.eq_custom_presets
+                .push(CustomPreset::from_curve(name.to_string(), *gain, bands));
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Apply a `resume-<id>` line: the id between the prefix and the `=` is
+    /// the song id (kept verbatim, like `current_track`'s value) and `value`
+    /// is the seconds it had reached. An empty id or a non-number value
+    /// leaves the map alone and returns `false` so the caller reports the
+    /// line; any parsed seconds are stored, including `0`, which a fresh
+    /// play seeks past harmlessly.
+    pub(super) fn parse_resume_position(&mut self, key: &str, value: &str) -> bool {
+        let Some(id) = key.strip_prefix("resume-").filter(|id| !id.is_empty()) else {
+            return false;
+        };
+        match value.parse::<u64>() {
+            Ok(seconds) => {
+                self.resume_positions.insert(id.to_string(), seconds);
+                true
+            }
+            Err(_) => false,
+        }
+    }
+
+    /// Apply a `user_playlist` line as `<name>:<id>,<id>,…,<id>`. A line
+    /// without a `:`, a blank name, or one whose trimmed, comma-split id
+    /// tokens are all empty is skipped like the other malformed-value lines,
+    /// and the return says which: `true` only when a list was pushed, so the
+    /// caller can report the skipped forms. The text before the first `:`
+    /// becomes the name. Repeated lines each push one saved list in file
+    /// order, and ids arrived with by the player (an id the library no
+    /// longer answers is dropped at open time) are kept verbatim here.
+    pub(super) fn parse_user_playlist(&mut self, value: &str) -> bool {
+        let Some((name, ids)) = value.split_once(':') else {
+            return false;
+        };
+        if name.is_empty() {
+            return false;
+        }
+        let song_ids = parse_ids(ids);
+        if song_ids.is_empty() {
+            return false;
+        }
+        self.saved_playlists.push(SavedPlaylist {
+            name: name.to_string(),
+            song_ids,
+        });
+        true
+    }
+
+    /// Apply a `recently_played` line as `<id>,<id>,…,<id>` — the signed-out
+    /// Recently Played list, newest first. There is no name, so no `:`
+    /// parsing: the value is comma-split like a saved list's ids, trimmed
+    /// tokens' empty ones dropped, and the field keeps only what yet
+    /// survived when at least one id survives. A line whose tokens are all
+    /// empty is skipped like the other malformed-value lines, leaving the
+    /// field (and the other lines) alone. Ids the player wrote (an id the
+    /// library no longer answers is dropped at restore time) are kept
+    /// verbatim here, except that only the newest [`RECENTLY_PLAYED_LIMIT`]
+    /// survive: the file's ids are newest first, so a bloated line keeps its
+    /// leading run and drops the dead tail no view could ever list.
+    pub(super) fn parse_recently_played(&mut self, value: &str) {
+        let ids = parse_ids_capped(value, RECENTLY_PLAYED_LIMIT);
+        if !ids.is_empty() {
+            self.recently_played = ids;
+        }
+    }
+
+    /// Apply an `eq_preset` line: empty clears the preset, a known name
+    /// selects it, and an unrecognized name leaves the current preset. The
+    /// return says which: `true` when the line was applied (cleared or
+    /// selected), `false` for an unrecognized name, so the caller can report
+    /// it.
+    pub(super) fn parse_eq_preset(&mut self, value: &str) -> bool {
+        if value.is_empty() {
+            self.eq_preset = None;
+            return true;
+        }
+        if let Some(preset) = equalizer::PRESETS
+            .iter()
+            .find(|preset| preset.name == value)
+        {
+            self.eq_preset = Some(*preset);
+            return true;
+        }
+        false
+    }
+
+    /// Apply an `eq_band_<index>` line; the return says whether it was
+    /// applied: `false` for any other key, an index past the last band, or a
+    /// malformed number, so the caller can report those and treat a
+    /// non-`eq_band_` key as an unknown key instead.
+    pub(super) fn parse_eq_band(&mut self, key: &str, value: &str) -> bool {
+        let Some(index) = key
+            .strip_prefix("eq_band_")
+            .and_then(|index| index.parse::<usize>().ok())
+        else {
+            return false;
+        };
+        if let Some(slot) = self.eq_bands.get_mut(index) {
+            parse_number_into(slot, value)
+        } else {
+            false
+        }
+    }
+}

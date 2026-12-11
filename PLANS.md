@@ -62,13 +62,13 @@ metadata cannot carry a user note, so the note has nowhere to live.
 
 **Approach:** settings lines `note-<song-id>=<one line>` (the writer already
 flattens line breaks; `Settings` gains a `BTreeMap<String, String>` and
-`settings/text.rs` parses/renders the lines like `eq_custom_preset=`). The
+`settings/text/` parses/renders the lines like `eq_custom_preset=`). The
 File info overlay (`src/ui/views/file_info.rs::view_file_info_overlay`) takes
 an optional note and draws a `Notes:` line when present, plus an `Edit note`
 button opening the naming-panel text input; submitting publishes
 `Message::SaveNote(id, text)` (empty text deletes the line).
 
-**Files touched:** `src/settings.rs`, `src/settings/text.rs`,
+**Files touched:** `src/settings.rs`, `src/settings/text/`,
 `src/ui/views/file_info.rs`, `src/ui/handlers/` (file-info arm), `src/ui/message.rs`,
 tests, `docs/usage.md`.
 
@@ -121,7 +121,7 @@ window has focus.)
 malformed or duplicate keysym line falls back to that action's default like a
 bad settings value does elsewhere.
 
-**Files touched:** `src/settings.rs`, `src/settings/text.rs`,
+**Files touched:** `src/settings.rs`, `src/settings/text/`,
 `src/ui/shortcuts.rs`, `src/ui/player.rs`, tests, `docs/usage.md`.
 
 **Acceptance:** `key-next=` (empty) unbinds Next; `key-next=j` makes `j`

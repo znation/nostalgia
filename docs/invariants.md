@@ -1352,7 +1352,7 @@ which are decoded lossily so they spoil only their own line), falls back per key
 startup; each line the parse cannot use — a non-blank line without `=`, an unknown key, or a
 value its field cannot take — also prints one stderr line naming the line number and why
 (`not_a_key_value_line_report`, `unknown_key_report`, and `unusable_value_report` in
-`src/settings/text.rs`, printed by `FileStore::load_with`), capped at the first 20 with one
+`src/settings/text/reports.rs`, printed by `FileStore::load_with`), capped at the first 20 with one
 closing line summing the rest (`line_reports_capped_report`), while a whitespace-only line and an
 all-empty `recently_played=` value (a valid empty list) stay silent; an unreadable file
 falls back the same way and prints one stderr line naming the path (`read_failure_message` in
