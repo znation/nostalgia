@@ -248,14 +248,17 @@ pub(super) fn preamp_slider_style(preamp: f32, status: slider::Status) -> slider
     style::band_slider_style(preamp, status)
 }
 
-/// Builds the response curve row: one green line segment per [`RESPONSE_CURVE_COLUMNS`] column,
-/// placed at the height [`response_curve_offsets`] gives for the stored band gains. Behind the
-/// trace it draws a dim reference grid: a dotted line on the 0 dB midline and one full-height
-/// marker at each band's `i / (BAND_COUNT - 1)` position, from the plot's left edge to its right
-/// edge, both in [`theme::lcd_green_dim()`]. The trace draws last, over the guide. The row keeps the
-/// fixed [`RESPONSE_CURVE_HEIGHT`] for every curve, flat included, so the band sliders below keep
-/// their places. The preamp is not plotted: it is a uniform gain offset, not a bend in the curve.
-/// Generic over the theme and renderer so the tests can lay it out with iced's null renderer.
+/// Builds the response curve row: one green line segment per
+/// [`RESPONSE_CURVE_COLUMNS`] column, placed at the height
+/// [`response_curve_offsets`] gives for the stored band gains. Behind the trace
+/// it draws a dim reference grid: a dotted line on the 0 dB midline and one
+/// full-height marker at each band's `i / (BAND_COUNT - 1)` position, from the
+/// plot's left edge to its right edge, both in [`theme::lcd_green_dim()`]. The
+/// trace draws last, over the guide. The row keeps the fixed
+/// [`RESPONSE_CURVE_HEIGHT`] for every curve, flat included, so the band sliders
+/// below keep their places. The preamp is not plotted: it is a uniform gain
+/// offset, not a bend in the curve. Generic over the theme and renderer so the
+/// tests can lay it out with iced's null renderer.
 pub(super) fn response_curve_row<'a, Theme, Renderer>(
     bands: &[f32; BAND_COUNT],
 ) -> Element<'a, Message, Theme, Renderer>

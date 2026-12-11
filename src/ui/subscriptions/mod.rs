@@ -1,13 +1,15 @@
 //! The iced subscriptions the UI runs, and the event filters behind them.
 //!
-//! [`subscriptions`] builds the active set from the player's state: the always-on keyboard,
-//! mixer, and window-move listeners, the Escape listener while a transient panel is open, and the
-//! marquee, playback-position, and spectrum timers while each has something to refresh. Each timer lives in
-//! its own module — [`marquee`], [`position`], and [`spectrum`] — fed from the shared std-thread
-//! tick source in [`ticks`], because iced's timed subscription is gated behind backend
-//! features the app does not enable; each only schedules the actual backend query from its `update`
-//! arm, so the UI thread never waits on the audio backend. The event filters that turn iced events
-//! into messages live in [`listeners`].
+//! [`subscriptions`] builds the active set from the player's state: the
+//! always-on keyboard, mixer, and window-move listeners, the Escape listener
+//! while a transient panel is open, and the marquee, playback-position, and
+//! spectrum timers while each has something to refresh. Each timer lives in its
+//! own module — [`marquee`], [`position`], and [`spectrum`] — fed from the
+//! shared std-thread tick source in [`ticks`], because iced's timed subscription
+//! is gated behind backend features the app does not enable; each only schedules
+//! the actual backend query from its `update` arm, so the UI thread never waits
+//! on the audio backend. The event filters that turn iced events into messages
+//! live in [`listeners`].
 
 mod listeners;
 mod marquee;

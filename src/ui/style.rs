@@ -92,9 +92,10 @@ pub fn title_bar_style() -> container::Style {
 /// geometry: raised, it is a 1px border on the top/left and a dark no-blur [`Shadow`] offset
 /// down-right on the bottom/right; pressing sinks the pair. The face comes from [`chrome_face`],
 /// which lightens it on hover and sinks it while pressed. On the light metal face the window's
-/// [`theme::panel_edge_light()`] bevel disappears, so a raised button takes the near-white
-/// [`theme::button_edge_light()`] highlight and the engraved dark [`theme::button_text()`] glyph the
-/// base skin's buttons carry. Pure, so the color rule is testable without building a widget.
+/// [`theme::panel_edge_light()`] bevel disappears, so a raised button takes the
+/// near-white [`theme::button_edge_light()`] highlight and the engraved dark
+/// [`theme::button_text()`] glyph the base skin's buttons carry. Pure, so the
+/// color rule is testable without building a widget.
 pub fn chrome_button_style(status: button::Status) -> button::Style {
     let raised = !matches!(status, button::Status::Pressed);
     let (top_left, bottom_right) = bevel_edges(raised);
@@ -136,10 +137,10 @@ pub fn toggle_button_style(on: bool, status: button::Status) -> button::Style {
 /// The raised face and dark [`theme::button_text()`] value mirror [`chrome_button_style`]: resting
 /// and hovered stay raised, while focus sinks the face to [`theme::button_face_pressed()`] and
 /// reverses the edge to [`theme::panel_edge_dark()`], the same press the buttons use. iced's
-/// [`text_input::Style`] carries a single border color and no shadow, so the bevel's bottom-right
-/// dark half is not drawn. The placeholder uses the darker [`theme::panel_edge_light()`] so an empty
-/// box reads as empty, and the selection uses Winamp's selection blue
-/// [`theme::title_blue()`]. Pure, so the
+/// [`text_input::Style`] carries a single border color and no shadow, so the
+/// bevel's bottom-right dark half is not drawn. The placeholder uses the darker
+/// [`theme::panel_edge_light()`] so an empty box reads as empty, and the
+/// selection uses Winamp's selection blue [`theme::title_blue()`]. Pure, so the
 /// color rule is testable without building a widget.
 pub fn chrome_text_input_style(status: text_input::Status) -> text_input::Style {
     let focused = matches!(status, text_input::Status::Focused { .. });
@@ -162,10 +163,11 @@ pub fn chrome_text_input_style(status: text_input::Status) -> text_input::Style 
 /// face with the dark 1px outline and the engraved [`theme::button_text()`] label. Unlike the
 /// buttons and sliders, hovering the closed control does not lift the face — the base skin's combo
 /// boxes give no hover feedback — but opening the menu sinks the face to
-/// [`theme::button_face_pressed()`] through [`chrome_face`], the same press shade the other chrome
-/// uses. The placeholder (the `Custom` custom-curve label) is drawn in [`theme::button_text()`] like
-/// a selected preset, because it names a real curve rather than an empty control. Pure, so the
-/// color rule is testable without building a widget.
+/// [`theme::button_face_pressed()`] through [`chrome_face`], the same press shade
+/// the other chrome uses. The placeholder (the `Custom` custom-curve label) is
+/// drawn in [`theme::button_text()`] like a selected preset, because it names a
+/// real curve rather than an empty control. Pure, so the color rule is testable
+/// without building a widget.
 pub fn chrome_pick_list_style(status: pick_list::Status) -> pick_list::Style {
     let opened = matches!(status, pick_list::Status::Opened { .. });
 

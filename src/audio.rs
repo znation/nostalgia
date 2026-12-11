@@ -273,10 +273,11 @@ pub trait AudioOutput: Send + Sync {
     /// the worker keeps no decoded source to move between devices. The wait is
     /// bounded by the backend's device-open bound. Missing that bound is not a
     /// refusal — the command may still be queued behind a preview download —
-    /// so the timeout carries [`AppleMusicErrorKind::Timeout`](crate::music_error::AppleMusicErrorKind::Timeout) rather than the
-    /// plain refusal kind. The default accepts the request, so the silent
-    /// fallback and every test fake that does not model devices keep compiling
-    /// without one.
+    /// so the timeout carries
+    /// [`AppleMusicErrorKind::Timeout`](crate::music_error::AppleMusicErrorKind::Timeout)
+    /// rather than the plain refusal kind. The default accepts the request, so
+    /// the silent fallback and every test fake that does not model devices keep
+    /// compiling without one.
     ///
     /// # Errors
     ///
