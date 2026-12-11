@@ -4586,7 +4586,15 @@ take no argument, parse back from their wire lines `back-10` and `forward-10`, a
 `Message::JumpTracksBack` and `Message::JumpTracksForward` — the same messages keypad 1 and 3 and
 the OPTIONS `10 songs back` and `10 songs forward` rows publish — so a remote ten-song jump runs
 the same `jump_ten_tracks` path, clamps at the list ends, and changes nothing with no song list
-showing. An argument after either is refused by the same extra-argument check. The `quit` command takes no argument,
+showing. An argument after either is refused by the same extra-argument check. The `back` and
+`reload-library` commands take no argument, parse back from their wire lines `back` and
+`reload-library`, and map to `Message::Back` and `Message::ReloadLibrary` — the same messages the
+`Back` button and Backspace and the `Reload` button and F5 publish — so a remote press runs the
+same browse handler as the local control: `back` steps up one browse level (a search's songs
+return to Artists and clear the active search, and Artists is a no-op), and `reload-library`
+refetches the artists list and returns to Artists, clearing the active search while keeping the
+typed query and leaving the other lists and playback untouched. An argument after either is
+refused by the same extra-argument check. The `quit` command takes no argument,
 parses back from its wire line `quit`, and maps to `Message::CloseWindow` — the same message the title bar's
 `✕` publishes — so a remote quit exits through the existing close path. Its `ok quit` reply is
 written before `Message::CloseWindow` is queued, so a client never reports a refusal for a player
@@ -4702,6 +4710,8 @@ CLI flags.
 - `remote_fade_stop_on_a_stopped_player_acts_as_stop` (in `src/ui/tests/fade_tests.rs`)
 - `remote_seek_steps_seek_like_the_arrows` (in `src/ui/tests/transport_tests.rs`)
 - `remote_first_and_last_track_jump_like_ctrl_z_and_ctrl_b` (in `src/ui/tests/stepping_tests.rs`)
+- `remote_back_steps_up_like_the_back_button` (in `src/ui/tests/browse_tests.rs`)
+- `remote_reload_library_returns_to_artists_and_refetches` (in `src/ui/tests/flat_lists_tests.rs`)
 - `remote_always_on_top_command_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/window_tests.rs`)
 - `a_malformed_seek_is_refused` (in `src/ipc/tests.rs`)
 - `visualizer_takes_one_of_the_three_saved_mode_words` (in `src/cli.rs`)

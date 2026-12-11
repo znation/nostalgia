@@ -716,7 +716,7 @@ be running with an environment this shell does not share — and exits with stat
 
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
 `--fade-stop`, `--next`, `--prev`, `--next-album`, `--prev-album`, `--first-track`,
-`--last-track`, `--back-10`, `--forward-10`, `--shade`, `--unshade`,
+`--last-track`, `--back-10`, `--forward-10`, `--back`, `--reload-library`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
 `--eq-auto`, `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`,
 `--remove-selected`, `--remove-all`, `--preferences`, `--jump-time`, `--jump-file`, `--about`, `--repeat`,
@@ -743,7 +743,11 @@ and 3 and the OPTIONS `10 songs back` and `10 songs forward` rows, clamping at t
 doing nothing when no song list is showing, `remove-selected`/`remove-all` remove the selected row
 or clear the showing shared `Songs` list exactly like Delete and Ctrl+Shift+Delete: one-shot and
 local, with no persisted setting and no saved-list change, and a no-op with no selection, an empty,
-loading, or failed list, or any other view, `fade-stop` runs the
+loading, or failed list, or any other view, `back` steps up one browse level exactly like the
+`Back` button and Backspace — a search's results return to Artists and clear the active search,
+and Artists is a no-op — and `reload-library` refetches the artists list and returns to Artists
+exactly like the `Reload` button and F5, clearing the active search but keeping the typed query
+and leaving the other lists and playback untouched, `fade-stop` runs the
 player's graceful stop — while a preview plays it fades the volume down over the saved fade-out
 length and then stops, exactly like Shift+V, a Shift-held Stop click, and the OPTIONS
 `Stop with fadeout` row, and while paused or stopped it acts as a plain Stop. It takes no value,
@@ -824,7 +828,8 @@ spaces and punctuation, so a query with spaces must be one quoted argument.
 `jump-time`, `jump-file`, `about`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
 `autoscroll`, `eq-processing`, `eq-auto`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
-`last-track`, `back-10`, `forward-10`, `remove-selected`, and `remove-all` take no argument and refuse one in the same usage-error style as a
+`last-track`, `back-10`, `forward-10`, `remove-selected`, `remove-all`, `back`, and
+`reload-library` take no argument and refuse one in the same usage-error style as a
 malformed `volume` level. `--fade-out` needs one whole number of seconds from 1 to 10: a missing
 value, zero, a value above 10, a fractional or non-numeric value, or a value followed by an extra
 argument prints a usage error and exits with status 2 without contacting the player. A seek past

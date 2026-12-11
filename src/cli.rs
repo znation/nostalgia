@@ -83,7 +83,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
 Remote control (sent to the running player):
   --play, --pause, --stop, --fade-stop, --quit
   --next, --prev, --next-album, --prev-album, --first-track, --last-track
-  --back-10, --forward-10
+  --back-10, --forward-10, --back, --reload-library
   --shade, --unshade
   --playlist-window, --visualization-window
   --equalizer, --library
@@ -136,6 +136,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--last-track" => CliAction::Remote(Command::LastTrack),
         "--back-10" => CliAction::Remote(Command::BackTen),
         "--forward-10" => CliAction::Remote(Command::ForwardTen),
+        "--back" => CliAction::Remote(Command::Back),
+        "--reload-library" => CliAction::Remote(Command::ReloadLibrary),
         "--shade" => CliAction::Remote(Command::Shade),
         "--unshade" => CliAction::Remote(Command::Unshade),
         "--playlist-window" => CliAction::Remote(Command::PlaylistWindow),
@@ -550,6 +552,11 @@ mod tests {
             run(&["--forward-10"]),
             CliAction::Remote(Command::ForwardTen)
         );
+        assert_eq!(run(&["--back"]), CliAction::Remote(Command::Back));
+        assert_eq!(
+            run(&["--reload-library"]),
+            CliAction::Remote(Command::ReloadLibrary)
+        );
         assert_eq!(run(&["--shade"]), CliAction::Remote(Command::Shade));
         assert_eq!(run(&["--unshade"]), CliAction::Remote(Command::Unshade));
         assert_eq!(
@@ -921,6 +928,20 @@ mod tests {
             }
         );
         assert_eq!(
+            run(&["--back", "artists"]),
+            CliAction::ExtraArgument {
+                flag: "--back".into(),
+                extra: "artists".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--reload-library", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--reload-library".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
             run(&["--play-url", "https://example.com/live", "extra"]),
             CliAction::ExtraArgument {
                 flag: "--play-url".into(),
@@ -1179,6 +1200,8 @@ mod tests {
             "--last-track",
             "--back-10",
             "--forward-10",
+            "--back",
+            "--reload-library",
             "--shade",
             "--unshade",
             "--playlist-window",

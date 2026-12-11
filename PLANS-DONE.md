@@ -5,6 +5,83 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Remote control: step back or reload the library with `--back` and `--reload-library` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** The browse panel's `Back` and `Reload` buttons, Backspace, and F5 change which list
+shows, but no remote command reaches either control, so a script cannot navigate or refresh the
+library. Add `--back` and `--reload-library`, two no-argument commands that map to the existing
+`Message::Back` and `Message::ReloadLibrary`, so a remote press behaves exactly like the local
+one. Back steps up one browse level (a search's Songs list returns to Artists and clears the
+active search) and is a no-op at Artists. Reload refetches the artists list, switches to the
+Artists view, and clears an active search while leaving the typed search query, the other browse
+buffers, and playback alone. Neither is saved and neither changes a setting. The wire names reuse
+the rebindable actions' names (`back`, `reload-library`), and the flag matches the wire line.
+
+**Approach.**
+
+- `src/ipc/protocol.rs`: add `Command::Back` and `Command::ReloadLibrary` after
+  `Command::ForwardTen` (a stable neighbour away from the in-flight remove-selected/remove-all
+  additions). `line()` returns `"back"` and `"reload-library"`; `message()` returns the existing
+  `Message::Back` and `Message::ReloadLibrary`. `src/ui/mod.rs` already routes those messages to
+  `handlers::browse::lists::back` and `handlers::browse::lists::reload_library`. `parse_line` gets
+  one-word `"back"` and `"reload-library"` arms taking no value; the existing trailing
+  extra-argument check refuses an argument after either. Update the enum, `line`, `message`, and
+  `parse_line` doc comments to name both commands.
+- No new message, handler, settings, or persistence change: the buttons' existing path is the
+  whole behavior.
+- `src/cli.rs`: map `--back` and `--reload-library` to those commands in `parse`, beside
+  `--next`/`--prev`; add both to `HELP_TEXT`'s remote block beside the transport and navigation
+  flags.
+- Tests: `src/ipc/tests.rs` adds both to `every_command_parses_back_from_its_wire_line`, adds
+  their message mappings to `each_command_maps_to_its_player_message`, adds `"back now"` and
+  `"reload-library now"` to `an_unknown_or_malformed_line_is_refused`, and adds `"ok back\n"` and
+  `"ok reload-library\n"` to `an_accepted_reply_is_not_a_refusal`. `src/cli.rs` adds both to
+  `remote_flags_parse_to_their_commands`, to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized` (say `["--back", "artists"]`
+  and `["--reload-library", "now"]`), and to `help_text_names_every_flag_and_variable`.
+  `src/repo_hygiene.rs` adds both to `the_readme_documents_the_cli_flags`'s flag list.
+  `src/ui/tests/browse_tests.rs` adds `remote_back_steps_up_like_the_back_button`: from
+  `player_in_albums`, dispatch `crate::ipc::Command::Back.message()` and assert the Artists view;
+  at Artists assert `assert_message_schedules_no_work` holds and the view stays Artists.
+  `src/ui/tests/flat_lists_tests.rs` adds
+  `remote_reload_library_returns_to_artists_and_refetches`: the same state and assertions as
+  `reload_library_returns_to_artists_and_refetches_them`, but triggered by
+  `crate::ipc::Command::ReloadLibrary.message()` and driving the resulting fetch to the sample
+  artists.
+- `docs/usage.md` `## Remote control`: add both to the opening command list and to the paragraph
+  that describes command behavior, saying `back` steps up one browse level exactly like the
+  `Back` button and Backspace (a search's results return to Artists and clear the active search,
+  and Artists is a no-op), and `reload-library` refetches the artists list and returns to Artists
+  exactly like the `Reload` button and F5, clearing the active search but keeping the typed query
+  and leaving the other lists and playback untouched. Both take no argument and refuse one.
+- `docs/invariants.md` `## Command line`: after the `back-10`/`forward-10` paragraph, record that
+  `back` and `reload-library` take no argument, parse back from their wire lines, and map to
+  `Message::Back` and `Message::ReloadLibrary`, so each runs the same handler as the browse
+  buttons; add
+  `remote_back_steps_up_like_the_back_button` and
+  `remote_reload_library_returns_to_artists_and_refetches` to `Pinned by`. `README.md`'s Usage
+  remote-flag list gets both flags.
+
+**Files touched.** `src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`,
+`src/repo_hygiene.rs`, `src/ui/tests/browse_tests.rs`, `src/ui/tests/flat_lists_tests.rs`,
+`docs/usage.md`, `docs/invariants.md`, `README.md`.
+
+**Acceptance criteria.**
+
+- With the Albums view showing, `nostalgia --back` exits 0 and leaves the Artists view showing;
+  with a search's Songs list showing, it returns to Artists and clears the active search. At
+  Artists it exits 0 and changes nothing (no fetch, no view change).
+- With All Songs showing, an active search, and a typed query, `nostalgia --reload-library` exits
+  0 and shows the Artists view while the artists list refetches; the active search is cleared, the
+  typed query and other browse lists survive, and the current track and playback state are
+  unchanged.
+- `--back` or `--reload-library` followed by another argument prints the usual two-line usage
+  error and exits 2 without contacting the player; the wire lines `back now` and
+  `reload-library now` are refused by the listener with the unexpected-argument error, while
+  `back` and `reload-library` alone are accepted and echoed.
+- `docs/usage.md` lists both flags and their navigation behavior, `--help` and `README.md` name
+  both, and `make check` passes.
+
 ### Remote control: remove the selected row or clear the showing list with `--remove-selected` and `--remove-all` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** A local Delete press removes the selected row of the showing **Songs** list and

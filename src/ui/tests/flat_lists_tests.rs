@@ -181,9 +181,19 @@ fn show_all_songs_clears_an_active_search() {
 // it is a library refresh rather than a reset: the typed search text, the
 // other browse buffers, and playback must survive it. The fetch is the same
 // clear-then-issue path Retry uses, so the stale rows and error go away and
-// the loading placeholder shows until the reply lands.
+// the loading placeholder shows until the reply lands. The local and remote
+// tests share this body, so a remote reload cannot drift from the button's.
 #[tokio::test]
 async fn reload_library_returns_to_artists_and_refetches_them() {
+    assert_reload_library_returns_to_artists(Message::ReloadLibrary).await;
+}
+
+#[tokio::test]
+async fn remote_reload_library_returns_to_artists_and_refetches() {
+    assert_reload_library_returns_to_artists(crate::ipc::Command::ReloadLibrary.message()).await;
+}
+
+async fn assert_reload_library_returns_to_artists(message: Message) {
     let (mut player, state) = test_player();
     player.current_view = CurrentView::AllSongs;
     player.search_active = true;
@@ -199,7 +209,7 @@ async fn reload_library_returns_to_artists_and_refetches_them() {
         shared.is_playing = true;
     }
 
-    let task = update(&mut player, Message::ReloadLibrary);
+    let task = update(&mut player, message);
 
     assert_view(&player, CurrentView::Artists);
     assert!(!player.search_active);

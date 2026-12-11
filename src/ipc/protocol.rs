@@ -32,9 +32,10 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// commands toggle the equalizer's processing and AUTO flags, the fade-stop command runs the
 /// player's graceful fade-out and stop, the fade-out command stores a chosen
 /// fade length and then runs that same stop, the seek-back and seek-forward
-/// commands step the preview by the arrows' five seconds, and the back-ten and
+/// commands step the preview by the arrows' five seconds, the back-ten and
 /// forward-ten commands jump the playing selection ten songs back or forward,
-/// exactly as the local controls do.
+/// and the back and reload-library commands step up one browse level and
+/// refetch the artists list, exactly as the local controls do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// Start or resume playback.
@@ -70,6 +71,11 @@ pub enum Command {
     /// Jump ten songs forward in the showing list, like keypad 3 and the
     /// OPTIONS `10 songs forward` row.
     ForwardTen,
+    /// Step back one browse level, like the `Back` button and Backspace.
+    Back,
+    /// Refetch the artists list and return to the Artists view, like the
+    /// `Reload` button and F5.
+    ReloadLibrary,
     /// Roll the window up into shade mode.
     Shade,
     /// Restore a shaded window.
@@ -184,6 +190,8 @@ impl Command {
             Self::LastTrack => "last-track".to_string(),
             Self::BackTen => "back-10".to_string(),
             Self::ForwardTen => "forward-10".to_string(),
+            Self::Back => "back".to_string(),
+            Self::ReloadLibrary => "reload-library".to_string(),
             Self::Shade => "shade".to_string(),
             Self::Unshade => "unshade".to_string(),
             Self::PlaylistWindow => "playlist-window".to_string(),
@@ -245,6 +253,8 @@ impl Command {
             Self::LastTrack => Message::LastTrack,
             Self::BackTen => Message::JumpTracksBack,
             Self::ForwardTen => Message::JumpTracksForward,
+            Self::Back => Message::Back,
+            Self::ReloadLibrary => Message::ReloadLibrary,
             Self::Shade => Message::SetWindowShade(true),
             Self::Unshade => Message::SetWindowShade(false),
             Self::PlaylistWindow => Message::TogglePlaylistWindow,
@@ -308,9 +318,10 @@ impl Command {
 /// [`Command::EqAuto`], [`Command::FadeStop`],
 /// [`Command::FirstTrack`], [`Command::LastTrack`],
 /// [`Command::RemoveSelected`] and [`Command::RemoveAll`], the relative seeks
-/// [`Command::SeekBack`] and [`Command::SeekForward`], and the ten-song jumps
-/// [`Command::BackTen`] and [`Command::ForwardTen`], take no argument, like
-/// the other toggles. Surrounding
+/// [`Command::SeekBack`] and [`Command::SeekForward`], the ten-song jumps
+/// [`Command::BackTen`] and [`Command::ForwardTen`], and the browse-navigation
+/// commands [`Command::Back`] and [`Command::ReloadLibrary`], take no
+/// argument, like the other toggles. Surrounding
 /// whitespace (including the client's trailing newline) is ignored, but a
 /// missing or extra argument is refused rather than guessed at, so a garbled
 /// line cannot act as a different command.
@@ -390,6 +401,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "last-track" => Command::LastTrack,
         "back-10" => Command::BackTen,
         "forward-10" => Command::ForwardTen,
+        "back" => Command::Back,
+        "reload-library" => Command::ReloadLibrary,
         "shade" => Command::Shade,
         "unshade" => Command::Unshade,
         "playlist-window" => Command::PlaylistWindow,

@@ -296,6 +296,19 @@ fn back_from_artists_is_a_noop() {
     assert_view(&player, CurrentView::Artists);
 }
 
+#[test]
+fn remote_back_steps_up_like_the_back_button() {
+    let mut player = player_in_albums();
+    assert_view(&player, CurrentView::Albums);
+
+    let _ = update(&mut player, crate::ipc::Command::Back.message());
+    assert_view(&player, CurrentView::Artists);
+
+    let message = crate::ipc::Command::Back.message();
+    assert_message_schedules_no_work(&mut player, message);
+    assert_view(&player, CurrentView::Artists);
+}
+
 // The browse arms do two things — flip the view and fetch the next
 // level's list — and the view-flip tests above stop at the first half.
 // These pin the fetch half: `ArtistSelected` must load the selected

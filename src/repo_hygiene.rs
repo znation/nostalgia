@@ -156,6 +156,8 @@ mod tests {
             "--last-track",
             "--back-10",
             "--forward-10",
+            "--back",
+            "--reload-library",
             "--shade",
             "--unshade",
             "--playlist-window",

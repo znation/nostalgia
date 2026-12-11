@@ -25,6 +25,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::LastTrack,
         Command::BackTen,
         Command::ForwardTen,
+        Command::Back,
+        Command::ReloadLibrary,
         Command::Shade,
         Command::Unshade,
         Command::PlaylistWindow,
@@ -108,6 +110,11 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::ForwardTen.message(),
         Message::JumpTracksForward
+    ));
+    assert!(matches!(Command::Back.message(), Message::Back));
+    assert!(matches!(
+        Command::ReloadLibrary.message(),
+        Message::ReloadLibrary
     ));
     assert!(matches!(
         Command::Shade.message(),
@@ -522,6 +529,8 @@ fn an_unknown_or_malformed_line_is_refused() {
         "last-track now",
         "back-10 now",
         "forward-10 3",
+        "back now",
+        "reload-library now",
         "save-list now",
         "save-preset now",
         "remove-selected now",
@@ -553,6 +562,11 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok last-track\n", &Command::LastTrack), None);
     assert_eq!(refusal("ok back-10\n", &Command::BackTen), None);
     assert_eq!(refusal("ok forward-10\n", &Command::ForwardTen), None);
+    assert_eq!(refusal("ok back\n", &Command::Back), None);
+    assert_eq!(
+        refusal("ok reload-library\n", &Command::ReloadLibrary),
+        None
+    );
     assert_eq!(refusal("ok options\n", &Command::OptionsMenu), None);
     assert_eq!(refusal("ok sort-menu\n", &Command::SortMenu), None);
     assert_eq!(refusal("ok file-info\n", &Command::FileInfo), None);
