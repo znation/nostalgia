@@ -179,3 +179,27 @@ fn reverse_leaves_other_lists_view_search_and_playback_untouched() {
     assert!(player.search_active);
     assert_eq!(format!("{:?}", *state.blocking_lock()), state_before);
 }
+
+#[test]
+fn remote_reverse_flips_the_showing_list() {
+    let (mut player, state) = test_player();
+    player.current_view = CurrentView::Artists;
+    let _ = update(
+        &mut player,
+        Message::ArtistsLoaded(vec![artist("b"), artist("a"), artist("c")]),
+    );
+    player.search_query = "echo".to_string();
+    player.search_active = true;
+    state.blocking_lock().current_track = Some("song-2".to_string());
+    let state_before = format!("{:?}", *state.blocking_lock());
+
+    let _ = update(&mut player, crate::ipc::Command::ReverseBrowse.message());
+    assert_eq!(artist_names(&player), ["c", "a", "b"]);
+
+    let _ = update(&mut player, crate::ipc::Command::ReverseBrowse.message());
+    assert_eq!(artist_names(&player), ["b", "a", "c"]);
+    assert_view(&player, CurrentView::Artists);
+    assert_eq!(player.search_query, "echo");
+    assert!(player.search_active);
+    assert_eq!(format!("{:?}", *state.blocking_lock()), state_before);
+}

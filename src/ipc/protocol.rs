@@ -25,7 +25,9 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// commands toggle their transient panels, the jump-time, jump-file, and about
 /// commands toggle their transient panels, the save-list and save-preset
 /// commands toggle their naming panels, the remove-selected and remove-all
-/// commands run the Delete and Ctrl+Shift+Delete row edits, the search and
+/// commands run the Delete and Ctrl+Shift+Delete row edits, the reverse-browse
+/// and randomize-browse commands reorder the showing list like Ctrl+R and
+/// Ctrl+Shift+R, the search and
 /// catalog-search commands submit a browse query, and the repeat, shuffle,
 /// stop-after-current, manual-advance, always-on-top, time-display, and
 /// autoscroll commands toggle their flags, the eq-processing and eq-auto
@@ -168,12 +170,20 @@ pub enum Command {
     /// Toggle the equalizer's AUTO flag, like the equalizer panel's AUTO
     /// button.
     EqAuto,
+    /// Reverse the showing browse list's loaded rows, like Ctrl+R and the
+    /// rebindable `reverse-browse` action: one-shot and local to that list.
+    ReverseBrowse,
+    /// Shuffle the showing browse list's loaded rows, like Ctrl+Shift+R and
+    /// the rebindable `randomize-browse` action: one-shot and local to that
+    /// list.
+    RandomizeBrowse,
 }
 
 impl Command {
     /// The canonical wire line for this command: the listener parses exactly
-    /// this spelling (such as `first-track`, `last-track`, `back-10`, or
-    /// `forward-10`), so a client never sends a form the listener would reject.
+    /// this spelling (such as `first-track`, `last-track`, `back-10`,
+    /// `forward-10`, `reverse-browse`, or `randomize-browse`), so a client never
+    /// sends a form the listener would reject.
     #[must_use]
     pub fn line(&self) -> String {
         match self {
@@ -228,13 +238,15 @@ impl Command {
             Self::RemoveAll => "remove-all".to_string(),
             Self::EqProcessing => "eq-processing".to_string(),
             Self::EqAuto => "eq-auto".to_string(),
+            Self::ReverseBrowse => "reverse-browse".to_string(),
+            Self::RandomizeBrowse => "randomize-browse".to_string(),
         }
     }
 
     /// The [`Message`] this command delivers to the running player. The
-    /// transport, window, panel, transient-panel, fade, edge-jump, and ten-song
-    /// jump messages are the same ones the on-screen controls and keyboard send,
-    /// so a remote command cannot drift from local behavior.
+    /// transport, window, panel, transient-panel, list-edit, fade, edge-jump,
+    /// and ten-song jump messages are the same ones the on-screen controls and
+    /// keyboard send, so a remote command cannot drift from local behavior.
     #[must_use]
     pub(crate) fn message(&self) -> Message {
         match self {
@@ -295,6 +307,8 @@ impl Command {
             Self::RemoveAll => Message::RemoveAllBrowse,
             Self::EqProcessing => Message::ToggleEqualizer,
             Self::EqAuto => Message::ToggleEqAuto,
+            Self::ReverseBrowse => Message::ReverseBrowse,
+            Self::RandomizeBrowse => Message::RandomizeBrowse,
         }
     }
 }
@@ -315,7 +329,8 @@ impl Command {
 /// [`Command::SaveList`] and [`Command::SavePreset`], the transient
 /// panels [`Command::FileInfo`], [`Command::Preferences`], [`Command::JumpTime`],
 /// [`Command::JumpFile`], and [`Command::About`], [`Command::EqProcessing`],
-/// [`Command::EqAuto`], [`Command::FadeStop`],
+/// [`Command::EqAuto`], [`Command::ReverseBrowse`],
+/// [`Command::RandomizeBrowse`], [`Command::FadeStop`],
 /// [`Command::FirstTrack`], [`Command::LastTrack`],
 /// [`Command::RemoveSelected`] and [`Command::RemoveAll`], the relative seeks
 /// [`Command::SeekBack`] and [`Command::SeekForward`], the ten-song jumps
@@ -429,6 +444,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "autoscroll" => Command::Autoscroll,
         "eq-processing" => Command::EqProcessing,
         "eq-auto" => Command::EqAuto,
+        "reverse-browse" => Command::ReverseBrowse,
+        "randomize-browse" => Command::RandomizeBrowse,
         "volume" => {
             let Some(value) = parts.next() else {
                 return Err("volume needs a level from 0 to 100".to_string());

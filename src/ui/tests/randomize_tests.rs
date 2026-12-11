@@ -169,3 +169,44 @@ fn back_restores_a_randomized_albums_list_to_library_order() {
     let ids: Vec<&str> = player.albums.items.iter().map(|a| a.id.as_str()).collect();
     assert_eq!(ids, ["b", "c", "a", "d"]);
 }
+
+#[test]
+fn remote_randomize_shuffles_the_showing_list() {
+    let (mut player, _state) = test_player();
+    let _ = update(
+        &mut player,
+        Message::ArtistsLoaded(vec![artist("a"), artist("b"), artist("c"), artist("d")]),
+    );
+    let old_epoch = player.artists.epoch;
+    let _ = update(
+        &mut player,
+        Message::SelectRow {
+            epoch: old_epoch,
+            index: 0,
+        },
+    );
+    assert_eq!(player.artists.selected(), Some(0));
+
+    let _ = update(&mut player, crate::ipc::Command::RandomizeBrowse.message());
+
+    assert_ne!(player.artists.epoch, old_epoch);
+    assert_eq!(player.artists.selected(), None);
+    let mut names = artist_names(&player);
+    names.sort_unstable();
+    assert_eq!(names, ["a", "b", "c", "d"]);
+
+    // A loading list keeps its rows and epoch.
+    player.artists.loading = true;
+    let ids: Vec<String> = artist_names(&player)
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+    let epoch = player.artists.epoch;
+    let _ = update(&mut player, crate::ipc::Command::RandomizeBrowse.message());
+    let names: Vec<String> = artist_names(&player)
+        .into_iter()
+        .map(str::to_string)
+        .collect();
+    assert_eq!(names, ids);
+    assert_eq!(player.artists.epoch, epoch);
+}

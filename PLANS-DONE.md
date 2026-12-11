@@ -5,6 +5,82 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Remote control: reverse or randomize the showing list with `--reverse-browse` and `--randomize-browse` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** Ctrl+R reverses the showing browse list and Ctrl+Shift+R shuffles it, but no remote
+command reaches either edit, so a script cannot reorder the list it is showing. Add
+`--reverse-browse` and `--randomize-browse`, two no-argument commands that map to the existing
+`Message::ReverseBrowse` and `Message::RandomizeBrowse`, so a remote press behaves exactly like
+the key (and the rebindable `reverse-browse` and `randomize-browse` actions). Both are one-shot
+and local to the showing list: they reorder only that list's loaded rows, bump its epoch, clear
+its selection, and leave the current view, the search state, the other lists, playback, and
+settings alone. A loading, failed, empty, or single-row list is a no-op, and returning to an
+edited parent or reopening it restores library order exactly as the local shortcuts do. No new
+message, handler, or setting is added.
+
+**Approach.**
+
+- `src/ipc/protocol.rs`: add `Command::ReverseBrowse` and `Command::RandomizeBrowse` after
+  `Command::EqAuto`, the enum's current last variant, each documented as the remote twin of the
+  corresponding shortcut. `line()` returns `"reverse-browse"` and `"randomize-browse"`;
+  `message()` returns `Message::ReverseBrowse` and `Message::RandomizeBrowse`. `parse_line` gets
+  one-word arms for those names taking no value, so the existing trailing extra-argument check
+  refuses `reverse-browse now` and `randomize-browse now`. Extend the enum, `line`, `message`,
+  and `parse_line` doc comments to name both.
+- `src/cli.rs`: map `--reverse-browse` and `--randomize-browse` to those commands in `parse`'s
+  flag match, beside the other list edits, and add both to `HELP_TEXT`'s remote block.
+- Tests: `src/ipc/tests.rs` adds both to `every_command_parses_back_from_its_wire_line`, adds
+  their message mappings to `each_command_maps_to_its_player_message`, adds
+  `"reverse-browse now"` and `"randomize-browse now"` to `an_unknown_or_malformed_line_is_refused`,
+  and adds `"ok reverse-browse\n"` and `"ok randomize-browse\n"` to
+  `an_accepted_reply_is_not_a_refusal`. `src/cli.rs` adds both to
+  `remote_flags_parse_to_their_commands`, to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized` (say
+  `["--reverse-browse", "artists"]` and `["--randomize-browse", "now"]`), and to
+  `help_text_names_every_flag_and_variable`. `src/repo_hygiene.rs` adds both to
+  `the_readme_documents_the_cli_flags`'s flag list. `src/ui/tests/reverse_tests.rs` adds
+  `remote_reverse_flips_the_showing_list`: load three artists, dispatch
+  `crate::ipc::Command::ReverseBrowse.message()`, assert the ids read in the reversed order, a
+  second press restores the original order, and the current view, search, and playing track are
+  unchanged. `src/ui/tests/randomize_tests.rs` adds
+  `remote_randomize_shuffles_the_showing_list`: with four artists loaded, dispatch
+  `crate::ipc::Command::RandomizeBrowse.message()` and assert the epoch advanced, the selection
+  is cleared, and the sorted ids are the same four; also assert a loading list keeps its ids and
+  epoch.
+- `docs/usage.md` `## Remote control`: add both to the command list and describe them beside the
+  local Ctrl+R/Ctrl+Shift+R behavior: `reverse-browse` reverses the showing list's loaded rows
+  and `randomize-browse` shuffles them, each one-shot like its key, only on the showing list,
+  clearing its selection, keeping the view, search, other lists, playback, and settings
+  unchanged, and doing nothing on a loading, failed, empty, or single-row list. Both take no
+  argument and refuse one.
+- `docs/invariants.md` `## Command line`: after the list-edit paragraph, record that
+  `reverse-browse` and `randomize-browse` take no argument, parse back from their wire lines,
+  and map to `Message::ReverseBrowse` and `Message::RandomizeBrowse`, so each runs the same
+  one-shot reorder as Ctrl+R and Ctrl+Shift+R; add the two new UI test names to `Pinned by`.
+- `README.md`'s Usage remote-flag list gets both flags.
+
+**Files touched.** `src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`,
+`src/repo_hygiene.rs`, `src/ui/tests/reverse_tests.rs`, `src/ui/tests/randomize_tests.rs`,
+`docs/usage.md`, `docs/invariants.md`, `README.md`.
+
+**Acceptance criteria.**
+
+- With the artists `b`, `a`, `c` showing in the Artists view, `nostalgia --reverse-browse` exits 0
+  and the list shows `c`, `a`, `b`; a second `--reverse-browse` shows `b`, `a`, `c`. The current
+  view, search query, other lists, current track, and playback are unchanged by the command
+  beyond the local reorder's cleared selection.
+- With four artists loaded, `nostalgia --randomize-browse` exits 0 and the same four artists
+  remain in the list in some order; the list's epoch has advanced and its selection is cleared,
+  while the view, search, other lists, current track, and playback are unchanged. On a loading or
+  failed list it exits 0 and changes no rows or epoch.
+- `--reverse-browse` or `--randomize-browse` followed by another argument prints the usual
+  two-line usage error and exits 2 without contacting the player; the wire lines
+  `reverse-browse now` and `randomize-browse now` are refused by the listener with the
+  unexpected-argument error, while `reverse-browse` and `randomize-browse` alone are accepted
+  and echoed.
+- `docs/usage.md` lists both flags and their one-shot behavior, `--help` and `README.md` name
+  both, `docs/invariants.md` records the mapping, and `make check` passes.
+
 ### Keep a saved list's Apple Music copy in sync, part 1/2: remember the playlist a signed-in save creates (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** A signed-in `Save list` creates an Apple Music playlist through

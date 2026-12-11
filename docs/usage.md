@@ -729,7 +729,8 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--last-track`, `--back-10`, `--forward-10`, `--back`, `--reload-library`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
 `--eq-auto`, `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`,
-`--remove-selected`, `--remove-all`, `--preferences`, `--jump-time`, `--jump-file`, `--about`, `--repeat`,
+`--remove-selected`, `--remove-all`, `--reverse-browse`, `--randomize-browse`, `--preferences`,
+`--jump-time`, `--jump-file`, `--about`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
 `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
@@ -753,7 +754,12 @@ and 3 and the OPTIONS `10 songs back` and `10 songs forward` rows, clamping at t
 doing nothing when no song list is showing, `remove-selected`/`remove-all` remove the selected row
 or clear the showing shared `Songs` list exactly like Delete and Ctrl+Shift+Delete: one-shot and
 local, with no persisted setting and no saved-list change, and a no-op with no selection, an empty,
-loading, or failed list, or any other view, `back` steps up one browse level exactly like the
+loading, or failed list, or any other view, `reverse-browse`/`randomize-browse` reverse or shuffle
+the showing list's loaded rows exactly like Ctrl+R and Ctrl+Shift+R: one-shot and local, bumping
+only that list's epoch and clearing its selection, keeping the current view, the search state, the
+other lists, playback, and settings unchanged, and a no-op on a loading, failed, empty, or
+single-row list (returning to a parent or reopening the list restores library order, like the
+keys), `back` steps up one browse level exactly like the
 `Back` button and Backspace — a search's results return to Artists and clear the active search,
 and Artists is a no-op — and `reload-library` refetches the artists list and returns to Artists
 exactly like the `Reload` button and F5, clearing the active search but keeping the typed query
@@ -838,7 +844,8 @@ spaces and punctuation, so a query with spaces must be one quoted argument.
 `jump-time`, `jump-file`, `about`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
 `autoscroll`, `eq-processing`, `eq-auto`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
-`last-track`, `back-10`, `forward-10`, `remove-selected`, `remove-all`, `back`, and
+`last-track`, `back-10`, `forward-10`, `remove-selected`, `remove-all`, `reverse-browse`,
+`randomize-browse`, `back`, and
 `reload-library` take no argument and refuse one in the same usage-error style as a
 malformed `volume` level. `--fade-out` needs one whole number of seconds from 1 to 10: a missing
 value, zero, a value above 10, a fractional or non-numeric value, or a value followed by an extra

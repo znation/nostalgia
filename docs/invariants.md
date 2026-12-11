@@ -4659,7 +4659,14 @@ same browse handler as the local control: `back` steps up one browse level (a se
 return to Artists and clear the active search, and Artists is a no-op), and `reload-library`
 refetches the artists list and returns to Artists, clearing the active search while keeping the
 typed query and leaving the other lists and playback untouched. An argument after either is
-refused by the same extra-argument check. The `quit` command takes no argument,
+refused by the same extra-argument check. The list-reorder commands `reverse-browse` and
+`randomize-browse` take no argument, parse back from their wire lines, and map to
+`Message::ReverseBrowse` and `Message::RandomizeBrowse` — the same messages Ctrl+R and
+Ctrl+Shift+R and the rebindable `reverse-browse` and `randomize-browse` actions publish — so each
+runs the same one-shot handler: it reorders only the showing list's loaded rows, bumps that
+list's epoch, clears its selection, and leaves the current view, the search state, the other
+lists, playback, and settings alone; a loading, failed, empty, or single-row list is a no-op. An
+argument after either is refused by the same extra-argument check. The `quit` command takes no argument,
 parses back from its wire line `quit`, and maps to `Message::CloseWindow` — the same message the title bar's
 `✕` publishes — so a remote quit exits through the existing close path. Its `ok quit` reply is
 written before `Message::CloseWindow` is queued, so a client never reports a refusal for a player
@@ -4777,6 +4784,8 @@ CLI flags.
 - `remote_first_and_last_track_jump_like_ctrl_z_and_ctrl_b` (in `src/ui/tests/stepping_tests.rs`)
 - `remote_back_steps_up_like_the_back_button` (in `src/ui/tests/browse_tests.rs`)
 - `remote_reload_library_returns_to_artists_and_refetches` (in `src/ui/tests/flat_lists_tests.rs`)
+- `remote_reverse_flips_the_showing_list` (in `src/ui/tests/reverse_tests.rs`)
+- `remote_randomize_shuffles_the_showing_list` (in `src/ui/tests/randomize_tests.rs`)
 - `remote_always_on_top_command_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/window_tests.rs`)
 - `a_malformed_seek_is_refused` (in `src/ipc/tests.rs`)
 - `visualizer_takes_one_of_the_three_saved_mode_words` (in `src/cli.rs`)

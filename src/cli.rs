@@ -91,6 +91,7 @@ Remote control (sent to the running player):
   --options, --sort-menu
   --save-list, --save-preset
   --remove-selected, --remove-all
+  --reverse-browse, --randomize-browse
   --file-info, --preferences
   --jump-time, --jump-file, --about
   --repeat, --shuffle, --always-on-top
@@ -145,6 +146,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--equalizer" => CliAction::Remote(Command::EqualizerPanel),
         "--eq-processing" => CliAction::Remote(Command::EqProcessing),
         "--eq-auto" => CliAction::Remote(Command::EqAuto),
+        "--reverse-browse" => CliAction::Remote(Command::ReverseBrowse),
+        "--randomize-browse" => CliAction::Remote(Command::RandomizeBrowse),
         "--library" => CliAction::Remote(Command::LibraryPanel),
         "--options" => CliAction::Remote(Command::OptionsMenu),
         "--sort-menu" => CliAction::Remote(Command::SortMenu),
@@ -577,6 +580,14 @@ mod tests {
         );
         assert_eq!(run(&["--eq-auto"]), CliAction::Remote(Command::EqAuto));
         assert_eq!(
+            run(&["--reverse-browse"]),
+            CliAction::Remote(Command::ReverseBrowse)
+        );
+        assert_eq!(
+            run(&["--randomize-browse"]),
+            CliAction::Remote(Command::RandomizeBrowse)
+        );
+        assert_eq!(
             run(&["--library"]),
             CliAction::Remote(Command::LibraryPanel)
         );
@@ -876,6 +887,20 @@ mod tests {
             CliAction::ExtraArgument {
                 flag: "--eq-auto".into(),
                 extra: "on".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--reverse-browse", "artists"]),
+            CliAction::ExtraArgument {
+                flag: "--reverse-browse".into(),
+                extra: "artists".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--randomize-browse", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--randomize-browse".into(),
+                extra: "now".into(),
             }
         );
         assert_eq!(
@@ -1214,6 +1239,8 @@ mod tests {
             "--sort-menu",
             "--save-list",
             "--save-preset",
+            "--reverse-browse",
+            "--randomize-browse",
             "--file-info",
             "--preferences",
             "--jump-time",

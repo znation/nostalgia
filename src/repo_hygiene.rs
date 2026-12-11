@@ -172,6 +172,8 @@ mod tests {
             "--save-preset",
             "--remove-selected",
             "--remove-all",
+            "--reverse-browse",
+            "--randomize-browse",
             "--file-info",
             "--preferences",
             "--jump-time",

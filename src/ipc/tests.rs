@@ -71,6 +71,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::RemoveAll,
         Command::EqProcessing,
         Command::EqAuto,
+        Command::ReverseBrowse,
+        Command::RandomizeBrowse,
     ];
     for command in commands {
         assert_eq!(
@@ -254,6 +256,14 @@ fn each_command_maps_to_its_player_message() {
         Message::ToggleEqualizer
     ));
     assert!(matches!(Command::EqAuto.message(), Message::ToggleEqAuto));
+    assert!(matches!(
+        Command::ReverseBrowse.message(),
+        Message::ReverseBrowse
+    ));
+    assert!(matches!(
+        Command::RandomizeBrowse.message(),
+        Message::RandomizeBrowse
+    ));
 }
 
 #[test]
@@ -535,6 +545,8 @@ fn an_unknown_or_malformed_line_is_refused() {
         "save-preset now",
         "remove-selected now",
         "remove-all now",
+        "reverse-browse now",
+        "randomize-browse now",
         "searchx",
         "catalog-searchx",
     ] {
@@ -583,6 +595,14 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok remove-all\n", &Command::RemoveAll), None);
     assert_eq!(refusal("ok eq-processing\n", &Command::EqProcessing), None);
     assert_eq!(refusal("ok eq-auto\n", &Command::EqAuto), None);
+    assert_eq!(
+        refusal("ok reverse-browse\n", &Command::ReverseBrowse),
+        None
+    );
+    assert_eq!(
+        refusal("ok randomize-browse\n", &Command::RandomizeBrowse),
+        None
+    );
     assert_eq!(
         refusal("ok search echo\n", &Command::Search("echo".to_string())),
         None
