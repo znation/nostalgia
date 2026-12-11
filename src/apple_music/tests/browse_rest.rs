@@ -1121,3 +1121,43 @@ async fn get_favorite_artists_skips_the_albums_request_for_an_empty_artist_list(
         &["https://api.music.apple.com/v1/me/library/artists"],
     );
 }
+
+// The service's one write routes through the REST client's POST on a worker
+// thread; a signed-in create surfaces the transport's answer, so the URL
+// pins the library-playlists endpoint through the stub's POST recording.
+#[tokio::test]
+async fn create_playlist_posts_through_the_rest_library_when_signed_in() {
+    let stub = StubTransport::returning(r#"{"data":[{"id":"p.1"}]}"#);
+    let service = signed_in_service(&stub);
+
+    service
+        .create_playlist("Road trip", &["song-1".to_string()])
+        .await
+        .expect("a successful create reply maps to Ok");
+
+    let posts = stub.posts();
+    assert_eq!(posts.len(), 1);
+    assert_eq!(
+        posts[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists"
+    );
+}
+
+// A signed-out service has no library to write to; the UI skips the call,
+// and a direct call still fails with the `Auth` kind rather than silently
+// succeeding — no request is issued.
+#[tokio::test]
+async fn create_playlist_without_a_session_is_an_auth_error_and_issues_no_request() {
+    let stub = StubTransport::returning("");
+    let state = Arc::new(tokio::sync::Mutex::new(AppState::default()));
+    let service = AppleMusicService::with_transport(state, Box::new(stub.clone()));
+
+    let error = service
+        .create_playlist("Road trip", &["song-1".to_string()])
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.kind(), crate::music_error::AppleMusicErrorKind::Auth);
+    assert_eq!(stub.posts().len(), 0);
+    assert_eq!(stub.calls().len(), 0);
+}

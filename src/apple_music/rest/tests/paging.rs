@@ -193,6 +193,15 @@ impl HttpTransport for DeadlineRecordingTransport {
         unreachable!("`fetch` must call `get_within`, not `get`")
     }
 
+    fn post(
+        &self,
+        _url: &str,
+        _body: &str,
+        _session: &MusicKitSession,
+    ) -> Result<String, AppleMusicError> {
+        unreachable!("the paginated fetch is read-only and must never POST")
+    }
+
     fn get_within(
         &self,
         _url: &str,

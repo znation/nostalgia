@@ -25,7 +25,7 @@ mod wire;
 
 use paging::encode_path_segment;
 pub use transport::{HttpTransport, UreqTransport};
-use wire::{Resource, parse_catalog_search_envelope, parse_search_envelope};
+use wire::{Resource, create_playlist_body, parse_catalog_search_envelope, parse_search_envelope};
 
 /// The Apple Music REST API root. The library endpoints are storefront-free,
 /// so no storefront is fetched.
@@ -361,6 +361,33 @@ impl RestLibrary {
         self.fetch_parsed(&url, session, parse_catalog_search_envelope, |resource| {
             resource.into_song("")
         })
+    }
+
+    /// Creates a playlist named `name` in the signed-in user's library,
+    /// holding `song_ids` in the order given.
+    ///
+    /// This is the client's one write: a `POST /me/library/playlists` whose
+    /// body ([`wire::create_playlist_body`]) carries the playlist's name and
+    /// its tracks. The reply is not parsed — the caller reads only whether
+    /// the write happened — so any success body maps to `Ok`. Apple Music
+    /// rejects the request with 401 when the developer token is not signed
+    /// with the write scope; that arrives as the `Auth` kind and is reported
+    /// verbatim rather than retried.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when the request fails, including the
+    /// `Auth` kind above and the `Throttled` kind for a 429.
+    pub fn create_playlist(
+        &self,
+        session: &MusicKitSession,
+        name: &str,
+        song_ids: &[String],
+    ) -> Result<(), AppleMusicError> {
+        let url = format!("{API_BASE}/me/library/playlists");
+        let body = create_playlist_body(name, song_ids);
+        self.transport.post(&url, &body, session)?;
+        Ok(())
     }
 }
 

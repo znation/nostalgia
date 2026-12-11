@@ -2,8 +2,9 @@
 //! and the parsing that decodes them.
 //!
 //! [`mapping`] turns a decoded [`Resource`] into a library model value; this
-//! module owns only the shapes the API sends and the reports for a body that
-//! fails to decode.
+//! module owns the shapes the API sends and the reports for a body that fails
+//! to decode, plus the one request body the client builds — the
+//! create-playlist write.
 
 use serde::Deserialize;
 
@@ -256,4 +257,23 @@ struct Attributes {
 struct Preview {
     /// The preview asset's URL; absent when the API omits it.
     url: Option<String>,
+}
+
+/// Builds the JSON body [`RestLibrary::create_playlist`](super::RestLibrary::create_playlist)
+/// POSTs to `/v1/me/library/playlists`: the playlist's name under
+/// `attributes.name`, and one `songs` entry per id under
+/// `relationships.tracks.data` in the order given — the shape Apple's
+/// create-playlist endpoint documents. `serde_json` orders object keys
+/// alphabetically, so the same `(name, ids)` pair always serializes to the
+/// same bytes.
+pub(super) fn create_playlist_body(name: &str, song_ids: &[String]) -> String {
+    let tracks: Vec<serde_json::Value> = song_ids
+        .iter()
+        .map(|id| serde_json::json!({ "id": id, "type": "songs" }))
+        .collect();
+    serde_json::json!({
+        "attributes": { "name": name },
+        "relationships": { "tracks": { "data": tracks } },
+    })
+    .to_string()
 }

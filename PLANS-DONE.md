@@ -5,6 +5,33 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Create a server playlist from Save list when signed in (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
+
+**Why:** Save list writes only to the settings file (`user_playlist=` lines),
+so a saved list never reaches the user's Apple Music library. The REST layer is
+read-only today — every method is a GET — while Apple's library playlist
+endpoints accept `POST /v1/me/library/playlists`.
+
+**Approach:** Part 1: give `rest/transport.rs` a POST verb (same signing, same
+body caps) and add `RestLibrary::create_playlist(session, name, song_ids)`
+building the `attributes.name` + `relationships.tracks.data` body; test through
+the injected transport fake. Part 2: after `save_list_submitted` commits the
+local save, when a session exists also POST the list and report the outcome on
+the panel's line (the saved list stays local either way); a created playlist
+appears in the Playlists level on Reload. Note: the POST needs a developer
+token signed with the `u3` scope; a pre-signed `APPLE_MUSIC_DEVELOPER_TOKEN`
+without it answers 401, which the `Auth` kind already reports as "sign in
+again" — the plan reports that failure verbatim rather than retrying.
+
+**Files touched:** `src/apple_music/rest/transport.rs`, `src/apple_music/rest.rs`,
+`src/apple_music/rest/wire.rs`, `src/apple_music.rs`, `src/ui/handlers/save_list.rs`,
+`src/ui/message.rs`, `src/ui/views/save_list.rs`, `src/ui/views/mod.rs`, `src/ui/mod.rs`,
+`src/test_support/transport.rs`, tests, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance:** the fake transport sees one POST with the name and id list and
+the panel reports success; a 401 fake reports the auth failure and the local
+save still stands; signed-out runs issue no POST; `make check` passes.
+
 ### Resume position across restarts (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
 
 **Why:** parked QUESTIONS.md option 6, now planned at the user's request. A

@@ -19,6 +19,16 @@ impl crate::apple_music::rest::HttpTransport for StalledTransport {
         std::thread::sleep(self.delay);
         Ok(crate::test_support::EMPTY_DATA_BODY.to_string())
     }
+
+    fn post(
+        &self,
+        _url: &str,
+        _body: &str,
+        _session: &crate::music_kit_auth::MusicKitSession,
+    ) -> Result<String, crate::apple_music::AppleMusicError> {
+        std::thread::sleep(self.delay);
+        Ok(crate::test_support::EMPTY_DATA_BODY.to_string())
+    }
 }
 
 /// A signed-in player whose every REST request stalls, so a saved list's
@@ -642,5 +652,137 @@ fn the_save_list_button_lays_out_in_the_nav_row() {
         save_list.x >= reload.x + reload.width,
         "Save list must render to the right of Reload: {:?}",
         capture.fragments()
+    );
+}
+
+// The signed-in save's Apple Music half. The stub is the shared recording
+// stub, so the test keeps a handle and reads the POSTs it saw.
+
+/// A signed-in player with `stub` as its REST transport, plus the handle.
+fn signed_in_player_with(
+    stub: StubTransport,
+) -> (WinampPlayer, Arc<Mutex<AppState>>, StubTransport) {
+    let state = Arc::new(Mutex::new(AppState::default()));
+    let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
+    service
+        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
+        .expect("the stub sign-in must store its session");
+    (WinampPlayer::new(state.clone(), service), state, stub)
+}
+
+/// A signed-in player showing two loaded song rows, over `stub`.
+fn signed_in_player_showing_songs(stub: StubTransport) -> (WinampPlayer, StubTransport) {
+    let (mut player, _state, stub) = signed_in_player_with(stub);
+    let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
+    player.current_view = CurrentView::Songs;
+    (player, stub)
+}
+
+// Signed out there is no library to write to: the save closes the panel as
+// it always has, commits the local list, and issues no POST.
+#[test]
+fn a_signed_out_save_closes_the_panel_and_issues_no_post() {
+    let state = Arc::new(Mutex::new(AppState::default()));
+    let stub = StubTransport::returning(crate::test_support::EMPTY_DATA_BODY);
+    let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
+    let mut player = WinampPlayer::new(state.clone(), service);
+    let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
+    player.current_view = CurrentView::Songs;
+
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
+    let _ = update(&mut player, Message::SaveListSubmitted);
+
+    assert!(!player.save_list_open);
+    assert_eq!(player.saved_playlists.len(), 1);
+    assert_eq!(stub.posts().len(), 0);
+}
+
+// Signed in, the save keeps the panel open with the in-flight note, commits
+// the local list, and one POST carries the name and the ids to the
+// library-playlists endpoint; the settled message puts the success note on
+// the panel's line.
+#[test]
+fn a_signed_in_save_posts_once_and_reports_the_created_playlist() {
+    let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(
+        crate::test_support::EMPTY_DATA_BODY,
+    ));
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
+    let task = update(&mut player, Message::SaveListSubmitted);
+
+    assert!(player.save_list_open);
+    assert_eq!(
+        player.save_list_note,
+        Some(views::SAVE_LIST_SYNC_SAVING_NOTE)
+    );
+    assert_eq!(player.saved_playlists.len(), 1);
+
+    let synced = futures::executor::block_on(task_output(task, "save list sync"));
+    let Message::SaveListSynced { name, result } = &synced else {
+        panic!("the sync task must map onto SaveListSynced, got {synced:?}");
+    };
+    assert_eq!(name, "Mix");
+    result.as_ref().expect("the fake transport answers success");
+    let _ = update(&mut player, synced);
+
+    assert_eq!(
+        player.save_list_note,
+        Some(views::SAVE_LIST_SYNC_SUCCESS_NOTE)
+    );
+    assert!(player.save_list_open);
+
+    let posts = stub.posts();
+    assert_eq!(posts.len(), 1);
+    assert_eq!(
+        posts[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists"
+    );
+    let body: serde_json::Value = serde_json::from_str(&posts[0].1).unwrap();
+    assert_eq!(body["attributes"]["name"], "Mix");
+    assert_eq!(body["relationships"]["tracks"]["data"][0]["id"], "song-0");
+    assert_eq!(body["relationships"]["tracks"]["data"][1]["id"], "song-1");
+}
+
+// A 401 (a developer token without the write scope) is reported on the
+// panel's note line and never retried — exactly one POST — while the local
+// save stands and the panel stays open.
+#[test]
+fn a_401_save_reports_the_auth_failure_and_keeps_the_local_save() {
+    let (mut player, stub) =
+        signed_in_player_showing_songs(StubTransport::returning_results(&[Err(
+            crate::apple_music::AppleMusicError::new_auth(
+                "HTTP 401 Unauthorized: Invalid developer token",
+            ),
+        )]));
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
+    let task = update(&mut player, Message::SaveListSubmitted);
+    assert_eq!(player.saved_playlists.len(), 1);
+
+    let synced = futures::executor::block_on(task_output(task, "save list sync"));
+    let _ = update(&mut player, synced);
+
+    assert_eq!(player.save_list_note, Some(views::SAVE_LIST_SYNC_AUTH_NOTE));
+    assert!(player.save_list_open);
+    assert_eq!(player.saved_playlists.len(), 1);
+    assert_eq!(stub.posts().len(), 1, "the failure must not be retried");
+}
+
+// The stderr report a failed Apple Music save logs: it names the list the
+// create request was about and carries the verbatim error, the write twin
+// of the fetch and transport failure reports.
+#[test]
+fn the_sync_failure_report_names_the_playlist_and_carries_the_error() {
+    let report = handlers::save_list::sync_failure_report(
+        "Mix",
+        &crate::apple_music::AppleMusicError::new_auth(
+            "HTTP 401 Unauthorized: Invalid developer token",
+        ),
+    );
+
+    assert_eq!(
+        report,
+        "saving playlist \"Mix\" to Apple Music failed: HTTP 401 Unauthorized: Invalid developer token"
     );
 }

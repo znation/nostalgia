@@ -207,7 +207,16 @@ keeping the panel open with an inline `Type a name` note, a name containing `:` 
 `Use it without a colon` (the settings line's separator is the colon), and a name carrying a line
 break (a multi-line paste can put one in the box) showing `Use one line`; typing clears the note.
 Saving over an existing list's name (any case) keeps one saved list and replaces only its ids,
-keeping the name as first saved, and the showing list is left showing. The panel's button row reads
+keeping the name as first saved, and the showing list is left showing. With no Apple Music session
+stored, the save is local only and the panel closes with it. With a session stored, the panel stays
+open while the list is also offered to the user's Apple Music library: its note line shows
+`Saving to Apple Music…` while the create request runs, then `Saved to Apple Music` when the
+playlist was created (it appears in the Playlists level on the next `Reload`), or
+`Apple Music save failed` — `Apple Music save failed — sign in again` when Apple Music rejected the
+request as unauthorized, typically a developer token without the write scope — when it did not,
+with the failure's verbatim report on the terminal. The saved list stays local either way; pressing
+`Save` again saves and offers it again, and the panel's backdrop, `Close` button, or Escape closes
+it once the note is showing. The panel's button row reads
 `Save`, `Delete`, `Close`: the box's Enter keeps submitting `Save`, and deleting is the button only
 — typing a saved list's name (any case) and pressing `Delete` removes that list and its
 Playlists-view row, keeping every other saved list in stored order, and the shortened list survives

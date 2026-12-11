@@ -34,7 +34,31 @@ pub const SAVE_LIST_LINE_BREAK_NAME_NOTE: &str = "Use one line";
 /// preset panel's `No such preset` note.
 pub const SAVE_LIST_NO_SUCH_NOTE: &str = "No such playlist";
 
+/// The panel's note while the signed-in save's Apple Music create request
+/// runs: the local save has already committed, so this line only reports
+/// the library write in flight.
+pub const SAVE_LIST_SYNC_SAVING_NOTE: &str = "Saving to Apple Music…";
+
+/// The panel's note when the Apple Music create request succeeded: the
+/// playlist now exists in the user's library and appears in the Playlists
+/// level on the next `Reload`.
+pub const SAVE_LIST_SYNC_SUCCESS_NOTE: &str = "Saved to Apple Music";
+
+/// The panel's note when Apple Music rejected the create request as
+/// unauthorized (the `Auth` kind — a 401/403, typically a developer token
+/// without the write scope): the failure is reported, not retried, and its
+/// verbatim report is logged on stderr while this note names the recovery
+/// on the panel. The local save stands either way.
+pub const SAVE_LIST_SYNC_AUTH_NOTE: &str = "Apple Music save failed — sign in again";
+
+/// The panel's note for any other Apple Music create failure (a network
+/// failure, a server error, a 429): the verbatim report is logged on
+/// stderr, and the local save stands.
+pub const SAVE_LIST_SYNC_FAILED_NOTE: &str = "Apple Music save failed";
+
 /// The panel's wording and messages, as the shared naming panel draws them.
+/// The note line also reports the signed-in save's Apple Music sync (see
+/// the `SAVE_LIST_SYNC_*` constants), which the same field carries.
 const NAMING: NamingPanel = NamingPanel {
     heading: "SAVE LIST",
     placeholder: "Playlist name",

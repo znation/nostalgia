@@ -589,9 +589,20 @@ pub(in crate::ui) enum Message {
     SaveListNameChanged(String),
     // Enter or the panel's `Save` button: saves the showing song list's ids
     // under the typed name (reprompting inline on an empty name or a colon)
-    // and closes the panel. Saving the same name (any case) again replaces
-    // that list's ids in place.
+    // and, when signed out, closes the panel. Signed in, the panel stays
+    // open while the list is also offered to the user's Apple Music
+    // library. Saving the same name (any case) again replaces that list's
+    // ids in place.
     SaveListSubmitted,
+    // The Save list panel's Apple Music sync settled: the create request for
+    // `name` answered (or failed) after the local save already committed, so
+    // this only updates the panel's note line — the saved list stays local
+    // either way. `result` is the write's outcome; `Ok` means Apple Music
+    // created the playlist.
+    SaveListSynced {
+        name: String,
+        result: Result<(), crate::apple_music::AppleMusicError>,
+    },
     // The panel's `Delete` button: removes the saved song list matching the
     // typed name (reprompting inline on an empty name or a colon, and showing
     // `No such playlist` for a name no saved list carries) and closes the

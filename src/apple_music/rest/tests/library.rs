@@ -952,3 +952,93 @@ fn blank_song_id_is_an_error() {
 
     assert_eq!(error, "response carried song with a blank id (got \"\")");
 }
+
+// The create-playlist write is the client's one POST: it must reach
+// `/me/library/playlists` with the name and the ids in saved order — the
+// shape the read queries never exercise, so the body is pinned here.
+#[test]
+fn create_playlist_posts_the_name_and_ids_to_the_library_playlists_endpoint() {
+    let stub = StubTransport::returning(r#"{"data":[{"id":"p.1"}]}"#);
+    let library = library_over(&stub);
+
+    library
+        .create_playlist(
+            &rest_session(),
+            "Road trip",
+            &["song-1".to_string(), "song-2".to_string()],
+        )
+        .expect("a successful create reply maps to Ok");
+
+    let posts = stub.posts();
+    assert_eq!(posts.len(), 1);
+    assert_eq!(
+        posts[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists"
+    );
+    assert_eq!(posts[0].2, rest_session());
+    let body: serde_json::Value = serde_json::from_str(&posts[0].1).unwrap();
+    assert_eq!(
+        body,
+        serde_json::json!({
+            "attributes": {"name": "Road trip"},
+            "relationships": {"tracks": {"data": [
+                {"id": "song-1", "type": "songs"},
+                {"id": "song-2", "type": "songs"},
+            ]}},
+        })
+    );
+}
+
+// The read queries never see a POST; only the create does. Pin the wire
+// builder itself so the body's shape cannot drift away from the endpoint's
+// documented contract while every other test still answers from a stub.
+#[test]
+fn create_playlist_body_carries_the_name_and_the_ids_in_order() {
+    let body: serde_json::Value = serde_json::from_str(&create_playlist_body(
+        "Road trip",
+        &["song-1".to_string(), "song-2".to_string()],
+    ))
+    .unwrap();
+
+    assert_eq!(
+        body,
+        serde_json::json!({
+            "attributes": {"name": "Road trip"},
+            "relationships": {"tracks": {"data": [
+                {"id": "song-1", "type": "songs"},
+                {"id": "song-2", "type": "songs"},
+            ]}},
+        })
+    );
+}
+
+// Apple Music answers a developer token without the write scope with a 401,
+// which the transport classifies as `Auth`. The failure is reported
+// verbatim and never retried: exactly one POST reaches the transport, and
+// its error surfaces unchanged.
+#[test]
+fn create_playlist_reports_an_auth_failure_without_retrying() {
+    let stub = StubTransport::returning_results(&[Err(AppleMusicError::new_auth(
+        "HTTP 401: Invalid developer token",
+    ))]);
+    let library = library_over(&stub);
+
+    let error = library
+        .create_playlist(&rest_session(), "Road trip", &["song-1".to_string()])
+        .unwrap_err();
+
+    assert_eq!(error.to_string(), "HTTP 401: Invalid developer token");
+    assert_eq!(error.kind(), crate::music_error::AppleMusicErrorKind::Auth);
+    assert_eq!(stub.posts().len(), 1, "the failure must not be retried");
+}
+
+// A transport failure (network down) surfaces verbatim as well: the caller
+// reads only whether the write happened, so the error text is not rewritten.
+#[test]
+fn create_playlist_surfaces_a_transport_failure_verbatim() {
+    let error = transport_error_over(|library| {
+        library.create_playlist(&rest_session(), "Road trip", &["song-1".to_string()])
+    });
+
+    assert_eq!(error, "network down");
+}

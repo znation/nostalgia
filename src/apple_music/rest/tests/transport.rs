@@ -658,3 +658,82 @@ fn a_request_carries_the_developer_and_user_tokens() {
         "{request:?}"
     );
 }
+
+// The POST verb signs like the GET verb — the developer token in
+// `Authorization` and the MusicKit user token in `Music-User-Token` — and
+// declares the JSON body with `Content-Type`. The response-driven tests
+// above never see a POST, so a refactor that dropped a header or the method
+// would leave the create-playlist write unauthenticated with the suite
+// green. Capture the request the real transport sends and pin the method,
+// the path, all three headers, and the body.
+#[test]
+fn a_post_carries_the_tokens_the_json_content_type_and_the_body() {
+    let (address, receiver) = serve_one_response_capturing_request(&http_response(
+        "200 OK",
+        "application/json",
+        r#"{"data":[{"id":"p.1"}]}"#,
+    ));
+
+    let url = format!("http://{address}/me/library/playlists");
+    UreqTransport::new()
+        .post(
+            &url,
+            r#"{"attributes":{"name":"Road trip"}}"#,
+            &rest_session(),
+        )
+        .expect("a 200 reply maps to its body");
+
+    let request = receiver
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("the server captured the request")
+        .request;
+    let lower = request.to_ascii_lowercase();
+
+    assert!(
+        lower.starts_with("post /me/library/playlists http/1.1\r\n"),
+        "{request:?}"
+    );
+    assert!(
+        lower.contains("authorization: bearer developer-token\r\n"),
+        "{request:?}"
+    );
+    assert!(
+        lower.contains("music-user-token: user-token\r\n"),
+        "{request:?}"
+    );
+    assert!(
+        lower.contains("content-type: application/json\r\n"),
+        "{request:?}"
+    );
+    // The one-shot helper reads the request's headers only, so the body is
+    // pinned through the `Content-Length` it declares — 35 bytes, the length
+    // of the JSON document above — rather than byte-for-byte.
+    assert!(lower.contains("content-length: 35\r\n"), "{request:?}");
+}
+
+// A POST rejected with 401 must arrive as the `Auth` kind exactly as a GET
+// does — the create-playlist UI reports that kind as "sign in again" — and
+// Apple's error body must still be read, since the status handling is
+// shared with the GET path.
+#[test]
+fn a_post_401_is_the_auth_kind_and_carries_the_api_error_cause() {
+    let (address, _receiver) = serve_one_response_capturing_request(&http_response(
+        "401 Unauthorized",
+        "application/json",
+        r#"{"errors":[{"title":"Invalid developer token"}]}"#,
+    ));
+
+    let error = UreqTransport::new()
+        .post(
+            &format!("http://{address}/me/library/playlists"),
+            "{}",
+            &rest_session(),
+        )
+        .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "HTTP 401 Unauthorized: Invalid developer token"
+    );
+    assert_eq!(error.kind(), crate::music_error::AppleMusicErrorKind::Auth);
+}

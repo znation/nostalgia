@@ -497,6 +497,38 @@ impl AppleMusicService {
         }
         self.session_ready.notified().await;
     }
+
+    /// Creates a playlist named `name` holding `song_ids` in the signed-in
+    /// user's Apple Music library — the one write the service offers.
+    ///
+    /// The UI's Save list panel calls this after it has already committed the
+    /// save to the settings file, so a failure here changes no local state.
+    /// Like the browse reads, the blocking REST write runs on a worker thread
+    /// through [`threads::off_thread`]; it is bounded by the shared agent's
+    /// request timeout, not by any UI deadline.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when no session is stored (the caller
+    /// normally checks [`Self::session`] first and skips the call — signed
+    /// out there is no library to write to) or when the create request
+    /// fails, including the `Auth` kind a developer token without the write
+    /// scope draws.
+    pub async fn create_playlist(
+        &self,
+        name: &str,
+        song_ids: &[String],
+    ) -> Result<(), AppleMusicError> {
+        let Some(session) = self.session() else {
+            return Err(AppleMusicError::new_auth(
+                "no Apple Music session is stored; sign in first",
+            ));
+        };
+        let rest = Arc::clone(&self.rest);
+        let name = name.to_string();
+        let song_ids = song_ids.to_vec();
+        threads::off_thread(move || rest.create_playlist(&session, &name, &song_ids)).await
+    }
 }
 
 pub mod rest;

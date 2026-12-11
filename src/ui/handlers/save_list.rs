@@ -12,12 +12,15 @@ use std::time::Duration;
 
 use iced::Task;
 
+use crate::apple_music::AppleMusicError;
+use crate::music_error::AppleMusicErrorKind;
 use crate::settings::SavedPlaylist;
 use crate::timeout::with_timeout;
 use crate::ui::loading::{FETCH_TIMEOUT, RequestGeneration, fetch_timeout_report};
 use crate::ui::views::{
     SAVE_LIST_COLON_NAME_NOTE, SAVE_LIST_EMPTY_NAME_NOTE, SAVE_LIST_INPUT_ID,
-    SAVE_LIST_LINE_BREAK_NAME_NOTE, SAVE_LIST_NO_SUCH_NOTE,
+    SAVE_LIST_LINE_BREAK_NAME_NOTE, SAVE_LIST_NO_SUCH_NOTE, SAVE_LIST_SYNC_AUTH_NOTE,
+    SAVE_LIST_SYNC_FAILED_NOTE, SAVE_LIST_SYNC_SAVING_NOTE, SAVE_LIST_SYNC_SUCCESS_NOTE,
 };
 use crate::ui::{CurrentView, Message, SongsOrigin, WinampPlayer};
 
@@ -85,8 +88,8 @@ pub(in crate::ui) fn save_list_name_changed(
 }
 
 /// Enter or the panel's `Save` button: with the panel open, save the showing
-/// song list — its song ids in showing order — under the trimmed typed name
-/// and close the panel; an empty name keeps the panel open with the
+/// song list — its song ids in showing order — under the trimmed typed name;
+/// an empty name keeps the panel open with the
 /// `Type a name` note, a name containing `:` shows `Use it without a
 /// colon` (the settings line's separator), and a name carrying a line
 /// break (a multi-line paste can put one in the box; typing cannot) shows
@@ -99,6 +102,13 @@ pub(in crate::ui) fn save_list_name_changed(
 /// through the shared [`WinampPlayer::persist_settings_if_changed`] sweep
 /// after the message, so the saved file carries the new `user_playlist=`
 /// line with no dedicated write here.
+///
+/// A signed-out player has no library to write to, so the save ends here:
+/// the panel closes with no note, as it always has, and no request is
+/// issued. A signed-in player also offers the list to the user's Apple
+/// Music library (see [`sync_into`]): the local save has already committed,
+/// so the panel stays open while the create request runs and its note line
+/// reports the outcome — the saved list stays local either way.
 pub(in crate::ui) fn save_list_submitted(player: &mut WinampPlayer) -> Task<Message> {
     if !player.save_list_open {
         return Task::none();
@@ -121,23 +131,84 @@ pub(in crate::ui) fn save_list_submitted(player: &mut WinampPlayer) -> Task<Mess
         player.save_list_note = Some(SAVE_LIST_LINE_BREAK_NAME_NOTE);
         return Task::none();
     }
-    let song_ids = player
+    let song_ids: Vec<String> = player
         .songs
         .items
         .iter()
         .map(|song| song.id.clone())
         .collect();
     if let Some(index) = saved_playlist_index(player, name) {
-        player.saved_playlists[index].song_ids = song_ids;
+        player.saved_playlists[index].song_ids = song_ids.clone();
     } else {
         player.saved_playlists.push(SavedPlaylist {
             name: name.to_string(),
-            song_ids,
+            song_ids: song_ids.clone(),
         });
     }
-    player.save_list_open = false;
-    player.save_list_note = None;
+    let service = player.apple_music_service.clone();
+    if service.session().is_none() {
+        player.save_list_open = false;
+        player.save_list_note = None;
+        return Task::none();
+    }
+    player.save_list_note = Some(SAVE_LIST_SYNC_SAVING_NOTE);
+    sync_into(&service, name.to_string(), song_ids)
+}
+
+/// The signed-in save's Apple Music half as a task: create a playlist named
+/// `name` holding `song_ids` through
+/// [`AppleMusicService::create_playlist`](crate::apple_music::AppleMusicService::create_playlist)
+/// and map the outcome onto [`Message::SaveListSynced`] — the handler only
+/// updates the panel's note line, so no generation stamps it (a playlist
+/// creation cannot be superseded) and no extra timeout bounds it (the
+/// transport's own request bound already limits it, as with the
+/// no-timeout transport actions).
+pub(in crate::ui) fn sync_into(
+    service: &crate::apple_music::AppleMusicService,
+    name: String,
+    song_ids: Vec<String>,
+) -> Task<Message> {
+    let service = service.clone();
+    let request_name = name.clone();
+    Task::perform(
+        async move { service.create_playlist(&request_name, &song_ids).await },
+        move |result| Message::SaveListSynced { name, result },
+    )
+}
+
+/// The panel's Apple Music sync settled: put the outcome on the note line.
+/// Success names the created playlist's destination; a failure is logged
+/// verbatim — named after the list it was about — and shows a kind-specific note —
+/// the `Auth` kind points at signing in again, because a developer token
+/// without the write scope answers 401 and the failure is reported, not
+/// retried — while the local save stands either way. The panel stays open
+/// whether it was still open or not: a note set while the panel is closed
+/// is cleared by the next open, and the user closes, saves again, or
+/// deletes from here.
+pub(in crate::ui) fn save_list_synced(
+    player: &mut WinampPlayer,
+    name: &str,
+    result: Result<(), AppleMusicError>,
+) -> Task<Message> {
+    player.save_list_note = Some(match &result {
+        Ok(()) => SAVE_LIST_SYNC_SUCCESS_NOTE,
+        Err(err) => {
+            eprintln!("{}", sync_failure_report(name, err));
+            match err.kind() {
+                AppleMusicErrorKind::Auth => SAVE_LIST_SYNC_AUTH_NOTE,
+                _ => SAVE_LIST_SYNC_FAILED_NOTE,
+            }
+        }
+    });
     Task::none()
+}
+
+/// Formats the sync failure report: names the list the create request was
+/// about and includes the underlying error, the write twin of the fetch and
+/// transport failure reports. Pure, so the contract is testable without
+/// capturing stderr.
+pub(in crate::ui) fn sync_failure_report(name: &str, err: &AppleMusicError) -> String {
+    format!("saving playlist {name:?} to Apple Music failed: {err}")
 }
 
 /// The panel's `Delete` button: with the panel open, remove the saved song

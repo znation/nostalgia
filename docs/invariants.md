@@ -2905,7 +2905,15 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   an existing one replaces that list's ids in place and keeps its stored name as first saved;
   otherwise the list pushes onto the end. The showing list is untouched by saving (Winamp's save
   clears nothing in the playlist editor). A name carrying a `\n` or `\r` is refused the same
-  way, with `Use one line`, like the Save preset panel's line-break refusal.
+  way, with `Use one line`, like the Save preset panel's line-break refusal. A signed-out save
+  closes the panel with the save and issues no request; a signed-in save keeps the panel open
+  while the list is also offered to the user's Apple Music library — one POST of the name and
+  the ids in saved order through `AppleMusicService::create_playlist` and
+  `RestLibrary::create_playlist`, never retried, the local save never rolled back — with the
+  panel's note line reporting the outcome: `Saving to Apple Music…` in flight, then
+  `Saved to Apple Music`, `Apple Music save failed — sign in again` for the `Auth` kind
+  (Apple Music answering 401/403), or `Apple Music save failed` otherwise, the verbatim failure
+  logged on stderr. A note stored after the panel closed is cleared by the next open.
 - `delete_list_submitted` (the panel's `Delete` button) removes the saved list matching the
   trimmed typed name case-insensitively, exactly that entry in stored position, and persists via
   the shared persist sweep; it refuses like the save flow — an empty name shows `Type a name`, a
@@ -2939,7 +2947,8 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 
 **Enforced by.** `Settings::saved_playlists` and `settings::text`'s `user_playlist` line
 handling, `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
-delete_list_submitted, saved_playlist_index, user_playlist_selected, user_playlist_loaded,
+sync_into, save_list_synced, sync_failure_report, delete_list_submitted,
+saved_playlist_index, user_playlist_selected, user_playlist_loaded,
 resolve_into, SAVED_LIST_RESOLVE_TIMEOUT}`,
 `handlers::browse::{selection::{playlist_selected, show_group_songs},
 switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
@@ -2958,6 +2967,10 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `delete_list_submitted_refuses_blank_colon_line_break_and_unknown_names` (in `src/ui/tests/save_list_tests.rs`)
 - `delete_list_submitted_is_a_noop_with_the_panel_closed` (in `src/ui/tests/save_list_tests.rs`)
 - `deleting_the_showing_saved_list_leaves_the_showing_rows_untouched` (in `src/ui/tests/save_list_tests.rs`)
+- `a_signed_out_save_closes_the_panel_and_issues_no_post` (in `src/ui/tests/save_list_tests.rs`)
+- `a_signed_in_save_posts_once_and_reports_the_created_playlist` (in `src/ui/tests/save_list_tests.rs`)
+- `a_401_save_reports_the_auth_failure_and_keeps_the_local_save` (in `src/ui/tests/save_list_tests.rs`)
+- `the_sync_failure_report_names_the_playlist_and_carries_the_error` (in `src/ui/tests/save_list_tests.rs`)
 
 ## Transient panel dismissal
 
@@ -3339,7 +3352,10 @@ limit and the decoded `take` and checks the decoded length; `request` maps the h
 `CappedBodyReadError::TooLong` to the cap message and `CappedBodyReadError::Io` to the read prefix
 before `String::from_utf8`. The shared sequence itself is pinned by `read_capped_body_accepts_up_to_cap_bytes`
 and `read_capped_body_refuses_a_body_one_byte_over_cap`, and the lossy-UTF-8 path is pinned by
-`read_capped_body_replaces_invalid_utf8_in_a_text_response` (in `src/http.rs`).
+`read_capped_body_replaces_invalid_utf8_in_a_text_response` (in `src/http.rs`). The POST verb —
+the create-playlist write (`HttpTransport::post`) — runs through this same `request` body, so the
+signing headers, `Content-Type`, response cap, and status classification apply to it unchanged,
+and its pins sit in the list below.
 
 **Pinned by.**
 - `a_response_of_exactly_the_cap_is_accepted` (in `src/apple_music/rest/tests/transport.rs`)
@@ -3348,6 +3364,8 @@ and `read_capped_body_refuses_a_body_one_byte_over_cap`, and the lossy-UTF-8 pat
 - `a_text_response_with_invalid_utf8_keeps_the_lossy_replacement` (in `src/apple_music/rest/tests/transport.rs`)
 - `a_failed_request_names_the_url_it_was_sending_to` (in `src/apple_music/rest/tests/transport.rs`)
 - `a_control_character_in_a_failed_url_is_escaped_not_sent_raw` (in `src/apple_music/rest/tests/transport.rs`)
+- `a_post_carries_the_tokens_the_json_content_type_and_the_body` (in `src/apple_music/rest/tests/transport.rs`)
+- `a_post_401_is_the_auth_kind_and_carries_the_api_error_cause` (in `src/apple_music/rest/tests/transport.rs`)
 
 **History.** Added 2026-10-23 after `Body::read_to_string()` was found to limit only wire bytes
 (its 10 MiB `MAX_BODY_SIZE` sits under `ureq`'s gzip decoder), leaving a compressed REST reply

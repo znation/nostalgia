@@ -31,6 +31,10 @@ pub(crate) struct StubTransport {
     /// `result`; `returning_bodies` fills it for a paginated fetch.
     queue: Arc<Mutex<VecDeque<Result<String, AppleMusicError>>>>,
     calls: Arc<Mutex<Vec<(String, MusicKitSession)>>>,
+    /// The POST requests recorded so far, `(url, body, session)` oldest
+    /// first, separate from [`Self::calls`] so a GET-recording assertion
+    /// (`assert_call_urls`, say) never counts a POST a test did not expect.
+    posts: Arc<Mutex<Vec<(String, String, MusicKitSession)>>>,
 }
 
 impl StubTransport {
@@ -70,6 +74,7 @@ impl StubTransport {
             result: last,
             queue: Arc::new(Mutex::new(responses)),
             calls: Arc::new(Mutex::new(Vec::new())),
+            posts: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
@@ -79,12 +84,20 @@ impl StubTransport {
             result,
             queue: Arc::new(Mutex::new(VecDeque::new())),
             calls: Arc::new(Mutex::new(Vec::new())),
+            posts: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
     /// The requests recorded so far, oldest first.
     pub(crate) fn calls(&self) -> Vec<(String, MusicKitSession)> {
         self.calls.lock().unwrap().clone()
+    }
+
+    /// The POST requests recorded so far, `(url, body, session)` oldest
+    /// first. The create-playlist tests read the body here, the one place a
+    /// request carries a payload this stub sees verbatim.
+    pub(crate) fn posts(&self) -> Vec<(String, String, MusicKitSession)> {
+        self.posts.lock().unwrap().clone()
     }
 }
 
@@ -94,6 +107,23 @@ impl HttpTransport for StubTransport {
             .lock()
             .unwrap()
             .push((url.to_string(), session.clone()));
+        self.queue
+            .lock()
+            .unwrap()
+            .pop_front()
+            .unwrap_or_else(|| self.result.clone())
+    }
+
+    fn post(
+        &self,
+        url: &str,
+        body: &str,
+        session: &MusicKitSession,
+    ) -> Result<String, AppleMusicError> {
+        self.posts
+            .lock()
+            .unwrap()
+            .push((url.to_string(), body.to_string(), session.clone()));
         self.queue
             .lock()
             .unwrap()
