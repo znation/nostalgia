@@ -1567,8 +1567,8 @@ and every readout, bar, and text color are unchanged.
 **Pinned by.**
 - `lcd_well_fills_with_the_face_and_the_inset_with_pure_black` (in `src/ui/bevel.rs`)
 - `lcd_well_constructs_with_intrinsic_height` (in `src/ui/bevel.rs`)
-- `panel_recess_and_row_highlight_keep_their_base_skin_colors` (in `src/ui/theme.rs`)
-- `base_skin_colors_keep_their_documented_literal_values` (in `src/ui/theme.rs`)
+- `panel_recess_and_row_highlight_keep_their_base_skin_colors` (in `src/ui/theme/tests.rs`)
+- `base_skin_colors_keep_their_documented_literal_values` (in `src/ui/theme/tests.rs`)
 - `playlist_scrollable_style_sinks_the_well_and_raises_the_scroller` (in `src/ui/style/tests.rs`)
 
 **History.** Reconstructed from "The display well is a flat near-black field; the base skin's
@@ -1598,18 +1598,18 @@ carried onto every save snapshot, so a save that
 changes another setting keeps the `skin=` line instead of dropping it; an unchanged launch writes
 nothing.
 
-**Enforced by.** `theme::boot_colors` and `theme::install_colors` in `src/ui/theme.rs`, called by
+**Enforced by.** `theme::boot_colors` and `theme::install_colors` in `src/ui/theme/boot.rs`, called by
 `init_ui` in `src/ui/mod.rs` before the iced application is built; `Colors::from_skin` in
-`src/ui/theme.rs`; `Skin::load_file` in `src/skin.rs`; `Settings::skin` and the `skin=` codec in
+`src/ui/theme/skin.rs`; `Skin::load_file` in `src/skin.rs`; `Settings::skin` and the `skin=` codec in
 `src/settings.rs` and `src/settings/text/{encode,mod}.rs`.
 
 **Pinned by.**
-- `from_skin_maps_the_pack_colors_and_derives_the_chrome` (in `src/ui/theme.rs`)
-- `from_skin_with_only_main_bmp_keeps_the_base_fallbacks` (in `src/ui/theme.rs`)
-- `boot_colors_without_a_path_is_the_base_palette` (in `src/ui/theme.rs`)
-- `boot_colors_reports_a_missing_pack_and_keeps_the_base_palette` (in `src/ui/theme.rs`)
-- `boot_colors_reports_an_unparseable_pack_and_keeps_the_base_palette` (in `src/ui/theme.rs`)
-- `boot_colors_maps_a_readable_pack_without_a_report` (in `src/ui/theme.rs`)
+- `from_skin_maps_the_pack_colors_and_derives_the_chrome` (in `src/ui/theme/tests.rs`)
+- `from_skin_with_only_main_bmp_keeps_the_base_fallbacks` (in `src/ui/theme/tests.rs`)
+- `boot_colors_without_a_path_is_the_base_palette` (in `src/ui/theme/tests.rs`)
+- `boot_colors_reports_a_missing_pack_and_keeps_the_base_palette` (in `src/ui/theme/tests.rs`)
+- `boot_colors_reports_an_unparseable_pack_and_keeps_the_base_palette` (in `src/ui/theme/tests.rs`)
+- `boot_colors_maps_a_readable_pack_without_a_report` (in `src/ui/theme/tests.rs`)
 - `reads_a_pack_from_the_path_it_is_given` (in `src/skin.rs`)
 - `load_file_names_a_missing_path` (in `src/skin.rs`)
 - `load_file_refuses_a_pack_file_larger_than_the_cap` (in `src/skin.rs`)
@@ -2137,7 +2137,7 @@ seek bar keeps the neutral `theme::lcd_background()` groove.
 there), with the fills computed in `src/ui/style/level_tint.rs`.
 
 **Pinned by.**
-- `base_skin_colors_keep_their_documented_literal_values` (in `src/ui/theme.rs`)
+- `base_skin_colors_keep_their_documented_literal_values` (in `src/ui/theme/tests.rs`)
 - `level_slider_style_paints_both_rail_halves_and_keeps_the_chrome_thumb` (in `src/ui/style/slider_style.rs`)
 - `volume_color_hits_its_three_stops_exactly` (in `src/ui/style/level_tint.rs`)
 - `volume_color_clamps_and_maps_nan_to_silence` (in `src/ui/style/level_tint.rs`)
