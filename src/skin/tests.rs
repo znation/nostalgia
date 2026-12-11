@@ -185,6 +185,70 @@ fn rejects_a_compressed_bmp_naming_the_entry() {
     assert!(message.contains("compression"), "{message}");
 }
 
+// The declared width and height bound the pixel store `decode` allocates
+// before it reads a pixel, so a hostile or malformed pack's header must be
+// refused rather than trusted.
+#[test]
+fn rejects_a_bmp_whose_width_is_not_positive() {
+    for width in [0, -1] {
+        let main = bmp_file(width, 1, 24, 4, 54);
+        let pack = zip_of(&[("main.bmp", &main)]);
+        let error = Skin::load(&pack).unwrap_err();
+        let message = error.to_string();
+        assert!(message.contains("main.bmp"), "{message}");
+        assert!(
+            message.contains(&format!("BMP width {width} is not positive")),
+            "{message}"
+        );
+    }
+}
+
+#[test]
+fn rejects_a_bmp_wider_than_the_dimension_cap() {
+    let width = MAX_DIMENSION + 1;
+    let stride = (width as usize * 3).div_ceil(4) * 4;
+    let main = bmp_file(width as i32, 1, 24, stride, 54);
+    let pack = zip_of(&[("main.bmp", &main)]);
+    let error = Skin::load(&pack).unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("main.bmp"), "{message}");
+    assert!(
+        message.contains(&format!("BMP width {width} is outside 1..={MAX_DIMENSION}")),
+        "{message}"
+    );
+}
+
+// A negative BMP height means a bottom-up row order, so its magnitude is the
+// decoded height and the same dimension cap applies to it.
+#[test]
+fn rejects_a_bottom_up_bmp_taller_than_the_dimension_cap() {
+    let height = -(MAX_DIMENSION as i32 + 1);
+    let main = bmp_file(1, height, 24, 4, 54);
+    let pack = zip_of(&[("main.bmp", &main)]);
+    let error = Skin::load(&pack).unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("main.bmp"), "{message}");
+    assert!(
+        message.contains(&format!(
+            "BMP height {} is outside 1..={MAX_DIMENSION}",
+            MAX_DIMENSION + 1
+        )),
+        "{message}"
+    );
+}
+
+#[test]
+fn accepts_bmp_dimensions_at_the_dimension_cap() {
+    for (width, height) in [(MAX_DIMENSION as i32, 1), (1, MAX_DIMENSION as i32)] {
+        let pixels = vec![GLYPH; (width * height) as usize];
+        let main = bmp_24(width, height, &pixels);
+        let pack = zip_of(&[("main.bmp", &main)]);
+        let skin = Skin::load(&pack).expect("the cap itself is a supported dimension");
+        let image = &skin.images["main.bmp"];
+        assert_eq!((image.width, image.height), (width as u32, height as u32));
+    }
+}
+
 // An 8-bit pixel indexes the palette it declares, and a pack can name an
 // index the palette does not have. That must be a load error naming the
 // entry, not a panic while the palette is looked up on the update thread.
