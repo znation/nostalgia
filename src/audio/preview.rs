@@ -6,11 +6,14 @@ use std::io::{Cursor, Read};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
-use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
+#[cfg(test)]
+use ureq::unversioned::resolver::DefaultResolver;
+use ureq::unversioned::resolver::Resolver;
+use ureq::unversioned::transport::DefaultConnector;
 
 use super::buffering::BufferingReader;
-use crate::apple_music::ip_is_internal;
+
+pub(super) use crate::apple_music::PublicAddressResolver;
 use crate::http::config_builder_with_timeout;
 use crate::music_error::AppleMusicError;
 
@@ -113,41 +116,6 @@ fn stream_agent_with(bound: Duration, resolver: impl Resolver + 'static) -> ureq
         DefaultConnector::default(),
         resolver,
     )
-}
-
-/// A [`Resolver`] that refuses to resolve a host to any internal address, so
-/// the preview fetch cannot reach the local machine or a private network even
-/// when the preview URL names a public-looking hostname.
-///
-/// `preview_url_problem` in [`crate::apple_music`] rejects internal *address
-/// literals* before the fetch, but a hostname it accepts (a cloud metadata
-/// name such as `metadata.google.internal`, an `/etc/hosts` alias such as
-/// `ip6-localhost`, or an attacker-controlled name) is resolved by `ureq`'s
-/// own resolver at connect time, after that check. Wrapping the default
-/// resolver here validates every address it returns and errors with
-/// [`ureq::Error::HostNotFound`] when any of them is internal, so the
-/// connection is made only to an address the guard approved — closing the
-/// resolve-after-check gap, not just the literal case. The preview agent
-/// disables the proxy so this resolver always runs; a CONNECT proxy would
-/// resolve the target itself and never call it.
-#[derive(Debug, Default)]
-pub(super) struct PublicAddressResolver {
-    inner: DefaultResolver,
-}
-
-impl Resolver for PublicAddressResolver {
-    fn resolve(
-        &self,
-        uri: &ureq::http::Uri,
-        config: &ureq::config::Config,
-        timeout: NextTimeout,
-    ) -> Result<ResolvedSocketAddrs, ureq::Error> {
-        let addresses = self.inner.resolve(uri, config, timeout)?;
-        if addresses.iter().any(|address| ip_is_internal(address.ip())) {
-            return Err(ureq::Error::HostNotFound);
-        }
-        Ok(addresses)
-    }
 }
 
 /// A downloaded preview, its encoded body, and the body's length, which is

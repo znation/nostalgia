@@ -1,4 +1,9 @@
-//! Host address classification: legacy numeric IPv4 spellings and internal-address test.
+//! Host address classification: legacy numeric IPv4 spellings, internal-address
+//! test, and the resolver guard that refuses an internal address a hostname
+//! resolves to.
+
+use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
+use ureq::unversioned::transport::NextTimeout;
 
 /// Whether `host` is an IPv4 address written in one of the legacy numeric
 /// forms `getaddrinfo` accepts — a single 32-bit value (`2130706433`,
@@ -148,4 +153,40 @@ fn v6_embeds_internal_ipv4(v6: std::net::Ipv6Addr) -> bool {
         return true;
     }
     false
+}
+
+/// A [`Resolver`] that refuses to resolve a host to any internal address, so
+/// an outbound fetch cannot reach the local machine or a private network even
+/// when the URL names a public-looking hostname.
+///
+/// The URL guards in [`super::validation`] reject internal *address literals*
+/// before a fetch, but a hostname they accept (a cloud metadata name such as
+/// `metadata.google.internal`, an `/etc/hosts` alias such as `ip6-localhost`,
+/// or an attacker-controlled name) is resolved by `ureq`'s own resolver at
+/// connect time, after that check. Wrapping the default resolver here
+/// validates every address it returns and errors with
+/// [`ureq::Error::HostNotFound`] when any of them is internal, so the
+/// connection is made only to an address the guard approved — closing the
+/// resolve-after-check gap, not just the literal case. An agent using this
+/// resolver must also disable the proxy: a CONNECT proxy would resolve the
+/// target itself and never call it. Both the audio preview and the cover-art
+/// fetch build their agents that way.
+#[derive(Debug, Default)]
+pub(crate) struct PublicAddressResolver {
+    inner: DefaultResolver,
+}
+
+impl Resolver for PublicAddressResolver {
+    fn resolve(
+        &self,
+        uri: &ureq::http::Uri,
+        config: &ureq::config::Config,
+        timeout: NextTimeout,
+    ) -> Result<ResolvedSocketAddrs, ureq::Error> {
+        let addresses = self.inner.resolve(uri, config, timeout)?;
+        if addresses.iter().any(|address| ip_is_internal(address.ip())) {
+            return Err(ureq::Error::HostNotFound);
+        }
+        Ok(addresses)
+    }
 }

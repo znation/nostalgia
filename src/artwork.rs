@@ -15,8 +15,10 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use iced::widget::image::Handle;
+use ureq::unversioned::transport::DefaultConnector;
 
-use crate::http::{agent_with_timeout, read_capped_body};
+use crate::apple_music::{PublicAddressResolver, artwork_url_problem};
+use crate::http::{config_builder_with_timeout, read_capped_body};
 
 /// The largest artwork body a fetch will buffer.
 ///
@@ -112,7 +114,17 @@ pub(crate) async fn load(url: String) -> Result<Handle, String> {
 }
 
 /// The blocking body of [`load`]: one bounded GET turned into an image handle.
+///
+/// An artwork URL arrives in an Apple Music API response, so it is untrusted
+/// input at a network sink: [`artwork_url_problem`] refuses a non-`https` URL,
+/// an internal address literal, and the legacy numeric forms before any
+/// request, and [`agent`]'s resolver refuses a hostname that resolves to an
+/// internal address. A refused URL is reported like any other failed fetch,
+/// which the panel caches as a miss and never shows.
 fn fetch(url: &str) -> Result<Handle, String> {
+    if let Some(problem) = artwork_url_problem(url) {
+        return Err(format!("artwork URL {problem}"));
+    }
     let mut response = agent()
         .get(url)
         .call()
@@ -127,9 +139,26 @@ fn fetch(url: &str) -> Result<Handle, String> {
 }
 
 /// The agent shared by every artwork fetch, bounded by [`ARTWORK_TIMEOUT`].
+///
+/// [`config_builder_with_timeout`] carries the global bound, refuses to follow
+/// a redirect (so a URL that passed [`artwork_url_problem`] cannot be bounced
+/// to a refused address), and leaves a non-success status readable. The proxy
+/// is disabled and [`PublicAddressResolver`] is installed so the
+/// resolve-time internal-address guard always runs: with an environment proxy
+/// set, `ureq` would let the proxy resolve the host and never consult the
+/// guard, and a name resolving after the URL check could otherwise reach the
+/// local machine.
 fn agent() -> &'static ureq::Agent {
     static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
-    AGENT.get_or_init(|| agent_with_timeout(ARTWORK_TIMEOUT))
+    AGENT.get_or_init(|| {
+        ureq::Agent::with_parts(
+            config_builder_with_timeout(ARTWORK_TIMEOUT)
+                .proxy(None)
+                .build(),
+            DefaultConnector::default(),
+            PublicAddressResolver::default(),
+        )
+    })
 }
 
 #[cfg(test)]
@@ -167,5 +196,67 @@ mod tests {
         cache.record("https://example.test/missing.jpg".to_string(), None);
         assert!(cache.contains("https://example.test/missing.jpg"));
         assert_eq!(cache.get("https://example.test/missing.jpg"), None);
+    }
+
+    // An artwork URL comes from the Apple Music API reply, so it must be held
+    // to the same network-sink rule as a preview URL. Each case below is
+    // refused before the agent is asked to connect, so the test needs no
+    // server; a plaintext or internal URL passing through would be a request
+    // the hostile reply chose.
+    #[test]
+    fn fetch_refuses_an_unsafe_artwork_url_before_any_request() {
+        for (url, problem) in [
+            ("http://example.test/art.jpg", "must use the https scheme"),
+            (
+                "https://127.0.0.1/art.jpg",
+                "must not target an internal address",
+            ),
+            (
+                "https://localhost/art.jpg",
+                "must not target the local host",
+            ),
+            (
+                "https://2130706433/art.jpg",
+                "must not be a numeric address",
+            ),
+            (
+                "https://[fe80::1%25lo]/art.jpg",
+                "must not carry a zone identifier",
+            ),
+        ] {
+            let Err(error) = fetch(url) else {
+                panic!("fetch({url:?}) must refuse the URL");
+            };
+            assert!(
+                error.contains(problem),
+                "fetch({url:?}) returned {error:?}, which does not name {problem:?}"
+            );
+        }
+    }
+
+    // The URL guard rejects an internal address *literal*, but an API reply can
+    // name a hostname that resolves internally; that lookup happens at connect
+    // time, so the agent's resolver must refuse it before any connection.
+    // `localhost` resolves to `127.0.0.1`/`::1` on the test host. The fetch is
+    // made through the agent directly so the pure URL guard does not short-
+    // circuit the resolve-time guard this test pins.
+    #[test]
+    fn the_artwork_agent_refuses_a_hostname_that_resolves_to_loopback() {
+        let (listener, address) = crate::test_support::loopback_listener();
+        std::thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let _ = crate::test_support::read_some_request(&mut stream);
+            }
+        });
+        let url = format!("http://localhost:{}/art.jpg", address.port());
+
+        let error = agent()
+            .get(&url)
+            .call()
+            .expect_err("a loopback-resolving hostname must not connect");
+        assert!(
+            matches!(error, ureq::Error::HostNotFound),
+            "the artwork resolver must refuse the name, got: {error:?}"
+        );
     }
 }

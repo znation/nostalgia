@@ -91,6 +91,20 @@ pub(super) fn ensure_preview_url_is_valid(
     Ok(())
 }
 
+/// Describes why `url` is not a cover-art URL the artwork fetch may request,
+/// or `None` when it is.
+///
+/// An artwork URL arrives in the same Apple Music API response
+/// (`attributes.artwork.url`) and is handed to a network fetch, so it is
+/// untrusted at the same sink as a preview URL. The rule is therefore
+/// [`preview_url_problem`]'s: an absolute `https` URL whose host is not the
+/// local machine or a private, loopback, link-local, unspecified, multicast,
+/// reserved, or legacy-numeric address. The artwork agent applies the
+/// complementary resolve-time guard ([`super::address::PublicAddressResolver`]).
+pub(crate) fn artwork_url_problem(url: &str) -> Option<&'static str> {
+    preview_url_problem(url)
+}
+
 /// Describes why `url` is not a preview URL the audio backend may fetch, or
 /// `None` when it is.
 ///

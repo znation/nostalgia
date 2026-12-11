@@ -540,7 +540,8 @@ mod sample;
 mod threads;
 mod validation;
 
-pub(crate) use address::ip_is_internal;
+pub(crate) use address::PublicAddressResolver;
+pub(crate) use validation::artwork_url_problem;
 
 #[cfg(test)]
 mod tests;
