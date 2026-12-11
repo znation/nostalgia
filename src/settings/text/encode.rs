@@ -2,6 +2,8 @@
 //! settings file holds, plus the free-text flattening the writer applies to
 //! every name and seam id it emits.
 
+use std::borrow::Cow;
+
 use super::Settings;
 
 // Counts the snapshot renderings the current test thread performs, so a test
@@ -30,9 +32,18 @@ pub(crate) fn render_count() -> usize {
 /// panels. The writer applies it to every free-text row it emits: the
 /// `eq_custom_preset=` and `user_playlist=` names, the `user_playlist=` and
 /// `recently_played=` id lists (through [`push_joined_ids`]), and
-/// `current_track=`.
-fn one_line(value: &str) -> String {
-    value.replace(['\r', '\n'], " ")
+/// `current_track=`. A value with no line break is returned borrowed, so the
+/// common case — every id row, name, and note — pays no allocation or copy.
+fn one_line(value: &str) -> Cow<'_, str> {
+    if value
+        .as_bytes()
+        .iter()
+        .any(|byte| matches!(byte, b'\r' | b'\n'))
+    {
+        Cow::Owned(value.replace(['\r', '\n'], " "))
+    } else {
+        Cow::Borrowed(value)
+    }
 }
 
 /// Pushes `ids` onto `text` joined with commas, each flattened through
