@@ -169,7 +169,8 @@ impl BrowseCache {
     /// levels', and writes the file atomically so a crash mid-write leaves
     /// the previous cache intact. A file that cannot be read or parsed
     /// counts as empty, so one corrupt cache degrades to a rewrite instead
-    /// of never updating again.
+    /// of never updating again. Rows that cannot be serialized report the
+    /// level and cause on stderr and skip the update, leaving the file alone.
     ///
     /// Only the level being replaced is serialized; the others are the texts
     /// loaded from the file, so an update's cost follows its own rows plus
@@ -194,8 +195,12 @@ impl BrowseCache {
         after_snapshot: impl FnOnce(),
     ) {
         let Some(path) = &self.path else { return };
-        let Ok(rows) = serde_json::to_string(rows) else {
-            return;
+        let rows = match serde_json::to_string(rows) {
+            Ok(rows) => rows,
+            Err(error) => {
+                eprintln!("{}", cache_serialize_failure_report(level, &error));
+                return;
+            }
         };
         match prepare_cache_write(path) {
             Ok(true) => {}
@@ -501,6 +506,18 @@ fn cache_lock_failure_report(path: &Path, level: &str, error: &io::Error) -> Str
          player using the same settings directory, or check that the cache directory is \
          writable, then try again)",
         path.display()
+    )
+}
+
+/// The diagnostic for a cache update whose rows could not be serialized:
+/// names the level and the serializer's cause, and what the skip costs, so a
+/// cache that stops refreshing says why even though the cache file itself was
+/// never touched. Serialization happens before any cache path is read or
+/// written, so there is no path to name.
+fn cache_serialize_failure_report(level: &str, error: &serde_json::Error) -> String {
+    format!(
+        "could not serialize the {level} rows for the offline browse cache: {error}; the {level} \
+         rows were not cached, so a later failed fetch of that level may show older rows"
     )
 }
 
@@ -924,6 +941,18 @@ mod tests {
         let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists cached");
         assert_eq!(read, vec![uncached_artist_count()]);
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn cache_serialize_failure_report_names_the_level_the_cause_and_the_loss() {
+        let mut map = BTreeMap::new();
+        map.insert(vec![1_u8], 1_u8);
+        let error = serde_json::to_string(&map).expect_err("a byte-vector key is not JSON");
+        let report = cache_serialize_failure_report(LEVEL_SONGS, &error);
+        assert!(report.contains(LEVEL_SONGS), "{report}");
+        assert!(report.contains(&error.to_string()), "{report}");
+        assert!(report.contains("were not cached"), "{report}");
+        assert!(report.contains("may show older rows"), "{report}");
     }
 
     #[test]
