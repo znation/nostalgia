@@ -95,9 +95,9 @@ fn root_view_album_footer_shows_the_selected_running_time() {
 }
 
 // A browse list with no rows shows only its empty wording: `list_with_count`
-// returns the list unchanged at a zero count, and `song_list` skips its
-// count-and-time footer, so the loading, error, or empty placeholder stays
-// alone. A footer such as "0 artists" or "0 songs - 0:00" would describe rows
+// and `grouped_list` return the list unchanged at a zero count, and
+// `song_list` skips its count-and-time footer, so the loading, error, or empty
+// placeholder stays alone. A footer such as "0 artists" or "0 songs - 0:00" would describe rows
 // the panel does not have, so pin its absence at every level along with the
 // wording that must remain.
 #[test]
@@ -112,6 +112,8 @@ fn an_empty_browse_level_draws_no_count_footer() {
     player.all_albums.loading = false;
     player.playlists.loading = false;
     player.genres.loading = false;
+    player.years.loading = false;
+    player.composers.loading = false;
 
     let cases = [
         (CurrentView::Artists, "No artists", "0 artists"),
@@ -120,7 +122,9 @@ fn an_empty_browse_level_draws_no_count_footer() {
         (CurrentView::AllSongs, "No songs", "0 songs - 0:00"),
         (CurrentView::AllAlbums, "No albums", "0 albums - 0:00"),
         (CurrentView::Playlists, "No playlists", "0 playlists"),
-        (CurrentView::Genres, "No genres", "0 genres"),
+        (CurrentView::Genres, "No genres", "0 genres - 0:00"),
+        (CurrentView::Years, "No years", "0 years - 0:00"),
+        (CurrentView::Composers, "No composers", "0 composers - 0:00"),
     ];
 
     for (view, empty_label, footer) in cases {
