@@ -130,11 +130,65 @@ impl BrowseCache {
 /// deliberately leaves an existing directory's mode alone — and the
 /// token-bearing settings file the user later signs in with would sit in a
 /// group- or world-accessible directory.
+///
+/// The cache write also applies the settings save's two link guards before
+/// staging anything. A group- or world-writable directory can hold a
+/// `browse-cache.json` symlink another account planted, and a private
+/// directory can still hold one planted before it was tightened; following
+/// either would replace the link's target with cache JSON. Refusing the
+/// write leaves the target alone; the cache is best-effort, so a refused
+/// update merely falls back to no cache for that level.
 fn write_cache(path: &Path, text: &str) -> io::Result<()> {
-    if let Some(dir) = path.parent() {
-        super::file_store::create_owner_only_dir(dir)?;
+    let Some(dir) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) else {
+        return write_atomically(path, text);
+    };
+    super::file_store::create_owner_only_dir(dir)?;
+    match super::file_store::settings_directory_is_private(dir) {
+        Ok(true) => {}
+        Ok(false) => {
+            eprintln!("{}", unsafe_cache_dir_report(dir, path));
+            return Ok(());
+        }
+        Err(error) => return Err(error),
+    }
+    match super::file_store::settings_symlink_is_foreign(path, dir) {
+        Ok(false) => {}
+        Ok(true) => {
+            eprintln!("{}", foreign_cache_symlink_report(path));
+            return Ok(());
+        }
+        Err(error) => return Err(error),
     }
     write_atomically(path, text)
+}
+
+/// The diagnostic for a cache update refused because the settings directory
+/// is writable by group or other accounts: names the directory, why the
+/// update stopped, and the mode fix, so a cache that stops refreshing says
+/// what to change instead of failing silently.
+fn unsafe_cache_dir_report(directory: &Path, path: &Path) -> String {
+    format!(
+        "refusing to update the offline browse cache {}: its directory {} is writable by group or \
+         other accounts, which could replace the cache file with a link and overwrite the file that \
+         link names; make that directory owner-only (for example chmod 700 {}) and restart to \
+         update the cache again",
+        path.display(),
+        directory.display(),
+        directory.display()
+    )
+}
+
+/// The diagnostic for a cache update refused because the cache path is a
+/// symlink some other account created: names the link, why the update
+/// stopped, and the recovery, so a planted link left behind after its
+/// directory was tightened cannot redirect the cache write.
+fn foreign_cache_symlink_report(path: &Path) -> String {
+    format!(
+        "refusing to update the offline browse cache {}: it is a symbolic link created by another \
+         account, which could make the cache overwrite a file that account chose; remove that link \
+         (the next cache update then writes a regular file) and restart to update the cache again",
+        path.display()
+    )
 }
 
 #[cfg(test)]
@@ -154,6 +208,16 @@ mod tests {
             std::process::id()
         ));
         std::fs::create_dir_all(&root).unwrap();
+        // The settings-directory guard refuses a group- or world-writable
+        // parent; this host's umask can make a fresh temp directory 0775, so
+        // tests whose parent is the scratch root need it private.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mut permissions = std::fs::metadata(&root).unwrap().permissions();
+            permissions.set_mode(0o700);
+            std::fs::set_permissions(&root, permissions).unwrap();
+        }
         root
     }
 
@@ -278,6 +342,96 @@ mod tests {
             );
         }
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    // A legacy group-writable settings directory is not safe for the cache
+    // file either: another account with those rights can plant a
+    // `browse-cache.json` symlink to a file it can read, and a cache write
+    // that followed the link would replace that file with cache JSON. The
+    // cache must refuse the directory and leave the link's target alone.
+    #[cfg(unix)]
+    #[test]
+    fn a_group_writable_settings_directory_refuses_a_planted_cache_symlink() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+
+        let root = scratch_dir("unsafe-dir");
+        let config = root.join("config");
+        std::fs::create_dir_all(&config).unwrap();
+        let mut permissions = std::fs::metadata(&config).unwrap().permissions();
+        permissions.set_mode(0o775);
+        std::fs::set_permissions(&config, permissions).unwrap();
+        let target = root.join("user-file.json");
+        std::fs::write(&target, "user bytes\n").unwrap();
+        let path = config.join(CACHE_FILE_NAME);
+        symlink(&target, &path).unwrap();
+        let cache = BrowseCache::beside_settings(Some(&config.join("settings.ini")));
+
+        cache.write_level(LEVEL_ARTISTS, &artists());
+
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "user bytes\n");
+        let mut entries: Vec<_> = std::fs::read_dir(&config)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name())
+            .collect();
+        entries.sort();
+        assert_eq!(
+            entries,
+            vec![std::ffi::OsString::from(CACHE_FILE_NAME)],
+            "the refused cache write must leave only the planted link"
+        );
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    // The guard must not reject the supported case: a cache file symlinked by
+    // its owner in a private directory is still written through to its target.
+    #[cfg(unix)]
+    #[test]
+    fn a_cache_symlink_its_owner_created_in_a_private_directory_is_still_followed() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+
+        let root = scratch_dir("owned-symlink");
+        let private = root.join("config");
+        std::fs::create_dir_all(&private).unwrap();
+        let mut permissions = std::fs::metadata(&private).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(&private, permissions).unwrap();
+        let target = root.join("cache.json");
+        std::fs::write(&target, "{}").unwrap();
+        let path = private.join(CACHE_FILE_NAME);
+        symlink(&target, &path).unwrap();
+        let cache = BrowseCache::beside_settings(Some(&private.join("settings.ini")));
+
+        cache.write_level(LEVEL_ARTISTS, &artists());
+
+        assert!(std::fs::symlink_metadata(&path).unwrap().is_symlink());
+        let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists cached");
+        assert_eq!(read, vec![uncached_artist_count()]);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn unsafe_cache_dir_report_names_the_directory_and_the_recovery() {
+        let report = unsafe_cache_dir_report(
+            Path::new("/cfg/nostalgia"),
+            Path::new("/cfg/nostalgia/browse-cache.json"),
+        );
+        assert!(report.contains("/cfg/nostalgia"), "{report}");
+        assert!(report.contains("writable by group or other"), "{report}");
+        assert!(report.contains("chmod 700"), "{report}");
+        assert!(report.contains("restart"), "{report}");
+    }
+
+    #[test]
+    fn foreign_cache_symlink_report_names_the_link_and_the_recovery() {
+        let report = foreign_cache_symlink_report(Path::new("/cfg/nostalgia/browse-cache.json"));
+        assert!(
+            report.contains("/cfg/nostalgia/browse-cache.json"),
+            "{report}"
+        );
+        assert!(report.contains("symbolic link"), "{report}");
+        assert!(report.contains("remove that link"), "{report}");
+        assert!(report.contains("restart"), "{report}");
     }
 
     #[test]

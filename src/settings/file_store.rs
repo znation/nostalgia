@@ -390,14 +390,14 @@ const SETTINGS_DIR_MODE: u32 = 0o700;
 /// token through it; such a save is refused instead. Directory modes do not
 /// apply on non-Unix platforms, where this always answers `true`.
 #[cfg(unix)]
-fn settings_directory_is_private(directory: &Path) -> io::Result<bool> {
+pub(super) fn settings_directory_is_private(directory: &Path) -> io::Result<bool> {
     use std::os::unix::fs::MetadataExt;
 
     let metadata = std::fs::metadata(directory)?;
     Ok(metadata.is_dir() && metadata.mode() & 0o022 == 0)
 }
 #[cfg(not(unix))]
-fn settings_directory_is_private(_directory: &Path) -> io::Result<bool> {
+pub(super) fn settings_directory_is_private(_directory: &Path) -> io::Result<bool> {
     Ok(true)
 }
 
@@ -414,7 +414,7 @@ fn settings_parent(path: &Path) -> Option<&Path> {
 /// directory was writable can outlive a later `chmod 700`; following it would
 /// publish the token into the link's target, so the save is refused instead.
 #[cfg(unix)]
-fn settings_symlink_is_foreign(path: &Path, directory: &Path) -> io::Result<bool> {
+pub(super) fn settings_symlink_is_foreign(path: &Path, directory: &Path) -> io::Result<bool> {
     use std::os::unix::fs::MetadataExt;
 
     let link = match std::fs::symlink_metadata(path) {
@@ -429,7 +429,7 @@ fn settings_symlink_is_foreign(path: &Path, directory: &Path) -> io::Result<bool
     Ok(link.uid() != directory.uid())
 }
 #[cfg(not(unix))]
-fn settings_symlink_is_foreign(_path: &Path, _directory: &Path) -> io::Result<bool> {
+pub(super) fn settings_symlink_is_foreign(_path: &Path, _directory: &Path) -> io::Result<bool> {
     Ok(false)
 }
 

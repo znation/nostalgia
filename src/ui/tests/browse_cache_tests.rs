@@ -24,6 +24,16 @@ fn scratch_root(label: &str) -> PathBuf {
         std::process::id()
     ));
     std::fs::create_dir_all(&root).unwrap();
+    // The cache write refuses a group- or world-writable settings directory;
+    // this host's umask can make a fresh temp directory 0775, so the scratch
+    // root these tests use as that directory must be private.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(&root, permissions).unwrap();
+    }
     root
 }
 

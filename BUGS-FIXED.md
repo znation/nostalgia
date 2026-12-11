@@ -5,6 +5,26 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A legacy group-writable settings directory also lets a planted browse-cache.json symlink overwrite a user file (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom:** The settings save now refuses a group- or world-writable settings
+directory, but the offline browse cache beside `settings.ini` still writes into
+that directory: a `browse-cache.json` symlink planted there is followed, and the
+cache JSON replaces the link's target, a user-owned file outside the directory.
+
+**Reproduce:** Pre-create the settings directory with mode `0775`, put a
+`browse-cache.json` symlink inside it pointing at a user-owned `0644` file outside
+the directory, and write a level through `BrowseCache::write_level`; the target
+file now holds the cache JSON.
+
+**Cause:** `settings::cache::write_cache` calls `create_owner_only_dir`, which
+leaves an existing directory's mode alone, then `write_atomically`, which resolves
+a symlink and writes through it. The settings-save guards
+(`settings_directory_is_private` and `settings_symlink_is_foreign`) run only in
+`FileStore::save`, not on this sibling write path.
+
+**Validation gap:** none — closest tag: the existing cache tests did not exercise this write path, but the new direct write-level regression test reproduced the planted link overwriting its target deterministically, so no missing harness or real run was needed.
+
 ### A legacy group-writable settings directory lets a planted settings.ini symlink publish the token into a readable file (found by the security role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom:** On an install whose settings directory already exists with group or world
