@@ -1124,6 +1124,77 @@ async fn resolve_songs_overlaps_lookups_and_keeps_id_order() {
     );
 }
 
+// A batch longer than one chunk must still stay bounded: the doc comment
+// promises at most `RESOLVE_CONCURRENCY` lookups in flight at once, and the
+// ids after the first chunk must come back in order like the rest. The
+// transport pauses every request and records the peak, so an unbounded walk
+// (every id launched together) fails the cap assertion even though it keeps
+// the order. The batch is two full chunks plus a partial one, so a regression
+// that drops or repeats ids at a chunk boundary fails too.
+#[tokio::test]
+async fn resolve_songs_caps_a_long_batch_and_keeps_every_id_in_order() {
+    use crate::apple_music::browse::RESOLVE_CONCURRENCY;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct BoundedTransport {
+        in_flight: Arc<AtomicUsize>,
+        peak: Arc<AtomicUsize>,
+    }
+
+    impl crate::apple_music::rest::HttpTransport for BoundedTransport {
+        fn get(&self, url: &str, _session: &MusicKitSession) -> Result<String, AppleMusicError> {
+            let active = self.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
+            self.peak.fetch_max(active, Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(30));
+            self.in_flight.fetch_sub(1, Ordering::SeqCst);
+            let id = url.rsplit('/').next().unwrap_or_default();
+            Ok(format!(
+                r#"{{"data":[{{"id":"{id}","attributes":{{"name":"Name {id}","artistName":"Artist"}}}}]}}"#
+            ))
+        }
+
+        fn post(
+            &self,
+            _url: &str,
+            _body: &str,
+            _session: &MusicKitSession,
+        ) -> Result<String, AppleMusicError> {
+            Err(AppleMusicError::new("a resolve never posts"))
+        }
+    }
+
+    let peak = Arc::new(AtomicUsize::new(0));
+    let transport = BoundedTransport {
+        in_flight: Arc::new(AtomicUsize::new(0)),
+        peak: Arc::clone(&peak),
+    };
+    let service = AppleMusicService::with_transport(
+        Arc::new(Mutex::new(AppState::default())),
+        Box::new(transport),
+    );
+    service
+        .authenticate_with("developer-token", &|_| Ok(rest_session()))
+        .unwrap();
+
+    let ids: Vec<String> = (0..RESOLVE_CONCURRENCY * 2 + 2)
+        .map(|index| format!("rest-{index}"))
+        .collect();
+    let songs = service.resolve_songs(&ids).await;
+
+    let resolved: Vec<&str> = songs
+        .iter()
+        .map(|song| song.as_ref().map_or("<none>", |song| song.id.as_str()))
+        .collect();
+    let expected: Vec<&str> = ids.iter().map(String::as_str).collect();
+    assert_eq!(resolved, expected);
+    let peak = peak.load(Ordering::SeqCst);
+    assert!(peak > 1, "the lookups must overlap, saw at most {peak}");
+    assert!(
+        peak <= RESOLVE_CONCURRENCY,
+        "at most {RESOLVE_CONCURRENCY} lookups may overlap, saw {peak}"
+    );
+}
+
 // The per-artist Albums view's load reads the albums collection and then —
 // only when there are albums to fill — the whole-library songs collection for
 // the running times. An empty signed-in album result is an ordinary empty

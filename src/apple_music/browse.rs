@@ -18,7 +18,7 @@ use crate::sample_library::sample_library;
 /// at once. Each lookup is a separate library request; overlapping a few keeps
 /// a large saved list from waiting for one round trip per row, while the bound
 /// avoids opening an unbounded burst of connections against the library.
-const RESOLVE_CONCURRENCY: usize = 8;
+pub(super) const RESOLVE_CONCURRENCY: usize = 8;
 
 /// Reads the whole-library song durations and fills each of `albums` from
 /// them, returning the albums. The durations map is keyed by the exact
