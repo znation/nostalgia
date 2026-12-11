@@ -31,6 +31,20 @@ fn shuffle_toggle_flips_the_shuffle_flag() {
     assert_toggles_shared_state(Message::ToggleShuffle, |state| state.shuffle);
 }
 
+// The remote repeat and shuffle commands deliver the same toggle messages the
+// transport buttons do, so a second invocation flips the same shared flags.
+#[test]
+fn remote_repeat_command_flips_the_repeat_flag() {
+    assert_toggles_shared_state(crate::ipc::Command::Repeat.message(), |state| state.repeat);
+}
+
+#[test]
+fn remote_shuffle_command_flips_the_shuffle_flag() {
+    assert_toggles_shared_state(crate::ipc::Command::Shuffle.message(), |state| {
+        state.shuffle
+    });
+}
+
 // `Message::Stop` drives the audio backend through a `Task`, so it needs the
 // async runtime and `drive_task`.
 #[tokio::test]

@@ -607,7 +607,8 @@ be running with an environment this shell does not share — and exits with stat
 
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
 `--next`, `--prev`, `--next-album`, `--prev-album`, `--shade`, `--unshade`,
-`--playlist-window`, `--visualization-window`, `--volume <0-100>`, and `--seek <seconds>` each
+`--playlist-window`, `--visualization-window`, `--repeat`, `--shuffle`, `--always-on-top`,
+`--volume <0-100>`, and `--seek <seconds>` each
 send one command and exit with status 0. When no
 player answers, the
 command's one error line names the socket and the connection failure and exits with status 1.
@@ -620,10 +621,13 @@ step to the first song of the next/previous album in the showing list, `shade`/`
 nothing when the window is already in that mode, `playlist-window` and `visualization-window`
 toggle their window exactly like the `PL` button and `Playlist window` row and the
 `Visualization window` row — opening at the remembered position or closing the open window —
-`volume` sets the same 0–100 level the
+`repeat`, `shuffle`, and `always-on-top` toggle the same flags as the `R`/`S`/`A` keys and the
+`Repeat: On/Off`, `Shuffle: On/Off`, and `Always on Top: On/Off` OPTIONS rows, and the setting is
+saved like the local toggles, `volume` sets the same 0–100 level the
 slider shows, and `seek` moves the loaded preview to that many whole seconds from its start
-exactly as releasing the seek bar does. `playlist-window` and `visualization-window` take no
-argument and refuse one in the same usage-error style as a malformed `volume` level. A seek past
+exactly as releasing the seek bar does. `playlist-window`, `visualization-window`, `repeat`,
+`shuffle`, and `always-on-top` take no argument and refuse one in the same usage-error style as a
+malformed `volume` level. A seek past
 the preview's length clamps to its end,
 a seek with no preview loaded does nothing, and a seek issued while any transport transition (a
 Play, Pause, Stop, track selection, or URL play) is still reaching the backend is ignored so it

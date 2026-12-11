@@ -3953,7 +3953,11 @@ socket is resolved, exactly as `--volume` does. The window commands `playlist-wi
 `visualization-window` take no argument; each parses back from its wire line and maps to the
 shared toggle message (`Message::TogglePlaylistWindow`, `Message::ToggleVisualizationWindow`), so
 a remote toggle runs the same path as the local control, and an argument after either is refused
-by the same extra-argument check. When a client cannot resolve a socket path at all,
+by the same extra-argument check. The flag toggles `repeat`, `shuffle`, and `always-on-top` follow
+the same rule: each takes no argument, parses back from its wire line, and maps to
+`Message::ToggleRepeat`, `Message::ToggleShuffle`, and `Message::ToggleAlwaysOnTop`, so a remote
+toggle redraws and persists through the same path as the `R`/`S`/`A` keys and the OPTIONS rows,
+and an argument after any of them is refused by the same extra-argument check. When a client cannot resolve a socket path at all,
 its one line reports that no player is reachable and names `XDG_RUNTIME_DIR`,
 `NOSTALGIA_SETTINGS_PATH`, `XDG_CONFIG_HOME`, and `HOME` as the variables that resolve one; it
 does not claim no player is running, since the player may be running with an environment this
@@ -3989,6 +3993,9 @@ CLI flags.
 - `every_command_parses_back_from_its_wire_line` (in `src/ipc.rs`)
 - `each_command_maps_to_its_player_message` (in `src/ipc.rs`)
 - `remote_window_commands_toggle_the_separate_windows` (in `src/ui/tests/window_tests.rs`)
+- `remote_repeat_command_flips_the_repeat_flag` (in `src/ui/tests/transport_tests.rs`)
+- `remote_shuffle_command_flips_the_shuffle_flag` (in `src/ui/tests/transport_tests.rs`)
+- `remote_always_on_top_command_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/window_tests.rs`)
 - `a_malformed_seek_is_refused` (in `src/ipc.rs`)
 - `remote_seek_seeks_a_loaded_preview_once` (in `src/ui/tests/seek_preview_tests.rs`)
 - `remote_seek_without_a_loaded_preview_does_nothing` (in `src/ui/tests/seek_preview_tests.rs`)
@@ -4028,7 +4035,9 @@ the transient panels, the options menu, and how settings, sign-in and playback b
 not carry per-control reference prose — the LCD strip's letter meanings, the ` [Paused]` /
 ` [Stopped]` title suffixes, always-on-top, the equalizer `AUTO` button — because a second copy of
 that reference drifts from the app and a user who reads only the README is told live controls are
-decoration. The two flags `src/cli.rs` accepts are the exception README must keep naming.
+decoration. The CLI flags `src/cli.rs` accepts, `--always-on-top` included, are the exception
+README must keep naming; a flag name is not a control reference, so an occurrence right after `--`
+is not counted as one.
 
 **Enforced by.** `control_reference_prose` in `src/repo_hygiene.rs`, scanning README.md; the
 per-control prose itself lives only in `docs/usage.md`, and the live letters are wired in
@@ -4037,6 +4046,7 @@ per-control prose itself lives only in `docs/usage.md`, and the live letters are
 **Pinned by.**
 - `the_readme_stays_a_summary_of_the_usage_reference` (in `src/repo_hygiene.rs`)
 - `the_usage_prose_scan_flags_a_control_reference_in_the_readme` (in `src/repo_hygiene.rs`)
+- `the_usage_prose_scan_ignores_a_cli_flag_name` (in `src/repo_hygiene.rs`)
 - `the_readme_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
 
 **History.** Reconstructed from the `BUGS.md` entry reporting that README called the `O` and `I`

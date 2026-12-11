@@ -695,6 +695,18 @@ fn toggle_always_on_top_flips_the_flag_and_sets_the_window_level() {
 }
 
 #[test]
+fn remote_always_on_top_command_flips_the_flag_and_sets_the_window_level() {
+    let (mut player, _state) = player_with_window_id();
+    assert!(!player.always_on_top);
+
+    assert_message_schedules_work(&mut player, crate::ipc::Command::AlwaysOnTop.message());
+    assert!(player.always_on_top);
+
+    assert_message_schedules_work(&mut player, crate::ipc::Command::AlwaysOnTop.message());
+    assert!(!player.always_on_top);
+}
+
+#[test]
 fn toggle_always_on_top_without_a_window_id_still_flips_the_flag() {
     let (mut player, _state) = test_player();
     assert_eq!(player.window_id, None);

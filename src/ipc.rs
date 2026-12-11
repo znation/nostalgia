@@ -35,7 +35,8 @@ const MAX_REPLY_BYTES: u64 = 256;
 /// One remote-control command a second invocation can send to a running
 /// player. The set mirrors the transport and window controls Winamp 2.x's
 /// `/PLAY`, `/NEXT`, … switches drive; the two window commands toggle their
-/// separate window open or closed, exactly as the local controls do.
+/// separate window open or closed, and the repeat, shuffle, and
+/// always-on-top commands toggle their flags, exactly as the local controls do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
     /// Start or resume playback.
@@ -60,6 +61,12 @@ pub enum Command {
     PlaylistWindow,
     /// Toggle the separate visualization window open or closed.
     VisualizationWindow,
+    /// Toggle the Repeat flag, like the transport button and its key.
+    Repeat,
+    /// Toggle the Shuffle flag, like the transport button and its key.
+    Shuffle,
+    /// Toggle whether the window stays above other windows.
+    AlwaysOnTop,
     /// Set the volume, as a percentage from 0 (silent) to 100 (full).
     Volume(u8),
     /// Seek the loaded preview to a whole number of seconds from its start.
@@ -83,6 +90,9 @@ impl Command {
             Self::Unshade => "unshade".to_string(),
             Self::PlaylistWindow => "playlist-window".to_string(),
             Self::VisualizationWindow => "visualization-window".to_string(),
+            Self::Repeat => "repeat".to_string(),
+            Self::Shuffle => "shuffle".to_string(),
+            Self::AlwaysOnTop => "always-on-top".to_string(),
             Self::Volume(level) => format!("volume {level}"),
             Self::Seek(seconds) => format!("seek {seconds}"),
         }
@@ -105,6 +115,9 @@ impl Command {
             Self::Unshade => Message::SetWindowShade(false),
             Self::PlaylistWindow => Message::TogglePlaylistWindow,
             Self::VisualizationWindow => Message::ToggleVisualizationWindow,
+            Self::Repeat => Message::ToggleRepeat,
+            Self::Shuffle => Message::ToggleShuffle,
+            Self::AlwaysOnTop => Message::ToggleAlwaysOnTop,
             // The player's volume is a 0.0–1.0 fraction; the wire uses the
             // same 0–100 percentage the slider shows.
             Self::Volume(level) => Message::VolumeChange(f32::from(level) / 100.0),
@@ -145,6 +158,9 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "unshade" => Command::Unshade,
         "playlist-window" => Command::PlaylistWindow,
         "visualization-window" => Command::VisualizationWindow,
+        "repeat" => Command::Repeat,
+        "shuffle" => Command::Shuffle,
+        "always-on-top" => Command::AlwaysOnTop,
         "volume" => {
             let Some(value) = parts.next() else {
                 return Err("volume needs a level from 0 to 100".to_string());
@@ -581,6 +597,9 @@ mod tests {
             Command::Unshade,
             Command::PlaylistWindow,
             Command::VisualizationWindow,
+            Command::Repeat,
+            Command::Shuffle,
+            Command::AlwaysOnTop,
             Command::Volume(0),
             Command::Volume(42),
             Command::Volume(100),
@@ -622,6 +641,12 @@ mod tests {
         assert!(matches!(
             Command::VisualizationWindow.message(),
             Message::ToggleVisualizationWindow
+        ));
+        assert!(matches!(Command::Repeat.message(), Message::ToggleRepeat));
+        assert!(matches!(Command::Shuffle.message(), Message::ToggleShuffle));
+        assert!(matches!(
+            Command::AlwaysOnTop.message(),
+            Message::ToggleAlwaysOnTop
         ));
         match Command::Volume(25).message() {
             Message::VolumeChange(volume) => assert_eq!(volume, 0.25),

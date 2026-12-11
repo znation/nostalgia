@@ -85,6 +85,9 @@ mod tests {
             "--unshade",
             "--playlist-window",
             "--visualization-window",
+            "--repeat",
+            "--shuffle",
+            "--always-on-top",
             "--volume",
             "--seek",
         ] {
@@ -123,7 +126,9 @@ mod tests {
     /// Markers that only appear in per-control usage prose — the letters' meaning,
     /// the window-title state suffixes, the equalizer `AUTO` button, always-on-top.
     /// None belongs in README.md's summary; all of them are documented in
-    /// `docs/usage.md`.
+    /// `docs/usage.md`. A CLI flag that contains a marker (`--always-on-top`) is a
+    /// flag name, not a control reference, so an occurrence right after `--` is
+    /// ignored.
     fn control_reference_prose(text: &str) -> Vec<&'static str> {
         const MARKERS: [&str; 6] = [
             "decorative",
@@ -136,8 +141,22 @@ mod tests {
         MARKERS
             .iter()
             .copied()
-            .filter(|marker| text.contains(marker))
+            .filter(|marker| {
+                text.match_indices(marker)
+                    .any(|(index, _)| !text[..index].ends_with("--"))
+            })
             .collect()
+    }
+
+    /// A CLI flag whose name contains a marker is not per-control prose: the
+    /// README must name `--always-on-top` among the flags it documents.
+    #[test]
+    fn the_usage_prose_scan_ignores_a_cli_flag_name() {
+        assert!(control_reference_prose("`--always-on-top` sends the command").is_empty());
+        assert_eq!(
+            control_reference_prose("whose `A` toggles always-on-top"),
+            vec!["always-on-top"]
+        );
     }
 
     /// The scan catches the prose it exists to catch. The first three lines are

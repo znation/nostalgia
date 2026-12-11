@@ -58,6 +58,7 @@ Remote control (sent to the running player):
   --next, --prev, --next-album, --prev-album
   --shade, --unshade
   --playlist-window, --visualization-window
+  --repeat, --shuffle, --always-on-top
   --volume <0-100>
   --seek <seconds>
 
@@ -90,6 +91,9 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--unshade" => CliAction::Remote(Command::Unshade),
         "--playlist-window" => CliAction::Remote(Command::PlaylistWindow),
         "--visualization-window" => CliAction::Remote(Command::VisualizationWindow),
+        "--repeat" => CliAction::Remote(Command::Repeat),
+        "--shuffle" => CliAction::Remote(Command::Shuffle),
+        "--always-on-top" => CliAction::Remote(Command::AlwaysOnTop),
         "--volume" => return volume_action(&first, args),
         "--seek" => return seek_action(&first, args),
         _ => return CliAction::Unrecognized(first),
@@ -303,6 +307,12 @@ mod tests {
             run(&["--visualization-window"]),
             CliAction::Remote(Command::VisualizationWindow)
         );
+        assert_eq!(run(&["--repeat"]), CliAction::Remote(Command::Repeat));
+        assert_eq!(run(&["--shuffle"]), CliAction::Remote(Command::Shuffle));
+        assert_eq!(
+            run(&["--always-on-top"]),
+            CliAction::Remote(Command::AlwaysOnTop)
+        );
     }
 
     #[test]
@@ -366,6 +376,13 @@ mod tests {
                 extra: "43".into(),
             }
         );
+        assert_eq!(
+            run(&["--repeat", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--repeat".into(),
+                extra: "now".into(),
+            }
+        );
     }
 
     #[test]
@@ -408,6 +425,9 @@ mod tests {
             "--unshade",
             "--playlist-window",
             "--visualization-window",
+            "--repeat",
+            "--shuffle",
+            "--always-on-top",
             "--volume",
             "--seek",
             "APPLE_MUSIC_DEVELOPER_TOKEN",
