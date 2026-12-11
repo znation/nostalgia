@@ -1,4 +1,5 @@
-//! Tests for the chrome style builders in [`super`]: the bevel/shadow/face helpers and the widget styles.
+//! Tests for the chrome style builders in [`super`]: the bevel/shadow/face
+//! helpers and the widget styles.
 
 use super::*;
 

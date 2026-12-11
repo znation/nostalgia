@@ -393,7 +393,7 @@ impl AppleMusicService {
     /// user token names.
     ///
     /// A signed-in service answers from the storefront-scoped catalog through
-    /// [`rest::RestLibrary::search_catalog`](crate::apple_music::rest::RestLibrary::search_catalog);
+    /// [`RestLibrary::search_catalog`](crate::apple_music::rest::RestLibrary::search_catalog);
     /// the storefront comes from the stored user token's `storefront` claim
     /// (see [`user_token_storefront`]). Unlike a library search, a signed-out
     /// service answers nothing: the catalog is not the sample library, so

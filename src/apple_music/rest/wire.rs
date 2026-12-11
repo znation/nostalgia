@@ -126,8 +126,8 @@ struct SearchResults {
     songs: Option<SearchCollection>,
 }
 
-/// A search response's songs collection (`library-songs` or `songs`): the same `{ "data": [...], "next": ... }`
-/// shape as a top-level browse collection.
+/// A search response's songs collection (`library-songs` or `songs`): the same
+/// `{ "data": [...], "next": ... }` shape as a top-level browse collection.
 #[derive(Deserialize)]
 struct SearchCollection {
     data: Vec<Resource>,

@@ -88,9 +88,10 @@ pub struct SavedPlaylist {
 /// [`crate::apple_music::AppleMusicService`]) before saving. `current_track` is the last-played
 /// track id, held in [`AppState`]: the snapshot carries it straight from the state, and `apply_to`
 /// restores the track stopped with a blank elapsed readout, the state Stop leaves, and carries the
-/// whole-second resume position ([`AppState::resume_positions`]) as the file's `resume-<id>=<seconds>`
-/// line, replayed into the next launch's state. `Default` mirrors [`AppState::default`] plus elapsed,
-/// shown, unpinned, unshaded, and unsigned-in, so if one starting value changes the other must
+/// whole-second resume position ([`AppState::resume_positions`]) as the file's
+/// `resume-<id>=<seconds>` line, replayed into the next launch's state.
+/// `Default` mirrors [`AppState::default`] plus elapsed, shown, unpinned,
+/// unshaded, and unsigned-in, so if one starting value changes the other must
 /// change with it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {

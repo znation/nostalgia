@@ -1,4 +1,5 @@
-//! Tests for the in-memory sample library: its construction order, its indexed lookups, and its content contract.
+//! Tests for the in-memory sample library: its construction order, its indexed
+//! lookups, and its content contract.
 
 use super::*;
 
