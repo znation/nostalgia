@@ -579,7 +579,8 @@ static WINAMP_THEME: OnceLock<Theme> = OnceLock::new();
 /// including each slider tick — and `Theme::custom` allocates its `Arc` and
 /// generates the full extended palette each time it runs. Caching the theme
 /// here turns that per-rebuild construction into an `Arc` clone; the palette
-/// never changes, so every rebuild can share one instance.
+/// is installed once at launch before the first view and does not change
+/// afterward, so every rebuild can share one instance.
 fn cached_theme() -> &'static Theme {
     WINAMP_THEME.get_or_init(|| Theme::custom("Winamp", palette()))
 }
@@ -610,10 +611,10 @@ mod tests {
     }
 
     // The named-color test above pins four of the palette's six slots; the
-    // remaining two, `warning` and `danger`, are inline literals rather than
-    // named constants, so nothing read them and an accidental swap or edit
-    // would clear the whole suite while iced's extended palette rendered the
-    // wrong amber/red ramp for a future error state. Pin the documented
+    // remaining two, `warning` and `danger`, are inline literals in `palette`
+    // with no named accessor, so an accidental swap or edit would clear the
+    // whole suite while iced's extended palette rendered the wrong amber/red
+    // ramp for a future error state. Pin the documented
     // conventional values, and that the two stay distinct from each other and
     // from the success green.
     #[test]
@@ -665,14 +666,14 @@ mod tests {
         assert_ne!(row_highlight(), lcd_inset_black());
     }
 
-    // The tests above read each palette slot against the named constant that
-    // feeds it, so a constant and its reader can drift together and clear the
-    // suite. The base-skin RGB values are this project's visual contract — a
-    // Winamp 2.x clone lives or dies on its palette — and the remaining named
-    // colors are read only constant-to-constant (or by inline widget
-    // closures iced exposes no way to introspect). Pin every literal here,
-    // plus the bevel and button-face orderings their doc comments promise, so
-    // an accidental recolor is caught rather than shipped.
+    // The named-color tests above compare accessors with one another, so a
+    // recolored `Colors` field still passes them. The base-skin RGB values
+    // are this project's visual contract — a Winamp 2.x clone lives or dies
+    // on its palette — and the remaining named colors are read only
+    // accessor-to-accessor (or by inline widget closures iced exposes no way
+    // to introspect). Pin every literal here, plus the bevel and button-face
+    // orderings their doc comments promise, so an accidental recolor is
+    // caught rather than shipped.
     #[test]
     fn base_skin_colors_keep_their_documented_literal_values() {
         assert_eq!(window_background(), Color::from_rgb8(53, 53, 84));

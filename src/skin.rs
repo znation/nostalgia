@@ -2,10 +2,11 @@
 //!
 //! A `.wsz` is a zip archive of classic-skin bitmaps plus two text color
 //! tables. [`Skin::load`] reads the zip and decodes the uncompressed
-//! (`BI_RGB`) 8- and 24-bit BMPs a classic skin uses; nothing in the UI reads
-//! a pack yet. A pack is untrusted input from disk, so the loader caps the
-//! archive's entry count and declared sizes and rejects any other BMP depth or
-//! compression before allocating pixel storage.
+//! (`BI_RGB`) 8- and 24-bit BMPs a classic skin uses. The launch reads the pack
+//! named by the saved `skin=` path and maps its colors into the chrome palette;
+//! no view draws the pack's bitmaps yet. A pack is untrusted input from disk, so
+//! the loader caps the archive's entry count and declared sizes and rejects any
+//! other BMP depth or compression before allocating pixel storage.
 
 use std::collections::BTreeMap;
 use std::fmt;
