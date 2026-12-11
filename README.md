@@ -24,8 +24,8 @@ spectrum, oscilloscope, or blank visualizer; transport with Repeat and Shuffle; 
 equalizer presets; Preferences for fade-out, title format, output device, and .wsz skin pack;
 window-shade mode) and an artist → album → song browser with search, sorts, context menus, saved
 playlists mirrored to Apple Music when signed in, per-song notes, Play URL, and flat views, plus
-separate playlist editor and visualization windows (the latter live and fullscreen) that remember
-their open state, screen positions, and, for the playlist, its size. A settings file persists
+separate playlist editor and visualization windows (the latter live, fullscreen-capable, and
+resizable) that remember their open state, screen positions, and sizes. A settings file persists
 those preferences plus equalizer presets, played-track resume, lists, sign-in, notes, and keys;
 cached rows serve failed fetches marked stale, and Apple Music and preview playback sit behind
 injectable seams with sample-library and silence fallbacks.
