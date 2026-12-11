@@ -320,7 +320,7 @@ fn settings_write_report(path: &Path, error: &std::io::Error) -> String {
 /// Returns the error creating the tree failed with, reported by the
 /// [`SettingsWriter for FileStore`] save like `create_dir_all`'s was.
 #[cfg(unix)]
-fn create_owner_only_dir(directory: &Path) -> io::Result<()> {
+pub(super) fn create_owner_only_dir(directory: &Path) -> io::Result<()> {
     use std::os::unix::fs::DirBuilderExt;
 
     let mut builder = std::fs::DirBuilder::new();
@@ -332,7 +332,7 @@ fn create_owner_only_dir(directory: &Path) -> io::Result<()> {
 /// Directory permission bits do not apply on non-Unix platforms, so the tree
 /// is created the default-way like `create_dir_all` built it.
 #[cfg(not(unix))]
-fn create_owner_only_dir(directory: &Path) -> io::Result<()> {
+pub(super) fn create_owner_only_dir(directory: &Path) -> io::Result<()> {
     std::fs::DirBuilder::new().recursive(true).create(directory)
 }
 

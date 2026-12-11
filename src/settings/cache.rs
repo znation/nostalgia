@@ -122,10 +122,17 @@ impl BrowseCache {
 
 /// [`write_atomically`] after making sure the settings directory exists: on a
 /// first launch the settings file may not have been written yet, and the
-/// cache must not fail (and report) for that alone.
+/// cache must not fail (and report) for that alone. The tree is built
+/// owner-only like the settings save's own ([`super::file_store::
+/// create_owner_only_dir`]): a first launch's boot fetch can land and write
+/// the cache before the first save runs, so a directory built with the
+/// platform default mode would stay umask-permissive for good — the save
+/// deliberately leaves an existing directory's mode alone — and the
+/// token-bearing settings file the user later signs in with would sit in a
+/// group- or world-accessible directory.
 fn write_cache(path: &Path, text: &str) -> io::Result<()> {
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
+        super::file_store::create_owner_only_dir(dir)?;
     }
     write_atomically(path, text)
 }
@@ -240,6 +247,36 @@ mod tests {
         cache.write_level(LEVEL_ARTISTS, &artists());
         let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("rewritten");
         assert_eq!(read, vec![uncached_artist_count()]);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    // A first launch's boot fetch can land — and write the cache — before
+    // the first settings save runs, so the tree the cache builds is the one
+    // that will hold the later token-bearing settings file. It must be the
+    // same owner-only tree the save builds: the save leaves an existing
+    // directory's mode alone, so a umask-permissive directory here would
+    // never be tightened.
+    #[cfg(unix)]
+    #[test]
+    fn a_first_launch_cache_write_creates_the_settings_tree_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let root = scratch_dir("owner-only");
+        let cache = BrowseCache::beside_settings(Some(&root.join("a/b/settings.ini")));
+
+        cache.write_level(LEVEL_ARTISTS, &artists());
+
+        for component in ["a", "a/b"] {
+            let mode = std::fs::metadata(root.join(component))
+                .expect("the cache built the settings tree")
+                .permissions()
+                .mode();
+            assert_eq!(
+                mode & 0o077,
+                0,
+                "group/world bits set on {component}: {mode:o}"
+            );
+        }
         std::fs::remove_dir_all(&root).unwrap();
     }
 

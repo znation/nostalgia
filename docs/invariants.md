@@ -378,13 +378,18 @@ live ones. When the cache holds nothing usable for the level — no file, a corr
 rows — the report behavior is unchanged: the buffer empties and the report is stored. The note is
 dropped by every later store, clear, or fail, so a refreshed live list never keeps the stale
 marker. Writes go through `settings::atomic_write`, so a crash mid-write leaves the previous
-cache intact; the cached Playlists rows hold the library's own playlists alone (the saved
+cache intact, and the write builds a missing settings directory (and every missing component
+above it) owner-only, exactly like the settings save, because a first launch's boot fetch can
+write the cache before the first save runs; the cached Playlists rows hold the library's own playlists alone (the saved
 sentinel rows are not cached rows), and derived display data the model types mark `#[serde(skip)]`
 (album counts, album running times) read back zeroed, with the serving store recomposing the
 labels from that shape.
 
 **Enforced by.** `crate::settings::cache::BrowseCache` in `src/settings/cache.rs` (the JSON map
-read/rewrite, best-effort on both sides) and `FileStore::cache_path` in
+read/rewrite, best-effort on both sides; the owner-only tree build through
+`FileStore`'s `create_owner_only_dir`, test
+`a_first_launch_cache_write_creates_the_settings_tree_owner_only` in
+`src/settings/cache.rs`) and `FileStore::cache_path` in
 `src/settings/file_store.rs` (the path derivation). The `*Loaded` handlers in
 `src/ui/handlers/browse/fetch.rs` call `BrowseCache::write_level` after storing; the
 `*LoadFailed` handlers call `fail_serving_cache`, which reads the level and either serves it
@@ -1386,7 +1391,13 @@ umask — `src/settings/file_store.rs`'s `create_owner_only_dir`, tests
 `file_store_leaves_an_existing_settings_directory_mode_alone` in
 `src/settings/file_store/tests.rs`), so a permissive
 umask cannot make the directory holding the token-bearing file and its staged
-replacements group- or world-accessible; an existing directory's mode is left
+replacements group- or world-accessible. The offline browse cache's write
+builds a missing settings tree the same way, because on a first launch the
+boot fetch's cache write can land before the first save
+(`src/settings/cache.rs`'s `write_cache` calls the same
+`create_owner_only_dir`; test
+`a_first_launch_cache_write_creates_the_settings_tree_owner_only` in
+`src/settings/cache.rs`); an existing directory's mode is left
 untouched. The last-played track is a plain `apply_to` field,
 not one of the UI-owned values: the id is held in `AppState` (`current_track`), `from_state`
 carries it straight from the snapshot, and the boot `apply_to` restores the track stopped with a
