@@ -100,15 +100,12 @@ fn a_next_page_is_followed_and_both_pages_are_returned_in_order() {
             },
         ]
     );
-    let calls = stub.calls();
-    assert_eq!(calls.len(), 2);
-    assert_eq!(
-        calls[0].0,
-        "https://api.music.apple.com/v1/me/library/artists"
-    );
-    assert_eq!(
-        calls[1].0,
-        "https://api.music.apple.com/v1/me/library/artists?offset=1"
+    assert_call_urls(
+        &stub,
+        &[
+            "https://api.music.apple.com/v1/me/library/artists",
+            "https://api.music.apple.com/v1/me/library/artists?offset=1",
+        ],
     );
 }
 
