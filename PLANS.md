@@ -106,6 +106,12 @@ length the next Shift+Stop uses; Part 2: picking a device (fake enumeration)
 issues `SetDevice` and the fake worker records the reopen; Escape closes;
 `make check` passes.
 
+**Needs review 2026-12-11 by feature: too large for one run**
+Part 2 alone — a cpal device-enumeration seam, `audio_device=` persistence, and
+`Command::SetDevice` reopening the sink and reinstalling the preview in
+`src/audio/player/worker.rs` — is a full run's worth of audio-core work, on top
+of the Part 1 panel, title-format text input, and `fade_out_secs` refactor.
+
 ### Configurable keymap (planned 2026-12-04 by the plan role)
 
 **Why:** `src/ui/shortcuts.rs` hardcodes the classic Winamp table; a user on a
