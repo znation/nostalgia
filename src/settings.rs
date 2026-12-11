@@ -1,22 +1,23 @@
 //! The user's mixer and equalizer settings, persisted across launches.
 //!
-//! [`Settings`] is a small snapshot of the values the player keeps while it runs: the last-played
-//! track id, the volume, balance, Repeat, Shuffle, and Manual playlist advance flags, the
-//! equalizer's on/off and AUTO states, preamp, band gains, and selected preset, the equalizer's
+//! [`Settings`] is a small snapshot of the values the player keeps while it runs: the mixer and
+//! equalizer values held in [`AppState`] (volume, balance, the Repeat, Shuffle, and Manual
+//! playlist advance flags, the equalizer's on/off and AUTO states, preamp, band gains, and
+//! selected preset), the last-played track id, its whole-second resume position, and the user's
+//! per-song notes, plus the UI-owned values the player restores from the file: the equalizer's
 //! saved custom presets, the Now Playing readout's elapsed/remaining mode, the visualizer's
-//! spectrum/scope/off mode, the title's autoscroll choice, the equalizer and library panels'
-//! shown/hidden choices, the always-on-top flag, the window-shade mode, the window's last screen
+//! spectrum/scope/off mode, the title's autoscroll choice and format, the equalizer and library
+//! panels' shown/hidden choices, the playlist and visualization windows' open states and last
+//! positions, the always-on-top flag, the window-shade mode, the main window's last screen
 //! position, the library's top-level browse list, the player's saved playlists and recently-played
-//! track ids, and the saved `MusicKit` sign-in's user token. The mixer and
-//! equalizer values (volume, balance, the Repeat, Shuffle, and Manual playlist
-//! advance flags, the equalizer's on/off and AUTO states, preamp, band gains,
-//! and selected preset) and the last-played track id live in [`AppState`];
-//! every other value lives on the UI's
-//! `WinampPlayer` (the token through its [`crate::apple_music::AppleMusicService`]), so the player
-//! sets it on its snapshot before saving and restores it after
-//! loading. The file-backed store lives in [`file_store`], the text format in the private `text`
-//! module, the writer seam in [`seam`], and [`writer::BackgroundWriter`] runs the blocking write on
-//! a worker thread in production.
+//! track ids, the fade-out length, the keyboard overrides, the chosen output device and `.wsz`
+//! skin path, and the saved `MusicKit` sign-in's user token. The mixer and equalizer values, the
+//! last-played track id, its resume position, and the per-song notes live in [`AppState`]; every
+//! other value except the `MusicKit` token lives on the UI's `WinampPlayer` (the token lives
+//! behind its [`crate::apple_music::AppleMusicService`] session), so the player sets it on its
+//! snapshot before saving and restores it after loading. The file-backed store lives in
+//! [`file_store`], the text format in the private `text` module, the writer seam in [`seam`], and
+//! [`writer::BackgroundWriter`] runs the blocking write on a worker thread in production.
 //!
 //! [`file_store::FileStore`] loads the snapshot from a line-based text file
 //! at startup and rewrites it whenever the UI changes one of those values.
@@ -72,30 +73,27 @@ pub struct SavedPlaylist {
 }
 
 /// The persisted values the next launch restores: the mixer and equalizer
-/// subset of [`AppState`], the last-played track id, and the UI-owned readout
-/// mode, visualizer mode, marquee autoscroll, equalizer and library panel choices,
-/// always-on-top flag, shade mode, window screen position, visualization
-/// window open state, top-level browse list, and the saved `MusicKit`
-/// sign-in's user token.
+/// subset of [`AppState`], the last-played track id, its resume position, and
+/// the user's per-song notes, plus the UI-owned values the player copies onto
+/// the snapshot and restores from it at boot.
 ///
 /// The fields are private; build a state-backed snapshot with [`Settings::from_state`] and restore
-/// it with [`Settings::apply_to`]. `time_display_remaining`, `visualizer_mode`, `autoscroll`,
-/// `eq_panel_visible`, `library_panel_visible`, `playlist_window_visible`,
-/// `visualization_window_visible`, `always_on_top`, `shade`, `window_position`,
-/// `playlist_window_position`, `library_view`, and `music_kit_user_token`, like `eq_custom_presets`, `saved_playlists`, and
-/// `recently_played`, are not held in [`AppState`]: `from_state` leaves them at their defaults —
-/// the elapsed readout, the spectrum visualizer, the autoscrolling title, both panels shown, the
-/// playlist and visualization windows closed, an unpinned, unshaded window with no known
-/// position, Artists, no token, and empty lists — and the
-/// player overwrites them from its own values (the token through its
+/// it with [`Settings::apply_to`]. The player also owns the custom presets, saved playlists,
+/// recently-played ids, the `MusicKit` token, the readout and visualizer modes, autoscroll, the
+/// title format, keyboard overrides and fade length, panel visibility, the extra windows' open
+/// states and positions, always-on-top, shade, `library_view`, the audio device, and the skin:
+/// `from_state` leaves them at their defaults — empty lists, elapsed, the spectrum visualizer, an
+/// autoscrolling title with the built-in naming, the classic keyboard table, the default fade
+/// length, both panels shown, both extra windows closed, an unpinned, unshaded window with no
+/// known position, Artists, the host's default output device, the base skin, and no token — and
+/// the player overwrites them from its own values (the token through its
 /// [`crate::apple_music::AppleMusicService`]) before saving. `current_track` is the last-played
 /// track id, held in [`AppState`]: the snapshot carries it straight from the state, and `apply_to`
 /// restores the track stopped with a blank elapsed readout, the state Stop leaves, and carries the
 /// whole-second resume position ([`AppState::resume_positions`]) as the file's
-/// `resume-<id>=<seconds>` line, replayed into the next launch's state.
-/// `Default` mirrors [`AppState::default`] plus elapsed, shown, unpinned,
-/// unshaded, and unsigned-in, so if one starting value changes the other must
-/// change with it.
+/// `resume-<id>=<seconds>` line, replayed into the next launch's state; [`AppState::notes`]
+/// likewise rides straight through. `Default` mirrors [`AppState::default`] plus that UI-owned
+/// group's starting values, so if one starting value changes the other must change with it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Settings {
     volume: f32,
@@ -192,10 +190,13 @@ pub struct Settings {
 impl Default for Settings {
     /// The same starting values as [`AppState::default`]: half volume, a
     /// centered balance, no track loaded, the toggles off, and the equalizer
-    /// off with AUTO off, a flat curve, and no preset, plus the elapsed
-    /// readout mode, the spectrum visualizer, an autoscrolling title, both
-    /// panels, and an unpinned,
-    /// unshaded window. A missing or unreadable settings file starts here.
+    /// off with AUTO off, a flat curve, and no preset, plus the UI-owned
+    /// group's defaults — elapsed, the spectrum visualizer, an autoscrolling
+    /// title with the built-in naming, the classic keyboard table, the default
+    /// fade length, both panels shown, both extra windows closed, an unpinned,
+    /// unshaded window with no known position, Artists, the host's default
+    /// output device, the base skin, and no token. A missing or unreadable
+    /// settings file starts here.
     fn default() -> Self {
         Self {
             volume: 0.5,

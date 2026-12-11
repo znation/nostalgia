@@ -75,8 +75,8 @@ pub(in crate::ui) struct WinampPlayer {
     /// closed. `Message::ToggleVisualizationWindow` opens one with
     /// `iced::window::open` and stores the returned id;
     /// `Message::WindowClosed` clears it when the window manager closes the
-    /// window. Its open state is not persisted yet, so a relaunch starts with
-    /// no visualization window.
+    /// window. Its open state is saved with the settings and restored at boot
+    /// so a relaunch reopens the window.
     pub(in crate::ui) visualization_window: Option<iced::window::Id>,
     /// Whether the visualization window is in fullscreen mode. A double click
     /// on the field flips it and asks the window system to follow; Escape and
