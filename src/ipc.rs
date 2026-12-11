@@ -10,6 +10,7 @@
 //! with an error rather than acted on.
 
 use std::ffi::OsString;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
 
@@ -147,6 +148,60 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
     Ok(command)
 }
 
+/// Why [`send`] could not deliver one command to the running player.
+///
+/// The two problems need different error lines: a player that is not there
+/// and a player that answered but refused the command are not the same, and
+/// reporting the second as the first sends the reader looking for a process
+/// that is already running.
+#[derive(Debug)]
+pub(crate) enum SendFailure {
+    /// No player answered at the socket: the connect, write, or read failed.
+    Unreachable(io::Error),
+    /// A player answered, but did not accept the command; this is its reason.
+    Refused(String),
+}
+
+impl SendFailure {
+    /// The one error line `main` prints for this failure, naming the socket
+    /// path and which of the two problems it was.
+    pub(crate) fn report(&self, path: &Path) -> String {
+        match self {
+            Self::Unreachable(error) => format!(
+                "nostalgia: no running player answered at {}: {error}",
+                path.display()
+            ),
+            Self::Refused(reason) => format!(
+                "nostalgia: the player at {} did not accept the command: {reason}",
+                path.display()
+            ),
+        }
+    }
+}
+
+/// Classifies the listener's reply to `command`: `None` when it accepted the
+/// command, or the reason to carry in [`SendFailure::Refused`].
+///
+/// The listener prefixes its reasons with `error:`, which is protocol framing
+/// rather than part of the reason, so it is stripped for the client's line.
+/// An empty reply means the connection closed before the listener answered;
+/// any other reply is echoed `Debug`-escaped because it came from whatever
+/// owns the socket, not from this program's listener.
+fn refusal(reply: &str, command: Command) -> Option<String> {
+    let reply = reply.trim();
+    if reply == format!("ok {}", command.line()) {
+        return None;
+    }
+    if reply.is_empty() {
+        return Some("the player closed the connection without a reply".to_string());
+    }
+    match reply.strip_prefix("error:") {
+        Some(reason) if !reason.trim().is_empty() => Some(reason.trim().to_string()),
+        Some(_) => Some("the player sent an empty error reply".to_string()),
+        None => Some(format!("the player answered {reply:?}, not an acceptance")),
+    }
+}
+
 /// The socket path for the resolved environment: `$XDG_RUNTIME_DIR` joined
 /// with [`SOCKET_FILE_NAME`], or else the same file beside the settings file.
 ///
@@ -218,7 +273,7 @@ mod unix {
     use std::sync::mpsc::{Receiver, Sender};
     use std::time::Duration;
 
-    use super::{MAX_COMMAND_BYTES, MAX_REPLY_BYTES, Message};
+    use super::{MAX_COMMAND_BYTES, MAX_REPLY_BYTES, Message, SendFailure};
 
     /// How long one client gets to send its line or read its reply. A client
     /// that connects and then stalls must not hold the accepting thread, which
@@ -327,28 +382,29 @@ mod unix {
     ///
     /// # Errors
     ///
-    /// Returns the connection or write error when no player answers (the usual
-    /// `ConnectionRefused`/`NotFound` when none is running), or an error
-    /// carrying the listener's refusal when it rejects the command.
-    pub(crate) fn send(path: &Path, command: super::Command) -> io::Result<()> {
-        let mut stream = UnixStream::connect(path)?;
-        stream.set_read_timeout(Some(IO_TIMEOUT))?;
-        stream.set_write_timeout(Some(IO_TIMEOUT))?;
-        writeln!(stream, "{}", command.line())?;
-        stream.flush()?;
+    /// Returns [`SendFailure::Unreachable`] with the connection or write
+    /// error when no player answers (the usual `ConnectionRefused`/`NotFound`
+    /// when none is running), or [`SendFailure::Refused`] carrying the
+    /// listener's reason when it rejects the command.
+    pub(crate) fn send(path: &Path, command: super::Command) -> Result<(), SendFailure> {
+        let mut stream = UnixStream::connect(path).map_err(SendFailure::Unreachable)?;
+        stream
+            .set_read_timeout(Some(IO_TIMEOUT))
+            .map_err(SendFailure::Unreachable)?;
+        stream
+            .set_write_timeout(Some(IO_TIMEOUT))
+            .map_err(SendFailure::Unreachable)?;
+        writeln!(stream, "{}", command.line()).map_err(SendFailure::Unreachable)?;
+        stream.flush().map_err(SendFailure::Unreachable)?;
 
         let mut reader = std::io::BufReader::new(stream.take(MAX_REPLY_BYTES));
         let mut reply = String::new();
-        reader.read_to_string(&mut reply)?;
-        let reply = reply.trim();
-        if reply == format!("ok {}", command.line()) {
-            Ok(())
-        } else if reply.is_empty() {
-            Err(io::Error::other(
-                "the player closed the connection without a reply",
-            ))
-        } else {
-            Err(io::Error::other(reply.to_string()))
+        reader
+            .read_to_string(&mut reply)
+            .map_err(SendFailure::Unreachable)?;
+        match super::refusal(&reply, command) {
+            None => Ok(()),
+            Some(reason) => Err(SendFailure::Refused(reason)),
         }
     }
 }
@@ -371,11 +427,11 @@ mod unix {
         ))
     }
 
-    pub(crate) fn send(_path: &Path, _command: Command) -> io::Result<()> {
-        Err(io::Error::new(
+    pub(crate) fn send(_path: &Path, _command: Command) -> Result<(), super::SendFailure> {
+        Err(super::SendFailure::Unreachable(io::Error::new(
             io::ErrorKind::Unsupported,
             "remote control needs a Unix-domain socket",
-        ))
+        )))
     }
 }
 
@@ -459,6 +515,55 @@ mod tests {
         for line in ["", "  ", "PLAY", "play now", "nextt", "shade on"] {
             assert!(parse_line(line).is_err(), "{line:?}");
         }
+    }
+
+    #[test]
+    fn an_accepted_reply_is_not_a_refusal() {
+        assert_eq!(refusal("ok next\n", Command::Next), None);
+        assert_eq!(refusal("  ok volume 25\r\n", Command::Volume(25)), None);
+    }
+
+    #[test]
+    fn a_reply_other_than_acceptance_is_reported_as_refused() {
+        assert_eq!(
+            refusal("error: unknown command \"dance\"\n", Command::Play),
+            Some("unknown command \"dance\"".to_string())
+        );
+        assert_eq!(
+            refusal("", Command::Play),
+            Some("the player closed the connection without a reply".to_string())
+        );
+        let unexpected = refusal("hello\n", Command::Play).expect("hello is not an acceptance");
+        assert!(unexpected.contains("\"hello\""), "{unexpected}");
+    }
+
+    #[test]
+    fn a_refusal_report_does_not_claim_no_player_answered() {
+        let path = Path::new("/run/user/1000/nostalgia.sock");
+        let report =
+            SendFailure::Refused("the player is not accepting commands".to_string()).report(path);
+        assert!(report.contains("did not accept the command"), "{report}");
+        assert!(
+            report.contains(path.to_str().expect("a UTF-8 path")),
+            "{report}"
+        );
+        assert!(!report.contains("no running player"), "{report}");
+    }
+
+    #[test]
+    fn an_unreachable_report_names_the_socket_and_the_io_error() {
+        let path = Path::new("/run/user/1000/nostalgia.sock");
+        let report = SendFailure::Unreachable(std::io::Error::new(
+            std::io::ErrorKind::ConnectionRefused,
+            "connection refused",
+        ))
+        .report(path);
+        assert!(report.contains("no running player answered"), "{report}");
+        assert!(
+            report.contains(path.to_str().expect("a UTF-8 path")),
+            "{report}"
+        );
+        assert!(report.contains("connection refused"), "{report}");
     }
 
     #[test]
@@ -550,8 +655,30 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn a_refusal_from_a_running_player_is_not_reported_as_no_player() {
+        let path = test_socket_path();
+        let receiver = spawn_listener(&path).expect("the test listener should start");
+        // Dropping the channel leaves the listener running with nowhere to
+        // deliver the command, so its next reply is a refusal.
+        drop(receiver);
+
+        let failure = send(&path, Command::Play).expect_err("the listener should refuse");
+        match &failure {
+            SendFailure::Refused(reason) => {
+                assert!(reason.contains("not accepting commands"), "{reason}");
+            }
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+        assert!(!failure.report(&path).contains("no running player"));
+
+        let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn sending_with_no_listener_is_an_error() {
         let path = test_socket_path();
-        assert!(send(&path, Command::Play).is_err());
+        let failure = send(&path, Command::Play).expect_err("no listener should fail");
+        assert!(matches!(failure, SendFailure::Unreachable(_)));
     }
 }

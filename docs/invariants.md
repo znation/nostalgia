@@ -3412,10 +3412,15 @@ an unrecognized one — `HELP_TEXT` lists that word as a flag, so calling it unr
 reader to fix the wrong argument. Both messages echo the offending argument `Debug`-escaped, so a
 control or Unicode format character in an argument cannot forge an output line or rewrite terminal
 state, and the message stays two lines. A non-UTF-8 argument is reported lossily
-rather than panicking, because `main` reads `std::env::args_os()`. README.md's usage prose documents
+rather than panicking, because `main` reads `std::env::args_os()`. A remote-control command's
+failure line distinguishes the two cases: a socket no player answered (the connection error is
+named) from a player that answered and refused the command (the listener's reason is named). A
+refusal is never reported as an absent player, and an empty or unexpected reply is a refusal with
+an unexpected reply `Debug`-escaped. README.md's usage prose documents
 those two flags and never claims the program takes no CLI flags.
 
-**Enforced by.** `cli::parse` and `main` (`src/cli.rs`, `src/main.rs`).
+**Enforced by.** `cli::parse` and `main` (`src/cli.rs`, `src/main.rs`), and `ipc::send`,
+`ipc::refusal`, and `SendFailure::report` for remote-control failures (`src/ipc.rs`).
 
 **Pinned by.**
 
@@ -3431,11 +3436,19 @@ those two flags and never claims the program takes no CLI flags.
 - `extra_argument_text_names_the_extra_argument_and_the_flag` (in `src/cli.rs`)
 - `unrecognized_text_escapes_control_and_format_characters` (in `src/cli.rs`)
 - `the_readme_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
+- `an_accepted_reply_is_not_a_refusal` (in `src/ipc.rs`)
+- `a_reply_other_than_acceptance_is_reported_as_refused` (in `src/ipc.rs`)
+- `a_refusal_report_does_not_claim_no_player_answered` (in `src/ipc.rs`)
+- `an_unreachable_report_names_the_socket_and_the_io_error` (in `src/ipc.rs`)
+- `a_refusal_from_a_running_player_is_not_reported_as_no_player` (in `src/ipc.rs`)
+- `sending_with_no_listener_is_an_error` (in `src/ipc.rs`)
 
 **History.** An extra argument after a recognized flag was reported as unrecognized until
 2026-12-04: `nostalgia --help --version` told the reader `--version` was an unrecognized argument
 while `--help`'s own text lists it as a flag. `CliAction::ExtraArgument` and `extra_argument_text`
-name it as an unexpected argument after the flag instead.
+name it as an unexpected argument after the flag instead. Remote-control failures were all
+reported as `no running player answered` until 2026-12-11: a player that answered and refused is
+now named as a refusal.
 
 ## Usage documentation
 

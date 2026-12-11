@@ -117,11 +117,8 @@ fn main() -> iced::Result {
                 );
                 std::process::exit(1);
             };
-            if let Err(error) = ipc::send(&path, command) {
-                eprintln!(
-                    "nostalgia: no running player answered at {}: {error}",
-                    path.display()
-                );
+            if let Err(failure) = ipc::send(&path, command) {
+                eprintln!("{}", failure.report(&path));
                 std::process::exit(1);
             }
             return Ok(());

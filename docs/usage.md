@@ -521,8 +521,11 @@ to it.
 
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
 `--next`, `--prev`, `--next-album`, `--prev-album`, `--shade`, `--unshade`, and
-`--volume <0-100>` each send one command and exit with status 0. When no player answers (or the
-line is refused) the command prints one error line and exits with status 1. The commands behave
+`--volume <0-100>` each send one command and exit with status 0. When no player answers, the
+command's one error line names the socket and the connection failure and exits with status 1.
+When a player answers but refuses the command (or closes without a reply), the line names the
+refusal instead, so a running player is never reported as absent; either failure exits with
+status 1. The commands behave
 exactly like their local controls: `play` and `pause` are the transport's explicit Play and
 Pause, `prev` follows the Previous button's three-second restart rule, `next-album`/`prev-album`
 step to the first song of the next/previous album in the showing list, `shade`/`unshade` do
