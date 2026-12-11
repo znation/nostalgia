@@ -13,6 +13,9 @@ pub(crate) enum BrowseContextAction {
     /// Open the row the menu was opened on: the same step a second left press
     /// or the browse view's `Open` button takes.
     Open,
+    /// Open the File info panel for the row the menu was opened on: the same
+    /// toggle Alt+3 and the LCD strip's `I` run.
+    FileInfo,
     /// Remove the selected row from the showing songs list — the browse view's
     /// `Remove` button.
     Remove,

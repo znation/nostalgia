@@ -188,6 +188,7 @@ fn context_rows_for_lists_each_levels_actions() {
         actions(&CurrentView::Songs),
         [
             BrowseContextAction::Open,
+            BrowseContextAction::FileInfo,
             BrowseContextAction::Remove,
             BrowseContextAction::Clear,
             BrowseContextAction::SaveList,
@@ -195,16 +196,29 @@ fn context_rows_for_lists_each_levels_actions() {
             BrowseContextAction::Reload,
         ]
     );
-    // Every other level gets the two actions that work on any list: Remove,
-    // Clear, and Save list are the browse buttons' songs-view-only edits, so
-    // the menu omits them where their message is a no-op.
+    // The two flat song lists offer File info too, but not the edits that are
+    // the shared Songs buffer's alone: Remove, Clear, and Save list are the
+    // browse buttons' songs-view-only edits, so the menu omits them where
+    // their message is a no-op.
+    for view in [CurrentView::AllSongs, CurrentView::RecentlyPlayed] {
+        assert_eq!(
+            actions(&view),
+            [
+                BrowseContextAction::Open,
+                BrowseContextAction::FileInfo,
+                BrowseContextAction::Sort,
+                BrowseContextAction::Reload,
+            ],
+            "{view:?}"
+        );
+    }
+    // The group and album lists' rows are not songs, so they get the two
+    // actions that work on any list and no File info.
     for view in [
         CurrentView::Artists,
         CurrentView::Albums,
-        CurrentView::AllSongs,
         CurrentView::AllAlbums,
         CurrentView::RecentlyAdded,
-        CurrentView::RecentlyPlayed,
         CurrentView::Playlists,
         CurrentView::Genres,
         CurrentView::Years,
@@ -237,6 +251,41 @@ fn an_open_row_plays_the_selected_song_and_closes_the_menu() {
     // The same message the Open button and a double-click reach: the songs
     // level's open action is the track selection for the selected row.
     assert_track_selected(task, epoch, 1);
+}
+
+#[test]
+fn a_file_info_row_opens_the_panel_for_the_right_clicked_song_and_closes_the_menu() {
+    let (mut player, state) = test_player();
+    let epoch = songs_view(&mut player);
+    // A different track is already playing: File info must name the row the
+    // menu was opened on, not the current track, and playback must not move.
+    seed_current_title(&mut player, &state, "Playing");
+    let _ = right_press(&mut player, epoch, 1);
+
+    let task = run_context_action(&mut player, BrowseContextAction::FileInfo, "ToggleFileInfo");
+
+    assert_no_task(task);
+    assert!(
+        !player.browse_context_open,
+        "a File info row left the menu open"
+    );
+    assert!(
+        player.file_info_visible,
+        "a File info row must open the File info panel"
+    );
+    let (track, format) = player.file_info_track().expect("the row resolves");
+    assert_eq!(track.title, "Two");
+    assert_eq!(track.artist, "The Sample Band");
+    assert_eq!(format, None);
+    // The right press only selected the row, and the row action only toggled
+    // the panel: playback and the showing view stay as they were.
+    assert_eq!(player.songs.selected(), Some(1));
+    assert_eq!(player.current_view, CurrentView::Songs);
+    assert_eq!(
+        state.blocking_lock().current_track.as_deref(),
+        Some("song-1"),
+        "a File info row changed the current track",
+    );
 }
 
 #[test]

@@ -12,9 +12,19 @@ use iced::Task;
 use crate::ui::message::{BrowseContextAction, BrowseContextRow};
 use crate::ui::{CurrentView, Message, WinampPlayer};
 
+/// Whether the showing level's rows are songs: the three lists
+/// `WinampPlayer::file_info_track` resolves a selected song from.
+fn rows_are_songs(view: &CurrentView) -> bool {
+    matches!(
+        view,
+        CurrentView::Songs | CurrentView::AllSongs | CurrentView::RecentlyPlayed
+    )
+}
+
 /// The context menu's rows for the browse level `view`: `Open` and `Reload` on
 /// every level, plus the edits that only make sense on the list the user can
-/// reorder or empty. Only the shared songs buffer (`CurrentView::Songs`) gets
+/// reorder or empty. The song lists also get `File info` for the row the menu
+/// was opened on. Only the shared songs buffer (`CurrentView::Songs`) gets
 /// `Remove`, `Clear`, and `Save list` — the same levels
 /// `handlers::browse::ordering::remove_selected`, `remove_all`, and
 /// `save_list::can_save_showing_list` restrict those three buttons to, so a
@@ -27,6 +37,12 @@ pub(in crate::ui) fn context_rows_for(view: &CurrentView) -> Vec<BrowseContextRo
         label: "Open",
         action: BrowseContextAction::Open,
     }];
+    if rows_are_songs(view) {
+        rows.push(BrowseContextRow {
+            label: "File info",
+            action: BrowseContextAction::FileInfo,
+        });
+    }
     if songs_level {
         rows.extend(
             [
@@ -102,6 +118,7 @@ pub(in crate::ui) fn browse_context_action(
     player.browse_context_open = false;
     let message = match action {
         BrowseContextAction::Open => Message::OpenSelected,
+        BrowseContextAction::FileInfo => Message::ToggleFileInfo,
         BrowseContextAction::Remove => Message::RemoveSelectedBrowse,
         BrowseContextAction::Clear => Message::RemoveAllBrowse,
         BrowseContextAction::Sort => Message::ToggleSortMenu,

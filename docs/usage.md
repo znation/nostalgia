@@ -180,11 +180,15 @@ song list (All Songs or Recently Played) while it is showing. A `Top` button abo
 and opening a list starts it at the top. A right-click on any browse row selects that row and opens a
 transient context menu over the list — Winamp's playlist right-click, on Nostalgia's lists: the menu
 headings read `BROWSE`, and its rows are the browse button row's own actions. Every level offers
-`Open`, `Sort`, and `Reload`; the shared songs list (the `Songs` view) also offers `Remove`, `Clear`,
-and `Save list`, the same three the button row restricts to that view, and the other levels leave them
-out. Choosing a row closes the menu and does exactly what pressing that button does — `Open` opens the
-row you right-clicked (playing the song on a song list, drilling in elsewhere), `Sort` opens the Sort
-panel over the same list without reordering anything, `Save list` opens the naming panel, `Reload`
+`Open`, `Sort`, and `Reload`. The song lists (`Songs`, `All Songs`, and Recently Played) also offer
+`File info`, which opens the File info panel for the row you right-clicked — the same panel Alt+3
+toggles — and the other levels omit it. The shared songs list (the `Songs` view) also offers
+`Remove`, `Clear`, and `Save list`, the same three the button row restricts to that view, and the
+other levels leave them out. Choosing a row closes the menu and does exactly what pressing that
+button does — `Open` opens the row you right-clicked (playing the song on a song list, drilling in
+elsewhere), `File info` opens the File info panel for that row's song with playback unchanged,
+`Sort` opens the Sort panel over the same list without reordering anything, `Save list` opens the
+naming panel, `Reload`
 refetches the library and returns to Artists — and each action keeps its own rules, so `Save list` over
 a loading list opens nothing. The right press itself plays and fetches nothing and changes no view: it
 selects the row and opens the menu, and a press rendered before the list was replaced selects nothing

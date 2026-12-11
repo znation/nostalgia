@@ -51,13 +51,14 @@ fn context_menu_draws_the_heading_and_the_levels_rows() {
     }
     // The songs level is the only one offering the list edits, so the levels'
     // row lists differ and the menu is not one fixed list.
-    assert_eq!(expected_labels(&CurrentView::Songs).len(), 6);
+    assert_eq!(expected_labels(&CurrentView::Songs).len(), 7);
     assert_eq!(expected_labels(&CurrentView::Artists).len(), 3);
     assert_eq!(expected_labels(&CurrentView::Albums).len(), 3);
-    // The flat song lists keep the browse buttons' restriction: their Remove,
-    // Clear, and Save list buttons do not appear there either.
-    assert_eq!(expected_labels(&CurrentView::AllSongs).len(), 3);
-    assert_eq!(expected_labels(&CurrentView::RecentlyPlayed).len(), 3);
+    // The flat song lists offer File info but keep the browse buttons'
+    // restriction: their Remove, Clear, and Save list buttons do not appear
+    // there either.
+    assert_eq!(expected_labels(&CurrentView::AllSongs).len(), 4);
+    assert_eq!(expected_labels(&CurrentView::RecentlyPlayed).len(), 4);
 }
 
 #[test]

@@ -790,11 +790,15 @@ Escape, its `Close` row, and a backdrop click close it without running an action
 
 The rows it lists come from `handlers::browse::context::context_rows_for` and the panel draws
 exactly that list through the same function, so a row on screen is always an action that does
-something for the showing level. `Open` and `Sort` and `Reload` appear on every level; `Remove`,
-`Clear`, and `Save list` appear only on the shared **Songs** buffer, the same `CurrentView::Songs`
-restriction `handlers::browse::ordering::remove_selected`, `remove_all`, and
+something for the showing level. `Open`, `Sort`, and `Reload` appear on every level. `File info`
+appears on the three song levels — `CurrentView::Songs`, `CurrentView::AllSongs`, and
+`CurrentView::RecentlyPlayed`, the same levels `WinampPlayer::file_info_track` resolves a selected
+song from — and maps to the Alt+3 toggle `Message::ToggleFileInfo`, so it opens the panel for the
+row the menu was opened on and leaves playback unchanged. `Remove`, `Clear`, and `Save list` appear
+only on the shared **Songs** buffer, the same `CurrentView::Songs` restriction
+`handlers::browse::ordering::remove_selected`, `remove_all`, and
 `save_list::can_save_showing_list` put on the browse button row's own buttons. Choosing a row closes
-the menu and re-dispatches the message that button publishes — `OpenSelected`,
+the menu and re-dispatches the message that button publishes — `OpenSelected`, `ToggleFileInfo`,
 `RemoveSelectedBrowse`, `RemoveAllBrowse`, `ToggleSortMenu`, `ToggleSaveList`, `ReloadLibrary` — so a
 menu row cannot drift from the button, and each action keeps its own guards (a `Save list` row over a
 loading list opens no panel, a `Clear` row bumps the epoch, an `Open` row dispatches that level's
@@ -818,6 +822,7 @@ holds the three arms (`browse_row_context`, `browse_context_action`, `close_brow
 - `the_close_row_and_escape_close_the_menu_without_running_an_action` (in `src/ui/tests/browse_context_tests.rs`)
 - `context_rows_for_lists_each_levels_actions` (in `src/ui/tests/browse_context_tests.rs`)
 - `an_open_row_plays_the_selected_song_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_file_info_row_opens_the_panel_for_the_right_clicked_song_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_remove_row_drops_the_selected_song_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_clear_row_empties_the_showing_songs_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_sort_row_closes_the_menu_and_opens_the_sort_panel` (in `src/ui/tests/browse_context_tests.rs`)
