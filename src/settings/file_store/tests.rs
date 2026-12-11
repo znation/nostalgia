@@ -294,6 +294,56 @@ fn an_oversized_settings_file_is_refused_without_being_read_or_overwritten() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// The loader refuses a settings file larger than its read cap, so a save must
+// never write one: a large note, title format, or saved playlist would
+// otherwise leave a file the next launch cannot read, resetting every setting
+// and refusing later saves for the whole run.
+#[test]
+fn a_save_over_the_read_cap_is_refused_and_leaves_the_file_alone() {
+    let root = temporary_root("oversized-save");
+    let path = root.join("settings.ini");
+    let store = FileStore::at(path.clone());
+    let settings = varied_settings();
+    store.save(&settings);
+    let good = std::fs::read_to_string(&path).unwrap();
+
+    let mut oversized = varied_settings();
+    oversized
+        .notes
+        .insert("song".to_string(), "x".repeat(MAX_SETTINGS_BYTES as usize));
+    assert!(
+        oversized.to_text().len() as u64 > MAX_SETTINGS_BYTES,
+        "the fixture must be larger than the loader's cap"
+    );
+
+    store.save(&oversized);
+
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        good,
+        "a snapshot the loader would refuse must not replace the saved file"
+    );
+    assert_eq!(store.load(), Some(settings));
+
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// The loader rejects a file over the cap, so the save reports the refusal
+// with the file, the attempted size and the limit rather than a bare error.
+#[test]
+fn oversized_settings_save_report_names_the_file_the_size_and_the_cap() {
+    let report =
+        oversized_settings_save_report(Path::new("/cfg/settings.ini"), MAX_SETTINGS_BYTES + 1);
+
+    assert!(report.contains("/cfg/settings.ini"), "{report}");
+    assert!(
+        report.contains(&(MAX_SETTINGS_BYTES + 1).to_string()),
+        "{report}"
+    );
+    assert!(report.contains(&MAX_SETTINGS_BYTES.to_string()), "{report}");
+    assert!(report.contains("refusing to save"), "{report}");
+}
+
 #[test]
 fn understated_settings_lengths_still_enforce_the_read_cap() {
     for length in [MAX_SETTINGS_BYTES - 1, MAX_SETTINGS_BYTES] {

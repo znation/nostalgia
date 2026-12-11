@@ -1429,7 +1429,11 @@ so a first run still creates the file. A path that is not a regular file (a FIFO
 and a regular file larger than 1 MiB are treated as unreadable too: the non-regular path is
 refused using metadata from the opened handle, with a nonblocking open on Unix so a FIFO
 cannot wait for a writer even when the path changes during load. The read is capped at 1 MiB
-plus one detection byte so an oversized file is not loaded whole. An
+plus one detection byte so an oversized file is not loaded whole. The save side enforces the
+same cap: a snapshot whose encoded text exceeds it is refused before anything is staged, with
+one line naming the file, the attempted size and the limit (`oversized_settings_save_report`),
+leaving any previous file in place — so a save can never produce a file the next launch would
+treat as unreadable, reset to defaults, and refuse to overwrite. An
 unwritable file is logged
 rather than crashing the player. Each save stages the whole snapshot in
 a sibling temp file of the file it writes — opened exclusively, so an entry already sitting at a
@@ -1634,8 +1638,10 @@ handled by
 `handlers::window::window_id_resolved`, which applies the restored level through
 `window_level` once the id exists and, when the restored shade mode is still waiting for its
 launch size, batches in the `iced::window::size` query.
-`settings::file_store::FileStore`'s `SettingsWriter` impl creates the parent directory, stages the
-text with `write_atomically`, and on a failed create or write logs a line naming the path, the OS
+`settings::file_store::FileStore`'s `SettingsWriter` impl creates the parent directory, renders
+the snapshot once (`Settings::to_text`), refuses it through `oversized_settings_save_report` when
+it exceeds `MAX_SETTINGS_BYTES`, stages the text with `write_atomically`, and on a failed create
+or write logs a line naming the path, the OS
 error, what the user loses (settings return to their defaults, or the changes since the last saved
 file are lost) and how to recover (make that path writable, or point `NOSTALGIA_SETTINGS_PATH`
 at a writable file path). `FileStore::load` reads through
@@ -1721,6 +1727,8 @@ arm those controls press.
 - `a_writer_clone_shares_the_failed_read_and_refuses_to_overwrite` (in `src/settings/file_store/tests.rs`)
 - `a_missing_settings_file_still_allows_the_first_save` (in `src/settings/file_store/tests.rs`)
 - `an_oversized_settings_file_is_refused_without_being_read_or_overwritten` (in `src/settings/file_store/tests.rs`)
+- `a_save_over_the_read_cap_is_refused_and_leaves_the_file_alone` (in `src/settings/file_store/tests.rs`)
+- `oversized_settings_save_report_names_the_file_the_size_and_the_cap` (in `src/settings/file_store/tests.rs`)
 - `a_non_regular_settings_path_is_treated_as_unreadable` (in `src/settings/file_store/tests.rs`)
 - `a_fifo_settings_path_does_not_wait_for_a_writer` (in `src/settings/file_store/tests.rs`)
 - `understated_settings_lengths_still_enforce_the_read_cap` (in `src/settings/file_store/tests.rs`)

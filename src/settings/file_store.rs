@@ -280,6 +280,21 @@ fn unreadable_settings_save_report(path: &Path) -> String {
     )
 }
 
+/// The diagnostic for a save refused because the snapshot is larger than the
+/// loader reads back: names the file, the snapshot's size and the limit, and
+/// says the previous file is left alone, so settings that would brick the next
+/// launch say why they were not written instead of silently doing it.
+#[must_use]
+fn oversized_settings_save_report(path: &Path, length: u64) -> String {
+    format!(
+        "refusing to save the settings file {}: the settings are {length} bytes, over the \
+         {MAX_SETTINGS_BYTES} byte limit the loader reads, so the next launch could not read them \
+         back; the previous settings file is left as it was (shorten saved playlists, notes or the \
+         title format to save again)",
+        path.display()
+    )
+}
+
 /// The diagnostic for a settings directory that could not be created: names the
 /// directory, the OS error, what the user loses, and what to change, so a
 /// launch that keeps forgetting its settings says where to look instead of
@@ -446,6 +461,16 @@ impl SettingsWriter for FileStore {
             eprintln!("{}", unreadable_settings_save_report(path));
             return;
         }
+        // The loader refuses a file larger than MAX_SETTINGS_BYTES, so writing
+        // one would leave a file the next launch cannot read: it would start
+        // from defaults and refuse every save for the rest of that run. Refuse
+        // the oversized snapshot here instead, keeping the previous file.
+        let text = settings.to_text();
+        let length = u64::try_from(text.len()).unwrap_or(u64::MAX);
+        if length > MAX_SETTINGS_BYTES {
+            eprintln!("{}", oversized_settings_save_report(path, length));
+            return;
+        }
         if let Some(parent) = settings_parent(path) {
             if let Err(error) = create_owner_only_dir(parent) {
                 eprintln!("{}", settings_dir_create_report(parent, &error));
@@ -475,7 +500,7 @@ impl SettingsWriter for FileStore {
                 return;
             }
         }
-        if let Err(error) = write_atomically(path, &settings.to_text()) {
+        if let Err(error) = write_atomically(path, &text) {
             eprintln!("{}", settings_write_report(path, &error));
         }
     }
