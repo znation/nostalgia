@@ -237,6 +237,41 @@ fn a_saved_chord_replaces_its_actions_default() {
 }
 
 #[test]
+fn a_saved_preferences_chord_replaces_ctrl_p() {
+    let mut keymap = Keymap::default();
+    assert!(keymap.set("preferences", "ctrl+shift+k"));
+    assert!(matches!(
+        message_for_with(
+            &keymap,
+            key_pressed(
+                Key::Character("k".into()),
+                Modifiers::CTRL | Modifiers::SHIFT
+            )
+        ),
+        Some(Message::TogglePreferences)
+    ));
+    assert!(
+        message_for_with(
+            &keymap,
+            key_pressed(Key::Character("p".into()), Modifiers::CTRL)
+        )
+        .is_none(),
+        "Ctrl+P must stop answering after the move"
+    );
+
+    let mut unbound = Keymap::default();
+    assert!(unbound.set("preferences", ""));
+    assert!(
+        message_for_with(
+            &unbound,
+            key_pressed(Key::Character("p".into()), Modifiers::CTRL)
+        )
+        .is_none(),
+        "an empty value must unbind Ctrl+P"
+    );
+}
+
+#[test]
 fn message_for_maps_each_bound_letter() {
     assert_letter_bindings(|letter| {
         message_for(key_pressed(Key::Character(letter.into()), Modifiers::NONE))
@@ -614,6 +649,27 @@ fn message_for_maps_ctrl_j_to_jump_time() {
     ] {
         let event = key_pressed(Key::Character("j".into()), modifiers);
         assert!(message_for(event).is_none(), "{modifiers:?}");
+    }
+}
+
+#[test]
+fn message_for_maps_ctrl_p_to_preferences() {
+    for character in ["p", "P"] {
+        assert_maps!(
+            Key::Character(character.into()),
+            Modifiers::CTRL => Message::TogglePreferences
+        );
+    }
+    for modifiers in [
+        Modifiers::NONE,
+        Modifiers::SHIFT,
+        Modifiers::ALT,
+        Modifiers::LOGO,
+        Modifiers::CTRL | Modifiers::SHIFT,
+        Modifiers::CTRL | Modifiers::ALT,
+        Modifiers::CTRL | Modifiers::LOGO,
+    ] {
+        assert_unbound!(Key::Character("p".into()), modifiers);
     }
 }
 

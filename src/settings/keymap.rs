@@ -199,6 +199,10 @@ pub(crate) const ACTIONS: &[ActionDef] = &[
         defaults: &[chord(character('e'))],
     },
     ActionDef {
+        name: "preferences",
+        defaults: &[controlled(character('p'))],
+    },
+    ActionDef {
         name: "jump-file",
         defaults: &[chord(character('j'))],
     },

@@ -159,6 +159,44 @@ fn ctrl_w_rolls_the_window_up_and_back() {
     assert!(!player.shaded);
 }
 
+// Ctrl+P is the Preferences panel's keyboard route: the same toggle the
+// OPTIONS menu's row publishes. It opens, a second press closes, and while
+// shaded it restores the window before opening the panel.
+#[test]
+fn ctrl_p_opens_and_closes_the_preferences_panel() {
+    use iced::keyboard::{Event, Key, Modifiers, key};
+
+    let (mut player, _state) = player_with_window_id();
+    assert!(!player.preferences_open);
+
+    let ctrl_p = || Event::KeyPressed {
+        key: Key::Character("p".into()),
+        modified_key: Key::Character("p".into()),
+        physical_key: key::Physical::Code(key::Code::KeyP),
+        location: iced::keyboard::Location::Standard,
+        modifiers: Modifiers::CTRL,
+        text: None,
+        repeat: false,
+    };
+    let message = || {
+        let message =
+            super::shortcuts::message_for(ctrl_p()).expect("Ctrl+P must map to a message");
+        assert!(matches!(message, Message::TogglePreferences));
+        message
+    };
+
+    assert_message_schedules_work(&mut player, message());
+    assert!(player.preferences_open);
+
+    assert_message_schedules_no_work(&mut player, message());
+    assert!(!player.preferences_open);
+
+    shade_with_known_size(&mut player);
+    assert_message_schedules_work(&mut player, message());
+    assert!(!player.shaded, "Ctrl+P must restore the window first");
+    assert!(player.preferences_open);
+}
+
 #[test]
 fn t_toggles_the_time_display_from_the_keyboard() {
     use iced::keyboard::{Event, Key, Modifiers, key};

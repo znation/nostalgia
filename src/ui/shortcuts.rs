@@ -24,8 +24,9 @@ use crate::settings::keymap::{ACTIONS, ChordKey, KeyChord, Keymap};
 /// one page at a time, F5 to refetch the library and return to the Artists
 /// list, Ctrl+F to focus the `Search library` box, Ctrl+Z and Ctrl+B to play
 /// the first and last song of the showing list, Ctrl+R to reverse the showing
-/// list, Ctrl+Shift+R to shuffle it, Ctrl+W to toggle window-shade mode, Ctrl+J
-/// to flip the Jump to time panel, Ctrl+A and Ctrl+T to repeat the classic
+/// list, Ctrl+Shift+R to shuffle it, Ctrl+W to toggle window-shade mode, Ctrl+P
+/// to open and close the Preferences panel, Ctrl+J to flip the Jump to time
+/// panel, Ctrl+A and Ctrl+T to repeat the classic
 /// always-on-top and elapsed/remaining toggles, Ctrl+V to arm Stop after
 /// current, Ctrl+Shift+Delete to clear the showing songs list, Ctrl+Up and
 /// Ctrl+Down to step the browse selection bar, Ctrl+F1 to open the About panel,
@@ -297,6 +298,7 @@ fn action_message(action: &str) -> Option<Message> {
         "always-on-top" => Some(Message::ToggleAlwaysOnTop),
         "time-display" => Some(Message::ToggleTimeDisplay),
         "equalizer-panel" => Some(Message::ToggleEqualizerPanel),
+        "preferences" => Some(Message::TogglePreferences),
         "jump-file" => Some(Message::ToggleJumpFile),
         "open-selected" => Some(Message::OpenSelected),
         "back" => Some(Message::Back),
@@ -449,9 +451,10 @@ fn numpad_shortcut(key: &Key, location: Location, modifiers: Modifiers) -> Optio
 ///
 /// Apart from Ctrl+F, Ctrl+Z (play the first song), Ctrl+B (play the last
 /// song), Ctrl+R (reverse the showing list), Ctrl+Shift+R (shuffle it),
-/// Ctrl+Shift+Delete (clear the showing songs list), Ctrl+J (flip the Jump to
-/// time panel), Ctrl+W (toggle window-shade mode), Ctrl+A and Ctrl+T (repeat
-/// the classic always-on-top and elapsed/remaining toggles), Ctrl+V (arm Stop
+/// Ctrl+Shift+Delete (clear the showing songs list), Ctrl+P (open and close the
+/// Preferences panel), Ctrl+J (flip the Jump to time panel), Ctrl+W (toggle
+/// window-shade mode), Ctrl+A and Ctrl+T (repeat the classic always-on-top and
+/// elapsed/remaining toggles), Ctrl+V (arm Stop
 /// after current), Ctrl+Up and Ctrl+Down (step the browse selection bar one row
 /// up or down over the showing list, like the playlist editor's selection
 /// keys), and Ctrl+F1 (open the About panel), a Control, Alt, or Logo chord is

@@ -358,7 +358,8 @@ Ctrl+Z plays the first song of the list Z and B step through
 and Ctrl+B plays its last song. A Ctrl-held click on the Previous or Next button, in the
 transport row, the shade strip, or the library footer, does the same, while a plain click steps one
 song. Ctrl+W rolls the window up into shade mode and back, like the title
-bar's shade button. Delete removes the selected song row from the showing songs list, like
+bar's shade button. Ctrl+P opens and closes the Preferences panel exactly like the OPTIONS
+menu's `Preferences...` row, restoring a shaded window first. Delete removes the selected song row from the showing songs list, like
 Winamp's playlist editor's Remove selected: a no-op with no selection or on any list the shared
 songs buffer does not show, and it rides the same plain-key gate Backspace does: chords keep
 their window-manager meaning, so even Shift does not reach it.
@@ -512,7 +513,7 @@ from a list row and the artist only when the track has one). The skin pack is th
 read. The classic keyboard table is editable
 through `key-<action>=<keysym>` lines in the same file (a hand-edit: there is no menu row for it):
 the action names follow the classic keys — `next`, `previous`, `play`, `pause`, `stop`, `fade-out`,
-`repeat`, `shuffle`, `always-on-top`, `time-display`, `equalizer-panel`, `jump-file`,
+`repeat`, `shuffle`, `always-on-top`, `time-display`, `equalizer-panel`, `preferences`, `jump-file`,
 `open-selected`, `back`, `remove-selected`, `scroll-top`, `scroll-bottom`, `scroll-page-down`,
 `scroll-page-up`, `reload-library`, `volume-up`, `volume-down`, `seek-backward`, `seek-forward`,
 `search`, `first-track`, `last-track`, `reverse-browse`, `randomize-browse`, `window-shade`,

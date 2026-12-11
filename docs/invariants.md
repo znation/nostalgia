@@ -131,8 +131,8 @@ focus to the `Search library` box without submitting a search. Focusing changes 
 list rows or order, selection, typed query, search-active flag, or playback state; typing into the
 focused box edits the query exactly as a click does. Plain F and the Alt+F and Logo+F chords stay
 unbound, and every other Control chord except the player's own (Ctrl+Z, Ctrl+B, Ctrl+R,
-Ctrl+Shift+R, Ctrl+J, Ctrl+W, Ctrl+A, Ctrl+T, Ctrl+V, Ctrl+Shift+Delete, Ctrl+Up, Ctrl+Down,
-and Ctrl+F1) remains the window manager's. Shade mode builds no search box, so Ctrl+F there is a
+Ctrl+Shift+R, Ctrl+P, Ctrl+J, Ctrl+W, Ctrl+A, Ctrl+T, Ctrl+V, Ctrl+Shift+Delete, Ctrl+Up,
+Ctrl+Down, and Ctrl+F1) remains the window manager's. Shade mode builds no search box, so Ctrl+F there is a
 no-op.
 
 **Enforced by.** `views::browse::BROWSE_SEARCH_ID` in `src/ui/views/browse.rs`, passed as the `id`
@@ -916,7 +916,7 @@ extended with the Page Up and Page Down one-page scrolling.
 **Guarantee.** The settings file's `key-<action>=<keysym>` rows may move a configurable classic
 binding or, with an empty value, unbind it. The action names are the settings keymap's table
 (`previous`, `play`, `pause`, `stop`, `fade-out`, `next`, `repeat`, `shuffle`, `always-on-top`,
-`time-display`, `equalizer-panel`, `jump-file`, `open-selected`, `back`, `remove-selected`,
+`time-display`, `equalizer-panel`, `preferences`, `jump-file`, `open-selected`, `back`, `remove-selected`,
 `scroll-top`, `scroll-bottom`, `scroll-page-down`, `scroll-page-up`, `reload-library`,
 `volume-up`, `volume-down`, `seek-backward`, `seek-forward`, `search`, `first-track`,
 `last-track`, `reverse-browse`, `randomize-browse`, `window-shade`, `jump-time`,
@@ -2955,6 +2955,10 @@ Jump to file, Play URL, Preferences, Playlist window, File info, About, and Clos
   Alt+O receives captured key events with the menu open or closed, as does menu
   navigation while open; messages from the covered base
   are discarded, so a focused search box cannot submit behind the menu.
+- Ctrl+P (Control held, without Shift, Alt, or Logo) is the `Preferences...` row's
+  keyboard route: it publishes `Message::TogglePreferences`, so it opens and closes the
+  panel exactly like the row (restoring a shaded window before it opens). Ctrl+Shift+P,
+  Alt+P, Logo+P, Ctrl+Alt+P, Ctrl+Logo+P, and plain P leave the panel untouched.
 - `handlers::window::toggle_options` flips `WinampPlayer::options_visible`. Opening it first calls
   `close_transient_panels`, and while `WinampPlayer::shaded` holds it first calls
   `toggle_window_shade`, so the window restores before the menu draws. The flag is layout-only and
@@ -3046,6 +3050,9 @@ flips `WinampPlayer::marquee_autoscroll`. `options_shortcut` and
 - `options_activate_on_preferences_opens_the_panel_and_closes_the_menu` (in `src/ui/tests/preferences_tests.rs`)
 - `preferences_overlay_draws_its_heading_label_and_close` (in `src/ui/views/tests/chrome.rs`)
 - `preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop` (in `src/ui/views/tests/chrome.rs`)
+- `message_for_maps_ctrl_p_to_preferences` (in `src/ui/shortcuts/tests.rs`)
+- `a_saved_preferences_chord_replaces_ctrl_p` (in `src/ui/shortcuts/tests.rs`)
+- `ctrl_p_opens_and_closes_the_preferences_panel` (in `src/ui/tests/shortcuts_tests.rs`)
 
 **History.** Added 2026-10-26 with the Winamp-style options menu; the menu is transient and
 unpersisted because every row reuses an existing toggle.
@@ -3053,6 +3060,7 @@ Keyboard access and the transient row highlight added 2026-10-26 by the feature 
 The `Autoscroll song name: On/Off` row, the persisted `WinampPlayer::marquee_autoscroll` flag,
 and the `autoscroll=` settings line added 2026-10-29 by the feature role.
 The `Preferences...` row and the Preferences panel added 2026-12-11 by the feature role.
+The Ctrl+P keyboard route for that row added 2026-12-11 by the feature role.
 
 ## File info panel
 
