@@ -168,7 +168,7 @@ where
 }
 
 /// The LCD's large elapsed-readout text style: [`LCD_ELAPSED_SIZE`]px in
-/// [`theme::LCD_GREEN`], matching the color of the line beside it.
+/// [`theme::lcd_green()`], matching the color of the line beside it.
 fn lcd_elapsed_text<'a, Theme, Renderer>(
     fragment: impl iced::widget::text::IntoFragment<'a>,
 ) -> Text<'a, Theme, Renderer>
@@ -181,10 +181,10 @@ where
     Text::new(fragment)
         .size(LCD_ELAPSED_SIZE)
         .font(theme::ui_font())
-        .color(theme::LCD_GREEN)
+        .color(theme::lcd_green())
 }
 
-/// The LCD's text style: 24px in [`theme::LCD_GREEN`], shared by every green
+/// The LCD's text style: 24px in [`theme::lcd_green()`], shared by every green
 /// fragment of the Now Playing line so no branch drifts from another.
 fn lcd_text<'a, Theme, Renderer>(
     fragment: impl iced::widget::text::IntoFragment<'a>,
@@ -198,7 +198,7 @@ where
     Text::new(fragment)
         .size(LCD_TEXT_SIZE)
         .font(theme::ui_font())
-        .color(theme::LCD_GREEN)
+        .color(theme::lcd_green())
 }
 
 /// The transport glyph [`now_playing_row`] draws for `mode`: a green `▶`
@@ -212,19 +212,19 @@ pub(super) fn transport_glyph(mode: TransportMode) -> &'static str {
     }
 }
 
-/// The transport glyph's color: [`theme::LCD_GREEN`] while playing or paused,
-/// and [`theme::LCD_RED`] while stopped. Pure so the exact colors are testable
+/// The transport glyph's color: [`theme::lcd_green()`] while playing or paused,
+/// and [`theme::lcd_red()`] while stopped. Pure so the exact colors are testable
 /// without a renderer.
 pub(super) fn transport_glyph_color(mode: TransportMode) -> Color {
     match mode {
-        TransportMode::Playing | TransportMode::Paused => theme::LCD_GREEN,
-        TransportMode::Stopped => theme::LCD_RED,
+        TransportMode::Playing | TransportMode::Paused => theme::lcd_green(),
+        TransportMode::Stopped => theme::lcd_red(),
     }
 }
 
 /// The large elapsed readout's color: fully transparent while the transport
 /// is stopped for a current track and while the paused readout's blink phase
-/// is hidden, and [`theme::LCD_GREEN`] in every other mode or phase. The
+/// is hidden, and [`theme::lcd_green()`] in every other mode or phase. The
 /// `--:--` placeholder stays green even while stopped: it reports that there
 /// is no track or no known time, not a time to clear. Drawing the stopped
 /// readout transparent rather than removing it keeps its bounds, so the
@@ -234,7 +234,7 @@ pub(super) fn elapsed_readout_color(mode: TransportMode, visible: bool, elapsed:
     match (mode, visible) {
         (TransportMode::Stopped, _) if elapsed != "--:--" => Color::from_rgba(0.0, 0.0, 0.0, 0.0),
         (TransportMode::Paused, false) => Color::from_rgba(0.0, 0.0, 0.0, 0.0),
-        _ => theme::LCD_GREEN,
+        _ => theme::lcd_green(),
     }
 }
 

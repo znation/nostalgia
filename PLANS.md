@@ -472,55 +472,6 @@ returns the color covering more pixels, and the fixture `pledit.txt` and
 `main.bmp`, a 32-bpp BMP, and a pack over the entry/size cap each return
 `Err` whose message names the entry; `make check` passes.
 
-### Skins: load a .wsz skin pack, part 2/4: a runtime palette for the chrome (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing)
-
-**Why:** `src/ui/theme.rs` declares every chrome color as a `pub const`, so
-the value is compiled in and no loaded pack can change one. Before a pack can
-recolor anything, the color set has to become runtime data behind accessor
-functions. This part is a mechanical seam: with no skin installed, every
-color stays exactly today's.
-
-**Approach:**
-
-- In `src/ui/theme.rs`, add `Colors`, one field per color constant
-  (`window_background`, `text`, `title_blue`, `title_bar_fill`, `title_text`,
-  `title_tape`, `title_tape_shadow`, `title_tape_brushed`, `lcd_green`,
-  `lcd_green_dim`, `lcd_red`, `row_highlight`, `playing_row_text`,
-  `panel_edge_light`, `panel_edge_dark`, `window_edge_outline`,
-  `button_face`, `button_face_hovered`, `button_face_pressed`, `button_text`,
-  `button_edge_light`, `led_on`, `led_off`, `lcd_background`,
-  `lcd_inset_black`, `volume_slider_fill`, `balance_slider_fill`,
-  `eq_gain_low`, `eq_gain_mid`, `eq_gain_high`) plus the analyzer colors
-  `analyzer_ramp: [Color; 12]` and `analyzer_peak`. `Colors::base()` returns
-  today's literals.
-- A `static COLORS: OnceLock<Colors>` with `theme::colors() -> &'static Colors`
-  (`get_or_init(Colors::base)`); replace each `pub const NAME: Color` with
-  `pub fn name() -> Color` reading the field (`TEXT` → `text()`,
-  `BUTTON_FACE_PRESSED` → `button_face_pressed()`). No installer yet: part 3/4
-  adds one and installs before the first view.
-- Move `LCD_VISUALIZER_RAMP` and `LCD_VISUALIZER_PEAK_COLOR` out of
-  `src/ui/views/now_playing/visualizer.rs` into that `Colors` value, read by
-  `theme::analyzer_ramp()` and `theme::analyzer_peak()` in
-  `visualizer_bar_segments` and the peak marker.
-- Rewrite every `theme::NAME` use to `theme::name()` across `src/ui` —
-  `bevel.rs`, `style.rs`, `style/*`, `screen/mod.rs`, `views/**`, and every
-  test that asserts a color value — and rename the `theme::NAME` prose in
-  `docs/invariants.md` (its base-skin color section) to the accessors. This is
-  a spelling change only: no color value, layout, or branch changes.
-
-**Files touched:** `src/ui/theme.rs`, `src/ui/bevel.rs`, `src/ui/style.rs`,
-`src/ui/style/*`, `src/ui/screen/mod.rs`, `src/ui/views/**` (including
-`now_playing/visualizer.rs`), `src/ui/tests/*` and `src/ui/views/tests/*`,
-`docs/invariants.md`.
-
-**Acceptance:** `theme::colors()` with nothing installed returns a `Colors`
-whose every field and ramp step equals today's documented literal (one test
-pins them all, including the 12 ramp colors); the old `pub const` color items
-are gone, so any unconverted `theme::UPPER_CASE` reference fails the build and
-none remains in `src` or `docs/invariants.md`; the existing view/render tests
-pass with the same expected colors, spelled through the accessors;
-`make check` passes.
-
 ### Skins: load a .wsz skin pack, part 3/4: map a pack to the palette and load it at boot (requires parts 1/4 and 2/4 landed) (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing)
 
 **Why:** part 1/4 parses a pack and part 2/4 exposes a runtime `Colors`;

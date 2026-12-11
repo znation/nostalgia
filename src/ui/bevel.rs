@@ -24,9 +24,9 @@ use super::{Message, theme};
 /// color rule is testable without building any widgets.
 pub fn bevel_edges(raised: bool) -> (Color, Color) {
     if raised {
-        (theme::PANEL_EDGE_LIGHT, theme::PANEL_EDGE_DARK)
+        (theme::panel_edge_light(), theme::panel_edge_dark())
     } else {
-        (theme::PANEL_EDGE_DARK, theme::PANEL_EDGE_LIGHT)
+        (theme::panel_edge_dark(), theme::panel_edge_light())
     }
 }
 
@@ -110,7 +110,7 @@ pub(super) mod well_style {
     /// with (0,0,0) only inside its inset blocks).
     pub(super) fn lcd_well_style() -> container::Style {
         container::Style {
-            background: Some(theme::WINDOW_BACKGROUND.into()),
+            background: Some(theme::window_background().into()),
             ..container::Style::default()
         }
     }
@@ -120,7 +120,7 @@ pub(super) mod well_style {
     /// its playlist editor.
     pub(super) fn lcd_inset_style() -> container::Style {
         container::Style {
-            background: Some(theme::LCD_INSET_BLACK.into()),
+            background: Some(theme::lcd_inset_black().into()),
             ..container::Style::default()
         }
     }
@@ -144,7 +144,7 @@ pub fn lcd_well<'a>(content: impl Into<Element<'a, Message>>) -> Element<'a, Mes
 }
 
 /// Wraps `content` in the base skin's pure-black display inset: a block
-/// cut into the face-colored [`lcd_well`], painted [`theme::LCD_INSET_BLACK`]
+/// cut into the face-colored [`lcd_well`], painted [`theme::lcd_inset_black()`]
 /// at `width` (the visualizer block fills its row, the time block hugs its
 /// readout) with no padding, so the content keeps the bounds the block
 /// paints to.
@@ -185,7 +185,7 @@ mod tests {
     fn bevel_edges_raised_is_light_top_left_and_dark_bottom_right() {
         assert_eq!(
             bevel_edges(true),
-            (theme::PANEL_EDGE_LIGHT, theme::PANEL_EDGE_DARK)
+            (theme::panel_edge_light(), theme::panel_edge_dark())
         );
     }
 
@@ -193,7 +193,7 @@ mod tests {
     fn bevel_edges_sunken_reverses_the_pair() {
         assert_eq!(
             bevel_edges(false),
-            (theme::PANEL_EDGE_DARK, theme::PANEL_EDGE_LIGHT)
+            (theme::panel_edge_dark(), theme::panel_edge_light())
         );
     }
 
@@ -227,15 +227,15 @@ mod tests {
     fn lcd_well_fills_with_the_face_and_the_inset_with_pure_black() {
         assert_eq!(
             well_style::lcd_well_style().background,
-            Some(Background::Color(theme::WINDOW_BACKGROUND))
+            Some(Background::Color(theme::window_background()))
         );
         assert_eq!(
             well_style::lcd_inset_style().background,
-            Some(Background::Color(theme::LCD_INSET_BLACK))
+            Some(Background::Color(theme::lcd_inset_black()))
         );
         // The inset must read as a block cut into the face, so the two fills
         // never meet.
-        assert_ne!(theme::WINDOW_BACKGROUND, theme::LCD_INSET_BLACK);
+        assert_ne!(theme::window_background(), theme::lcd_inset_black());
     }
 
     #[test]

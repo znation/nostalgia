@@ -668,8 +668,8 @@ fn eq_and_auto_toggles_sink_while_on() {
             Size::new(4.0, size.height - 4.0),
         ));
         (
-            region_has_color(&region, theme::BUTTON_FACE_PRESSED),
-            region_has_color(&region, theme::BUTTON_FACE),
+            region_has_color(&region, theme::button_face_pressed()),
+            region_has_color(&region, theme::button_face()),
         )
     };
     for (name, on, off) in [

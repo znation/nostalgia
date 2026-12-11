@@ -77,7 +77,7 @@ pub(super) struct BrowseList<T> {
     /// the row removals [`Self::remove_selected_row`] and
     /// [`Self::remove_all_rows`], because
     /// the index it stores names a row in the previous list or order. The view
-    /// paints the selected row with the blue `ROW_HIGHLIGHT` bar and white text;
+    /// paints the selected row with the blue `theme::row_highlight()` bar and white text;
     /// the `▶` marker stays tied to the playing track.
     selected: Option<usize>,
     /// The permutation [`Self::sort_rows_by_text`], [`Self::reverse_rows`],

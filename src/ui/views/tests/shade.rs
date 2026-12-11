@@ -586,7 +586,7 @@ fn compact_readout_color_blinks_only_while_paused() {
             if mode == TransportMode::Paused && !visible {
                 continue;
             }
-            assert_eq!(compact_readout_color(mode, visible), theme::LCD_GREEN);
+            assert_eq!(compact_readout_color(mode, visible), theme::lcd_green());
         }
     }
 }

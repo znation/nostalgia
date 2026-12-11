@@ -291,8 +291,8 @@ fn repeat_and_shuffle_toggles_stay_raised_in_either_state() {
         let size = text.size();
         let region = pixels.region(Rectangle::new(iced::Point::new(0.0, 0.0), size));
         (
-            region_has_color(&region, theme::BUTTON_FACE),
-            region_has_color(&region, theme::BUTTON_FACE_PRESSED),
+            region_has_color(&region, theme::button_face()),
+            region_has_color(&region, theme::button_face_pressed()),
         )
     };
     assert_eq!(
@@ -414,9 +414,9 @@ fn repeat_face_glyph_measures_and_paints_the_loop_icon() {
     let size = capture.size();
     let region = pixels.region(iced::Rectangle::new(iced::Point::new(0.0, 0.0), size));
     let face = [
-        theme::BUTTON_FACE.r as u8,
-        theme::BUTTON_FACE.g as u8,
-        theme::BUTTON_FACE.b as u8,
+        theme::button_face().r as u8,
+        theme::button_face().g as u8,
+        theme::button_face().b as u8,
         255,
     ];
     assert!(
@@ -427,21 +427,21 @@ fn repeat_face_glyph_measures_and_paints_the_loop_icon() {
     // pixels that are neither the metal face nor the LED square nor the bevel
     // colors are glyph ink (including antialiased blends).
     let bevel = [
-        theme::BUTTON_EDGE_LIGHT.r as u8,
-        theme::BUTTON_EDGE_LIGHT.g as u8,
-        theme::BUTTON_EDGE_LIGHT.b as u8,
+        theme::button_edge_light().r as u8,
+        theme::button_edge_light().g as u8,
+        theme::button_edge_light().b as u8,
         255,
     ];
     let led = [
-        theme::LED_OFF.r as u8,
-        theme::LED_OFF.g as u8,
-        theme::LED_OFF.b as u8,
+        theme::led_off().r as u8,
+        theme::led_off().g as u8,
+        theme::led_off().b as u8,
         255,
     ];
     let press = [
-        theme::BUTTON_FACE_PRESSED.r as u8,
-        theme::BUTTON_FACE_PRESSED.g as u8,
-        theme::BUTTON_FACE_PRESSED.b as u8,
+        theme::button_face_pressed().r as u8,
+        theme::button_face_pressed().g as u8,
+        theme::button_face_pressed().b as u8,
         255,
     ];
     let count = region

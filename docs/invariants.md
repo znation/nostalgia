@@ -264,7 +264,7 @@ found and played through the catalog's previews.
 ## Browse selection
 
 **Guarantee.** Each browse list owns at most one selected row, and only the selected row draws the
-blue `theme::ROW_HIGHLIGHT` bar; a single press on any artist, album, song, or playlist row selects
+blue `theme::row_highlight()` bar; a single press on any artist, album, song, or playlist row selects
 it without changing the view, playing a song, or scheduling a fetch. Ordinary rows draw green text
 and keep the hover/press faces of the flat playlist row. The playing track's row draws white text,
 keeps its `▶` marker, and draws no bar unless it is also selected; a row that is both playing and
@@ -1209,9 +1209,9 @@ refresh does not re-join and reformat every row.
   (their state swap is an LED color change, not a label, so it cannot reflow the row; the 110 px
   Shuffle pin is the smallest that keeps the whole `SHUFFLE` label inside the chrome, so a narrowing
   pin fails `shuffle_led_toggle_label_fits_its_pinned_face`); each
-  carries a square `LED_SIZE` ⋅ `LED_SIZE` fill block — `theme::LED_ON` while on,
-  `theme::LED_OFF` while off — before its glyph (`↻` for Repeat) or engraved label (`SHUFFLE` for
-  Shuffle), while the chrome stays raised `theme::BUTTON_FACE` at rest in either state (pressing
+  carries a square `LED_SIZE` ⋅ `LED_SIZE` fill block — `theme::led_on()` while on,
+  `theme::led_off()` while off — before its glyph (`↻` for Repeat) or engraved label (`SHUFFLE` for
+  Shuffle), while the chrome stays raised `theme::button_face()` at rest in either state (pressing
   still sinks it, through `style::chrome_button_style`). The shade strip and the library footer build their five buttons
   from the same glyph spec.
 - The main transport row's fixed-width `EQ` toggle follows the balance slider in every playback
@@ -1246,16 +1246,16 @@ refresh does not re-join and reformat every row.
   `-12 DB` scale, then the ten band sliders. The scale reads top to bottom beside the rail's top,
   middle, and bottom, and the preamp label shares the band labels' text row. The response curve
   above them starts at the first band, not over the preamp and scale, and draws a dim
-  `theme::LCD_GREEN_DIM` guide behind its `theme::LCD_GREEN` trace: a dotted line on the 0 dB
+  `theme::lcd_green_dim()` guide behind its `theme::lcd_green()` trace: a dotted line on the 0 dB
   midline and one full-height marker at each band position, evenly spaced from the plot's left
   edge to its right edge. The trace passes exactly through each band's gain and is eased between
   adjacent bands with a cubic smoothstep, so it meets every band at a zero slope rather than
   leaving the corners straight segments would.
-- The equalizer header's `EQ` and `AUTO` toggles draw the sunken `theme::BUTTON_FACE_PRESSED`
-  chrome while on and the raised `theme::BUTTON_FACE` while off, built by
+- The equalizer header's `EQ` and `AUTO` toggles draw the sunken `theme::button_face_pressed()`
+  chrome while on and the raised `theme::button_face()` while off, built by
   `views::equalizer::eq_toggle` (via `toggle_button`) and `views::equalizer::auto_toggle`.
 - The equalizer's preset pick list shows the applied preset's name, or `Custom` when
-  `AppState::eq_preset` is `None`, drawn in `theme::TEXT` so a hand-tuned curve reads as a value
+  `AppState::eq_preset` is `None`, drawn in `theme::text()` so a hand-tuned curve reads as a value
   rather than an empty control.
 - The root `view` draws the browse level named by `CurrentView` from that level's own buffer and
   cached row text, with its loading, failure, or empty-search placeholder chosen from that same
@@ -1273,8 +1273,8 @@ and Reload buttons into one `Row`. `views::view_transport_controls`,
 `views::transport::transport_buttons`, and `views::transport::transport_glyphs` in
 `src/ui/views/transport.rs` build the glyph row from `fixed_width_button`s, with Repeat and Shuffle
 built by `repeat_toggle`/`shuffle_toggle` through the transport module's own `led_toggle` builder
-(`src/ui/views/transport.rs`), whose `led_square` fills the marker square from `theme::LED_ON`/
-`theme::LED_OFF` (`src/ui/theme.rs`), and
+(`src/ui/views/transport.rs`), whose `led_square` fills the marker square from `theme::led_on()`/
+`theme::led_off()` (`src/ui/theme.rs`), and
 `iced::widget::Tooltip`s; `views::transport::eq_panel_toggle` and
 `views::transport::library_panel_toggle` spec the EQ and PL toggles, which
 `views::transport::panel_toggle_button` builds and `style::toggle_button_style`
@@ -1292,15 +1292,15 @@ projects the same glyph spec for the shade strip and the library footer.
 in `src/ui/views/equalizer.rs` build the equalizer band row, ease the trace between bands, and
 align the curve with it;
 `views::view_equalizer` passes `views::equalizer::CUSTOM_PRESET_LABEL` to the pick list's
-placeholder, which `style::chrome_pick_list_style` in `src/ui/style.rs` draws in `theme::TEXT`. The browse
+placeholder, which `style::chrome_pick_list_style` in `src/ui/style.rs` draws in `theme::text()`. The browse
 and transport layout tests lay out the whole root `view` through the test-only
 `src/ui/layout_capture.rs` harness; the equalizer layout test lays out `view_equalizer` directly.
 `view_library` in `src/ui/screen/library.rs` matches on `CurrentView` and passes each arm that level's buffer, caches,
 and current-track id, and gates its Back, Retry, and flat-list buttons on `can_go_back`,
 `can_retry_artists`, and a `CurrentView::Artists` match. `views::view_title_band` and
 `views::title_bar::title_tape` in `src/ui/views/title_bar.rs` build the
-section bands and the app bar's tape/label row from `theme::TITLE_TAPE` and
-`theme::TITLE_TAPE_SHADOW`; the ten transient panels draw their own heading from the shared
+section bands and the app bar's tape/label row from `theme::title_tape()` and
+`theme::title_tape_shadow()`; the ten transient panels draw their own heading from the shared
 `views::modal::panel_heading` in that same tape gold, seven of them through the shared
 `views::modal::panel_column` (`views::options::view_options_overlay`, `views::view_sort_menu_overlay`,
 and `views::view_browse_context_overlay` share the heading but keep their own tighter row spacing). `view_player_panels` in `src/ui/screen/player_panels.rs` and `view_library` in
@@ -1357,7 +1357,7 @@ Split root assembly into branch modules, retaining the shared LCD/footer snapsho
 outer OptionsShortcut wrapper (2026-10-26 by the feature role).
 Repeat and Shuffle sink while on, through `fixed_width_toggle_button` (2026-10-27; superseded
 2026-10-30: the faces traded the `Repeat/Shuffle: On/Off` text labels for the base skin's square
-LED markers, lit `theme::LED_ON` while the flag is on, with the chrome raised at rest in either
+LED markers, lit `theme::led_on()` while the flag is on, with the chrome raised at rest in either
 state — the options menu keeps its `Repeat: On/Off` and `Shuffle: On/Off` text rows through
 `repeat_label`/`shuffle_label`).
 The equalizer's EQ and AUTO buttons sink while on, through `eq_toggle` and `auto_toggle` (2026-10-27).
@@ -1366,13 +1366,13 @@ The equalizer's EQ and AUTO buttons sink while on, through `eq_toggle` and `auto
 
 **Guarantee.** The LCD's display recess and the playlist editor's well paint the base skin's
 display surface, not one flat near-black field: `bevel::lcd_well` fills the LCD recess with the
-window face color (`theme::WINDOW_BACKGROUND`), and the display's pure-black blocks are
+window face color (`theme::window_background()`), and the display's pure-black blocks are
 `bevel::lcd_inset` insets broken into it — the elapsed readout's time block (a `Length::Shrink`
 inset hugging the readout inside `views::now_playing::now_playing_row`'s transport row) and the
 visualizer block (a `Length::Fill` inset around `now_playing_visualizer_row`), both filled with
-`theme::LCD_INSET_BLACK` (pure black). The browse list's well
-(`style::playlist_scrollable_style`) also paints `theme::LCD_INSET_BLACK`, like the base skin's
-playlist editor. The neutral `theme::LCD_BACKGROUND` groove is untouched and stays behind the
+`theme::lcd_inset_black()` (pure black). The browse list's well
+(`style::playlist_scrollable_style`) also paints `theme::lcd_inset_black()`, like the base skin's
+playlist editor. The neutral `theme::lcd_background()` groove is untouched and stays behind the
 seek bar, the equalizer preamp, and the equalizer response curve. The well's sunken bevel edges
 and every readout, bar, and text color are unchanged.
 
@@ -1869,15 +1869,15 @@ only when the user picked one, so a song's genre never reached the equalizer.
 ## Level slider fill
 
 **Guarantee.** The transport volume slider and the shade-mode volume slider paint both halves of
-their rail `style::volume_level_color(volume)`: `theme::EQ_GAIN_LOW` (green) at 0.0,
-`theme::VOLUME_SLIDER_FILL` (the mockup's orange) exactly at 0.5, and `theme::EQ_GAIN_HIGH` (red)
+their rail `style::volume_level_color(volume)`: `theme::eq_gain_low()` (green) at 0.0,
+`theme::volume_slider_fill()` (the mockup's orange) exactly at 0.5, and `theme::eq_gain_high()` (red)
 at 1.0. The transport balance slider paints both halves in `style::balance_level_color(balance)`:
-`theme::BALANCE_SLIDER_FILL` (the mockup's green) exactly at center, `theme::EQ_GAIN_HIGH` at
+`theme::balance_slider_fill()` (the mockup's green) exactly at center, `theme::eq_gain_high()` at
 either extreme, symmetric left and right. Both rail halves carry
 the fill in every interaction status, so no gray segment remains on either side of the thumb.
 The chrome thumb, the 4px rail width, the 1px dark rail border, and the square geometry are
 unchanged from `chrome_slider_style`, and hover and drag still change only the handle face. The
-seek bar keeps the neutral `theme::LCD_BACKGROUND` groove.
+seek bar keeps the neutral `theme::lcd_background()` groove.
 
 **Enforced by.** `style::level_slider_style` in `src/ui/style/slider_style.rs`, used by
 `views::chrome_slider` in `src/ui/views/mod.rs` (the transport row and shade strip pass their fills
@@ -2050,8 +2050,8 @@ its internal id, whenever the id is in the known-track index:
 - The LCD's small status row always draws both `MONO` and `STEREO` labels side by side in that
   order at its right edge and keeps its fixed height. A loaded preview whose backend reports a
   format draws the average bitrate and sample-rate prefix (`256 KBPS  44 KHZ`) at the row's left
-  edge, lights the reported channel mode `theme::LCD_GREEN`, and dims the other label
-  `theme::LCD_GREEN_DIM`. The bitrate is
+  edge, lights the reported channel mode `theme::lcd_green()`, and dims the other label
+  `theme::lcd_green_dim()`. The bitrate is
   derived from the downloaded body's length and the decoded source's own duration and is omitted,
   leaving `44 KHZ`, when either is unknown; the sample rate and channel values come from the
   backend's own decoded source. With no reported format both labels stay dim and the prefix is
@@ -2071,7 +2071,7 @@ its internal id, whenever the id is in the known-track index:
   heights come from the loaded preview's stored spectrum, each bin clamped to `0.0..=1.0`; no
   reported spectrum, including the silent fallback, draws zero-height bars while keeping the row's
   height, so loading a preview does not move the title or status text. In the scope mode each
-  column draws a one-pixel `theme::LCD_GREEN` marker at the row
+  column draws a one-pixel `theme::lcd_green()` marker at the row
   `views::now_playing::visualizer::scope_marker_top` resolves from that column's waveform sample
   (`Spectrum::wave`, decimated by `audio::meter::spectrum_waveform`) around the strip's midline:
   +1.0 draws at the top row, -1.0 at the bottom, and NaN on the midline. The off mode draws no
@@ -2110,10 +2110,10 @@ its internal id, whenever the id is in the known-track index:
   `Message::ToggleAlwaysOnTop` (the LCD strip's own always-on-top control), pressing `I`
   publishes `Message::ToggleFileInfo` (the same panel as Alt+3), and pressing `V` publishes
   `Message::ToggleVisualizer`, which flips only the LCD's display flag. `D` stays decorative and
-  publishes nothing. Each live letter draws `theme::LCD_GREEN` exactly while its mode holds (`O`
+  publishes nothing. Each live letter draws `theme::lcd_green()` exactly while its mode holds (`O`
   for `WinampPlayer::options_visible`, `A` for `WinampPlayer::always_on_top`, `I` for
   `file_info_visible`, `V` for `visualizer_visible`), and every other letter, including the
-  decorative `D` and an inactive live letter, draws `theme::LCD_GREEN_DIM`. The strip keeps its
+  decorative `D` and an inactive live letter, draws `theme::lcd_green_dim()`. The strip keeps its
   fixed width and letter order, so the content beside it does not move.
 - A transport glyph leads the row in a fixed `LCD_TRANSPORT_WIDTH` slot before the large elapsed
   readout, so the readout keeps its x position as the glyph changes: green `▶` while playing, green
@@ -2604,7 +2604,7 @@ Jump to file, Play URL, and Preferences rows, File info, About, and Close:
 - Alt+O (without Control, Shift, or Logo) toggles the menu, as does a right-press on the player panels (`MouseArea::on_right_press(Message::ToggleOptions)`, attached only while no transient panel is open, so the right-press never opens the menu behind another panel's back); with the menu open the base is ignored, so a second right-press does nothing. Opening resets the layout-only
   `options_selected` index to zero. Up/Down clamp the highlight to the first/last row; Enter
   invokes the highlighted row through its existing mouse handler. Closed-menu navigation
-  messages do nothing. The selected row uses blue `ROW_HIGHLIGHT` and white `PLAYING_ROW_TEXT`
+  messages do nothing. The selected row uses blue `theme::row_highlight()` and white `theme::playing_row_text()`
   in each button status; unselected rows retain chrome styling.
   The root `OptionsShortcut` wrapper keeps Alt+O from reaching focused inputs,
   preserving the search query before the subscription toggles the menu.
@@ -2992,8 +2992,8 @@ preview:
   `handlers::browse::scroll::reveal_offset`, so the list is not scrolled past what the move needs.
   A closed panel or an empty match list schedules no scroll.
 - `views::jump_file::jump_file_row_style` draws the highlighted row — the row Enter or `Jump`
-  plays — with the browse selection style, the blue `theme::ROW_HIGHLIGHT` bar behind white
-  `theme::PLAYING_ROW_TEXT`; every other row keeps the flat green `style::playlist_row_style`
+  plays — with the browse selection style, the blue `theme::row_highlight()` bar behind white
+  `theme::playing_row_text()`; every other row keeps the flat green `style::playlist_row_style`
   colors and its hover/press face ladder.
 - `jump_file_submitted` plays the highlighted match through `Message::TrackSelected { epoch,
   index }` and closes the panel; no match changes nothing. `jump_file_row_selected` dispatches the

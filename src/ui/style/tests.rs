@@ -30,28 +30,28 @@ fn mix_channel_returns_each_stop_exactly_and_blends_between() {
 
 #[test]
 fn square_border_is_a_one_pixel_square_outline_in_the_color() {
-    let border = square_border(theme::PANEL_EDGE_DARK);
-    assert_eq!(border.color, theme::PANEL_EDGE_DARK);
+    let border = square_border(theme::panel_edge_dark());
+    assert_eq!(border.color, theme::panel_edge_dark());
     assert_eq!(border.width, 1.0);
     assert_eq!(border.radius, 0.0.into());
 }
 
 #[test]
 fn square_shadow_is_a_sharp_one_pixel_down_right_offset_in_the_color() {
-    let shadow = square_shadow(theme::PANEL_EDGE_LIGHT);
-    assert_eq!(shadow.color, theme::PANEL_EDGE_LIGHT);
+    let shadow = square_shadow(theme::panel_edge_light());
+    assert_eq!(shadow.color, theme::panel_edge_light());
     assert_eq!(shadow.offset, Vector::new(1.0, 1.0));
     assert_eq!(shadow.blur_radius, 0.0);
 }
 
 #[test]
 fn chrome_face_is_the_rest_hover_press_ladder() {
-    assert_eq!(chrome_face(false, false), theme::BUTTON_FACE);
-    assert_eq!(chrome_face(true, false), theme::BUTTON_FACE_HOVERED);
-    assert_eq!(chrome_face(false, true), theme::BUTTON_FACE_PRESSED);
+    assert_eq!(chrome_face(false, false), theme::button_face());
+    assert_eq!(chrome_face(true, false), theme::button_face_hovered());
+    assert_eq!(chrome_face(false, true), theme::button_face_pressed());
     // No current status is both hovered and pressed, so pin the precedence
     // here rather than through a style.
-    assert_eq!(chrome_face(true, true), theme::BUTTON_FACE_PRESSED);
+    assert_eq!(chrome_face(true, true), theme::button_face_pressed());
 }
 
 #[test]
@@ -59,13 +59,13 @@ fn chrome_button_style_active_is_raised_chrome() {
     let style = chrome_button_style(button::Status::Active);
     assert_eq!(
         style.background,
-        Some(Background::Color(theme::BUTTON_FACE))
+        Some(Background::Color(theme::button_face()))
     );
-    assert_eq!(style.text_color, theme::BUTTON_TEXT);
-    assert_eq!(style.border.color, theme::BUTTON_EDGE_LIGHT);
+    assert_eq!(style.text_color, theme::button_text());
+    assert_eq!(style.border.color, theme::button_edge_light());
     assert_eq!(style.border.width, 1.0);
     assert_eq!(style.border.radius, 0.0.into());
-    assert_eq!(style.shadow.color, theme::PANEL_EDGE_DARK);
+    assert_eq!(style.shadow.color, theme::panel_edge_dark());
     assert_eq!(style.shadow.offset, Vector::new(1.0, 1.0));
     assert_eq!(style.shadow.blur_radius, 0.0);
 }
@@ -73,11 +73,11 @@ fn chrome_button_style_active_is_raised_chrome() {
 #[test]
 fn chrome_text_input_style_active_is_raised_chrome() {
     let style = chrome_text_input_style(text_input::Status::Active);
-    assert_eq!(style.background, Background::Color(theme::BUTTON_FACE));
-    assert_eq!(style.value, theme::BUTTON_TEXT);
-    assert_eq!(style.placeholder, theme::PANEL_EDGE_LIGHT);
-    assert_eq!(style.selection, theme::TITLE_BLUE);
-    assert_eq!(style.border.color, theme::PANEL_EDGE_LIGHT);
+    assert_eq!(style.background, Background::Color(theme::button_face()));
+    assert_eq!(style.value, theme::button_text());
+    assert_eq!(style.placeholder, theme::panel_edge_light());
+    assert_eq!(style.selection, theme::title_blue());
+    assert_eq!(style.border.color, theme::panel_edge_light());
     assert_eq!(style.border.width, 1.0);
     assert_eq!(style.border.radius, 0.0.into());
 }
@@ -94,7 +94,7 @@ fn chrome_text_input_style_hover_lifts_the_face_and_focus_still_wins() {
     // the cursor while every other style test stayed green.
     assert_eq!(
         hovered.background,
-        Background::Color(theme::BUTTON_FACE_HOVERED)
+        Background::Color(theme::button_face_hovered())
     );
     assert_eq!(hovered.border.color, active.border.color);
     assert_eq!(hovered.border.width, active.border.width);
@@ -117,10 +117,10 @@ fn chrome_text_input_style_focus_sinks_the_face_and_reverses_the_edge() {
     let focused = chrome_text_input_style(text_input::Status::Focused { is_hovered: false });
     assert_eq!(
         focused.background,
-        Background::Color(theme::BUTTON_FACE_PRESSED)
+        Background::Color(theme::button_face_pressed())
     );
-    assert_eq!(focused.border.color, theme::PANEL_EDGE_DARK);
-    assert_eq!(focused.value, theme::BUTTON_TEXT);
+    assert_eq!(focused.border.color, theme::panel_edge_dark());
+    assert_eq!(focused.value, theme::button_text());
     // Focus changes the face and edge colors, not the 1px square
     // geometry.
     assert_eq!(focused.border.width, active.border.width);
@@ -133,16 +133,16 @@ fn chrome_button_style_hovered_lifts_the_face() {
     let hovered = chrome_button_style(button::Status::Hovered);
     assert_eq!(
         hovered.background,
-        Some(Background::Color(theme::BUTTON_FACE_HOVERED))
+        Some(Background::Color(theme::button_face_hovered()))
     );
     assert_eq!(hovered.border.color, active.border.color);
     assert_eq!(hovered.shadow.color, active.shadow.color);
     // Only Disabled dims the text (its own test pins the alpha drop), so a
     // hovered button keeps full-strength chrome text. The Active test above
-    // pins `BUTTON_TEXT` for the shared `_` arm's first status; assert it
+    // pins `theme::button_text()` for the shared `_` arm's first status; assert it
     // here for Hovered too, or a match split that dimmed Hovered would clear
     // every other test while the hovered label faded.
-    assert_eq!(hovered.text_color, theme::BUTTON_TEXT);
+    assert_eq!(hovered.text_color, theme::button_text());
     // "Lifts the face" is the name's contract: hovering swaps only the
     // background. The edge colors are asserted unchanged above; assert the
     // geometry too, or a change that made (say) a hovered button's border
@@ -157,12 +157,12 @@ fn chrome_button_style_pressed_sinks_and_reverses_the_edge() {
     let pressed = chrome_button_style(button::Status::Pressed);
     assert_eq!(
         pressed.background,
-        Some(Background::Color(theme::BUTTON_FACE_PRESSED))
+        Some(Background::Color(theme::button_face_pressed()))
     );
-    assert_eq!(pressed.border.color, theme::PANEL_EDGE_DARK);
-    assert_eq!(pressed.shadow.color, theme::PANEL_EDGE_LIGHT);
+    assert_eq!(pressed.border.color, theme::panel_edge_dark());
+    assert_eq!(pressed.shadow.color, theme::panel_edge_light());
     // The Pressed twin of the Hovered text-color assertion above.
-    assert_eq!(pressed.text_color, theme::BUTTON_TEXT);
+    assert_eq!(pressed.text_color, theme::button_text());
     // "Sinks and reverses the edge" is the name's contract: pressing swaps
     // the two edge colors and the face, but the 1px geometry stays. Assert
     // it, or a status-dependent border width, radius, or shadow offset
@@ -203,7 +203,7 @@ fn chrome_button_style_disabled_dims_the_text_but_keeps_the_edges() {
     assert_eq!(disabled.border.color, active.border.color);
     assert_eq!(disabled.shadow.color, active.shadow.color);
     assert_eq!(disabled.background, active.background);
-    assert!(disabled.text_color.a < theme::BUTTON_TEXT.a);
+    assert!(disabled.text_color.a < theme::button_text().a);
     // "Keeps the edges" is the name's contract: Disabled dims only the
     // text, so the face and both edge colors (asserted above) and the 1px
     // geometry all stay. Assert the geometry too, or a status-dependent
@@ -244,11 +244,11 @@ fn playlist_row_style_is_a_flat_entry_that_lifts_and_sinks() {
     assert_eq!(playlist_row_style(button::Status::Active).background, None);
     assert_eq!(
         playlist_row_style(button::Status::Hovered).background,
-        Some(Background::Color(theme::PANEL_EDGE_LIGHT))
+        Some(Background::Color(theme::panel_edge_light()))
     );
     assert_eq!(
         playlist_row_style(button::Status::Pressed).background,
-        Some(Background::Color(theme::PANEL_EDGE_DARK))
+        Some(Background::Color(theme::panel_edge_dark()))
     );
     assert_eq!(
         playlist_row_style(button::Status::Disabled).background,
@@ -269,7 +269,7 @@ fn playlist_row_style_is_a_flat_entry_that_lifts_and_sinks() {
         button::Status::Pressed,
         button::Status::Disabled,
     ] {
-        assert_eq!(playlist_row_style(status).text_color, theme::LCD_GREEN);
+        assert_eq!(playlist_row_style(status).text_color, theme::lcd_green());
     }
 }
 
@@ -279,13 +279,13 @@ fn playlist_scrollable_style_sinks_the_well_and_raises_the_scroller() {
 
     assert_eq!(
         style.container.background,
-        Some(Background::Color(theme::LCD_INSET_BLACK))
+        Some(Background::Color(theme::lcd_inset_black()))
     );
-    assert_eq!(style.container.text_color, Some(theme::TEXT));
-    assert_eq!(style.container.border.color, theme::PANEL_EDGE_DARK);
+    assert_eq!(style.container.text_color, Some(theme::text()));
+    assert_eq!(style.container.border.color, theme::panel_edge_dark());
     assert_eq!(style.container.border.width, 1.0);
     assert_eq!(style.container.border.radius, 0.0.into());
-    assert_eq!(style.container.shadow.color, theme::PANEL_EDGE_LIGHT);
+    assert_eq!(style.container.shadow.color, theme::panel_edge_light());
     assert_eq!(style.container.shadow.offset, Vector::new(1.0, 1.0));
     assert_eq!(style.container.shadow.blur_radius, 0.0);
     assert!(!style.container.snap);
@@ -298,25 +298,25 @@ fn playlist_scrollable_style_sinks_the_well_and_raises_the_scroller() {
     for rail in [style.vertical_rail, style.horizontal_rail] {
         assert_eq!(
             rail.background,
-            Some(Background::Color(theme::WINDOW_BACKGROUND))
+            Some(Background::Color(theme::window_background()))
         );
-        assert_eq!(rail.border.color, theme::PANEL_EDGE_DARK);
+        assert_eq!(rail.border.color, theme::panel_edge_dark());
         assert_eq!(rail.border.width, 1.0);
         assert_eq!(
             rail.scroller.background,
-            Background::Color(theme::BUTTON_FACE)
+            Background::Color(theme::button_face())
         );
-        assert_eq!(rail.scroller.border.color, theme::PANEL_EDGE_LIGHT);
+        assert_eq!(rail.scroller.border.color, theme::panel_edge_light());
         assert_eq!(rail.scroller.border.width, 1.0);
     }
 
     // The touch auto-scroll overlay matches the well it scrolls.
     assert_eq!(
         style.auto_scroll.background,
-        Background::Color(theme::LCD_INSET_BLACK)
+        Background::Color(theme::lcd_inset_black())
     );
-    assert_eq!(style.auto_scroll.border.color, theme::PANEL_EDGE_LIGHT);
-    assert_eq!(style.auto_scroll.icon, theme::TEXT);
+    assert_eq!(style.auto_scroll.border.color, theme::panel_edge_light());
+    assert_eq!(style.auto_scroll.icon, theme::text());
 }
 
 #[test]
@@ -324,47 +324,47 @@ fn title_bar_style_is_navy_with_white_text() {
     let style = title_bar_style();
     assert_eq!(
         style.background,
-        Some(Background::Color(theme::TITLE_BAR_FILL))
+        Some(Background::Color(theme::title_bar_fill()))
     );
-    assert_eq!(style.text_color, Some(theme::TITLE_TEXT));
+    assert_eq!(style.text_color, Some(theme::title_text()));
 }
 
 #[test]
 fn chrome_pick_list_style_sinks_the_face_when_opened() {
     let active = chrome_pick_list_style(pick_list::Status::Active);
-    assert_eq!(active.background, Background::Color(theme::BUTTON_FACE));
-    assert_eq!(active.text_color, theme::BUTTON_TEXT);
-    assert_eq!(active.placeholder_color, theme::BUTTON_TEXT);
-    assert_eq!(active.handle_color, theme::BUTTON_TEXT);
-    assert_eq!(active.border.color, theme::PANEL_EDGE_DARK);
+    assert_eq!(active.background, Background::Color(theme::button_face()));
+    assert_eq!(active.text_color, theme::button_text());
+    assert_eq!(active.placeholder_color, theme::button_text());
+    assert_eq!(active.handle_color, theme::button_text());
+    assert_eq!(active.border.color, theme::panel_edge_dark());
     assert_eq!(active.border.width, 1.0);
     assert_eq!(active.border.radius, 0.0.into());
 
     // Hovering the closed control gives no lift: the pick list only
     // changes face when the menu opens.
     let hovered = chrome_pick_list_style(pick_list::Status::Hovered);
-    assert_eq!(hovered.background, Background::Color(theme::BUTTON_FACE));
-    assert_eq!(hovered.text_color, theme::BUTTON_TEXT);
+    assert_eq!(hovered.background, Background::Color(theme::button_face()));
+    assert_eq!(hovered.text_color, theme::button_text());
 
     let opened = chrome_pick_list_style(pick_list::Status::Opened { is_hovered: false });
     assert_eq!(
         opened.background,
-        Background::Color(theme::BUTTON_FACE_PRESSED)
+        Background::Color(theme::button_face_pressed())
     );
-    assert_eq!(opened.text_color, theme::BUTTON_TEXT);
+    assert_eq!(opened.text_color, theme::button_text());
 }
 
 #[test]
 fn preset_menu_style_uses_the_base_skin_face_and_selection_blue() {
     let style = preset_menu_style();
-    assert_eq!(style.background, Background::Color(theme::BUTTON_FACE));
-    assert_eq!(style.border.color, theme::PANEL_EDGE_DARK);
+    assert_eq!(style.background, Background::Color(theme::button_face()));
+    assert_eq!(style.border.color, theme::panel_edge_dark());
     assert_eq!(style.border.width, 1.0);
-    assert_eq!(style.text_color, theme::BUTTON_TEXT);
-    assert_eq!(style.selected_text_color, theme::TEXT);
+    assert_eq!(style.text_color, theme::button_text());
+    assert_eq!(style.selected_text_color, theme::text());
     assert_eq!(
         style.selected_background,
-        Background::Color(theme::TITLE_BLUE)
+        Background::Color(theme::title_blue())
     );
     assert_eq!(style.shadow, Shadow::default());
 }

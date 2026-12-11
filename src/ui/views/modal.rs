@@ -24,7 +24,7 @@ const PANEL_MAX_WIDTH: f32 = 420.0;
 const PANEL_ROW_SPACING: f32 = 10.0;
 
 /// Draws a modal panel's heading: `title` at [`PANEL_TEXT_SIZE`] in
-/// [`theme::TITLE_TAPE`], the tape-gold color every panel's title shares.
+/// [`theme::title_tape()`], the tape-gold color every panel's title shares.
 /// Twelve panel headings draw through here: nine of them via
 /// [`panel_column`] below, and the Options menu, the Sort panel, and the
 /// browse context menu directly, since each keeps its own tighter row spacing
@@ -32,7 +32,7 @@ const PANEL_ROW_SPACING: f32 = 10.0;
 pub(super) fn panel_heading(title: &str) -> Text<'_> {
     Text::new(title)
         .size(PANEL_TEXT_SIZE)
-        .color(theme::TITLE_TAPE)
+        .color(theme::title_tape())
 }
 
 /// Starts the centered, tape-heading [`Column`] every modal panel opens with:
@@ -79,7 +79,7 @@ pub(super) fn modal_overlay<'a>(
             Container::new(content)
                 .padding(16)
                 .style(|_theme| container::Style {
-                    background: Some(theme::WINDOW_BACKGROUND.into()),
+                    background: Some(theme::window_background().into()),
                     ..container::Style::default()
                 }),
         );
@@ -152,7 +152,7 @@ pub(super) fn view_naming_panel<'a>(
         submit.clone(),
     ));
     if let Some(note) = note {
-        content = content.push(Text::new(note).color(theme::TEXT));
+        content = content.push(Text::new(note).color(theme::text()));
     }
     let mut row = Row::new().spacing(10).push(labeled_button("Save", submit));
     if let Some(delete) = delete {

@@ -172,8 +172,8 @@ pub(super) fn options_row_style(
 ) -> iced::widget::button::Style {
     let mut chrome = style::chrome_button_style(status);
     if selected {
-        chrome.background = Some(theme::ROW_HIGHLIGHT.into());
-        chrome.text_color = theme::PLAYING_ROW_TEXT;
+        chrome.background = Some(theme::row_highlight().into());
+        chrome.text_color = theme::playing_row_text();
     }
     chrome
 }
@@ -230,8 +230,8 @@ mod tests {
                 style::chrome_button_style(status)
             );
             let selected = options_row_style(true, status);
-            assert_eq!(selected.background, Some(theme::ROW_HIGHLIGHT.into()));
-            assert_eq!(selected.text_color, theme::PLAYING_ROW_TEXT);
+            assert_eq!(selected.background, Some(theme::row_highlight().into()));
+            assert_eq!(selected.text_color, theme::playing_row_text());
         }
     }
 

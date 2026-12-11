@@ -75,7 +75,7 @@ fn colored_strip(color: Color) -> Element<'static, Message> {
 }
 
 /// [`TITLE_TAPE_HEIGHT`] tall gold title tape, the base skin's ribbon: its
-/// two [`theme::TITLE_TAPE`] gold faces sandwich the white shine slat and the
+/// two [`theme::title_tape()`] gold faces sandwich the white shine slat and the
 /// dark groove under it, ending in the brushed-gold lower face. It fills the
 /// width it is given and is vertically centered by the row that holds it, so
 /// a band's two tapes split the spare width around the label.
@@ -83,11 +83,11 @@ fn title_tape() -> Element<'static, Message> {
     Column::new()
         .width(Length::Fill)
         .height(Length::Fixed(TITLE_TAPE_HEIGHT))
-        .push(colored_strip(theme::TITLE_TAPE))
-        .push(colored_strip(theme::TITLE_TEXT))
-        .push(colored_strip(theme::TITLE_TAPE_SHADOW))
-        .push(colored_strip(theme::TITLE_TAPE_BRUSHED))
-        .push(colored_strip(theme::TITLE_TAPE))
+        .push(colored_strip(theme::title_tape()))
+        .push(colored_strip(theme::title_text()))
+        .push(colored_strip(theme::title_tape_shadow()))
+        .push(colored_strip(theme::title_tape_brushed()))
+        .push(colored_strip(theme::title_tape()))
         .into()
 }
 
@@ -102,7 +102,7 @@ fn title_band_content(label: &'static str) -> Row<'static, Message> {
             Text::new(label)
                 .size(TITLE_BAR_LABEL_SIZE)
                 .font(theme::ui_font())
-                .color(theme::TITLE_TEXT),
+                .color(theme::title_text()),
         )
         .push(title_tape())
         .spacing(6)
@@ -112,7 +112,7 @@ fn title_band_content(label: &'static str) -> Row<'static, Message> {
         .height(Length::Fill)
 }
 
-/// A decorative section band: a raised [`theme::TITLE_BAR_FILL`] panel
+/// A decorative section band: a raised [`theme::title_bar_fill()`] panel
 /// carrying the white `label` centered between two gold tapes at
 /// [`TITLE_BAR_HEIGHT`].
 ///
@@ -129,7 +129,7 @@ pub fn view_title_band(label: &'static str) -> Element<'static, Message> {
 }
 
 /// The custom Winamp title bar: the app name centered between gold tapes on a
-/// raised [`theme::TITLE_BAR_FILL`] band, draggable to move the window, with
+/// raised [`theme::title_bar_fill()`] band, draggable to move the window, with
 /// the classic main-menu `M` button at the left and shade, minimize, and close
 /// buttons on the right. Double-clicking the band toggles the classic roll-up
 /// (shade) mode via [`Message::ToggleWindowShade`].

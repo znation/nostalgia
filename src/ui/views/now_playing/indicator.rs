@@ -28,17 +28,17 @@ pub struct IndicatorModes {
     pub visualizer_visible: bool,
 }
 
-/// The color a strip letter draws in `modes`: [`theme::LCD_GREEN`] for the live `O`, `A`, `I`, or
-/// `V` exactly while its mode holds, and [`theme::LCD_GREEN_DIM`] for every other case, including
+/// The color a strip letter draws in `modes`: [`theme::lcd_green()`] for the live `O`, `A`, `I`, or
+/// `V` exactly while its mode holds, and [`theme::lcd_green_dim()`] for every other case, including
 /// the decorative `D` and an inactive live letter. Pure so the exact colors are testable without a
 /// renderer.
 pub fn indicator_label_color(label: &str, modes: IndicatorModes) -> Color {
     match label {
-        "O" if modes.options_visible => theme::LCD_GREEN,
-        "A" if modes.always_on_top => theme::LCD_GREEN,
-        "I" if modes.file_info_visible => theme::LCD_GREEN,
-        "V" if modes.visualizer_visible => theme::LCD_GREEN,
-        _ => theme::LCD_GREEN_DIM,
+        "O" if modes.options_visible => theme::lcd_green(),
+        "A" if modes.always_on_top => theme::lcd_green(),
+        "I" if modes.file_info_visible => theme::lcd_green(),
+        "V" if modes.visualizer_visible => theme::lcd_green(),
+        _ => theme::lcd_green_dim(),
     }
 }
 

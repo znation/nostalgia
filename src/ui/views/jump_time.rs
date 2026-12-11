@@ -51,11 +51,12 @@ pub fn view_jump_time_overlay<'a>(
     );
     let mut content = panel_column("JUMP TO TIME")
         .push(
-            Text::new(format!("Track length: {}", format_track_time(length_ms))).color(theme::TEXT),
+            Text::new(format!("Track length: {}", format_track_time(length_ms)))
+                .color(theme::text()),
         )
         .push(input);
     if let Some(note) = note {
-        content = content.push(Text::new(note).color(theme::TEXT));
+        content = content.push(Text::new(note).color(theme::text()));
     }
     content = content.push(
         Row::new()

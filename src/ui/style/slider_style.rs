@@ -16,7 +16,7 @@ use super::{chrome_face, mix_channel, square_border};
 /// paints a single-color [`Border`](iced::Border) and no shadow, so the sunken edge is the dark 1px
 /// outline around a near-black groove; the [`slider::Handle`] carries the
 /// light 1px border that reads as raised chrome, the same light-border trick
-/// [`chrome_button_style`](super::chrome_button_style) uses. The rail is uniform (`LCD_BACKGROUND`
+/// [`chrome_button_style`](super::chrome_button_style) uses. The rail is uniform (`theme::lcd_background()`
 /// on both sides of the handle) because the thumb, not a fill color, marks
 /// the value. The handle face comes from [`chrome_face`], the same ladder
 /// [`chrome_button_style`](super::chrome_button_style) uses. Pure, so the color rule is testable
@@ -30,11 +30,11 @@ pub fn chrome_slider_style(status: slider::Status) -> slider::Style {
     slider::Style {
         rail: slider::Rail {
             backgrounds: (
-                Background::Color(theme::LCD_BACKGROUND),
-                Background::Color(theme::LCD_BACKGROUND),
+                Background::Color(theme::lcd_background()),
+                Background::Color(theme::lcd_background()),
             ),
             width: 4.0,
-            border: square_border(theme::PANEL_EDGE_DARK),
+            border: square_border(theme::panel_edge_dark()),
         },
         handle: slider::Handle {
             shape: slider::HandleShape::Rectangle {
@@ -43,7 +43,7 @@ pub fn chrome_slider_style(status: slider::Status) -> slider::Style {
             },
             background: Background::Color(face),
             border_width: 1.0,
-            border_color: theme::PANEL_EDGE_LIGHT,
+            border_color: theme::panel_edge_light(),
         },
     }
 }
@@ -62,17 +62,17 @@ pub fn band_gain_color(gain: f32) -> Color {
     if gain <= 0.0 {
         let t = (gain - crate::equalizer::GAIN_MIN_DB) / (0.0 - crate::equalizer::GAIN_MIN_DB);
         Color::from_rgba(
-            mix_channel(theme::EQ_GAIN_LOW.r, theme::EQ_GAIN_MID.r, t),
-            mix_channel(theme::EQ_GAIN_LOW.g, theme::EQ_GAIN_MID.g, t),
-            mix_channel(theme::EQ_GAIN_LOW.b, theme::EQ_GAIN_MID.b, t),
+            mix_channel(theme::eq_gain_low().r, theme::eq_gain_mid().r, t),
+            mix_channel(theme::eq_gain_low().g, theme::eq_gain_mid().g, t),
+            mix_channel(theme::eq_gain_low().b, theme::eq_gain_mid().b, t),
             1.0,
         )
     } else {
         let t = gain / crate::equalizer::GAIN_MAX_DB;
         Color::from_rgba(
-            mix_channel(theme::EQ_GAIN_MID.r, theme::EQ_GAIN_HIGH.r, t),
-            mix_channel(theme::EQ_GAIN_MID.g, theme::EQ_GAIN_HIGH.g, t),
-            mix_channel(theme::EQ_GAIN_MID.b, theme::EQ_GAIN_HIGH.b, t),
+            mix_channel(theme::eq_gain_mid().r, theme::eq_gain_high().r, t),
+            mix_channel(theme::eq_gain_mid().g, theme::eq_gain_high().g, t),
+            mix_channel(theme::eq_gain_mid().b, theme::eq_gain_high().b, t),
             1.0,
         )
     }
@@ -130,12 +130,12 @@ mod tests {
         assert_eq!(
             style.rail.backgrounds,
             (
-                Background::Color(theme::LCD_BACKGROUND),
-                Background::Color(theme::LCD_BACKGROUND)
+                Background::Color(theme::lcd_background()),
+                Background::Color(theme::lcd_background())
             )
         );
         assert_eq!(style.rail.width, 4.0);
-        assert_eq!(style.rail.border.color, theme::PANEL_EDGE_DARK);
+        assert_eq!(style.rail.border.color, theme::panel_edge_dark());
         assert_eq!(style.rail.border.width, 1.0);
         // The rail's blocky 1px outline: a Winamp sunken groove reads as chrome
         // only with square corners. The whole-`Rail` equality in the
@@ -152,10 +152,10 @@ mod tests {
         );
         assert_eq!(
             style.handle.background,
-            Background::Color(theme::BUTTON_FACE)
+            Background::Color(theme::button_face())
         );
         assert_eq!(style.handle.border_width, 1.0);
-        assert_eq!(style.handle.border_color, theme::PANEL_EDGE_LIGHT);
+        assert_eq!(style.handle.border_color, theme::panel_edge_light());
     }
 
     #[test]
@@ -166,11 +166,11 @@ mod tests {
 
         assert_eq!(
             hovered.handle.background,
-            Background::Color(theme::BUTTON_FACE_HOVERED)
+            Background::Color(theme::button_face_hovered())
         );
         assert_eq!(
             dragged.handle.background,
-            Background::Color(theme::BUTTON_FACE_PRESSED)
+            Background::Color(theme::button_face_pressed())
         );
         assert_eq!(hovered.rail, active.rail);
         assert_eq!(dragged.rail, active.rail);
@@ -205,29 +205,29 @@ mod tests {
 
     #[test]
     fn band_gain_color_runs_green_through_yellow_to_red() {
-        assert_eq!(band_gain_color(GAIN_MIN_DB), theme::EQ_GAIN_LOW);
-        assert_eq!(band_gain_color(0.0), theme::EQ_GAIN_MID);
-        assert_eq!(band_gain_color(GAIN_MAX_DB), theme::EQ_GAIN_HIGH);
+        assert_eq!(band_gain_color(GAIN_MIN_DB), theme::eq_gain_low());
+        assert_eq!(band_gain_color(0.0), theme::eq_gain_mid());
+        assert_eq!(band_gain_color(GAIN_MAX_DB), theme::eq_gain_high());
 
         // The middle of each half sits strictly between its two stops, so the
         // tint sweeps rather than jumping at the named gains.
         assert_between(
             band_gain_color(GAIN_MIN_DB / 2.0),
-            theme::EQ_GAIN_LOW,
-            theme::EQ_GAIN_MID,
+            theme::eq_gain_low(),
+            theme::eq_gain_mid(),
         );
         assert_between(
             band_gain_color(GAIN_MAX_DB / 2.0),
-            theme::EQ_GAIN_MID,
-            theme::EQ_GAIN_HIGH,
+            theme::eq_gain_mid(),
+            theme::eq_gain_high(),
         );
     }
 
     #[test]
     fn band_gain_color_clamps_and_maps_nan_to_flat() {
-        assert_eq!(band_gain_color(GAIN_MIN_DB - 100.0), theme::EQ_GAIN_LOW);
-        assert_eq!(band_gain_color(GAIN_MAX_DB + 100.0), theme::EQ_GAIN_HIGH);
-        assert_eq!(band_gain_color(f32::NAN), theme::EQ_GAIN_MID);
+        assert_eq!(band_gain_color(GAIN_MIN_DB - 100.0), theme::eq_gain_low());
+        assert_eq!(band_gain_color(GAIN_MAX_DB + 100.0), theme::eq_gain_high());
+        assert_eq!(band_gain_color(f32::NAN), theme::eq_gain_mid());
     }
 
     /// Asserts `style_for` paints both rail halves `fill` at every slider status while keeping the
@@ -261,7 +261,7 @@ mod tests {
 
     #[test]
     fn level_slider_style_paints_both_rail_halves_and_keeps_the_chrome_thumb() {
-        for fill in [theme::VOLUME_SLIDER_FILL, theme::BALANCE_SLIDER_FILL] {
+        for fill in [theme::volume_slider_fill(), theme::balance_slider_fill()] {
             assert_fills_rail_and_keeps_chrome_thumb(fill, |status| {
                 level_slider_style(fill, status)
             });

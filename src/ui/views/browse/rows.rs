@@ -36,9 +36,9 @@ use self::text::{
 ///
 /// Starts from the flat [`style::playlist_row_style`], so an ordinary row is
 /// green on the near-black well and still lifts and sinks under the cursor.
-/// A selected row draws the blue [`theme::ROW_HIGHLIGHT`] bar in every
+/// A selected row draws the blue [`theme::row_highlight()`] bar in every
 /// hover/press state; a playing or selected row draws white
-/// [`theme::PLAYING_ROW_TEXT`]. A row that is both playing and selected keeps
+/// [`theme::playing_row_text()`]. A row that is both playing and selected keeps
 /// the bar and stays identifiable by its `▶` prefix. Pure, so the colors —
 /// which iced's `Element` API gives no way to read back from the built
 /// `Button`, and whose closure runs only at render time — are testable.
@@ -49,10 +49,10 @@ pub(in crate::ui::views) fn browse_row_style(
 ) -> button::Style {
     let mut row = style::playlist_row_style(status);
     if is_selected {
-        row.background = Some(Background::Color(theme::ROW_HIGHLIGHT));
+        row.background = Some(Background::Color(theme::row_highlight()));
     }
     if is_current || is_selected {
-        row.text_color = theme::PLAYING_ROW_TEXT;
+        row.text_color = theme::playing_row_text();
     }
     row
 }
@@ -136,7 +136,7 @@ fn one_line_title<'a>(title: Cow<'a, str>) -> Cow<'a, str> {
 ///
 /// Every row button emits [`Message::SelectRow`] with the list's `epoch` and
 /// the row's position: a single press only selects the row (drawing the blue
-/// [`theme::ROW_HIGHLIGHT`] bar with white text when `selected` names
+/// [`theme::row_highlight()`] bar with white text when `selected` names
 /// it), and a second press on the selected row or the Open button dispatches
 /// the existing open action. The `▶` prefix stays tied to `is_current`, so a
 /// row that is both playing and selected keeps the bar and is still

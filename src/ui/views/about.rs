@@ -40,9 +40,9 @@ pub(super) fn library_source_label(signed_in: bool) -> &'static str {
 /// here.
 pub fn view_about_overlay<'a>(base: Element<'a, Message>, signed_in: bool) -> Element<'a, Message> {
     let content = panel_column("ABOUT NOSTALGIA")
-        .push(Text::new(ABOUT_VERSION).color(theme::TEXT))
-        .push(Text::new(ABOUT_TAGLINE).color(theme::TEXT))
-        .push(Text::new(library_source_label(signed_in)).color(theme::TEXT))
+        .push(Text::new(ABOUT_VERSION).color(theme::text()))
+        .push(Text::new(ABOUT_TAGLINE).color(theme::text()))
+        .push(Text::new(library_source_label(signed_in)).color(theme::text()))
         .push(labeled_button("Close", Message::ToggleAbout));
 
     modal_overlay(base, content, Message::ToggleAbout)

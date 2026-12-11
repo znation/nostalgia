@@ -49,7 +49,7 @@ pub(in crate::ui) fn view(player: &WinampPlayer) -> Element<'_, Message> {
             // outline's two rows, so the bar's bottom edge stays visible.
             .height(Length::Shrink)
             .style(|_theme| container::Style {
-                border: window_edge_border(theme::WINDOW_EDGE_OUTLINE),
+                border: window_edge_border(theme::window_edge_outline()),
                 ..container::Style::default()
             })
             .into(),
@@ -57,7 +57,7 @@ pub(in crate::ui) fn view(player: &WinampPlayer) -> Element<'_, Message> {
 }
 
 /// A 1px square ring in `color`: the outer edge of the base skin's two-part
-/// window border (the dark [`theme::WINDOW_EDGE_OUTLINE`] ring outside the
+/// window border (the dark [`theme::window_edge_outline()`] ring outside the
 /// panels' light bevel).
 fn window_edge_border(color: Color) -> Border {
     Border {

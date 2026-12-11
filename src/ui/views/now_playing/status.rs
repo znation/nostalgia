@@ -25,13 +25,13 @@ const LCD_STATUS_SIZE: f32 = 16.0;
 pub const CHANNEL_LABELS: [&str; 2] = ["MONO", "STEREO"];
 
 /// The color [`now_playing_status_row`] draws `label` in: the reported channel
-/// mode is lit [`theme::LCD_GREEN`], and the other label (or both, with no
-/// reported format) is dim [`theme::LCD_GREEN_DIM`]. Pure so the exact
+/// mode is lit [`theme::lcd_green()`], and the other label (or both, with no
+/// reported format) is dim [`theme::lcd_green_dim()`]. Pure so the exact
 /// lit/dim mapping is testable without a renderer.
 pub fn channel_label_color(channels: Option<u16>, label: &str) -> Color {
     match channels {
-        Some(channels) if label == channel_mode_label(channels) => theme::LCD_GREEN,
-        _ => theme::LCD_GREEN_DIM,
+        Some(channels) if label == channel_mode_label(channels) => theme::lcd_green(),
+        _ => theme::lcd_green_dim(),
     }
 }
 
@@ -59,7 +59,7 @@ where
             Text::new(format_playback_prefix(format))
                 .size(LCD_STATUS_SIZE)
                 .font(crate::ui::theme::ui_font())
-                .color(theme::LCD_GREEN),
+                .color(theme::lcd_green()),
         );
     }
     row = row.push(Space::new().width(Length::Fill));

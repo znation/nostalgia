@@ -556,7 +556,7 @@ fn browse_row_style_keeps_playing_rows_unbarred_with_white_text() {
             playing.background,
             style::playlist_row_style(status).background
         );
-        assert_eq!(playing.text_color, theme::PLAYING_ROW_TEXT);
+        assert_eq!(playing.text_color, theme::playing_row_text());
         assert_ne!(
             playing.text_color,
             style::playlist_row_style(status).text_color
@@ -582,9 +582,9 @@ fn browse_row_style_paints_only_the_selected_row_blue() {
             let selected = browse_row_style(status, is_current, true);
             assert_eq!(
                 selected.background,
-                Some(iced::Background::Color(theme::ROW_HIGHLIGHT))
+                Some(iced::Background::Color(theme::row_highlight()))
             );
-            assert_eq!(selected.text_color, theme::PLAYING_ROW_TEXT);
+            assert_eq!(selected.text_color, theme::playing_row_text());
         }
 
         let plain = browse_row_style(status, false, false);
@@ -592,7 +592,7 @@ fn browse_row_style_paints_only_the_selected_row_blue() {
             plain.background,
             style::playlist_row_style(status).background
         );
-        assert_eq!(plain.text_color, theme::LCD_GREEN);
+        assert_eq!(plain.text_color, theme::lcd_green());
     }
 
     // The bar must differ from the unmarked resting row, or the marker would

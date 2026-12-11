@@ -385,15 +385,15 @@ fn transport_glyph_names_and_colors_each_mode() {
 
     assert_eq!(
         transport_glyph_color(TransportMode::Playing),
-        theme::LCD_GREEN
+        theme::lcd_green()
     );
     assert_eq!(
         transport_glyph_color(TransportMode::Paused),
-        theme::LCD_GREEN
+        theme::lcd_green()
     );
     assert_eq!(
         transport_glyph_color(TransportMode::Stopped),
-        theme::LCD_RED
+        theme::lcd_red()
     );
 }
 
@@ -412,15 +412,15 @@ fn elapsed_readout_color_blinks_when_paused_and_clears_when_stopped() {
     );
     assert_eq!(
         elapsed_readout_color(TransportMode::Paused, true, elapsed),
-        theme::LCD_GREEN
+        theme::lcd_green()
     );
     assert_eq!(
         elapsed_readout_color(TransportMode::Playing, false, elapsed),
-        theme::LCD_GREEN
+        theme::lcd_green()
     );
     assert_eq!(
         elapsed_readout_color(TransportMode::Playing, true, elapsed),
-        theme::LCD_GREEN
+        theme::lcd_green()
     );
     assert_eq!(
         elapsed_readout_color(TransportMode::Stopped, false, elapsed),
@@ -441,11 +441,11 @@ fn elapsed_readout_color_keeps_the_placeholder_visible_while_stopped() {
 
     assert_eq!(
         elapsed_readout_color(TransportMode::Stopped, false, "--:--"),
-        theme::LCD_GREEN
+        theme::lcd_green()
     );
     assert_eq!(
         elapsed_readout_color(TransportMode::Stopped, true, "--:--"),
-        theme::LCD_GREEN
+        theme::lcd_green()
     );
     assert_eq!(
         elapsed_readout_color(TransportMode::Paused, false, "--:--"),

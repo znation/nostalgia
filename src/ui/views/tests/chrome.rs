@@ -181,8 +181,8 @@ fn about_overlay_captures_the_wheel_from_the_base_beneath() {
     }
 }
 
-// Every modal panel's heading draws in the tape gold of `theme::TITLE_TAPE`,
-// not the `theme::TEXT` color its body lines use. The heading comes from one
+// Every modal panel's heading draws in the tape gold of `theme::title_tape()`,
+// not the `theme::text()` color its body lines use. The heading comes from one
 // shared builder (`views::modal::panel_heading`, reached by eight panels
 // through `panel_column` and directly by the Options menu, the Sort panel, and
 // the browse context menu), so one pin here covers the whole chrome: each
@@ -194,8 +194,8 @@ fn about_overlay_captures_the_wheel_from_the_base_beneath() {
 #[test]
 fn panel_headings_draw_in_tape_gold_not_the_chrome_text_color() {
     let mut renderer = layout_capture::headless_renderer();
-    let tape = theme::TITLE_TAPE.into_rgba8();
-    let chrome = theme::TEXT.into_rgba8();
+    let tape = theme::title_tape().into_rgba8();
+    let chrome = theme::text().into_rgba8();
     // The pin only separates the two fills if their blue channels differ.
     assert!(
         tape[2] < chrome[2],

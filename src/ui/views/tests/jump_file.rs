@@ -104,13 +104,13 @@ fn jump_file_row_style_highlights_only_the_highlighted_row() {
     let default = jump_file_row_style(true, Status::Active);
     assert_eq!(
         default.background,
-        Some(iced::Background::Color(theme::ROW_HIGHLIGHT))
+        Some(iced::Background::Color(theme::row_highlight()))
     );
-    assert_eq!(default.text_color, theme::PLAYING_ROW_TEXT);
+    assert_eq!(default.text_color, theme::playing_row_text());
 
     let plain = jump_file_row_style(false, Status::Active);
     assert_eq!(plain.background, None);
-    assert_eq!(plain.text_color, theme::LCD_GREEN);
+    assert_eq!(plain.text_color, theme::lcd_green());
 
     let hovered = jump_file_row_style(false, Status::Hovered);
     assert_eq!(

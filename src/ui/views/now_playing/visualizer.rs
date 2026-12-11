@@ -45,26 +45,6 @@ const LCD_VISUALIZER_BAR_FALL: f32 = 0.25;
 /// The height of one peak marker, in pixels.
 const LCD_VISUALIZER_PEAK_HEIGHT: f32 = 1.0;
 
-/// The peak marker's color: the base skin's `viscolor.txt` peak-dot gray.
-const LCD_VISUALIZER_PEAK_COLOR: Color = Color::from_rgb8(150, 150, 150);
-
-/// The analyzer's color ramp, bottom to top: dark green at the rail through
-/// yellow to orange at the peaks, sampled from the mockup's 24 px analyzer.
-const LCD_VISUALIZER_RAMP: [Color; 12] = [
-    Color::from_rgb8(24, 132, 8),
-    Color::from_rgb8(41, 148, 0),
-    Color::from_rgb8(49, 156, 8),
-    Color::from_rgb8(57, 181, 16),
-    Color::from_rgb8(50, 190, 16),
-    Color::from_rgb8(41, 206, 16),
-    Color::from_rgb8(148, 222, 33),
-    Color::from_rgb8(189, 222, 41),
-    Color::from_rgb8(214, 181, 33),
-    Color::from_rgb8(222, 165, 24),
-    Color::from_rgb8(198, 123, 8),
-    Color::from_rgb8(214, 115, 0),
-];
-
 /// The spectrum the LCD should draw: the stored bars only while the visualizer
 /// is visible, otherwise nothing. Hiding changes only what the LCD draws —
 /// `WinampPlayer::spectrum` and the spectrum poll keep running, so turning the
@@ -163,7 +143,7 @@ pub fn visualizer_bar_heights<const N: usize>(levels: Option<[f32; N]>) -> [f32;
 /// size. Zero-height steps are omitted.
 pub fn visualizer_bar_segments(height: f32) -> Vec<(f32, Color)> {
     let height = clamp_with_nan_fallback(height, 0.0, LCD_VISUALIZER_HEIGHT, 0.0);
-    LCD_VISUALIZER_RAMP
+    theme::analyzer_ramp()
         .iter()
         .enumerate()
         .filter_map(|(index, color)| {
@@ -189,7 +169,7 @@ pub fn scope_marker_top(sample: f32) -> f32 {
 }
 
 /// Builds one scope column: a fixed one-pixel-wide, full-height slot with a
-/// one-pixel [`theme::LCD_GREEN`] marker on the row [`scope_marker_top`]
+/// one-pixel [`theme::lcd_green()`] marker on the row [`scope_marker_top`]
 /// resolves, and spacers filling the rest of the strip. Every column keeps its
 /// fixed-width slot even when its sample sits on the midline, so the whole
 /// waveform stays aligned under the spectrum's columns.
@@ -212,7 +192,7 @@ where
             .width(Length::Fill)
             .height(Length::Fixed(LCD_VISUALIZER_BAR_WIDTH))
             .style(|_theme| container::Style {
-                background: Some(theme::LCD_GREEN.into()),
+                background: Some(theme::lcd_green().into()),
                 ..container::Style::default()
             }),
     );
@@ -258,7 +238,7 @@ where
                     .width(Length::Fill)
                     .height(Length::Fixed(LCD_VISUALIZER_PEAK_HEIGHT))
                     .style(|_theme| container::Style {
-                        background: Some(LCD_VISUALIZER_PEAK_COLOR.into()),
+                        background: Some(theme::analyzer_peak().into()),
                         ..container::Style::default()
                     }),
             );

@@ -68,7 +68,7 @@ pub fn view_preferences_overlay<'a>(
     note: Option<&'a str>,
 ) -> Element<'a, Message> {
     let mut content = panel_column("PREFERENCES")
-        .push(Text::new("Fade out (seconds):").color(theme::TEXT))
+        .push(Text::new("Fade out (seconds):").color(theme::text()))
         .push(chrome_text_input(
             "Seconds",
             fade_text,
@@ -76,7 +76,7 @@ pub fn view_preferences_overlay<'a>(
             Message::PreferencesFadeChanged,
             Message::PreferencesFadeSubmitted,
         ))
-        .push(Text::new("Title format:").color(theme::TEXT))
+        .push(Text::new("Title format:").color(theme::text()))
         .push(chrome_text_input(
             "Built-in naming",
             title_text,
@@ -84,8 +84,8 @@ pub fn view_preferences_overlay<'a>(
             Message::PreferencesTitleChanged,
             Message::PreferencesTitleSubmitted,
         ))
-        .push(Text::new(PREFERENCES_TITLE_HINT).color(theme::TEXT))
-        .push(Text::new(PREFERENCES_DEVICE_LABEL).color(theme::TEXT));
+        .push(Text::new(PREFERENCES_TITLE_HINT).color(theme::text()))
+        .push(Text::new(PREFERENCES_DEVICE_LABEL).color(theme::text()));
     let mut device_rows = Column::new().spacing(4);
     if devices.is_empty() {
         device_rows = device_rows.push(device_button("", audio_device.is_none()));
@@ -99,7 +99,7 @@ pub fn view_preferences_overlay<'a>(
     }
     content = content.push(device_rows);
     if let Some(note) = note {
-        content = content.push(Text::new(note).color(theme::TEXT));
+        content = content.push(Text::new(note).color(theme::text()));
     }
     content = content.push(Row::new().push(labeled_button("Close", Message::TogglePreferences)));
     modal_overlay(base, content, Message::TogglePreferences)

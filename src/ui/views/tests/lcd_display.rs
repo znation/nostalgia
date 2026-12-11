@@ -15,14 +15,20 @@ fn channel_mode_label_names_the_reported_channels() {
 // recolored dim green is caught rather than shipped.
 #[test]
 fn channel_label_color_lights_only_the_reported_mode() {
-    assert_eq!(channel_label_color(Some(2), "STEREO"), theme::LCD_GREEN);
-    assert_eq!(channel_label_color(Some(2), "MONO"), theme::LCD_GREEN_DIM);
-    assert_eq!(channel_label_color(Some(1), "MONO"), theme::LCD_GREEN);
-    assert_eq!(channel_label_color(Some(1), "STEREO"), theme::LCD_GREEN_DIM);
-    assert_eq!(channel_label_color(None, "MONO"), theme::LCD_GREEN_DIM);
-    assert_eq!(channel_label_color(None, "STEREO"), theme::LCD_GREEN_DIM);
-    assert_eq!(theme::LCD_GREEN, iced::Color::from_rgb8(0, 198, 0));
-    assert_eq!(theme::LCD_GREEN_DIM, iced::Color::from_rgb(0.0, 0.35, 0.0));
+    assert_eq!(channel_label_color(Some(2), "STEREO"), theme::lcd_green());
+    assert_eq!(channel_label_color(Some(2), "MONO"), theme::lcd_green_dim());
+    assert_eq!(channel_label_color(Some(1), "MONO"), theme::lcd_green());
+    assert_eq!(
+        channel_label_color(Some(1), "STEREO"),
+        theme::lcd_green_dim()
+    );
+    assert_eq!(channel_label_color(None, "MONO"), theme::lcd_green_dim());
+    assert_eq!(channel_label_color(None, "STEREO"), theme::lcd_green_dim());
+    assert_eq!(theme::lcd_green(), iced::Color::from_rgb8(0, 198, 0));
+    assert_eq!(
+        theme::lcd_green_dim(),
+        iced::Color::from_rgb(0.0, 0.35, 0.0)
+    );
 }
 
 /// Lays the LCD status row out with the headless tiny-skia renderer and returns
@@ -226,7 +232,7 @@ fn indicator_label_color_lights_only_the_active_mode() {
     for label in LCD_INDICATOR_LABELS {
         assert_eq!(
             indicator_label_color(label, IndicatorModes::default()),
-            theme::LCD_GREEN_DIM,
+            theme::lcd_green_dim(),
             "no mode on must leave {label} dim"
         );
     }
@@ -239,9 +245,9 @@ fn indicator_label_color_lights_only_the_active_mode() {
     };
     for label in LCD_INDICATOR_LABELS {
         let expected = if matches!(label, "O" | "A" | "I" | "V") {
-            theme::LCD_GREEN
+            theme::lcd_green()
         } else {
-            theme::LCD_GREEN_DIM
+            theme::lcd_green_dim()
         };
         assert_eq!(
             indicator_label_color(label, all_on),
@@ -282,9 +288,9 @@ fn indicator_label_color_lights_only_the_active_mode() {
     ] {
         for label in LCD_INDICATOR_LABELS {
             let expected = if label == lit {
-                theme::LCD_GREEN
+                theme::lcd_green()
             } else {
-                theme::LCD_GREEN_DIM
+                theme::lcd_green_dim()
             };
             assert_eq!(
                 indicator_label_color(label, modes),
@@ -323,7 +329,7 @@ fn lcd_indicator_strip_lights_the_active_letters_and_dims_the_rest() {
     for lit in ["O", "A", "I", "V"] {
         let lit_green = lit_pixels.max_green_in(lit_capture.find(lit));
         let dim_green = lit_pixels.max_green_in(lit_capture.find("D"));
-        // A lit letter runs theme::LCD_GREEN, the base skin's ordinary (0,198,0)
+        // A lit letter runs theme::lcd_green(), the base skin's ordinary (0,198,0)
         // — not the pure #00FF00 this threshold was first tuned to — so the lit
         // capture tops out at 181 and the gap over the (0,89,0)-dim letter is
         // 94: bright enough to read, but no longer crossed at 100.

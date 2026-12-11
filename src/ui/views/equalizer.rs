@@ -252,7 +252,7 @@ pub(super) fn preamp_slider_style(preamp: f32, status: slider::Status) -> slider
 /// placed at the height [`response_curve_offsets`] gives for the stored band gains. Behind the
 /// trace it draws a dim reference grid: a dotted line on the 0 dB midline and one full-height
 /// marker at each band's `i / (BAND_COUNT - 1)` position, from the plot's left edge to its right
-/// edge, both in [`theme::LCD_GREEN_DIM`]. The trace draws last, over the guide. The row keeps the
+/// edge, both in [`theme::lcd_green_dim()`]. The trace draws last, over the guide. The row keeps the
 /// fixed [`RESPONSE_CURVE_HEIGHT`] for every curve, flat included, so the band sliders below keep
 /// their places. The preamp is not plotted: it is a uniform gain offset, not a bend in the curve.
 /// Generic over the theme and renderer so the tests can lay it out with iced's null renderer.
@@ -266,7 +266,7 @@ where
     Renderer: iced::advanced::Renderer + 'a,
 {
     let guide_style = |_theme: &Theme| container::Style {
-        background: Some(theme::LCD_GREEN_DIM.into()),
+        background: Some(theme::lcd_green_dim().into()),
         ..container::Style::default()
     };
 
@@ -310,7 +310,7 @@ where
             .width(Length::Fill)
             .height(Length::Fixed(RESPONSE_CURVE_LINE_HEIGHT))
             .style(|_theme| container::Style {
-                background: Some(theme::LCD_GREEN.into()),
+                background: Some(theme::lcd_green().into()),
                 ..container::Style::default()
             });
         row = row.push(
@@ -333,7 +333,7 @@ where
         .width(Length::Fill)
         .height(Length::Fixed(RESPONSE_CURVE_HEIGHT))
         .style(|_theme| container::Style {
-            background: Some(theme::LCD_BACKGROUND.into()),
+            background: Some(theme::lcd_background().into()),
             ..container::Style::default()
         })
         .into()

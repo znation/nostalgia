@@ -93,7 +93,7 @@ pub(super) fn mini_transport_readout<'a>(
 }
 
 /// The compact readout's color: fully transparent in the hidden phase of the paused blink, else
-/// [`theme::LCD_GREEN`].
+/// [`theme::lcd_green()`].
 ///
 /// The hidden phase keeps the text in the layout and only hides it, so the strip's controls do not
 /// move. `visible` is [`WinampPlayer::blink_visible`], the same phase the LCD's large readout uses.
@@ -103,7 +103,7 @@ pub(super) fn compact_readout_color(mode: TransportMode, visible: bool) -> Color
     if mode == TransportMode::Paused && !visible {
         Color::from_rgba(0.0, 0.0, 0.0, 0.0)
     } else {
-        theme::LCD_GREEN
+        theme::lcd_green()
     }
 }
 

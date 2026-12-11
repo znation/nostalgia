@@ -85,8 +85,8 @@ pub(crate) fn jump_file_row_label(index: usize, title: &str) -> String {
 /// The style for a Jump to File row, colored by whether it is highlighted.
 ///
 /// `highlighted` marks the row Enter or `Jump` plays: it takes the browse
-/// selection style — the blue [`theme::ROW_HIGHLIGHT`] bar behind white
-/// [`theme::PLAYING_ROW_TEXT`] — while every other row keeps the flat green
+/// selection style — the blue [`theme::row_highlight()`] bar behind white
+/// [`theme::playing_row_text()`] — while every other row keeps the flat green
 /// playlist-row colors. Pure, like `super::browse::rows::browse_row_style`, so
 /// the colors are testable without a renderer.
 pub(crate) fn jump_file_row_style(
@@ -166,13 +166,13 @@ fn match_rows(query: &str, titles: &[String], key: &MatchListKey) -> Column<'sta
         rows = rows.push(
             Text::new("No songs")
                 .size(PANEL_TEXT_SIZE)
-                .color(theme::TEXT),
+                .color(theme::text()),
         );
     } else if highlighted.is_none() {
         rows = rows.push(
             Text::new("No matching songs")
                 .size(PANEL_TEXT_SIZE)
-                .color(theme::TEXT),
+                .color(theme::text()),
         );
     }
     rows

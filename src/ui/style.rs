@@ -64,24 +64,24 @@ fn square_shadow(color: Color) -> Shadow {
 /// though no current status is both. Pure, so it needs no widget to test.
 fn chrome_face(hovered: bool, pressed: bool) -> Color {
     if pressed {
-        theme::BUTTON_FACE_PRESSED
+        theme::button_face_pressed()
     } else if hovered {
-        theme::BUTTON_FACE_HOVERED
+        theme::button_face_hovered()
     } else {
-        theme::BUTTON_FACE
+        theme::button_face()
     }
 }
 
-/// The flat base-skin title-bar fill: a solid [`theme::TITLE_BAR_FILL`] navy
-/// band with the white [`theme::TITLE_TEXT`] color for the app name.
+/// The flat base-skin title-bar fill: a solid [`theme::title_bar_fill()`] navy
+/// band with the white [`theme::title_text()`] color for the app name.
 ///
 /// [`super::bevel::raised_panel`] composes with the window face and [`super::bevel::lcd_well`]
 /// paints its own background, but neither sets a text color; the title bar paints both its own
 /// opaque background and its own white text. Pure, so both fields are testable without a widget.
 pub fn title_bar_style() -> container::Style {
     container::Style {
-        background: Some(Background::Color(theme::TITLE_BAR_FILL)),
-        text_color: Some(theme::TITLE_TEXT),
+        background: Some(Background::Color(theme::title_bar_fill())),
+        text_color: Some(theme::title_text()),
         ..container::Style::default()
     }
 }
@@ -92,8 +92,8 @@ pub fn title_bar_style() -> container::Style {
 /// geometry: raised, it is a 1px border on the top/left and a dark no-blur [`Shadow`] offset
 /// down-right on the bottom/right; pressing sinks the pair. The face comes from [`chrome_face`],
 /// which lightens it on hover and sinks it while pressed. On the light metal face the window's
-/// [`theme::PANEL_EDGE_LIGHT`] bevel disappears, so a raised button takes the near-white
-/// [`theme::BUTTON_EDGE_LIGHT`] highlight and the engraved dark [`theme::BUTTON_TEXT`] glyph the
+/// [`theme::panel_edge_light()`] bevel disappears, so a raised button takes the near-white
+/// [`theme::button_edge_light()`] highlight and the engraved dark [`theme::button_text()`] glyph the
 /// base skin's buttons carry. Pure, so the color rule is testable without building a widget.
 pub fn chrome_button_style(status: button::Status) -> button::Style {
     let raised = !matches!(status, button::Status::Pressed);
@@ -101,15 +101,15 @@ pub fn chrome_button_style(status: button::Status) -> button::Style {
     let face = chrome_face(matches!(status, button::Status::Hovered), !raised);
 
     let text_color = match status {
-        button::Status::Disabled => theme::BUTTON_TEXT.scale_alpha(0.5),
-        _ => theme::BUTTON_TEXT,
+        button::Status::Disabled => theme::button_text().scale_alpha(0.5),
+        _ => theme::button_text(),
     };
 
     button::Style {
         background: Some(Background::Color(face)),
         text_color,
         border: square_border(if raised {
-            theme::BUTTON_EDGE_LIGHT
+            theme::button_edge_light()
         } else {
             top_left
         }),
@@ -133,13 +133,13 @@ pub fn toggle_button_style(on: bool, status: button::Status) -> button::Style {
 
 /// The chrome style for the library search box.
 ///
-/// The raised face and dark [`theme::BUTTON_TEXT`] value mirror [`chrome_button_style`]: resting
-/// and hovered stay raised, while focus sinks the face to [`theme::BUTTON_FACE_PRESSED`] and
-/// reverses the edge to [`theme::PANEL_EDGE_DARK`], the same press the buttons use. iced's
+/// The raised face and dark [`theme::button_text()`] value mirror [`chrome_button_style`]: resting
+/// and hovered stay raised, while focus sinks the face to [`theme::button_face_pressed()`] and
+/// reverses the edge to [`theme::panel_edge_dark()`], the same press the buttons use. iced's
 /// [`text_input::Style`] carries a single border color and no shadow, so the bevel's bottom-right
-/// dark half is not drawn. The placeholder uses the darker [`theme::PANEL_EDGE_LIGHT`] so an empty
+/// dark half is not drawn. The placeholder uses the darker [`theme::panel_edge_light()`] so an empty
 /// box reads as empty, and the selection uses Winamp's selection blue
-/// [`theme::TITLE_BLUE`]. Pure, so the
+/// [`theme::title_blue()`]. Pure, so the
 /// color rule is testable without building a widget.
 pub fn chrome_text_input_style(status: text_input::Status) -> text_input::Style {
     let focused = matches!(status, text_input::Status::Focused { .. });
@@ -149,49 +149,49 @@ pub fn chrome_text_input_style(status: text_input::Status) -> text_input::Style 
     text_input::Style {
         background: Background::Color(face),
         border: square_border(top_left),
-        icon: theme::BUTTON_TEXT,
-        placeholder: theme::PANEL_EDGE_LIGHT,
-        value: theme::BUTTON_TEXT,
-        selection: theme::TITLE_BLUE,
+        icon: theme::button_text(),
+        placeholder: theme::panel_edge_light(),
+        value: theme::button_text(),
+        selection: theme::title_blue(),
     }
 }
 
 /// The chrome style for the equalizer's preset pick list.
 ///
-/// The closed control is flat chrome, like the transport buttons: a [`theme::BUTTON_FACE`] metal
-/// face with the dark 1px outline and the engraved [`theme::BUTTON_TEXT`] label. Unlike the
+/// The closed control is flat chrome, like the transport buttons: a [`theme::button_face()`] metal
+/// face with the dark 1px outline and the engraved [`theme::button_text()`] label. Unlike the
 /// buttons and sliders, hovering the closed control does not lift the face — the base skin's combo
 /// boxes give no hover feedback — but opening the menu sinks the face to
-/// [`theme::BUTTON_FACE_PRESSED`] through [`chrome_face`], the same press shade the other chrome
-/// uses. The placeholder (the `Custom` custom-curve label) is drawn in [`theme::BUTTON_TEXT`] like
+/// [`theme::button_face_pressed()`] through [`chrome_face`], the same press shade the other chrome
+/// uses. The placeholder (the `Custom` custom-curve label) is drawn in [`theme::button_text()`] like
 /// a selected preset, because it names a real curve rather than an empty control. Pure, so the
 /// color rule is testable without building a widget.
 pub fn chrome_pick_list_style(status: pick_list::Status) -> pick_list::Style {
     let opened = matches!(status, pick_list::Status::Opened { .. });
 
     pick_list::Style {
-        text_color: theme::BUTTON_TEXT,
-        placeholder_color: theme::BUTTON_TEXT,
-        handle_color: theme::BUTTON_TEXT,
+        text_color: theme::button_text(),
+        placeholder_color: theme::button_text(),
+        handle_color: theme::button_text(),
         background: Background::Color(chrome_face(false, opened)),
-        border: square_border(theme::PANEL_EDGE_DARK),
+        border: square_border(theme::panel_edge_dark()),
     }
 }
 
 /// The base-skin style for the preset pick list's open menu.
 ///
-/// The dropdown is a [`theme::BUTTON_FACE`] metal panel with the dark 1px chrome outline; its
-/// options are the engraved [`theme::BUTTON_TEXT`] on that face, and the highlighted option uses
-/// Winamp's selection blue [`theme::TITLE_BLUE`] with light [`theme::TEXT`]. No drop shadow, so
+/// The dropdown is a [`theme::button_face()`] metal panel with the dark 1px chrome outline; its
+/// options are the engraved [`theme::button_text()`] on that face, and the highlighted option uses
+/// Winamp's selection blue [`theme::title_blue()`] with light [`theme::text()`]. No drop shadow, so
 /// the menu stays flat like the rest of the base-skin chrome. Pure, so
 /// the color rule is testable without building a widget.
 pub fn preset_menu_style() -> menu::Style {
     menu::Style {
-        background: theme::BUTTON_FACE.into(),
-        border: square_border(theme::PANEL_EDGE_DARK),
-        text_color: theme::BUTTON_TEXT,
-        selected_text_color: theme::TEXT,
-        selected_background: theme::TITLE_BLUE.into(),
+        background: theme::button_face().into(),
+        border: square_border(theme::panel_edge_dark()),
+        text_color: theme::button_text(),
+        selected_text_color: theme::text(),
+        selected_background: theme::title_blue().into(),
         shadow: Shadow::default(),
     }
 }
@@ -200,21 +200,21 @@ pub fn preset_menu_style() -> menu::Style {
 ///
 /// The base skin's playlist rows are flat green text on the near-black well:
 /// no bevel, so the resting and disabled faces are transparent and let the
-/// well show through, while hover lifts the row to [`theme::PANEL_EDGE_LIGHT`]
-/// and press drops it to [`theme::PANEL_EDGE_DARK`] — a lift within the well's
-/// dark chrome, not the light metal [`theme::BUTTON_FACE`] ladder, whose face
+/// well show through, while hover lifts the row to [`theme::panel_edge_light()`]
+/// and press drops it to [`theme::panel_edge_dark()`] — a lift within the well's
+/// dark chrome, not the light metal [`theme::button_face()`] ladder, whose face
 /// would swallow the rows' green text. Pure and status-driven, so the row rule
 /// is testable without building a widget.
 pub fn playlist_row_style(status: button::Status) -> button::Style {
     let background = match status {
-        button::Status::Hovered => Some(Background::Color(theme::PANEL_EDGE_LIGHT)),
-        button::Status::Pressed => Some(Background::Color(theme::PANEL_EDGE_DARK)),
+        button::Status::Hovered => Some(Background::Color(theme::panel_edge_light())),
+        button::Status::Pressed => Some(Background::Color(theme::panel_edge_dark())),
         button::Status::Active | button::Status::Disabled => None,
     };
 
     button::Style {
         background,
-        text_color: theme::LCD_GREEN,
+        text_color: theme::lcd_green(),
         ..button::Style::default()
     }
 }
@@ -223,38 +223,38 @@ pub fn playlist_row_style(status: button::Status) -> button::Style {
 ///
 /// The base skin's playlist editor is a pure-black well with a dark track scrollbar carrying a
 /// raised chrome scroller. iced's [`scrollable::Style`] has no `Default`, so this builds every
-/// field: the `container` paints the [`theme::LCD_INSET_BLACK`] well with the same dark-border +
+/// field: the `container` paints the [`theme::lcd_inset_black()`] well with the same dark-border +
 /// light-offset sunken edge [`chrome_button_style`] uses for its pressed state, both rails sit in
-/// [`theme::WINDOW_BACKGROUND`] with a [`theme::BUTTON_FACE`] scroller bordered light, and the
+/// [`theme::window_background()`] with a [`theme::button_face()`] scroller bordered light, and the
 /// touch `auto_scroll` overlay matches the well. Classic Winamp scrollbars give no hover/drag
 /// feedback, so the style ignores the [`scrollable::Status`] iced passes. Pure, so the color rule
 /// is testable without building a widget.
 pub fn playlist_scrollable_style() -> scrollable::Style {
     let rail = scrollable::Rail {
-        background: Some(Background::Color(theme::WINDOW_BACKGROUND)),
-        border: square_border(theme::PANEL_EDGE_DARK),
+        background: Some(Background::Color(theme::window_background())),
+        border: square_border(theme::panel_edge_dark()),
         scroller: scrollable::Scroller {
-            background: Background::Color(theme::BUTTON_FACE),
-            border: square_border(theme::PANEL_EDGE_LIGHT),
+            background: Background::Color(theme::button_face()),
+            border: square_border(theme::panel_edge_light()),
         },
     };
 
     scrollable::Style {
         container: container::Style {
-            text_color: Some(theme::TEXT),
-            background: Some(theme::LCD_INSET_BLACK.into()),
-            border: square_border(theme::PANEL_EDGE_DARK),
-            shadow: square_shadow(theme::PANEL_EDGE_LIGHT),
+            text_color: Some(theme::text()),
+            background: Some(theme::lcd_inset_black().into()),
+            border: square_border(theme::panel_edge_dark()),
+            shadow: square_shadow(theme::panel_edge_light()),
             snap: false,
         },
         vertical_rail: rail,
         horizontal_rail: rail,
         gap: None,
         auto_scroll: scrollable::AutoScroll {
-            background: Background::Color(theme::LCD_INSET_BLACK),
-            border: square_border(theme::PANEL_EDGE_LIGHT),
-            shadow: square_shadow(theme::PANEL_EDGE_DARK),
-            icon: theme::TEXT,
+            background: Background::Color(theme::lcd_inset_black()),
+            border: square_border(theme::panel_edge_light()),
+            shadow: square_shadow(theme::panel_edge_dark()),
+            icon: theme::text(),
         },
     }
 }

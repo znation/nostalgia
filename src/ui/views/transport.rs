@@ -108,7 +108,7 @@ const REPEAT_GLYPH: &str = "↻";
 const SHUFFLE_LABEL: &str = "SHUFFLE";
 
 /// The LED square's edge, in pixels: the mockups' small on/off marker square,
-/// filling [`theme::LED_ON`] while its flag is on and [`theme::LED_OFF`] while
+/// filling [`theme::led_on()`] while its flag is on and [`theme::led_off()`] while
 /// off (`docs/screenshots/player.png` reads (16,20,15) on the resting
 /// Shuffle button's LED and `docs/screenshots/transport.png` reads (0,232,0)
 /// on the repeat LED in its Repeat-on panel).
@@ -161,7 +161,7 @@ fn led_toggle(
 }
 
 /// The on/off indicator square on a transport toggle's face: a solid fill
-/// block, [`theme::LED_ON`] while `on` and [`theme::LED_OFF`] off (see the
+/// block, [`theme::led_on()`] while `on` and [`theme::led_off()`] off (see the
 /// constants' sampled mockup readings). A filled container rather than a text
 /// glyph, so the square renders as exact pixels like the buttons' bevel fills.
 fn led_square(on: bool) -> Element<'static, Message> {
@@ -170,9 +170,9 @@ fn led_square(on: bool) -> Element<'static, Message> {
         .height(Length::Fixed(LED_SIZE))
         .style(move |_theme| container::Style {
             background: Some(iced::Background::Color(if on {
-                theme::LED_ON
+                theme::led_on()
             } else {
-                theme::LED_OFF
+                theme::led_off()
             })),
             ..container::Style::default()
         })

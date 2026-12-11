@@ -124,42 +124,42 @@ pub fn view_file_info_overlay<'a>(
     let mut details = Column::new()
         .spacing(10)
         .align_x(iced::alignment::Horizontal::Center)
-        .push(Text::new(format!("{TITLE_LABEL}{}", track.title)).color(theme::TEXT));
+        .push(Text::new(format!("{TITLE_LABEL}{}", track.title)).color(theme::text()));
     if !track.artist.is_empty() {
         details =
-            details.push(Text::new(format!("{ARTIST_LABEL}{}", track.artist)).color(theme::TEXT));
+            details.push(Text::new(format!("{ARTIST_LABEL}{}", track.artist)).color(theme::text()));
     }
     if !track.album.is_empty() {
         details =
-            details.push(Text::new(format!("{ALBUM_LABEL}{}", track.album)).color(theme::TEXT));
+            details.push(Text::new(format!("{ALBUM_LABEL}{}", track.album)).color(theme::text()));
     }
     if let Some(year) = track.year {
-        details = details.push(Text::new(format!("{YEAR_LABEL}{year}")).color(theme::TEXT));
+        details = details.push(Text::new(format!("{YEAR_LABEL}{year}")).color(theme::text()));
     }
     if !track.genre.is_empty() {
         details =
-            details.push(Text::new(format!("{GENRE_LABEL}{}", track.genre)).color(theme::TEXT));
+            details.push(Text::new(format!("{GENRE_LABEL}{}", track.genre)).color(theme::text()));
     }
     if let Some(track_number) = track.track_number {
         details = details
-            .push(Text::new(format!("{TRACK_NUMBER_LABEL}{track_number}")).color(theme::TEXT));
+            .push(Text::new(format!("{TRACK_NUMBER_LABEL}{track_number}")).color(theme::text()));
     }
     if let Some(disc_number) = track.disc_number {
-        details =
-            details.push(Text::new(format!("{DISC_NUMBER_LABEL}{disc_number}")).color(theme::TEXT));
+        details = details
+            .push(Text::new(format!("{DISC_NUMBER_LABEL}{disc_number}")).color(theme::text()));
     }
     if !track.composer.is_empty() {
         details = details
-            .push(Text::new(format!("{COMPOSER_LABEL}{}", track.composer)).color(theme::TEXT));
+            .push(Text::new(format!("{COMPOSER_LABEL}{}", track.composer)).color(theme::text()));
     }
     if let Some(rating) = track.content_rating {
         details = details.push(
-            Text::new(format!("{CONTENT_RATING_LABEL}{}", rating.label())).color(theme::TEXT),
+            Text::new(format!("{CONTENT_RATING_LABEL}{}", rating.label())).color(theme::text()),
         );
     }
-    details = details.push(Text::new(format!("{LENGTH_LABEL}{}", track.time)).color(theme::TEXT));
+    details = details.push(Text::new(format!("{LENGTH_LABEL}{}", track.time)).color(theme::text()));
     if let Some(note) = note {
-        details = details.push(Text::new(format!("{NOTES_LABEL}{note}")).color(theme::TEXT));
+        details = details.push(Text::new(format!("{NOTES_LABEL}{note}")).color(theme::text()));
     }
     if let Some(format) = format {
         details = details.push(
@@ -168,7 +168,7 @@ pub fn view_file_info_overlay<'a>(
                 format_playback_prefix(format),
                 channel_mode_label(format.channels)
             ))
-            .color(theme::TEXT),
+            .color(theme::text()),
         );
     }
     details = details.push(
