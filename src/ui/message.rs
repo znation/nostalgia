@@ -16,9 +16,9 @@ mod context;
 mod options;
 mod sort;
 
-pub(in crate::ui) use context::{BrowseContextAction, BrowseContextRow};
-pub(in crate::ui) use options::{OptionsChoice, OptionsRow};
-pub(in crate::ui) use sort::{SortField, SortOrder};
+pub(crate) use context::{BrowseContextAction, BrowseContextRow};
+pub(crate) use options::{OptionsChoice, OptionsRow};
+pub(crate) use sort::{SortField, SortOrder};
 
 /// Every event the iced loop routes to `update`: transport and playback
 /// controls, LCD and equalizer changes, browse navigation, search, sort, and
@@ -26,7 +26,7 @@ pub(in crate::ui) use sort::{SortField, SortOrder};
 /// carries its handler's input; the comments on the variants call out the
 /// behavior the names do not show.
 #[derive(Debug, Clone)]
-pub(in crate::ui) enum Message {
+pub(crate) enum Message {
     // The system media Play/Pause key: toggles a loaded preview. The
     // on-screen transport row uses the explicit Play and Pause variants
     // below instead, like the X and C keys.
@@ -185,6 +185,11 @@ pub(in crate::ui) enum Message {
     EqPresetSelected(PresetChoice),
     NextTrack,
     PreviousTrack,
+    // The remote-control `next-album`/`prev-album` commands: step to the first
+    // song of the next or previous contiguous artist-album run in the showing
+    // list. No local control sends these; the CLI client does.
+    NextAlbum,
+    PreviousAlbum,
     // A click on the Next button: the last song while Control is held, otherwise one step forward.
     NextButton,
     // A click on the Previous button: the first song while Control is held, otherwise one step
@@ -534,6 +539,10 @@ pub(in crate::ui) enum Message {
     // shade mode, or restores it. The first shade measures the window so the
     // pre-shade inner size can be restored; later shades reuse it.
     ToggleWindowShade,
+    // The remote-control `shade`/`unshade` commands: roll the window up or
+    // restore it, and do nothing when it is already in that mode. The local
+    // control is the idempotent-unsafe ToggleWindowShade above.
+    SetWindowShade(bool),
     // The title bar's `M` button: flips the transient About panel. Opening it
     // while the window is shaded first restores the window, so the panel never
     // draws in shade mode. The flag is not persisted.

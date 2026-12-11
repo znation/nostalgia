@@ -95,6 +95,89 @@ pub fn previous_track_id(songs: &[Song], current: Option<&str>, repeat: bool) ->
     stepped_track_id(songs, current, false, repeat)
 }
 
+/// Whether `left` and `right` belong to the same album: the same non-empty
+/// artist and album name. A song whose source supplied no album name is its
+/// own one-song album, so an album step over a list without album names
+/// behaves like a one-song track step instead of treating every song as one
+/// album.
+fn same_album(left: &Song, right: &Song) -> bool {
+    !left.album.is_empty() && left.artist == right.artist && left.album == right.album
+}
+
+/// The start of the contiguous album run that contains `index`.
+fn album_run_start(songs: &[Song], index: usize) -> usize {
+    let mut start = index;
+    while start > 0 && same_album(&songs[start - 1], &songs[index]) {
+        start -= 1;
+    }
+    start
+}
+
+/// The id of the song to play for the remote-control `next-album` command:
+/// the first song of the next contiguous artist-album run after the current
+/// song's, or `None` at the last album. `repeat` wraps from the last album to
+/// the first. With no current song (or one not in the list) it lands on the
+/// first song, the same entry point [`next_track_id`] uses. `None` when the
+/// list is empty or every song is in one album.
+///
+/// `#[must_use]` guards a discarded id for the same reason as [`next_track_id`].
+#[must_use]
+pub fn next_album_track_id(songs: &[Song], current: Option<&str>, repeat: bool) -> Option<String> {
+    let Some(index) = current.and_then(|id| songs.iter().position(|song| song.id == id)) else {
+        return songs.first().map(|song| song.id.clone());
+    };
+    if let Some(next) = ((index + 1)..songs.len()).find(|&i| !same_album(&songs[i], &songs[index]))
+    {
+        return Some(songs[next].id.clone());
+    }
+    if repeat {
+        return (0..index)
+            .find(|&i| !same_album(&songs[i], &songs[index]))
+            .map(|i| songs[i].id.clone());
+    }
+    None
+}
+
+/// The id of the song to play for the remote-control `prev-album` command:
+/// the first song of the previous contiguous artist-album run, or `None` at
+/// the first album. `repeat` wraps from the first album to the last. The step
+/// is relative to the current song's whole album run, so a current song in the
+/// middle of an album still lands on the previous album's first song (the same
+/// place clicking through the album's start would). With no current song (or
+/// one not in the list) it lands on the last song, the same entry point
+/// [`previous_track_id`] uses.
+///
+/// `#[must_use]` guards a discarded id for the same reason as [`previous_track_id`].
+#[must_use]
+pub fn previous_album_track_id(
+    songs: &[Song],
+    current: Option<&str>,
+    repeat: bool,
+) -> Option<String> {
+    if songs.is_empty() {
+        return None;
+    }
+    let Some(index) = current.and_then(|id| songs.iter().position(|song| song.id == id)) else {
+        return songs.last().map(|song| song.id.clone());
+    };
+    let start = album_run_start(songs, index);
+    if start == 0 {
+        if !repeat {
+            return None;
+        }
+        let last_index = songs.len() - 1;
+        let last_start = album_run_start(songs, last_index);
+        // One album in the whole list: there is nothing before or after it to
+        // wrap to, so the step is a no-op rather than a jump into the same run.
+        if last_start == 0 {
+            return None;
+        }
+        return Some(songs[last_start].id.clone());
+    }
+    let previous_end = start - 1;
+    Some(songs[album_run_start(songs, previous_end)].id.clone())
+}
+
 /// How many songs the keypad 1 and 3 jumps move through the list.
 pub const JUMP_TRACK_COUNT: usize = 10;
 
@@ -154,7 +237,7 @@ pub fn shuffle_roll() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{numbered_songs, single_song_album, stepping_songs};
+    use crate::test_support::{numbered_songs, sample_song, single_song_album, stepping_songs};
 
     /// Asserts Next from `current` — with Repeat `repeat` — lands on
     /// `expected` in the shared three-song fixture. The three-song tests all
@@ -399,5 +482,126 @@ mod tests {
     #[test]
     fn jump_over_an_empty_list_is_none() {
         assert_eq!(jumped_track_index(&[], Some("song-1"), true), None);
+    }
+
+    /// Four songs in two contiguous albums: `a1`, `a2` on "First Record" and
+    /// `b1`, `b2` on "Second Record", all by one artist.
+    fn album_songs() -> Vec<Song> {
+        vec![
+            Song {
+                id: "a1".to_string(),
+                album: "First Record".to_string(),
+                ..sample_song()
+            },
+            Song {
+                id: "a2".to_string(),
+                album: "First Record".to_string(),
+                ..sample_song()
+            },
+            Song {
+                id: "b1".to_string(),
+                album: "Second Record".to_string(),
+                ..sample_song()
+            },
+            Song {
+                id: "b2".to_string(),
+                album: "Second Record".to_string(),
+                ..sample_song()
+            },
+        ]
+    }
+
+    fn next_album(current: Option<&str>, repeat: bool) -> Option<String> {
+        next_album_track_id(&album_songs(), current, repeat)
+    }
+
+    fn previous_album(current: Option<&str>, repeat: bool) -> Option<String> {
+        previous_album_track_id(&album_songs(), current, repeat)
+    }
+
+    #[test]
+    fn next_album_lands_on_the_first_song_of_the_next_album() {
+        assert_eq!(next_album(Some("a1"), false), Some("b1".to_string()));
+        // From the album's last track too: the step crosses the whole album
+        // rather than advancing one song.
+        assert_eq!(next_album(Some("a2"), false), Some("b1".to_string()));
+        assert_eq!(next_album(None, false), Some("a1".to_string()));
+        assert_eq!(next_album(Some("missing"), false), Some("a1".to_string()));
+    }
+
+    #[test]
+    fn next_album_at_the_last_album_wraps_only_with_repeat() {
+        assert_eq!(next_album(Some("b1"), false), None);
+        assert_eq!(next_album(Some("b2"), false), None);
+        assert_eq!(next_album(Some("b2"), true), Some("a1".to_string()));
+    }
+
+    #[test]
+    fn next_album_in_a_single_album_list_is_none() {
+        assert_eq!(
+            next_album_track_id(&stepping_songs(), Some("song-1"), true),
+            None
+        );
+    }
+
+    #[test]
+    fn previous_album_lands_on_the_first_song_of_the_previous_album() {
+        assert_eq!(previous_album(Some("b1"), false), Some("a1".to_string()));
+        // Mid-album still crosses to the previous album's first song.
+        assert_eq!(previous_album(Some("b2"), false), Some("a1".to_string()));
+        assert_eq!(previous_album(None, false), Some("b2".to_string()));
+        assert_eq!(
+            previous_album(Some("missing"), false),
+            Some("b2".to_string())
+        );
+    }
+
+    #[test]
+    fn previous_album_at_the_first_album_wraps_only_with_repeat() {
+        assert_eq!(previous_album(Some("a1"), false), None);
+        assert_eq!(previous_album(Some("a2"), false), None);
+        assert_eq!(previous_album(Some("a2"), true), Some("b1".to_string()));
+        assert_eq!(previous_album(Some("a1"), true), Some("b1".to_string()));
+    }
+
+    #[test]
+    fn previous_album_in_a_single_album_list_is_none() {
+        assert_eq!(
+            previous_album_track_id(&stepping_songs(), Some("song-2"), true),
+            None
+        );
+    }
+
+    #[test]
+    fn album_steps_over_empty_lists_are_none() {
+        assert_eq!(next_album_track_id(&[], Some("a1"), true), None);
+        assert_eq!(previous_album_track_id(&[], Some("a1"), true), None);
+    }
+
+    // A song with no album name is its own album, so an album step over a
+    // list without album names behaves like a one-song track step rather than
+    // grouping every unnamed song into one huge album.
+    #[test]
+    fn a_song_without_an_album_is_its_own_album() {
+        let songs = [
+            Song {
+                id: "x".to_string(),
+                album: String::new(),
+                ..sample_song()
+            },
+            Song {
+                id: "y".to_string(),
+                album: String::new(),
+                ..sample_song()
+            },
+        ];
+        assert_eq!(
+            next_album_track_id(&songs, Some("x"), false),
+            Some("y".to_string())
+        );
+        assert_eq!(
+            previous_album_track_id(&songs, Some("y"), false),
+            Some("x".to_string())
+        );
     }
 }

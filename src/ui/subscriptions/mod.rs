@@ -12,6 +12,7 @@
 mod listeners;
 mod marquee;
 mod position;
+mod remote;
 mod spectrum;
 mod ticks;
 
@@ -25,6 +26,7 @@ use crate::settings::keymap::Keymap;
 
 use marquee::marquee_ticks;
 use position::position_ticks;
+use remote::remote_commands;
 use spectrum::spectrum_ticks;
 
 pub(super) use listeners::{
@@ -164,6 +166,10 @@ fn route_key(
 ///
 /// The title-drag listener joins only while a hand-scroll drag of the LCD title is active, so
 /// cursor moves rebuild the screen only then.
+///
+/// The remote-control listener joins when the socket listener started; it is
+/// always on otherwise a second invocation could connect to a player that
+/// never reads its command. `None` means remote control is off for this run.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn subscriptions(
     marquee_needed: bool,
@@ -175,6 +181,7 @@ pub(super) fn subscriptions(
     transient_panel_open: bool,
     title_drag_active: bool,
     keymap: &Keymap,
+    remote_channel: Option<&std::sync::Arc<std::sync::Mutex<std::sync::mpsc::Receiver<Message>>>>,
 ) -> Vec<iced::Subscription<Message>> {
     let keyboard_listener = if jump_file_open {
         keyboard_listener(keymap.clone(), KeyMode::JumpFile)
@@ -206,6 +213,9 @@ pub(super) fn subscriptions(
     }
     if title_drag_active {
         subscriptions.push(iced::event::listen_with(title_drag_message));
+    }
+    if let Some(remote) = remote_channel {
+        subscriptions.push(remote_commands(std::sync::Arc::clone(remote)));
     }
     subscriptions
 }

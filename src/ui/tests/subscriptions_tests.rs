@@ -24,6 +24,7 @@ fn subscription_count(active: Active) -> usize {
         active.panel,
         active.drag,
         &Keymap::default(),
+        None,
     )
     .len()
 }
@@ -45,6 +46,7 @@ fn alt_o_routes_captured_text_with_options_open_or_closed() {
             true,
             false,
             &Keymap::default(),
+            None,
         )
         .remove(0);
         let recipe = subscription::into_recipes(listener).remove(0);
@@ -195,6 +197,7 @@ fn options_navigation_routes_captured_search_keys_without_submitting() {
         true,
         false,
         &Keymap::default(),
+        None,
     )
     .remove(0);
     let recipe = subscription::into_recipes(listener).remove(0);

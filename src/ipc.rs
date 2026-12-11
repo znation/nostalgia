@@ -1,0 +1,557 @@
+//! Remote control of a running player over a Unix-domain socket.
+//!
+//! The first invocation listens on `$XDG_RUNTIME_DIR/nostalgia.sock` (or the
+//! same file beside the settings file when the runtime directory is unset) and
+//! turns each accepted line into one [`Message`] on a channel the UI
+//! subscribes to. A second invocation with a command flag ([`Command`])
+//! connects, sends one canonical line, and exits. The protocol is deliberately
+//! one line per connection with no state: a client that cannot connect has
+//! found no running instance, and a line the listener cannot parse is answered
+//! with an error rather than acted on.
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::Receiver;
+
+use crate::ui::Message;
+
+/// The socket file's name inside the runtime (or settings) directory.
+pub const SOCKET_FILE_NAME: &str = "nostalgia.sock";
+
+/// The longest command line the listener accepts, in bytes. A local client is
+/// still an untrusted input: without a cap, one connection could make the
+/// player buffer without bound before the line ended.
+const MAX_COMMAND_BYTES: usize = 64;
+
+/// The longest error reply the client reads, in bytes. Replies are short
+/// (`ok <command>` or `error: <reason>`), so a server that never closes the
+/// connection cannot make the client wait on an unbounded read.
+const MAX_REPLY_BYTES: u64 = 256;
+
+/// One remote-control command a second invocation can send to a running
+/// player. The set mirrors the transport and window controls Winamp 2.x's
+/// `/PLAY`, `/NEXT`, … switches drive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Command {
+    /// Start or resume playback.
+    Play,
+    /// Pause a playing preview (or resume a paused one).
+    Pause,
+    /// Stop playback.
+    Stop,
+    /// Step to the next track in the showing list.
+    Next,
+    /// Step to the previous track (or restart it, like the Previous button).
+    Previous,
+    /// Step to the first track of the next album in the showing list.
+    NextAlbum,
+    /// Step to the first track of the previous album in the showing list.
+    PreviousAlbum,
+    /// Roll the window up into shade mode.
+    Shade,
+    /// Restore a shaded window.
+    Unshade,
+    /// Set the volume, as a percentage from 0 (silent) to 100 (full).
+    Volume(u8),
+}
+
+impl Command {
+    /// The canonical wire line for this command: the listener parses exactly
+    /// this spelling, so a client never sends a form the listener would reject.
+    #[must_use]
+    pub fn line(self) -> String {
+        match self {
+            Self::Play => "play".to_string(),
+            Self::Pause => "pause".to_string(),
+            Self::Stop => "stop".to_string(),
+            Self::Next => "next".to_string(),
+            Self::Previous => "prev".to_string(),
+            Self::NextAlbum => "next-album".to_string(),
+            Self::PreviousAlbum => "prev-album".to_string(),
+            Self::Shade => "shade".to_string(),
+            Self::Unshade => "unshade".to_string(),
+            Self::Volume(level) => format!("volume {level}"),
+        }
+    }
+
+    /// The [`Message`] this command delivers to the running player. The
+    /// transport and window messages are the same ones the on-screen controls
+    /// and keyboard send, so a remote command cannot drift from local behavior.
+    #[must_use]
+    pub(crate) fn message(self) -> Message {
+        match self {
+            Self::Play => Message::Play,
+            Self::Pause => Message::Pause,
+            Self::Stop => Message::Stop,
+            Self::Next => Message::NextTrack,
+            Self::Previous => Message::PreviousTrack,
+            Self::NextAlbum => Message::NextAlbum,
+            Self::PreviousAlbum => Message::PreviousAlbum,
+            Self::Shade => Message::SetWindowShade(true),
+            Self::Unshade => Message::SetWindowShade(false),
+            // The player's volume is a 0.0–1.0 fraction; the wire uses the
+            // same 0–100 percentage the slider shows.
+            Self::Volume(level) => Message::VolumeChange(f32::from(level) / 100.0),
+        }
+    }
+}
+
+/// Parses one socket line into a [`Command`].
+///
+/// The grammar is one command per line: a lower-case command name, and for
+/// [`Command::Volume`] one whole-number level from 0 to 100. Surrounding
+/// whitespace (including the client's trailing newline) is ignored, but a
+/// missing or extra argument is refused rather than guessed at, so a garbled
+/// line cannot act as a different command.
+///
+/// # Errors
+///
+/// Returns the reason the line is not a command, ready to send back to the
+/// client: an empty line, an unknown command name, a volume level that is not
+/// a whole number from 0 to 100, or an argument after a command that takes
+/// none.
+pub fn parse_line(line: &str) -> Result<Command, String> {
+    let mut parts = line.split_whitespace();
+    let Some(name) = parts.next() else {
+        return Err("empty command".to_string());
+    };
+    let command = match name {
+        "play" => Command::Play,
+        "pause" => Command::Pause,
+        "stop" => Command::Stop,
+        "next" => Command::Next,
+        "prev" => Command::Previous,
+        "next-album" => Command::NextAlbum,
+        "prev-album" => Command::PreviousAlbum,
+        "shade" => Command::Shade,
+        "unshade" => Command::Unshade,
+        "volume" => {
+            let Some(value) = parts.next() else {
+                return Err("volume needs a level from 0 to 100".to_string());
+            };
+            let level: u8 = value.parse().map_err(|_| {
+                format!("volume level {value:?} is not a whole number from 0 to 100")
+            })?;
+            if level > 100 {
+                return Err(format!(
+                    "volume level {value:?} is above 100; the volume range is 0 to 100"
+                ));
+            }
+            Command::Volume(level)
+        }
+        other => return Err(format!("unknown command {other:?}")),
+    };
+    if let Some(extra) = parts.next() {
+        return Err(format!("unexpected argument {extra:?} after {name:?}"));
+    }
+    Ok(command)
+}
+
+/// The socket path for the resolved environment: `$XDG_RUNTIME_DIR` joined
+/// with [`SOCKET_FILE_NAME`], or else the same file beside the settings file.
+///
+/// An empty or relative `xdg_runtime_dir` is ignored (the XDG Base Directory
+/// specification requires an absolute path for it), falling through to the
+/// settings directory. `None` when neither resolves, which turns remote
+/// control off for the run instead of leaving a socket somewhere unpredictable.
+#[must_use]
+pub fn socket_path(
+    xdg_runtime_dir: Option<OsString>,
+    settings_path: Option<&Path>,
+) -> Option<PathBuf> {
+    let runtime = xdg_runtime_dir
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute());
+    if let Some(runtime) = runtime {
+        return Some(runtime.join(SOCKET_FILE_NAME));
+    }
+    settings_path
+        .and_then(Path::parent)
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .map(|parent| parent.join(SOCKET_FILE_NAME))
+}
+
+/// Starts the production listener: resolves the socket path from this
+/// process's environment and settings location, binds it, and starts the
+/// accepting thread.
+///
+/// Returns the message channel the UI subscribes to, or `None` — with one
+/// stderr line naming why — when no socket path resolves or the socket cannot
+/// be bound. Remote control is a convenience, so a failure to start it never
+/// stops the player from opening.
+#[must_use]
+pub(crate) fn start_listener() -> Option<Receiver<Message>> {
+    let settings_path = crate::settings::file_store::FileStore::environment_path();
+    let Some(path) = socket_path(
+        std::env::var_os("XDG_RUNTIME_DIR"),
+        settings_path.as_deref(),
+    ) else {
+        eprintln!(
+            "remote control is off: no socket path resolved (set XDG_RUNTIME_DIR or a settings path)"
+        );
+        return None;
+    };
+    match spawn_listener(&path) {
+        Ok(receiver) => Some(receiver),
+        Err(error) => {
+            eprintln!(
+                "remote control is off: the socket at {} could not be opened: {error}",
+                path.display()
+            );
+            None
+        }
+    }
+}
+
+#[cfg(unix)]
+pub(crate) use unix::{send, spawn_listener};
+#[cfg(not(unix))]
+pub(crate) use unix::{send, spawn_listener};
+
+#[cfg(unix)]
+mod unix {
+    use std::io::{self, Read, Write};
+    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::path::Path;
+    use std::sync::mpsc::{Receiver, Sender};
+    use std::time::Duration;
+
+    use super::{MAX_COMMAND_BYTES, MAX_REPLY_BYTES, Message};
+
+    /// How long one client gets to send its line or read its reply. A client
+    /// that connects and then stalls must not hold the accepting thread, which
+    /// serves one connection at a time.
+    const IO_TIMEOUT: Duration = Duration::from_secs(2);
+
+    /// The thread name a panic in the listener is attributed to.
+    const LISTENER_THREAD_NAME: &str = "nostalgia-ipc-listener";
+
+    /// Binds `path` and starts a named thread that turns each accepted line
+    /// into a [`Message`] on the returned channel.
+    ///
+    /// A socket file left by a dead player is replaced only after probing it:
+    /// if another player answers a connection, binding fails with
+    /// [`io::ErrorKind::AddrInUse`] rather than stealing the live socket. The
+    /// file is created with mode `0600`, so only this user can connect.
+    ///
+    /// # Errors
+    ///
+    /// Returns the I/O error from creating the parent directory, binding the
+    /// socket, setting its permissions, or starting the listener thread.
+    pub(crate) fn spawn_listener(path: &Path) -> io::Result<Receiver<Message>> {
+        let listener = bind(path)?;
+        let (sender, receiver) = std::sync::mpsc::channel();
+        if let Err(error) =
+            crate::threads::spawn_named(LISTENER_THREAD_NAME, move || serve(&listener, &sender))
+        {
+            let _ = std::fs::remove_file(path);
+            return Err(error);
+        }
+        Ok(receiver)
+    }
+
+    fn bind(path: &Path) -> io::Result<UnixListener> {
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            std::fs::create_dir_all(parent)?;
+        }
+        let listener = match UnixListener::bind(path) {
+            Ok(listener) => listener,
+            Err(error) if error.kind() == io::ErrorKind::AddrInUse => {
+                if UnixStream::connect(path).is_ok() {
+                    return Err(io::Error::new(
+                        io::ErrorKind::AddrInUse,
+                        format!("another player is already listening at {}", path.display()),
+                    ));
+                }
+                // The probe failed, so the file is a stale socket from a
+                // player that exited without cleaning up; replace it.
+                std::fs::remove_file(path)?;
+                UnixListener::bind(path)?
+            }
+            Err(error) => return Err(error),
+        };
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+        Ok(listener)
+    }
+
+    fn serve(listener: &UnixListener, sender: &Sender<Message>) {
+        for connection in listener.incoming() {
+            let Ok(stream) = connection else {
+                continue;
+            };
+            let _ = stream.set_read_timeout(Some(IO_TIMEOUT));
+            let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
+            let reply = reply_for(&stream, sender);
+            let _ = (&stream).write_all(reply.as_bytes());
+        }
+    }
+
+    /// The reply to one connection: `ok <command>` after the message is
+    /// queued, or `error: <reason>` when the line is refused or the UI has
+    /// gone away.
+    fn reply_for(stream: &UnixStream, sender: &Sender<Message>) -> String {
+        match read_line(stream) {
+            Ok(line) => match super::parse_line(&line) {
+                Ok(command) => match sender.send(command.message()) {
+                    Ok(()) => format!("ok {}\n", command.line()),
+                    Err(_) => "error: the player is not accepting commands\n".to_string(),
+                },
+                Err(error) => format!("error: {error}\n"),
+            },
+            Err(error) => format!("error: {error}\n"),
+        }
+    }
+
+    fn read_line(stream: &UnixStream) -> io::Result<String> {
+        use std::io::BufRead;
+
+        let mut reader = std::io::BufReader::new(stream.take(MAX_COMMAND_BYTES as u64 + 1));
+        let mut line = String::new();
+        reader.read_line(&mut line)?;
+        if line.len() > MAX_COMMAND_BYTES {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "the command line is too long",
+            ));
+        }
+        Ok(line)
+    }
+
+    /// Sends `command` to the listener at `path` and checks that it was
+    /// accepted: `Ok(())` only after the listener answers `ok`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the connection or write error when no player answers (the usual
+    /// `ConnectionRefused`/`NotFound` when none is running), or an error
+    /// carrying the listener's refusal when it rejects the command.
+    pub(crate) fn send(path: &Path, command: super::Command) -> io::Result<()> {
+        let mut stream = UnixStream::connect(path)?;
+        stream.set_read_timeout(Some(IO_TIMEOUT))?;
+        stream.set_write_timeout(Some(IO_TIMEOUT))?;
+        writeln!(stream, "{}", command.line())?;
+        stream.flush()?;
+
+        let mut reader = std::io::BufReader::new(stream.take(MAX_REPLY_BYTES));
+        let mut reply = String::new();
+        reader.read_to_string(&mut reply)?;
+        let reply = reply.trim();
+        if reply == format!("ok {}", command.line()) {
+            Ok(())
+        } else if reply.is_empty() {
+            Err(io::Error::other(
+                "the player closed the connection without a reply",
+            ))
+        } else {
+            Err(io::Error::other(reply.to_string()))
+        }
+    }
+}
+
+#[cfg(not(unix))]
+mod unix {
+    use std::io;
+    use std::path::Path;
+    use std::sync::mpsc::Receiver;
+
+    use super::{Command, Message};
+
+    // Remote control needs a Unix-domain socket, which std exposes only on
+    // Unix; on other platforms the flags still parse but every command reports
+    // that no listener can exist.
+    pub(crate) fn spawn_listener(_path: &Path) -> io::Result<Receiver<Message>> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "remote control needs a Unix-domain socket",
+        ))
+    }
+
+    pub(crate) fn send(_path: &Path, _command: Command) -> io::Result<()> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "remote control needs a Unix-domain socket",
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_command_parses_back_from_its_wire_line() {
+        let commands = [
+            Command::Play,
+            Command::Pause,
+            Command::Stop,
+            Command::Next,
+            Command::Previous,
+            Command::NextAlbum,
+            Command::PreviousAlbum,
+            Command::Shade,
+            Command::Unshade,
+            Command::Volume(0),
+            Command::Volume(42),
+            Command::Volume(100),
+        ];
+        for command in commands {
+            assert_eq!(parse_line(&command.line()), Ok(command), "{command:?}");
+        }
+    }
+
+    #[test]
+    fn each_command_maps_to_its_player_message() {
+        assert!(matches!(Command::Play.message(), Message::Play));
+        assert!(matches!(Command::Pause.message(), Message::Pause));
+        assert!(matches!(Command::Stop.message(), Message::Stop));
+        assert!(matches!(Command::Next.message(), Message::NextTrack));
+        assert!(matches!(
+            Command::Previous.message(),
+            Message::PreviousTrack
+        ));
+        assert!(matches!(Command::NextAlbum.message(), Message::NextAlbum));
+        assert!(matches!(
+            Command::PreviousAlbum.message(),
+            Message::PreviousAlbum
+        ));
+        assert!(matches!(
+            Command::Shade.message(),
+            Message::SetWindowShade(true)
+        ));
+        assert!(matches!(
+            Command::Unshade.message(),
+            Message::SetWindowShade(false)
+        ));
+        match Command::Volume(25).message() {
+            Message::VolumeChange(volume) => assert_eq!(volume, 0.25),
+            other => panic!("volume mapped to {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_trailing_newline_and_surrounding_whitespace_are_ignored() {
+        assert_eq!(parse_line("  next\r\n"), Ok(Command::Next));
+        assert_eq!(parse_line("volume\t55\n"), Ok(Command::Volume(55)));
+    }
+
+    #[test]
+    fn an_out_of_range_or_malformed_volume_is_refused() {
+        for line in [
+            "volume",
+            "volume 101",
+            "volume 255",
+            "volume -1",
+            "volume loud",
+            "volume 12.5",
+            "volume 50 60",
+        ] {
+            assert!(parse_line(line).is_err(), "{line:?}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_or_malformed_line_is_refused() {
+        for line in ["", "  ", "PLAY", "play now", "nextt", "shade on"] {
+            assert!(parse_line(line).is_err(), "{line:?}");
+        }
+    }
+
+    #[test]
+    fn the_runtime_directory_wins_when_it_is_absolute() {
+        let path = socket_path(
+            Some(OsString::from("/run/user/1000")),
+            Some(Path::new("/home/user/.config/nostalgia/settings.ini")),
+        );
+        assert_eq!(path, Some(PathBuf::from("/run/user/1000/nostalgia.sock")));
+    }
+
+    #[test]
+    fn a_relative_or_empty_runtime_directory_falls_back_to_the_settings_file() {
+        let settings = Path::new("/home/user/.config/nostalgia/settings.ini");
+        assert_eq!(
+            socket_path(Some(OsString::from("run/user/1000")), Some(settings)),
+            Some(PathBuf::from("/home/user/.config/nostalgia/nostalgia.sock"))
+        );
+        assert_eq!(
+            socket_path(Some(OsString::new()), Some(settings)),
+            Some(PathBuf::from("/home/user/.config/nostalgia/nostalgia.sock"))
+        );
+    }
+
+    #[test]
+    fn no_runtime_directory_and_no_settings_path_resolve_no_socket() {
+        assert_eq!(socket_path(None, None), None);
+        assert_eq!(socket_path(None, Some(Path::new("settings.ini"))), None);
+    }
+
+    /// A fresh test directory named for this process and a counter, so
+    /// concurrent test runs on the shared host cannot collide on a socket path.
+    #[cfg(unix)]
+    fn test_socket_path() -> PathBuf {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let unique = NEXT.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir()
+            .join(format!(
+                "nostalgia-ipc-test-{}-{unique}",
+                std::process::id()
+            ))
+            .join(SOCKET_FILE_NAME)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_socket_round_trip_delivers_the_mapped_message() {
+        use std::time::Duration;
+
+        let path = test_socket_path();
+        let receiver = spawn_listener(&path).expect("the test listener should start");
+
+        send(&path, Command::Next).expect("the listener should accept next");
+        let message = receiver
+            .recv_timeout(Duration::from_secs(5))
+            .expect("the listener should deliver a message");
+        assert!(matches!(message, Message::NextTrack));
+
+        let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_garbled_line_gets_an_error_reply_and_delivers_nothing() {
+        use std::io::{Read, Write};
+        use std::os::unix::net::UnixStream;
+        use std::time::Duration;
+
+        let path = test_socket_path();
+        let receiver = spawn_listener(&path).expect("the test listener should start");
+
+        let mut stream = UnixStream::connect(&path).expect("the listener should be reachable");
+        stream
+            .write_all(b"dance\n")
+            .expect("the command line should be written");
+        let mut reply = String::new();
+        stream
+            .read_to_string(&mut reply)
+            .expect("the listener should reply");
+        assert!(reply.starts_with("error:"), "{reply:?}");
+        assert!(
+            receiver.recv_timeout(Duration::from_millis(200)).is_err(),
+            "a refused line must not deliver a message"
+        );
+
+        let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn sending_with_no_listener_is_an_error() {
+        let path = test_socket_path();
+        assert!(send(&path, Command::Play).is_err());
+    }
+}

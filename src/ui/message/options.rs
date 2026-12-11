@@ -8,7 +8,7 @@ use super::Message;
 /// toggle its press reuses after closing the menu. These choices introduce
 /// no additional settings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::ui) enum OptionsChoice {
+pub(crate) enum OptionsChoice {
     /// Reuses [`Message::ToggleAlwaysOnTop`].
     AlwaysOnTop,
     /// Reuses [`Message::ToggleTimeDisplay`].
@@ -54,7 +54,7 @@ pub(in crate::ui) enum OptionsChoice {
 
 /// Options rows in their shared drawing and keyboard order.
 #[derive(Debug, Clone, Copy)]
-pub(in crate::ui) enum OptionsRow {
+pub(crate) enum OptionsRow {
     AlwaysOnTop,
     TimeDisplay,
     Autoscroll,

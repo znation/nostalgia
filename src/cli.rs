@@ -1,10 +1,14 @@
 //! Command-line flags: `--version` and `--help` are answered before the
-//! settings load, sign-in, or the window, and any other argument is an error.
+//! settings load, sign-in, or the window, as are the remote-control flags that
+//! send one command to a running player ([`crate::ipc`]). Any other argument is
+//! an error.
 //! An argument following a recognized flag is reported as an extra argument,
 //! never as an unrecognized one, so the message never calls a flag this
 //! program does recognize a typo.
 
 use std::ffi::OsString;
+
+use crate::ipc::Command;
 
 /// What the process should do for its command-line arguments.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -15,6 +19,13 @@ pub enum CliAction {
     PrintVersion,
     /// `--help` or `-h`: print [`HELP_TEXT`] and exit.
     PrintHelp,
+    /// A remote-control flag: connect to the running player's socket, send
+    /// the command, and exit with the client's status.
+    Remote(Command),
+    /// `--volume` without a level, or with one that is not a whole number
+    /// from 0 to 100. `value` is the argument as typed, lossily rendered, or
+    /// `None` when the flag ended the line.
+    VolumeArgument(Option<String>),
     /// An argument that is not a recognized flag.
     Unrecognized(String),
     /// A recognized flag followed by another argument, which this program
@@ -33,10 +44,16 @@ pub enum CliAction {
 pub const VERSION_TEXT: &str = concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_PKG_VERSION"));
 
 /// The text `--help` prints.
-pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version]
+pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
 
   -h, --help     Print this help and exit
   -V, --version  Print the version and exit
+
+Remote control (sent to the running player):
+  --play, --pause, --stop
+  --next, --prev, --next-album, --prev-album
+  --shade, --unshade
+  --volume <0-100>
 
 Environment:
   APPLE_MUSIC_DEVELOPER_TOKEN  Starts MusicKit sign-in when set
@@ -53,23 +70,54 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         return CliAction::Run;
     };
     let first = first.to_string_lossy().into_owned();
-    let flag = match first.as_str() {
-        "--version" | "-V" | "--help" | "-h" => first,
-        _ => return CliAction::Unrecognized(first),
-    };
-    let action = match flag.as_str() {
+    let action = match first.as_str() {
         "--version" | "-V" => CliAction::PrintVersion,
-        _ => CliAction::PrintHelp,
+        "--help" | "-h" => CliAction::PrintHelp,
+        "--play" => CliAction::Remote(Command::Play),
+        "--pause" => CliAction::Remote(Command::Pause),
+        "--stop" => CliAction::Remote(Command::Stop),
+        "--next" => CliAction::Remote(Command::Next),
+        "--prev" => CliAction::Remote(Command::Previous),
+        "--next-album" => CliAction::Remote(Command::NextAlbum),
+        "--prev-album" => CliAction::Remote(Command::PreviousAlbum),
+        "--shade" => CliAction::Remote(Command::Shade),
+        "--unshade" => CliAction::Remote(Command::Unshade),
+        "--volume" => return volume_action(&first, args),
+        _ => return CliAction::Unrecognized(first),
     };
     // A recognized flag takes the rest of the line with it. Naming the second
     // argument unrecognized would contradict the help text, which lists it as
     // a flag, so it is named as an extra argument after the flag instead.
     match args.next() {
         Some(extra) => CliAction::ExtraArgument {
-            flag,
+            flag: first,
             extra: extra.to_string_lossy().into_owned(),
         },
         None => action,
+    }
+}
+
+/// Parses `--volume` and the argument after it: a level from 0 to 100 is a
+/// [`CliAction::Remote`] volume command, a missing or unusable level is
+/// [`CliAction::VolumeArgument`], and an argument after the level is the same
+/// extra-argument error every other flag reports.
+fn volume_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::VolumeArgument(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let Ok(level) = value.parse::<u8>() else {
+        return CliAction::VolumeArgument(Some(value));
+    };
+    if level > 100 {
+        return CliAction::VolumeArgument(Some(value));
+    }
+    match args.next() {
+        Some(extra) => CliAction::ExtraArgument {
+            flag: flag.to_string(),
+            extra: extra.to_string_lossy().into_owned(),
+        },
+        None => CliAction::Remote(Command::Volume(level)),
     }
 }
 
@@ -96,6 +144,20 @@ pub fn unrecognized_text(arg: &str) -> String {
 /// terminal.
 pub fn extra_argument_text(flag: &str, extra: &str) -> String {
     error_text(&format!("unexpected argument {extra:?} after {flag:?}"))
+}
+
+/// The two-line error printed for `--volume` without a usable level.
+///
+/// The typed value, when there is one, is emitted with `Debug` for the same
+/// reason [`unrecognized_text`] does: it is the process's own command line and
+/// must not be able to forge an extra line or rewrite the terminal.
+pub fn volume_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--volume needs a whole number from 0 to 100"),
+        Some(value) => error_text(&format!(
+            "--volume takes a whole number from 0 to 100, not {value:?}"
+        )),
+    }
 }
 
 /// The shared shape of both argument errors: the offending text on the first
@@ -176,12 +238,90 @@ mod tests {
     }
 
     #[test]
+    fn remote_flags_parse_to_their_commands() {
+        assert_eq!(run(&["--play"]), CliAction::Remote(Command::Play));
+        assert_eq!(run(&["--pause"]), CliAction::Remote(Command::Pause));
+        assert_eq!(run(&["--stop"]), CliAction::Remote(Command::Stop));
+        assert_eq!(run(&["--next"]), CliAction::Remote(Command::Next));
+        assert_eq!(run(&["--prev"]), CliAction::Remote(Command::Previous));
+        assert_eq!(
+            run(&["--next-album"]),
+            CliAction::Remote(Command::NextAlbum)
+        );
+        assert_eq!(
+            run(&["--prev-album"]),
+            CliAction::Remote(Command::PreviousAlbum)
+        );
+        assert_eq!(run(&["--shade"]), CliAction::Remote(Command::Shade));
+        assert_eq!(run(&["--unshade"]), CliAction::Remote(Command::Unshade));
+    }
+
+    #[test]
+    fn volume_takes_a_whole_number_from_zero_to_one_hundred() {
+        assert_eq!(
+            run(&["--volume", "0"]),
+            CliAction::Remote(Command::Volume(0))
+        );
+        assert_eq!(
+            run(&["--volume", "100"]),
+            CliAction::Remote(Command::Volume(100))
+        );
+        for value in ["101", "-1", "loud", "12.5"] {
+            assert_eq!(
+                run(&["--volume", value]),
+                CliAction::VolumeArgument(Some(value.to_string())),
+                "{value}"
+            );
+        }
+        assert_eq!(run(&["--volume"]), CliAction::VolumeArgument(None));
+    }
+
+    #[test]
+    fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
+        assert_eq!(
+            run(&["--next", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--next".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--volume", "50", "60"]),
+            CliAction::ExtraArgument {
+                flag: "--volume".into(),
+                extra: "60".into(),
+            }
+        );
+    }
+
+    #[test]
+    fn volume_argument_text_names_the_rule_and_the_typed_value() {
+        let missing = volume_argument_text(&None);
+        assert!(missing.contains("--volume"));
+        assert!(missing.contains("0 to 100"));
+        let refused = volume_argument_text(&Some("101".to_string()));
+        assert!(refused.contains("\"101\""), "{refused}");
+        assert!(refused.contains("0 to 100"));
+        assert_eq!(refused.lines().count(), 2);
+    }
+
+    #[test]
     fn help_text_names_every_flag_and_variable() {
         for needle in [
             "--help",
             "-h",
             "--version",
             "-V",
+            "--play",
+            "--pause",
+            "--stop",
+            "--next-album",
+            "--next",
+            "--prev",
+            "--prev-album",
+            "--shade",
+            "--unshade",
+            "--volume",
             "APPLE_MUSIC_DEVELOPER_TOKEN",
             "NOSTALGIA_SETTINGS_PATH",
         ] {

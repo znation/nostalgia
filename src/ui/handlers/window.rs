@@ -139,6 +139,18 @@ pub(in crate::ui) fn toggle_window_shade(player: &mut WinampPlayer) -> Task<Mess
     }
 }
 
+/// A remote-control shade request: roll the window up when `shaded` is true,
+/// restore it when false, and do nothing when it is already in that mode. The
+/// `shade`/`unshade` commands are idempotent, unlike the local toggle, so a
+/// second `shade` must not unshade the window.
+pub(in crate::ui) fn set_window_shade(player: &mut WinampPlayer, shaded: bool) -> Task<Message> {
+    if player.shaded == shaded {
+        Task::none()
+    } else {
+        toggle_window_shade(player)
+    }
+}
+
 /// The window's inner size, captured just before the first shade: store it
 /// and roll the window up to the strip. A measurement only belongs to a shade
 /// still waiting for its first capture: one that lands after an unshade would

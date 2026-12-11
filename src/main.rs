@@ -65,6 +65,7 @@ pub mod clamp;
 pub mod cli;
 pub mod equalizer;
 pub mod http;
+pub mod ipc;
 pub mod library;
 pub mod music_error;
 pub mod music_kit_auth;
@@ -99,6 +100,30 @@ fn main() -> iced::Result {
         cli::CliAction::ExtraArgument { flag, extra } => {
             eprintln!("{}", cli::extra_argument_text(&flag, &extra));
             std::process::exit(2);
+        }
+        cli::CliAction::VolumeArgument(value) => {
+            eprintln!("{}", cli::volume_argument_text(&value));
+            std::process::exit(2);
+        }
+        cli::CliAction::Remote(command) => {
+            let settings_path = settings::file_store::FileStore::environment_path();
+            let Some(path) = ipc::socket_path(
+                std::env::var_os("XDG_RUNTIME_DIR"),
+                settings_path.as_deref(),
+            ) else {
+                eprintln!(
+                    "nostalgia: no running player: no remote-control socket path could be resolved"
+                );
+                std::process::exit(1);
+            };
+            if let Err(error) = ipc::send(&path, command) {
+                eprintln!(
+                    "nostalgia: no running player answered at {}: {error}",
+                    path.display()
+                );
+                std::process::exit(1);
+            }
+            return Ok(());
         }
     }
     // Resolve the persisted mixer and equalizer snapshot once, before the

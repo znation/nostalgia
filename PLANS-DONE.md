@@ -5,6 +5,39 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### CLI remote control of a running instance (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
+
+**Why:** Winamp 2.x's second `winamp.exe` invocation drives the running player
+(`/PLAY`, `/NEXT`, …); Nostalgia's CLI answers only `--version`/`--help`
+(`src/cli.rs`) and a second instance just opens a second player.
+
+**Approach:** the running instance listens on a Unix socket at
+`$XDG_RUNTIME_DIR/nostalgia.sock` (fallback: beside the settings file; skip
+with one stderr line when no path resolves) on a named thread
+(`threads::spawn_named`), accepting one-line commands — `play`, `pause`,
+`stop`, `next`, `prev`, `next-album`, `prev-album`, `shade`, `unshade`,
+`volume <0-100>` — and piping them to `Message`s through a channel
+subscription (the timer-thread pattern in `src/ui/subscriptions/`). A second
+invocation with a command flag connects, sends one line, and exits 0 (1 when
+no instance answers). Update the hygiene pin: `src/repo_hygiene.rs:66-73`
+asserts the README's flag claims against `["--version", "--help"]` — extend
+that list and the README/`docs/usage.md` flag prose in the same change.
+
+**Files touched:** `src/cli.rs`, a new `src/ipc.rs`, `src/ui/subscriptions/`,
+`src/ui/player.rs`, `src/ui/message.rs`, `src/ui/transport.rs`,
+`src/ui/handlers/playback/stepping.rs`, `src/ui/handlers/window.rs`,
+`src/settings/file_store.rs`, `src/repo_hygiene.rs`, `README.md`,
+`docs/usage.md`, tests. (`next-album`/`prev-album` and `shade`/`unshade` had no
+local messages to reuse, so they landed as `Message::NextAlbum`/
+`PreviousAlbum` and `Message::SetWindowShade(bool)` with transport and window
+handlers; album steps use contiguous artist-and-album runs.)
+
+**Acceptance:** `ipc` unit tests cover the line grammar (each command maps to
+its `Message`, garbage is refused); a socket round-trip test sends `next` and
+the channel yields the mapped message; `nostalgia --next` with no listener
+exits 1; the hygiene test and README agree on the flag list; `make check`
+passes.
+
 ### Preferences panel, part 1/3: the panel and the fade-out length row (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
 
 **Why:** Winamp 2.x's Options menu opens a real Preferences dialog; Nostalgia's

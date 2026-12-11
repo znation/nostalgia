@@ -37,7 +37,8 @@ mod transport;
 mod views;
 mod years;
 
-pub(in crate::ui) use message::{Message, OptionsChoice, OptionsRow};
+pub(crate) use message::Message;
+pub(in crate::ui) use message::{OptionsChoice, OptionsRow};
 pub(in crate::ui) use player::{CurrentView, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
 pub(in crate::ui) use screen::view;
 
@@ -117,6 +118,7 @@ pub fn init_ui(
             player.transient_panel_open(),
             player.title_drag.is_some(),
             &player.keymap,
+            player.remote_commands.as_ref(),
         ))
     })
     .run()
@@ -128,8 +130,14 @@ fn boot(state: Arc<Mutex<AppState>>, service: AppleMusicService) -> (WinampPlaye
     // does not wait on the window id, and the sign-in wait does not block the
     // first fetch.
     let sign_in_service = service.clone();
+    let mut player = WinampPlayer::new(state, service);
+    // The remote-control listener is opt-out only when no socket path
+    // resolves or another player owns the socket; `start_listener` reports
+    // either case on stderr and returns `None`.
+    player.remote_commands =
+        crate::ipc::start_listener().map(|receiver| Arc::new(std::sync::Mutex::new(receiver)));
     (
-        WinampPlayer::new(state, service),
+        player,
         Task::batch([
             Task::done(Message::LoadArtists),
             // The last-played track the restored snapshot left in `current_track`
@@ -208,6 +216,8 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::EqPresetSelected(preset) => handlers::mixer::eq_preset_selected(player, preset),
         Message::NextTrack => handlers::playback::stepping::step_track(player, true),
         Message::PreviousTrack => handlers::playback::stepping::step_track(player, false),
+        Message::NextAlbum => handlers::playback::stepping::step_album(player, true),
+        Message::PreviousAlbum => handlers::playback::stepping::step_album(player, false),
         Message::NextButton => handlers::playback::stepping::next_button(player),
         Message::PreviousButton => handlers::playback::stepping::previous_button(player),
         Message::StopButton => handlers::playback::fade::stop_button(player),
@@ -419,6 +429,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::MinimizeWindow => handlers::window::minimize_window(player),
         Message::CloseWindow => handlers::window::close_window(player),
         Message::ToggleWindowShade => handlers::window::toggle_window_shade(player),
+        Message::SetWindowShade(shaded) => handlers::window::set_window_shade(player, shaded),
         Message::WindowShadeMeasured(size) => handlers::window::window_shade_measured(player, size),
         Message::WindowMoved(point) => handlers::window::window_moved(player, point),
         Message::ToggleAbout => handlers::window::toggle_about(player),

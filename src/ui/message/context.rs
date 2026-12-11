@@ -9,7 +9,7 @@
 /// is an operation the browse view already offers elsewhere; the menu only
 /// reaches it from a row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::ui) enum BrowseContextAction {
+pub(crate) enum BrowseContextAction {
     /// Open the row the menu was opened on: the same step a second left press
     /// or the browse view's `Open` button takes.
     Open,
@@ -30,7 +30,7 @@ pub(in crate::ui) enum BrowseContextAction {
 /// action behind it. `static` labels so the panel allocates nothing per frame,
 /// like the Sort panel's rows.
 #[derive(Debug, Clone, Copy)]
-pub(in crate::ui) struct BrowseContextRow {
+pub(crate) struct BrowseContextRow {
     /// The label the row draws.
     pub label: &'static str,
     /// The action the row publishes.

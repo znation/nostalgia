@@ -51,9 +51,10 @@ mod tests {
     }
 
     /// README.md's usage prose must not contradict the flags `src/cli.rs` implements:
-    /// it may not claim the program takes no CLI flags, and it must name both flags
-    /// the parser accepts. A stale "no flags yet" sentence costs a first-time user the
-    /// flags that exist, since the README is the only thing they read.
+    /// it may not claim the program takes no CLI flags, and it must name every flag
+    /// the parser accepts, remote-control commands included. A stale "no flags yet"
+    /// sentence costs a first-time user the flags that exist, since the README is the
+    /// only thing they read.
     #[test]
     fn the_readme_documents_the_cli_flags() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -70,7 +71,20 @@ mod tests {
             stale.is_empty(),
             "README.md claims the program takes no CLI flags while src/cli.rs accepts them: {stale:?}"
         );
-        for flag in ["--version", "--help"] {
+        for flag in [
+            "--version",
+            "--help",
+            "--play",
+            "--pause",
+            "--stop",
+            "--next",
+            "--prev",
+            "--next-album",
+            "--prev-album",
+            "--shade",
+            "--unshade",
+            "--volume",
+        ] {
             assert!(
                 readme.contains(flag),
                 "README.md does not document the `{flag}` flag src/cli.rs accepts"

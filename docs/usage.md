@@ -511,3 +511,20 @@ at. The library reopens on its saved top-level list, and a list showing when sig
 refetched from the signed-in library. `nostalgia --version` (or `-V`) prints the version and `nostalgia --help` (or `-h`) prints the
 flags and environment variables, each exiting without opening the window; any other argument
 prints an error and exits with status 2.
+
+## Remote control
+
+A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`; when that
+variable is unset or relative, the socket sits beside the settings file instead, and when neither
+resolves remote control is off for that run (one stderr line says so). Only your user can connect
+to it.
+
+A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
+`--next`, `--prev`, `--next-album`, `--prev-album`, `--shade`, `--unshade`, and
+`--volume <0-100>` each send one command and exit with status 0. When no player answers (or the
+line is refused) the command prints one error line and exits with status 1. The commands behave
+exactly like their local controls: `play` and `pause` are the transport's explicit Play and
+Pause, `prev` follows the Previous button's three-second restart rule, `next-album`/`prev-album`
+step to the first song of the next/previous album in the showing list, `shade`/`unshade` do
+nothing when the window is already in that mode, and `volume` sets the same 0–100 level the
+slider shows.

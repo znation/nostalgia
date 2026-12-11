@@ -6,7 +6,7 @@
 /// `handlers::browse::ordering::sort_fields_for`); a field pressed on a level
 /// that does not offer it is a no-op in that handler.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::ui) enum SortField {
+pub(crate) enum SortField {
     /// Each list's own name or display title: song and album lists sort by
     /// their `artist - title` rendering, the group and playlist lists by name.
     Name,
@@ -27,7 +27,7 @@ pub(in crate::ui) enum SortField {
 
 /// The direction a Sort panel row reorders the showing list in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::ui) enum SortOrder {
+pub(crate) enum SortOrder {
     /// Smallest key first — the order [`crate::ui::message::Message::SortBrowse`]
     /// gives.
     Ascending,

@@ -355,6 +355,27 @@ fn toggle_window_shade_flips_the_flag_and_measures_the_window() {
 }
 
 #[test]
+fn set_window_shade_is_idempotent() {
+    let (mut player, _state) = player_with_window_id();
+
+    // The window is open, so an `unshade` command does nothing.
+    assert_message_schedules_no_work(&mut player, Message::SetWindowShade(false));
+    assert!(!player.shaded);
+
+    assert_message_schedules_work(&mut player, Message::SetWindowShade(true));
+    assert!(player.shaded);
+
+    // A second `shade` must stay shaded rather than flipping the window open
+    // the way the local ToggleWindowShade would.
+    player.unshaded_size = Some(iced::Size::new(800.0, 600.0));
+    assert_message_schedules_no_work(&mut player, Message::SetWindowShade(true));
+    assert!(player.shaded);
+
+    assert_message_schedules_work(&mut player, Message::SetWindowShade(false));
+    assert!(!player.shaded);
+}
+
+#[test]
 fn window_shade_measured_stores_the_size_and_resizes() {
     let (mut player, _state) = player_with_window_id();
     player.shaded = true;

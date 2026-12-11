@@ -48,11 +48,7 @@ impl FileStore {
     /// silently forgets every setting says why.
     #[must_use]
     pub fn from_environment() -> Self {
-        let path = Self::resolve_path(
-            std::env::var_os("NOSTALGIA_SETTINGS_PATH"),
-            std::env::var_os("XDG_CONFIG_HOME"),
-            std::env::var_os("HOME"),
-        );
+        let path = Self::environment_path();
         if path.is_none() {
             eprintln!("{}", disabled_persistence_report());
         }
@@ -60,6 +56,19 @@ impl FileStore {
             path,
             read_failed: Arc::new(AtomicBool::new(false)),
         }
+    }
+
+    /// The settings path this process's environment resolves, or `None` when
+    /// none does. Unlike [`Self::from_environment`] this prints nothing, so a
+    /// caller that only needs the location (the remote-control socket's
+    /// fallback directory) does not report disabled persistence.
+    #[must_use]
+    pub fn environment_path() -> Option<PathBuf> {
+        Self::resolve_path(
+            std::env::var_os("NOSTALGIA_SETTINGS_PATH"),
+            std::env::var_os("XDG_CONFIG_HOME"),
+            std::env::var_os("HOME"),
+        )
     }
 
     /// The settings file's path: the override, else the XDG config directory,

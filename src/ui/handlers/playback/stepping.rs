@@ -222,6 +222,33 @@ pub(in crate::ui) fn jump_ten_tracks(player: &mut WinampPlayer, forward: bool) -
     ])
 }
 
+/// The task the remote-control `next-album`/`prev-album` commands schedule:
+/// step to the first song of the next or previous contiguous artist-album run
+/// in the list the current view shows, using the pure album arithmetic in
+/// `transport`, and schedule the landed row exactly as [`step_track`] does —
+/// a `TrackSelected` message plus the scroll that keeps the row in view.
+/// Shuffle does not apply to an album step; Repeat lets the step wrap at the
+/// list's ends. An empty list, no next/previous album, or an id missing from
+/// the rendered list schedules nothing.
+pub(in crate::ui) fn step_album(player: &mut WinampPlayer, forward: bool) -> Task<Message> {
+    let (items, epoch) = showing_songs(player);
+    let stepped = {
+        let state = player.state.blocking_lock();
+        if forward {
+            transport::next_album_track_id(items, state.current_track.as_deref(), state.repeat)
+        } else {
+            transport::previous_album_track_id(items, state.current_track.as_deref(), state.repeat)
+        }
+    };
+    match stepped.and_then(|id| items.iter().position(|song| song.id == id)) {
+        Some(index) => Task::batch([
+            Task::done(Message::TrackSelected { epoch, index }),
+            super::super::browse::scroll::scroll_browse_to_playing_row(player, index),
+        ]),
+        None => Task::none(),
+    }
+}
+
 /// A click on Previous: the list's first song while Control is held, otherwise one step back.
 pub(in crate::ui) fn previous_button(player: &mut WinampPlayer) -> Task<Message> {
     if player.control_held {

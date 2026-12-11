@@ -97,8 +97,11 @@ of those three variables gives a usable path, nothing is saved for that run and 
 stderr says so.
 
 `nostalgia --version` (or `-V`) prints the version and `nostalgia --help` (or `-h`) prints the
-flags and those two variables, each exiting without opening a window; any other argument prints
-an error on stderr and exits with status 2.
+flags and those two variables, each exiting without opening a window. A running player can also
+be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--prev`,
+`--next-album`, `--prev-album`, `--shade`, `--unshade`, and `--volume <0-100>` each send one
+command over a local socket and exit 0, or print an error and exit 1 when no player answers. Any
+other argument prints an error on stderr and exits with status 2.
 
 ## Development
 

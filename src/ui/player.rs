@@ -32,7 +32,7 @@ use super::browse::BrowseList;
 use super::composers::Composer;
 use super::genres::Genre;
 use super::years::Year;
-use super::{transport, views};
+use super::{Message, transport, views};
 
 mod persist;
 mod presentation;
@@ -80,6 +80,13 @@ pub(in crate::ui) struct WinampPlayer {
     /// The window's inner size captured just before the first shade, so
     /// unshading can restore it. `None` until the measurement lands.
     pub(in crate::ui) unshaded_size: Option<iced::Size>,
+    /// The remote-control listener's message channel, or `None` when the
+    /// socket could not be opened (no path resolved, another player owns it,
+    /// or the platform has no Unix-domain sockets). `subscriptions` delivers
+    /// its messages into iced; the lock is only held by that subscription's
+    /// bridge thread while it waits for the next command.
+    pub(in crate::ui) remote_commands:
+        Option<Arc<std::sync::Mutex<std::sync::mpsc::Receiver<Message>>>>,
     pub(in crate::ui) current_view: CurrentView,
     /// The browse levels. Each `BrowseList` owns its rows, epoch, loading
     /// flag, error report, and request counter (see `browse`).
@@ -600,6 +607,7 @@ impl WinampPlayer {
             window_id: None,
             shaded: false,
             window_position: None,
+            remote_commands: None,
             control_held: false,
             shift_held: false,
             always_on_top: false,
