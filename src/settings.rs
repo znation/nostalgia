@@ -151,6 +151,11 @@ pub struct Settings {
     /// and restores it from the loaded snapshot at boot, like
     /// [`Self::playlist_window_position`] for the playlist editor window.
     visualization_window_position: Option<(f32, f32)>,
+    /// The visualization window's last reported windowed size, if it differs
+    /// from the 480×270 default. The player owns this value, so it reads it
+    /// back when saving and restores it from the loaded snapshot at boot; the
+    /// open path raises a saved size to the 240×135 minimum.
+    visualization_window_size: Option<(f32, f32)>,
     library_view: LibraryView,
     /// The resume position, in whole seconds, the current track reached,
     /// keyed by song id — the state's [`AppState::resume_positions`] carried
@@ -243,6 +248,7 @@ impl Default for Settings {
             playlist_window_position: None,
             playlist_window_size: None,
             visualization_window_position: None,
+            visualization_window_size: None,
             library_view: LibraryView::Artists,
             resume_positions: BTreeMap::new(),
             notes: BTreeMap::new(),
@@ -314,6 +320,7 @@ impl Settings {
             playlist_window_position: None,
             playlist_window_size: None,
             visualization_window_position: None,
+            visualization_window_size: None,
             library_view: LibraryView::Artists,
             resume_positions,
             notes,
@@ -540,6 +547,21 @@ impl Settings {
     /// window keeps it current through `Message::WindowMoved`.
     pub fn set_visualization_window_position(&mut self, position: Option<(f32, f32)>) {
         self.visualization_window_position = position;
+    }
+
+    /// The visualization window's saved windowed size, if a resize left it
+    /// different from the 480×270 default. The player owns this value, so it
+    /// reads it back when saving and restores it from the loaded snapshot at
+    /// boot, like [`Self::playlist_window_size`] for the playlist window.
+    #[must_use]
+    pub fn visualization_window_size(&self) -> Option<(f32, f32)> {
+        self.visualization_window_size
+    }
+
+    /// Set the visualization window's saved size on a fresh snapshot. The
+    /// value is UI-owned, so `apply_to` leaves it alone.
+    pub fn set_visualization_window_size(&mut self, size: Option<(f32, f32)>) {
+        self.visualization_window_size = size;
     }
 
     /// The saved `MusicKit` sign-in's user token, if the settings file carries
@@ -800,6 +822,7 @@ impl Settings {
             playlist_window_position,
             playlist_window_size,
             visualization_window_position,
+            visualization_window_size,
             library_view,
             resume_positions,
             notes,
@@ -835,6 +858,7 @@ impl Settings {
             && *playlist_window_position == other.playlist_window_position
             && *playlist_window_size == other.playlist_window_size
             && *visualization_window_position == other.visualization_window_position
+            && *visualization_window_size == other.visualization_window_size
             && *library_view == other.library_view
             && (!compare_state_maps || *resume_positions == other.resume_positions)
             && (!compare_state_maps || *notes == other.notes)

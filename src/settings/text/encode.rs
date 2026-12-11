@@ -176,6 +176,9 @@ impl Settings {
         if let Some((x, y)) = self.visualization_window_position {
             text.push_str(&format!("visualization_window_position={x},{y}\n"));
         }
+        if let Some((width, height)) = self.visualization_window_size {
+            text.push_str(&format!("visualization_window_size={width},{height}\n"));
+        }
         // The same line-based guard over the last-played id, from the same
         // seams: `one_line` keeps the `current_track=` row whole like the
         // `recently_played=` row above.

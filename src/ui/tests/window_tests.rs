@@ -394,6 +394,51 @@ fn saved_visualization_window_position_is_adopted_at_boot() {
 }
 
 #[test]
+fn saved_visualization_window_size_is_adopted_at_boot() {
+    use crate::ui::handlers::window::{
+        VISUALIZATION_WINDOW_MIN_SIZE, VISUALIZATION_WINDOW_SIZE, visualization_window_settings,
+    };
+
+    let (mut player, _state) = test_player();
+    let mut saved = Settings::default();
+    saved.set_visualization_window_size(Some((700.0, 420.0)));
+
+    player.adopt_saved_settings(saved);
+    assert_eq!(
+        player.visualization_window_size,
+        iced::Size::new(700.0, 420.0)
+    );
+    assert_eq!(
+        visualization_window_settings(
+            iced::window::Position::Default,
+            player.visualization_window_size
+        )
+        .size,
+        iced::Size::new(700.0, 420.0),
+        "the open uses the adopted size"
+    );
+
+    player.adopt_saved_settings(Settings::default());
+    assert_eq!(
+        player.visualization_window_size, VISUALIZATION_WINDOW_SIZE,
+        "an absent saved size falls back to the default"
+    );
+
+    let mut undersized = Settings::default();
+    undersized.set_visualization_window_size(Some((100.0, 50.0)));
+    player.adopt_saved_settings(undersized);
+    assert_eq!(
+        visualization_window_settings(
+            iced::window::Position::Default,
+            player.visualization_window_size
+        )
+        .size,
+        VISUALIZATION_WINDOW_MIN_SIZE,
+        "a saved size below the minimum opens at 240×135"
+    );
+}
+
+#[test]
 fn window_moved_stores_the_visualization_position_independently() {
     let (mut player, _state) = player_with_window_id();
     let store = MemorySettingsStore::default();

@@ -79,7 +79,8 @@ pub(in crate::ui) struct WinampPlayer {
     /// The visualization window's windowed size, initialized to
     /// [`VISUALIZATION_WINDOW_SIZE`]. A window-system resize of the windowed
     /// visualization window refreshes it, so closing and reopening it in the
-    /// same run keeps the size. Part 2 persists it.
+    /// same run keeps the size, and the saved `visualization_window_size=`
+    /// line restores it at the next launch.
     pub(in crate::ui) visualization_window_size: iced::Size,
     /// The visualization window's id while it is open, `None` while it is
     /// closed. `Message::ToggleVisualizationWindow` opens one with

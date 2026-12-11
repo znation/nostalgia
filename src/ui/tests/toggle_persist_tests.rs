@@ -260,6 +260,31 @@ fn a_playlist_window_resize_reaches_the_saved_snapshot_once() {
 }
 
 #[test]
+fn a_visualization_window_resize_reaches_the_saved_snapshot_once() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    let visualization = iced::window::Id::unique();
+    player.visualization_window = Some(visualization);
+
+    let resized = iced::Size::new(700.0, 420.0);
+    let _ = update(&mut player, Message::WindowResized(visualization, resized));
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(
+        snapshots[0].visualization_window_size(),
+        Some((700.0, 420.0))
+    );
+
+    let _ = update(&mut player, Message::WindowResized(visualization, resized));
+    assert_eq!(
+        store.snapshots().len(),
+        1,
+        "a repeated identical size writes nothing"
+    );
+}
+
+#[test]
 fn saved_playlist_window_shade_is_restored_on_boot() {
     let (mut player, _state) = test_player();
     let mut shaded = Settings::default();

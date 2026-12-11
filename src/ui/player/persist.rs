@@ -10,7 +10,7 @@ use crate::settings::Settings;
 use crate::settings::library_view::LibraryView;
 
 use super::{CurrentView, SongsOrigin, WinampPlayer};
-use crate::ui::handlers::window::PLAYLIST_WINDOW_SIZE;
+use crate::ui::handlers::window::{PLAYLIST_WINDOW_SIZE, VISUALIZATION_WINDOW_SIZE};
 use crate::ui::views;
 
 impl WinampPlayer {
@@ -138,6 +138,14 @@ impl WinampPlayer {
                 )));
             }
             snapshot.set_visualization_window_position(self.visualization_window_position);
+            // Like the playlist size: only a window resized away from its
+            // default writes the line, so its absence means 480×270.
+            if self.visualization_window_size != VISUALIZATION_WINDOW_SIZE {
+                snapshot.set_visualization_window_size(Some((
+                    self.visualization_window_size.width,
+                    self.visualization_window_size.height,
+                )));
+            }
             let token = if self.signed_out {
                 None
             } else {
@@ -246,6 +254,11 @@ impl WinampPlayer {
                 iced::Size::new(width, height)
             });
         self.visualization_window_position = saved.visualization_window_position();
+        self.visualization_window_size = saved
+            .visualization_window_size()
+            .map_or(VISUALIZATION_WINDOW_SIZE, |(width, height)| {
+                iced::Size::new(width, height)
+            });
         self.title_format = saved.title_format().map(str::to_string);
         self.keymap = saved.keymap().clone();
         self.fade_out_secs = saved.fade_out_secs();

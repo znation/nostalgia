@@ -27,7 +27,8 @@ pub(in crate::ui) const PLAYLIST_WINDOW_SIZE: iced::Size = iced::Size::new(550.0
 pub(in crate::ui) const VISUALIZATION_WINDOW_TITLE: &str = "NOSTALGIA VISUALIZATION";
 
 /// The visualization window's default windowed size. [`visualization_window_settings`]
-/// opens it at the stored size, which starts here; part 2 persists it.
+/// opens it at the stored size, which starts here; the saved
+/// `visualization_window_size=` line restores a resized window at boot.
 pub(in crate::ui) const VISUALIZATION_WINDOW_SIZE: iced::Size = iced::Size::new(480.0, 270.0);
 
 /// The visualization window's minimum size: half the default on each axis, so
@@ -215,7 +216,9 @@ pub(in crate::ui) fn toggle_playlist_window(player: &mut WinampPlayer) -> Task<M
 }
 
 /// The visualization window's settings: the shared
-/// [`secondary_window_settings`] at the stored `size`, at `position`. The
+/// [`secondary_window_settings`] at the stored `size`, at `position`, raised
+/// to [`VISUALIZATION_WINDOW_MIN_SIZE`] on each axis so a saved size below the
+/// minimum opens at the floor instead of relying on the window system. The
 /// windowed window is resizable with [`VISUALIZATION_WINDOW_MIN_SIZE`] as its
 /// minimum, so its bottom-right grip can shrink or enlarge the field. A
 /// window-manager close is forwarded to `Message::WindowCloseRequested`,
@@ -225,6 +228,10 @@ pub(in crate::ui) fn visualization_window_settings(
     position: iced::window::Position,
     size: iced::Size,
 ) -> iced::window::Settings {
+    let size = iced::Size::new(
+        size.width.max(VISUALIZATION_WINDOW_MIN_SIZE.width),
+        size.height.max(VISUALIZATION_WINDOW_MIN_SIZE.height),
+    );
     iced::window::Settings {
         resizable: true,
         min_size: Some(VISUALIZATION_WINDOW_MIN_SIZE),

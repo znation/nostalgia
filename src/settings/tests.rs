@@ -967,6 +967,46 @@ fn playlist_window_size_round_trips_and_ignores_malformed_values() {
     );
 }
 
+// The visualization window's saved size is conditional like the playlist
+// size: an untouched window writes no line, and a zero, negative, or missing
+// half is reported and ignored.
+#[test]
+fn visualization_window_size_round_trips_and_ignores_malformed_values() {
+    let mut settings = Settings::default();
+    assert_eq!(settings.visualization_window_size(), None);
+    assert!(!settings.to_text().contains("visualization_window_size"));
+
+    settings.set_visualization_window_size(Some((700.0, 420.0)));
+    let written = settings.to_text();
+    assert!(written.contains("visualization_window_size=700,420"));
+    assert_eq!(
+        Settings::from_text(&written).visualization_window_size(),
+        Some((700.0, 420.0))
+    );
+
+    let (malformed, reports) =
+        Settings::from_text_with_reports("visualization_window_size=0,420\n");
+    assert_eq!(malformed.visualization_window_size(), None);
+    assert_eq!(reports.len(), 1);
+    assert!(reports[0].contains("line 1"), "{:?}", reports[0]);
+    assert!(
+        reports[0].contains("'visualization_window_size' value cannot be used"),
+        "{:?}",
+        reports[0]
+    );
+
+    for bad in [
+        "abc", "700", "0,420", "700,0", "-700,420", "700,-420", "NaN,420", "700,inf", "1,2,3",
+    ] {
+        assert_eq!(
+            Settings::from_text(&format!("visualization_window_size={bad}\n"))
+                .visualization_window_size(),
+            None,
+            "{bad:?} must leave the visualization size unset"
+        );
+    }
+}
+
 // The `title_format=` line round-trips like the other free-text rows: an
 // unset format writes none, an empty value clears, and the tokens are
 // carried verbatim for the presentation layer to render.

@@ -309,6 +309,17 @@ impl Settings {
                         key,
                     ),
                 ),
+                // A malformed pair, a zero, or a negative half leaves the
+                // saved visualization size unset.
+                "visualization_window_size" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(
+                        parse_window_size(&mut settings.visualization_window_size, value),
+                        number,
+                        key,
+                    ),
+                ),
                 // A whole number outside 1..=10 leaves the default fade
                 // length, like any other malformed value.
                 "fade_out_secs" => record_report(
