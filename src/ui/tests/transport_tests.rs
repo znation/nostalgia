@@ -120,7 +120,8 @@ async fn transport_messages_drive_the_audio_backend() {
 // it, which a settled-and-unchanged assertion alone could not tell apart.
 #[tokio::test]
 async fn rejected_transport_commands_still_settle_and_keep_playing_state() {
-    let (audio, mut player, state) = player_with_failing_audio(FailingAudio::failing_transport());
+    let (audio, mut player, state) =
+        player_with_failing_audio(FailingAudio::failing_transport_and_seek());
     player
         .apple_music_service
         .play_track("song-1", Some(PREVIEW_URL), || true)
@@ -131,7 +132,7 @@ async fn rejected_transport_commands_still_settle_and_keep_playing_state() {
     for (message, what) in [
         (Message::Pause, "rejected pause"),
         (Message::Stop, "rejected stop"),
-        (Message::Play, "play restarts instead of resuming"),
+        (Message::Play, "rejected play restart"),
         (Message::PlayPause, "rejected toggle"),
     ] {
         assert_transport_settled(update(&mut player, message), what).await;
@@ -141,8 +142,11 @@ async fn rejected_transport_commands_still_settle_and_keep_playing_state() {
         );
     }
 
-    // Play on a playing preview restarts it with a seek, not a transport command.
+    // Play on a playing preview restarts it with a seek, not a transport
+    // command, so it refuses through the seek counter and the other three
+    // through the transport one.
     assert_eq!(audio.attempts(FailingCommand::Transport), 3);
+    assert_eq!(audio.attempts(FailingCommand::Seek), 1);
 }
 
 // The UI must hand the selected song's preview URL to the service, so the

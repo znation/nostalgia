@@ -254,11 +254,12 @@ impl FailingAudio {
         Self::refusing(&[FailingCommand::Equalizer])
     }
 
-    /// A fake whose pause, resume, and stop commands fail, so a UI test can
-    /// reach a loaded preview and then drive each transport arm through
-    /// `loading::transport_into`'s error branch.
-    pub(crate) fn failing_transport() -> Self {
-        Self::refusing(&[FailingCommand::Transport])
+    /// A fake whose pause, resume, and stop commands fail along with absolute
+    /// seeks, so a UI test can reach a loaded preview and then drive each
+    /// transport arm through `loading::transport_into`'s error branch —
+    /// including Play's restart, which seeks rather than resuming.
+    pub(crate) fn failing_transport_and_seek() -> Self {
+        Self::refusing(&[FailingCommand::Transport, FailingCommand::Seek])
     }
 
     /// A fake that refuses exactly the commands in `commands`.
