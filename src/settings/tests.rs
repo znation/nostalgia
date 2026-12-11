@@ -802,6 +802,49 @@ fn title_format_round_trips_and_defaults_to_none() {
     );
 }
 
+// The `key-<action>=<keysym>` rows round-trip like the other settings values:
+// no override writes no line, an empty value is stored as the unbound action,
+// and a malformed or unknown row reports and leaves the classic table alone.
+#[test]
+fn keymap_lines_round_trip_and_report_their_bad_forms() {
+    let none = Settings::default();
+    assert!(none.keymap().overrides().next().is_none());
+    assert!(
+        !none.to_text().contains("key-"),
+        "no override writes no key line"
+    );
+
+    let mut keymap = none.keymap().clone();
+    assert!(keymap.set("next", "j"));
+    assert!(keymap.set("stop", ""));
+    let mut saved = none.clone();
+    saved.set_keymap(keymap.clone());
+    let text = saved.to_text();
+    assert!(text.contains("key-next=j\n"), "the moved key is written");
+    assert!(
+        text.contains("key-stop=\n"),
+        "the unbound action is written"
+    );
+    assert_eq!(
+        Settings::from_text(&text).keymap(),
+        &keymap,
+        "the overrides must survive the round trip"
+    );
+
+    let (loaded, reports) =
+        Settings::from_text_with_reports("key-next=hyper+j\nkey-nope=j\nkey-next=j\nkey-play=j\n");
+    assert!(reports.iter().any(|report| report.contains("key-next")));
+    assert!(reports.iter().any(|report| report.contains("key-nope")));
+    assert!(reports.iter().any(|report| report.contains("key-play")));
+    assert_eq!(
+        loaded.keymap().override_for("next"),
+        Some(&Some(
+            crate::settings::keymap::KeyChord::parse("j").unwrap()
+        )),
+        "the valid later line still applies"
+    );
+}
+
 #[test]
 fn current_track_round_trips_and_defaults_to_none() {
     let none = Settings::default();

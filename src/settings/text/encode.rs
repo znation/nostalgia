@@ -172,6 +172,20 @@ impl Settings {
             text.push_str(&one_line(format));
             text.push('\n');
         }
+        // One line per keyboard override, after `title_format=` with the
+        // other free-text rows: the action name and its canonical keysym (an
+        // empty value is the unbound action). A `BTreeMap` keeps the lines in
+        // action-name order so a rewritten file is stable; no overrides writes
+        // no lines, so their absence is the classic-table documentation.
+        for (action, binding) in self.keymap.overrides() {
+            text.push_str("key-");
+            text.push_str(action);
+            text.push('=');
+            if let Some(chord) = binding {
+                text.push_str(&chord.to_string());
+            }
+            text.push('\n');
+        }
         // A conditional line, like `window_position` and unlike
         // `current_track`'s always-line: an absent token's absence is itself
         // the clear-the-line documentation, and a token that was never stored

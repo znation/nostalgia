@@ -442,7 +442,24 @@ length, and `%%` a literal percent name the current track in both the window tit
 `Now Playing:` line (with a format set, the line carries the whole naming), an unknown token and a
 trailing lone `%` render verbatim instead of failing, and no line keeps the built-in naming the
 player has always shown (`<number><artist> - <title>`, with the number only when the track came
-from a list row and the artist only when the track has one). The saved song lists survive relaunches too: the Playlists view lists them
+from a list row and the artist only when the track has one). The classic keyboard table is editable
+through `key-<action>=<keysym>` lines in the same file (a hand-edit: there is no menu row for it):
+the action names follow the classic keys — `next`, `previous`, `play`, `pause`, `stop`, `fade-out`,
+`repeat`, `shuffle`, `always-on-top`, `time-display`, `equalizer-panel`, `jump-file`,
+`open-selected`, `back`, `remove-selected`, `scroll-top`, `scroll-bottom`, `scroll-page-down`,
+`scroll-page-up`, `reload-library`, `volume-up`, `volume-down`, `seek-backward`, `seek-forward`,
+`search`, `first-track`, `last-track`, `reverse-browse`, `randomize-browse`, `window-shade`,
+`jump-time`, `stop-after-current`, `remove-all`, `move-browse-selection-up`,
+`move-browse-selection-down`, `about`, `move-row-up`, `move-row-down`, `move-row-to-top`, and
+`move-row-to-bottom` — and a keysym is one character or a named key (`enter`, `backspace`,
+`delete`, `home`, `end`, `pageup`, `pagedown`, `up`, `down`, `left`, `right`, `f1`–`f12`)
+optionally prefixed by `ctrl+`, `shift+`, `alt+`, and `logo+` (for example `key-next=j`,
+`key-volume-up=ctrl+shift+k`); a moved action stops answering its old key, an empty value unbinds
+it (`key-next=`), and an unknown action, malformed keysym, or keysym another override already
+claims is skipped like every other malformed line, leaving that action's classic binding in place.
+Bindings matched by physical key position (Alt+E, Alt+G, Alt+O, Alt+3, Ctrl+Shift+1), the keypad
+digits, and the system media keys stay fixed, as do the menu's own Up/Down/Enter keys while a
+transient panel is open. The saved song lists survive relaunches too: the Playlists view lists them
 again after the library's playlists, and opening one shows the saved order (ids the library no
 longer answers are dropped); the whole list resolves within the same 30 seconds a browse fetch is
 given, and a list still unresolved when that bound expires shows the songs panel's failure report

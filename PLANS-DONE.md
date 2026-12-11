@@ -5,6 +5,33 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Configurable keymap (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
+
+**Why:** `src/ui/shortcuts.rs` hardcodes the classic Winamp table; a user on a
+layout where those keys collide has no way to move a binding. (OS-level global
+hotkeys — keys while the window is unfocused — need a platform key-grabber
+dependency and stay out of reach; iced's media keys already work while the
+window has focus.)
+
+**Approach:** settings lines `key-<action>=<keysym>` for the configurable
+actions `message_for` maps (transport, seek, browse sort/move, panel toggles);
+a `Keymap` in `src/settings/keymap.rs` parses and stores the overrides,
+`Settings` carries them to boot, and `shortcuts::message_for_with` checks them
+before the classic table (suppressing a moved action's old key) while helping
+functions without an override keep today's behavior. A malformed or duplicate
+keysym line falls back to that action's default like a bad settings value does
+elsewhere; bindings matched by physical key position, the keypad, media keys,
+and a transient panel's own Up/Down/Enter capture stay fixed.
+
+**Files touched:** `src/settings.rs`, `src/settings/keymap.rs`,
+`src/settings/text/`, `src/ui/shortcuts.rs`, `src/ui/subscriptions/mod.rs`,
+`src/ui/player.rs`, tests, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance:** `key-next=` (empty) unbinds Next; `key-next=j` makes `j`
+publish `NextTrack` and the classic `B` stop answering (the plan's `N` was a
+typo: `N` was never a classic binding); defaults unchanged when no lines
+exist; `make check` passes.
+
 ### Play-a-URL, part 2/2: streaming decode so an open-ended stream plays (requires part 1/2 landed) (planned 2026-12-04 by the plan role; re-split and re-anchored 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
 
 **Why:** part 1/2 plays only finite bodies. The worker's play path

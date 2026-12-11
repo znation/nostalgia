@@ -220,28 +220,6 @@ defaulting to the old behavior (`Ok(Vec::new())` / `Ok(())`); `SilentOutput`
   relaunch sends it again.
 - `make check` passes.
 
-### Configurable keymap (planned 2026-12-04 by the plan role)
-
-**Why:** `src/ui/shortcuts.rs` hardcodes the classic Winamp table; a user on a
-layout where those keys collide has no way to move a binding. (OS-level global
-hotkeys — keys while the window is unfocused — need a platform key-grabber
-dependency and stay out of reach; iced's media keys already work while the
-window has focus.)
-
-**Approach:** settings lines `key-<action>=<keysym>` for the actions
-`message_for` maps (transport, seek, browse sort/move, panel toggles); a
-`Keymap` struct built at boot from `Settings` defaults to today's table and
-`shortcuts::message_for` consults it instead of the literal match arms. A
-malformed or duplicate keysym line falls back to that action's default like a
-bad settings value does elsewhere.
-
-**Files touched:** `src/settings.rs`, `src/settings/text/`,
-`src/ui/shortcuts.rs`, `src/ui/player.rs`, tests, `docs/usage.md`.
-
-**Acceptance:** `key-next=` (empty) unbinds Next; `key-next=j` makes `j`
-publish `NextTrack` and `N` stop answering; defaults unchanged when no lines
-exist; `make check` passes.
-
 ### Oscilloscope visualizer mode (planned 2026-12-04 by the plan role)
 
 **Why:** parked QUESTIONS.md option 3, now planned at the user's request. The

@@ -15,10 +15,13 @@ mod position;
 mod spectrum;
 mod ticks;
 
+use std::hash::Hash;
+
 use super::{
     Message,
-    shortcuts::{message_for, message_for_jump_file, message_for_options},
+    shortcuts::{message_for_jump_file_with, message_for_options_with, message_for_with},
 };
+use crate::settings::keymap::Keymap;
 
 use marquee::marquee_ticks;
 use position::position_ticks;
@@ -47,6 +50,84 @@ pub(super) use spectrum::{
     spawn_spectrum_thread, spectrum_thread_failure_report, spectrum_tick_stream,
     spectrum_tick_stream_with,
 };
+
+/// Which keyboard mapper the always-on listener installs: the normal player
+/// table, the Jump to File panel's Up/Down pages, or the Options menu's
+/// Up/Down/Enter capture.
+#[derive(Clone, Copy, Hash)]
+enum KeyMode {
+    Normal,
+    JumpFile,
+    Options,
+}
+
+/// The keyboard listener with the launch's saved overrides captured in its
+/// recipe. `listen_with` only takes a plain function, so a keymap (which is
+/// not a constant) needs a small custom recipe; the keymap and mode are the
+/// recipe's identity, so a different table is a different subscription rather
+/// than a silently reused stream.
+struct KeyboardListener {
+    keymap: Keymap,
+    mode: KeyMode,
+}
+
+impl iced::advanced::subscription::Recipe for KeyboardListener {
+    type Output = Message;
+
+    fn hash(&self, state: &mut iced::advanced::subscription::Hasher) {
+        self.keymap.hash(state);
+        self.mode.hash(state);
+    }
+
+    fn stream(
+        self: Box<Self>,
+        input: iced::advanced::subscription::EventStream,
+    ) -> iced::futures::stream::BoxStream<'static, Self::Output> {
+        use iced::futures::{StreamExt, future};
+
+        input
+            .filter_map(move |event| {
+                let iced::advanced::subscription::Event::Interaction { event, status, .. } = event
+                else {
+                    return future::ready(None);
+                };
+                future::ready(route_key(event, status, &self.keymap, self.mode))
+            })
+            .boxed()
+    }
+}
+
+fn keyboard_listener(keymap: Keymap, mode: KeyMode) -> iced::Subscription<Message> {
+    iced::advanced::subscription::from_recipe(KeyboardListener { keymap, mode })
+}
+
+fn route_key(
+    event: iced::Event,
+    status: iced::event::Status,
+    keymap: &Keymap,
+    mode: KeyMode,
+) -> Option<Message> {
+    let iced::Event::Keyboard(event) = event else {
+        return None;
+    };
+    let message = match mode {
+        KeyMode::Normal => message_for_with(keymap, event),
+        KeyMode::JumpFile => message_for_jump_file_with(keymap, event),
+        KeyMode::Options => message_for_options_with(keymap, event),
+    }?;
+    // Focus can remain in the covered search box or a slider. Menu
+    // navigation must still work, but captured editing keys stay local.
+    (status == iced::event::Status::Ignored
+        || matches!(message, Message::ToggleOptions)
+        || (matches!(mode, KeyMode::Options)
+            && matches!(
+                message,
+                Message::OptionsSelectionUp
+                    | Message::OptionsSelectionDown
+                    | Message::OptionsActivate
+            )))
+    .then_some(message)
+}
 
 /// The subscriptions the UI runs: the keyboard listener, plus the marquee timer while the Now
 /// Playing line is too long to fit the LCD's character budget or while a volume flash shows, plus
@@ -93,40 +174,14 @@ pub(super) fn subscriptions(
     options_open: bool,
     transient_panel_open: bool,
     title_drag_active: bool,
+    keymap: &Keymap,
 ) -> Vec<iced::Subscription<Message>> {
-    fn route_key(
-        event: iced::Event,
-        status: iced::event::Status,
-        mapper: fn(iced::keyboard::Event) -> Option<Message>,
-        options_open: bool,
-    ) -> Option<Message> {
-        let iced::Event::Keyboard(event) = event else {
-            return None;
-        };
-        let message = mapper(event)?;
-        // Focus can remain in the covered search box or a slider. Menu
-        // navigation must still work, but captured editing keys stay local.
-        (status == iced::event::Status::Ignored
-            || matches!(message, Message::ToggleOptions)
-            || (options_open
-                && matches!(
-                    message,
-                    Message::OptionsSelectionUp
-                        | Message::OptionsSelectionDown
-                        | Message::OptionsActivate
-                )))
-        .then_some(message)
-    }
     let keyboard_listener = if jump_file_open {
-        iced::event::listen_with(|event, status, _| {
-            route_key(event, status, message_for_jump_file, false)
-        })
+        keyboard_listener(keymap.clone(), KeyMode::JumpFile)
     } else if options_open {
-        iced::event::listen_with(|event, status, _| {
-            route_key(event, status, message_for_options, true)
-        })
+        keyboard_listener(keymap.clone(), KeyMode::Options)
     } else {
-        iced::event::listen_with(|event, status, _| route_key(event, status, message_for, false))
+        keyboard_listener(keymap.clone(), KeyMode::Normal)
     };
     let mut subscriptions = vec![
         keyboard_listener,

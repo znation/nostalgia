@@ -254,6 +254,16 @@ impl Settings {
                         Some(unusable_value_report(number, key)),
                     ),
                 },
+                // A `key-<action>` row: the user's replacement keysym for one
+                // configurable keyboard action (an empty value unbinds it). An
+                // unknown action, malformed keysym, or a keysym another
+                // override already claims is unusable and is reported; that
+                // action keeps its classic binding.
+                _ if key.starts_with("key-") => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(settings.parse_key_binding(key, value), number, key),
+                ),
                 // A `note-<id>` row: the user's one-line note for that song.
                 // An empty note or an id-less key is unusable and is
                 // reported; the id is seam text kept verbatim (empty is

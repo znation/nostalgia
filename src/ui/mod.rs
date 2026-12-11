@@ -116,6 +116,7 @@ pub fn init_ui(
             player.options_visible,
             player.transient_panel_open(),
             player.title_drag.is_some(),
+            &player.keymap,
         ))
     })
     .run()

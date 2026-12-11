@@ -252,6 +252,13 @@ pub(in crate::ui) struct WinampPlayer {
     /// and it is saved and restored by `persist_settings_if_changed` and
     /// `adopt_saved_settings`, like [`Self::marquee_autoscroll`].
     pub(in crate::ui) title_format: Option<String>,
+    /// The user's `key-<action>=<keysym>` overrides of the classic keyboard
+    /// table, adopted from the saved snapshot at boot and handed to the
+    /// keyboard subscription's mapper. There is no menu editor, so the
+    /// settings file is its only editor; it is saved and restored by
+    /// [`Self::persist_settings_if_changed`] and
+    /// [`Self::adopt_saved_settings`], like [`Self::title_format`].
+    pub(in crate::ui) keymap: crate::settings::keymap::Keymap,
     /// The transient "Stop after current" one-shot: `Message::ToggleStopAfterCurrent`
     /// (Ctrl+V) flips it, and a natural preview end that finds it set stops
     /// playback instead of advancing and clears it. False at launch and never
@@ -588,6 +595,7 @@ impl WinampPlayer {
             visualizer_visible: true,
             marquee_autoscroll: true,
             title_format: None,
+            keymap: crate::settings::keymap::Keymap::default(),
             stop_after_current: false,
             sign_in_pending: false,
             eq_panel_visible: true,

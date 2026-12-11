@@ -882,6 +882,48 @@ target the stable `views::BROWSE_LIST_ID` that every `views::browse::scrollable_
 **History.** Added with the Home and End keyboard scrolling alongside the existing Top button;
 extended with the Page Up and Page Down one-page scrolling.
 
+## Configurable keymap
+
+**Guarantee.** The settings file's `key-<action>=<keysym>` rows may move a configurable classic
+binding or, with an empty value, unbind it. The action names are the settings keymap's table
+(`previous`, `play`, `pause`, `stop`, `fade-out`, `next`, `repeat`, `shuffle`, `always-on-top`,
+`time-display`, `equalizer-panel`, `jump-file`, `open-selected`, `back`, `remove-selected`,
+`scroll-top`, `scroll-bottom`, `scroll-page-down`, `scroll-page-up`, `reload-library`,
+`volume-up`, `volume-down`, `seek-backward`, `seek-forward`, `search`, `first-track`,
+`last-track`, `reverse-browse`, `randomize-browse`, `window-shade`, `jump-time`,
+`stop-after-current`, `remove-all`, `move-browse-selection-up`, `move-browse-selection-down`,
+`about`, `move-row-up`, `move-row-down`, `move-row-to-top`, `move-row-to-bottom`); a keysym is one
+character or a named key (`enter`, `backspace`, `delete`, `home`, `end`, `pageup`, `pagedown`,
+`up`, `down`, `left`, `right`, `f1`–`f12`) with optional `ctrl+`, `shift+`, `alt+`, and `logo+`
+prefixes. An override wins a collision with another action's untouched default, and once an
+action is moved its old default chord publishes nothing. With no rows, every classic binding
+stays exactly as before. An unknown action, malformed keysym, or keysym another override already
+claims leaves that action's classic binding in place and reports the line, like every other
+unusable settings value. Bindings the mapper matches by physical key position (Alt+E, Alt+G,
+Alt+O, Alt+3, Ctrl+Shift+1), keypad digits, media keys, and the transient panels' own
+Up/Down/Enter captures stay fixed.
+
+**Enforced by.** `src/settings/keymap.rs` parses and stores the overrides;
+`shortcuts::message_for_with` in `src/ui/shortcuts.rs` checks saved overrides first, then the
+untouched classic defaults, then suppresses a moved action's old defaults before falling through
+to `classic_message_for`. The subscription carries the adopted keymap into its recipe
+(`KeyboardListener` in `src/ui/subscriptions/mod.rs`), and its identity includes the keymap so a
+changed table is a new subscription.
+
+**Pinned by.**
+- `keysyms_parse_and_render_canonically` (in `src/settings/keymap.rs`)
+- `malformed_keysyms_are_rejected` (in `src/settings/keymap.rs`)
+- `an_empty_value_unbinds_and_a_bad_action_is_rejected` (in `src/settings/keymap.rs`)
+- `a_second_override_for_the_same_keysym_is_rejected` (in `src/settings/keymap.rs`)
+- `keymap_lines_round_trip_and_report_their_bad_forms` (in `src/settings/tests.rs`)
+- `a_saved_keymap_rebinds_and_unbinds_next_without_changing_the_default_table` (in `src/ui/shortcuts/tests.rs`)
+- `a_saved_chord_replaces_its_actions_default` (in `src/ui/shortcuts/tests.rs`)
+- `the_keymap_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
+- `saved_keymap_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
+
+**History.** Added with the configurable-keymap plan on 2026-12-11; before it the classic table
+was hardcoded and only the settings file could edit it.
+
 ## Media keys
 
 **Guarantee.** A plain or Shift-held system media Play/Pause key press maps to
@@ -1509,7 +1551,7 @@ Songs view as the list it was opened from), `persist_settings_if_changed` saves 
 `library_view=<key>`, and an unknown or missing line leaves Artists. At launch `init_ui` batches
 `handlers::browse::lists::restore_view` with the boot task to open that list; when the startup sign-in
 stores a session, `Message::SessionReady` (`handlers::browse::lists::session_ready`) refetches the artists
-list and any flat list showing (Genres included, saved as `genres`, as is a genre's Songs; Years likewise, saved as `years`, as is a year's Songs; Composers likewise, saved as `composers`, as is a composer's Songs), unless a search is active. The saved MusicKit sign-in's user token is the ninth UI-owned value: it is not stored on the player at all — `persist_settings_if_changed` reads it from the shared `AppleMusicService`'s session (`session_user_token`) on every snapshot — falling back, while no session is stored, to the value the launch adopted from the settings file — so a browser sign-in's first persist after it lands records the session's token (replacing an adopted stale one) with no dedicated save call, a no-session run with no adopted token stores none (no `music_kit_user_token` line at all, unlike `current_track`'s always-line), a no-session run whose launch adopted a saved token keeps that token in every write (a persist before the sign-in lands, or after it fails or is skipped, cannot erase the saved line), and a seeded launch's snapshot equals the saved one and rewrites nothing. The codec stores the value verbatim — a blank value or a missing line parses to no token, and the shape check (a non-empty, three-segment base64url JWT) happens at boot, not in the codec: a non-blank valid saved token plus the developer token seeds the session through `init_service`'s reseed arm (`seed_session` → `store_session`, the same insert site the browser flow uses), an invalid or blank one falls through to the browser flow with the saved line left alone, and the browser path's first save records the new token. The token is a bearer value stored in plaintext next to volume and the last-played id in the user's own XDG config file (the settled design; a keyring dependency was deliberately not added), and no log line, error message, or settings-file echo carries it — the developer token is never saved at all. Printing a `Settings` snapshot cannot leak it either: the field holds a `Secret` (`src/settings/secret.rs`) whose `Debug` renders `Some("<redacted>")`, the same stance `MusicKitSession`'s hand-written `Debug` takes for the live session, so an `assert_eq!` failure or panic payload over a snapshot names the field without its value while equality and the `music_kit_user_token=` line still see the real token. The track-name format is the tenth UI-owned value: `WinampPlayer::title_format` holds the `title_format=` line's value the launch adopted (`adopt_saved_settings`) and `persist_settings_if_changed` writes back, and an absent line keeps the built-in `<number><artist> - <title>` naming the window title and the LCD marquee have always shown. The tokens (`%a` artist, `%t` title, `%n` playlist-number prefix, `%l` formatted length, `%%` a literal percent) render through `presentation::format_track_text` in `src/ui/player/presentation.rs`, which both the window title and the bar's label path feed, so the two cannot drift; an unknown token and a trailing lone `%` render verbatim, and with a format set the bar's artist and number resolvers hand the view empty strings so the formatted label carries the whole naming. The codec stores the value verbatim (`non_empty`, so an empty line clears it), like every other string the file carries. The window's size is not persisted. Playback position beyond the current track's whole-second
+list and any flat list showing (Genres included, saved as `genres`, as is a genre's Songs; Years likewise, saved as `years`, as is a year's Songs; Composers likewise, saved as `composers`, as is a composer's Songs), unless a search is active. The saved MusicKit sign-in's user token is the ninth UI-owned value: it is not stored on the player at all — `persist_settings_if_changed` reads it from the shared `AppleMusicService`'s session (`session_user_token`) on every snapshot — falling back, while no session is stored, to the value the launch adopted from the settings file — so a browser sign-in's first persist after it lands records the session's token (replacing an adopted stale one) with no dedicated save call, a no-session run with no adopted token stores none (no `music_kit_user_token` line at all, unlike `current_track`'s always-line), a no-session run whose launch adopted a saved token keeps that token in every write (a persist before the sign-in lands, or after it fails or is skipped, cannot erase the saved line), and a seeded launch's snapshot equals the saved one and rewrites nothing. The codec stores the value verbatim — a blank value or a missing line parses to no token, and the shape check (a non-empty, three-segment base64url JWT) happens at boot, not in the codec: a non-blank valid saved token plus the developer token seeds the session through `init_service`'s reseed arm (`seed_session` → `store_session`, the same insert site the browser flow uses), an invalid or blank one falls through to the browser flow with the saved line left alone, and the browser path's first save records the new token. The token is a bearer value stored in plaintext next to volume and the last-played id in the user's own XDG config file (the settled design; a keyring dependency was deliberately not added), and no log line, error message, or settings-file echo carries it — the developer token is never saved at all. Printing a `Settings` snapshot cannot leak it either: the field holds a `Secret` (`src/settings/secret.rs`) whose `Debug` renders `Some("<redacted>")`, the same stance `MusicKitSession`'s hand-written `Debug` takes for the live session, so an `assert_eq!` failure or panic payload over a snapshot names the field without its value while equality and the `music_kit_user_token=` line still see the real token. The track-name format is the tenth UI-owned value: `WinampPlayer::title_format` holds the `title_format=` line's value the launch adopted (`adopt_saved_settings`) and `persist_settings_if_changed` writes back, and an absent line keeps the built-in `<number><artist> - <title>` naming the window title and the LCD marquee have always shown. The tokens (`%a` artist, `%t` title, `%n` playlist-number prefix, `%l` formatted length, `%%` a literal percent) render through `presentation::format_track_text` in `src/ui/player/presentation.rs`, which both the window title and the bar's label path feed, so the two cannot drift; an unknown token and a trailing lone `%` render verbatim, and with a format set the bar's artist and number resolvers hand the view empty strings so the formatted label carries the whole naming. The codec stores the value verbatim (`non_empty`, so an empty line clears it), like every other string the file carries. The keyboard overrides are the eleventh UI-owned value: `WinampPlayer::keymap` holds the `key-<action>=<keysym>` lines the launch adopted (`adopt_saved_settings`) and `persist_settings_if_changed` writes back, so a launch with no such lines keeps the classic table and writes none, and each saved override is re-emitted in canonical keysym form (an empty value stays the unbound action). The window's size is not persisted. Playback position beyond the current track's whole-second
 resume line above, any browse level below the top-level list, and the search box are
 deliberately not persisted.
 
@@ -1666,6 +1708,9 @@ arm those controls press.
 - `window_title_follows_the_title_format_tokens` (in `src/ui/tests/window_tests.rs`)
 - `window_title_renders_unknown_tokens_and_percents_verbatim` (in `src/ui/tests/window_tests.rs`)
 - `the_title_format_feeds_the_now_playing_bar` (in `src/ui/tests/readouts_tests.rs`)
+- `keymap_lines_round_trip_and_report_their_bad_forms` (in `src/settings/tests.rs`)
+- `the_keymap_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
+- `saved_keymap_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
 
 **History.** Added with the settings-persistence plan on 2026-10-23; the player previously kept
 these values in memory only and started every launch at `AppState::default()`. The readout's
@@ -1694,7 +1739,9 @@ directory could not be created, settings file could not be written) began naming
 loses and how to recover instead of only the OS error, since a bare `fs` error left no way to act
 on it. On 2026-12-11 the track-name format joined the file as `title_format=`, naming the current
 track in the window title and the LCD marquee through one formatter (`presentation::format_track_text`)
-so the two cannot drift; the line has no menu — the settings file is its only editor.
+so the two cannot drift; the line has no menu — the settings file is its only editor. On
+2026-12-11 the keyboard overrides joined the file as `key-<action>=<keysym>` rows, the eleventh
+UI-owned value; they likewise have no menu editor.
 
 ## Equalizer band tint
 

@@ -159,6 +159,19 @@ impl Settings {
         }
     }
 
+    /// Apply a `key-<action>` line: the action between the prefix and the `=`
+    /// names one of the mapper's configurable actions, and `value` is its
+    /// keysym (`j`, `shift+alt+up`, …) or empty to unbind it. An unknown
+    /// action, a malformed keysym, or a keysym another override already
+    /// claims leaves the map alone and returns `false` so the caller reports
+    /// the line and the action keeps its classic binding.
+    pub(super) fn parse_key_binding(&mut self, key: &str, value: &str) -> bool {
+        let Some(action) = key.strip_prefix("key-") else {
+            return false;
+        };
+        self.keymap.set(action, value)
+    }
+
     /// Apply an `eq_preset` line: empty clears the preset, a known name
     /// selects it, and an unrecognized name leaves the current preset. The
     /// return says which: `true` when the line was applied (cleared or

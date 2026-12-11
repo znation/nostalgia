@@ -10,6 +10,7 @@
 use iced::keyboard::{Event, Key, Location, Modifiers, key};
 
 use super::Message;
+use crate::settings::keymap::{ACTIONS, ChordKey, KeyChord, Keymap};
 
 /// Maps a keyboard event to the classic Winamp transport shortcut, or `None`
 /// for every event that binds nothing: a key release, a modifier-only change,
@@ -44,6 +45,29 @@ use super::Message;
 /// Shift+Alt+Down take it to the list's start or end
 /// (see [`move_row_shortcut`]).
 pub(super) fn message_for(event: Event) -> Option<Message> {
+    message_for_with(&Keymap::default(), event)
+}
+
+/// [`message_for`] with the launch's saved `key-<action>` overrides applied:
+/// an override's chord is checked first, then the classic table for every
+/// action the user did not move. The old default chords of a moved or unbound
+/// action are swallowed, so rebinding Next to `J` leaves `B` answering
+/// nothing instead of still stepping forward.
+pub(super) fn message_for_with(keymap: &Keymap, event: Event) -> Option<Message> {
+    let Event::KeyPressed { key, modifiers, .. } = &event else {
+        return None;
+    };
+    if let Some(action) = bound_action(keymap, key, *modifiers) {
+        return action_message(action);
+    }
+    if suppresses_default(keymap, key, *modifiers) {
+        return None;
+    }
+    classic_message_for(event)
+}
+
+/// The classic Winamp table, before the saved overrides are considered.
+fn classic_message_for(event: Event) -> Option<Message> {
     match event {
         Event::KeyPressed {
             key,
@@ -64,7 +88,17 @@ pub(super) fn message_for(event: Event) -> Option<Message> {
 
 /// Options captures Up, Down, and Enter without Control, Alt, or Logo;
 /// other events retain their normal bindings.
+/// Test-only shorthand for the options mapper over the classic table; the
+/// subscription always passes the launch's adopted keymap to
+/// [`message_for_options_with`].
+#[cfg(test)]
 pub(super) fn message_for_options(event: Event) -> Option<Message> {
+    message_for_options_with(&Keymap::default(), event)
+}
+
+/// The options mapper with the launch's saved keyboard overrides applied to
+/// every event the menu does not capture itself.
+pub(super) fn message_for_options_with(keymap: &Keymap, event: Event) -> Option<Message> {
     if let Event::KeyPressed {
         key: Key::Named(named),
         modifiers,
@@ -81,7 +115,7 @@ pub(super) fn message_for_options(event: Event) -> Option<Message> {
             _ => {}
         }
     }
-    message_for(event)
+    message_for_with(keymap, event)
 }
 
 /// Alt+O uses the physical letter position, without additional modifiers.
@@ -106,7 +140,17 @@ fn options_shortcut(physical_key: &key::Physical, modifiers: Modifiers) -> Optio
 /// End stay with the focused filter box. iced's `TextInput` leaves Up, Down,
 /// Page Up, and Page Down to the listener, so the filter box keeps focus while
 /// they move the highlight.
+/// Test-only shorthand for the Jump to File mapper over the classic table; the
+/// subscription always passes the launch's adopted keymap to
+/// [`message_for_jump_file_with`].
+#[cfg(test)]
 pub(super) fn message_for_jump_file(event: Event) -> Option<Message> {
+    message_for_jump_file_with(&Keymap::default(), event)
+}
+
+/// The Jump to File mapper with the launch's saved keyboard overrides applied
+/// to every event the panel does not capture itself.
+pub(super) fn message_for_jump_file_with(keymap: &Keymap, event: Event) -> Option<Message> {
     match &event {
         Event::KeyPressed {
             key: Key::Named(key::Named::ArrowUp),
@@ -136,7 +180,155 @@ pub(super) fn message_for_jump_file(event: Event) -> Option<Message> {
         } if !modifiers.control() && !modifiers.alt() && !modifiers.logo() => {
             Some(Message::JumpFileSelectionPageDown)
         }
-        _ => message_for(event),
+        _ => message_for_with(keymap, event),
+    }
+}
+
+/// The action whose current binding matches this event, checking saved
+/// overrides before the classic defaults so a moved key wins any collision
+/// with another action's untouched default.
+fn bound_action(keymap: &Keymap, key: &Key, modifiers: Modifiers) -> Option<&'static str> {
+    for (action, binding) in keymap.overrides() {
+        if let Some(chord) = binding
+            && chord_matches(chord, key, modifiers)
+        {
+            return Some(*action);
+        }
+    }
+    for definition in ACTIONS {
+        if keymap.override_for(definition.name).is_some() {
+            continue;
+        }
+        if definition
+            .defaults
+            .iter()
+            .any(|chord| chord_matches(chord, key, modifiers))
+        {
+            return Some(definition.name);
+        }
+    }
+    None
+}
+
+/// Whether this event is one of an overridden or unbound action's old default
+/// chords, which must stop answering after the user moves that action.
+fn suppresses_default(keymap: &Keymap, key: &Key, modifiers: Modifiers) -> bool {
+    for (action, binding) in keymap.overrides() {
+        let Some(definition) = ACTIONS.iter().find(|entry| entry.name == *action) else {
+            continue;
+        };
+        if binding
+            .as_ref()
+            .is_some_and(|chord| chord_matches(chord, key, modifiers))
+        {
+            continue;
+        }
+        if definition
+            .defaults
+            .iter()
+            .any(|chord| chord_matches(chord, key, modifiers))
+        {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether `key` with the exact `modifiers` matches `chord`. Characters
+/// compare ignoring ASCII case (Shift's own bit still has to match), and the
+/// named keys are the ones the keysym parser accepts.
+fn chord_matches(chord: &KeyChord, key: &Key, modifiers: Modifiers) -> bool {
+    if chord.shift != modifiers.shift()
+        || chord.control != modifiers.control()
+        || chord.alt != modifiers.alt()
+        || chord.logo != modifiers.logo()
+    {
+        return false;
+    }
+    match chord.key {
+        ChordKey::Character(expected) => matches!(
+            key,
+            Key::Character(actual) if actual.chars().count() == 1
+                && actual.chars().next().is_some_and(|actual| actual.eq_ignore_ascii_case(&expected))
+        ),
+        ChordKey::Named(name) => matches!(key, Key::Named(named) if named_matches(name, named)),
+    }
+}
+
+fn named_matches(name: &str, named: &key::Named) -> bool {
+    matches!(
+        (name, named),
+        ("enter", key::Named::Enter)
+            | ("backspace", key::Named::Backspace)
+            | ("delete", key::Named::Delete)
+            | ("home", key::Named::Home)
+            | ("end", key::Named::End)
+            | ("pageup", key::Named::PageUp)
+            | ("pagedown", key::Named::PageDown)
+            | ("up", key::Named::ArrowUp)
+            | ("down", key::Named::ArrowDown)
+            | ("left", key::Named::ArrowLeft)
+            | ("right", key::Named::ArrowRight)
+            | ("f1", key::Named::F1)
+            | ("f2", key::Named::F2)
+            | ("f3", key::Named::F3)
+            | ("f4", key::Named::F4)
+            | ("f5", key::Named::F5)
+            | ("f6", key::Named::F6)
+            | ("f7", key::Named::F7)
+            | ("f8", key::Named::F8)
+            | ("f9", key::Named::F9)
+            | ("f10", key::Named::F10)
+            | ("f11", key::Named::F11)
+            | ("f12", key::Named::F12)
+    )
+}
+
+/// The message a configurable action publishes. The names come from
+/// [`ACTIONS`] in the settings keymap.
+fn action_message(action: &str) -> Option<Message> {
+    match action {
+        "previous" => Some(Message::PreviousTrack),
+        "play" => Some(Message::Play),
+        "pause" => Some(Message::Pause),
+        "stop" => Some(Message::Stop),
+        "fade-out" => Some(Message::FadeOutAndStop),
+        "next" => Some(Message::NextTrack),
+        "repeat" => Some(Message::ToggleRepeat),
+        "shuffle" => Some(Message::ToggleShuffle),
+        "always-on-top" => Some(Message::ToggleAlwaysOnTop),
+        "time-display" => Some(Message::ToggleTimeDisplay),
+        "equalizer-panel" => Some(Message::ToggleEqualizerPanel),
+        "jump-file" => Some(Message::ToggleJumpFile),
+        "open-selected" => Some(Message::OpenSelected),
+        "back" => Some(Message::Back),
+        "remove-selected" => Some(Message::RemoveSelectedBrowse),
+        "scroll-top" => Some(Message::ScrollBrowseToTop),
+        "scroll-bottom" => Some(Message::ScrollBrowseToBottom),
+        "scroll-page-down" => Some(Message::ScrollBrowsePageDown),
+        "scroll-page-up" => Some(Message::ScrollBrowsePageUp),
+        "reload-library" => Some(Message::ReloadLibrary),
+        "volume-up" => Some(Message::VolumeUp),
+        "volume-down" => Some(Message::VolumeDown),
+        "seek-backward" => Some(Message::SeekBackward),
+        "seek-forward" => Some(Message::SeekForward),
+        "search" => Some(Message::FocusSearch),
+        "first-track" => Some(Message::FirstTrack),
+        "last-track" => Some(Message::LastTrack),
+        "reverse-browse" => Some(Message::ReverseBrowse),
+        "randomize-browse" => Some(Message::RandomizeBrowse),
+        "window-shade" => Some(Message::ToggleWindowShade),
+        "jump-time" => Some(Message::ToggleJumpTime),
+        "stop-after-current" => Some(Message::ToggleStopAfterCurrent),
+        "remove-all" => Some(Message::RemoveAllBrowse),
+        "move-browse-selection-up" => Some(Message::MoveBrowseSelectionUp),
+        "move-browse-selection-down" => Some(Message::MoveBrowseSelectionDown),
+        "about" => Some(Message::ToggleAbout),
+        "move-row-up" => Some(Message::MoveSelectedRowUp),
+        "move-row-down" => Some(Message::MoveSelectedRowDown),
+        "move-row-to-top" => Some(Message::MoveSelectedRowToTop),
+        "move-row-to-bottom" => Some(Message::MoveSelectedRowToBottom),
+        _ => None,
     }
 }
 

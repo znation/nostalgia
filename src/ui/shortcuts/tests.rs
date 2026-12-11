@@ -170,6 +170,73 @@ fn assert_letter_bindings(map: impl Fn(&str) -> Option<Message>) {
 }
 
 #[test]
+fn a_saved_keymap_rebinds_and_unbinds_next_without_changing_the_default_table() {
+    // No overrides keeps the classic B binding.
+    assert_maps!(Key::Character("b".into()), Modifiers::NONE => Message::NextTrack);
+    assert_unbound!(Key::Character("n".into()), Modifiers::NONE);
+
+    let mut keymap = Keymap::default();
+    assert!(keymap.set("next", "j"));
+    assert!(matches!(
+        message_for_with(
+            &keymap,
+            key_pressed(Key::Character("j".into()), Modifiers::NONE)
+        ),
+        Some(Message::NextTrack)
+    ));
+    // The old default stops answering once the action has moved.
+    assert!(
+        message_for_with(
+            &keymap,
+            key_pressed(Key::Character("b".into()), Modifiers::NONE)
+        )
+        .is_none()
+    );
+
+    let mut unbound = Keymap::default();
+    assert!(unbound.set("next", ""));
+    assert!(
+        message_for_with(
+            &unbound,
+            key_pressed(Key::Character("b".into()), Modifiers::NONE)
+        )
+        .is_none()
+    );
+    assert!(
+        message_for_with(
+            &unbound,
+            key_pressed(Key::Character("n".into()), Modifiers::NONE)
+        )
+        .is_none(),
+        "unbinding Next must not bind the letter N to something else"
+    );
+}
+
+#[test]
+fn a_saved_chord_replaces_its_actions_default() {
+    let mut keymap = Keymap::default();
+    assert!(keymap.set("volume-up", "ctrl+shift+k"));
+    assert!(matches!(
+        message_for_with(
+            &keymap,
+            key_pressed(
+                Key::Character("k".into()),
+                Modifiers::CTRL | Modifiers::SHIFT
+            )
+        ),
+        Some(Message::VolumeUp)
+    ));
+    assert!(
+        message_for_with(
+            &keymap,
+            key_pressed(Key::Named(key::Named::ArrowUp), Modifiers::NONE)
+        )
+        .is_none(),
+        "the old arrow binding must stop after the move"
+    );
+}
+
+#[test]
 fn message_for_maps_each_bound_letter() {
     assert_letter_bindings(|letter| {
         message_for(key_pressed(Key::Character(letter.into()), Modifiers::NONE))

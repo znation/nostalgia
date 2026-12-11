@@ -28,6 +28,7 @@
 pub mod atomic_write;
 pub mod cache;
 pub mod file_store;
+pub mod keymap;
 pub mod library_view;
 pub mod seam;
 mod secret;
@@ -38,6 +39,7 @@ use std::collections::BTreeMap;
 
 use crate::equalizer::{self, CustomPreset, Preset};
 use crate::state::AppState;
+use keymap::Keymap;
 use library_view::LibraryView;
 use secret::Secret;
 
@@ -122,6 +124,12 @@ pub struct Settings {
     /// this value, so it reads it back when saving and restores it from the
     /// loaded snapshot at boot.
     title_format: Option<String>,
+    /// The user's `key-<action>=<keysym>` overrides of the classic keyboard
+    /// table, keyed by action name. Empty keeps every classic binding. The
+    /// player owns this value (there is no menu editor, so the settings file
+    /// is its only editor), so it reads it back when saving and restores it
+    /// from the loaded snapshot at boot, like [`Self::title_format`].
+    keymap: Keymap,
     /// Wrapped in [`Secret`] so printing a `Settings` snapshot — an
     /// `assert_eq!` failure, a log line, a panic payload — cannot leak the
     /// sign-in credential. The accessors below still hand out the value.
@@ -163,6 +171,7 @@ impl Default for Settings {
             resume_positions: BTreeMap::new(),
             notes: BTreeMap::new(),
             title_format: None,
+            keymap: Keymap::default(),
             music_kit_user_token: Secret::none(),
         }
     }
@@ -204,9 +213,11 @@ impl Settings {
             library_view: LibraryView::Artists,
             resume_positions: state.resume_positions.clone(),
             notes: state.notes.clone(),
-            // The player's title format: same UI-owned rule as the flags
-            // below, `apply_to` deliberately leaves it alone.
+            // The player's title format and keyboard overrides: same
+            // UI-owned rule as the flags below, `apply_to` deliberately
+            // leaves them alone.
             title_format: None,
+            keymap: Keymap::default(),
             music_kit_user_token: Secret::none(),
         }
     }
@@ -367,6 +378,20 @@ impl Settings {
         self.title_format = format;
     }
 
+    /// The user's keyboard overrides from the file's `key-<action>=<keysym>`
+    /// lines. The player owns this value, so it reads it back when saving and
+    /// restores it from the loaded snapshot at boot.
+    #[must_use]
+    pub(crate) fn keymap(&self) -> &Keymap {
+        &self.keymap
+    }
+
+    /// Set the keyboard overrides. The player calls this on its fresh snapshot
+    /// before saving; [`Self::apply_to`] deliberately leaves them alone.
+    pub(crate) fn set_keymap(&mut self, keymap: Keymap) {
+        self.keymap = keymap;
+    }
+
     /// The top-level browse list the library reopens on. The player owns this
     /// value, so it reads it back when saving and restores it from the loaded
     /// snapshot at boot.
@@ -500,6 +525,7 @@ impl Settings {
             resume_positions,
             notes,
             title_format,
+            keymap,
             music_kit_user_token,
         } = self;
         *volume == other.volume
@@ -525,6 +551,7 @@ impl Settings {
             && *resume_positions == other.resume_positions
             && *notes == other.notes
             && *title_format == other.title_format
+            && *keymap == other.keymap
             && *music_kit_user_token == other.music_kit_user_token
     }
 

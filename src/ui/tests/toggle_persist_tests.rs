@@ -249,6 +249,48 @@ fn saved_title_format_is_restored_on_boot() {
     assert_eq!(player.saved_settings, Settings::default());
 }
 
+// Like `title_format=`, the `key-<action>=` rows have no menu editor; this
+// drives the field the launch adopts and the persist that writes it back.
+#[test]
+fn the_keymap_reaches_the_saved_snapshot() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    let mut keymap = player.keymap.clone();
+    assert!(keymap.set("next", "j"));
+    player.keymap = keymap.clone();
+
+    let _ = update(&mut player, Message::Ignored);
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(snapshots[0].keymap(), &keymap);
+
+    player.keymap = Settings::default().keymap().clone();
+    let _ = update(&mut player, Message::Ignored);
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 2);
+    assert!(
+        snapshots[1].keymap().overrides().next().is_none(),
+        "clearing the overrides writes the classic table back"
+    );
+}
+
+#[test]
+fn saved_keymap_is_restored_on_boot() {
+    let (mut player, _state) = test_player();
+    let mut saved = Settings::default();
+    let mut keymap = saved.keymap().clone();
+    assert!(keymap.set("next", "j"));
+    saved.set_keymap(keymap);
+
+    player.adopt_saved_settings(saved.clone());
+    assert_eq!(player.keymap, *saved.keymap());
+    assert_eq!(player.saved_settings, saved);
+
+    player.adopt_saved_settings(Settings::default());
+    assert!(player.keymap.overrides().next().is_none());
+}
+
 #[test]
 fn toggle_autoscroll_reaches_the_saved_snapshot() {
     let (mut player, _state) = test_player();

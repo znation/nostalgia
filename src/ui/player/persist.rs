@@ -78,6 +78,7 @@ impl WinampPlayer {
         snapshot.set_music_kit_user_token(token);
         snapshot.set_library_view(self.library_view());
         snapshot.set_title_format(self.title_format.clone());
+        snapshot.set_keymap(self.keymap.clone());
         // The signed-out Recently Played rows while they are non-empty, or
         // the launch's seed while they are not: the seed holds snapshot
         // parity with the saved file until the boot restore answers, so the
@@ -190,6 +191,7 @@ impl WinampPlayer {
         self.shaded = saved.shaded();
         self.window_position = saved.window_position();
         self.title_format = saved.title_format().map(str::to_string);
+        self.keymap = saved.keymap().clone();
         self.custom_eq_presets = saved.eq_custom_presets().to_vec();
         self.saved_playlists = saved.saved_playlists().to_vec();
         self.recently_played_seeded = saved.recently_played().to_vec();

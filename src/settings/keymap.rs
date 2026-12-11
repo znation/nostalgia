@@ -1,0 +1,481 @@
+//! The user's keyboard overrides: the `key-<action>=<keysym>` settings rows
+//! and the chord parser behind them.
+//!
+//! The classic Winamp table itself lives with the keyboard mapper in
+//! `ui::shortcuts`; this module only holds the actions whose binding a user may
+//! move, each action's default chord(s), and the small text form the settings
+//! file stores. A missing row keeps the default table, an empty value unbinds
+//! the action, and an unknown action or malformed keysym is rejected so the
+//! settings loader can report the line and leave that action's default alone.
+
+use std::collections::BTreeMap;
+use std::fmt;
+
+/// One key as a keysym can name it: a single character, or one of the named
+/// keys the mapper binds by name (arrows, editing keys, function keys).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum ChordKey {
+    Character(char),
+    Named(&'static str),
+}
+
+/// A key plus the exact modifier set it requires. Matching is exact on
+/// Control, Alt, and Logo (and on Shift), so a binding for plain `J` does not
+/// also claim `Ctrl+J`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct KeyChord {
+    pub(crate) key: ChordKey,
+    pub(crate) shift: bool,
+    pub(crate) control: bool,
+    pub(crate) alt: bool,
+    pub(crate) logo: bool,
+}
+
+impl KeyChord {
+    /// Parse a keysym: an optional `ctrl+`, `shift+`, `alt+`, and `logo+`
+    /// prefix (any order) followed by one character or a named key. Returns
+    /// `None` for an empty key, an unknown modifier or key, or a repeated `+`.
+    pub(crate) fn parse(value: &str) -> Option<Self> {
+        let mut parts = value.split('+');
+        let key = parts.next_back()?;
+        if key.is_empty() {
+            return None;
+        }
+        let mut chord = Self {
+            key: parse_key(key)?,
+            shift: false,
+            control: false,
+            alt: false,
+            logo: false,
+        };
+        for modifier in parts {
+            match modifier.to_ascii_lowercase().as_str() {
+                "ctrl" | "control" => chord.control = true,
+                "shift" => chord.shift = true,
+                "alt" => chord.alt = true,
+                "logo" | "cmd" => chord.logo = true,
+                _ => return None,
+            }
+        }
+        Some(chord)
+    }
+}
+
+impl fmt::Display for KeyChord {
+    /// The canonical keysym form the settings writer stores: modifiers in a
+    /// fixed order, then the key's lowercase character or named word.
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (held, name) in [
+            (self.control, "ctrl"),
+            (self.shift, "shift"),
+            (self.alt, "alt"),
+            (self.logo, "logo"),
+        ] {
+            if held {
+                formatter.write_str(name)?;
+                formatter.write_str("+")?;
+            }
+        }
+        match self.key {
+            ChordKey::Character(character) => {
+                formatter.write_str(&character.to_ascii_lowercase().to_string())
+            }
+            ChordKey::Named(name) => formatter.write_str(name),
+        }
+    }
+}
+
+/// One configurable action and the binding(s) the classic table gives it.
+pub(crate) struct ActionDef {
+    /// The action name a `key-<action>=` row uses.
+    pub(crate) name: &'static str,
+    /// The chords the action answers to when no override is saved.
+    pub(crate) defaults: &'static [KeyChord],
+}
+
+const fn character(character: char) -> ChordKey {
+    ChordKey::Character(character)
+}
+
+const fn named(name: &'static str) -> ChordKey {
+    ChordKey::Named(name)
+}
+
+const fn chord(key: ChordKey) -> KeyChord {
+    KeyChord {
+        key,
+        shift: false,
+        control: false,
+        alt: false,
+        logo: false,
+    }
+}
+
+const fn shifted(key: ChordKey) -> KeyChord {
+    KeyChord {
+        shift: true,
+        ..chord(key)
+    }
+}
+
+const fn controlled(key: ChordKey) -> KeyChord {
+    KeyChord {
+        control: true,
+        ..chord(key)
+    }
+}
+
+const fn controlled_shifted(key: ChordKey) -> KeyChord {
+    KeyChord {
+        control: true,
+        shift: true,
+        ..chord(key)
+    }
+}
+
+const fn alted(key: ChordKey) -> KeyChord {
+    KeyChord {
+        alt: true,
+        ..chord(key)
+    }
+}
+
+const fn alted_shifted(key: ChordKey) -> KeyChord {
+    KeyChord {
+        alt: true,
+        shift: true,
+        ..chord(key)
+    }
+}
+
+/// The actions a `key-<action>=` row can move, with the classic Winamp
+/// bindings they keep when the row is absent. Chords the mapper matches by
+/// physical key (Alt+E, Alt+G, Alt+O, Alt+3, Ctrl+Shift+1) and the keypad and
+/// media-key bindings stay fixed: they are either layout-independent by
+/// position or hardware keys rather than letter collisions.
+pub(crate) const ACTIONS: &[ActionDef] = &[
+    ActionDef {
+        name: "previous",
+        defaults: &[chord(character('z'))],
+    },
+    ActionDef {
+        name: "play",
+        defaults: &[chord(character('x'))],
+    },
+    ActionDef {
+        name: "pause",
+        defaults: &[chord(character('c'))],
+    },
+    ActionDef {
+        name: "stop",
+        defaults: &[chord(character('v'))],
+    },
+    ActionDef {
+        name: "fade-out",
+        defaults: &[shifted(character('v'))],
+    },
+    ActionDef {
+        name: "next",
+        defaults: &[chord(character('b'))],
+    },
+    ActionDef {
+        name: "repeat",
+        defaults: &[chord(character('r'))],
+    },
+    ActionDef {
+        name: "shuffle",
+        defaults: &[chord(character('s'))],
+    },
+    ActionDef {
+        name: "always-on-top",
+        defaults: &[chord(character('a')), controlled(character('a'))],
+    },
+    ActionDef {
+        name: "time-display",
+        defaults: &[chord(character('t')), controlled(character('t'))],
+    },
+    ActionDef {
+        name: "equalizer-panel",
+        defaults: &[chord(character('e'))],
+    },
+    ActionDef {
+        name: "jump-file",
+        defaults: &[chord(character('j'))],
+    },
+    ActionDef {
+        name: "open-selected",
+        defaults: &[chord(named("enter"))],
+    },
+    ActionDef {
+        name: "back",
+        defaults: &[chord(named("backspace"))],
+    },
+    ActionDef {
+        name: "remove-selected",
+        defaults: &[chord(named("delete"))],
+    },
+    ActionDef {
+        name: "scroll-top",
+        defaults: &[chord(named("home"))],
+    },
+    ActionDef {
+        name: "scroll-bottom",
+        defaults: &[chord(named("end"))],
+    },
+    ActionDef {
+        name: "scroll-page-down",
+        defaults: &[chord(named("pagedown"))],
+    },
+    ActionDef {
+        name: "scroll-page-up",
+        defaults: &[chord(named("pageup"))],
+    },
+    ActionDef {
+        name: "reload-library",
+        defaults: &[chord(named("f5"))],
+    },
+    ActionDef {
+        name: "volume-up",
+        defaults: &[chord(named("up"))],
+    },
+    ActionDef {
+        name: "volume-down",
+        defaults: &[chord(named("down"))],
+    },
+    ActionDef {
+        name: "seek-backward",
+        defaults: &[chord(named("left"))],
+    },
+    ActionDef {
+        name: "seek-forward",
+        defaults: &[chord(named("right"))],
+    },
+    ActionDef {
+        name: "search",
+        defaults: &[controlled(character('f'))],
+    },
+    ActionDef {
+        name: "first-track",
+        defaults: &[controlled(character('z'))],
+    },
+    ActionDef {
+        name: "last-track",
+        defaults: &[controlled(character('b'))],
+    },
+    ActionDef {
+        name: "reverse-browse",
+        defaults: &[controlled(character('r'))],
+    },
+    ActionDef {
+        name: "randomize-browse",
+        defaults: &[controlled_shifted(character('r'))],
+    },
+    ActionDef {
+        name: "window-shade",
+        defaults: &[controlled(character('w'))],
+    },
+    ActionDef {
+        name: "jump-time",
+        defaults: &[controlled(character('j'))],
+    },
+    ActionDef {
+        name: "stop-after-current",
+        defaults: &[controlled(character('v'))],
+    },
+    ActionDef {
+        name: "remove-all",
+        defaults: &[controlled_shifted(named("delete"))],
+    },
+    ActionDef {
+        name: "move-browse-selection-up",
+        defaults: &[controlled(named("up"))],
+    },
+    ActionDef {
+        name: "move-browse-selection-down",
+        defaults: &[controlled(named("down"))],
+    },
+    ActionDef {
+        name: "about",
+        defaults: &[controlled(named("f1"))],
+    },
+    ActionDef {
+        name: "move-row-up",
+        defaults: &[alted(named("up"))],
+    },
+    ActionDef {
+        name: "move-row-down",
+        defaults: &[alted(named("down"))],
+    },
+    ActionDef {
+        name: "move-row-to-top",
+        defaults: &[alted_shifted(named("up"))],
+    },
+    ActionDef {
+        name: "move-row-to-bottom",
+        defaults: &[alted_shifted(named("down"))],
+    },
+];
+
+/// The saved overrides, keyed by action name. An empty keymap (the default)
+/// keeps every classic binding; an absent action uses its defaults; a present
+/// entry holds the user's chord, or `None` for an unbound action.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
+pub(crate) struct Keymap {
+    overrides: BTreeMap<&'static str, Option<KeyChord>>,
+}
+
+impl Keymap {
+    /// Apply one `key-<action>=<keysym>` value to the map. Returns `false` for
+    /// an unknown action, a malformed keysym, or a keysym another action's
+    /// override already claims (the duplicate falls back to this action's
+    /// default, like every other unusable settings value); an empty value is
+    /// valid and unbinds the action.
+    pub(crate) fn set(&mut self, action: &str, value: &str) -> bool {
+        let Some(definition) = ACTIONS.iter().find(|entry| entry.name == action) else {
+            return false;
+        };
+        let binding = if value.is_empty() {
+            None
+        } else {
+            match KeyChord::parse(value) {
+                Some(chord) => Some(chord),
+                None => return false,
+            }
+        };
+        if let Some(chord) = binding
+            && self
+                .overrides
+                .iter()
+                .any(|(other, saved)| *other != definition.name && *saved == Some(chord))
+        {
+            return false;
+        }
+        self.overrides.insert(definition.name, binding);
+        true
+    }
+
+    /// The saved overrides in action-name order, for the settings writer and
+    /// for the mapper's override-first pass.
+    pub(crate) fn overrides(&self) -> impl Iterator<Item = (&&'static str, &Option<KeyChord>)> {
+        self.overrides.iter()
+    }
+
+    /// The saved binding for `action`, or `None` when the action keeps its
+    /// default table.
+    pub(crate) fn override_for(&self, action: &str) -> Option<&Option<KeyChord>> {
+        self.overrides.get(action)
+    }
+}
+
+/// Parse one keysym's key half: a single character, or a named key spelled
+/// without modifiers.
+fn parse_key(key: &str) -> Option<ChordKey> {
+    let mut characters = key.chars();
+    if let (Some(character), None) = (characters.next(), characters.next()) {
+        if !character.is_whitespace() {
+            return Some(ChordKey::Character(character));
+        }
+        return None;
+    }
+    let name = match key.to_ascii_lowercase().as_str() {
+        "enter" => "enter",
+        "backspace" => "backspace",
+        "delete" => "delete",
+        "home" => "home",
+        "end" => "end",
+        "pageup" => "pageup",
+        "pagedown" => "pagedown",
+        "up" | "arrowup" => "up",
+        "down" | "arrowdown" => "down",
+        "left" | "arrowleft" => "left",
+        "right" | "arrowright" => "right",
+        "f1" => "f1",
+        "f2" => "f2",
+        "f3" => "f3",
+        "f4" => "f4",
+        "f5" => "f5",
+        "f6" => "f6",
+        "f7" => "f7",
+        "f8" => "f8",
+        "f9" => "f9",
+        "f10" => "f10",
+        "f11" => "f11",
+        "f12" => "f12",
+        _ => return None,
+    };
+    Some(ChordKey::Named(name))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keysyms_parse_and_render_canonically() {
+        for (text, expected) in [
+            (
+                "j",
+                KeyChord {
+                    key: ChordKey::Character('j'),
+                    shift: false,
+                    control: false,
+                    alt: false,
+                    logo: false,
+                },
+            ),
+            (
+                "Shift+Alt+up",
+                KeyChord {
+                    key: ChordKey::Named("up"),
+                    shift: true,
+                    control: false,
+                    alt: true,
+                    logo: false,
+                },
+            ),
+            (
+                "ctrl+shift+delete",
+                KeyChord {
+                    key: ChordKey::Named("delete"),
+                    shift: true,
+                    control: true,
+                    alt: false,
+                    logo: false,
+                },
+            ),
+        ] {
+            let parsed = KeyChord::parse(text).expect("the keysym must parse");
+            assert_eq!(parsed, expected);
+        }
+        assert_eq!(
+            KeyChord::parse("shift+alt+up").unwrap().to_string(),
+            "shift+alt+up"
+        );
+        assert_eq!(KeyChord::parse("J").unwrap().to_string(), "j");
+    }
+
+    #[test]
+    fn malformed_keysyms_are_rejected() {
+        for text in ["", "+", "ctrl+", "hyper+j", "ctrl+j+", "ctrl+jj", "f13"] {
+            assert!(KeyChord::parse(text).is_none(), "{text:?} must not parse");
+        }
+    }
+
+    #[test]
+    fn an_empty_value_unbinds_and_a_bad_action_is_rejected() {
+        let mut keymap = Keymap::default();
+        assert!(keymap.set("next", ""));
+        assert_eq!(keymap.override_for("next"), Some(&None));
+        assert!(!keymap.set("not-an-action", "j"));
+        assert!(!keymap.set("next", "hyper+j"));
+    }
+
+    #[test]
+    fn a_second_override_for_the_same_keysym_is_rejected() {
+        let mut keymap = Keymap::default();
+        assert!(keymap.set("next", "j"));
+        assert!(!keymap.set("play", "j"));
+        assert_eq!(keymap.override_for("play"), None);
+        assert!(keymap.set("play", "k"));
+    }
+}

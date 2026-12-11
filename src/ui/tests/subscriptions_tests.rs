@@ -1,4 +1,5 @@
 use super::*;
+use crate::settings::keymap::Keymap;
 
 /// Which six of `subscriptions`' eight inputs a test turns on; the other two stay off.
 #[derive(Default)]
@@ -22,6 +23,7 @@ fn subscription_count(active: Active) -> usize {
         false,
         active.panel,
         active.drag,
+        &Keymap::default(),
     )
     .len()
 }
@@ -42,6 +44,7 @@ fn alt_o_routes_captured_text_with_options_open_or_closed() {
             options_open,
             true,
             false,
+            &Keymap::default(),
         )
         .remove(0);
         let recipe = subscription::into_recipes(listener).remove(0);
@@ -182,7 +185,18 @@ fn options_navigation_routes_captured_search_keys_without_submitting() {
     drop(interface);
 
     // Exercise the installed subscription, including its event-status filter.
-    let listener = subscriptions(false, false, false, false, false, true, true, false).remove(0);
+    let listener = subscriptions(
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        &Keymap::default(),
+    )
+    .remove(0);
     let recipe = subscription::into_recipes(listener).remove(0);
     let input = stream::iter(events.into_iter().zip(statuses).map(|(event, status)| {
         subscription::Event::Interaction {
