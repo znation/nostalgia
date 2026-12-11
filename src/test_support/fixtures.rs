@@ -107,6 +107,7 @@ pub(crate) fn sample_playlist() -> Playlist {
     Playlist {
         id: "playlist-1".to_string(),
         name: "Morning Drive".to_string(),
+        song_count: None,
     }
 }
 

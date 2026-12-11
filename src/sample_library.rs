@@ -201,14 +201,17 @@ impl SampleLibrary {
             Playlist {
                 id: "playlist-1".to_string(),
                 name: "Morning Drive".to_string(),
+                song_count: None,
             },
             Playlist {
                 id: "playlist-2".to_string(),
                 name: "Focus".to_string(),
+                song_count: None,
             },
             Playlist {
                 id: "playlist-3".to_string(),
                 name: "Sample Favorites".to_string(),
+                song_count: None,
             },
         ];
         let songs_by_playlist = HashMap::from([

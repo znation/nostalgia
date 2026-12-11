@@ -1251,10 +1251,12 @@ pub(super) fn seed_lists_for_sort_locality(player: &mut WinampPlayer) {
         Playlist {
             id: "zulu".to_string(),
             name: "Zulu".to_string(),
+            song_count: None,
         },
         Playlist {
             id: "alpha".to_string(),
             name: "alpha".to_string(),
+            song_count: None,
         },
     ];
     player.artists.loading = false;

@@ -1266,6 +1266,18 @@ album-count label at store time through `BrowseList::store_with_labels` (`artist
 label for an index without a cached value, so a view refresh does not reformat every count. The
 cache holds only labels; each row's name stays borrowed from the artist, so no names are cloned.
 
+A saved list's Playlists row shows the number of song ids it stores at the right: `1 song` for
+one, `N songs` for any other count including `0 songs`, and the `View Songs` hint for a library
+playlist, whose source reports no count. The count is display data derived from
+`SavedPlaylist::song_ids`: `Playlist::song_count` is skipped by serde, so a counted row still
+serializes as `{id,name}`, a payload without the key deserializes to `None`, and the REST mapping
+and sample library both leave it `None`. `saved_playlist_rows` fills it for both a fresh
+Playlists fetch and `refresh_saved_playlist_rows`, and `sync_saved_playlist_row_count` rewrites a
+cached sentinel row's count in place after an `Add to list` append and after a removal that leaves
+the list alive, so the cached row never goes stale and its selection and epoch stay untouched.
+Removing the last id still deletes the saved list and its row. The count changes no press, sort,
+or playback behavior.
+
 **Enforced by.** `Artist::album_count` in `src/library.rs`;
 `library::album_counts_by_artist` counts non-empty `Album::artist` names;
 `AppleMusicService::get_favorite_artists` in `src/apple_music/browse.rs` fills the counts from
@@ -1280,6 +1292,10 @@ those labels through `BrowseList::store_with_labels`, so `artist_row` can borrow
 - `artist_row_prefers_the_lists_cached_album_count` (in `src/ui/views/tests/browse.rs`)
 - `album_count_label_singular_plural_and_none` (in `src/ui/views/tests/browse.rs`)
 - `artist_row_puts_its_album_count_at_the_right_edge` (in `src/ui/views/tests/browse.rs`)
+- `playlist_count_label_singular_plural_and_none` (in `src/ui/views/tests/browse.rs`)
+- `playlist_row_uses_name_and_its_song_count` (in `src/ui/views/tests/browse.rs`)
+- `playlist_song_count_is_not_serialized_and_defaults_to_none` (in `src/library/tests.rs`)
+- `saved_playlist_rows_show_and_keep_their_song_counts` (in `src/ui/tests/save_list_tests.rs`)
 - `artists_loaded_populates_list` (in `src/ui/tests/browse_tests.rs`)
 - `sort_reorders_artists_and_keeps_their_cached_labels_aligned` (in `src/ui/tests/sort_tests.rs`)
 - `back_restores_sorted_artists_and_their_cached_album_labels` (in `src/ui/tests/sort_tests.rs`)

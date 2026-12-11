@@ -197,16 +197,30 @@ pub(in crate::ui::views) fn album_row<'a>(
     (title, label, false)
 }
 
-/// The browse row a playlist becomes: its name, the "View Songs" hint, and
-/// the current-track flag. Playlists are never the currently playing row, so
-/// the flag is always false. [`super::scrollable_list`] supplies the press message
-/// from the row's position and list epoch.
+/// The secondary label a playlist row shows for a stored song count: a saved
+/// list's own id count (`1 song`, `N songs`, including `0 songs`), or the
+/// `View Songs` hint when the source reports no count (every library
+/// playlist). Pure so the singular and plural wording is testable without an
+/// iced renderer.
+pub(in crate::ui::views) fn playlist_count_label(count: Option<usize>) -> Cow<'static, str> {
+    match count {
+        None => Cow::Borrowed("View Songs"),
+        Some(1) => Cow::Borrowed("1 song"),
+        Some(count) => Cow::Owned(format!("{count} songs")),
+    }
+}
+
+/// The browse row a playlist becomes: its name, its stored song count (or the
+/// "View Songs" hint for a library playlist, see [`playlist_count_label`]),
+/// and the current-track flag. Playlists are never the currently playing row,
+/// so the flag is always false. [`super::scrollable_list`] supplies the press
+/// message from the row's position and list epoch.
 pub(in crate::ui::views) fn playlist_row<'a>(
     playlist: &'a Playlist,
 ) -> (Cow<'a, str>, Cow<'a, str>, bool) {
     (
         Cow::Borrowed(playlist.name.as_str()),
-        Cow::Borrowed("View Songs"),
+        playlist_count_label(playlist.song_count),
         false,
     )
 }

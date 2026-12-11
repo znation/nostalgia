@@ -158,6 +158,18 @@ fn playlist_serializes_field_names_and_round_trips() {
 }
 
 #[test]
+fn playlist_song_count_is_not_serialized_and_defaults_to_none() {
+    // The song count is derived display data: a counted playlist must still
+    // serialize as `{id, name}`, and a payload without the key must parse as a
+    // library playlist with no source count.
+    let mut playlist = sample_playlist();
+    playlist.song_count = Some(3);
+    assert_eq!(serde_json::to_value(&playlist).unwrap(), playlist_payload());
+    let parsed: Playlist = serde_json::from_value(playlist_payload()).unwrap();
+    assert_eq!(parsed.song_count, None);
+}
+
+#[test]
 fn deserialization_ignores_unknown_fields() {
     // Real Apple Music payloads carry more than the model's fields; serde's
     // default must tolerate the extras rather than failing the whole parse.

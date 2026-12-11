@@ -77,6 +77,11 @@ pub struct Playlist {
     pub id: String,
     /// The display name the Playlists view renders.
     pub name: String,
+    /// The number of song ids a saved list's row stands for, or `None` when
+    /// the source reports none (every library playlist). Derived display
+    /// data, not an Apple Music field, so it is skipped by serde.
+    #[serde(skip)]
+    pub song_count: Option<usize>,
 }
 
 /// A song's content rating as Apple Music reports it (`attributes.contentRating`).

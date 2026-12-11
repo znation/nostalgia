@@ -356,12 +356,29 @@ fn album_row_shows_a_placeholder_when_the_duration_is_unknown() {
 }
 
 #[test]
-fn playlist_row_uses_name_and_the_view_songs_hint() {
+fn playlist_row_uses_name_and_its_song_count() {
+    // A library playlist reports no count, so its row keeps the hint.
     let playlist = sample_playlist();
     let (title, label, is_current) = playlist_row(&playlist);
     assert_eq!(title, "Morning Drive");
     assert_eq!(label, "View Songs");
     assert!(!is_current);
+
+    // A counted playlist (a saved list's row) shows the count instead.
+    let mut counted = sample_playlist();
+    counted.song_count = Some(3);
+    let (title, label, is_current) = playlist_row(&counted);
+    assert_eq!(title, "Morning Drive");
+    assert_eq!(label, "3 songs");
+    assert!(!is_current);
+}
+
+#[test]
+fn playlist_count_label_singular_plural_and_none() {
+    assert_eq!(playlist_count_label(None), "View Songs");
+    assert_eq!(playlist_count_label(Some(0)), "0 songs");
+    assert_eq!(playlist_count_label(Some(1)), "1 song");
+    assert_eq!(playlist_count_label(Some(3)), "3 songs");
 }
 
 #[test]

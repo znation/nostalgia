@@ -112,12 +112,13 @@ pub(super) fn switch_view(player: &mut WinampPlayer, view: CurrentView) {
     player.jump_file_visible = false;
 }
 
-/// The Playlists rows for the saved song lists, each carrying the sentinel id
-/// and the saved name, in saved order.
+/// The Playlists rows for the saved song lists, each carrying the sentinel id,
+/// the saved name, and the number of ids it stores, in saved order.
 fn saved_playlist_rows(player: &WinampPlayer) -> impl Iterator<Item = Playlist> + '_ {
     player.saved_playlists.iter().map(|saved| Playlist {
         id: SAVED_PLAYLIST_ROW_ID.to_string(),
         name: saved.name.clone(),
+        song_count: Some(saved.song_ids.len()),
     })
 }
 

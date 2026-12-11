@@ -960,6 +960,65 @@ fn a_sentinel_row_press_opens_the_saved_lists_songs() {
     assert_eq!(player.current_view, CurrentView::Playlists);
 }
 
+// A saved list's Playlists row counts the ids it stores, and the cached row
+// follows an append, a removal, and a re-save without a refetch.
+#[test]
+fn saved_playlist_rows_show_and_keep_their_song_counts() {
+    fn saved_row(player: &WinampPlayer) -> &crate::library::Playlist {
+        player
+            .playlists
+            .items
+            .iter()
+            .find(|row| row.id == SAVED_PLAYLIST_ROW_ID)
+            .expect("the Playlists list must hold the saved sentinel row")
+    }
+
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive"]);
+    assert_eq!(saved_row(&player).name, "Morning Drive");
+    assert_eq!(saved_row(&player).song_count, Some(1));
+
+    // Append a second id through `Add to list` from a showing Songs list.
+    player.current_view = CurrentView::Songs;
+    let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
+    let epoch = player.songs.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    let _ = update(&mut player, Message::AddToListSelected);
+    let _ = update(
+        &mut player,
+        Message::AddToListNameChanged("Morning Drive".to_string()),
+    );
+    let _ = update(&mut player, Message::AddToListSubmitted);
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        vec!["song-1".to_string(), "song-0".to_string()]
+    );
+    assert_eq!(saved_row(&player).song_count, Some(2));
+
+    // Open the saved list, delete one of its songs, and return to Playlists.
+    player.current_view = CurrentView::Playlists;
+    let epoch = player.playlists.epoch;
+    let task = update(&mut player, Message::PlaylistSelected { epoch, index: 1 });
+    let reply = futures::executor::block_on(task_output(task, "saved playlist open"));
+    let _ = update(&mut player, reply);
+    let epoch = player.songs.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    let _ = update(&mut player, Message::RemoveSelectedBrowse);
+    let _ = update(&mut player, Message::Back);
+    assert_eq!(player.current_view, CurrentView::Playlists);
+    assert_eq!(saved_row(&player).song_count, Some(1));
+
+    // Re-saving the showing 3-song list replaces the cached row's count.
+    player.current_view = CurrentView::Songs;
+    let _ = update(&mut player, Message::SongsLoaded(numbered_songs(3)));
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(
+        &mut player,
+        Message::SaveListNameChanged("Morning Drive".to_string()),
+    );
+    let _ = update(&mut player, Message::SaveListSubmitted);
+    assert_eq!(saved_row(&player).song_count, Some(3));
+}
+
 // An id the library no longer answers is dropped at open time: the songs the
 // ids still resolve to keep their saved order.
 #[test]

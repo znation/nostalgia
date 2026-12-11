@@ -161,7 +161,10 @@ opens a flat list of every song in the library, whose rows play like any other s
 second opens a flat list of every album, sorted by album title then artist ignoring case, whose rows open that album's songs, the third opens a
 flat list of every playlist, whose rows open that playlist's songs (the song lists you saved with
 `Save list` list beneath them, each opening its saved songs, numbered from 1 and counted in the
-footer like any song list, and Back from them returns to Playlists; a saved list's row also offers
+footer like any song list, and Back from them returns to Playlists; a saved list's row also shows
+how many song ids it stores at the right — `1 song` or `N songs` — while a library playlist row
+keeps `View Songs`, and the count follows a save, an `Add to list` append, and a delete from the
+opened list; a saved list's row also offers
 `Rename list` and `Delete list` in its right-click menu — `Rename list` opens a `RENAME LIST`
 panel holding that list's stored name, selected so typing replaces it, and renaming keeps the
 list's songs and stored position — while a library playlist row offers neither, and the Save list

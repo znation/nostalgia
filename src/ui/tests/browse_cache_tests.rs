@@ -217,6 +217,7 @@ fn each_failure_level_serves_its_own_cached_rows() {
     let playlist = |name: &str| Playlist {
         id: format!("playlist-{name}"),
         name: name.to_string(),
+        song_count: None,
     };
     let group = |name: &str| crate::ui::song_groups::SongGroup {
         name: name.to_string(),

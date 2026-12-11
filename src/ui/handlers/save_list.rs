@@ -42,6 +42,28 @@ fn saved_playlist_index(player: &WinampPlayer, name: &str) -> Option<usize> {
         .position(|saved| saved.name.eq_ignore_ascii_case(name))
 }
 
+/// Keep a cached Playlists sentinel row's song count current after an append or
+/// a removal, without rebuilding the list: find the saved list by name ignoring
+/// case and, when the loaded Playlists list holds a sentinel row with that name,
+/// write the list's id count into it in place — the same row edit
+/// [`rename_list_submitted`] makes for a name. The Playlists selection, list
+/// epoch, and cached row order are untouched; a not-yet-loaded list holds no
+/// sentinel row and is left to its next fetch, which counts the list itself.
+fn sync_saved_playlist_row_count(player: &mut WinampPlayer, name: &str) {
+    let Some(index) = saved_playlist_index(player, name) else {
+        return;
+    };
+    let count = player.saved_playlists[index].song_ids.len();
+    if let Some(row) = player
+        .playlists
+        .items
+        .iter_mut()
+        .find(|row| row.id == SAVED_PLAYLIST_ROW_ID && row.name.eq_ignore_ascii_case(name))
+    {
+        row.song_count = Some(count);
+    }
+}
+
 /// The Playlists context menu's selected row when it names a saved list:
 /// returns the saved list's index and the row's name. A no-op view, no
 /// selection, a row that is not a saved list's sentinel, or a stale sentinel
@@ -562,17 +584,18 @@ pub(in crate::ui) fn add_to_list_submitted(player: &mut WinampPlayer) -> Task<Me
         return Task::none();
     };
     let name = match naming::checked_name(&player.add_to_list_name) {
-        Ok(name) => name,
+        Ok(name) => name.to_string(),
         Err(note) => {
             player.add_to_list_note = Some(note);
             return Task::none();
         }
     };
-    let Some(index) = saved_playlist_index(player, name) else {
+    let Some(index) = saved_playlist_index(player, &name) else {
         player.add_to_list_note = Some(SAVE_LIST_NO_SUCH_NOTE);
         return Task::none();
     };
     player.saved_playlists[index].song_ids.push(song_id);
+    sync_saved_playlist_row_count(player, &name);
     close_add_to_list(player)
 }
 
@@ -658,6 +681,8 @@ pub(in crate::ui) fn remove_saved_list_song(
         {
             player.playlists.remove_row_at(row);
         }
+    } else {
+        sync_saved_playlist_row_count(player, name);
     }
     true
 }

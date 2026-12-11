@@ -1,8 +1,8 @@
 use super::super::{CurrentView, Message, OptionsChoice, OptionsRow, style, theme};
 use super::browse::rows::text::{
     album_count_label, album_list_summary, album_row, artist_list_summary, artist_row,
-    browse_placeholder, empty_list_label, list_count_summary, playlist_row, row_prefix,
-    song_list_summary, song_row,
+    browse_placeholder, empty_list_label, list_count_summary, playlist_count_label, playlist_row,
+    row_prefix, song_list_summary, song_row,
 };
 use super::browse::rows::{
     browse_row_style, layout_computation_count, row_build_count, scrollable_list,

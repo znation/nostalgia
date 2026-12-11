@@ -114,7 +114,11 @@ impl Resource {
             &id,
             "playlist",
         )?;
-        Ok(Playlist { id, name })
+        Ok(Playlist {
+            id,
+            name,
+            song_count: None,
+        })
     }
 
     /// Maps this resource to a [`Song`] linked to `album_id`, moving its id,

@@ -18,6 +18,7 @@ async fn get_playlists_uses_the_rest_library_when_signed_in() {
         vec![Playlist {
             id: "rest-playlist".to_string(),
             name: "Remote Mix".to_string(),
+            song_count: None,
         }]
     );
     assert_single_call(&stub, "https://api.music.apple.com/v1/me/library/playlists");

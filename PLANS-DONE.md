@@ -5,6 +5,90 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Show each saved list's song count on its Playlists row (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** The Playlists view lists the library's playlists and, beneath them, the user's saved
+lists, but every row's secondary label is the same `View Songs` hint, so a saved list's size is
+visible only after opening it. After this change a saved list's row shows how many song ids it
+stores at the right — `1 song` or `N songs` — like an artist row's album count, while a library
+playlist row keeps the `View Songs` hint because an Apple Music playlist listing reports no count.
+The count is display data derived from `SavedPlaylist::song_ids`; it persists nothing new,
+schedules no fetch, and changes no row press, sort, or playback behavior.
+
+**Approach.**
+
+- `src/library.rs`: add `pub song_count: Option<usize>` to `Playlist`, documented as the number of
+  song ids a saved list's row stands for and `None` when the source reports none (every library
+  playlist). Mark it `#[serde(skip)]` so it is derived data, not an Apple Music field: a `Playlist`
+  still serializes exactly as `{id,name}`, and a payload without the field deserializes to `None`,
+  so the offline browse cache stays compatible and its cached library rows keep the hint.
+- `src/apple_music/rest/wire/mapping.rs`: `into_playlist` initializes `song_count: None`;
+  `src/sample_library.rs`'s three playlist literals and `src/test_support/fixtures.rs`'s
+  `sample_playlist` do the same.
+- `src/ui/handlers/browse.rs`: `saved_playlist_rows` sets
+  `song_count: Some(saved.song_ids.len())`, so both a fresh Playlists fetch
+  (`playlist_rows_with_saved`) and `refresh_saved_playlist_rows` (the save, rename, and
+  delete-list paths) build counted saved rows.
+- `src/ui/views/browse/rows/text.rs`: add a pure
+  `playlist_count_label(count: Option<usize>) -> Cow<'static, str>` returning `"View Songs"` for
+  `None`, `"1 song"` for one, and `"N songs"` otherwise (including `"0 songs"`), and use it as
+  `playlist_row`'s secondary label in place of the `"View Songs"` constant; update the row's doc
+  comment.
+- `src/ui/handlers/save_list.rs`: add a private `sync_saved_playlist_row_count(player, name)` that
+  finds the saved list by name ignoring case (like `saved_playlist_index`) and, when the cached
+  Playlists list holds a sentinel row (`SAVED_PLAYLIST_ROW_ID`) with that name, writes
+  `row.song_count = Some(len)` in place — the same in-place row edit `rename_list_submitted` makes
+  for a row's name. Call it after `add_to_list_submitted` appends an id and after
+  `remove_saved_list_song` removes one while the list survives, so a cached Playlists row's count
+  never goes stale and the Playlists selection and epoch stay untouched. The save path keeps its
+  `refresh_saved_playlist_rows` rebuild (now with counts); removing the last song still deletes
+  the row and the saved list.
+- Tests. `src/ui/views/tests/browse.rs`: cover `playlist_count_label` for `None`, `0`, `1`, and `3`
+  and update `playlist_row_uses_name_and_the_view_songs_hint` so a `Playlist` with `Some(3)`
+  yields `"3 songs"` while `sample_playlist()` still yields `"View Songs"`. `src/library/tests.rs`:
+  pin that `Playlist` serializes without `song_count` and deserializes a payload lacking it to
+  `None`. `src/ui/tests/save_list_tests.rs`: in a player built by `player_showing_playlists`,
+  assert the saved row carries `Some(1)` and renders `"1 song"`; drive
+  `Message::AddToListSubmitted` for a second song and assert that row now carries `Some(2)`;
+  delete one song from the opened saved list and assert the row drops to `Some(1)`; re-save the
+  list with `numbered_songs(3)` and assert the rebuilt row carries `Some(3)`. Add
+  `song_count: None` to the `Playlist` literals in `src/ui/tests/sort_tests.rs`,
+  `src/ui/tests/support.rs`, `src/ui/tests/browse_cache_tests.rs`, and
+  `src/apple_music/tests/browse_rest.rs`.
+- `docs/usage.md`: in the Playlists paragraph, say a saved list's row shows its stored song count
+  (`1 song`, `N songs`) where a library playlist row keeps `View Songs`, and that the count follows
+  a save, `Add to list`, or a delete from the opened list.
+- `docs/invariants.md` `## Browse row labels`: extend the guarantee with the saved-list count (its
+  source in `SavedPlaylist::song_ids`, `Playlist::song_count` skipped by serde, library rows
+  `None`, the in-place sync on append and removal, and the singular/plural wording), naming
+  `saved_playlist_rows` and `playlist_count_label` as enforcers and the new tests as pinned.
+- No `README.md` change: its Usage section no longer carries row-label detail; `docs/usage.md` is
+  the reference.
+
+**Files touched.** `src/library.rs`, `src/apple_music/rest/wire/mapping.rs`,
+`src/sample_library.rs`, `src/test_support/fixtures.rs`, `src/ui/handlers/browse.rs`,
+`src/ui/handlers/save_list.rs`, `src/ui/views/browse/rows/text.rs`, `src/library/tests.rs`,
+`src/ui/views/tests/browse.rs`, `src/ui/tests/save_list_tests.rs`, `src/ui/tests/sort_tests.rs`,
+`src/ui/tests/support.rs`, `src/ui/tests/browse_cache_tests.rs`,
+`src/apple_music/tests/browse_rest.rs`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- In the Playlists view, a saved list row whose stored ids number 0, 1, or 3 renders its stored
+  name with `0 songs`, `1 song`, or `3 songs` at the right respectively; a library playlist row (a
+  sample library playlist or a signed-in Apple Music playlist, whose `Playlist::song_count` is
+  `None`) keeps `View Songs`. A row with a duplicate id counts it again, and every row still
+  selects by index and epoch and opens the playlist it names.
+- Saving the showing 3-song list under a new name makes its Playlists sentinel row show `3 songs`
+  without a refetch; appending a fourth id through `Add to list` changes that cached row to
+  `4 songs`; deleting one song from the opened saved list changes it to `2 songs` when the user
+  returns to Playlists; deleting the last song still removes the row and the saved list.
+- A `Playlist` serializes as `{"id": ..., "name": ...}` with no `song_count` key, a JSON payload
+  without that key deserializes to `song_count: None`, and the REST mapping and sample library
+  both produce `None`.
+- `docs/usage.md` and `docs/invariants.md` describe the label and its refresh points, and
+  `make check` passes.
+
 ### Play a chosen song next from the browse context menu (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** The three song lists' right-click menu can open File info, save the list, and append to a

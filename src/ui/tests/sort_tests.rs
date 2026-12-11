@@ -222,14 +222,17 @@ fn sort_reorders_playlists_by_name() {
         Playlist {
             id: "banana".to_string(),
             name: "banana".to_string(),
+            song_count: None,
         },
         Playlist {
             id: "apple".to_string(),
             name: "Apple".to_string(),
+            song_count: None,
         },
         Playlist {
             id: "cherry".to_string(),
             name: "cherry".to_string(),
+            song_count: None,
         },
     ];
 
@@ -671,10 +674,12 @@ fn back_from_a_playlists_songs_restores_a_sorted_list_to_library_order() {
         Playlist {
             id: "zulu".to_string(),
             name: "Zulu".to_string(),
+            song_count: None,
         },
         Playlist {
             id: "alpha".to_string(),
             name: "alpha".to_string(),
+            song_count: None,
         },
     ];
 
