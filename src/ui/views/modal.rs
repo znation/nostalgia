@@ -17,7 +17,7 @@ const BACKDROP: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.55);
 /// wide window.
 const PANEL_MAX_WIDTH: f32 = 420.0;
 
-/// The gap the modal panels leave between their rows: the eight panels that
+/// The gap the modal panels leave between their rows: the twelve panels that
 /// start from [`panel_column`] share this one value, so only this line moves
 /// if the chrome is retuned. The Options menu keeps its own tighter 8-px
 /// spacing and does not use it.
@@ -25,7 +25,7 @@ const PANEL_ROW_SPACING: f32 = 10.0;
 
 /// Draws a modal panel's heading: `title` at [`PANEL_TEXT_SIZE`] in
 /// [`theme::title_tape()`], the tape-gold color every panel's title shares.
-/// Twelve panel headings draw through here: nine of them via
+/// Fifteen panel headings draw through here: twelve of them via
 /// [`panel_column`] below, and the Options menu, the Sort panel, and the
 /// browse context menu directly, since each keeps its own tighter row spacing
 /// and builds its [`Column`] around this text.
@@ -38,10 +38,10 @@ pub(super) fn panel_heading(title: &str) -> Text<'_> {
 /// Starts the centered, tape-heading [`Column`] every modal panel opens with:
 /// rows spaced by [`PANEL_ROW_SPACING`], centered on the panel's axis, holding
 /// one [`panel_heading`]. Each panel pushes its own body onto what this
-/// returns; ten headings start their content here — About, File info, its
-/// Edit note box, Jump to time, Jump to File, the Save list, Rename list, and
-/// Save preset naming panels, Play URL, and Preferences — while the Options
-/// menu, the Sort panel, and the browse context menu share [`panel_heading`]
+/// returns; twelve headings start their content here — About, File info, its
+/// Edit note box, Jump to time, Jump to File, the Save list, Rename list,
+/// Add to list, and Save preset naming panels, Play URL, and Preferences —
+/// while the Options menu, the Sort panel, and the browse context menu share [`panel_heading`]
 /// but not the spacing.
 pub(super) fn panel_column(title: &str) -> Column<'_, Message> {
     Column::new()
@@ -102,9 +102,9 @@ pub(super) fn modal_overlay<'a>(
 }
 
 /// What a naming panel draws: its own wording plus the messages its controls
-/// publish. Five panels pass one to [`view_naming_panel`]: the Save list,
-/// Rename list, and Save preset panels, Play URL, and the File info panel's
-/// Edit note box.
+/// publish. Seven panels pass one to [`view_naming_panel`]: the Save list,
+/// Rename list, Add to list, and Save preset panels, Play URL, and the File
+/// info panel's Edit note box.
 pub(super) struct NamingPanel {
     /// The heading drawn above the box, e.g. `SAVE PRESET`.
     pub heading: &'static str,
@@ -129,7 +129,7 @@ pub(super) struct NamingPanel {
 /// heading, a name box holding `name`, the inline `note` (when present) a
 /// refused submit stored, and the `Save` / (`Delete`, when the panel carries
 /// one) / `Close` row, wrapped in [`modal_overlay`] closing with the panel's
-/// own `close`. None of the five naming panels draws any of this itself; each
+/// own `close`. None of the seven naming panels draws any of this itself; each
 /// only names its wording and messages.
 pub(super) fn view_naming_panel<'a>(
     panel: NamingPanel,

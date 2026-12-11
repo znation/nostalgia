@@ -34,6 +34,11 @@ pub(crate) enum BrowseContextAction {
     Sort,
     /// Open the Save-list naming panel — its `Save list` button.
     SaveList,
+    /// Open the `ADD TO LIST` panel for the row the menu was opened on:
+    /// publishes [`super::Message::AddToListSelected`], which captures that
+    /// row's song id and appends it to a saved list by name. Only drawn on a
+    /// song level while at least one saved list exists.
+    AddToList,
     /// Refetch the showing level — its `Reload` button.
     Reload,
 }

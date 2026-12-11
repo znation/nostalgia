@@ -31,7 +31,10 @@ fn rows_are_songs(view: &CurrentView) -> bool {
 /// `handlers::browse::ordering::remove_selected` and `remove_all` restrict
 /// those two buttons to. `Save list` follows the save guard
 /// (`save_list::can_save_showing_list`) on all three song levels, so a menu
-/// row is never drawn where its message would be a no-op. The Playlists
+/// row is never drawn where its message would be a no-op. When `saved_lists_exist`
+/// says at least one saved list exists, `Add to list` follows it on those same
+/// song levels; with no saved list the append has nowhere to go, so the row is
+/// absent. The Playlists
 /// level, when `saved_playlist_selected` says the menu was opened on a saved
 /// list's sentinel row, adds `Rename list` and `Delete list` between `Open`
 /// and `Sort`; a library playlist row never draws either, because the library
@@ -40,6 +43,7 @@ fn rows_are_songs(view: &CurrentView) -> bool {
 pub(in crate::ui) fn context_rows_for(
     view: &CurrentView,
     saved_playlist_selected: bool,
+    saved_lists_exist: bool,
 ) -> Vec<BrowseContextRow> {
     let songs_level = matches!(view, CurrentView::Songs);
     let mut rows = vec![BrowseContextRow {
@@ -66,6 +70,12 @@ pub(in crate::ui) fn context_rows_for(
             label: "Save list",
             action: BrowseContextAction::SaveList,
         });
+        if saved_lists_exist {
+            rows.push(BrowseContextRow {
+                label: "Add to list",
+                action: BrowseContextAction::AddToList,
+            });
+        }
     }
     if matches!(view, CurrentView::Playlists) && saved_playlist_selected {
         rows.extend(
@@ -136,6 +146,7 @@ pub(in crate::ui) fn browse_context_action(
         BrowseContextAction::DeleteList => Message::DeleteSelectedSavedList,
         BrowseContextAction::Sort => Message::ToggleSortMenu,
         BrowseContextAction::SaveList => Message::ToggleSaveList,
+        BrowseContextAction::AddToList => Message::AddToListSelected,
         BrowseContextAction::Reload => Message::ReloadLibrary,
     };
     Task::done(message)

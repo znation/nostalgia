@@ -27,6 +27,7 @@ use std::time::Duration;
 mod support;
 use support::*;
 
+mod add_to_list_tests;
 mod auto_preset_tests;
 mod balance_detent_tests;
 mod browse_cache_tests;

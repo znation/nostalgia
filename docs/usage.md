@@ -193,7 +193,9 @@ headings read `BROWSE`, and its rows are the browse button row's own actions. Ev
 `File info`, which opens the File info panel for the row you right-clicked — the same panel Alt+3
 toggles — and the other levels omit it. `Save list` appears on all three song lists (`Songs`,
 `All Songs`, and `Recently Played`), while `Remove` and `Clear` remain the shared `Songs` list's
-alone, and no other level draws them. The Playlists level also offers `Rename list` and `Delete
+alone, and no other level draws them. When at least one saved list exists, `Add to list` follows
+`Save list` on those same three song levels and opens the append panel described below; with no
+saved list the row is absent, so the menu never offers an append with nowhere to go. The Playlists level also offers `Rename list` and `Delete
 list` on a saved list's row — one of the saved lists below the library's playlists — and not on a
 library playlist row: `Rename list` opens the naming panel prefilled with that list's stored name,
 while `Delete list` closes the menu and removes exactly that saved list and its Playlists row and
@@ -202,7 +204,7 @@ saved locally is offered neither. Choosing a row closes the menu and does exactl
 button does — `Open` opens the row you right-clicked (playing the song on a song list, drilling in
 elsewhere), `File info` opens the File info panel for that row's song with playback unchanged,
 `Sort` opens the Sort panel over the same list without reordering anything, `Save list` opens the
-naming panel, `Rename list` opens that panel prefilled with the saved list's name, `Delete list`
+naming panel, `Add to list` opens the append panel, `Rename list` opens that panel prefilled with the saved list's name, `Delete list`
 removes that saved list and its row, `Reload`
 refetches the library and returns to Artists — and each action keeps its own rules, so `Save list` over
 a loading list opens nothing. The right press itself plays and fetches nothing and changes no view: it
@@ -289,7 +291,19 @@ Playlists row prefills the box with that list's stored name (selected so typing 
 updates immediately, and a name another saved list already carries shows `A list has that name`
 and changes nothing. Renaming is local: it sends nothing to Apple Music, so a playlist previously
 mirrored to the library keeps its old name there, and the renamed list survives relaunches.
-The press saves the shared `Songs` list and the flat All Songs and Recently Played lists. It
+The same naming chrome draws the `ADD TO LIST` panel: choosing `Add to list` on a song row opens
+it with an empty `Playlist name` box and only `Save` and `Close`, holding the right-clicked row's
+song rather than the playing track. Type a saved list's name (any case) and press Enter or `Save`
+to append that song id to the list in its stored position — the list keeps its name, its earlier
+ids keep their order, the new id is last, and a duplicate id adds a second copy, as Winamp's
+playlist editor does; every other saved list is untouched and the panel closes. An empty box shows
+`Type a name`, a name containing `:` shows `Use it without a colon`, a name carrying a line break
+shows `Use one line`, and a name no saved list carries shows `No such playlist`; each keeps the
+panel open and adds nothing. The append is local: it sends no Apple Music request and refetches
+nothing, so a list previously mirrored to the library keeps its remote contents until it is saved
+again, and the showing rows, selection, playback, and current view are untouched. `Close`, a click
+on the backdrop, or Escape closes it and clears its song, name, and note so the next open starts
+empty. The press saves the shared `Songs` list and the flat All Songs and Recently Played lists. It
 changes nothing on the other eight levels (Artists, Albums, All Albums, Recently Added,
 Playlists, Genres, Years, and Composers) or when the showing list is empty, loading, or failed —
 like Sort's no-ops, no panel opens, nothing is persisted, and no fetch is disturbed. The title bar's `M` button (or `Ctrl+F1`) opens

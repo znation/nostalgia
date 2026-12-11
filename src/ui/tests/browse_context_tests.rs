@@ -200,7 +200,7 @@ fn the_close_row_and_escape_close_the_menu_without_running_an_action() {
 #[test]
 fn context_rows_for_lists_each_levels_actions() {
     let actions = |view: &CurrentView, saved_playlist_selected: bool| -> Vec<BrowseContextAction> {
-        handlers::browse::context::context_rows_for(view, saved_playlist_selected)
+        handlers::browse::context::context_rows_for(view, saved_playlist_selected, false)
             .into_iter()
             .map(|row| row.action)
             .collect()
@@ -235,6 +235,50 @@ fn context_rows_for_lists_each_levels_actions() {
             "{view:?}"
         );
     }
+    // The song levels gain Add to list directly after Save list when at least
+    // one saved list exists; with none there is nowhere to append, so it is
+    // absent, and no other level ever draws it.
+    let actions_with_lists = |view: &CurrentView, saved: bool| -> Vec<BrowseContextAction> {
+        handlers::browse::context::context_rows_for(view, saved, true)
+            .into_iter()
+            .map(|row| row.action)
+            .collect()
+    };
+    for view in [
+        CurrentView::Songs,
+        CurrentView::AllSongs,
+        CurrentView::RecentlyPlayed,
+    ] {
+        let rows = actions_with_lists(&view, false);
+        let save = rows
+            .iter()
+            .position(|action| *action == BrowseContextAction::SaveList)
+            .unwrap_or_else(|| panic!("{view:?} must offer Save list"));
+        assert_eq!(
+            rows.get(save + 1),
+            Some(&BrowseContextAction::AddToList),
+            "{view:?} must draw Add to list directly after Save list: {rows:?}"
+        );
+        assert!(
+            !actions(&view, false).contains(&BrowseContextAction::AddToList),
+            "{view:?} must draw no Add to list without saved lists"
+        );
+    }
+    for view in [
+        CurrentView::Artists,
+        CurrentView::Albums,
+        CurrentView::AllAlbums,
+        CurrentView::RecentlyAdded,
+        CurrentView::Playlists,
+        CurrentView::Genres,
+        CurrentView::Years,
+        CurrentView::Composers,
+    ] {
+        assert!(
+            !actions_with_lists(&view, false).contains(&BrowseContextAction::AddToList),
+            "{view:?} must draw no Add to list"
+        );
+    }
     // The group and album lists' rows are not songs, so they get the two
     // actions that work on any list and no File info.
     for view in [
@@ -260,11 +304,48 @@ fn context_rows_for_lists_each_levels_actions() {
 }
 
 #[test]
+fn an_add_to_list_row_closes_the_menu_and_opens_the_panel_for_the_right_clicked_song() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-0".to_string()],
+    }];
+    let epoch = songs_view(&mut player);
+    let _ = right_press(&mut player, epoch, 1);
+
+    let task = run_context_action(
+        &mut player,
+        BrowseContextAction::AddToList,
+        "AddToListSelected",
+    );
+
+    assert!(
+        !player.browse_context_open,
+        "an Add to list row left the menu open"
+    );
+    assert!(
+        player.add_to_list_open,
+        "an Add to list row must open the append panel"
+    );
+    assert_eq!(
+        player.add_to_list_song.as_deref(),
+        Some("song-2"),
+        "the append target must be the right-clicked row's song, not the playing track"
+    );
+    assert_eq!(player.add_to_list_name, "");
+    assert_eq!(player.add_to_list_note, None);
+    assert!(
+        iced_runtime::task::into_stream(task).is_some(),
+        "the Add to list row must run the panel opener's focus work"
+    );
+}
+
+#[test]
 fn context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist() {
     // The Playlists level's saved-list sentinel rows are the only place the
     // menu offers a rename and a deletion: both rows sit between Open and Sort.
     let actions = |view: &CurrentView, saved: bool| -> Vec<BrowseContextAction> {
-        handlers::browse::context::context_rows_for(view, saved)
+        handlers::browse::context::context_rows_for(view, saved, false)
             .into_iter()
             .map(|row| row.action)
             .collect()

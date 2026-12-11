@@ -4,14 +4,27 @@ use crate::ui::handlers::browse::context::context_rows_for;
 
 /// The context menu over a blank full-space base for the browse level `view`,
 /// laid out against the same window limits as the root view.
-fn context_element(view: &CurrentView, saved_playlist_selected: bool) -> Element<'static, Message> {
-    super::super::view_browse_context_overlay(fill_base(), view, saved_playlist_selected)
+fn context_element(
+    view: &CurrentView,
+    saved_playlist_selected: bool,
+    saved_lists_exist: bool,
+) -> Element<'static, Message> {
+    super::super::view_browse_context_overlay(
+        fill_base(),
+        view,
+        saved_playlist_selected,
+        saved_lists_exist,
+    )
 }
 
 /// The labels one browse level's context menu must draw: its action rows plus
 /// Close.
-fn expected_labels(view: &CurrentView, saved_playlist_selected: bool) -> Vec<&'static str> {
-    context_rows_for(view, saved_playlist_selected)
+fn expected_labels(
+    view: &CurrentView,
+    saved_playlist_selected: bool,
+    saved_lists_exist: bool,
+) -> Vec<&'static str> {
+    context_rows_for(view, saved_playlist_selected, saved_lists_exist)
         .into_iter()
         .map(|row| row.label)
         .collect()
@@ -27,8 +40,8 @@ fn context_menu_draws_the_heading_and_the_levels_rows() {
         CurrentView::AllSongs,
         CurrentView::Playlists,
     ] {
-        let labels = expected_labels(&view, false);
-        let mut element = context_element(&view, false);
+        let labels = expected_labels(&view, false, false);
+        let mut element = context_element(&view, false, false);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let texts: Vec<&str> = capture.texts().collect();
         for expected in [HEADING]
@@ -51,15 +64,21 @@ fn context_menu_draws_the_heading_and_the_levels_rows() {
     }
     // The songs level is the only one offering the list edits, so the levels'
     // row lists differ and the menu is not one fixed list.
-    assert_eq!(expected_labels(&CurrentView::Songs, false).len(), 7);
-    assert_eq!(expected_labels(&CurrentView::Artists, false).len(), 3);
-    assert_eq!(expected_labels(&CurrentView::Albums, false).len(), 3);
+    assert_eq!(expected_labels(&CurrentView::Songs, false, false).len(), 7);
+    assert_eq!(
+        expected_labels(&CurrentView::Artists, false, false).len(),
+        3
+    );
+    assert_eq!(expected_labels(&CurrentView::Albums, false, false).len(), 3);
     // The flat song lists offer File info and Save list but keep the browse
     // buttons' restriction: their Remove and Clear buttons do not appear
     // there either.
-    assert_eq!(expected_labels(&CurrentView::AllSongs, false).len(), 5);
     assert_eq!(
-        expected_labels(&CurrentView::RecentlyPlayed, false).len(),
+        expected_labels(&CurrentView::AllSongs, false, false).len(),
+        5
+    );
+    assert_eq!(
+        expected_labels(&CurrentView::RecentlyPlayed, false, false).len(),
         5
     );
 }
@@ -67,13 +86,13 @@ fn context_menu_draws_the_heading_and_the_levels_rows() {
 #[test]
 fn a_selected_saved_playlist_draws_one_delete_list_row() {
     let renderer = layout_capture::headless_renderer();
-    let labels = expected_labels(&CurrentView::Playlists, true);
+    let labels = expected_labels(&CurrentView::Playlists, true, false);
     assert_eq!(
         labels,
         ["Open", "Rename list", "Delete list", "Sort", "Reload"]
     );
 
-    let mut element = context_element(&CurrentView::Playlists, true);
+    let mut element = context_element(&CurrentView::Playlists, true, false);
     let capture = layout_capture::capture_text(&mut element, &renderer);
     let texts: Vec<&str> = capture.texts().collect();
     assert_eq!(
@@ -93,7 +112,7 @@ fn a_selected_saved_playlist_draws_one_delete_list_row() {
     );
 
     // The unsaved case keeps the menu it had: neither saved-list row.
-    let mut element = context_element(&CurrentView::Playlists, false);
+    let mut element = context_element(&CurrentView::Playlists, false, false);
     let capture = layout_capture::capture_text(&mut element, &renderer);
     assert!(
         !capture.texts().any(|text| text == "Rename list"),
@@ -108,8 +127,8 @@ fn a_selected_saved_playlist_draws_one_delete_list_row() {
 #[test]
 fn context_rows_publish_their_action_and_close_from_close_and_backdrop() {
     let mut renderer = layout_capture::headless_renderer();
-    for row in context_rows_for(&CurrentView::Songs, false) {
-        let mut element = context_element(&CurrentView::Songs, false);
+    for row in context_rows_for(&CurrentView::Songs, false, false) {
+        let mut element = context_element(&CurrentView::Songs, false, false);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let point = capture.find(row.label);
         let messages = layout_capture::click_at(
@@ -138,7 +157,7 @@ fn context_rows_publish_their_action_and_close_from_close_and_backdrop() {
     // Close and the backdrop each dismiss the menu with one CloseBrowseContext
     // and run no action.
     for label in ["Close", "BACKDROP"] {
-        let mut element = context_element(&CurrentView::Songs, false);
+        let mut element = context_element(&CurrentView::Songs, false, false);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let point = if label == "BACKDROP" {
             iced::Point::new(2.0, capture.size().height - 2.0)
@@ -160,6 +179,63 @@ fn context_rows_publish_their_action_and_close_from_close_and_backdrop() {
                 .iter()
                 .any(|m| matches!(m, Message::BrowseContextAction(_))),
             "{label} must not also run an action: {messages:?}"
+        );
+    }
+}
+
+#[test]
+fn add_to_list_draws_after_save_list_only_when_saved_lists_exist() {
+    let renderer = layout_capture::headless_renderer();
+    for view in [
+        CurrentView::Songs,
+        CurrentView::AllSongs,
+        CurrentView::RecentlyPlayed,
+    ] {
+        let labels = expected_labels(&view, false, true);
+        let save = labels
+            .iter()
+            .position(|label| *label == "Save list")
+            .unwrap_or_else(|| panic!("{view:?} must draw Save list"));
+        assert_eq!(
+            labels.get(save + 1),
+            Some(&"Add to list"),
+            "{view:?} must draw Add to list directly after Save list: {labels:?}"
+        );
+        let mut element = context_element(&view, false, true);
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        let texts: Vec<&str> = capture.texts().collect();
+        assert_eq!(
+            texts.iter().filter(|text| **text == "Add to list").count(),
+            1,
+            "{view:?} must draw Add to list exactly once: {texts:?}"
+        );
+
+        // With no saved lists the append row is absent, so the menu never
+        // offers an append with nowhere to go.
+        let mut element = context_element(&view, false, false);
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        assert!(
+            !capture.texts().any(|text| text == "Add to list"),
+            "{view:?} must draw no Add to list row without saved lists"
+        );
+    }
+
+    // Every other level offers no append row even when saved lists exist.
+    for view in [
+        CurrentView::Artists,
+        CurrentView::Albums,
+        CurrentView::AllAlbums,
+        CurrentView::RecentlyAdded,
+        CurrentView::Playlists,
+        CurrentView::Genres,
+        CurrentView::Years,
+        CurrentView::Composers,
+    ] {
+        let mut element = context_element(&view, false, true);
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        assert!(
+            !capture.texts().any(|text| text == "Add to list"),
+            "{view:?} must draw no Add to list row"
         );
     }
 }

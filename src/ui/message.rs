@@ -778,6 +778,28 @@ pub(crate) enum Message {
     // empty, colon-bearing, line-break-bearing, or already-taken name inline.
     // Sends nothing to Apple Music.
     RenameListSubmitted,
+    // The browse context menu's `Add to list` row: opens the `ADD TO LIST`
+    // naming panel for the selected song row on `Songs`, `All Songs`, or
+    // `Recently Played`. It captures that row's song id as the append target
+    // (never the playing track) and closes every other transient panel; it is
+    // a no-op off those three views or with no selected row. The panel and its
+    // target are layout-only and not persisted.
+    AddToListSelected,
+    // A keystroke in the `ADD TO LIST` box: stores the typed name and clears
+    // the panel's inline note.
+    AddToListNameChanged(String),
+    // Enter or the `ADD TO LIST` panel's `Save` button: appends the captured
+    // song id to the saved list matching the trimmed typed name, keeping that
+    // list's name, stored position, earlier ids, and every other list intact.
+    // Refuses a blank, colon-bearing, line-break-bearing, or unknown name
+    // inline, and is a no-op with the panel closed or no captured song id.
+    // The append is local: it schedules no Apple Music request or browse
+    // fetch, and the shared persist sweep stores the changed saved list.
+    AddToListSubmitted,
+    // The `ADD TO LIST` panel's `Close` button and its backdrop: closes the
+    // panel and clears its captured song, typed name, and note, so the next
+    // open starts empty. The flag is not persisted.
+    CloseAddToList,
     // The Save list panel's Apple Music sync settled: the create request for
     // `name` answered (or failed) after the local save already committed, so
     // this only updates the panel's note line — the saved list stays local

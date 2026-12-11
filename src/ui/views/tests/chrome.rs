@@ -188,9 +188,9 @@ fn about_overlay_captures_the_wheel_from_the_base_beneath() {
 // directly by the Options menu, the Sort panel, and the browse context menu),
 // so one pin here covers the whole chrome: each sampled heading's pixels must
 // carry the tape's red and must stay under the tape's blue, which the ordinary
-// chrome text exceeds. Seven panels are sampled here — six reach the heading
-// through `panel_column` (About, Jump to time, the two Save naming panels, Play
-// URL, and Preferences) and Options shares only the heading.
+// chrome text exceeds. Nine panels are sampled here — eight reach the heading
+// through `panel_column` (About, Jump to time, the two Save naming panels,
+// Add to list, Play URL, and Preferences) and Options shares only the heading.
 #[test]
 fn panel_headings_draw_in_tape_gold_not_the_chrome_text_color() {
     let mut renderer = layout_capture::headless_renderer();
@@ -207,6 +207,7 @@ fn panel_headings_draw_in_tape_gold_not_the_chrome_text_color() {
         ("SAVE PRESET", save_preset_element()),
         ("RENAME PRESET", rename_preset_element()),
         ("SAVE LIST", save_list_element()),
+        ("ADD TO LIST", add_to_list_element()),
         ("PLAY URL", play_url_element()),
         ("PREFERENCES", preferences_element()),
         ("OPTIONS", options_overlay_element(false)),
@@ -277,6 +278,15 @@ fn rename_preset_element() -> Element<'static, Message> {
 fn save_list_element() -> Element<'static, Message> {
     let base: Element<'_, Message> = fill_base();
     super::super::view_save_list_overlay(
+        base,
+        "Morning Drive",
+        Some(crate::ui::naming::EMPTY_NAME_NOTE),
+    )
+}
+
+fn add_to_list_element() -> Element<'static, Message> {
+    let base: Element<'_, Message> = fill_base();
+    super::super::view_add_to_list_overlay(
         base,
         "Morning Drive",
         Some(crate::ui::naming::EMPTY_NAME_NOTE),
@@ -1144,4 +1154,68 @@ fn title_band_label_draws_the_silkscreen_face() {
         label.width, 50.0,
         "the band label must draw in the vendored Silkscreen face: {label:?}"
     );
+}
+
+// The Add to list overlay draws its heading, box, note, and only Save and
+// Close through the same shared naming-panel script as Save list.
+#[test]
+fn add_to_list_overlay_draws_its_heading_note_and_buttons() {
+    let mut element = add_to_list_element();
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    for expected in ["ADD TO LIST", "Type a name", "Save", "Close"] {
+        assert!(
+            texts.contains(&expected),
+            "the Add to list overlay must draw {expected:?}: {texts:?}"
+        );
+    }
+    assert!(
+        !texts.contains(&"Delete"),
+        "the append panel draws no Delete button: {texts:?}"
+    );
+}
+
+// A just-opened append panel carries no stored note, so it draws none.
+#[test]
+fn add_to_list_overlay_without_a_note_draws_no_note() {
+    let base: Element<'_, Message> = fill_base();
+    let mut element = super::super::view_add_to_list_overlay(base, "", None);
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        !texts.contains(&"Type a name"),
+        "a fresh append panel must not pre-draw the empty-name note: {texts:?}"
+    );
+}
+
+// `Save` publishes one AddToListSubmitted, while `Close` and the backdrop each
+// publish one CloseAddToList: the append panel's own messages, not Save list's.
+#[test]
+fn add_to_list_overlay_save_and_close_publish_their_messages() {
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element = add_to_list_element();
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    let bounds = capture.find("Save");
+    let point = iced::Point::new(bounds.center_x(), bounds.center_y());
+    let messages = layout_capture::click_at(element, &mut renderer, point);
+    assert!(
+        matches!(messages.as_slice(), [Message::AddToListSubmitted]),
+        "Save must publish one AddToListSubmitted: {messages:?}"
+    );
+
+    for target in ["Close", "BACKDROP"] {
+        let mut element = add_to_list_element();
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        let point = if target == "BACKDROP" {
+            iced::Point::new(2.0, capture.size().height - 2.0)
+        } else {
+            let bounds = capture.find(target);
+            iced::Point::new(bounds.center_x(), bounds.center_y())
+        };
+        let messages = layout_capture::click_at(element, &mut renderer, point);
+        assert!(
+            matches!(messages.as_slice(), [Message::CloseAddToList]),
+            "{target} must publish one CloseAddToList: {messages:?}"
+        );
+    }
 }

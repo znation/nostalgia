@@ -520,6 +520,27 @@ pub(in crate::ui) struct WinampPlayer {
     /// submit captured, so a reply from a panel that was closed and reopened,
     /// or from an older save still in flight, changes no panel state.
     pub(in crate::ui) save_list_sync_epoch: u64,
+    /// Whether the transient `ADD TO LIST` naming panel is drawn over the
+    /// normal-mode screen. `Message::AddToListSelected` — the song levels'
+    /// context-menu row — opens it for the selected song; it is closed at
+    /// launch and deliberately not persisted. At most one of this and
+    /// [`Self::about_visible`], [`Self::options_visible`],
+    /// [`Self::file_info_visible`], [`Self::jump_time_visible`],
+    /// [`Self::save_list_open`], [`Self::save_preset_open`],
+    /// [`Self::jump_file_visible`], [`Self::play_url_open`],
+    /// [`Self::sort_menu_open`], and [`Self::browse_context_open`] holds.
+    pub(in crate::ui) add_to_list_open: bool,
+    /// The song id the open `ADD TO LIST` panel appends: the right-clicked
+    /// row's `Song::id` captured when the panel opened, or `None` while the
+    /// panel is closed. Layout-only and not persisted.
+    pub(in crate::ui) add_to_list_song: Option<String>,
+    /// The `ADD TO LIST` panel's typed list name, cleared each time it opens.
+    pub(in crate::ui) add_to_list_name: String,
+    /// The `ADD TO LIST` panel's inline note after a refused append (`Type a
+    /// name`, `Use it without a colon`, `Use one line`, or `No such
+    /// playlist`), cleared when the panel opens or the name changes.
+    /// Layout-only and not persisted.
+    pub(in crate::ui) add_to_list_note: Option<&'static str>,
     /// Whether the transient Play URL panel is drawn over the normal-mode
     /// screen. `Message::TogglePlayUrl` — the OPTIONS menu's `Play URL...`
     /// row — flips it; it is closed at launch and deliberately not persisted.
@@ -825,6 +846,10 @@ impl WinampPlayer {
             save_list_name: String::new(),
             save_list_note: None,
             save_list_sync_epoch: 0,
+            add_to_list_open: false,
+            add_to_list_song: None,
+            add_to_list_name: String::new(),
+            add_to_list_note: None,
             play_url_open: false,
             play_url_url: String::new(),
             last_play_url: None,
@@ -864,7 +889,7 @@ impl WinampPlayer {
     }
 
     /// Close every transient panel — About, Options, File info, Jump to
-    /// time, Save preset, Save list, Play URL, Preferences, Sort, Jump to
+    /// time, Save preset, Save list, Add to list, Play URL, Preferences, Sort, Jump to
     /// File, and the browse context menu — and the File info panel's Edit
     /// note box, so that
     /// at most one panel is open (the invariant the `*_visible`/`*_open`
@@ -882,6 +907,10 @@ impl WinampPlayer {
         self.rename_preset_target = None;
         self.save_list_open = false;
         self.rename_list_target = None;
+        self.add_to_list_open = false;
+        self.add_to_list_song = None;
+        self.add_to_list_name.clear();
+        self.add_to_list_note = None;
         self.play_url_open = false;
         self.preferences_open = false;
         self.jump_file_visible = false;
@@ -890,7 +919,7 @@ impl WinampPlayer {
     }
 
     /// Whether any transient panel — About, Options, File info, Jump to
-    /// time, Save preset, Save list, Play URL, Preferences, Sort, Jump to
+    /// time, Save preset, Save list, Add to list, Play URL, Preferences, Sort, Jump to
     /// File, or the browse context menu — or the File info panel's Edit note
     /// box is open. The read side of the same twelve flags
     /// [`Self::close_transient_panels`] clears, so the subscription gate and
@@ -903,6 +932,7 @@ impl WinampPlayer {
             || self.jump_time_visible
             || self.save_preset_open
             || self.save_list_open
+            || self.add_to_list_open
             || self.play_url_open
             || self.preferences_open
             || self.jump_file_visible

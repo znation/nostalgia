@@ -813,7 +813,9 @@ row the menu was opened on and leaves playback unchanged. `Remove` and `Clear` a
 shared **Songs** buffer, the same `CurrentView::Songs` restriction
 `handlers::browse::ordering::remove_selected` and `remove_all` put on the browse button row's own
 buttons. `Save list` follows `save_list::can_save_showing_list` and so appears on all three song
-levels. `Rename list` and `Delete list`
+levels. `Add to list` follows `Save list` on those same song levels only while at least one saved
+list exists (`!player.saved_playlists.is_empty()`); with none the row is absent, so the menu never
+offers an append that would find no list. `Rename list` and `Delete list`
 appear only on the Playlists level when the right-pressed row is a saved list's sentinel
 (`row.id == SAVED_PLAYLIST_ROW_ID`); a library playlist row and every other level draw no such row.
 `Rename list` maps to `Message::RenameSelectedSavedList`, which opens the naming panel in rename
@@ -826,7 +828,8 @@ or another view changes nothing. It removes exactly that saved list and its row 
 `BrowseList::remove_selected_row`, schedules no fetch or Apple Music request, and the shared
 persist sweep stores the shortened list. Choosing a row closes
 the menu and re-dispatches the message that button publishes — `OpenSelected`, `ToggleFileInfo`,
-`RemoveSelectedBrowse`, `RemoveAllBrowse`, `ToggleSortMenu`, `ToggleSaveList`, `ReloadLibrary` — so a
+`RemoveSelectedBrowse`, `RemoveAllBrowse`, `ToggleSortMenu`, `ToggleSaveList`, `AddToListSelected`,
+`ReloadLibrary` — so a
 menu row cannot drift from the button, and each action keeps its own guards (a `Save list` row over a
 loading list opens no panel, a `Clear` row bumps the epoch, an `Open` row dispatches that level's
 artist/album/track/playlist open message). The menu adds no gate of its own: outside the drawn menu
@@ -839,8 +842,9 @@ left press still reaches the `Button` and the area sees the right press. `handle
 holds the three arms (`browse_row_context`, `browse_context_action`, `close_browse_context`) and
 `context_rows_for`; `views::browse_context::view_browse_context_overlay` draws the panel through
 `views::modal::modal_overlay` and `panel_heading`; `handlers::save_list::delete_selected_saved_list`
-is the `Delete list` row's handler and `handlers::save_list::rename_list_selected` is the
-`Rename list` row's handler; `WinampPlayer::browse_context_open` is the flag
+is the `Delete list` row's handler, `handlers::save_list::rename_list_selected` is the
+`Rename list` row's handler, and `handlers::save_list::open_add_to_list` is the `Add to list`
+row's handler; `WinampPlayer::browse_context_open` is the flag
 `screen::overlay::apply_overlays` reads (and skips while shaded), and `close_transient_panels` and
 `transient_panel_open` are its closer and its read side.
 
@@ -868,6 +872,8 @@ is the `Delete list` row's handler and `handlers::save_list::rename_list_selecte
 - `a_save_list_row_closes_the_menu_and_opens_the_naming_panel` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_save_list_row_opens_on_the_flat_song_lists` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_save_list_row_is_a_noop_where_the_button_is_one` (in `src/ui/tests/browse_context_tests.rs`)
+- `an_add_to_list_row_closes_the_menu_and_opens_the_panel_for_the_right_clicked_song` (in `src/ui/tests/browse_context_tests.rs`)
+- `add_to_list_draws_after_save_list_only_when_saved_lists_exist` (in `src/ui/views/tests/browse_context.rs`)
 - `a_reload_row_closes_the_menu_and_refetches` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_menu_row_on_a_closed_menu_still_runs_its_action` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_right_press_on_a_song_row_publishes_its_epoch_and_position` (in `src/ui/tests/browse_context_tests.rs`)
@@ -4068,6 +4074,21 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   accepted save bump the epoch, so a reply from a save issued before the panel was closed
   and reopened, superseded by a newer save, or issued before a rename panel opened, changes
   the note line not at all (a failure is still logged on stderr).
+- `open_add_to_list` (the browse context menu's `Add to list` row) opens the `ADD TO LIST`
+  naming panel for the selected row of `CurrentView::Songs`, `CurrentView::AllSongs`, or
+  `CurrentView::RecentlyPlayed`, capturing that row's `Song::id` as `add_to_list_song`; it is a
+  no-op on every other level and with no selected row, and it never falls back to the playing
+  track. Opening closes every other transient panel, clears the box and note, and schedules only
+  the focus/select work. `add_to_list_name_changed` stores the typed name and clears the note.
+  `add_to_list_submitted` is a no-op with the panel closed or no captured song id, refuses like
+  the save flow — `Type a name`, `Use it without a colon`, and `Use one line` each keep the panel
+  open and change no list — and shows `No such playlist` for a name no saved list carries. On
+  success it appends the captured id to exactly that list's `song_ids`, keeping the list's name
+  and stored position, its earlier ids' order, and every other saved list untouched; a duplicate
+  id appends a second copy. The panel then closes and clears its song, name, and note. The append
+  is local: it schedules no Apple Music request and no browse fetch, and the shared persist sweep
+  stores the changed `user_playlist=` line. The showing rows, selection, playback, and current
+  view are untouched.
 - `delete_list_submitted` (the panel's `Delete` button) removes the saved list matching the
   trimmed typed name case-insensitively, exactly that entry in stored position, and persists via
   the shared persist sweep; it refuses like the save flow — an empty name shows `Type a name`, a
@@ -4143,6 +4164,7 @@ handling (`parse_user_playlist`, capped by `parse_ids_capped`),
 `naming::checked_name`, `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
 sync_into, save_list_synced, sync_failure_report, delete_list_submitted,
 delete_selected_saved_list, rename_list_selected, rename_list_submitted,
+open_add_to_list, add_to_list_name_changed, add_to_list_submitted, close_add_to_list,
 saved_playlist_index, user_playlist_selected,
 user_playlist_loaded,
 resolve_into, SAVED_LIST_RESOLVE_TIMEOUT}`,
@@ -4167,6 +4189,15 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `rename_list_submitted_changes_only_its_own_name_case` (in `src/ui/tests/save_list_tests.rs`)
 - `rename_list_submitted_refuses_blank_colon_line_break_and_taken_names` (in `src/ui/tests/save_list_tests.rs`)
 - `rename_list_submitted_is_a_noop_with_the_panel_closed_or_a_stale_target` (in `src/ui/tests/save_list_tests.rs`)
+- `the_add_to_list_row_opens_the_panel_for_the_selected_song` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_to_list_selected_is_a_noop_on_other_views_or_without_a_selection` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_to_list_submitted_appends_the_id_keeping_name_and_order` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_to_list_submitted_appends_a_second_copy_of_an_existing_id` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_to_list_submitted_refuses_blank_colon_line_break_and_unknown_names` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_to_list_submitted_is_a_noop_with_the_panel_closed_or_no_target` (in `src/ui/tests/add_to_list_tests.rs`)
+- `closing_the_panel_clears_its_song_name_and_note` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_to_list_overlay_draws_its_heading_note_and_buttons` (in `src/ui/views/tests/chrome.rs`)
+- `add_to_list_overlay_save_and_close_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
 - `closing_or_reopening_the_naming_panel_drops_the_rename_mode` (in `src/ui/tests/save_list_tests.rs`)
 - `the_root_view_draws_the_rename_panel_for_a_rename_target` (in `src/ui/tests/overlay_tests.rs`)
 - `context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist` (in `src/ui/tests/browse_context_tests.rs`)
