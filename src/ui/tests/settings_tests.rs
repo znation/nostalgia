@@ -799,32 +799,40 @@ fn session_ready_refetches_only_the_flat_list_showing() {
 // snapshot and the panel open/close and typing alone write none.
 #[test]
 fn saving_a_preset_reaches_the_saved_snapshot() {
-    let (mut player, state) = test_player();
+    let (mut player, _state) = test_player();
     let store = MemorySettingsStore::default();
     player.settings_store = Some(Box::new(store.clone()));
     let _ = update(
         &mut player,
         Message::EqPresetSelected(PresetChoice::BuiltIn(rock_preset())),
     );
+    assert_eq!(store.snapshots().len(), 1);
 
+    let _ = update(&mut player, Message::ToggleSavePreset);
     let _ = update(
         &mut player,
         Message::SavePresetNameChanged("Very Fuzzed".to_string()),
     );
     let _ = update(&mut player, Message::SavePresetSubmitted);
 
-    let expected = {
-        let state = state.blocking_lock();
-        let mut snapshot = Settings::from_state(&state);
-        snapshot.set_eq_custom_presets(player.custom_eq_presets.clone());
-        snapshot
-    };
-    assert_eq!(store.snapshots(), vec![expected]);
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 2);
+    let saved = &snapshots[1];
+    assert!(
+        saved.to_text().contains("eq_custom_preset=Very Fuzzed:"),
+        "the saved snapshot must carry the custom preset line: {}",
+        saved.to_text()
+    );
+    assert_eq!(saved.eq_custom_presets().len(), 1);
+    let preset = &saved.eq_custom_presets()[0];
+    assert_eq!(preset.name, "Very Fuzzed");
+    assert_eq!(preset.preamp, rock_preset().preamp);
+    assert_eq!(preset.bands, rock_preset().bands);
 
     // Opening and closing the panel alone writes nothing.
     let _ = update(&mut player, Message::ToggleSavePreset);
     let _ = update(&mut player, Message::ToggleSavePreset);
-    assert_eq!(store.snapshots().len(), 1);
+    assert_eq!(store.snapshots().len(), 2);
 }
 
 // A minimized window reports the position the window system parked it at (on

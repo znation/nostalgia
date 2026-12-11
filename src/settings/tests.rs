@@ -627,7 +627,7 @@ fn a_full_recently_played_list_the_player_wrote_survives_the_parse() {
 #[test]
 fn eq_custom_preset_lines_round_trip_and_skip_the_malformed_ones() {
     let text = "eq_custom_preset=Very Fuzzed:2.5,1,2,3,4,5,6,7,8,9,10\n\
-                eq_custom_preset:missing=separator\n\
+                eq_custom_preset=missingseparator\n\
                 eq_custom_preset=:1,2,3,4,5,6,7,8,9,10,11\n\
                 eq_custom_preset=Short:1,2,3\n\
                 eq_custom_preset=NaN gain:0,1,2,3,4,5,6,7,8,9,NaN\n\
