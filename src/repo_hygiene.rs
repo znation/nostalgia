@@ -86,6 +86,8 @@ mod tests {
             "--unshade",
             "--playlist-window",
             "--visualization-window",
+            "--equalizer",
+            "--library",
             "--repeat",
             "--shuffle",
             "--stop-after-current",

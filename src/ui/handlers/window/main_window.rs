@@ -153,8 +153,9 @@ pub(in crate::ui) fn toggle_options(player: &mut WinampPlayer) -> Task<Message> 
     }
 }
 
-/// The player row's EQ button and the E key: shows or hides the normal-mode
-/// equalizer section. This is a layout-only toggle, distinct from
+/// The player row's EQ button, the E key, Alt+G, the OPTIONS row, and the
+/// remote `--equalizer` command: shows or hides the normal-mode equalizer
+/// section. This is a layout-only toggle, distinct from
 /// [`super::super::mixer::toggle_equalizer`], which flips the audio equalizer's on/off state; it
 /// changes no shared EQ value and schedules no work. Shade mode builds no
 /// equalizer panel, so there the toggle leaves the flag alone instead of
@@ -167,10 +168,12 @@ pub(in crate::ui) fn toggle_equalizer_panel(player: &mut WinampPlayer) -> Task<M
     Task::none()
 }
 
-/// The player row's PL button: shows or hides the normal-mode library section.
-/// This is a layout-only toggle that changes no playback, equalizer, browse,
-/// search, or selection state and schedules no work. Shade mode draws no PL
-/// button, so the Alt+E key does nothing there, like `toggle_equalizer_panel`.
+/// The OPTIONS menu's `Library: Shown/Hidden` row and the remote `--library`
+/// command: shows or hides the normal-mode library section. This is a
+/// layout-only toggle that changes no playback, equalizer, browse, search, or
+/// selection state and schedules no work. Shade mode draws no library
+/// section, so there the toggle leaves the flag alone, like
+/// `toggle_equalizer_panel`.
 pub(in crate::ui) fn toggle_library_panel(player: &mut WinampPlayer) -> Task<Message> {
     if player.shaded {
         return Task::none();
@@ -246,10 +249,10 @@ pub(in crate::ui) fn options_choice(
         }
         OptionsChoice::EqualizerPanel => toggle_equalizer_panel(player),
         OptionsChoice::LibraryPanel => {
-            // The OPTIONS menu row is `Message::ToggleLibraryPanel`'s only
-            // publisher, so the choice re-dispatches through the shared toggle
-            // message rather than reaching past `update`'s dispatch to the
-            // handler.
+            // The OPTIONS menu row publishes the shared toggle the remote
+            // `--library` command also sends, so the choice re-dispatches
+            // through the shared message rather than reaching past `update`'s
+            // dispatch to the handler.
             crate::ui::update(player, Message::ToggleLibraryPanel)
         }
         OptionsChoice::FadeOutAndStop => super::super::playback::fade::fade_out_and_stop(player),

@@ -97,7 +97,7 @@ stderr says so.
 flags and those two variables, each exiting without opening a window. A running player can also
 be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--prev`,
 `--next-album`, `--prev-album`, `--shade`, `--unshade`, `--playlist-window`,
-`--visualization-window`, `--repeat`, `--shuffle`, `--always-on-top`,
+`--visualization-window`, `--equalizer`, `--library`, `--repeat`, `--shuffle`, `--always-on-top`,
 `--stop-after-current`, `--manual-advance`, `--volume <0-100>`,
 `--balance <0-100>`, `--seek <seconds>`, `--visualizer <spectrum|scope|off>`,
 `--play-url <url>`, and `--quit` each send one command over a

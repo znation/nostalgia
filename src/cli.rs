@@ -71,6 +71,7 @@ Remote control (sent to the running player):
   --next, --prev, --next-album, --prev-album
   --shade, --unshade
   --playlist-window, --visualization-window
+  --equalizer, --library
   --repeat, --shuffle, --always-on-top
   --stop-after-current, --manual-advance
   --volume <0-100>
@@ -109,6 +110,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--unshade" => CliAction::Remote(Command::Unshade),
         "--playlist-window" => CliAction::Remote(Command::PlaylistWindow),
         "--visualization-window" => CliAction::Remote(Command::VisualizationWindow),
+        "--equalizer" => CliAction::Remote(Command::EqualizerPanel),
+        "--library" => CliAction::Remote(Command::LibraryPanel),
         "--repeat" => CliAction::Remote(Command::Repeat),
         "--shuffle" => CliAction::Remote(Command::Shuffle),
         "--stop-after-current" => CliAction::Remote(Command::StopAfterCurrent),
@@ -438,6 +441,14 @@ mod tests {
             run(&["--visualization-window"]),
             CliAction::Remote(Command::VisualizationWindow)
         );
+        assert_eq!(
+            run(&["--equalizer"]),
+            CliAction::Remote(Command::EqualizerPanel)
+        );
+        assert_eq!(
+            run(&["--library"]),
+            CliAction::Remote(Command::LibraryPanel)
+        );
         assert_eq!(run(&["--repeat"]), CliAction::Remote(Command::Repeat));
         assert_eq!(run(&["--shuffle"]), CliAction::Remote(Command::Shuffle));
         assert_eq!(
@@ -660,6 +671,20 @@ mod tests {
             }
         );
         assert_eq!(
+            run(&["--equalizer", "on"]),
+            CliAction::ExtraArgument {
+                flag: "--equalizer".into(),
+                extra: "on".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--library", "on"]),
+            CliAction::ExtraArgument {
+                flag: "--library".into(),
+                extra: "on".into(),
+            }
+        );
+        assert_eq!(
             run(&["--stop-after-current", "on"]),
             CliAction::ExtraArgument {
                 flag: "--stop-after-current".into(),
@@ -738,6 +763,8 @@ mod tests {
             "--unshade",
             "--playlist-window",
             "--visualization-window",
+            "--equalizer",
+            "--library",
             "--repeat",
             "--shuffle",
             "--stop-after-current",

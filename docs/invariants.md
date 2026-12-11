@@ -1282,7 +1282,8 @@ refresh does not re-join and reformat every row.
 - The main transport row's fixed-width `EQ` toggle follows the balance slider in every playback
   state and is sunken while the equalizer panel is shown, ordinary chrome while it is hidden.
   Plain or Shift-held `E` dispatches the same `Message::ToggleEqualizerPanel` from the keyboard;
-  Alt+G dispatches the same message by physical key; Ctrl, Alt, and Logo chords with E stay
+  Alt+G dispatches the same message by physical key, and the remote `--equalizer` command sends
+  it from the socket; Ctrl, Alt, and Logo chords with E stay
   unbound for the equalizer, and shade mode changes nothing because the toggle leaves the flag
   alone while `WinampPlayer::shaded` holds. The root `view` draws the
   `NOSTALGIA EQUALIZER` band and `view_equalizer` exactly when
@@ -1314,7 +1315,8 @@ refresh does not re-join and reformat every row.
   window's move is ignored by the saved main-window position. Its iced title is
   `NOSTALGIA VISUALIZATION` for that id.
 - The main window's docked library section is independent of the playlist window: the options
-  menu's `Library: Shown/Hidden` row keeps `Message::ToggleLibraryPanel`, and the root `view`
+  menu's `Library: Shown/Hidden` row and the remote `--library` command keep
+  `Message::ToggleLibraryPanel`, and the root `view`
   draws the whole normal-mode library column — the `NOSTALGIA LIBRARY` band, the
   Back/Retry/Open/Top/Sort/Reload and flat-list buttons, the search row, the browse list, and
   the library footer — exactly when `WinampPlayer::library_panel_visible` holds. The library
@@ -4150,7 +4152,11 @@ socket is resolved, exactly as `--volume` does. The window commands `playlist-wi
 `visualization-window` take no argument; each parses back from its wire line and maps to the
 shared toggle message (`Message::TogglePlaylistWindow`, `Message::ToggleVisualizationWindow`), so
 a remote toggle runs the same path as the local control, and an argument after either is refused
-by the same extra-argument check. The flag toggles `repeat`, `shuffle`, `stop-after-current`, `manual-advance`, and `always-on-top`
+by the same extra-argument check. The panel commands `equalizer` and `library` follow the same
+rule: each takes no argument, parses back from its wire line, and maps to
+`Message::ToggleEqualizerPanel` and `Message::ToggleLibraryPanel`, so a remote toggle runs the
+local handler and persists through the existing snapshot; an argument after either is refused by
+the same extra-argument check. The flag toggles `repeat`, `shuffle`, `stop-after-current`, `manual-advance`, and `always-on-top`
 follow the same rule: each takes no argument, parses back from its wire line, and maps to
 `Message::ToggleRepeat`, `Message::ToggleShuffle`, `Message::ToggleStopAfterCurrent`,
 `Message::ToggleManualAdvance`, and `Message::ToggleAlwaysOnTop`, so a remote toggle redraws and

@@ -203,14 +203,16 @@ pub(crate) enum Message {
     // leaves the hand-scroll title drag and the LCD's mixer-flash and
     // fade-out tick duties alone.
     ToggleAutoscroll,
-    // The player row's EQ button: shows or hides the normal-mode equalizer
+    // The player row's EQ button, the E key, Alt+G, the OPTIONS row, and the
+    // remote `--equalizer` command: shows or hides the normal-mode equalizer
     // section. It flips only the panel-visibility flag — not the EQ's on/off
     // state, curve, or preset — and schedules no work.
     ToggleEqualizerPanel,
-    // The player row's PL button: shows or hides the normal-mode library
-    // section (its title band, browse controls, search row, list, and footer).
-    // It flips only the panel-visibility flag, changes no playback, equalizer,
-    // browse, search, or selection state, and schedules no work.
+    // The OPTIONS menu's `Library: Shown/Hidden` row and the remote `--library`
+    // command: shows or hides the normal-mode library section (its title band,
+    // browse controls, search row, list, and footer). It flips only the
+    // panel-visibility flag, changes no playback, equalizer, browse, search,
+    // or selection state, and schedules no work.
     ToggleLibraryPanel,
     // The player row's PL button: opens the separate playlist editor window
     // when none is open, and closes the open one on a second press. It flips

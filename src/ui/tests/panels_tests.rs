@@ -479,3 +479,35 @@ fn set_visualizer_mode_selects_each_drawing_and_keeps_the_spectrum() {
     assert!(!player.visualizer_scope);
     assert_eq!(player.spectrum, Some(spectrum));
 }
+
+// The remote `--equalizer` and `--library` commands publish the same panel
+// messages the local controls use, so each flips only its section's visibility
+// flag and schedules no work. A shaded player ignores both, like the local
+// toggles, because shade mode builds neither docked section.
+#[test]
+fn remote_panel_commands_toggle_the_sections() {
+    let (mut player, _state) = test_player();
+    assert!(player.eq_panel_visible);
+    assert!(player.library_panel_visible);
+
+    assert_message_schedules_no_work(&mut player, crate::ipc::Command::EqualizerPanel.message());
+    assert!(!player.eq_panel_visible);
+    assert!(player.library_panel_visible);
+
+    assert_message_schedules_no_work(&mut player, crate::ipc::Command::LibraryPanel.message());
+    assert!(!player.eq_panel_visible);
+    assert!(!player.library_panel_visible);
+
+    assert_message_schedules_no_work(&mut player, crate::ipc::Command::EqualizerPanel.message());
+    assert!(player.eq_panel_visible);
+    assert!(!player.library_panel_visible);
+
+    assert_message_schedules_no_work(&mut player, crate::ipc::Command::LibraryPanel.message());
+    assert!(player.library_panel_visible);
+
+    player.shaded = true;
+    assert_message_schedules_no_work(&mut player, crate::ipc::Command::EqualizerPanel.message());
+    assert_message_schedules_no_work(&mut player, crate::ipc::Command::LibraryPanel.message());
+    assert!(player.eq_panel_visible);
+    assert!(player.library_panel_visible);
+}

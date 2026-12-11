@@ -38,9 +38,10 @@ const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// One remote-control command a second invocation can send to a running
 /// player. The set mirrors the transport and window controls Winamp 2.x's
 /// `/PLAY`, `/NEXT`, … switches drive; the two window commands toggle their
-/// separate window open or closed, and the repeat, shuffle, stop-after-current,
-/// manual-advance, and always-on-top commands toggle their flags, exactly as the
-/// local controls do.
+/// separate window open or closed, the equalizer and library panel commands
+/// toggle their docked main-window sections, and the repeat, shuffle,
+/// stop-after-current, manual-advance, and always-on-top commands toggle their
+/// flags, exactly as the local controls do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// Start or resume playback.
@@ -68,6 +69,11 @@ pub enum Command {
     PlaylistWindow,
     /// Toggle the separate visualization window open or closed.
     VisualizationWindow,
+    /// Show or hide the docked equalizer section, like the `EQ` button, the
+    /// `E` key, Alt+G, and the OPTIONS row.
+    EqualizerPanel,
+    /// Show or hide the docked library section, like the OPTIONS row.
+    LibraryPanel,
     /// Toggle the Repeat flag, like the transport button and its key.
     Repeat,
     /// Toggle the Shuffle flag, like the transport button and its key.
@@ -111,6 +117,8 @@ impl Command {
             Self::Unshade => "unshade".to_string(),
             Self::PlaylistWindow => "playlist-window".to_string(),
             Self::VisualizationWindow => "visualization-window".to_string(),
+            Self::EqualizerPanel => "equalizer".to_string(),
+            Self::LibraryPanel => "library".to_string(),
             Self::Repeat => "repeat".to_string(),
             Self::Shuffle => "shuffle".to_string(),
             Self::StopAfterCurrent => "stop-after-current".to_string(),
@@ -125,8 +133,9 @@ impl Command {
     }
 
     /// The [`Message`] this command delivers to the running player. The
-    /// transport and window messages are the same ones the on-screen controls
-    /// and keyboard send, so a remote command cannot drift from local behavior.
+    /// transport, window, and panel messages are the same ones the on-screen
+    /// controls and keyboard send, so a remote command cannot drift from local
+    /// behavior.
     #[must_use]
     pub(crate) fn message(&self) -> Message {
         match self {
@@ -144,6 +153,8 @@ impl Command {
             Self::Unshade => Message::SetWindowShade(false),
             Self::PlaylistWindow => Message::TogglePlaylistWindow,
             Self::VisualizationWindow => Message::ToggleVisualizationWindow,
+            Self::EqualizerPanel => Message::ToggleEqualizerPanel,
+            Self::LibraryPanel => Message::ToggleLibraryPanel,
             Self::Repeat => Message::ToggleRepeat,
             Self::Shuffle => Message::ToggleShuffle,
             Self::StopAfterCurrent => Message::ToggleStopAfterCurrent,
@@ -169,7 +180,9 @@ impl Command {
 /// to 100, for [`Command::Seek`] one non-negative whole number of seconds, for
 /// [`Command::Visualizer`] one of the three mode words, and for
 /// [`Command::PlayUrl`] the whole remainder of the line after the name,
-/// trimmed, so a URL's own spaces and punctuation survive. Surrounding
+/// trimmed, so a URL's own spaces and punctuation survive. The panel commands
+/// [`Command::EqualizerPanel`] and [`Command::LibraryPanel`] take no argument,
+/// like the other toggles. Surrounding
 /// whitespace (including the client's trailing newline) is ignored, but a
 /// missing or extra argument is refused rather than guessed at, so a garbled
 /// line cannot act as a different command.
@@ -220,6 +233,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "unshade" => Command::Unshade,
         "playlist-window" => Command::PlaylistWindow,
         "visualization-window" => Command::VisualizationWindow,
+        "equalizer" => Command::EqualizerPanel,
+        "library" => Command::LibraryPanel,
         "repeat" => Command::Repeat,
         "shuffle" => Command::Shuffle,
         "stop-after-current" => Command::StopAfterCurrent,
@@ -767,6 +782,8 @@ mod tests {
             Command::Unshade,
             Command::PlaylistWindow,
             Command::VisualizationWindow,
+            Command::EqualizerPanel,
+            Command::LibraryPanel,
             Command::Repeat,
             Command::Shuffle,
             Command::StopAfterCurrent,
@@ -825,6 +842,14 @@ mod tests {
         assert!(matches!(
             Command::VisualizationWindow.message(),
             Message::ToggleVisualizationWindow
+        ));
+        assert!(matches!(
+            Command::EqualizerPanel.message(),
+            Message::ToggleEqualizerPanel
+        ));
+        assert!(matches!(
+            Command::LibraryPanel.message(),
+            Message::ToggleLibraryPanel
         ));
         assert!(matches!(Command::Repeat.message(), Message::ToggleRepeat));
         assert!(matches!(Command::Shuffle.message(), Message::ToggleShuffle));
@@ -1077,6 +1102,8 @@ mod tests {
             "quit now",
             "stop-after-current on",
             "manual-advance now",
+            "equalizer on",
+            "library on",
         ] {
             assert!(parse_line(line).is_err(), "{line:?}");
         }
