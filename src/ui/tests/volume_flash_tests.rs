@@ -151,14 +151,17 @@ fn a_no_op_mixer_roll_keeps_the_flash() {
         Message::BalanceWheel(0.0),
         Message::BalanceWheel(f32::NAN),
         Message::EqPreampWheel(0.0),
+        Message::EqPreampWheel(f32::NAN),
+        Message::EqBandWheel(0, 0.0),
         Message::EqBandWheel(0, f32::NAN),
         Message::EqBandWheel(usize::MAX, 1.0),
     ];
     for message in rolls {
         let (mut player, _) = nudged(Message::VolumeUp);
         let flash = player.mixer_flash_ticks;
-        let _ = update(&mut player, message);
-        assert_eq!(player.mixer_flash_ticks, flash);
+        assert!(flash > 0, "the volume nudge starts a flash");
+        let _ = update(&mut player, message.clone());
+        assert_eq!(player.mixer_flash_ticks, flash, "{message:?} is a no-op");
     }
 }
 
