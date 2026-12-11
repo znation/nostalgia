@@ -20,6 +20,7 @@ fn album(id: &str) -> Album {
         artist: "Band".to_string(),
         duration_ms: 0,
         year: None,
+        artwork_url: None,
     }
 }
 

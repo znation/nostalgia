@@ -58,13 +58,14 @@ impl Resource {
     ) -> Result<Album, AppleMusicError> {
         let Resource { id, attributes, .. } = self;
         let id = required_id(id, "album")?;
-        let (title, artist_name, release_date) = match attributes {
+        let (title, artist_name, release_date, artwork) = match attributes {
             Some(attributes) => (
                 attributes.name,
                 attributes.artist_name,
                 attributes.release_date,
+                attributes.artwork,
             ),
-            None => (None, None, None),
+            None => (None, None, None, None),
         };
         let title = required_name(title, &id, "album")?;
         let artist = artist_or_empty(artist_name);
@@ -75,6 +76,7 @@ impl Resource {
             artist,
             duration_ms: 0,
             year: release_date.as_deref().and_then(release_year),
+            artwork_url: artwork_url(artwork),
         })
     }
 
@@ -150,6 +152,7 @@ impl Resource {
             content_rating,
             duration_ms,
             previews,
+            artwork,
         ) = match attributes {
             Some(attributes) => (
                 attributes.name,
@@ -163,9 +166,10 @@ impl Resource {
                 attributes.content_rating,
                 attributes.duration_in_millis,
                 attributes.previews,
+                attributes.artwork,
             ),
             None => (
-                None, None, None, None, None, None, None, None, None, None, None,
+                None, None, None, None, None, None, None, None, None, None, None, None,
             ),
         };
         let title = required_name(title, &id, "song")?;
@@ -204,8 +208,28 @@ impl Resource {
             album_id: album_id.to_string(),
             duration_ms: duration_millis(duration_ms),
             preview_url,
+            artwork_url: artwork_url(artwork),
         })
     }
+}
+
+/// The cover-art URL an optional `artwork` object carries, with Apple's
+/// `{w}x{h}` size template resolved to the fixed `300x300` size the File info
+/// panel draws, or `None` when the object or its URL is absent or blank.
+///
+/// Apple returns a template such as
+/// `.../{w}x{h}bb.jpg`, so the same asset can be requested at any size. The
+/// wire object's own `width`/`height` describe the source image, not the panel,
+/// so they do not choose the size. A URL without the template is returned
+/// unchanged; surrounding whitespace is trimmed first so a blank URL maps to
+/// the same `None` sentinel as an absent one.
+fn artwork_url(artwork: Option<super::Artwork>) -> Option<String> {
+    let url = artwork?.url?;
+    let url = url.trim();
+    if url.is_empty() {
+        return None;
+    }
+    Some(url.replace("{w}x{h}", "300x300"))
 }
 
 /// Maps the raw `contentRating` to a [`ContentRating`], ignoring ASCII case and surrounding

@@ -139,6 +139,7 @@ fn search_library_maps_the_search_envelope_and_percent_encodes_the_term() {
             album_id: String::new(),
             duration_ms: 210_000,
             preview_url: Some(PREVIEW_URL.to_string()),
+            artwork_url: None,
         }]
     );
     assert_single_call(
@@ -264,6 +265,7 @@ fn search_catalog_names_the_storefront_and_maps_the_catalog_envelope() {
             album_id: String::new(),
             duration_ms: 0,
             preview_url: Some("https://example.test/hit.m4a".to_string()),
+            artwork_url: None,
         }]
     );
     assert_single_call(
@@ -352,6 +354,7 @@ fn get_all_songs_maps_the_library_songs_collection() {
             album_id: String::new(),
             duration_ms: 210_000,
             preview_url: Some(PREVIEW_URL.to_string()),
+            artwork_url: None,
         }]
     );
     assert_single_call(&stub, "https://api.music.apple.com/v1/me/library/songs");
@@ -386,6 +389,7 @@ fn get_library_song_maps_the_single_resource() {
             album_id: String::new(),
             duration_ms: 210_000,
             preview_url: Some(PREVIEW_URL.to_string()),
+            artwork_url: None,
         })
     );
     assert_single_call(
@@ -533,6 +537,7 @@ fn get_all_albums_maps_the_library_albums_collection() {
             artist: "The Sample Band".to_string(),
             duration_ms: 0,
             year: None,
+            artwork_url: None,
         }]
     );
     assert_single_call(&stub, "https://api.music.apple.com/v1/me/library/albums");
@@ -551,6 +556,24 @@ fn get_all_albums_maps_the_release_year() {
 
     assert_eq!(albums[0].year, Some(2003));
     assert_eq!(albums[1].year, None);
+}
+
+// An album's `attributes.artwork.url` maps onto `Album::artwork_url` with
+// Apple's `{w}x{h}` template resolved to the fixed panel size, the same rule a
+// song's artwork follows.
+#[test]
+fn get_all_albums_maps_the_artwork_url_at_the_fixed_panel_size() {
+    let stub = StubTransport::returning(
+        r#"{"data":[{"id":"album-1","attributes":{"name":"First Record","artwork":{"url":"https://example.test/{w}x{h}bb.jpg","width":640,"height":640}}}]}"#,
+    );
+    let library = library_over(&stub);
+
+    let albums = library.get_all_albums(&rest_session()).unwrap();
+
+    assert_eq!(
+        albums[0].artwork_url.as_deref(),
+        Some("https://example.test/300x300bb.jpg")
+    );
 }
 
 // An album resource without `attributes.artistName` must map to the model's
@@ -691,6 +714,7 @@ fn get_songs_from_playlist_maps_the_playlist_tracks_collection() {
             album_id: String::new(),
             duration_ms: 210_000,
             preview_url: Some(PREVIEW_URL.to_string()),
+            artwork_url: None,
         }]
     );
     assert_single_call(

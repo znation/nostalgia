@@ -177,6 +177,7 @@ fn known_tracks(entries: &[(&str, &str, &str)]) -> HashMap<String, KnownTrack> {
                     number: String::new(),
                     time: "--:--".to_string(),
                     duration_ms: 0,
+                    artwork_url: None,
                 },
             )
         })

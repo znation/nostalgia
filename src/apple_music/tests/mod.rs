@@ -384,6 +384,7 @@ fn rest_song() -> Song {
         album_id: String::new(),
         duration_ms: 0,
         preview_url: None,
+        artwork_url: None,
     }
 }
 

@@ -136,33 +136,6 @@ defaulting to the old behavior (`Ok(Vec::new())` / `Ok(())`); `SilentOutput`
   relaunch sends it again.
 - `make check` passes.
 
-### Album artwork (planned 2026-12-04 by the plan role)
-
-**Why:** parked QUESTIONS.md option 4, now planned at the user's request.
-Apple's song and album resources carry `attributes.artwork.url` (a templated
-`{w}x{h}` JPEG URL), but `rest/wire.rs`'s `Attributes` struct has no artwork
-field and the model has nowhere to put one, so no surface can show cover art.
-
-**Approach:** Part 1 (model + wire): add `Artwork { url, width, height }` to
-the wire `Attributes`, map it in `into_song`/`into_album` into a new
-`artwork_url: Option<String>` on `Song`/`Album` (`#[serde(default)]`, the
-placeholder replaced with a fixed `300x300bb.jpg`); sample-library songs gain
-the field as `None`. Part 2 (fetch + display): a small `src/artwork.rs` module
-fetching through the bounded `http::read_capped_body` seam with an in-memory
-cache keyed by URL; enable iced's `image` feature (this adds the `image` crate
-as a dependency — the one new dependency this plan needs) and draw the cover
-in the File info panel beside the metadata lines. Part 3 (optional, only if
-the panel pass looks thin): the LCD thumbnail — skip unless asked.
-
-**Files touched:** `src/apple_music/rest/wire.rs`,
-`src/apple_music/rest/wire/mapping.rs`, `src/library.rs`, `Cargo.toml`,
-a new `src/artwork.rs`, `src/ui/views/file_info.rs`, tests.
-
-**Acceptance:** a wire fixture with an artwork URL lands in `Song::artwork_url`
-with the placeholder resolved; a payload without artwork deserializes to
-`None`; the File info test draws the image element when a fake fetch answers;
-`make check` passes.
-
 ### Album library order (planned 2026-12-04 by the plan role)
 
 **Why:** parked QUESTIONS.md option 5 — the user never named the desired

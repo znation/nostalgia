@@ -71,6 +71,7 @@ impl SampleLibrary {
                 artist: "The Sample Band".to_string(),
                 duration_ms: 0,
                 year: Some(2001),
+                artwork_url: None,
             },
             Album {
                 id: "album-2".to_string(),
@@ -79,6 +80,7 @@ impl SampleLibrary {
                 artist: "The Sample Band".to_string(),
                 duration_ms: 0,
                 year: Some(2003),
+                artwork_url: None,
             },
             Album {
                 id: "album-3".to_string(),
@@ -87,6 +89,7 @@ impl SampleLibrary {
                 artist: "Echo Chamber".to_string(),
                 duration_ms: 0,
                 year: Some(2005),
+                artwork_url: None,
             },
         ];
         let album_count = |artist_id: &str| {
@@ -127,6 +130,7 @@ impl SampleLibrary {
                 album_id: "album-1".to_string(),
                 duration_ms: 210_000,
                 preview_url: None,
+                artwork_url: None,
             },
             Song {
                 id: "song-2".to_string(),
@@ -142,6 +146,7 @@ impl SampleLibrary {
                 album_id: "album-1".to_string(),
                 duration_ms: 240_000,
                 preview_url: None,
+                artwork_url: None,
             },
             Song {
                 id: "song-3".to_string(),
@@ -157,6 +162,7 @@ impl SampleLibrary {
                 album_id: "album-1".to_string(),
                 duration_ms: 180_000,
                 preview_url: None,
+                artwork_url: None,
             },
             Song {
                 id: "song-4".to_string(),
@@ -172,6 +178,7 @@ impl SampleLibrary {
                 album_id: "album-2".to_string(),
                 duration_ms: 95_000,
                 preview_url: None,
+                artwork_url: None,
             },
             Song {
                 id: "song-5".to_string(),
@@ -187,6 +194,7 @@ impl SampleLibrary {
                 album_id: "album-3".to_string(),
                 duration_ms: 200_000,
                 preview_url: None,
+                artwork_url: None,
             },
         ];
         let playlists = vec![

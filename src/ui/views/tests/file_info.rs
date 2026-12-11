@@ -1,3 +1,4 @@
+use super::super::file_info::{ARTWORK_ID, ARTWORK_SIZE};
 use super::*;
 
 fn file_info_element(
@@ -6,7 +7,7 @@ fn file_info_element(
     note: Option<&'static str>,
 ) -> Element<'static, Message> {
     let base: Element<'_, Message> = fill_base();
-    super::super::view_file_info_overlay(base, track.clone(), format, note)
+    super::super::view_file_info_overlay(base, track.clone(), format, note, None)
 }
 
 fn sample_known_track(artist: &str) -> KnownTrack {
@@ -23,7 +24,44 @@ fn sample_known_track(artist: &str) -> KnownTrack {
         number: "1. ".to_string(),
         time: "3:30".to_string(),
         duration_ms: 210_000,
+        artwork_url: None,
     }
+}
+
+fn file_info_artwork_container_drawn(height: f32) -> bool {
+    #[derive(Default)]
+    struct CapturedArtwork {
+        bounds: Option<Rectangle>,
+    }
+    impl Operation for CapturedArtwork {
+        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+            operate(self);
+        }
+
+        fn container(&mut self, id: Option<&Id>, bounds: Rectangle) {
+            if id == Some(&Id::new(ARTWORK_ID)) {
+                self.bounds = Some(bounds);
+            }
+        }
+    }
+
+    let track = sample_known_track("The Sample Band");
+    let mut element = super::super::view_file_info_overlay(
+        fill_base(),
+        track,
+        None,
+        None,
+        Some(iced::widget::image::Handle::from_bytes(vec![0_u8; 4])),
+    );
+    let mut captured = CapturedArtwork::default();
+    layout_capture::operate(
+        &mut element,
+        &layout_capture::headless_renderer(),
+        &mut captured,
+    );
+    captured
+        .bounds
+        .is_some_and(|bounds| (bounds.height - height).abs() < 0.5)
 }
 
 fn file_info_texts(track: &KnownTrack, format: Option<PlaybackFormat>) -> Vec<String> {
@@ -372,4 +410,13 @@ fn file_info_overlay_omits_the_content_rating_line_when_the_source_supplied_none
     let track = sample_known_track("The Sample Band");
     let texts = file_info_texts(&track, None);
     assert_no_file_info_line(&texts, "Rating:");
+}
+
+// The cover the File info panel draws comes from the artwork fetch's handle;
+// without one the panel stays text-only. The image widget carries the
+// ARTWORK_ID container so the test can tell the image was laid out beside the
+// metadata, at the fixed size the panel asks for.
+#[test]
+fn file_info_overlay_draws_the_cover_art_when_a_handle_is_available() {
+    assert!(file_info_artwork_container_drawn(ARTWORK_SIZE));
 }

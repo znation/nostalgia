@@ -182,7 +182,7 @@ selected row's song when one is picked (the browsed album's or playlist's songs,
 list sharing that song list, All Songs, or Recently Played — the selection decides, not the
 playing track) and the current track otherwise — its title, artist, album, year, genre, track
 number, disc number, composer, content rating (`Rating: Explicit` or `Rating: Clean`), and
-length, and the track's saved note on a `Notes:` line when one is saved, like Winamp (the album, year, genre, track-number, disc-number, composer, and rating lines are left out when the source supplies none, and so is the note when the track has none). A selected row's panel shows no `Format:`
+length, and the track's saved note on a `Notes:` line when one is saved, like Winamp (the album, year, genre, track-number, disc-number, composer, and rating lines are left out when the source supplies none, and so is the note when the track has none). When the source supplies cover art, the panel draws the album image beside those lines; while the image is still being fetched or the fetch fails, the panel stays text-only, so a missing image never blocks the metadata. A selected row's panel shows no `Format:`
 line, because no preview is loaded for it; a current track's panel adds the `Format:` line
 (`256 KBPS  44 KHZ STEREO`) while a loaded preview reports its format and `44 KHZ MONO` when it
 reports no bitrate. Its `Close` button, a click on the backdrop, or Alt+3 again closes it, and it

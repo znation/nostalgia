@@ -56,6 +56,7 @@ pub(super) fn apply_overlays<'a>(
                 track,
                 format,
                 player.file_info_note().as_deref(),
+                player.file_info_artwork(),
             ),
             None => base,
         }

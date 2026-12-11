@@ -22,7 +22,7 @@ fn artist_payload() -> serde_json::Value {
 /// The [`Album`] twin of [`artist_payload`]: the full, valid wire payload
 /// the album round-trip and missing-field tests share.
 fn album_payload() -> serde_json::Value {
-    json!({ "id": "album-1", "title": "First Record", "artist_id": "artist-1", "artist": "The Sample Band", "year": null })
+    json!({ "id": "album-1", "title": "First Record", "artist_id": "artist-1", "artist": "The Sample Band", "year": null, "artwork_url": null })
 }
 
 /// The [`Playlist`] twin of [`artist_payload`]: the full, valid wire
@@ -50,7 +50,8 @@ fn song_payload() -> serde_json::Value {
         "content_rating": null,
         "album_id": "album-1",
         "duration_ms": 210_000,
-        "preview_url": null
+        "preview_url": null,
+        "artwork_url": null
     })
 }
 

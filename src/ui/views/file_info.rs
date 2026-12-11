@@ -3,7 +3,7 @@
 //! length, and — while the loaded preview reports one — its format.
 
 use iced::Element;
-use iced::widget::{Row, Text};
+use iced::widget::{Column, Container, Row, Text, image};
 
 use crate::audio::PlaybackFormat;
 use crate::ui::{Message, theme};
@@ -52,6 +52,17 @@ const NOTES_LABEL: &str = "Notes: ";
 /// The Edit note box's widget id, so the panel can focus it on opening.
 pub const NOTE_EDIT_INPUT_ID: &str = "nostalgia-note-edit";
 
+/// The File info panel's cover-art widget id, so the view test can confirm the
+/// image element is laid out when a handle is available.
+pub const ARTWORK_ID: &str = "nostalgia-file-info-artwork";
+
+/// The cover art's rendered edge length, small enough to sit beside the
+/// metadata inside the panel's 420-pixel maximum width.
+pub(crate) const ARTWORK_SIZE: f32 = 120.0;
+
+/// The gap between the cover art and the metadata column.
+const ARTWORK_SPACING: f32 = 12.0;
+
 /// The Edit note panel's wording and messages, as the shared naming panel
 /// draws them. It is the File info panel's own naming panel: no `Delete`
 /// row, because a cleared box submitted is the deletion (an empty text
@@ -93,8 +104,10 @@ pub fn view_note_edit_overlay<'a>(
 /// length, when `format` is `None`) and the button row, only when `note` is
 /// `Some` — the `Notes:` line carrying the track's saved user note. The
 /// button row holds `Edit note` (publishing [`Message::ToggleNoteEdit`], the
-/// Edit note naming panel) beside `Close`. No state or playback is touched
-/// here.
+/// Edit note naming panel) beside `Close`. When `artwork` is `Some`, the
+/// metadata column sits beside a fixed-size cover image instead of filling the
+/// panel alone; without one the panel is text-only. No state or playback is
+/// touched here.
 ///
 /// `track` is taken by value, not by reference, because one caller — the File info branch of
 /// `ui::screen::overlay` — resolves an ephemeral selected-row entry on the spot; the element it
@@ -106,47 +119,50 @@ pub fn view_file_info_overlay<'a>(
     track: KnownTrack,
     format: Option<PlaybackFormat>,
     note: Option<&str>,
+    artwork: Option<image::Handle>,
 ) -> Element<'a, Message> {
-    let mut content = panel_column("FILE INFO")
+    let mut details = Column::new()
+        .spacing(10)
+        .align_x(iced::alignment::Horizontal::Center)
         .push(Text::new(format!("{TITLE_LABEL}{}", track.title)).color(theme::TEXT));
     if !track.artist.is_empty() {
-        content =
-            content.push(Text::new(format!("{ARTIST_LABEL}{}", track.artist)).color(theme::TEXT));
+        details =
+            details.push(Text::new(format!("{ARTIST_LABEL}{}", track.artist)).color(theme::TEXT));
     }
     if !track.album.is_empty() {
-        content =
-            content.push(Text::new(format!("{ALBUM_LABEL}{}", track.album)).color(theme::TEXT));
+        details =
+            details.push(Text::new(format!("{ALBUM_LABEL}{}", track.album)).color(theme::TEXT));
     }
     if let Some(year) = track.year {
-        content = content.push(Text::new(format!("{YEAR_LABEL}{year}")).color(theme::TEXT));
+        details = details.push(Text::new(format!("{YEAR_LABEL}{year}")).color(theme::TEXT));
     }
     if !track.genre.is_empty() {
-        content =
-            content.push(Text::new(format!("{GENRE_LABEL}{}", track.genre)).color(theme::TEXT));
+        details =
+            details.push(Text::new(format!("{GENRE_LABEL}{}", track.genre)).color(theme::TEXT));
     }
     if let Some(track_number) = track.track_number {
-        content = content
+        details = details
             .push(Text::new(format!("{TRACK_NUMBER_LABEL}{track_number}")).color(theme::TEXT));
     }
     if let Some(disc_number) = track.disc_number {
-        content =
-            content.push(Text::new(format!("{DISC_NUMBER_LABEL}{disc_number}")).color(theme::TEXT));
+        details =
+            details.push(Text::new(format!("{DISC_NUMBER_LABEL}{disc_number}")).color(theme::TEXT));
     }
     if !track.composer.is_empty() {
-        content = content
+        details = details
             .push(Text::new(format!("{COMPOSER_LABEL}{}", track.composer)).color(theme::TEXT));
     }
     if let Some(rating) = track.content_rating {
-        content = content.push(
+        details = details.push(
             Text::new(format!("{CONTENT_RATING_LABEL}{}", rating.label())).color(theme::TEXT),
         );
     }
-    content = content.push(Text::new(format!("{LENGTH_LABEL}{}", track.time)).color(theme::TEXT));
+    details = details.push(Text::new(format!("{LENGTH_LABEL}{}", track.time)).color(theme::TEXT));
     if let Some(note) = note {
-        content = content.push(Text::new(format!("{NOTES_LABEL}{note}")).color(theme::TEXT));
+        details = details.push(Text::new(format!("{NOTES_LABEL}{note}")).color(theme::TEXT));
     }
     if let Some(format) = format {
-        content = content.push(
+        details = details.push(
             Text::new(format!(
                 "{FORMAT_LABEL}{} {}",
                 format_playback_prefix(format),
@@ -155,11 +171,31 @@ pub fn view_file_info_overlay<'a>(
             .color(theme::TEXT),
         );
     }
-    content = content.push(
+    details = details.push(
         Row::new()
             .spacing(10)
             .push(labeled_button("Edit note", Message::ToggleNoteEdit))
             .push(labeled_button("Close", Message::ToggleFileInfo)),
     );
-    modal_overlay(base, content, Message::ToggleFileInfo)
+    let body: Element<'a, Message> = match artwork {
+        Some(handle) => Row::new()
+            .spacing(ARTWORK_SPACING)
+            .align_y(iced::alignment::Vertical::Top)
+            .push(
+                Container::new(
+                    image::Image::new(handle)
+                        .width(ARTWORK_SIZE)
+                        .height(ARTWORK_SIZE),
+                )
+                .id(ARTWORK_ID),
+            )
+            .push(details)
+            .into(),
+        None => details.into(),
+    };
+    modal_overlay(
+        base,
+        panel_column("FILE INFO").push(body),
+        Message::ToggleFileInfo,
+    )
 }

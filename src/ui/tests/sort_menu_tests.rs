@@ -200,6 +200,7 @@ fn sort_by_year_orders_albums_with_unknown_year_last() {
         artist: "Artist".to_string(),
         year,
         duration_ms,
+        artwork_url: None,
     };
     player.current_view = CurrentView::Albums;
     player.albums.items = vec![

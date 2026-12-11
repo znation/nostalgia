@@ -380,6 +380,7 @@ async fn album_selected_in_all_albums_loads_its_songs_and_back_returns_to_all_al
         artist: "Echo Chamber".to_string(),
         duration_ms: 0,
         year: None,
+        artwork_url: None,
     };
     let _ = update(&mut player, Message::AllAlbumsLoaded(vec![flat_album]));
     player.current_view = CurrentView::AllAlbums;

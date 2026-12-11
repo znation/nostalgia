@@ -115,6 +115,7 @@ fn root_view_draws_the_file_info_panel_for_a_known_current_track() {
             number: "1. ".to_string(),
             time: "3:30".to_string(),
             duration_ms: 210_000,
+            artwork_url: None,
         },
     );
     state.blocking_lock().current_track = Some("song-1".to_string());

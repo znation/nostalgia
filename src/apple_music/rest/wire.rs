@@ -249,6 +249,26 @@ struct Attributes {
     /// The preview assets the API offers for the resource; absent when the
     /// API omits them.
     previews: Option<Vec<Preview>>,
+    /// The artwork asset the API offers for the resource; absent when the
+    /// API omits it.
+    artwork: Option<Artwork>,
+}
+
+/// One entry in a resource's `attributes.artwork` object: a templated image
+/// URL plus the source image's dimensions.
+#[derive(Deserialize)]
+struct Artwork {
+    /// The artwork's URL; absent when the API omits it. Apple templates it
+    /// with `{w}x{h}` placeholders, which `mapping::artwork_url`
+    /// replaces with the fixed size the panel draws.
+    url: Option<String>,
+    /// The source image's native width; the model does not keep it, because
+    /// the panel always asks for the same rendered size.
+    #[serde(rename = "width")]
+    _width: Option<u32>,
+    /// The source image's native height; unused for the same reason.
+    #[serde(rename = "height")]
+    _height: Option<u32>,
 }
 
 /// One entry in a resource's `attributes.previews` array: the short preview

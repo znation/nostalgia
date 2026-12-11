@@ -92,6 +92,22 @@ impl WinampPlayer {
         selected_id.or_else(|| self.state.blocking_lock().current_track.clone())
     }
 
+    /// The cover-art URL of the track [`Self::file_info_track`] names, or
+    /// `None` when the panel names no track or its source supplied no artwork.
+    /// `handlers::file_info::request_artwork` fetches this URL, and
+    /// [`Self::file_info_artwork`] reads the cached handle it produces.
+    pub(in crate::ui) fn file_info_artwork_url(&self) -> Option<String> {
+        self.file_info_track()
+            .and_then(|(track, _)| track.artwork_url)
+    }
+
+    /// The cached cover-art handle for the track [`Self::file_info_track`]
+    /// names, or `None` while no fetch has answered (or its fetch failed).
+    pub(in crate::ui) fn file_info_artwork(&self) -> Option<iced::widget::image::Handle> {
+        let url = self.file_info_artwork_url()?;
+        self.artwork.get(&url)
+    }
+
     /// The saved note of the track [`Self::file_info_track`] names, or `None`
     /// when the track has none (or the panel names no track). The File info
     /// branch of `ui::screen::overlay` passes this to

@@ -156,6 +156,10 @@ pub struct KnownTrack {
     /// readout subtracts the playback position from; `0` means the source
     /// supplied no duration.
     pub duration_ms: u64,
+    /// The track's cover-art URL; `None` means the source supplied none. The
+    /// File info panel fetches and draws it, and a missing URL leaves the
+    /// panel's text unchanged.
+    pub artwork_url: Option<String>,
 }
 
 impl KnownTrack {
@@ -190,6 +194,7 @@ impl KnownTrack {
             number,
             time: crate::ui::views::format_track_time(song.duration_ms),
             duration_ms: song.duration_ms,
+            artwork_url: song.artwork_url.clone(),
         }
     }
 }

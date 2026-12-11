@@ -50,6 +50,12 @@ pub struct Album {
     /// means the source supplied no usable release date.
     #[serde(default)]
     pub year: Option<u16>,
+    /// The album resource's cover-art URL, with Apple's `{w}x{h}` size
+    /// template resolved to the fixed 300x300 size the UI requests; `None`
+    /// means the source supplied none. `#[serde(default)]` keeps a payload
+    /// without the field deserializable.
+    #[serde(default)]
+    pub artwork_url: Option<String>,
 }
 
 impl Album {
@@ -164,6 +170,12 @@ pub struct Song {
     /// deserializable, as an older or partial response may omit it.
     #[serde(default)]
     pub preview_url: Option<String>,
+    /// The track's cover-art URL, with Apple's `{w}x{h}` size template
+    /// resolved to the fixed 300x300 size the File info panel draws beside
+    /// the metadata; `None` when the source supplied none. `#[serde(default)]`
+    /// keeps a payload without the field deserializable.
+    #[serde(default)]
+    pub artwork_url: Option<String>,
 }
 
 impl Song {

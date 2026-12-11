@@ -22,6 +22,7 @@ fn songs_from_album_maps_a_missing_duration_to_zero() {
             album_id: "album-9".to_string(),
             duration_ms: 0,
             preview_url: None,
+            artwork_url: None,
         }
     );
 }
@@ -308,6 +309,40 @@ fn songs_from_album_maps_a_missing_zero_negative_or_oversized_disc_number_to_non
     ] {
         assert_eq!(song_from_attributes(attributes).disc_number, None);
     }
+}
+
+#[test]
+fn songs_from_album_maps_the_artwork_url_at_the_fixed_panel_size() {
+    assert_eq!(
+        song_from_attributes(
+            r#"{"name":"Opening","artwork":{"url":"https://example.test/{w}x{h}bb.jpg","width":640,"height":640}}"#
+        )
+        .artwork_url,
+        Some("https://example.test/300x300bb.jpg".to_string())
+    );
+}
+
+#[test]
+fn songs_from_album_maps_no_artwork_when_absent_or_blank() {
+    for attributes in [
+        r#"{"name":"Opening"}"#,
+        r#"{"name":"Opening","artwork":{}}"#,
+        r#"{"name":"Opening","artwork":{"url":""}}"#,
+        r#"{"name":"Opening","artwork":{"url":"   "}}"#,
+    ] {
+        assert_eq!(song_from_attributes(attributes).artwork_url, None);
+    }
+}
+
+#[test]
+fn songs_from_album_keeps_an_artwork_url_without_the_size_template() {
+    assert_eq!(
+        song_from_attributes(
+            r#"{"name":"Opening","artwork":{"url":"https://example.test/cover.jpg"}}"#
+        )
+        .artwork_url,
+        Some("https://example.test/cover.jpg".to_string())
+    );
 }
 
 #[test]

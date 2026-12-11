@@ -332,10 +332,11 @@ pub(in crate::ui) fn toggle_file_info(player: &mut WinampPlayer) -> Task<Message
     }
     player.close_transient_panels();
     player.file_info_visible = true;
+    let artwork = super::file_info::request_artwork(player);
     if player.shaded {
-        toggle_window_shade(player)
+        Task::batch([toggle_window_shade(player), artwork])
     } else {
-        Task::none()
+        artwork
     }
 }
 

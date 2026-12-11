@@ -1225,6 +1225,7 @@ pub(super) fn seed_lists_for_sort_locality(player: &mut WinampPlayer) {
                 artist: "Zulu".to_string(),
                 duration_ms: 0,
                 year: None,
+                artwork_url: None,
             },
             Album {
                 id: "alpha".to_string(),
@@ -1233,6 +1234,7 @@ pub(super) fn seed_lists_for_sort_locality(player: &mut WinampPlayer) {
                 artist: "alpha".to_string(),
                 duration_ms: 0,
                 year: None,
+                artwork_url: None,
             },
         ]
     };
@@ -1459,6 +1461,7 @@ pub(super) fn known_track(title: &str, artist: &str, number: &str) -> views::Kno
         number: number.to_string(),
         time: "3:30".to_string(),
         duration_ms: 210_000,
+        artwork_url: None,
     }
 }
 

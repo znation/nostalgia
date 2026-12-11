@@ -600,6 +600,7 @@ async fn get_all_albums_uses_the_rest_library_when_signed_in() {
             artist: "The Sample Band".to_string(),
             duration_ms: 211_000,
             year: None,
+            artwork_url: None,
         }]
     );
     assert_call_urls(
@@ -847,6 +848,7 @@ async fn get_recently_added_albums_uses_the_rest_library_when_signed_in() {
             artist: "The Sample Band".to_string(),
             duration_ms: 211_000,
             year: None,
+            artwork_url: None,
         }]
     );
     assert_call_urls(

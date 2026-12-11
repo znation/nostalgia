@@ -82,3 +82,32 @@ pub(in crate::ui) fn save_note(
     }
     Task::none()
 }
+
+/// Starts the File info panel's cover-art fetch when the panel's track names
+/// an artwork URL the cache has not looked up yet. An absent URL or an
+/// already-cached one — including a remembered failure — schedules nothing, so
+/// reopening the panel is cheap and a dead URL is not retried.
+pub(in crate::ui) fn request_artwork(player: &mut WinampPlayer) -> Task<Message> {
+    let Some(url) = player.file_info_artwork_url() else {
+        return Task::none();
+    };
+    if !player.artwork.begin(&url) {
+        return Task::none();
+    }
+    let fetch_url = url.clone();
+    Task::perform(crate::artwork::load(fetch_url), move |result| {
+        Message::ArtworkLoaded { url, result }
+    })
+}
+
+/// One settled cover-art fetch: record the handle, or the failure as a cache
+/// miss, so the open panel draws again with the image when it arrived and
+/// stays text-only when it did not.
+pub(in crate::ui) fn artwork_loaded(
+    player: &mut WinampPlayer,
+    url: String,
+    result: Result<iced::widget::image::Handle, String>,
+) -> Task<Message> {
+    player.artwork.record(url, result.ok());
+    Task::none()
+}

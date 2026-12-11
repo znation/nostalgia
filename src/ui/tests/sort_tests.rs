@@ -15,6 +15,7 @@ fn display_title_albums(first_duration_ms: u64, second_duration_ms: u64) -> Vec<
             artist: "Zulu".to_string(),
             duration_ms: first_duration_ms,
             year: None,
+            artwork_url: None,
         },
         Album {
             id: "alpha".to_string(),
@@ -23,6 +24,7 @@ fn display_title_albums(first_duration_ms: u64, second_duration_ms: u64) -> Vec<
             artist: "alpha".to_string(),
             duration_ms: second_duration_ms,
             year: None,
+            artwork_url: None,
         },
     ]
 }
@@ -588,6 +590,7 @@ fn back_from_songs_restores_a_sorted_albums_list_to_library_order() {
                 artist: "Zulu".to_string(),
                 duration_ms: 0,
                 year: None,
+                artwork_url: None,
             },
             Album {
                 id: "alpha".to_string(),
@@ -596,6 +599,7 @@ fn back_from_songs_restores_a_sorted_albums_list_to_library_order() {
                 artist: "alpha".to_string(),
                 duration_ms: 0,
                 year: None,
+                artwork_url: None,
             },
         ]),
     );
@@ -627,6 +631,7 @@ fn back_from_all_albums_songs_restores_a_sorted_flat_list_to_library_order() {
             artist: "Zulu".to_string(),
             duration_ms: 0,
             year: None,
+            artwork_url: None,
         },
         Album {
             id: "alpha".to_string(),
@@ -635,6 +640,7 @@ fn back_from_all_albums_songs_restores_a_sorted_flat_list_to_library_order() {
             artist: "alpha".to_string(),
             duration_ms: 0,
             year: None,
+            artwork_url: None,
         },
     ];
 

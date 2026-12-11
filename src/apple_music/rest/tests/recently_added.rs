@@ -27,6 +27,7 @@ fn get_recently_added_albums_keeps_only_library_albums() {
             artist: "The Sample Band".to_string(),
             duration_ms: 0,
             year: None,
+            artwork_url: None,
         }]
     );
     assert_single_call(&stub, URL);

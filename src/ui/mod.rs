@@ -440,6 +440,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::OptionsChoice(choice) => handlers::window::options_choice(player, choice),
         Message::EscapePressed => handlers::window::escape_pressed(player),
         Message::ToggleFileInfo => handlers::window::toggle_file_info(player),
+        Message::ArtworkLoaded { url, result } => {
+            handlers::file_info::artwork_loaded(player, url, result)
+        }
         Message::ToggleNoteEdit => handlers::file_info::toggle_note_edit(player),
         Message::NoteEditChanged(text) => handlers::file_info::note_edit_changed(player, text),
         Message::NoteEditSubmitted => handlers::file_info::note_edit_submitted(player),

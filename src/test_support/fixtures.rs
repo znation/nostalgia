@@ -98,6 +98,7 @@ pub(crate) fn sample_album() -> Album {
         artist: "The Sample Band".to_string(),
         duration_ms: 0,
         year: None,
+        artwork_url: None,
     }
 }
 
@@ -126,6 +127,7 @@ pub(crate) fn sample_song() -> Song {
         album_id: "album-1".to_string(),
         duration_ms: 210_000,
         preview_url: None,
+        artwork_url: None,
     }
 }
 

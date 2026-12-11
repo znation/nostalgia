@@ -568,6 +568,14 @@ pub(crate) enum Message {
     // Options; opening while shaded first restores the window. The flag is not
     // persisted.
     ToggleFileInfo,
+    // One settled cover-art fetch for `url`: `Ok` stores the image handle for
+    // the File info panel to draw, while `Err` is recorded as a miss so the
+    // dead URL is not fetched again. A settled fetch for a panel the user has
+    // closed is still cached; it changes no playback or panel state.
+    ArtworkLoaded {
+        url: String,
+        result: Result<iced::widget::image::Handle, String>,
+    },
     // The File info panel's `Edit note` button: flips the transient Edit note
     // naming panel over the File info panel, prefilled with the named track's
     // saved note (an empty box when none is saved). Opening needs the File

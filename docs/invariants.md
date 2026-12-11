@@ -2663,7 +2663,13 @@ The `Preferences...` row and the Preferences panel added 2026-12-11 by the featu
   flag stays false. Opening clears `about_visible` and `options_visible`, and opening About or
   Options
   clears `file_info_visible`.
-  Opening while `shaded` holds first calls `toggle_window_shade` and returns that task.
+  Opening while `shaded` holds first calls `toggle_window_shade`; the returned task batches that
+  with `handlers::file_info::request_artwork`, which starts one fetch for the resolved track's
+  `KnownTrack::artwork_url` unless the URL is already in `WinampPlayer::artwork` (a cached
+  success or a cached failure). The fetch runs on the `nostalgia-artwork` thread and reports
+  `Message::ArtworkLoaded { url, result }`; `handlers::file_info::artwork_loaded` records the
+  handle, or a failure as a cache miss, keyed by URL. A panel reopened while a fetch is in flight
+  schedules no second fetch, and a dead URL is not retried.
 - A plain or Shift-held Escape press also closes it (see `## Transient panel dismissal`).
 - While the flag holds outside shade mode and the resolution (`WinampPlayer::file_info_track`)
   returns a track, `views::view_file_info_overlay`
@@ -2698,7 +2704,13 @@ The `Preferences...` row and the Preferences panel added 2026-12-11 by the featu
   with `None` the panel draws no format line. Between the format line (or the length, when no
   format draws) and the button row, it also draws one `Notes: …` line only while
   `WinampPlayer::file_info_note()` answers a saved note for the track the panel names; with none
-  the panel draws no note line, so a noteless track never shows a stale one. The button row
+  the panel draws no note line, so a noteless track never shows a stale one. When
+  `WinampPlayer::file_info_artwork()` returns a cached handle, the metadata column is drawn
+  beside a fixed 120×120 image wrapped in the `ARTWORK_ID` container; without one the panel is
+  text-only. `KnownTrack::artwork_url` is copied from `Song::artwork_url`, which
+  `Resource::into_song` maps from `attributes.artwork.url` (and `Resource::into_album` maps the
+  same field onto `Album::artwork_url`) through `artwork_url`, which resolves Apple's `{w}x{h}`
+  template to the fixed `300x300` size and maps an absent or blank URL to `None`. The button row
   holds an `Edit note` button beside `Close`.
 - The `Edit note` button publishes one `Message::ToggleNoteEdit`, which
   `handlers::file_info::toggle_note_edit` maps to a flip of `WinampPlayer::note_edit_open` (the
@@ -2728,8 +2740,9 @@ The `Preferences...` row and the Preferences panel added 2026-12-11 by the featu
 `views::file_info::view_file_info_overlay`, `views::file_info::view_note_edit_overlay`,
 `views::modal::modal_overlay`, `views::modal::view_naming_panel`,
 `views::now_playing::format_playback_prefix`, `views::now_playing::channel_mode_label`,
-`handlers::file_info::{toggle_note_edit, note_edit_changed, note_edit_submitted, save_note}`, and
-the overlay branch of `ui::screen::view`.
+`handlers::file_info::{request_artwork, artwork_loaded, toggle_note_edit, note_edit_changed,
+note_edit_submitted, save_note}`, `artwork::{ArtworkCache, load}`, `library::Song::artwork_url`,
+`library::Album::artwork_url`, and the overlay branch of `ui::screen::view`.
 
 **Pinned by.**
 - `message_for_maps_alt_3_to_file_info` (in `src/ui/shortcuts/tests.rs`)
@@ -2740,6 +2753,11 @@ the overlay branch of `ui::screen::view`.
 - `file_info_and_about_close_each_other` (in `src/ui/tests/window_tests.rs`)
 - `toggle_file_info_while_shaded_restores_the_window_first` (in `src/ui/tests/window_tests.rs`)
 - `file_info_overlay_draws_the_title_artist_album_and_length` (in `src/ui/views/tests/file_info.rs`)
+- `file_info_overlay_draws_the_cover_art_when_a_handle_is_available` (in `src/ui/views/tests/file_info.rs`)
+- `songs_from_album_maps_the_artwork_url_at_the_fixed_panel_size` (in `src/apple_music/rest/tests/song_attributes.rs`)
+- `songs_from_album_maps_no_artwork_when_absent_or_blank` (in `src/apple_music/rest/tests/song_attributes.rs`)
+- `songs_from_album_keeps_an_artwork_url_without_the_size_template` (in `src/apple_music/rest/tests/song_attributes.rs`)
+- `get_all_albums_maps_the_artwork_url_at_the_fixed_panel_size` (in `src/apple_music/rest/tests/library.rs`)
 - `file_info_overlay_draws_the_saved_note_and_omits_it_without_one` (in `src/ui/views/tests/file_info.rs`)
 - `note_edit_overlay_draws_its_heading_and_row` (in `src/ui/views/tests/file_info.rs`)
 - `edit_note_saves_and_draws_the_note` (in `src/ui/tests/file_info_tests.rs`)

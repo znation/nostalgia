@@ -145,6 +145,10 @@ pub(in crate::ui) struct WinampPlayer {
     /// selection's entry is still pending, and pruning to the older committed
     /// track would drop it.
     pub(in crate::ui) known_tracks: HashMap<String, views::KnownTrack>,
+    /// The cover-art handles fetched for the File info panel, keyed by URL,
+    /// including the URLs whose fetch failed so they are not retried on every
+    /// open. `presentation::file_info_artwork` reads it for the open panel.
+    pub(in crate::ui) artwork: crate::artwork::ArtworkCache,
     /// The tracks actually played, in play order, backing Previous while
     /// Shuffle is on. A committed `TrackPlayed` records the track; a shuffled
     /// Previous retraces it, and a list that no longer shows the previous
@@ -628,6 +632,7 @@ impl WinampPlayer {
             search_query: String::new(),
             search_active: false,
             known_tracks: HashMap::new(),
+            artwork: crate::artwork::ArtworkCache::new(),
             play_history: transport::PlayHistory::default(),
             played_songs: transport::PlayedSongs::default(),
             shuffle_round: transport::ShuffleRound::default(),
