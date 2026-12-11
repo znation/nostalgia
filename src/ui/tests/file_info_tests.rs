@@ -445,6 +445,24 @@ fn current_track_resolved_skips_a_stale_or_failed_resolution() {
             .map(|track| track.number.as_str()),
         Some("1. ")
     );
+
+    // A late answer for the same id is dropped too: the play's entry — its
+    // title and number prefix — stands rather than being replaced by the
+    // restored-track mapping's blank number.
+    let _ = update(
+        &mut player,
+        Message::CurrentTrackResolved {
+            id: "song-1".to_string(),
+            song: Some(sample_song()),
+        },
+    );
+    assert_eq!(
+        player
+            .known_tracks
+            .get("song-1")
+            .map(|track| (track.title.as_str(), track.number.as_str())),
+        Some(("One", "1. "))
+    );
 }
 
 // The boot and sign-in issues are free once the track resolved: an id already

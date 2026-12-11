@@ -127,10 +127,12 @@ pub(in crate::ui) fn resolve_current_track(player: &mut WinampPlayer) -> Task<Me
 
 /// Records the restored track's resolution: the reply carries the id it was
 /// issued for, and the handler answers only when that id is still the state's
-/// current track (re-checked under the lock, then dropped) and the resolution
-/// succeeded. Otherwise it changes nothing — a resolution can never overwrite
-/// an entry the user's own play recorded, and a failed or stale one simply
-/// leaves the id-fallback bar text standing.
+/// current track (re-checked under the lock, then dropped), the resolution
+/// succeeded, and no entry for the id exists yet. Otherwise it changes nothing
+/// — a resolution can never overwrite an entry the user's own play recorded
+/// (even a play of the same restored id, whose `track_selected` entry carries
+/// the playlist number prefix), and a failed or stale one simply leaves the
+/// id-fallback bar text standing.
 ///
 /// The mapping is the play path's [`views::KnownTrack::from_song`] with a
 /// blank `number`: the restored track's row position in whatever past list
@@ -149,7 +151,7 @@ pub(in crate::ui) fn current_track_resolved(
         return Task::none();
     };
     let still_current = player.state.blocking_lock().current_track.as_deref() == Some(id.as_str());
-    if !still_current {
+    if !still_current || player.known_tracks.contains_key(&id) {
         return Task::none();
     }
     player
