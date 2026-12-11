@@ -1527,14 +1527,17 @@ so a move leaves the main and playlist positions alone and theirs leave it alone
 clamped inside the monitor the window opens on by `clamp_into_monitor`, so closing and reopening
 during the run uses the last reported position instead of the window system's default.
 
-The window's 480×258 field below the 12 px title band draws the same stored spectrum as the
-LCD, sharing one poll rather than running a second analyzer: `views::view_visualization_field`
-builds one bottom-aligned column per analyzer bin across the 480 px field, each
-`VISUALIZATION_COLUMN_WIDTH = 480.0 / ANALYZER_BINS` wide. In `VisualizerMode::Spectrum` each column
+The field below the 12 px title band fills the window — 480×258 at the windowed 480×270 size and
+the fullscreen screen otherwise — and draws the same stored spectrum as the LCD, sharing one poll
+rather than running a second analyzer: `views::view_visualization_field_filling` wraps
+`views::view_visualization_field_sized` in iced's responsive widget, so the field's columns divide
+its actual width and its bars and scope rows scale to its actual height. It builds one
+bottom-aligned column per analyzer bin, each `width / ANALYZER_BINS` wide
+(`VISUALIZATION_COLUMN_WIDTH = 480.0 / ANALYZER_BINS` in the windowed field). In `VisualizerMode::Spectrum` each column
 draws `bar_segments_for`'s twelve-step ramp from green at the rail to orange at the top and
 `visualizer_peak_marker_bottom_for`'s one-pixel gray peak marker; in `VisualizerMode::Scope` each
 column draws a one-pixel `theme::lcd_green()` marker at `scope_marker_top_for`'s row around the
-field midline; in `VisualizerMode::Off` the field stays black. The field keeps its fixed size
+field midline; in `VisualizerMode::Off` the field stays black. The field keeps its size
 without a spectrum, so the title band never moves. The field is wrapped in a `MouseArea` whose
 double click publishes `Message::ToggleVisualizationFullscreen`: the handler flips
 `WinampPlayer::visualization_fullscreen` and schedules `iced::window::set_mode` for the stored id —
@@ -1592,6 +1595,8 @@ scope_column_for, peak_marker_color}`;
 - `visualization_window_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `visualization_window_position_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `view_visualization_field_spans_the_window_with_one_column_per_bin` (in `src/ui/views/tests/visualization.rs`)
+- `view_visualization_field_scales_its_columns_and_bars_to_a_larger_window` (in `src/ui/views/tests/visualization.rs`)
+- `filling_visualization_field_fills_the_available_space` (in `src/ui/views/tests/visualization.rs`)
 - `view_visualization_field_spectrum_draws_a_ramp_bar_per_column` (in `src/ui/views/tests/visualization.rs`)
 - `view_visualization_field_draws_a_gray_peak_marker_above_a_fallen_bar` (in `src/ui/views/tests/visualization.rs`)
 - `view_visualization_field_scope_draws_the_waveform_markers` (in `src/ui/views/tests/visualization.rs`)

@@ -49,6 +49,7 @@ use super::transport::{
 };
 use super::visualization::{
     VISUALIZATION_COLUMN_WIDTH, VISUALIZATION_FIELD_HEIGHT, view_visualization_field,
+    view_visualization_field_filling, view_visualization_field_sized,
 };
 use super::{
     BALANCE_MAX, BALANCE_MIN, BALANCE_STEP, EQ_STEP, PANEL_TEXT_SIZE, TITLE_BAR_HEIGHT, VOLUME_MAX,

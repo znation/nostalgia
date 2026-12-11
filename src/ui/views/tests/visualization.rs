@@ -16,6 +16,24 @@ fn captured_field(
     (bounds, captured.0)
 }
 
+/// Lays out a visualization field at an explicit size, returning its bounds
+/// and every container it draws.
+fn captured_sized_field(
+    spectrum: Option<Spectrum>,
+    peaks: Option<Spectrum>,
+    mode: VisualizerMode,
+    width: f32,
+    height: f32,
+) -> (Rectangle, Vec<Rectangle>) {
+    let mut element: iced::Element<'_, Message, iced::Theme, ()> =
+        view_visualization_field_sized(spectrum, peaks, mode, width, height);
+    let (mut tree, node) = layout_capture::layout_tree(&mut element, &());
+    let bounds = node.bounds();
+    let mut captured = CapturedContainers::default();
+    layout_capture::apply_operation(&mut element, &(), &mut tree, &node, &mut captured);
+    (bounds, captured.0)
+}
+
 /// The containers that are one bin's full-height column slot.
 fn column_slots(containers: &[Rectangle]) -> Vec<Rectangle> {
     containers
@@ -26,6 +44,101 @@ fn column_slots(containers: &[Rectangle]) -> Vec<Rectangle> {
                 && (bounds.height - VISUALIZATION_FIELD_HEIGHT).abs() < 0.01
         })
         .collect()
+}
+
+// The usage reference says the field is scaled to the window, so a
+// fullscreen-sized field must divide its own width into one slot per bin and
+// scale every bar to its own height instead of keeping the windowed 480×258.
+#[test]
+fn view_visualization_field_scales_its_columns_and_bars_to_a_larger_window() {
+    let width = 960.0;
+    let height = 540.0;
+    let column_width = width / ANALYZER_BINS as f32;
+    let mut bars = [0.0; ANALYZER_BINS];
+    bars[0] = 1.0;
+    let spectrum = Spectrum {
+        bars,
+        ..Spectrum::default()
+    };
+
+    let (bounds, containers) = captured_sized_field(
+        Some(spectrum),
+        None,
+        VisualizerMode::Spectrum,
+        width,
+        height,
+    );
+    assert_eq!(bounds.width, width);
+    assert_eq!(bounds.height, height);
+
+    let slots: Vec<Rectangle> = containers
+        .iter()
+        .copied()
+        .filter(|slot| {
+            (slot.width - column_width).abs() < 0.01 && (slot.height - height).abs() < 0.01
+        })
+        .collect();
+    let mut xs: Vec<f32> = slots.iter().map(|slot| slot.x).collect();
+    xs.sort_by(f32::total_cmp);
+    xs.dedup_by(|a, b| (*a - *b).abs() < 0.01);
+    assert_eq!(
+        xs.len(),
+        ANALYZER_BINS,
+        "the larger field must draw one column per analyzer bin: {xs:?}"
+    );
+    for (index, pair) in xs.windows(2).enumerate() {
+        assert!(
+            (pair[1] - pair[0] - column_width).abs() < 0.01,
+            "column {index} and {index}+1 must divide the larger width evenly: {xs:?}"
+        );
+    }
+
+    let step = height / 12.0;
+    let first_column: Vec<Rectangle> = containers
+        .iter()
+        .copied()
+        .filter(|segment| {
+            (segment.width - column_width).abs() < 0.01
+                && segment.height <= step + 0.01
+                && segment.x < column_width - 0.01
+        })
+        .collect();
+    assert_eq!(
+        first_column.len(),
+        12,
+        "a full bar must still draw every ramp step: {first_column:?}"
+    );
+    assert!(
+        (first_column
+            .iter()
+            .map(|segment| segment.height)
+            .sum::<f32>()
+            - height)
+            .abs()
+            < 0.01,
+        "the steps must fill the larger field: {first_column:?}"
+    );
+}
+
+// The field the screen draws fills the space its window offers, which is what
+// lets the fullscreen window scale instead of leaving a small field in a
+// corner.
+#[test]
+fn filling_visualization_field_fills_the_available_space() {
+    let mut element: iced::Element<'_, Message, iced::Theme, ()> =
+        view_visualization_field_filling(None, None, VisualizerMode::Spectrum);
+    let (mut tree, node) = layout_capture::layout_tree(&mut element, &());
+    let mut captured = CapturedContainers::default();
+    layout_capture::apply_operation(&mut element, &(), &mut tree, &node, &mut captured);
+    let available = layout_capture::limits().max();
+    assert!(
+        captured.0.iter().any(|bounds| {
+            (bounds.width - available.width).abs() < 0.01
+                && (bounds.height - available.height).abs() < 0.01
+        }),
+        "the field container must fill the available space: {:?}",
+        captured.0
+    );
 }
 
 // The field fills the 480 px window body at the fixed height below its title

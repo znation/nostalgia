@@ -5,6 +5,33 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### The visualization field stays 480×258 in a fullscreen window (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom:** `docs/usage.md` says the visualization field is "scaled to the window", but a
+fullscreen visualization window draws only the windowed 480×258 field in its top-left corner;
+the rest of the screen stays empty chrome.
+
+**Reproduction:** `view_visualization_field` built its row and black container at the fixed
+`VISUALIZATION_FIELD_WIDTH`/`VISUALIZATION_FIELD_HEIGHT` regardless of the space the window
+offered, so a layout at any size larger than 480×270 still produced a 480×258 container. The new
+`filling_visualization_field_fills_the_available_space` test lays out the field the screen now
+draws and fails against that fixed tree, where every captured container is 480×258.
+
+**Cause:** `screen::visualization::view_visualization` called the fixed-size field builder;
+nothing fed the window's available size into the column pitch or the bar heights.
+
+**Fix:** `views::view_visualization_field_sized` now takes the field width and height, divides the
+width into `ANALYZER_BINS` columns, and scales every bar and scope row to the height.
+`view_visualization_field` keeps the windowed 480×258 defaults, and
+`view_visualization_field_filling` wraps the sized field in iced's responsive widget; the
+visualization window now uses that filling builder, so fullscreen scales with the screen.
+`view_visualization_field_scales_its_columns_and_bars_to_a_larger_window` pins the 960×540 result.
+
+**Validation gap:** unclear-invariant — the usage reference said the field scaled to the window
+while `docs/invariants.md` pinned only the windowed 480×258 field, so the intended fullscreen
+guarantee had to be reconstructed before the scaling test could be written; the invariant now
+states that the field fills its window.
+
 ### A stale window-open confirmation replaces a newer playlist or visualization window id (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Open the playlist or visualization window, close it, and reopen it before the first
