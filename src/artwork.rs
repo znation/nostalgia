@@ -8,9 +8,11 @@
 //! keyed by URL: an artwork URL Apple supplied for one track is also the URL
 //! for every other track on that album, so reopening the panel is a cache hit.
 //! A failed fetch is cached as a miss too, so a dead URL is not retried on
-//! every open.
+//! every open. The cache is bounded to [`MAX_ARTWORK_ENTRIES`] covers, oldest
+//! first out, so browsing many albums does not retain every image for the
+//! life of the process.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -34,12 +36,30 @@ const ARTWORK_TIMEOUT: Duration = Duration::from_secs(10);
 /// attributed to `nostalgia-artwork` rather than to an unnamed thread.
 const ARTWORK_THREAD_NAME: &str = "nostalgia-artwork";
 
+/// The most fetched artworks the cache retains.
+///
+/// Each entry holds an encoded image (up to [`MAX_ARTWORK_BYTES`]), and a
+/// session that opens File info for many albums would otherwise keep every
+/// cover for the life of the process. Past this bound the oldest recorded
+/// entry is dropped, so the cache stays bounded without forgetting the covers
+/// the panel has shown most recently.
+const MAX_ARTWORK_ENTRIES: usize = 32;
+
+/// The cached entries plus their recording order: a bounded cache needs both
+/// the handles and the order to evict, held under one lock so they stay in
+/// step.
+#[derive(Default)]
+struct CacheState {
+    entries: HashMap<String, Option<Handle>>,
+    order: VecDeque<String>,
+}
+
 /// The process-wide cache of fetched artworks, plus the failed URLs that must
 /// not be retried. `None` records a URL whose fetch failed or whose body was
 /// not a usable image; `Some` holds the encoded bytes the panel draws.
 #[derive(Default)]
 pub(crate) struct ArtworkCache {
-    entries: Mutex<HashMap<String, Option<Handle>>>,
+    state: Mutex<CacheState>,
     /// The URLs whose fetch is in flight. A second open while one runs must
     /// not start another request for the same image.
     pending: Mutex<HashSet<String>>,
@@ -55,12 +75,12 @@ impl ArtworkCache {
     /// fetch failed. A failed URL stays known through [`Self::contains`], so
     /// the panel can skip re-fetching it.
     pub(crate) fn get(&self, url: &str) -> Option<Handle> {
-        self.lock().get(url).cloned().flatten()
+        self.lock().entries.get(url).cloned().flatten()
     }
 
     /// Whether `url` has been looked up already, successfully or not.
     pub(crate) fn contains(&self, url: &str) -> bool {
-        self.lock().contains_key(url)
+        self.lock().entries.contains_key(url)
     }
 
     /// Claims `url` for a fetch, returning `false` when it is already cached
@@ -77,11 +97,20 @@ impl ArtworkCache {
     /// in-flight claim on it.
     pub(crate) fn record(&self, url: String, handle: Option<Handle>) {
         self.pending_lock().remove(&url);
-        self.lock().insert(url, handle);
+        let mut state = self.lock();
+        if state.entries.insert(url.clone(), handle).is_none() {
+            state.order.push_back(url);
+        }
+        while state.order.len() > MAX_ARTWORK_ENTRIES {
+            let Some(oldest) = state.order.pop_front() else {
+                break;
+            };
+            state.entries.remove(&oldest);
+        }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Option<Handle>>> {
-        self.entries
+    fn lock(&self) -> std::sync::MutexGuard<'_, CacheState> {
+        self.state
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
@@ -188,6 +217,19 @@ mod tests {
         assert!(!cache.begin("https://example.test/art.jpg"));
         cache.record("https://example.test/art.jpg".to_string(), Some(handle()));
         assert!(!cache.begin("https://example.test/art.jpg"));
+    }
+
+    // A session that opens File info for many albums otherwise pins every
+    // cover's encoded bytes in the process-wide cache until the app exits.
+    #[test]
+    fn the_cache_keeps_at_most_the_cap_and_evicts_the_oldest() {
+        let cache = ArtworkCache::new();
+        for index in 0..=32 {
+            cache.record(format!("https://example.test/{index}.jpg"), Some(handle()));
+        }
+        assert_eq!(cache.lock().entries.len(), 32);
+        assert!(!cache.contains("https://example.test/0.jpg"));
+        assert!(cache.contains("https://example.test/32.jpg"));
     }
 
     #[test]

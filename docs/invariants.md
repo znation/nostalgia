@@ -3046,7 +3046,9 @@ The `Preferences...` row and the Preferences panel added 2026-12-11 by the featu
   any request, and the artwork agent carries `ARTWORK_TIMEOUT`, follows no redirect, disables
   the proxy, and resolves through `PublicAddressResolver`, so a hostname that resolves to an
   internal address is refused before the connection. A panel reopened while a fetch is in flight
-  schedules no second fetch, and a dead URL is not retried.
+  schedules no second fetch, and a dead URL is not retried. The cache retains at most
+  `artwork::MAX_ARTWORK_ENTRIES` (32) entries, evicting the oldest recorded URL first, so a long
+  session that opens File info for many albums cannot keep every downloaded cover in memory.
 - A plain or Shift-held Escape press also closes it (see `## Transient panel dismissal`).
 - While the flag holds outside shade mode and the resolution (`WinampPlayer::file_info_track`)
   returns a track, `views::view_file_info_overlay`
@@ -3133,6 +3135,7 @@ note_edit_submitted, save_note}`, `artwork::{ArtworkCache, load}`, `library::Son
 - `file_info_overlay_draws_the_cover_art_when_a_handle_is_available` (in `src/ui/views/tests/file_info.rs`)
 - `fetch_refuses_an_unsafe_artwork_url_before_any_request` (in `src/artwork.rs`)
 - `the_artwork_agent_refuses_a_hostname_that_resolves_to_loopback` (in `src/artwork.rs`)
+- `the_cache_keeps_at_most_the_cap_and_evicts_the_oldest` (in `src/artwork.rs`)
 - `songs_from_album_maps_the_artwork_url_at_the_fixed_panel_size` (in `src/apple_music/rest/tests/song_attributes.rs`)
 - `songs_from_album_maps_no_artwork_when_absent_or_blank` (in `src/apple_music/rest/tests/song_attributes.rs`)
 - `songs_from_album_keeps_an_artwork_url_without_the_size_template` (in `src/apple_music/rest/tests/song_attributes.rs`)
