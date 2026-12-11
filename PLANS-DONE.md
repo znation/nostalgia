@@ -5,6 +5,45 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Gapless preview advance (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
+
+**Why:** every advance pays a full download-and-decode gap: `handle_play`
+(`src/audio/player/worker.rs:388`) fetches the URL after the previous preview
+ends, so Next and the auto-advance both stall in silence. rodio 0.22's
+`Player::append` (`rodio-0.22.2/src/player.rs:104`) queues a source on the live
+player, and the preview cache (`preview::PreviewCache`) already holds bodies.
+
+**Approach:** add `Command::Preload(url)` to the worker: download and decode
+through the existing `download_and_decode_cached` path and hold the decoded
+source. The UI issues Preload right after a `TrackPlayed` commit with the
+successor's preview URL (`forward_track_id` in
+`src/ui/handlers/playback/stepping.rs` already names it). On the next advance,
+`Play` finds a matching preload and `append`s it to the live player instead of
+stopping and swapping; a superseded or mismatched preload is dropped like a
+superseded play. Gapless across separate AAC preview files is not sample-exact,
+but the download/decode gap disappears.
+
+**Files touched:** `src/audio/player/worker.rs`, `src/audio/player/rodio_player.rs`
+(`WorkerPlayer::append`), `src/audio.rs` (seam `preload`),
+`src/ui/handlers/playback/stepping.rs`, tests.
+
+**Acceptance:** with a fake backend, playing A then advancing issues Preload(B)
+after A commits and the advance appends B without a Stop; a Preload the user
+superseded (Next twice) is dropped and the second advance downloads normally;
+`make check` passes.
+
+**Built 2026-12-11:** the UI half lives in `track_played`
+(`src/ui/handlers/playback.rs`), where the `TrackPlayed` commit already holds the
+showing list and generation — `stepping.rs` only lends `forward_track_id`. The
+matched preload is appended to the live player only once its previous preview has
+drained (the queue is empty); while the previous preview is still sounding — a
+mid-track Next — the held preview installs through the same fresh-player swap a
+normal play uses, so the switch stays immediate instead of queueing the new audio
+behind the unfinished track. `RodioPlayer`'s format and length cells follow the
+latest append so the LCD's status row and the seek bar describe the sounding
+preview; a stop, a mismatched play, a queued newer play during the download, and a
+failed download all drop the held preview.
+
 ### Title formatting string (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
 
 **Why:** the window title (`src/ui/player/presentation.rs::window_title`) and

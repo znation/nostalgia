@@ -7,7 +7,7 @@
 //! query gates be exercised without an output device.
 
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use rodio::Source;
@@ -39,12 +39,15 @@ pub(in crate::audio) struct RodioPlayer {
     player: rodio::Player,
     balance: Arc<AtomicU32>,
     equalizer: Arc<EqSettings>,
-    /// The format of the preview appended to this player, set once because
-    /// each played track builds a fresh player.
-    format: OnceLock<PlaybackFormat>,
-    /// The appended preview's own length, set once beside the format. It can
-    /// be absent even with a player loaded when the source cannot report it.
-    duration: OnceLock<Option<Duration>>,
+    /// The format of the preview appended to this player, set by the latest
+    /// append. Each played track builds a fresh player, but a gapless advance
+    /// appends the next preview to the live one, so the cell updates with
+    /// every append instead of being set once.
+    format: Mutex<Option<PlaybackFormat>>,
+    /// The appended preview's own length, set beside the format by the latest
+    /// append. The outer option says a preview is loaded; the inner one can
+    /// be absent even then, when the source cannot report a length.
+    duration: Mutex<Option<Option<Duration>>>,
     /// The mono window every sample this player pulls is recorded into for
     /// the LCD visualizer.
     spectrum: Arc<SpectrumMeter>,
@@ -59,10 +62,22 @@ impl RodioPlayer {
             player,
             balance: Arc::new(AtomicU32::new(0.0_f32.to_bits())),
             equalizer: Arc::new(EqSettings::default()),
-            format: OnceLock::new(),
-            duration: OnceLock::new(),
+            format: Mutex::new(None),
+            duration: Mutex::new(None),
             spectrum: Arc::new(SpectrumMeter::default()),
         }
+    }
+
+    /// Overwrites `cell` with `value`, so a gapless advance's second append
+    /// reports the new preview's own format and length. A poisoned lock keeps
+    /// the guard value, matching the seam's other mutex reads.
+    fn store_cell<T>(cell: &Mutex<Option<T>>, value: Option<T>) {
+        *cell.lock().unwrap_or_else(PoisonError::into_inner) = value;
+    }
+
+    /// Reads one of the two cells above, poisoned locks keeping the guard.
+    fn load_cell<T: Clone>(cell: &Mutex<Option<T>>) -> Option<T> {
+        cell.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
     /// Wraps `source` in the meter and equalizer chain and appends it, setting
@@ -73,8 +88,11 @@ impl RodioPlayer {
     where
         S: Source<Item = f32> + Send + 'static,
     {
-        let _ = self.format.set(format_for_source(&source, encoded_bytes));
-        let _ = self.duration.set(duration_for_source(&source));
+        Self::store_cell(
+            &self.format,
+            Some(format_for_source(&source, encoded_bytes)),
+        );
+        Self::store_cell(&self.duration, Some(duration_for_source(&source)));
         let metered = MeterSource::new(source, Arc::clone(&self.spectrum));
         let equalized = EqSource::new(metered, Arc::clone(&self.equalizer));
         self.player
@@ -96,8 +114,8 @@ impl RodioPlayer {
                 player,
                 balance: Arc::new(AtomicU32::new(0.0_f32.to_bits())),
                 equalizer: Arc::new(EqSettings::default()),
-                format: OnceLock::new(),
-                duration: OnceLock::new(),
+                format: Mutex::new(None),
+                duration: Mutex::new(None),
                 spectrum,
             },
             queue,
@@ -107,11 +125,14 @@ impl RodioPlayer {
     /// Sets the format cell the way an append does, without needing a decoded
     /// preview.
     pub(in crate::audio) fn mark_loaded_for_test(&self) {
-        let _ = self.format.set(PlaybackFormat {
-            sample_rate_hz: 44_100,
-            channels: 1,
-            bitrate_kbps: None,
-        });
+        Self::store_cell(
+            &self.format,
+            Some(PlaybackFormat {
+                sample_rate_hz: 44_100,
+                channels: 1,
+                bitrate_kbps: None,
+            }),
+        );
     }
 }
 
@@ -142,24 +163,24 @@ impl WorkerPlayer for RodioPlayer {
     }
 
     fn duration(&self) -> Option<Duration> {
-        self.duration.get().copied().flatten()
+        Self::load_cell(&self.duration).flatten()
     }
 
     fn playback_format(&self) -> Option<PlaybackFormat> {
-        self.format.get().copied()
+        Self::load_cell(&self.format)
     }
 
     fn spectrum(&self) -> Option<Spectrum> {
         // The format cell is set only after a preview is appended, so a player
         // without one (before its append, or after a stop) reports nothing
         // rather than a window that still holds older audio.
-        spectrum_for_loaded_player(self.format.get().is_some(), &self.spectrum)
+        spectrum_for_loaded_player(Self::load_cell(&self.format).is_some(), &self.spectrum)
     }
 
     fn is_finished(&self) -> bool {
         // `empty` also holds before a preview is ever appended, so the format
         // gate keeps a fresh player from reporting a finished preview.
-        self.format.get().is_some() && self.player.empty()
+        Self::load_cell(&self.format).is_some() && self.player.empty()
     }
 
     fn set_equalizer(&self, equalizer: EqSnapshot) {

@@ -865,3 +865,15 @@ fn meter_clear_keeps_the_partial_downmix_frame() {
         "the frame spanning the clear must stay in phase"
     );
 }
+
+// A rejected preload download's report must name the URL it tried and the
+// cause, matching the play report's shape so the two failure lines read
+// alike. `{url:?}` is `String`'s `Debug` form, so a URL with control
+// characters reads as escaped text.
+#[test]
+fn preload_failure_report_names_the_url_and_the_cause() {
+    assert_eq!(
+        preload_failure_report("https://example.com/preview?u=v", &"download failed"),
+        "audio preload failed for \"https://example.com/preview?u=v\": download failed"
+    );
+}

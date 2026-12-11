@@ -22,6 +22,11 @@ impl AudioOutput for SilentOutput {
         Ok(())
     }
 
+    fn preload(&self, url: &str) -> Result<(), AppleMusicError> {
+        println!("Audio output is silent; not preloading {url:?}");
+        Ok(())
+    }
+
     fn pause(&self) -> Result<(), AppleMusicError> {
         println!("Audio output is silent; nothing to pause");
         Ok(())

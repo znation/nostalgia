@@ -3597,6 +3597,56 @@ stores the body the download produced.
 - `preview_cache_keeps_only_the_last_url_and_never_caches_a_failed_load` (in `src/audio/tests/preview_download.rs`)
 - `a_cached_preview_replays_the_same_decodable_body_without_the_server` (in `src/audio/tests/preview_download.rs`)
 
+## Preview preload
+
+**Guarantee.** The moment a play commits, the UI asks the audio backend to download and decode the
+preview of the song the next advance would select — the same `forward_track_id` pick the preview-end
+advance and Next share — so the advance appends an already-decoded preview instead of paying a
+full download-and-decode gap. The pick is advisory: the worker holds at most one decoded preview,
+keyed by its URL, and any other `Play`, a `Stop`, a queued `Play` or `Stop` that arrives while the
+preload downloads, and a failed download drop it unheard, so the actual selection downloads
+normally exactly as it did before preloading existed. A `Play` naming the held URL installs the
+held preview without a download: appended to the live player once its previous preview has played
+to its end (the queue is empty, so the append starts immediately, the player keeps its gain,
+balance, and equalizer, and it is left playing), or through the same fresh-player swap a normal
+play uses while the previous preview is still sounding, so a mid-track Next still replaces the
+audio right away. The player's format and length cells follow the latest append, so the LCD's
+status row and the seek bar's scale describe the preview now sounding, not the one that just
+ended. A preload URL is validated exactly like a play's preview URL before it can reach the
+backend's network fetch; a rejected URL or a closed backend is logged by the UI without touching
+the committed play, and a failed preload download is logged on the worker and dropped, never
+surfaced as a play error. Preloading touches no shared state.
+
+**Enforced by.** `audio::player::worker::Command::Preload` and the hold/supersede rules in
+`serve_commands` plus `install_preloaded` and `preload_failure_report` in
+`src/audio/player/worker.rs`; `audio::AudioOutput::preload` in `src/audio.rs` defaults to a
+no-op, `RodioOutput::preload` sends the command, and `RodioPlayer`'s format and length cells in
+`src/audio/player/rodio_player.rs` are overwritten by every `append`, so a gapless advance's
+second append reports the new preview. `SilentOutput::preload` logs and succeeds.
+`AppleMusicService::preload_preview` in `src/apple_music/playback/output.rs` validates the URL
+with the play guard and forwards to the backend without touching shared state.
+`handlers::playback::track_played` in `src/ui/handlers/playback.rs` picks the successor with
+`handlers::playback::stepping::forward_track_id` after a committed play and logs a rejected
+preload request; the `RecordingAudio` fake records `AudioCall::Preload` so the service and UI
+tests can pin the forwarding.
+
+**Pinned by.**
+- `a_matching_preload_advances_gaplessly_without_a_stop_or_download` (in `src/audio/tests/worker.rs`)
+- `a_matching_preload_still_swaps_players_while_the_previous_plays` (in `src/audio/tests/worker.rs`)
+- `a_preload_superseded_by_a_newer_queued_play_is_dropped` (in `src/audio/tests/worker.rs`)
+- `a_preload_a_mismatched_play_supersedes_is_dropped` (in `src/audio/tests/worker.rs`)
+- `a_stop_drops_a_held_preload` (in `src/audio/tests/worker.rs`)
+- `a_failed_preload_is_dropped_and_the_next_play_downloads_normally` (in `src/audio/tests/worker.rs`)
+- `a_second_append_updates_the_reported_format_and_duration` (in `src/audio/tests/worker.rs`)
+- `preload_failure_report_names_the_url_and_the_cause` (in `src/audio/tests/sources.rs`)
+- `preload_preview_forwards_the_url_to_the_audio_backend` (in `src/apple_music/tests/audio_forwarding.rs`)
+- `preload_preview_rejects_a_url_the_play_guard_rejects` (in `src/apple_music/tests/audio_forwarding.rs`)
+- `a_committed_play_preloads_the_successors_preview_url` (in `src/ui/tests/preview_end_tests.rs`)
+- `a_failed_play_preloads_nothing` (in `src/ui/tests/preview_end_tests.rs`)
+- `a_superseded_play_preloads_nothing` (in `src/ui/tests/preview_end_tests.rs`)
+- `the_last_song_preloads_its_own_url_because_next_replays_it` (in `src/ui/tests/preview_end_tests.rs`)
+- `a_successor_without_a_preview_url_preloads_nothing` (in `src/ui/tests/preview_end_tests.rs`)
+
 ## Preview host guard
 
 **Guarantee.** A preview URL handed to the audio backend may reach only an address

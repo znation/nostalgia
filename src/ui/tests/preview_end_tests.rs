@@ -399,3 +399,125 @@ fn preview_end_with_a_stale_epoch_or_pending_transition_is_dropped() {
         },
     );
 }
+
+// The successor the next advance would pick gets its preview preloaded the
+// moment a play commits, so the advance appends an already-decoded preview
+// instead of stalling on a download: from song-1 the pick is song-2, so the
+// recording backend must see song-2's URL asked for.
+#[test]
+fn a_committed_play_preloads_the_successors_preview_url() {
+    let (recording, mut player, state) = player_with_recording();
+    player.songs.items = stepping_songs();
+    player.songs.items[0].preview_url = Some("https://example.test/one.m4a".to_string());
+    player.songs.items[1].preview_url = Some("https://example.test/two.m4a".to_string());
+
+    record_a_play(&mut player, &state, "song-1");
+
+    assert_eq!(
+        recording.calls(),
+        vec![AudioCall::Preload(
+            "https://example.test/two.m4a".to_string()
+        )]
+    );
+}
+
+// A failed play committed nothing, so there is no current track whose
+// successor the next advance would play and the preload must not fire.
+#[test]
+fn a_failed_play_preloads_nothing() {
+    let (recording, mut player, state) = player_with_recording();
+    player.songs.items = stepping_songs();
+    player.songs.items[0].preview_url = Some("https://example.test/one.m4a".to_string());
+    player.songs.items[1].preview_url = Some("https://example.test/two.m4a".to_string());
+    {
+        let mut state = state.blocking_lock();
+        state.current_track = Some("song-1".to_string());
+        state.is_playing = true;
+    }
+    let generation = player
+        .plays_generation
+        .load(std::sync::atomic::Ordering::SeqCst);
+
+    let _ = update(
+        &mut player,
+        Message::TrackPlayed {
+            generation,
+            committed: false,
+        },
+    );
+
+    assert!(
+        recording.calls().is_empty(),
+        "a failed play must not preload"
+    );
+}
+
+// A play a newer selection superseded committed nothing either: its stale
+// generation is skipped exactly like the play history's recording is.
+#[test]
+fn a_superseded_play_preloads_nothing() {
+    let (recording, mut player, state) = player_with_recording();
+    player.songs.items = stepping_songs();
+    player.songs.items[0].preview_url = Some("https://example.test/one.m4a".to_string());
+    player.songs.items[1].preview_url = Some("https://example.test/two.m4a".to_string());
+    {
+        let mut state = state.blocking_lock();
+        state.current_track = Some("song-1".to_string());
+        state.is_playing = true;
+    }
+    let stale = player
+        .plays_generation
+        .load(std::sync::atomic::Ordering::SeqCst);
+    RequestGeneration::issue(&player.plays_generation);
+
+    let _ = update(
+        &mut player,
+        Message::TrackPlayed {
+            generation: stale,
+            committed: true,
+        },
+    );
+
+    assert!(
+        recording.calls().is_empty(),
+        "a superseded play must not preload"
+    );
+}
+
+// With Repeat off, the last song's forward pick re-lands on the current song
+// (a preview end there stops, but Next replays it), so the preload holds the
+// current song's own URL — the replay then starts without a download.
+#[test]
+fn the_last_song_preloads_its_own_url_because_next_replays_it() {
+    let (recording, mut player, state) = player_with_recording();
+    player.songs.items = stepping_songs();
+    for song in &mut player.songs.items {
+        song.preview_url = Some("https://example.test/preview.m4a".to_string());
+    }
+
+    record_a_play(&mut player, &state, "song-3");
+
+    assert_eq!(
+        recording.calls(),
+        vec![AudioCall::Preload(
+            "https://example.test/preview.m4a".to_string()
+        )]
+    );
+}
+
+// A successor without a preview asset cannot be preloaded: the URL the
+// backend would fetch does not exist, and a play of that song stops the
+// transport instead of starting audio.
+#[test]
+fn a_successor_without_a_preview_url_preloads_nothing() {
+    let (recording, mut player, state) = player_with_recording();
+    player.songs.items = stepping_songs();
+    player.songs.items[0].preview_url = Some("https://example.test/one.m4a".to_string());
+
+    record_a_play(&mut player, &state, "song-1");
+
+    assert!(
+        recording.calls().is_empty(),
+        "no successor URL means no preload"
+    );
+}

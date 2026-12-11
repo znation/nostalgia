@@ -18,6 +18,8 @@ use crate::state::AppState;
 use crate::ui::loading::{
     PLAY_TIMEOUT, RequestGeneration, play_failure_report, play_into, transport_into,
 };
+
+use self::stepping::forward_track_id;
 use crate::ui::views;
 use crate::ui::{CurrentView, Message, WinampPlayer};
 
@@ -326,6 +328,7 @@ pub(in crate::ui) fn track_played(
     end_position_transition(player);
     if generation == player.plays_generation.load(Ordering::SeqCst) {
         let state = player.state.blocking_lock();
+        let mut successor_url: Option<String> = None;
         if committed && let Some(current) = state.current_track.as_deref() {
             player.play_history.record(current);
             let items = match player.current_view {
@@ -334,6 +337,23 @@ pub(in crate::ui) fn track_played(
                 _ => &player.songs.items,
             };
             player.shuffle_round.record(current, items);
+            // The next advance would play the song the same pick the
+            // preview-end advance makes selects, so ask the backend to
+            // download and decode its preview now, while this one still
+            // plays: the advance then appends a held preview instead of
+            // stalling on a fetch. Advisory — the pick is a prediction, and a
+            // stale one costs only a dropped download on the backend. The
+            // successor's URL is cloned out so the call can run after the
+            // list borrow ends.
+            successor_url = forward_track_id(
+                items,
+                Some(current),
+                state.shuffle,
+                state.repeat,
+                &player.shuffle_round,
+            )
+            .and_then(|track_id| items.iter().find(|song| song.id == track_id))
+            .and_then(|song| song.preview_url.clone());
             // The committed play also feeds the signed-out Recently Played
             // list — but only when the showing list can name the track's
             // song. A committed play whose track is absent from the showing
@@ -353,8 +373,29 @@ pub(in crate::ui) fn track_played(
             Some(current) => player.known_tracks.retain(|id, _| id == current),
             None => player.known_tracks.clear(),
         }
+        drop(state);
+        // The preload forwards outside the state lock: it is a non-blocking
+        // backend send, but holding the lock across it would make the UI
+        // thread's shared state wait on the audio channel's mutex for no
+        // reason. A rejected URL or a closed backend is logged without
+        // touching the committed play; the next advance downloads normally.
+        if let Some(url) = successor_url
+            && let Err(error) = player.apple_music_service.preload_preview(&url)
+        {
+            eprintln!("{}", preload_failure_report(&url, &error));
+        }
     }
     Task::none()
+}
+
+/// The report for a rejected preload request: names the URL the UI asked the
+/// backend to hold and the backend's cause, so a failed preload's stderr line
+/// says which asset failed rather than only that a preload failed. `url` is
+/// echoed with `Debug` (matching the play report) so a value with control
+/// characters reads as escaped text. Pure, like the other report helpers, so
+/// the contract is testable without capturing stderr.
+fn preload_failure_report(url: &str, error: &impl std::fmt::Display) -> String {
+    format!("preview preload of {url:?} failed: {error}")
 }
 
 /// The marquee timer only advances the title window, and it runs only while

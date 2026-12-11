@@ -174,3 +174,39 @@ async fn set_output_equalizer_forwards_to_the_audio_backend() {
     assert_eq!(state.eq_preamp(), 0.0);
     assert_eq!(state.eq_bands(), [0.0; crate::equalizer::BAND_COUNT]);
 }
+
+// `preload_preview` forwards the URL to the injected backend without touching
+// the shared state: the preload is advisory, and the UI already decided which
+// successor's preview to hold.
+#[tokio::test]
+async fn preload_preview_forwards_the_url_to_the_audio_backend() {
+    let recording = Arc::new(RecordingAudio::default());
+    let (service, state) = service_with_audio(Arc::clone(&recording) as Arc<dyn AudioOutput>);
+
+    service.preload_preview(PREVIEW_URL).unwrap();
+
+    assert_eq!(
+        recording.calls(),
+        vec![AudioCall::Preload(PREVIEW_URL.to_string())]
+    );
+    assert_eq!(*state.lock().await, AppState::default());
+}
+
+// A preload URL reaches the backend's network fetch, so it is validated
+// exactly like a play's preview URL: a cleartext URL is rejected before it
+// can be queued, and the backend records nothing.
+#[tokio::test]
+async fn preload_preview_rejects_a_url_the_play_guard_rejects() {
+    let recording = Arc::new(RecordingAudio::default());
+    let (service, _state) = service_with_audio(Arc::clone(&recording) as Arc<dyn AudioOutput>);
+
+    assert!(
+        service
+            .preload_preview("http://example.test/preview.m4a")
+            .is_err()
+    );
+    assert!(
+        recording.calls().is_empty(),
+        "a rejected URL must never reach the audio backend"
+    );
+}

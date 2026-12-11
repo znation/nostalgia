@@ -13,7 +13,8 @@ use super::player::seek::{
     SeekablePlayer, clamp_seek, seek_failure_report, seek_player, seek_target,
 };
 use super::player::worker::{
-    Command, WorkerPlayer, await_device_ready, playback_failure_report, serve_commands,
+    Command, WorkerPlayer, await_device_ready, playback_failure_report, preload_failure_report,
+    serve_commands,
 };
 use super::player::{DEVICE_OPEN_TIMEOUT, WORKER_QUERY_TIMEOUT};
 use super::preview::{
@@ -44,6 +45,7 @@ use ureq::unversioned::transport::NextTimeout;
 fn every_command(output: &dyn AudioOutput) -> Vec<(&'static str, Result<(), AppleMusicError>)> {
     vec![
         ("play", output.play(PREVIEW_URL)),
+        ("preload", output.preload(PREVIEW_URL)),
         ("pause", output.pause()),
         ("resume", output.resume()),
         ("stop", output.stop()),

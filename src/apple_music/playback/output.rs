@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use crate::audio;
 
+use super::super::validation::ensure_preview_url_is_valid;
 use super::super::{AppleMusicError, AppleMusicService};
 
 impl AppleMusicService {
@@ -109,6 +110,34 @@ impl AppleMusicService {
     /// the request.
     pub(crate) fn seek_output_to(&self, position: Duration) -> Result<(), AppleMusicError> {
         self.audio.seek_to(position)
+    }
+
+    /// Asks the audio backend to download and decode `url`'s preview now and
+    /// hold it, so the next [`play_track`](Self::play_track) of the same URL
+    /// starts without the download-and-decode wait. The UI calls it right
+    /// after a play commits, naming the successor the next advance would
+    /// select, so the advance appends an already-decoded preview instead of
+    /// stalling on a fetch. Advisory only: a preload the UI never plays is
+    /// dropped by the next play or stop, a failed preload is logged on the
+    /// worker (the caller cannot observe the asynchronous fetch), and the
+    /// next play downloads normally either way.
+    ///
+    /// `url` is validated exactly as a play's preview URL is: it reaches the
+    /// backend's network fetch, so a blank or cleartext URL, an internal
+    /// address literal, a numeric host, or a value carrying a control
+    /// character is rejected before it can be queued, and the caller logs the
+    /// rejection without touching shared state.
+    ///
+    /// Synchronous, and touches no shared state:
+    /// [`crate::audio::AudioOutput::preload`] is a non-blocking channel send.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when `url` is not an `https` URL with
+    /// an acceptable host or the audio backend cannot accept the request.
+    pub(crate) fn preload_preview(&self, url: &str) -> Result<(), AppleMusicError> {
+        ensure_preview_url_is_valid(Some(url))?;
+        self.audio.preload(url)
     }
 
     /// Reports the loaded preview's own length, or `None` when no preview is

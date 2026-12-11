@@ -81,6 +81,25 @@ pub trait AudioOutput: Send + Sync {
     /// there instead.
     fn play(&self, url: &str) -> Result<(), AppleMusicError>;
 
+    /// Downloads and decodes `url`'s preview now and holds it, so a later
+    /// [`play`](Self::play) of the same URL starts without the
+    /// download-and-decode wait — the gap a track advance otherwise pays.
+    /// Advisory only: a preload the caller never plays is dropped by the next
+    /// play, stop, or newer preload, and a failed preload is logged on the
+    /// backend rather than surfaced here, because the caller cannot observe
+    /// the asynchronous fetch and the next play downloads normally either
+    /// way. The default keeps every existing implementor compiling without a
+    /// preload of its own.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when the backend cannot accept the
+    /// request (see [`AudioOutput::play`]).
+    fn preload(&self, url: &str) -> Result<(), AppleMusicError> {
+        let _ = url;
+        Ok(())
+    }
+
     /// Pauses the current audio, keeping it ready to resume.
     ///
     /// # Errors

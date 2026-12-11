@@ -26,6 +26,12 @@ const MAX_CONSECUTIVE_FETCH_FAILURES: u32 = 5;
 pub(in crate::audio) enum Command {
     /// Download, decode, and play the URL, replacing the current player.
     Play(String),
+    /// Download and decode the URL now and hold the decoded preview, so the
+    /// next [`Command::Play`] of the same URL can start without waiting for a
+    /// download. A held preload is dropped by any [`Command::Play`] (matched
+    /// or not), a [`Command::Stop`], and a `Preload` a queued `Play` or
+    /// `Stop` supersedes while it downloads.
+    Preload(String),
     /// Pause the current player.
     Pause,
     /// Resume the current player, if one is loaded.
@@ -215,6 +221,15 @@ fn with_player<P>(player: &Option<P>, act: impl FnOnce(&P)) {
 /// production passes `rodio::Player::connect_new` over the opened device and
 /// [`download_and_decode_cached`] over [`preview_agent`].
 ///
+/// A `Preload` the UI issues after a play commit downloads and decodes the
+/// likely successor while the current preview still plays, so the next
+/// advance does not pay that wait: when the queued `Play` names the held
+/// URL, the worker installs the held preview instead of fetching. A preload
+/// the UI has moved past — a `Play` of another URL, a `Stop`, or a queued
+/// `Play` or `Stop` that arrives while the preload downloads — is dropped
+/// unheard, exactly like a superseded play, and the actual selection
+/// downloads normally.
+///
 /// A failed `Play` download stops and drops the previous player before
 /// logging. By the time the worker downloads a selection, `play_track` has
 /// already committed it as the current track, so leaving the previous player
@@ -254,6 +269,10 @@ pub(in crate::audio) fn serve_commands<P, D>(
     // selection the UI already shows as playing. Reset by a `Play` that does
     // not fail or a `Stop`.
     let mut failed_fetches: u32 = 0;
+    // The last successfully fetched `Preload`, keyed by its URL, ready for a
+    // matching `Play` to install without a download. At most one is held, so
+    // the memory stays bounded by one decoded preview.
+    let mut preload: Option<(String, D)> = None;
     loop {
         let command = match queued.pop_front() {
             Some(command) => command,
@@ -276,18 +295,57 @@ pub(in crate::audio) fn serve_commands<P, D>(
                 // still answered.
                 drain_pending(&receiver, &mut queued);
                 if superseded_before_any_reply(&queued) {
+                    // Whatever the UI moved past this selection for can no
+                    // longer be the next thing played, so the held preload —
+                    // matched to this selection or not — is dropped unheard.
+                    preload = None;
                     continue;
                 }
-                let failed = handle_play(
-                    &url,
-                    &receiver,
-                    &mut queued,
-                    &mut player,
-                    settings,
-                    &create_player,
-                    &fetch,
-                );
+                // A held preload naming this URL installs without a download:
+                // appended to the ended live player for a gapless advance, or
+                // through the fresh-player swap when the previous preview is
+                // still playing (a mid-track Next), so the switch stays
+                // immediate. Any other `Play` supersedes the preload — a
+                // different URL or a missing one downloads normally.
+                let matched = preload.take().filter(|(held, _)| *held == url);
+                let failed = match matched {
+                    Some((_, preview)) => {
+                        install_preloaded(&mut player, settings, &create_player, preview);
+                        false
+                    }
+                    None => handle_play(
+                        &url,
+                        &receiver,
+                        &mut queued,
+                        &mut player,
+                        settings,
+                        &create_player,
+                        &fetch,
+                    ),
+                };
                 failed_fetches = if failed { failed_fetches + 1 } else { 0 };
+            }
+            Command::Preload(url) => {
+                // The download runs here, so commands issued while it runs
+                // wait in the channel; drain them once it finishes and drop
+                // the result when a queued `Play` or `Stop` supersedes it —
+                // the UI has already committed a newer state, so holding the
+                // preview would only delay the next install. A failed preload
+                // is logged and dropped: the next `Play` of the URL then
+                // downloads normally, as it did before the preload existed.
+                let fetched = fetch(&url);
+                drain_pending(&receiver, &mut queued);
+                let superseded = queued
+                    .iter()
+                    .any(|command| matches!(command, Command::Play(_) | Command::Stop));
+                preload = None;
+                match fetched {
+                    Ok(preview) if !superseded => preload = Some((url, preview)),
+                    Ok(_) => {}
+                    Err(error) => {
+                        eprintln!("{}", preload_failure_report(&url, &error));
+                    }
+                }
             }
             Command::Pause => with_player(&player, WorkerPlayer::pause),
             Command::Resume => with_player(&player, WorkerPlayer::play),
@@ -295,6 +353,9 @@ pub(in crate::audio) fn serve_commands<P, D>(
                 with_player(&player, WorkerPlayer::stop);
                 player = None;
                 failed_fetches = 0;
+                // Nothing will Play the held URL until a new selection
+                // commits, and that commit preloads its own successor.
+                preload = None;
             }
             Command::SetVolume(new_volume) => {
                 settings.volume = new_volume;
@@ -394,6 +455,49 @@ fn drain_pending(receiver: &Receiver<Command>, queued: &mut VecDeque<Command>) {
 /// testable without capturing stderr.
 pub(in crate::audio) fn playback_failure_report(url: &str, error: &impl Display) -> String {
     format!("audio playback failed for {url:?}: {error}")
+}
+
+/// The report for a rejected preload download: names the URL that failed and
+/// the cause, so a failed preload's stderr line says which asset failed rather
+/// than only that a download failed. `url` is echoed with `Debug` (matching
+/// the play log and the play report) so a value with control characters reads
+/// as escaped text. Pure, like the other report helpers, so the contract is
+/// testable without capturing stderr.
+pub(in crate::audio) fn preload_failure_report(url: &str, error: &impl Display) -> String {
+    format!("audio preload failed for {url:?}: {error}")
+}
+
+/// Installs a held preload's decoded preview: appended to the live player
+/// when it has already played to its end — the queue is empty, so the append
+/// starts immediately and no download sits between the tracks — or through
+/// the fresh-player swap when the previous preview is still sounding, so a
+/// mid-track selection still replaces it right away. Both arms start at the
+/// remembered gain, balance, and equalizer: the ended player already carries
+/// them, and the fresh one is set like `handle_play`'s installs.
+fn install_preloaded<P, D>(
+    player: &mut Option<P>,
+    settings: PlaybackSettings,
+    create_player: &impl Fn() -> P,
+    preview: D,
+) where
+    P: WorkerPlayer<Preview = D>,
+{
+    match player {
+        Some(player) if player.is_finished() => {
+            player.append(preview);
+            // Resume in case the ended preview was left paused: the UI
+            // committed the new track as playing, so it must sound.
+            player.play();
+        }
+        _ => {
+            let next = create_player();
+            next.set_volume(settings.volume);
+            next.set_balance(settings.balance);
+            next.set_equalizer(settings.equalizer);
+            next.append(preview);
+            *player = Some(next);
+        }
+    }
 }
 
 /// Handles one [`Command::Play`]: fetch `url`, then install a player for the

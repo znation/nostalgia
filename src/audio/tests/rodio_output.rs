@@ -174,6 +174,10 @@ fn rodio_output_maps_each_seam_method_to_its_worker_command() {
         Ok(Command::Play(url)) => assert_eq!(url, PREVIEW_URL),
         _ => panic!("play did not send Command::Play"),
     }
+    match receiver.try_recv() {
+        Ok(Command::Preload(url)) => assert_eq!(url, PREVIEW_URL),
+        _ => panic!("preload did not send Command::Preload"),
+    }
     assert!(matches!(receiver.try_recv(), Ok(Command::Pause)));
     assert!(matches!(receiver.try_recv(), Ok(Command::Resume)));
     assert!(matches!(receiver.try_recv(), Ok(Command::Stop)));

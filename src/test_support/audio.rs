@@ -19,6 +19,8 @@ use super::PREVIEW_URL;
 pub(crate) enum AudioCall {
     /// `play` was called with this URL.
     Play(String),
+    /// `preload` was called with this URL.
+    Preload(String),
     /// `pause` was called.
     Pause,
     /// `resume` was called.
@@ -109,6 +111,10 @@ impl RecordingAudio {
 impl AudioOutput for RecordingAudio {
     fn play(&self, url: &str) -> Result<(), AppleMusicError> {
         self.record(AudioCall::Play(url.to_string()))
+    }
+
+    fn preload(&self, url: &str) -> Result<(), AppleMusicError> {
+        self.record(AudioCall::Preload(url.to_string()))
     }
 
     fn pause(&self) -> Result<(), AppleMusicError> {

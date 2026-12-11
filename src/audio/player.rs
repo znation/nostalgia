@@ -128,6 +128,10 @@ impl AudioOutput for RodioOutput {
         self.send(Command::Play(url.to_string()))
     }
 
+    fn preload(&self, url: &str) -> Result<(), AppleMusicError> {
+        self.send(Command::Preload(url.to_string()))
+    }
+
     fn pause(&self) -> Result<(), AppleMusicError> {
         self.send(Command::Pause)
     }

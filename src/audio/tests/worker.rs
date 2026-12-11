@@ -944,3 +944,298 @@ fn a_superseded_queued_play_is_never_downloaded() {
         "only the newest preview may be appended"
     );
 }
+
+// A gapless advance installs the held preload by appending it to the live
+// player whose preview has drained, so the successor must reach the same
+// player without a second download, without a Stop, and without a fresh
+// player. The worker runs on its own thread so the test can hold its sends
+// until the preload is held (see the `Position` sync point below).
+#[test]
+fn a_matching_preload_advances_gaplessly_without_a_stop_or_download() {
+    let (sender, receiver) = mpsc::channel();
+    let (players, fetched, worker) = spawn_recording_worker(receiver, true);
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    sender.send(Command::Preload("B".to_string())).unwrap();
+    wait_for_preload(&sender);
+    sender.send(Command::Play("B".to_string())).unwrap();
+    drop(sender);
+    worker.join().unwrap();
+
+    assert_eq!(
+        fetched.lock().unwrap().as_slice(),
+        ["A", "B"],
+        "B is downloaded once, by the preload; the advance must not download it again"
+    );
+    let players = players.lock().unwrap();
+    assert_eq!(
+        players.len(),
+        1,
+        "a gapless advance must not build a player"
+    );
+    assert_eq!(
+        players[0].appended.load(Ordering::SeqCst),
+        2,
+        "the successor must be appended to the ended player"
+    );
+    assert_eq!(
+        *players[0].calls.lock().unwrap(),
+        vec!["volume", "append", "append", "resume"],
+        "the append must not stop the live player, and must leave it playing"
+    );
+}
+
+// A selection issued while the previous preview is still playing — a
+// mid-track Next — must not be appended behind the unfinished audio: the
+// matched preload installs through the fresh-player swap instead, still
+// without a download, so the switch stays immediate.
+#[test]
+fn a_matching_preload_still_swaps_players_while_the_previous_plays() {
+    let (sender, receiver) = mpsc::channel();
+    let (players, fetched, worker) = spawn_recording_worker(receiver, false);
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    sender.send(Command::Preload("B".to_string())).unwrap();
+    wait_for_preload(&sender);
+    sender.send(Command::Play("B".to_string())).unwrap();
+    drop(sender);
+    worker.join().unwrap();
+
+    assert_eq!(
+        fetched.lock().unwrap().as_slice(),
+        ["A", "B"],
+        "B is downloaded once, by the preload"
+    );
+    let players = players.lock().unwrap();
+    assert_eq!(
+        players.len(),
+        2,
+        "a mid-track advance builds a fresh player"
+    );
+    assert_eq!(players[1].appended.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        *players[1].volume.lock().unwrap(),
+        1.0,
+        "the swapped player must start at the remembered gain"
+    );
+}
+
+// Two advances issued before the worker reaches the held preload — a user
+// pressing Next twice — drop the preload unheard, and the newest selection
+// downloads normally.
+#[test]
+fn a_preload_superseded_by_a_newer_queued_play_is_dropped() {
+    let (sender, receiver) = mpsc::channel();
+    // The factory queues the preload from inside the first player's install,
+    // so A is committed before it arrives.
+    let (players, create_player) = recording_players(&sender, Command::Preload("B".to_string()));
+    let fetched = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&fetched);
+    // Queue both advances during the preload's download, so the preload's
+    // own drain finds them queued behind it. The sender clone is dropped
+    // with its use so the channel closes and the loop ends.
+    let queued = Arc::new(Mutex::new(Some(sender.clone())));
+    let queued_for_fetch = Arc::clone(&queued);
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        seen.lock().unwrap().push(url.to_string());
+        if url == "B"
+            && let Some(queued_sender) = queued_for_fetch.lock().unwrap().take()
+        {
+            queued_sender.send(Command::Play("B".to_string())).unwrap();
+            queued_sender.send(Command::Play("C".to_string())).unwrap();
+        }
+        Ok(())
+    };
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    drop(sender);
+    serve_commands(receiver, create_player, fetch);
+
+    assert_eq!(
+        fetched.lock().unwrap().as_slice(),
+        ["A", "B", "C"],
+        "the superseded preload must be dropped and the newest advance must download normally"
+    );
+    let players = players.lock().unwrap();
+    assert_eq!(
+        players.len(),
+        2,
+        "B must not install from the dropped preload"
+    );
+}
+
+// A held preload does not survive a `Play` of another URL: the successor the
+// UI predicted is no longer next, so the actual selection downloads and the
+// held preview is dropped (a later play of its URL downloads it again).
+#[test]
+fn a_preload_a_mismatched_play_supersedes_is_dropped() {
+    let (sender, receiver) = mpsc::channel();
+    let (players, fetched, worker) = spawn_recording_worker(receiver, false);
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    sender.send(Command::Preload("B".to_string())).unwrap();
+    wait_for_preload(&sender);
+    sender.send(Command::Play("Z".to_string())).unwrap();
+    // The reply the worker sends for this query proves Z was processed, so
+    // Play(B) cannot be queued behind it and supersede Z.
+    wait_for_preload(&sender);
+    sender.send(Command::Play("B".to_string())).unwrap();
+    drop(sender);
+    worker.join().unwrap();
+
+    assert_eq!(
+        fetched.lock().unwrap().as_slice(),
+        ["A", "B", "Z", "B"],
+        "the mismatched play must download normally and the second B must download again"
+    );
+    assert_eq!(players.lock().unwrap().len(), 3);
+}
+
+// A held preload does not survive a Stop either: the next play downloads its
+// own preview normally instead of installing the stale one.
+#[test]
+fn a_stop_drops_a_held_preload() {
+    let (sender, receiver) = mpsc::channel();
+    let (players, fetched, worker) = spawn_recording_worker(receiver, false);
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    sender.send(Command::Preload("B".to_string())).unwrap();
+    wait_for_preload(&sender);
+    sender.send(Command::Stop).unwrap();
+    sender.send(Command::Play("B".to_string())).unwrap();
+    drop(sender);
+    worker.join().unwrap();
+
+    assert_eq!(
+        fetched.lock().unwrap().as_slice(),
+        ["A", "B", "B"],
+        "the play after the stop must download normally"
+    );
+    let players = players.lock().unwrap();
+    assert_eq!(players.len(), 2);
+    assert!(
+        players[0].stopped.load(Ordering::SeqCst),
+        "the stop must still stop the previous player"
+    );
+}
+
+// A failed preload download is logged and dropped, and a later play of the
+// same URL downloads normally instead of expecting a held preview.
+#[test]
+fn a_failed_preload_is_dropped_and_the_next_play_downloads_normally() {
+    let (sender, receiver) = mpsc::channel();
+    let fetched = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&fetched);
+    let (players, create_player) = recording_players_without_queue();
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        seen.lock().unwrap().push(url.to_string());
+        if seen.lock().unwrap().len() == 1 {
+            Err(AppleMusicError::new("the preview download failed"))
+        } else {
+            Ok(())
+        }
+    };
+    let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
+
+    sender.send(Command::Preload("B".to_string())).unwrap();
+    wait_for_preload(&sender);
+    sender.send(Command::Play("B".to_string())).unwrap();
+    drop(sender);
+    worker.join().unwrap();
+
+    assert_eq!(
+        fetched.lock().unwrap().as_slice(),
+        ["B", "B"],
+        "the play after a failed preload must download normally"
+    );
+    assert_eq!(players.lock().unwrap().len(), 1);
+}
+
+// Blocks until the worker has finished the preload's download and is holding
+// it: the `Position` query sent beside the preload is answered only after the
+// preload arm completes, so the reply's arrival is a deterministic sync point
+// for the tests that continue sending after the hold.
+fn wait_for_preload(sender: &Sender<Command>) {
+    let (reply, replies) = mpsc::channel();
+    sender.send(Command::Position(reply)).unwrap();
+    replies.recv().unwrap();
+}
+
+// What [`spawn_recording_worker`] hands back: the factory's recorded players
+// in creation order, the URLs its fetch downloaded, and the worker's join
+// handle.
+type RecordedWorker = (
+    Arc<Mutex<Vec<RecordingPlayer>>>,
+    Arc<Mutex<Vec<String>>>,
+    std::thread::JoinHandle<()>,
+);
+
+// Starts `serve_commands` on its own thread over a recording factory whose
+// players are recorded in creation order (the first one reporting finished
+// when `first_finished` holds, so the gapless tests have an ended player) and
+// a fetch that logs every URL it downloaded. Returns the recorded players,
+// the fetched URLs, and the worker's join handle.
+fn spawn_recording_worker(
+    receiver: mpsc::Receiver<Command>,
+    first_finished: bool,
+) -> RecordedWorker {
+    let fetched = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&fetched);
+    let players = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        seen.lock().unwrap().push(url.to_string());
+        Ok(())
+    };
+    let create_player = move || {
+        let player = RecordingPlayer::default();
+        if first_finished && recorded.lock().unwrap().is_empty() {
+            player.finished.store(true, Ordering::SeqCst);
+        }
+        recorded.lock().unwrap().push(player.clone());
+        player
+    };
+    let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
+    (players, fetched, worker)
+}
+
+// A gapless advance appends the successor's preview to the live player, so
+// the format and length cells must follow the latest append rather than stay
+// frozen at the first one: the LCD's status row and the seek bar's scale
+// describe the preview now sounding, not the one that just ended.
+#[test]
+fn a_second_append_updates_the_reported_format_and_duration() {
+    let (player, _queue) = RodioPlayer::without_device(Arc::new(SpectrumMeter::default()));
+    let first = rodio::buffer::SamplesBuffer::new(
+        ChannelCount::new(1).unwrap(),
+        SampleRate::new(44_100).unwrap(),
+        sine_samples(1_000.0, 44_100, 44_100),
+    );
+    player.append_source(first, 0);
+    assert_eq!(
+        player.duration(),
+        Some(Duration::from_secs(1)),
+        "the first append sets the length cell"
+    );
+    assert_eq!(
+        player.playback_format().map(|format| format.channels),
+        Some(1)
+    );
+
+    let second = rodio::buffer::SamplesBuffer::new(
+        ChannelCount::new(2).unwrap(),
+        SampleRate::new(22_050).unwrap(),
+        sine_samples(500.0, 22_050, 22_050),
+    );
+    player.append_source(second, 0);
+    assert_eq!(
+        player.duration(),
+        Some(Duration::from_secs_f64(0.5)),
+        "the second append must replace the length cell, not keep the first preview's"
+    );
+    let format = player
+        .playback_format()
+        .expect("the second append must set the format cell");
+    assert_eq!(format.sample_rate_hz, 22_050);
+    assert_eq!(format.channels, 2);
+}

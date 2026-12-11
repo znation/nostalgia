@@ -54,33 +54,6 @@ the new feature adds), a fixture and tests in `src/audio/tests/`.
   network read (unit test on the adapter alone).
 - `make check` passes.
 
-### Gapless preview advance (planned 2026-12-04 by the plan role)
-
-**Why:** every advance pays a full download-and-decode gap: `handle_play`
-(`src/audio/player/worker.rs:388`) fetches the URL after the previous preview
-ends, so Next and the auto-advance both stall in silence. rodio 0.22's
-`Player::append` (`rodio-0.22.2/src/player.rs:104`) queues a source on the live
-player, and the preview cache (`preview::PreviewCache`) already holds bodies.
-
-**Approach:** add `Command::Preload(url)` to the worker: download and decode
-through the existing `download_and_decode_cached` path and hold the decoded
-source. The UI issues Preload right after a `TrackPlayed` commit with the
-successor's preview URL (`forward_track_id` in
-`src/ui/handlers/playback/stepping.rs` already names it). On the next advance,
-`Play` finds a matching preload and `append`s it to the live player instead of
-stopping and swapping; a superseded or mismatched preload is dropped like a
-superseded play. Gapless across separate AAC preview files is not sample-exact,
-but the download/decode gap disappears.
-
-**Files touched:** `src/audio/player/worker.rs`, `src/audio/player/rodio_player.rs`
-(`WorkerPlayer::append`), `src/audio.rs` (seam `preload`),
-`src/ui/handlers/playback/stepping.rs`, tests.
-
-**Acceptance:** with a fake backend, playing A then advancing issues Preload(B)
-after A commits and the advance appends B without a Stop; a Preload the user
-superseded (Next twice) is dropped and the second advance downloads normally;
-`make check` passes.
-
 ### Media notes (planned 2026-12-04 by the plan role)
 
 **Why:** Winamp 2.x stores a per-song note (the ID3 comment) and shows it in
