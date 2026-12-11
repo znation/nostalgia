@@ -1244,8 +1244,8 @@ refresh does not re-join and reformat every row.
   (`Message::CloseVisualizationWindow`), or a window-manager close
   (`Message::WindowClosed`) clears the id without ending the daemon, and the main window's close
   request still exits. The daemon draws `screen::visualization::view_visualization` — a
-  `NOSTALGIA VISUALIZATION` title band over a black field for now — for that id; the band's drag
-  region emits `Message::VisualizationWindowDragged`, which drags only that window, and the
+  `NOSTALGIA VISUALIZATION` title band over the shared analyzer field — for that id; the band's
+  drag region emits `Message::VisualizationWindowDragged`, which drags only that window, and the
   window's move is ignored by the saved main-window position. Its iced title is
   `NOSTALGIA VISUALIZATION` for that id.
 - The main window's docked library section is independent of the playlist window: the options
@@ -1468,12 +1468,28 @@ options menu's `Visualization window: Shown/Hidden` row reads the id through
 and schedules nothing for a saved-closed window; because it runs before the first update, the
 restored id is in place before the first settings snapshot is written.
 
+The window's 480×258 field below the 12 px title band draws the same stored spectrum as the
+LCD, sharing one poll rather than running a second analyzer: `views::view_visualization_field`
+builds one bottom-aligned column per analyzer bin across the 480 px field, each
+`VISUALIZATION_COLUMN_WIDTH = 480.0 / ANALYZER_BINS` wide. In `VisualizerMode::Spectrum` each column
+draws `bar_segments_for`'s twelve-step ramp from green at the rail to orange at the top and
+`visualizer_peak_marker_bottom_for`'s one-pixel gray peak marker; in `VisualizerMode::Scope` each
+column draws a one-pixel `theme::lcd_green()` marker at `scope_marker_top_for`'s row around the
+field midline; in `VisualizerMode::Off` the field stays black. The field keeps its fixed size
+without a spectrum, so the title band never moves. The LCD row keeps its own 24 px geometry:
+`visualizer_bar_heights`, `visualizer_bar_segments`, `scope_marker_top`, and
+`visualizer_peak_marker_bottom` are wrappers over the parameterized helpers at
+`LCD_VISUALIZER_HEIGHT`.
+
 **Enforced by.** `handlers::window::{visualization_window_settings,
 toggle_visualization_window, visualization_window_opened, visualization_window_dragged,
 close_visualization_window, restore_visualization_window, window_closed, window_close_requested,
 window_title}`;
 `WinampPlayer::visualization_window`; `screen::view_for` and
-`screen::visualization::view_visualization`; `views::view_visualization_title_bar`;
+`screen::visualization::view_visualization`; `views::view_visualization_title_bar` and
+`views::view_visualization_field`; `views::now_playing::visualizer::{bar_heights_for,
+bar_segments_for, scope_marker_top_for, visualizer_peak_marker_bottom_for, bar_column_for,
+scope_column_for, peak_marker_color}`;
 `OptionsChoice::VisualizationWindow`, `OptionsRow::VisualizationWindow`, and
 `views::options::visualization_window_label`; the `VisualizationWindowOpened`,
 `VisualizationWindowDragged`, `ToggleVisualizationWindow`, and `CloseVisualizationWindow`
@@ -1494,6 +1510,15 @@ messages.
 - `the_saved_visualization_state_ignores_the_playlist_window` (in `src/ui/tests/visualization_window_tests.rs`)
 - `restore_visualization_window_opens_only_when_saved_visible` (in `src/ui/tests/visualization_window_tests.rs`)
 - `visualization_window_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
+- `view_visualization_field_spans_the_window_with_one_column_per_bin` (in `src/ui/views/tests/visualization.rs`)
+- `view_visualization_field_spectrum_draws_a_ramp_bar_per_column` (in `src/ui/views/tests/visualization.rs`)
+- `view_visualization_field_draws_a_gray_peak_marker_above_a_fallen_bar` (in `src/ui/views/tests/visualization.rs`)
+- `view_visualization_field_scope_draws_the_waveform_markers` (in `src/ui/views/tests/visualization.rs`)
+- `view_visualization_field_off_draws_a_black_field` (in `src/ui/views/tests/visualization.rs`)
+- `bar_heights_for_scales_levels_to_any_field_height` (in `src/ui/views/tests/visualizer.rs`)
+- `bar_segments_for_divides_any_field_height_into_twelve_ramp_steps` (in `src/ui/views/tests/visualizer.rs`)
+- `scope_marker_top_for_maps_samples_inside_any_field` (in `src/ui/views/tests/visualizer.rs`)
+- `visualizer_peak_marker_bottom_for_keeps_the_marker_inside_any_field` (in `src/ui/views/tests/visualizer.rs`)
 - `options_visualization_window_row_opens_and_closes_the_window` (in `src/ui/tests/options_menu_tests.rs`)
 - `visualization_window_label_mirrors_the_window_state` (in `src/ui/views/options.rs`)
 - `options_rows_map_to_mouse_messages_in_draw_order` (in `src/ui/message/options/tests.rs`)

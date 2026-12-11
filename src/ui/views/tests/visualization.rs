@@ -1,0 +1,246 @@
+use super::*;
+
+/// Lays out the visualization field for `spectrum`, `peaks`, and `mode`, and
+/// returns its bounds and every container it draws.
+fn captured_field(
+    spectrum: Option<Spectrum>,
+    peaks: Option<Spectrum>,
+    mode: VisualizerMode,
+) -> (Rectangle, Vec<Rectangle>) {
+    let mut element: iced::Element<'_, Message, iced::Theme, ()> =
+        view_visualization_field(spectrum, peaks, mode);
+    let (mut tree, node) = layout_capture::layout_tree(&mut element, &());
+    let bounds = node.bounds();
+    let mut captured = CapturedContainers::default();
+    layout_capture::apply_operation(&mut element, &(), &mut tree, &node, &mut captured);
+    (bounds, captured.0)
+}
+
+/// The containers that are one bin's full-height column slot.
+fn column_slots(containers: &[Rectangle]) -> Vec<Rectangle> {
+    containers
+        .iter()
+        .copied()
+        .filter(|bounds| {
+            (bounds.width - VISUALIZATION_COLUMN_WIDTH).abs() < 0.01
+                && (bounds.height - VISUALIZATION_FIELD_HEIGHT).abs() < 0.01
+        })
+        .collect()
+}
+
+// The field fills the 480 px window body at the fixed height below its title
+// band, with one column slot per analyzer bin at an even pitch. The slots keep
+// the field's width even when every bin is silent.
+#[test]
+fn view_visualization_field_spans_the_window_with_one_column_per_bin() {
+    let (bounds, containers) = captured_field(None, None, VisualizerMode::Spectrum);
+    assert_eq!(bounds.width, 480.0);
+    assert_eq!(bounds.height, VISUALIZATION_FIELD_HEIGHT);
+
+    let slots = column_slots(&containers);
+    let mut xs: Vec<f32> = slots.iter().map(|slot| slot.x).collect();
+    xs.sort_by(f32::total_cmp);
+    xs.dedup_by(|a, b| (*a - *b).abs() < 0.01);
+    assert_eq!(
+        xs.len(),
+        ANALYZER_BINS,
+        "the field must draw one column per analyzer bin: {xs:?}"
+    );
+    for (index, pair) in xs.windows(2).enumerate() {
+        assert!(
+            (pair[1] - pair[0] - VISUALIZATION_COLUMN_WIDTH).abs() < 0.01,
+            "column {index} and {index}+1 must divide the width evenly: {xs:?}"
+        );
+    }
+}
+
+// A live spectrum draws a bar per bin: the first bin's full-height bar reaches
+// all twelve ramp steps, their heights sum to the field, and its top is the
+// orange peak while its bottom is dark green.
+#[test]
+fn view_visualization_field_spectrum_draws_a_ramp_bar_per_column() {
+    let mut bars = [0.0; ANALYZER_BINS];
+    bars[0] = 1.0;
+    let spectrum = Spectrum {
+        bars,
+        ..Spectrum::default()
+    };
+    let (_, containers) = captured_field(Some(spectrum), None, VisualizerMode::Spectrum);
+
+    let step = VISUALIZATION_FIELD_HEIGHT / 12.0;
+    let segments: Vec<Rectangle> = containers
+        .iter()
+        .copied()
+        .filter(|bounds| {
+            (bounds.width - VISUALIZATION_COLUMN_WIDTH).abs() < 0.01 && bounds.height <= step + 0.01
+        })
+        .collect();
+    let first_column: Vec<Rectangle> = segments
+        .iter()
+        .copied()
+        .filter(|bounds| bounds.x < VISUALIZATION_COLUMN_WIDTH)
+        .collect();
+    assert_eq!(
+        first_column.len(),
+        12,
+        "a full bar must draw every ramp step: {first_column:?}"
+    );
+    assert!(
+        (first_column.iter().map(|bounds| bounds.height).sum::<f32>() - VISUALIZATION_FIELD_HEIGHT)
+            .abs()
+            < 0.01,
+        "the steps must fill the field: {first_column:?}"
+    );
+    assert!(
+        segments
+            .iter()
+            .all(|bounds| bounds.x < VISUALIZATION_COLUMN_WIDTH),
+        "only the live bin may draw segments: {segments:?}"
+    );
+
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
+        view_visualization_field(Some(spectrum), None, VisualizerMode::Spectrum);
+    let (_text, pixels) =
+        layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
+    let top = Rectangle::new(iced::Point::new(0.0, 0.0), Size::new(10.0, 10.0));
+    let bottom = Rectangle::new(
+        iced::Point::new(0.0, VISUALIZATION_FIELD_HEIGHT - 10.0),
+        Size::new(10.0, 10.0),
+    );
+    let top_red = pixels.max_red_in(top);
+    let bottom_red = pixels.max_red_in(bottom);
+    assert!(
+        top_red > bottom_red + 100,
+        "a full bar must be orange at its top and dark green at its bottom: \
+         top red {top_red}, bottom red {bottom_red}"
+    );
+}
+
+// A held peak draws the LCD's gray one-pixel marker above its fallen bar, at
+// the top of the field when the peak reaches full height.
+#[test]
+fn view_visualization_field_draws_a_gray_peak_marker_above_a_fallen_bar() {
+    let mut bars = [0.0; ANALYZER_BINS];
+    bars[0] = 0.5;
+    let mut peaks = [0.0; ANALYZER_BINS];
+    peaks[0] = 1.0;
+    let spectrum = Spectrum {
+        bars,
+        ..Spectrum::default()
+    };
+    let peaks = Spectrum {
+        bars: peaks,
+        ..Spectrum::default()
+    };
+    let (_, containers) = captured_field(Some(spectrum), Some(peaks), VisualizerMode::Spectrum);
+    let marker = containers
+        .iter()
+        .copied()
+        .find(|bounds| {
+            bounds.x.abs() < 0.01
+                && bounds.y.abs() < 0.01
+                && (bounds.width - VISUALIZATION_COLUMN_WIDTH).abs() < 0.01
+                && (bounds.height - 1.0).abs() < 0.01
+        })
+        .unwrap_or_else(|| {
+            panic!("the full peak must draw a one-pixel marker at the field top: {containers:?}")
+        });
+
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
+        view_visualization_field(Some(spectrum), Some(peaks), VisualizerMode::Spectrum);
+    let (_text, pixels) =
+        layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
+    let below = Rectangle::new(
+        iced::Point::new(marker.x, marker.y + marker.height),
+        Size::new(marker.width, 1.0),
+    );
+    assert!(pixels.max_blue_in(marker) > 100);
+    assert!(pixels.max_blue_in(below) < 100);
+}
+
+// Scope mode follows the waveform: one one-pixel green marker per column
+// around the field's midline, with +1 at the top row and -1 at the bottom.
+#[test]
+fn view_visualization_field_scope_draws_the_waveform_markers() {
+    let mut wave = [0.0; ANALYZER_BINS];
+    wave[0] = 1.0;
+    wave[1] = -1.0;
+    let wave_spectrum = Spectrum {
+        wave,
+        ..Spectrum::default()
+    };
+    let (bounds, containers) = captured_field(Some(wave_spectrum), None, VisualizerMode::Scope);
+    assert_eq!(bounds.height, VISUALIZATION_FIELD_HEIGHT);
+
+    let markers: Vec<Rectangle> = containers
+        .iter()
+        .copied()
+        .filter(|bounds| (bounds.width - 1.0).abs() < 0.01 && (bounds.height - 1.0).abs() < 0.01)
+        .collect();
+    assert_eq!(
+        markers.len(),
+        ANALYZER_BINS,
+        "the scope must draw one marker per column: {markers:?}"
+    );
+    assert!(
+        markers
+            .iter()
+            .any(|marker| marker.x.abs() < 0.01 && marker.y.abs() < 0.01),
+        "the +1.0 sample must draw at the top row: {markers:?}"
+    );
+    assert!(
+        markers
+            .iter()
+            .any(|marker| { (marker.y - (VISUALIZATION_FIELD_HEIGHT - 1.0)).abs() < 0.01 }),
+        "the -1.0 sample must draw at the bottom row: {markers:?}"
+    );
+
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
+        view_visualization_field(Some(wave_spectrum), None, VisualizerMode::Scope);
+    let (_text, pixels) =
+        layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
+    let first = Rectangle::new(iced::Point::new(0.0, 0.0), Size::new(1.0, 1.0));
+    assert!(
+        pixels.max_green_in(first) > 100,
+        "the scope marker must use the LCD green"
+    );
+}
+
+// Off leaves the field black at its full size, whatever the stored spectrum
+// and peaks hold.
+#[test]
+fn view_visualization_field_off_draws_a_black_field() {
+    let full = Spectrum {
+        bars: [1.0; ANALYZER_BINS],
+        wave: [1.0; ANALYZER_BINS],
+        ..Spectrum::default()
+    };
+    let (bounds, containers) = captured_field(Some(full), Some(full), VisualizerMode::Off);
+    assert_eq!(bounds.width, 480.0);
+    assert_eq!(bounds.height, VISUALIZATION_FIELD_HEIGHT);
+    let step = VISUALIZATION_FIELD_HEIGHT / 12.0;
+    assert!(
+        containers.iter().all(|bounds| {
+            !((bounds.width - VISUALIZATION_COLUMN_WIDTH).abs() < 0.01
+                && bounds.height <= step + 0.01
+                || (bounds.width - 1.0).abs() < 0.01 && (bounds.height - 1.0).abs() < 0.01)
+        }),
+        "Off must draw no ramp segments or scope markers: {containers:?}"
+    );
+
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element: iced::Element<'_, Message, iced::Theme, iced::Renderer> =
+        view_visualization_field(Some(full), Some(full), VisualizerMode::Off);
+    let (_text, pixels) =
+        layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
+    let field = Rectangle::new(
+        iced::Point::new(0.0, 0.0),
+        Size::new(480.0, VISUALIZATION_FIELD_HEIGHT),
+    );
+    assert_eq!(pixels.max_green_in(field), 0);
+    assert_eq!(pixels.max_red_in(field), 0);
+    assert_eq!(pixels.max_blue_in(field), 0);
+}

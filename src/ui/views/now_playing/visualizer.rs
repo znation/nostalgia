@@ -26,12 +26,6 @@ const LCD_VISUALIZER_HEIGHT: f32 = 24.0;
 /// keeps its place as its height changes.
 const LCD_VISUALIZER_BAR_WIDTH: f32 = 1.0;
 
-/// The height of one ramp step, in pixels. The steps are absolute rows above
-/// the rail rather than a gradient stretched over each bar, so a bar's color
-/// follows its height: a short bar stops at the green low steps, and only a
-/// full-height bar reaches the orange peak.
-const LCD_VISUALIZER_RAMP_STEP: f32 = 2.0;
-
 /// How far a held peak drops on each spectrum reply, as a fraction of full
 /// height: 3 px of the 24 px strip, so a peak falls the whole strip in about
 /// two seconds at the poll's four replies a second.
@@ -110,69 +104,160 @@ fn fall_levels<const N: usize>(reported: [f32; N], held: [f32; N], fall: f32) ->
     levels
 }
 
-/// The bottom edge of a band's peak marker, in pixels above the rail, or
-/// `None` when `peak_height` is not above zero (NaN included). It is the
-/// higher of the peak and the bar `height`, clamped so the marker never sits
-/// inside its bar and always stays inside the strip.
-pub fn visualizer_peak_marker_bottom(height: f32, peak_height: f32) -> Option<f32> {
+/// The bottom edge of a band's peak marker inside a `field_height`-tall strip,
+/// in pixels above the rail, or `None` when `peak_height` is not above zero
+/// (NaN included). It is the higher of the peak and the bar `height`, clamped
+/// so the marker never sits inside its bar and always stays inside the strip.
+pub fn visualizer_peak_marker_bottom_for(
+    height: f32,
+    peak_height: f32,
+    field_height: f32,
+    marker_height: f32,
+) -> Option<f32> {
     if peak_height.is_nan() || peak_height <= 0.0 {
         return None;
     }
-    let top = LCD_VISUALIZER_HEIGHT - LCD_VISUALIZER_PEAK_HEIGHT;
+    let top = (field_height - marker_height).max(0.0);
     Some(peak_height.max(height).clamp(0.0, top))
 }
 
-/// Resolves the visualizer's bar heights from reported levels: missing levels
-/// yield all-zero bars, and each level is clamped to `0.0..=1.0` before it
-/// scales the fixed row height, so the bars stay inside their strip. Generic
-/// over the array length so the same rule scales the fine analyzer bins the row
-/// draws and the ten equalizer bands a caller may read. Pure so the scaling is
+/// The LCD's peak marker: [`visualizer_peak_marker_bottom_for`] with the LCD's
+/// fixed strip and one-pixel marker.
+pub fn visualizer_peak_marker_bottom(height: f32, peak_height: f32) -> Option<f32> {
+    visualizer_peak_marker_bottom_for(
+        height,
+        peak_height,
+        LCD_VISUALIZER_HEIGHT,
+        LCD_VISUALIZER_PEAK_HEIGHT,
+    )
+}
+
+/// Resolves bar heights from reported levels for a `field_height`-tall strip:
+/// missing levels yield all-zero bars, and each level is clamped to
+/// `0.0..=1.0` before it scales the strip height, so the bars stay inside it.
+/// Generic over the array length so the same rule scales the fine analyzer
+/// bins and the ten equalizer bands a caller may read. Pure so the scaling is
 /// testable without a renderer.
-pub fn visualizer_bar_heights<const N: usize>(levels: Option<[f32; N]>) -> [f32; N] {
+pub fn bar_heights_for<const N: usize>(levels: Option<[f32; N]>, field_height: f32) -> [f32; N] {
     levels.map_or([0.0; N], |levels| {
-        levels.map(|level| clamp_with_nan_fallback(level, 0.0, 1.0, 0.0) * LCD_VISUALIZER_HEIGHT)
+        levels.map(|level| clamp_with_nan_fallback(level, 0.0, 1.0, 0.0) * field_height)
     })
 }
 
-/// Splits a bar `height` into the ramp steps it reaches, bottom first: each
-/// entry is the segment's visible height and its color. A step is one
-/// [`LCD_VISUALIZER_RAMP_STEP`]-tall absolute row above the rail, so a taller
-/// bar adds the next color rather than stretching the ramp over itself. The
-/// height clamps to `0.0..=LCD_VISUALIZER_HEIGHT` with NaN mapped to zero, and
-/// the returned heights sum to the clamped height so a bar keeps its measured
-/// size. Zero-height steps are omitted.
-pub fn visualizer_bar_segments(height: f32) -> Vec<(f32, Color)> {
-    let height = clamp_with_nan_fallback(height, 0.0, LCD_VISUALIZER_HEIGHT, 0.0);
+/// The LCD's bar heights: [`bar_heights_for`] with the fixed row height.
+pub fn visualizer_bar_heights<const N: usize>(levels: Option<[f32; N]>) -> [f32; N] {
+    bar_heights_for(levels, LCD_VISUALIZER_HEIGHT)
+}
+
+/// Splits a bar `height` into the ramp steps it reaches for a
+/// `field_height`-tall strip, bottom first: each entry is the segment's visible
+/// height and its color. The twelve ramp colors divide the strip into equal
+/// absolute rows above the rail, so a taller bar adds the next color rather
+/// than stretching the ramp over itself. The height clamps to
+/// `0.0..=field_height` with NaN mapped to zero, and the returned heights sum
+/// to the clamped height so a bar keeps its measured size. Zero-height steps
+/// are omitted.
+pub fn bar_segments_for(height: f32, field_height: f32) -> Vec<(f32, Color)> {
+    let height = clamp_with_nan_fallback(height, 0.0, field_height, 0.0);
+    let ramp_step = field_height / theme::analyzer_ramp().len() as f32;
     theme::analyzer_ramp()
         .iter()
         .enumerate()
         .filter_map(|(index, color)| {
-            let shown = (height - index as f32 * LCD_VISUALIZER_RAMP_STEP)
-                .clamp(0.0, LCD_VISUALIZER_RAMP_STEP);
+            let shown = (height - index as f32 * ramp_step).clamp(0.0, ramp_step);
             (shown > 0.0).then_some((shown, *color))
         })
         .collect()
 }
 
-/// The scope's midline, in pixels from the strip's top: a waveform sample of
-/// zero draws its one-pixel marker on this row.
-const LCD_SCOPE_MIDLINE: f32 = (LCD_VISUALIZER_HEIGHT - LCD_VISUALIZER_BAR_WIDTH) / 2.0;
-
-/// The row a scope sample's one-pixel marker draws on, measured from the
-/// strip's top: `sample` clamps to `-1.0..=1.0` with NaN as zero, `1.0` reaches
-/// the top row, `-1.0` the bottom row, and zero sits on the midline. The row is
-/// rounded to a whole pixel so the scope's line stays crisp. Pure so the
-/// waveform-to-screen mapping is testable without a renderer.
-pub fn scope_marker_top(sample: f32) -> f32 {
-    let sample = clamp_with_nan_fallback(sample, -1.0, 1.0, 0.0);
-    (LCD_SCOPE_MIDLINE - sample * LCD_SCOPE_MIDLINE).round()
+/// The LCD's bar segments: [`bar_segments_for`] with the fixed row height.
+pub fn visualizer_bar_segments(height: f32) -> Vec<(f32, Color)> {
+    bar_segments_for(height, LCD_VISUALIZER_HEIGHT)
 }
 
-/// Builds one scope column: a fixed one-pixel-wide, full-height slot with a
-/// one-pixel [`theme::lcd_green()`] marker on the row [`scope_marker_top`]
-/// resolves, and spacers filling the rest of the strip. Every column keeps its
-/// fixed-width slot even when its sample sits on the midline, so the whole
-/// waveform stays aligned under the spectrum's columns.
+/// The row a scope sample's one-pixel marker draws on inside a
+/// `field_height`-tall strip, measured from the strip's top: `sample` clamps to
+/// `-1.0..=1.0` with NaN as zero, `1.0` reaches the top row, `-1.0` the bottom
+/// row, and zero sits on the midline. The row is rounded to a whole pixel so
+/// the scope's line stays crisp. Pure so the waveform-to-screen mapping is
+/// testable without a renderer.
+pub fn scope_marker_top_for(sample: f32, field_height: f32) -> f32 {
+    let sample = clamp_with_nan_fallback(sample, -1.0, 1.0, 0.0);
+    let midline = (field_height - LCD_VISUALIZER_BAR_WIDTH) / 2.0;
+    (midline - sample * midline).round()
+}
+
+/// The LCD's scope row: [`scope_marker_top_for`] with the fixed row height.
+pub fn scope_marker_top(sample: f32) -> f32 {
+    scope_marker_top_for(sample, LCD_VISUALIZER_HEIGHT)
+}
+
+/// The peak marker's color: the same gray the LCD draws above a fallen bar, so
+/// the visualization window's larger field keeps the reference's peak row.
+pub(in crate::ui::views) fn peak_marker_color() -> Color {
+    theme::analyzer_peak()
+}
+
+/// Builds one scope column from an already-resolved marker `top`: a fixed
+/// `column_width`-wide, `field_height`-tall slot with a one-pixel
+/// [`theme::lcd_green()`] marker on that row and spacers filling the rest of
+/// the strip. Every column keeps its fixed-width slot even when its sample
+/// sits on the midline, so the whole waveform stays aligned under the
+/// spectrum's columns.
+fn scope_column_from_top<'a, Theme, Renderer>(
+    top: f32,
+    field_height: f32,
+    column_width: f32,
+) -> Column<'a, Message, Theme, Renderer>
+where
+    Theme: iced::widget::container::Catalog + 'a,
+    <Theme as iced::widget::container::Catalog>::Class<'a>:
+        From<iced::widget::container::StyleFn<'a, Theme>>,
+    Renderer: iced::advanced::text::Renderer + 'a,
+{
+    let mut column = Column::new()
+        .width(Length::Fixed(column_width))
+        .height(Length::Fixed(field_height));
+    if top > 0.0 {
+        column = column.push(Space::new().height(Length::Fixed(top)));
+    }
+    column = column.push(
+        Container::new(Space::new())
+            .width(Length::Fixed(LCD_VISUALIZER_BAR_WIDTH))
+            .height(Length::Fixed(LCD_VISUALIZER_BAR_WIDTH))
+            .style(|_theme| container::Style {
+                background: Some(theme::lcd_green().into()),
+                ..container::Style::default()
+            }),
+    );
+    let below = field_height - top - LCD_VISUALIZER_BAR_WIDTH;
+    if below > 0.0 {
+        column = column.push(Space::new().height(Length::Fixed(below)));
+    }
+    column
+}
+
+/// Builds one scope column with [`scope_marker_top_for`] resolving its marker
+/// row for `field_height`.
+pub(in crate::ui::views) fn scope_column_for<'a, Theme, Renderer>(
+    sample: f32,
+    field_height: f32,
+    column_width: f32,
+) -> Column<'a, Message, Theme, Renderer>
+where
+    Theme: iced::widget::container::Catalog + 'a,
+    <Theme as iced::widget::container::Catalog>::Class<'a>:
+        From<iced::widget::container::StyleFn<'a, Theme>>,
+    Renderer: iced::advanced::text::Renderer + 'a,
+{
+    scope_column_from_top(
+        scope_marker_top_for(sample, field_height),
+        field_height,
+        column_width,
+    )
+}
+
+/// The LCD's scope column: the fixed one-pixel slot with the LCD's marker row.
 fn scope_column<'a, Theme, Renderer>(sample: f32) -> Column<'a, Message, Theme, Renderer>
 where
     Theme: iced::widget::container::Catalog + 'a,
@@ -180,33 +265,23 @@ where
         From<iced::widget::container::StyleFn<'a, Theme>>,
     Renderer: iced::advanced::text::Renderer + 'a,
 {
-    let top = scope_marker_top(sample);
-    let mut column = Column::new()
-        .width(Length::Fixed(LCD_VISUALIZER_BAR_WIDTH))
-        .height(Length::Fixed(LCD_VISUALIZER_HEIGHT));
-    if top > 0.0 {
-        column = column.push(Space::new().height(Length::Fixed(top)));
-    }
-    column = column.push(
-        Container::new(Space::new())
-            .width(Length::Fill)
-            .height(Length::Fixed(LCD_VISUALIZER_BAR_WIDTH))
-            .style(|_theme| container::Style {
-                background: Some(theme::lcd_green().into()),
-                ..container::Style::default()
-            }),
-    );
-    let below = LCD_VISUALIZER_HEIGHT - top - LCD_VISUALIZER_BAR_WIDTH;
-    if below > 0.0 {
-        column = column.push(Space::new().height(Length::Fixed(below)));
-    }
-    column
+    scope_column_from_top(
+        scope_marker_top(sample),
+        LCD_VISUALIZER_HEIGHT,
+        LCD_VISUALIZER_BAR_WIDTH,
+    )
 }
-/// peak marker at `peak_height`, drawing the ramp segments, the peak marker,
-/// and the spacers around them.
-fn visualizer_bar_column<'a, Theme, Renderer>(
+
+/// Builds one bottom-aligned bar column from an already-resolved marker and
+/// ramp segments: the peak marker, the spacers, and the segments stacked from
+/// the top down.
+fn bar_column_from_parts<'a, Theme, Renderer>(
     height: f32,
-    peak_height: f32,
+    marker_bottom: Option<f32>,
+    segments: Vec<(f32, Color)>,
+    field_height: f32,
+    column_width: f32,
+    marker_height: f32,
 ) -> Column<'a, Message, Theme, Renderer>
 where
     Theme: iced::widget::container::Catalog + 'a,
@@ -220,31 +295,29 @@ where
     // it draws no segment, but the column still has a nonzero fixed
     // size, so `Row::push` does not drop it.
     let mut column = Column::new()
-        .width(Length::Fixed(LCD_VISUALIZER_BAR_WIDTH))
-        .height(Length::Fixed(LCD_VISUALIZER_HEIGHT));
-    let marker_bottom = visualizer_peak_marker_bottom(height, peak_height);
+        .width(Length::Fixed(column_width))
+        .height(Length::Fixed(field_height));
     // The marker's bottom edge caps the drawn bar, so a full-height
     // bar gives its top pixel to the marker.
     let drawn = marker_bottom.map_or(height, |bottom| height.min(bottom));
-    let segments = visualizer_bar_segments(drawn);
     let spacer_height = match marker_bottom {
         Some(bottom) => {
-            let above = LCD_VISUALIZER_HEIGHT - bottom - LCD_VISUALIZER_PEAK_HEIGHT;
+            let above = field_height - bottom - marker_height;
             if above > 0.0 {
                 column = column.push(Space::new().height(Length::Fixed(above)));
             }
             column = column.push(
                 Container::new(Space::new())
                     .width(Length::Fill)
-                    .height(Length::Fixed(LCD_VISUALIZER_PEAK_HEIGHT))
+                    .height(Length::Fixed(marker_height))
                     .style(|_theme| container::Style {
-                        background: Some(theme::analyzer_peak().into()),
+                        background: Some(peak_marker_color().into()),
                         ..container::Style::default()
                     }),
             );
             bottom - drawn
         }
-        None => LCD_VISUALIZER_HEIGHT - drawn,
+        None => field_height - drawn,
     };
     if spacer_height > 0.0 {
         column = column.push(Space::new().height(Length::Fixed(spacer_height)));
@@ -261,6 +334,60 @@ where
         );
     }
     column
+}
+
+/// Builds one bottom-aligned bar column of `column_width` inside a
+/// `field_height`-tall field, with an optional `marker_height`-tall peak marker
+/// at `peak_height`: the ramp segments, the peak marker, and the spacers around
+/// them.
+pub(in crate::ui::views) fn bar_column_for<'a, Theme, Renderer>(
+    height: f32,
+    peak_height: f32,
+    field_height: f32,
+    column_width: f32,
+    marker_height: f32,
+) -> Column<'a, Message, Theme, Renderer>
+where
+    Theme: iced::widget::container::Catalog + 'a,
+    <Theme as iced::widget::container::Catalog>::Class<'a>:
+        From<iced::widget::container::StyleFn<'a, Theme>>,
+    Renderer: iced::advanced::text::Renderer + 'a,
+{
+    let marker_bottom =
+        visualizer_peak_marker_bottom_for(height, peak_height, field_height, marker_height);
+    let drawn = marker_bottom.map_or(height, |bottom| height.min(bottom));
+    bar_column_from_parts(
+        height,
+        marker_bottom,
+        bar_segments_for(drawn, field_height),
+        field_height,
+        column_width,
+        marker_height,
+    )
+}
+
+/// The LCD's bar column: the fixed one-pixel slot and one-pixel peak marker,
+/// with the LCD's own peak and segment rules.
+fn visualizer_bar_column<'a, Theme, Renderer>(
+    height: f32,
+    peak_height: f32,
+) -> Column<'a, Message, Theme, Renderer>
+where
+    Theme: iced::widget::container::Catalog + 'a,
+    <Theme as iced::widget::container::Catalog>::Class<'a>:
+        From<iced::widget::container::StyleFn<'a, Theme>>,
+    Renderer: iced::advanced::text::Renderer + 'a,
+{
+    let marker_bottom = visualizer_peak_marker_bottom(height, peak_height);
+    let drawn = marker_bottom.map_or(height, |bottom| height.min(bottom));
+    bar_column_from_parts(
+        height,
+        marker_bottom,
+        visualizer_bar_segments(drawn),
+        LCD_VISUALIZER_HEIGHT,
+        LCD_VISUALIZER_BAR_WIDTH,
+        LCD_VISUALIZER_PEAK_HEIGHT,
+    )
 }
 
 /// Builds the LCD's visualizer row: [`ANALYZER_BINS`] bottom-aligned,

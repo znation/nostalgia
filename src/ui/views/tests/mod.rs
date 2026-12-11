@@ -27,9 +27,10 @@ use super::now_playing::indicator::{
 use super::now_playing::status::{CHANNEL_LABELS, channel_label_color, now_playing_status_row};
 use super::now_playing::text::{format_lcd_elapsed, format_lcd_remaining};
 use super::now_playing::visualizer::{
-    next_spectrum_bars, next_spectrum_peaks, now_playing_visualizer_row, scope_marker_top,
-    visible_spectrum, visualizer_bar_heights, visualizer_bar_segments,
-    visualizer_peak_marker_bottom,
+    bar_heights_for, bar_segments_for, next_spectrum_bars, next_spectrum_peaks,
+    now_playing_visualizer_row, scope_marker_top, scope_marker_top_for, visible_spectrum,
+    visualizer_bar_heights, visualizer_bar_segments, visualizer_peak_marker_bottom,
+    visualizer_peak_marker_bottom_for,
 };
 use super::now_playing::{
     KnownTrack, MARQUEE_WIDTH, TimeDisplay, channel_mode_label, display_len,
@@ -43,6 +44,9 @@ use super::title_bar::{TITLE_BAR_BUTTON_WIDTH, TITLE_BAR_LEFT_BUTTON_WIDTH};
 use super::transport::{
     EQ_PANEL_BUTTON_WIDTH, PLAYLIST_WINDOW_BUTTON_WIDTH, eq_panel_toggle, playlist_window_toggle,
     repeat_toggle, shuffle_toggle, transport_buttons, transport_glyphs,
+};
+use super::visualization::{
+    VISUALIZATION_COLUMN_WIDTH, VISUALIZATION_FIELD_HEIGHT, view_visualization_field,
 };
 use super::{
     BALANCE_MAX, BALANCE_MIN, BALANCE_STEP, EQ_STEP, PANEL_TEXT_SIZE, TITLE_BAR_HEIGHT, VOLUME_MAX,
@@ -230,4 +234,5 @@ mod seek_wheel;
 mod shade;
 mod sort_menu;
 mod transport;
+mod visualization;
 mod visualizer;

@@ -1,27 +1,23 @@
-//! The visualization window's tree. This part opens the window and gives it
-//! its own title band; the analyzer and waveform field is part 2.
+//! The visualization window's tree: the `NOSTALGIA VISUALIZATION` title band
+//! over the shared analyzer and waveform field.
 
 use crate::ui::{message::Message, player::WinampPlayer, views};
-use iced::widget::{Column, Container, Space};
-use iced::{Color, Element, Length};
+use iced::widget::Column;
+use iced::{Element, Length};
 
-/// The visualization window: the `NOSTALGIA VISUALIZATION` title band over a
-/// black field. The window is sized by its settings (480×270), so the field
-/// fills the remaining height. Part 2/4 replaces the empty field with the
-/// shared analyzer and waveform drawing.
-pub(super) fn view_visualization(_player: &WinampPlayer) -> Element<'_, Message> {
+/// The visualization window: the `NOSTALGIA VISUALIZATION` title band over the
+/// live analyzer or waveform field. The field follows the LCD's visualizer
+/// mode and draws the same stored spectrum, so the window stays in step with
+/// the main window while it is open.
+pub(super) fn view_visualization(player: &WinampPlayer) -> Element<'_, Message> {
     Column::new()
         .width(Length::Fill)
         .height(Length::Fill)
         .push(views::view_visualization_title_bar())
-        .push(
-            Container::new(Space::new())
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .style(|_theme| iced::widget::container::Style {
-                    background: Some(Color::BLACK.into()),
-                    ..iced::widget::container::Style::default()
-                }),
-        )
+        .push(views::view_visualization_field(
+            player.spectrum,
+            player.spectrum_peaks,
+            player.visualizer_mode(),
+        ))
         .into()
 }

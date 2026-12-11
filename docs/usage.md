@@ -99,7 +99,9 @@ or closes a separate undecorated 480×270 visualization window titled `NOSTALGIA
 leaving the main window and its saved position alone; pressing the row again, or the window's `✕`
 title-bar button, closes it. The window reopens at the next launch when it was open at the last
 save, and stays closed when it was closed. The window's title band is draggable to move only that window, and
-the band frames a black visualization field. The main window's docked library section is controlled by the options menu's
+the band frames the live visualization field: the same fine analyzer the LCD draws, scaled to the
+window with its green→yellow→orange ramp and gray peak markers, or the oscilloscope waveform when
+the LCD is switched to Scope, and black while the LCD is Off. The main window's docked library section is controlled by the options menu's
 `Library: Shown/Hidden` row, which shows and hides the `NOSTALGIA LIBRARY` band, browse
 controls, search box, list, and footer while the title bar, Now Playing bar, seek bar,
 transport row, and equalizer stay drawn; the docked library is open on a first

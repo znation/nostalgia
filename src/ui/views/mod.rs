@@ -113,7 +113,7 @@ pub use sort_menu::view_sort_menu_overlay;
 pub use sort_menu::{sort_field_label, sort_rows_for};
 pub use title_bar::{view_title_band, view_title_bar};
 pub use transport::view_transport_controls;
-pub use visualization::view_visualization_title_bar;
+pub use visualization::{view_visualization_field, view_visualization_title_bar};
 
 #[cfg(test)]
 pub(super) use browse::BROWSE_VIEWS;
