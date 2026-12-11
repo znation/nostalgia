@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use super::{BackgroundWriter, SettingsWriter, writer_death_report};
+use super::{BackgroundWriter, SettingsWriter, writer_death_report, writer_spawn_failure_report};
 use crate::settings::Settings;
 
 /// A gate that blocks the worker inside its first `save`, so a test can
@@ -353,6 +353,23 @@ fn a_newer_save_is_not_overwritten_by_an_older_one_a_dead_worker_queued() {
         store.snapshots(),
         vec![newest],
         "the newer snapshot must be the only one written after the worker died"
+    );
+}
+
+#[test]
+fn the_writer_spawn_failure_report_names_the_cause_and_fallback() {
+    let report = writer_spawn_failure_report(&std::io::Error::other("thread limit reached"));
+    assert!(
+        report.contains("thread limit reached"),
+        "the report names the OS cause: {report}"
+    );
+    assert!(
+        report.contains("calling thread"),
+        "the report says where the write happens now: {report}"
+    );
+    assert!(
+        report.contains("block the UI"),
+        "the report names the consequence of saving synchronously: {report}"
     );
 }
 

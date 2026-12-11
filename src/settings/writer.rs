@@ -87,10 +87,7 @@ impl<W: SettingsWriter + Clone + 'static> BackgroundWriter<W> {
                 reported: AtomicBool::new(false),
             },
             Err(error) => {
-                eprintln!(
-                    "starting the settings writer thread failed: {error}; \
-                     saving on the calling thread"
-                );
+                eprintln!("{}", writer_spawn_failure_report(&error));
                 Self {
                     mailbox,
                     worker: None,
@@ -170,6 +167,16 @@ impl<W: SettingsWriter + Clone> Drop for BackgroundWriter<W> {
             }
         }
     }
+}
+
+/// The line for a writer whose worker thread could not start: it names the
+/// cause and the fallback, including that later saves on the calling thread
+/// can block the UI.
+pub(super) fn writer_spawn_failure_report(error: &impl std::fmt::Display) -> String {
+    format!(
+        "starting the settings writer thread failed: {error}; later settings saves will \
+         block the UI on the calling thread"
+    )
 }
 
 /// The line naming that the settings writer thread is gone, that its queued
