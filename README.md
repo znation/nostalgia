@@ -98,7 +98,7 @@ flags and those two variables, each exiting without opening a window. A running 
 be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--prev`,
 `--next-album`, `--prev-album`, `--shade`, `--unshade`, `--playlist-window`,
 `--visualization-window`, `--equalizer`, `--library`, `--repeat`, `--shuffle`, `--always-on-top`,
-`--stop-after-current`, `--manual-advance`, `--volume <0-100>`,
+`--time-display`, `--autoscroll`, `--stop-after-current`, `--manual-advance`, `--volume <0-100>`,
 `--balance <0-100>`, `--seek <seconds>`, `--visualizer <spectrum|scope|off>`,
 `--play-url <url>`, and `--quit` each send one command over a
 local socket and exit 0, or print an error and exit 1 when no player answers. Any

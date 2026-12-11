@@ -74,6 +74,7 @@ Remote control (sent to the running player):
   --equalizer, --library
   --repeat, --shuffle, --always-on-top
   --stop-after-current, --manual-advance
+  --time-display, --autoscroll
   --volume <0-100>
   --balance <0-100>
   --seek <seconds>
@@ -117,6 +118,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--stop-after-current" => CliAction::Remote(Command::StopAfterCurrent),
         "--manual-advance" => CliAction::Remote(Command::ManualAdvance),
         "--always-on-top" => CliAction::Remote(Command::AlwaysOnTop),
+        "--time-display" => CliAction::Remote(Command::TimeDisplay),
+        "--autoscroll" => CliAction::Remote(Command::Autoscroll),
         "--volume" => return volume_action(&first, args),
         "--balance" => return balance_action(&first, args),
         "--seek" => return seek_action(&first, args),
@@ -463,6 +466,14 @@ mod tests {
             run(&["--always-on-top"]),
             CliAction::Remote(Command::AlwaysOnTop)
         );
+        assert_eq!(
+            run(&["--time-display"]),
+            CliAction::Remote(Command::TimeDisplay)
+        );
+        assert_eq!(
+            run(&["--autoscroll"]),
+            CliAction::Remote(Command::Autoscroll)
+        );
     }
 
     #[test]
@@ -692,6 +703,20 @@ mod tests {
             }
         );
         assert_eq!(
+            run(&["--time-display", "remaining"]),
+            CliAction::ExtraArgument {
+                flag: "--time-display".into(),
+                extra: "remaining".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--autoscroll", "on"]),
+            CliAction::ExtraArgument {
+                flag: "--autoscroll".into(),
+                extra: "on".into(),
+            }
+        );
+        assert_eq!(
             run(&["--quit", "now"]),
             CliAction::ExtraArgument {
                 flag: "--quit".into(),
@@ -770,6 +795,8 @@ mod tests {
             "--stop-after-current",
             "--manual-advance",
             "--always-on-top",
+            "--time-display",
+            "--autoscroll",
             "--volume",
             "--balance",
             "--seek",

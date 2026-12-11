@@ -93,6 +93,8 @@ mod tests {
             "--stop-after-current",
             "--manual-advance",
             "--always-on-top",
+            "--time-display",
+            "--autoscroll",
             "--volume",
             "--balance",
             "--seek",

@@ -646,8 +646,8 @@ be running with an environment this shell does not share — and exits with stat
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
 `--next`, `--prev`, `--next-album`, `--prev-album`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--repeat`,
-`--shuffle`, `--always-on-top`,
-`--stop-after-current`, `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
+`--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
+`--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
 `--seek <seconds>`, `--visualizer <spectrum|scope|off>`, and `--play-url <url>` each
 send one command and exit with status 0. `--quit` also takes no argument: it exits the
 running player through the title bar's `✕` close path, after the player's `ok quit` reply
@@ -670,7 +670,12 @@ rolled up, and `equalizer` is the panel's shown/hidden state only: it never chan
 equalizer's on/off state, curve, or preset, nor the LCD's drawing. `repeat`, `shuffle`, and
 `always-on-top` toggle the same flags as the `R`/`S`/`A` keys and the
 `Repeat: On/Off`, `Shuffle: On/Off`, and `Always on Top: On/Off` OPTIONS rows, and the setting is
-saved like the local toggles, `stop-after-current` arms or disarms the one-shot Stop after current
+saved like the local toggles, `time-display` switches the large readout between elapsed and
+remaining time exactly like clicking it or pressing Ctrl+T — the compact readouts in the library
+footer and shade strip follow it — and is saved as `time_display=`, `autoscroll` toggles the same
+song-name scrolling flag as the OPTIONS row, stopping or resuming the marquee at the offset where
+it stopped and leaving a hand drag untouched, and is saved as `autoscroll=`, and both work while
+the window is rolled up, `stop-after-current` arms or disarms the one-shot Stop after current
 flag exactly like Ctrl+V and its OPTIONS row (the one-shot is not saved), `manual-advance` toggles
 the OPTIONS row's Manual playlist advance flag and is saved like Repeat and Shuffle, `volume` sets
 the same 0–100 level the
@@ -685,8 +690,8 @@ closing any other transient panel first — and the URL plays through the panel'
 closes the panel with an empty box while a refusal (a non-`https` URL, an internal host, or a backend failure)
 leaves it open with the same inline report a typed URL gets; the command still exits 0 because the player
 accepted it before the play resolved. `playlist-window`, `visualization-window`, `equalizer`,
-`library`, `repeat`,
-`shuffle`, `always-on-top`, `stop-after-current`, and `manual-advance` take no argument and refuse
+`library`, `repeat`, `shuffle`, `always-on-top`, `time-display`, `autoscroll`,
+`stop-after-current`, and `manual-advance` take no argument and refuse
 one in the same usage-error style as a
 malformed `volume` level. A seek past
 the preview's length clamps to its end,

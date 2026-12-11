@@ -4189,7 +4189,13 @@ persists through the same path as the local control: the `R`/`S`/`A` keys and th
 `Shuffle`, and `Always on Top` OPTIONS rows for the first, second, and last; Ctrl+V and the
 `Stop after current` row for the one-shot; and the `Manual playlist advance` row for the saved
 manual-advance flag, which goes through the same handler that row calls. An argument after any of
-them is refused by the same extra-argument check. The `quit` command takes no argument, parses back
+those flags is refused by the same extra-argument check. The display toggles
+`time-display` and `autoscroll` follow the same rule: each takes no argument, parses back from its
+wire line, and maps to `Message::ToggleTimeDisplay` and `Message::ToggleAutoscroll`, so a remote
+toggle runs the same handler as the local control and persists through the existing settings
+snapshot as `time_display=remaining|elapsed` and `autoscroll=true|false`; neither carries the panel
+toggles' shade guard, so both work while the window is rolled up, and an argument after either is
+refused by the same extra-argument check. The `quit` command takes no argument, parses back
 from its wire line `quit`, and maps to `Message::CloseWindow` — the same message the title bar's
 `✕` publishes — so a remote quit exits through the existing close path. Its `ok quit` reply is
 written before `Message::CloseWindow` is queued, so a client never reports a refusal for a player
@@ -4271,6 +4277,7 @@ CLI flags.
 - `remote_shuffle_command_flips_the_shuffle_flag` (in `src/ui/tests/transport_tests.rs`)
 - `remote_stop_after_current_command_flips_the_flag` (in `src/ui/tests/transport_tests.rs`)
 - `remote_manual_advance_command_flips_the_shared_flag` (in `src/ui/tests/transport_tests.rs`)
+- `remote_display_toggles_flip_the_readout_and_autoscroll` (in `src/ui/tests/panels_tests.rs`)
 - `remote_always_on_top_command_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/window_tests.rs`)
 - `a_malformed_seek_is_refused` (in `src/ipc.rs`)
 - `visualizer_takes_one_of_the_three_saved_mode_words` (in `src/cli.rs`)
@@ -4321,7 +4328,9 @@ accepted connection starts a fresh streak. A remote `quit` command and its reply
 ordering were added 2026-12-11: before that a script had no command to stop a running player, and
 the listener always queued a command before writing its acceptance. Until 2026-12-11 the listener
 accepted a `play-url` whose URL carried a control character even though the client refused one;
-both now refuse it, so the URL cannot split the one-command line or ride the reply echo raw.
+both now refuse it, so the URL cannot split the one-command line or ride the reply echo raw. The
+remote `time-display` and `autoscroll` toggles were added 2026-12-11: before them the readout mode
+and the title's autoscroll had no remote publisher.
 
 ## Usage documentation
 

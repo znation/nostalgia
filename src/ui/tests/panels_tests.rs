@@ -126,6 +126,72 @@ fn toggle_autoscroll_flips_the_flag_and_gates_needs_marquee() {
     assert!(player.needs_marquee());
 }
 
+// A remote `--time-display` and `--autoscroll` deliver the same messages as
+// their local controls, so each flips only its display flag and schedules no
+// work; playback, the active browse view, and the search stay as they were,
+// and the marquee keeps its stopped offset while autoscroll is off.
+#[test]
+fn remote_display_toggles_flip_the_readout_and_autoscroll() {
+    use crate::ipc::Command;
+
+    let (mut player, state) = test_player();
+    player.known_tracks.insert(
+        "song-1".to_string(),
+        views::KnownTrack {
+            album: "First Record".to_string(),
+            ..known_track("A Title Too Long For The Lcd", "The Sample Band", "1. ")
+        },
+    );
+    state.blocking_lock().current_track = Some("song-1".to_string());
+    state.blocking_lock().play();
+    player.current_view = CurrentView::AllSongs;
+    player.search_query = "kept".to_string();
+    player.search_active = true;
+    player.marquee_offset = 7;
+    let before = {
+        let state = state.blocking_lock();
+        (
+            state.transport_mode(),
+            state.is_playing,
+            state.volume(),
+            state.balance(),
+        )
+    };
+
+    assert_eq!(player.time_display, views::TimeDisplay::Elapsed);
+    assert_message_schedules_no_work(&mut player, Command::TimeDisplay.message());
+    assert_eq!(player.time_display, views::TimeDisplay::Remaining);
+    assert_message_schedules_no_work(&mut player, Command::TimeDisplay.message());
+    assert_eq!(player.time_display, views::TimeDisplay::Elapsed);
+
+    assert!(player.needs_marquee());
+    assert_message_schedules_no_work(&mut player, Command::Autoscroll.message());
+    assert!(!player.marquee_autoscroll);
+    assert!(!player.needs_marquee());
+    assert_eq!(player.marquee_offset, 7);
+    assert_message_schedules_no_work(&mut player, Command::Autoscroll.message());
+    assert!(player.marquee_autoscroll);
+    assert!(player.needs_marquee());
+    assert_eq!(player.marquee_offset, 7);
+
+    assert_eq!(player.current_view, CurrentView::AllSongs);
+    assert_eq!(player.search_query, "kept");
+    assert!(player.search_active);
+    let after = {
+        let state = state.blocking_lock();
+        (
+            state.transport_mode(),
+            state.is_playing,
+            state.volume(),
+            state.balance(),
+        )
+    };
+    assert_eq!(
+        after, before,
+        "the remote display toggles must leave transport and mixer state alone"
+    );
+}
+
 // LCD's visualizer row. Showing it paints a bright green bar; hiding it leaves
 // that row empty. Passing the raw spectrum through instead of the gated one
 // would keep the bars green here.

@@ -40,8 +40,8 @@ const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// `/PLAY`, `/NEXT`, … switches drive; the two window commands toggle their
 /// separate window open or closed, the equalizer and library panel commands
 /// toggle their docked main-window sections, and the repeat, shuffle,
-/// stop-after-current, manual-advance, and always-on-top commands toggle their
-/// flags, exactly as the local controls do.
+/// stop-after-current, manual-advance, always-on-top, time-display, and
+/// autoscroll commands toggle their flags, exactly as the local controls do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// Start or resume playback.
@@ -84,6 +84,12 @@ pub enum Command {
     ManualAdvance,
     /// Toggle whether the window stays above other windows.
     AlwaysOnTop,
+    /// Toggle the large readout between elapsed and remaining time, like
+    /// clicking it or pressing Ctrl+T.
+    TimeDisplay,
+    /// Toggle whether the Now Playing title scrolls on its own, like the
+    /// OPTIONS menu's Autoscroll song name row.
+    Autoscroll,
     /// Set the volume, as a percentage from 0 (silent) to 100 (full).
     Volume(u8),
     /// Set the balance, as a percentage from 0 (hard left) through 50 (center)
@@ -124,6 +130,8 @@ impl Command {
             Self::StopAfterCurrent => "stop-after-current".to_string(),
             Self::ManualAdvance => "manual-advance".to_string(),
             Self::AlwaysOnTop => "always-on-top".to_string(),
+            Self::TimeDisplay => "time-display".to_string(),
+            Self::Autoscroll => "autoscroll".to_string(),
             Self::Volume(level) => format!("volume {level}"),
             Self::Balance(level) => format!("balance {level}"),
             Self::Seek(seconds) => format!("seek {seconds}"),
@@ -160,6 +168,8 @@ impl Command {
             Self::StopAfterCurrent => Message::ToggleStopAfterCurrent,
             Self::ManualAdvance => Message::ToggleManualAdvance,
             Self::AlwaysOnTop => Message::ToggleAlwaysOnTop,
+            Self::TimeDisplay => Message::ToggleTimeDisplay,
+            Self::Autoscroll => Message::ToggleAutoscroll,
             // The player's volume is a 0.0–1.0 fraction; the wire uses the
             // same 0–100 percentage the slider shows.
             Self::Volume(level) => Message::VolumeChange(f32::from(*level) / 100.0),
@@ -240,6 +250,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "stop-after-current" => Command::StopAfterCurrent,
         "manual-advance" => Command::ManualAdvance,
         "always-on-top" => Command::AlwaysOnTop,
+        "time-display" => Command::TimeDisplay,
+        "autoscroll" => Command::Autoscroll,
         "volume" => {
             let Some(value) = parts.next() else {
                 return Err("volume needs a level from 0 to 100".to_string());
@@ -789,6 +801,8 @@ mod tests {
             Command::StopAfterCurrent,
             Command::ManualAdvance,
             Command::AlwaysOnTop,
+            Command::TimeDisplay,
+            Command::Autoscroll,
             Command::Volume(0),
             Command::Volume(42),
             Command::Volume(100),
@@ -864,6 +878,14 @@ mod tests {
         assert!(matches!(
             Command::AlwaysOnTop.message(),
             Message::ToggleAlwaysOnTop
+        ));
+        assert!(matches!(
+            Command::TimeDisplay.message(),
+            Message::ToggleTimeDisplay
+        ));
+        assert!(matches!(
+            Command::Autoscroll.message(),
+            Message::ToggleAutoscroll
         ));
         match Command::Volume(25).message() {
             Message::VolumeChange(volume) => assert_eq!(volume, 0.25),
@@ -1104,6 +1126,8 @@ mod tests {
             "manual-advance now",
             "equalizer on",
             "library on",
+            "time-display remaining",
+            "autoscroll on",
         ] {
             assert!(parse_line(line).is_err(), "{line:?}");
         }
@@ -1122,6 +1146,8 @@ mod tests {
             refusal("ok manual-advance\n", &Command::ManualAdvance),
             None
         );
+        assert_eq!(refusal("ok time-display\n", &Command::TimeDisplay), None);
+        assert_eq!(refusal("ok autoscroll\n", &Command::Autoscroll), None);
         assert_eq!(refusal("ok seek 42\n", &Command::Seek(42)), None);
         assert_eq!(
             refusal(
