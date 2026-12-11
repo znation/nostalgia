@@ -4115,16 +4115,19 @@ two display flags the row's cycle writes through it, so `off` keeps the stored s
 poll; a missing or unknown word, or an argument after it, is refused in the same one-line style
 as a malformed `volume` level. The `play-url` command carries a URL: `parse_line` handles that
 name before the whitespace split and takes the whole trimmed remainder as the URL, so a URL's own
-punctuation and inner spaces survive, while a bare or blank `play-url` is refused. Its wire line is
+punctuation and inner spaces survive, while a bare or blank `play-url`, or a URL containing a
+control character, is refused (the line carries one command, so the URL cannot carry a newline and
+no other control can ride the reply echo). Its wire line is
 `play-url <url>` and it maps to `Message::PlayUrlRemote(url)`, which opens the Play URL panel
 seeded with the URL and submits it through the panel's own path, so a success closes the panel and
 a refusal leaves it open with the same inline report a typed URL gets. Because the URL rides the
 line, the listener's cap is 4096 bytes (`MAX_COMMAND_BYTES`) and the client's reply cap is
 `MAX_COMMAND_BYTES + 16` (`MAX_REPLY_BYTES`), since an acceptance echoes `ok <line>`; both stay
 bounded, and a line over the command cap is refused by the listener. `--play-url` takes one
-non-blank URL with surrounding whitespace trimmed (matching `parse_line` and the panel's submit),
-so the client's `ok` comparison sees the same URL the listener echoed: a missing or whitespace-only
-value, or a value followed by an extra argument, exits with status 2 before the socket is resolved. When a client cannot resolve a socket path at all,
+non-blank URL with surrounding whitespace trimmed and no control characters (matching `parse_line`
+and the panel's submit), so the client's `ok` comparison sees the same URL the listener echoed: a
+missing or whitespace-only value, a value containing a control character, or a value followed by an
+extra argument exits with status 2 before the socket is resolved. When a client cannot resolve a socket path at all,
 its one line reports that no player is reachable and names `XDG_RUNTIME_DIR`,
 `NOSTALGIA_SETTINGS_PATH`, `XDG_CONFIG_HOME`, and `HOME` as the variables that resolve one; it
 does not claim no player is running, since the player may be running with an environment this
@@ -4197,6 +4200,8 @@ CLI flags.
 - `play_url_trims_surrounding_whitespace_from_the_url` (in `src/cli.rs`)
 - `play_url_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
 - `a_play_url_line_without_a_url_is_refused` (in `src/ipc.rs`)
+- `play_url_refuses_control_characters_inside_the_url` (in `src/cli.rs`)
+- `a_play_url_with_an_embedded_control_character_is_refused` (in `src/ipc.rs`)
 - `a_command_line_over_the_cap_is_refused` (in `src/ipc.rs`)
 - `a_long_play_url_round_trips_through_the_listener` (in `src/ipc.rs`)
 - `a_quit_command_is_acknowledged_and_reaches_the_player` (in `src/ipc.rs`)
@@ -4219,7 +4224,9 @@ remote-control listener retried every `accept` failure without a pause or a repo
 persistent failure spun its thread; it now pauses and reports once per streak, and the next
 accepted connection starts a fresh streak. A remote `quit` command and its reply-before-close
 ordering were added 2026-12-11: before that a script had no command to stop a running player, and
-the listener always queued a command before writing its acceptance.
+the listener always queued a command before writing its acceptance. Until 2026-12-11 the listener
+accepted a `play-url` whose URL carried a control character even though the client refused one;
+both now refuse it, so the URL cannot split the one-command line or ride the reply echo raw.
 
 ## Usage documentation
 

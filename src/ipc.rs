@@ -177,11 +177,11 @@ impl Command {
 /// # Errors
 ///
 /// Returns the reason the line is not a command, ready to send back to the
-/// client: an empty line, an unknown command name, a `play-url` with no URL, a
-/// volume or balance level that is not a whole number from 0 to 100, a seek
-/// position that is not a non-negative whole number of seconds, a visualizer
-/// mode that is not one of the three accepted words, or an argument after a
-/// command that takes none.
+/// client: an empty line, an unknown command name, a `play-url` with no URL or
+/// a URL containing a control character, a volume or balance level that is not
+/// a whole number from 0 to 100, a seek position that is not a non-negative
+/// whole number of seconds, a visualizer mode that is not one of the three
+/// accepted words, or an argument after a command that takes none.
 pub fn parse_line(line: &str) -> Result<Command, String> {
     let trimmed = line.trim();
     // A URL carries its own punctuation and may contain spaces, so `play-url`
@@ -193,7 +193,15 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
     if let Some(rest) = trimmed.strip_prefix("play-url")
         && rest.starts_with(char::is_whitespace)
     {
-        return Ok(Command::PlayUrl(rest.trim().to_string()));
+        let url = rest.trim();
+        // The line carries one command, and the URL is taken whole, so a
+        // control character inside it (after the surrounding whitespace is
+        // trimmed) cannot ride the protocol: a newline would split the line,
+        // and any other control would reach the UI and the reply echo raw.
+        if url.chars().any(char::is_control) {
+            return Err("play-url takes a URL with no control characters".to_string());
+        }
+        return Ok(Command::PlayUrl(url.to_string()));
     }
     let mut parts = line.split_whitespace();
     let Some(name) = parts.next() else {
@@ -884,6 +892,30 @@ mod tests {
         assert_eq!(
             parse_line("play-urlx"),
             Err("unknown command \"play-urlx\"".to_string())
+        );
+    }
+
+    // The socket carries one command per line and the URL is taken whole, so a
+    // control character inside it (rather than in the surrounding whitespace
+    // `trim` removes) would reach the UI raw. The listener refuses it, matching
+    // the `--play-url` client.
+    #[test]
+    fn a_play_url_with_an_embedded_control_character_is_refused() {
+        for line in [
+            "play-url https://example.com/a\tb",
+            "play-url https://example.com/a\rb",
+            "play-url https://example.com/a\u{7f}b",
+            "play-url https://example.com/a\0b",
+        ] {
+            assert_eq!(
+                parse_line(line),
+                Err("play-url takes a URL with no control characters".to_string()),
+                "{line:?}"
+            );
+        }
+        assert_eq!(
+            parse_line("play-url\thttps://example.com/a b\r\n"),
+            Ok(Command::PlayUrl("https://example.com/a b".to_string()))
         );
     }
 

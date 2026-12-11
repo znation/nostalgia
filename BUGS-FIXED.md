@@ -5,6 +5,27 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Remote control's `play-url` accepts a control character inside the URL (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom:** A `play-url` line written straight to the listener's socket with a tab, CR, DEL, or
+NUL inside the URL was accepted and delivered to the UI, while the `--play-url` client refused the
+same value. The line protocol carries one command per line, so the listener's half of the guard was
+missing.
+
+**Reproduce:** `ipc::parse_line("play-url https://example.com/a\tb")` returned
+`Ok(Command::PlayUrl("https://example.com/a\tb"))` before the fix; the new test
+`a_play_url_with_an_embedded_control_character_is_refused` failed on it with
+`left: Ok(PlayUrl("https://example.com/a\tb"))` and passes after.
+
+**Cause:** `parse_line` trimmed the `play-url` remainder and returned it without the client's
+control-character check, so only `--play-url` enforced the protocol rule. It now refuses any
+control character in the trimmed URL, while control characters in the surrounding whitespace stay
+ignored like every other line's trailing newline.
+
+**Validation gap:** unclear-invariant — the remote-control guarantee said only that the URL was
+trimmed, so the protocol's control-character rule had to be reconstructed and is now written in
+`docs/invariants.md` (remote-control section), with the listener and client tests pinned there.
+
 ### CLI `--play-url` accepts an embedded newline and plays a prefix while reporting the command refused (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** `nostalgia --play-url $'https://example.com/live\nstop'` delivered a play-url command
