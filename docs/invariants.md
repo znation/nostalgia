@@ -1192,11 +1192,13 @@ and fills the signed-in album lists, skipping the songs read when the list is em
 `get_favorite_artists` in `src/apple_music/browse.rs` likewise skips the whole albums read when
 there are no artists to count. `views::browse::rows::text::album_row` in
 `src/ui/views/browse/rows/text.rs` renders the
-formatted time or placeholder as the row's secondary text, built by `views::album_row_label` in
+album label (the year when known, then the formatted time or placeholder) as the row's secondary
+text, built by `views::album_row_label` in
 `src/ui/views/mod.rs`. The loaded album lists cache each
-row's display title and formatted running time through `BrowseList::store_with_row_text`
+row's display title and album label (the year when known, then the formatted time) through
+`BrowseList::store_with_row_text`
 (`store_albums` in `src/ui/handlers/browse/fetch.rs`), and `album_row` borrows them, falling back
-to composing the title and formatting the duration for an index without a cached value, so a view
+to composing the title and the album label for an index without a cached value, so a view
 refresh does not re-join and reformat every row.
 
 **Pinned by.**
@@ -1210,6 +1212,7 @@ refresh does not re-join and reformat every row.
 - `all_albums_loaded_caches_the_year_and_running_time_labels` (in `src/ui/tests/flat_lists_tests.rs`)
 - `albums_carry_their_songs_total_durations` (in `src/sample_library/tests.rs`)
 - `album_duration_is_not_serialized_and_defaults_to_zero` (in `src/library/tests.rs`)
+- `album_round_trips_its_year` (in `src/library/tests.rs`)
 - `get_all_albums_maps_the_release_year` (in `src/apple_music/rest/tests/library.rs`)
 - `get_all_albums_skips_the_songs_request_for_an_empty_album_list` (in `src/apple_music/tests/browse_rest.rs`)
 - `get_album_durations_groups_and_sums_library_songs` (in `src/apple_music/rest/tests/library.rs`)

@@ -132,6 +132,19 @@ fn album_serializes_field_names_and_round_trips() {
 }
 
 #[test]
+fn album_round_trips_its_year() {
+    // The release year is part of the serialized model, not derived
+    // display data: a `Some(2001)` year must survive a round trip and
+    // serialize under the `year` key.
+    let mut album = sample_album();
+    album.year = Some(2001);
+    let payload = serde_json::to_value(&album).unwrap();
+    assert_eq!(payload["year"], json!(2001));
+    let parsed: Album = serde_json::from_value(payload).unwrap();
+    assert_eq!(parsed.year, Some(2001));
+}
+
+#[test]
 fn song_serializes_field_names_and_round_trips() {
     // The Song twin of the Album and Artist field-name pins.
     assert_serializes_as(sample_song(), song_payload());
@@ -222,8 +235,8 @@ fn deserialization_rejects_missing_required_fields() {
 // rendering blank data. `Album`, `Song`, and `Playlist` each get the same
 // every-field probe as Artist.
 /// The [`Album`] payload carrying every required field and omitting the
-/// optional `artist`, so [`assert_every_field_required`] can remove each
-/// key and see the parse fail.
+/// optional `artist` and `year`, so [`assert_every_field_required`] can
+/// remove each key and see the parse fail.
 fn album_required_fields_payload() -> serde_json::Value {
     json!({ "id": "album-1", "title": "First Record", "artist_id": "artist-1" })
 }
