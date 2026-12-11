@@ -143,21 +143,31 @@ pub(in crate::ui) fn playlist_window_settings(
     }
 }
 
-/// Reopen the playlist editor window at boot when the saved flag says it was
-/// open, at its saved position. With the flag clear (or no saved position) the
-/// window stays closed, or opens where the window system puts it. The stored
-/// id lets a later `Message::WindowClosed` clear the flag.
-pub(in crate::ui) fn restore_playlist_window(player: &mut WinampPlayer) -> Task<Message> {
-    if !player.playlist_window_visible {
-        return Task::none();
-    }
+/// Open the playlist editor window at its saved position, shade state, and
+/// remembered size: store the id the open request returns at once and mark
+/// the window open, mapping the open's task so `Message::WindowOpened`
+/// confirms it. [`restore_playlist_window`] and [`toggle_playlist_window`]
+/// share this sequence.
+fn open_playlist_window(player: &mut WinampPlayer) -> Task<Message> {
     let (id, open) = iced::window::open(playlist_window_settings(
         playlist_launch_position(player.playlist_window_position),
         player.playlist_window_shaded,
         player.playlist_window_size,
     ));
     player.playlist_window = Some(id);
+    player.playlist_window_visible = true;
     open.map(Message::WindowOpened)
+}
+
+/// Reopen the playlist editor window at boot when the saved flag says it was
+/// open. With the flag clear it schedules nothing; otherwise it opens at the
+/// saved position, or where the window system puts it when none is saved. The
+/// stored id lets a later `Message::WindowClosed` clear the flag.
+pub(in crate::ui) fn restore_playlist_window(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.playlist_window_visible {
+        return Task::none();
+    }
+    open_playlist_window(player)
 }
 
 /// The player row's PL button and Alt+E: open the playlist editor window when
@@ -170,20 +180,10 @@ pub(in crate::ui) fn restore_playlist_window(player: &mut WinampPlayer) -> Task<
 /// already-closing id again, so the toggle works in both directions without
 /// waiting for the window system.
 pub(in crate::ui) fn toggle_playlist_window(player: &mut WinampPlayer) -> Task<Message> {
-    if player.playlist_window_visible
-        && let Some(id) = player.playlist_window
-    {
-        player.playlist_window_visible = false;
-        return iced::window::close(id);
+    if player.playlist_window_visible && player.playlist_window.is_some() {
+        return close_playlist_window(player);
     }
-    let (id, open) = iced::window::open(playlist_window_settings(
-        playlist_launch_position(player.playlist_window_position),
-        player.playlist_window_shaded,
-        player.playlist_window_size,
-    ));
-    player.playlist_window = Some(id);
-    player.playlist_window_visible = true;
-    open.map(Message::WindowOpened)
+    open_playlist_window(player)
 }
 
 /// The visualization window's settings: the shared
@@ -197,23 +197,30 @@ pub(in crate::ui) fn visualization_window_settings(
     secondary_window_settings(iced::Size::new(480.0, 270.0), position)
 }
 
+/// Open the visualization window at its saved position: store the id the open
+/// request returns at once and map the open's task so
+/// `Message::VisualizationWindowOpened` confirms it.
+/// [`restore_visualization_window`] and [`toggle_visualization_window`] share
+/// this sequence.
+fn open_visualization_window(player: &mut WinampPlayer) -> Task<Message> {
+    let (id, open) = iced::window::open(visualization_window_settings(
+        visualization_launch_position(player.visualization_window_position),
+    ));
+    player.visualization_window = Some(id);
+    open.map(Message::VisualizationWindowOpened)
+}
+
 /// The options menu's Visualization window row: open the visualization window
 /// when none is open, or close the open one. Opening stores the id the open
 /// request returns at once, so a second choice can close it before the open
 /// task lands. Closing clears the id at once and asks the window system to
 /// close the window; `Message::WindowClosed` then confirms it.
 pub(in crate::ui) fn toggle_visualization_window(player: &mut WinampPlayer) -> Task<Message> {
-    if let Some(id) = player.visualization_window {
-        player.visualization_window = None;
-        player.visualization_fullscreen = false;
-        return iced::window::close(id);
+    if player.visualization_window.is_some() {
+        return close_visualization_window(player);
     }
     player.visualization_fullscreen = false;
-    let (id, open) = iced::window::open(visualization_window_settings(
-        visualization_launch_position(player.visualization_window_position),
-    ));
-    player.visualization_window = Some(id);
-    open.map(Message::VisualizationWindowOpened)
+    open_visualization_window(player)
 }
 
 /// The visualization window's open task resolved: confirm the stored id. A
@@ -242,9 +249,10 @@ pub(in crate::ui) fn visualization_window_dragged(player: &mut WinampPlayer) -> 
     }
 }
 
-/// The visualization window's `✕`: clear the stored id and ask the window
-/// system to close that window. The main window and its saved position are
-/// untouched; `Message::WindowClosed` confirms the close.
+/// Close the visualization window: clear the stored id and fullscreen state
+/// and ask the window system to close that window. The toggle and the window
+/// manager's close request route here. The main window and its saved position
+/// are untouched; `Message::WindowClosed` confirms the close.
 pub(in crate::ui) fn close_visualization_window(player: &mut WinampPlayer) -> Task<Message> {
     player.visualization_fullscreen = false;
     match player.visualization_window.take() {
@@ -282,12 +290,10 @@ pub(in crate::ui) fn exit_visualization_fullscreen(player: &mut WinampPlayer) ->
 }
 
 /// Restore the visualization window's saved open state at boot: when
-/// `visible` is true, open it through [`visualization_window_settings`] at the
-/// player's saved position, store the id the open request returns at once, and
-/// map the open's task so `Message::VisualizationWindowOpened` confirms it. A
-/// saved-closed window schedules nothing. The boot closure calls this before
-/// the first update, so the restored id is in place before the first settings
-/// snapshot is written.
+/// `visible` is true, open it at the player's saved position and confirm it
+/// through `Message::VisualizationWindowOpened`. A saved-closed window
+/// schedules nothing. The boot closure calls this before the first update, so
+/// the restored id is in place before the first settings snapshot is written.
 pub(in crate::ui) fn restore_visualization_window(
     player: &mut WinampPlayer,
     visible: bool,
@@ -295,11 +301,7 @@ pub(in crate::ui) fn restore_visualization_window(
     if !visible {
         return Task::none();
     }
-    let (id, open) = iced::window::open(visualization_window_settings(
-        visualization_launch_position(player.visualization_window_position),
-    ));
-    player.visualization_window = Some(id);
-    open.map(Message::VisualizationWindowOpened)
+    open_visualization_window(player)
 }
 
 /// The playlist editor window's open task resolved: confirm the stored id. A
@@ -523,12 +525,12 @@ pub(in crate::ui) fn playlist_window_resize_dragged(player: &mut WinampPlayer) -
     }
 }
 
-/// The playlist editor window's title-bar close button: ask the window system
-/// to close the open playlist window. Like the PL toggle and the window
-/// manager's close request, it clears the PL button's pressed state at once,
-/// so this message's save point records the window closed even if the process
-/// exits before `Message::WindowClosed` arrives; that confirmation then clears
-/// the stored id. With no playlist id stored the arm is a no-op.
+/// Close the playlist editor window: ask the window system to close the open
+/// playlist window. The PL toggle and the window manager's close request route
+/// here, so all three clear the PL button's pressed state at once and a save
+/// point records the window closed even if the process exits before
+/// `Message::WindowClosed` arrives; that confirmation then clears the stored
+/// id. With no playlist id stored the arm is a no-op.
 pub(in crate::ui) fn close_playlist_window(player: &mut WinampPlayer) -> Task<Message> {
     match player.playlist_window {
         Some(id) => {
@@ -609,13 +611,10 @@ pub(in crate::ui) fn window_close_requested(
     id: iced::window::Id,
 ) -> Task<Message> {
     if player.playlist_window == Some(id) {
-        player.playlist_window_visible = false;
-        return iced::window::close(id);
+        return close_playlist_window(player);
     }
     if player.visualization_window == Some(id) {
-        player.visualization_window = None;
-        player.visualization_fullscreen = false;
-        return iced::window::close(id);
+        return close_visualization_window(player);
     }
     match player.window_id {
         Some(main) if main != id => Task::none(),
