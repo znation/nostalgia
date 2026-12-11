@@ -136,22 +136,9 @@ impl WinampPlayer {
         else {
             return APP_TITLE.to_string();
         };
-        let mut title = String::with_capacity(track.number.len() + track.artist.len() + 48);
-        // The user's `title_format=` line, when one is saved, names the
-        // track; the built-in naming (no line) reproduces the original
-        // `<number><artist> - <title>` string. The ` - nostalgia` app suffix
-        // and the paused/stopped suffixes below are chrome, not the naming,
-        // so they follow the format in both modes.
-        if let Some(format) = self.title_format.as_deref() {
-            title.push_str(&format_track_text(format, track));
-        } else {
-            title.push_str(&track.number);
-            if !track.artist.is_empty() {
-                title.push_str(&track.artist);
-                title.push_str(" - ");
-            }
-            title.push_str(&track.title);
-        }
+        let mut title = track_name(self.title_format.as_deref(), track);
+        // The ` - nostalgia` app suffix and the paused/stopped suffixes below
+        // are chrome, not the naming, so they follow the format in both modes.
         title.push_str(" - ");
         title.push_str(APP_TITLE);
         match state.transport_mode() {
@@ -160,6 +147,35 @@ impl WinampPlayer {
             TransportMode::Stopped => title.push_str(" [Stopped]"),
         }
         title
+    }
+
+    /// The Preferences panel's live `Preview:` line: the text currently in
+    /// its title-format box, trimmed, rendered against the current known
+    /// track; with no track current it renders against the sample library's
+    /// first song with its `1. ` playlist prefix, so the panel previews at
+    /// launch. An empty or blank box renders the built-in
+    /// `<number><artist> - <title>` naming. This reads
+    /// [`Self::preferences_title_text`] rather than the saved
+    /// [`Self::title_format`] and writes no setting, so the line follows
+    /// typing and Enter still saves exactly the box text. `String::new()`
+    /// when neither a track nor a sample song is available.
+    pub(in crate::ui) fn title_format_preview(&self) -> String {
+        let trimmed = self.preferences_title_text.trim();
+        let format = if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed)
+        };
+        if let Some(track) = self.current_known_track() {
+            return track_name(format, track);
+        }
+        match crate::sample_library::sample_library().first_song() {
+            Some(song) => track_name(
+                format,
+                &views::KnownTrack::from_song(song, "1. ".to_string()),
+            ),
+            None => String::new(),
+        }
     }
 
     /// The Now Playing bar's label for `current_track`, resolved against the
@@ -261,6 +277,25 @@ impl WinampPlayer {
             self.time_display,
         )
     }
+}
+
+/// Renders one track's naming: the user's `title_format=` text when `format`
+/// holds one, otherwise the built-in `<number><artist> - <title>` string. Both
+/// [`WinampPlayer::window_title`] and [`WinampPlayer::title_format_preview`]
+/// choose their naming here, so the preview and the title a save produces
+/// cannot drift apart.
+fn track_name(format: Option<&str>, track: &views::KnownTrack) -> String {
+    if let Some(format) = format {
+        return format_track_text(format, track);
+    }
+    let mut name = String::with_capacity(track.number.len() + track.artist.len() + 48);
+    name.push_str(&track.number);
+    if !track.artist.is_empty() {
+        name.push_str(&track.artist);
+        name.push_str(" - ");
+    }
+    name.push_str(&track.title);
+    name
 }
 
 /// Renders one track's naming text from the user's `title_format=` string:

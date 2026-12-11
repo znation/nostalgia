@@ -43,6 +43,10 @@ pub const PREFERENCES_INVALID_NOTE: &str = "Enter a whole number of seconds (1-1
 pub const PREFERENCES_TITLE_HINT: &str =
     "%a artist  %t title  %n number  %l length  %b album  %y year  %g genre  %% percent";
 
+/// The prefix of the line beneath [`PREFERENCES_TITLE_HINT`] that renders the
+/// title box's current text against a track.
+pub const PREFERENCES_TITLE_PREVIEW_LABEL: &str = "Preview:";
+
 /// The device row's label and the button that selects the host default when
 /// the host reports no enumerated names.
 pub const PREFERENCES_DEVICE_LABEL: &str = "Output device:";
@@ -95,6 +99,9 @@ pub struct PreferencesState<'a> {
     pub fade_text: &'a str,
     /// The title-format box's current text (empty for the built-in naming).
     pub title_text: &'a str,
+    /// The title-format box's text rendered against a track; empty draws no
+    /// `Preview:` line.
+    pub title_preview: String,
     /// The skin-file box's current text (empty for the base skin).
     pub skin_text: &'a str,
     /// The output-device names the device row draws; empty draws `Default`.
@@ -129,8 +136,9 @@ pub struct PreferencesState<'a> {
 /// a device button publishes [`Message::PreferencesDevicePicked`]. The boxes
 /// show [`PreferencesState::fade_text`], [`PreferencesState::title_text`], and
 /// [`PreferencesState::skin_text`]; `skin_note` draws under the skin box when
-/// present; the device row lists `devices` (a `Default` button when the list
-/// is empty) with `audio_device` highlighted; and the `note` a refused fade
+/// present; a non-empty [`PreferencesState::title_preview`] draws a `Preview:`
+/// line under the token hint; the device row lists `devices` (a `Default`
+/// button when the list is empty) with `audio_device` highlighted; and the `note` a refused fade
 /// submit, failed enumeration, refused pick, or pending device switch stored
 /// draws beneath the rows when present. When `signed_in` holds and `signed_out`
 /// does not, a `Sign out` button draws after the device rows and publishes
@@ -161,7 +169,17 @@ pub fn view_preferences_overlay<'a>(
             Message::PreferencesTitleChanged,
             Message::PreferencesTitleSubmitted,
         ))
-        .push(Text::new(PREFERENCES_TITLE_HINT).color(theme::text()))
+        .push(Text::new(PREFERENCES_TITLE_HINT).color(theme::text()));
+    if !state.title_preview.is_empty() {
+        content = content.push(
+            Text::new(format!(
+                "{PREFERENCES_TITLE_PREVIEW_LABEL} {}",
+                state.title_preview
+            ))
+            .color(theme::text()),
+        );
+    }
+    content = content
         .push(Text::new(PREFERENCES_SKIN_LABEL).color(theme::text()))
         .push(chrome_text_input(
             PREFERENCES_SKIN_PLACEHOLDER,

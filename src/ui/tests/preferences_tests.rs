@@ -225,6 +225,96 @@ fn preferences_title_submit_keeps_an_unknown_token_verbatim() {
     assert_eq!(player.window_title(), "%x Opening - nostalgia");
 }
 
+// The panel's preview reads the box text, not the saved format, and follows
+// typing without saving anything.
+#[test]
+fn the_title_preview_follows_the_box_text_not_the_saved_format() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    player.title_format = Some("%a - %t".to_string());
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(
+        &mut player,
+        Message::PreferencesTitleChanged("%t".to_string()),
+    );
+    assert_eq!(player.title_format_preview(), "Opening");
+
+    let _ = update(
+        &mut player,
+        Message::PreferencesTitleChanged("%a".to_string()),
+    );
+    assert_eq!(player.title_format_preview(), "The Sample Band");
+    assert_eq!(player.title_format.as_deref(), Some("%a - %t"));
+}
+
+// The preview renders every token against the current track's full metadata.
+#[test]
+fn the_title_preview_renders_album_year_genre_and_length() {
+    let (mut player, state) = test_player();
+    let song = crate::sample_library::sample_library()
+        .first_song()
+        .expect("the sample library has songs");
+    player.known_tracks.insert(
+        "song-1".to_string(),
+        crate::ui::views::KnownTrack::from_song(song, "1. ".to_string()),
+    );
+    state.blocking_lock().current_track = Some("song-1".to_string());
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(
+        &mut player,
+        Message::PreferencesTitleChanged("%b (%y) %g / %l".to_string()),
+    );
+    assert_eq!(
+        player.title_format_preview(),
+        "First Record (2001) Rock / 3:30"
+    );
+}
+
+// With no track current the preview uses the sample library's first song, and
+// an empty or all-spaces box previews the built-in naming; an unknown token
+// stays verbatim.
+#[test]
+fn the_title_preview_falls_back_to_the_sample_song_and_built_in_naming() {
+    let (mut player, _state) = test_player();
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(
+        &mut player,
+        Message::PreferencesTitleChanged("   ".to_string()),
+    );
+    assert_eq!(
+        player.title_format_preview(),
+        "1. The Sample Band - Opening"
+    );
+
+    let _ = update(
+        &mut player,
+        Message::PreferencesTitleChanged("%x %t".to_string()),
+    );
+    assert_eq!(player.title_format_preview(), "%x Opening");
+}
+
+// Enter saves the box text the last preview showed, so the window title begins
+// with exactly that preview.
+#[test]
+fn the_saved_window_title_starts_with_the_last_preview() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    state.blocking_lock().play();
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(
+        &mut player,
+        Message::PreferencesTitleChanged("%a - %t".to_string()),
+    );
+    let preview = player.title_format_preview();
+    let _ = update(&mut player, Message::PreferencesTitleSubmitted);
+    assert!(player.title_format.is_some());
+    assert_eq!(player.window_title(), format!("{preview} - nostalgia"));
+}
+
 // A title submit for a panel the user already closed changes nothing.
 #[test]
 fn preferences_title_submit_with_the_panel_closed_is_a_noop() {

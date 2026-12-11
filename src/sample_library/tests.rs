@@ -29,6 +29,18 @@ fn sample_library_is_non_empty() {
     assert!(!library.songs_by_playlist.is_empty());
 }
 
+// The surface with no track of its own (the Preferences title preview) reads
+// the library's first artist's first album's first song, pinned here so a
+// reordering of the fixture cannot silently change what that surface shows.
+#[test]
+fn first_song_is_the_first_artists_first_albums_first_song() {
+    let song = sample_library()
+        .first_song()
+        .expect("the library has songs");
+    assert_eq!(song.id, "song-1");
+    assert_eq!(song.title, "Opening");
+}
+
 // The browse views render these exact names, so the library's content is
 // the data contract the UI depends on. The service tests reach the same
 // data but assert ids only, so a renamed or reordered artist in this

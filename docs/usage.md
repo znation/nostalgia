@@ -322,7 +322,11 @@ format, or an empty box for the built-in `<number><artist> - <title>` naming: ty
 (genre), and `%%` (a percent sign) and press
 Enter to save it — the window title and the scrolling Now Playing title use it, and an unknown
 token or a trailing `%` is shown verbatim rather than refused, while an empty box restores the
-built-in naming. Its `Skin file:` box holds the saved `.wsz` skin pack path, or an empty box for
+built-in naming. The token hint beneath the box is followed by a `Preview:` line that renders the
+box text against the playing track — or the sample library's first song when nothing is playing —
+so it updates as you type; an empty or all-spaces box previews the built-in naming against the
+same track. The preview saves nothing: Enter still saves the trimmed box text as before.
+Its `Skin file:` box holds the saved `.wsz` skin pack path, or an empty box for
 the base skin: type a path and press Enter to save it — a readable pack is saved, an unreadable
 or unparseable path keeps the previous pick with a note naming the error, and an empty box clears
 the saved path. A saved or cleared path shows `The skin applies at the next launch`, because the

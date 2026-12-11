@@ -245,6 +245,16 @@ impl SampleLibrary {
             songs_by_playlist,
         }
     }
+
+    /// The first song of the first artist's first album — the metadata source
+    /// for a surface that has no track of its own, like the Preferences
+    /// panel's title-format preview at launch. `None` only if the library has
+    /// no artist, album, or song; the built library never is.
+    pub fn first_song(&self) -> Option<&Song> {
+        let artist = self.artists.first()?;
+        let album = self.albums_by_artist.get(&artist.id)?.first()?;
+        self.songs_by_album.get(&album.id)?.first()
+    }
 }
 
 /// The process-wide cache behind [`sample_library`].

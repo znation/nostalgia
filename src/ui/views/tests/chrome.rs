@@ -281,6 +281,7 @@ fn preferences_element() -> Element<'static, Message> {
         super::super::PreferencesState {
             fade_text: "2",
             title_text: "%a - %t",
+            title_preview: "The Sample Band - Opening".to_string(),
             skin_text: "",
             devices: &[],
             audio_device: None,
@@ -457,6 +458,7 @@ fn preferences_overlay_draws_its_heading_label_and_close() {
         "Fade out (seconds):",
         "Title format:",
         super::super::preferences::PREFERENCES_TITLE_HINT,
+        "Preview: The Sample Band - Opening",
         "Output device:",
         "Default",
         "Close",
@@ -472,6 +474,37 @@ fn preferences_overlay_draws_its_heading_label_and_close() {
     );
 }
 
+// A blank preview text draws no `Preview:` line, so the panel gains no empty
+// label at launch or when the preview resolves no track.
+#[test]
+fn preferences_overlay_omits_the_preview_line_without_preview_text() {
+    let base: Element<'static, Message> = fill_base();
+    let mut element = super::super::view_preferences_overlay(
+        base,
+        super::super::PreferencesState {
+            fade_text: "2",
+            title_text: "",
+            title_preview: String::new(),
+            skin_text: "",
+            devices: &[],
+            audio_device: None,
+            signed_in: false,
+            signed_out: false,
+            sign_in_available: false,
+            note: None,
+            skin_note: None,
+        },
+    );
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        !texts
+            .iter()
+            .any(|text| text.contains(super::super::preferences::PREFERENCES_TITLE_PREVIEW_LABEL)),
+        "an empty preview must draw no Preview: line: {texts:?}"
+    );
+}
+
 // The device row draws one button per enumerated name and highlights the
 // saved one; a press publishes that name.
 #[test]
@@ -483,6 +516,7 @@ fn preferences_overlay_draws_device_names_and_publishes_a_pick() {
         super::super::PreferencesState {
             fade_text: "2",
             title_text: "%a - %t",
+            title_preview: "The Sample Band - Opening".to_string(),
             skin_text: "",
             devices: &devices,
             audio_device: Some("Headphones"),
@@ -524,6 +558,7 @@ fn preferences_overlay_draws_the_skin_row_and_its_note() {
         super::super::PreferencesState {
             fade_text: "2",
             title_text: "%a - %t",
+            title_preview: "The Sample Band - Opening".to_string(),
             skin_text: "/packs/classic.wsz",
             devices: &[],
             audio_device: None,
@@ -558,6 +593,7 @@ fn preferences_overlay_draws_sign_out_only_when_signed_in() {
             super::super::PreferencesState {
                 fade_text: "2",
                 title_text: "%a - %t",
+                title_preview: "The Sample Band - Opening".to_string(),
                 skin_text: "",
                 devices: &[],
                 audio_device: None,
@@ -607,6 +643,7 @@ fn preferences_overlay_draws_sign_in_again_only_after_signing_out() {
             super::super::PreferencesState {
                 fade_text: "2",
                 title_text: "%a - %t",
+                title_preview: "The Sample Band - Opening".to_string(),
                 skin_text: "",
                 devices: &[],
                 audio_device: None,
@@ -675,6 +712,7 @@ fn preferences_overlay_draws_sign_in_for_a_retained_launch_token() {
             super::super::PreferencesState {
                 fade_text: "2",
                 title_text: "%a - %t",
+                title_preview: "The Sample Band - Opening".to_string(),
                 skin_text: "",
                 devices: &[],
                 audio_device: None,
@@ -747,6 +785,7 @@ fn preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop() 
         super::super::PreferencesState {
             fade_text: "11",
             title_text: "%a - %t",
+            title_preview: "The Sample Band - Opening".to_string(),
             skin_text: "",
             devices: &[],
             audio_device: None,

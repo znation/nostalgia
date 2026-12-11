@@ -61,6 +61,7 @@ pub(super) fn apply_overlays<'a>(
             views::PreferencesState {
                 fade_text: &player.preferences_fade_text,
                 title_text: &player.preferences_title_text,
+                title_preview: player.title_format_preview(),
                 skin_text: &player.preferences_skin_text,
                 devices: &player.preferences_devices,
                 audio_device: player.audio_device.as_deref(),
