@@ -67,6 +67,8 @@ pub(super) fn apply_overlays<'a>(
                 signed_in: player.apple_music_service.session().is_some()
                     && !player.sign_in_pending,
                 signed_out: player.signed_out && !player.sign_in_pending,
+                sign_in_available: player.apple_music_service.has_retained_developer_token()
+                    && !player.sign_in_pending,
             },
         )
     } else if player.note_edit_open && player.file_info_visible && !player.shaded {

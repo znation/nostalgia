@@ -5132,7 +5132,8 @@ missed bound with `AppleMusicErrorKind::Timeout`, and the enumeration error name
 
 ## Sign out
 
-**Guarantee.** The Preferences panel offers a `Sign out` row while a MusicKit session is stored
+**Guarantee.** The Preferences panel draws at most one account row. It offers a `Sign out` row
+while a MusicKit session is stored
 (`apple_music_service.session().is_some() && !sign_in_pending`). Pressing it with the panel open
 and no sign-in pending clears the session through `AppleMusicService::sign_out` (the single clear
 site, the inverse of `store_session`), latches `WinampPlayer::signed_out`, shows
@@ -5148,19 +5149,29 @@ developer token `sign_out` retained in memory from the cleared session (a stored
 wins when one exists, and no retained token leaves the existing missing-token error and runs no
 flow). A successful reply stores the fresh session, clears the latch and the signed-out note,
 keeps the panel open, and lets the next save write the fresh token; a failed reply keeps the
-latch, the note, and the row. The retained token is an in-memory copy only — never written to the
-settings file, never logged — so a relaunch after a sign-out still starts on the sample library
-with no saved token. A run that never presses the row keeps saving the
+latch, the note, and the row. When neither a session nor the latch holds a row, a failed launch
+sign-in can still leave a way in: `AppleMusicService::sign_in` retains the developer token it
+tried through `retain_developer_token` before reporting a failed startup flow, and
+`start_sign_in_with` retains it on the spawn-refusal path. `has_retained_developer_token` (gated
+by `!sign_in_pending`) then draws a `Sign in` row that publishes the same `SignInAgain` message:
+an `Ok` reply stores the fresh session, refetches the library, and swaps the row for `Sign out`,
+while an `Err` reply keeps the `Sign in` row, and a stored session's token wins over the retained
+copy on a retry. The retained token is an in-memory copy only — never written to the settings
+file, never logged — so a relaunch after a sign-out or a failed launch sign-in still starts on
+the sample library with no saved token. A run that never presses the row keeps saving the
 adopted token.
 
-**Enforced by.** `AppleMusicService::sign_out`, `sign_in_again_with`, and the
+**Enforced by.** `AppleMusicService::sign_out`, `sign_in_again_with`,
+`retain_developer_token`, `has_retained_developer_token`, `sign_in`'s failure arm, and the
 `retained_developer_token` field in `src/apple_music.rs` and `src/apple_music/session.rs`;
+`start_sign_in_with`'s refusal arm in `src/apple_music/threads.rs`;
 `WinampPlayer::signed_out` and `persist_settings_if_changed` in `src/ui/player.rs` and
 `src/ui/player/persist.rs`; `handlers::preferences::sign_out`; the `Ok` arm of
 `handlers::browse::sign_in::sign_in_again_finished`; `views::PREFERENCES_SIGN_OUT_LABEL`,
-`PREFERENCES_SIGN_IN_LABEL`, `PREFERENCES_SIGNED_OUT_NOTE`, `PreferencesState::signed_in`,
-`PreferencesState::signed_out`, and `view_preferences_overlay`; and the `signed_in` and
-`signed_out` values `screen::overlay::apply_overlays` passes.
+`PREFERENCES_SIGN_IN_LABEL`, `PREFERENCES_SIGN_IN_FRESH_LABEL`, `PREFERENCES_SIGNED_OUT_NOTE`,
+`PreferencesState::signed_in`, `PreferencesState::signed_out`,
+`PreferencesState::sign_in_available`, and `view_preferences_overlay`; and the `signed_in`,
+`signed_out`, and `sign_in_available` values `screen::overlay::apply_overlays` passes.
 
 **Pinned by.**
 - `sign_out_clears_the_session_and_its_saved_token` (in `src/apple_music/tests/threads_and_session.rs`)
@@ -5174,9 +5185,13 @@ adopted token.
 - `a_failed_sign_in_again_after_signing_out_keeps_the_recovery_row` (in `src/ui/tests/preferences_tests.rs`)
 - `preferences_overlay_draws_sign_out_only_when_signed_in` (in `src/ui/views/tests/chrome.rs`)
 - `preferences_overlay_draws_sign_in_again_only_after_signing_out` (in `src/ui/views/tests/chrome.rs`)
+- `a_failed_startup_sign_in_retains_its_developer_token_for_a_retry` (in `src/apple_music/tests/threads_and_session.rs`)
+- `a_sign_in_thread_that_cannot_start_is_reported_through_the_reporter_seam` (in `src/apple_music/tests/threads_and_session.rs`)
+- `preferences_overlay_draws_sign_in_for_a_retained_launch_token` (in `src/ui/views/tests/chrome.rs`)
 
 **History.** Added 2026-12-11 with the Preferences sign-out row. Extended 2026-12-11 with the
-in-memory retained developer token and the `Sign in again` recovery row.
+in-memory retained developer token and the `Sign in again` recovery row, then with the failed
+launch sign-in's retention and the `Sign in` row.
 
 ## Service failure reporting
 

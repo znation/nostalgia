@@ -443,12 +443,46 @@ fn a_sign_in_failure_is_reported_through_the_reporter_seam() {
     );
 }
 
+// A failed startup sign-in keeps the developer token it tried in memory, so
+// the Preferences panel's `Sign in` row can rerun the flow without a
+// relaunch: the retry receives that token and stores its fresh session over
+// the empty one.
+#[tokio::test]
+async fn a_failed_startup_sign_in_retains_its_developer_token_for_a_retry() {
+    let service = test_service();
+
+    service.sign_in("dev-token", &|_| Err(AppleMusicError::new("flow failed")));
+    assert_eq!(service.session(), None);
+    assert!(service.has_retained_developer_token());
+
+    let seen = Arc::new(std::sync::Mutex::new(None));
+    let seen_in_flow = Arc::clone(&seen);
+    service
+        .clone()
+        .sign_in_again_with(move |token| {
+            *seen_in_flow.lock().unwrap() = Some(token.to_string());
+            Ok(rest_session())
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(
+        seen.lock().unwrap().as_deref(),
+        Some("dev-token"),
+        "the retry must run with the token the failed launch tried"
+    );
+    assert_eq!(service.session(), Some(rest_session()));
+}
+
 // The thread-creation-refusal route: the same injectable spawner that drives
 // the auxiliary-error branch also drives the report through the service's
-// reporter, so the seam is pinned without making the OS refuse a thread.
-#[test]
-fn a_sign_in_thread_that_cannot_start_is_reported_through_the_reporter_seam() {
+// reporter, so the seam is pinned without making the OS refuse a thread. A
+// refused spawn leaves the token retained, so a Preferences `Sign in` retry
+// still has one to run with.
+#[tokio::test]
+async fn a_sign_in_thread_that_cannot_start_is_reported_through_the_reporter_seam() {
     let (service, recorder) = test_service_with_reporter();
+    let observed = service.clone();
 
     start_sign_in_with(service, "dev-token".to_string(), |_work| {
         Err(AppleMusicError::new(
@@ -466,6 +500,13 @@ fn a_sign_in_thread_that_cannot_start_is_reported_through_the_reporter_seam() {
                 .to_string(),
         )]
     );
+    assert!(observed.has_retained_developer_token());
+    observed
+        .clone()
+        .sign_in_again_with(|_| Ok(rest_session()))
+        .await
+        .unwrap();
+    assert_eq!(observed.session(), Some(rest_session()));
 }
 
 // The startup-skip route: the line naming why startup sign-in did not run is

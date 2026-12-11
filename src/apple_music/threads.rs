@@ -39,19 +39,25 @@ pub(super) fn start_sign_in(service: AppleMusicService, developer_token: String)
 /// thread-creation-failure branch without making the OS refuse a thread. The
 /// service's reporter — the same one the production default routes through —
 /// carries the failure line, so a test records what a direct `eprintln!` would
-/// only leave on stderr. The work is boxed because the seam carries a `FnOnce`
-/// value rather than a generic type the caller and the test stub would share.
+/// only leave on stderr. A refused spawn also retains the developer token, so
+/// the Preferences panel's `Sign in` row can retry the flow. The work is boxed
+/// because the seam carries a `FnOnce` value rather than a generic type the
+/// caller and the test stub would share.
 pub(super) fn start_sign_in_with(
     service: AppleMusicService,
     developer_token: String,
     spawn: impl FnOnce(Box<dyn FnOnce() + Send>) -> Result<(), AppleMusicError>,
 ) -> Result<(), AppleMusicError> {
-    // A clone holds the reporter outside the closure, which takes the service.
+    // A clone holds the reporter outside the closure, which takes the service;
+    // the token is cloned so a refused spawn can retain it for a Preferences
+    // `Sign in` retry, like a failed flow does.
     let reported = service.clone();
+    let retained = developer_token.clone();
     let result = spawn(Box::new(move || {
         service.sign_in(&developer_token, &browser_sign_in);
     }));
     if let Err(error) = &result {
+        reported.retain_developer_token(&retained);
         reported.report(
             ReportChannel::Stderr,
             format!(

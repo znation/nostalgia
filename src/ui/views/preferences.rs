@@ -63,6 +63,11 @@ pub const PREFERENCES_SIGN_OUT_LABEL: &str = "Sign out";
 /// The recovery row's label after a sign-out: it reopens the browser sign-in
 /// with the developer token the cleared session left retained.
 pub const PREFERENCES_SIGN_IN_LABEL: &str = "Sign in again";
+
+/// The fresh sign-in row's label when a launch sign-in failed or could not
+/// start: it reruns the browser flow with the developer token that attempt
+/// retained, so the user does not have to relaunch.
+pub const PREFERENCES_SIGN_IN_FRESH_LABEL: &str = "Sign in";
 pub const PREFERENCES_SIGNED_OUT_NOTE: &str = "Signed out; using the sample library";
 
 /// A device button: the current name draws with the OPTIONS menu's row
@@ -96,6 +101,11 @@ pub struct PreferencesState<'a> {
     /// its `Sign in again` row — the latch after a sign-out, not merely "no
     /// session". The caller passes `false` while a sign-in is pending.
     pub signed_out: bool,
+    /// Whether a failed launch sign-in retained its developer token, so the
+    /// panel offers its `Sign in` row when no session and no sign-out latch
+    /// holds a row of their own. The caller passes `false` while a sign-in is
+    /// pending.
+    pub sign_in_available: bool,
     /// A refused fade submit, failed enumeration, refused pick, or pending
     /// device switch, drawn beneath the device rows.
     pub note: Option<&'a str>,
@@ -119,9 +129,11 @@ pub struct PreferencesState<'a> {
 /// draws beneath the rows when present. When `signed_in` holds and `signed_out`
 /// does not, a `Sign out` button draws after the device rows and publishes
 /// [`Message::SignOut`]; when `signed_out` holds instead, a `Sign in again`
-/// button draws there and publishes [`Message::SignInAgain`], so the two rows
-/// never draw together. No playback state is touched here; the handlers save
-/// the new settings and forward the pick.
+/// button draws there and publishes [`Message::SignInAgain`]; and when neither
+/// holds but `sign_in_available` does, a `Sign in` button draws there and
+/// publishes the same message, so at most one account row ever draws. No
+/// playback state is touched here; the handlers save the new settings and
+/// forward the pick.
 pub fn view_preferences_overlay<'a>(
     base: Element<'a, Message>,
     state: PreferencesState<'a>,
@@ -171,10 +183,14 @@ pub fn view_preferences_overlay<'a>(
     if state.signed_in && !state.signed_out {
         content = content
             .push(Row::new().push(labeled_button(PREFERENCES_SIGN_OUT_LABEL, Message::SignOut)));
-    }
-    if state.signed_out {
+    } else if state.signed_out {
         content = content.push(Row::new().push(labeled_button(
             PREFERENCES_SIGN_IN_LABEL,
+            Message::SignInAgain,
+        )));
+    } else if state.sign_in_available {
+        content = content.push(Row::new().push(labeled_button(
+            PREFERENCES_SIGN_IN_FRESH_LABEL,
             Message::SignInAgain,
         )));
     }

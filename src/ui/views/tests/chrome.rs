@@ -286,6 +286,7 @@ fn preferences_element() -> Element<'static, Message> {
             audio_device: None,
             signed_in: false,
             signed_out: false,
+            sign_in_available: false,
             note: None,
             skin_note: None,
         },
@@ -487,6 +488,7 @@ fn preferences_overlay_draws_device_names_and_publishes_a_pick() {
             audio_device: Some("Headphones"),
             signed_in: false,
             signed_out: false,
+            sign_in_available: false,
             note: None,
             skin_note: None,
         },
@@ -527,6 +529,7 @@ fn preferences_overlay_draws_the_skin_row_and_its_note() {
             audio_device: None,
             signed_in: false,
             signed_out: false,
+            sign_in_available: false,
             note: None,
             skin_note: Some(super::super::preferences::PREFERENCES_SKIN_RESTART_NOTE),
         },
@@ -560,6 +563,7 @@ fn preferences_overlay_draws_sign_out_only_when_signed_in() {
                 audio_device: None,
                 signed_in,
                 signed_out: false,
+                sign_in_available: false,
                 note: None,
                 skin_note: None,
             },
@@ -608,6 +612,7 @@ fn preferences_overlay_draws_sign_in_again_only_after_signing_out() {
                 audio_device: None,
                 signed_in,
                 signed_out,
+                sign_in_available: false,
                 note: None,
                 skin_note: None,
             },
@@ -653,6 +658,85 @@ fn preferences_overlay_draws_sign_in_again_only_after_signing_out() {
     );
 }
 
+// The `Sign in` row draws only when no session and no sign-out latch holds a
+// row of its own but a failed launch sign-in retained its developer token; a
+// press publishes the same sign-in message, and a stored session or the latch
+// still wins the single account row.
+#[test]
+fn preferences_overlay_draws_sign_in_for_a_retained_launch_token() {
+    fn element(
+        signed_in: bool,
+        signed_out: bool,
+        sign_in_available: bool,
+    ) -> Element<'static, Message> {
+        let base: Element<'_, Message> = fill_base();
+        super::super::view_preferences_overlay(
+            base,
+            super::super::PreferencesState {
+                fade_text: "2",
+                title_text: "%a - %t",
+                skin_text: "",
+                devices: &[],
+                audio_device: None,
+                signed_in,
+                signed_out,
+                sign_in_available,
+                note: None,
+                skin_note: None,
+            },
+        )
+    }
+
+    let mut retry = element(false, false, true);
+    let mut renderer = layout_capture::headless_renderer();
+    let capture = layout_capture::capture_text(&mut retry, &renderer);
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.contains(&super::super::preferences::PREFERENCES_SIGN_IN_FRESH_LABEL),
+        "a retained launch token must draw the sign-in row: {texts:?}"
+    );
+    assert!(
+        !texts.contains(&super::super::preferences::PREFERENCES_SIGN_IN_LABEL)
+            && !texts.contains(&super::super::preferences::PREFERENCES_SIGN_OUT_LABEL),
+        "the fresh row must be the only account row: {texts:?}"
+    );
+    let bounds = capture.find(super::super::preferences::PREFERENCES_SIGN_IN_FRESH_LABEL);
+    let point = iced::Point::new(bounds.center_x(), bounds.center_y());
+    let messages = layout_capture::click_at(retry, &mut renderer, point);
+    assert!(
+        matches!(messages.as_slice(), [Message::SignInAgain]),
+        "the fresh row must publish SignInAgain: {messages:?}"
+    );
+
+    let mut unavailable = element(false, false, false);
+    let capture =
+        layout_capture::capture_text(&mut unavailable, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        !texts.contains(&super::super::preferences::PREFERENCES_SIGN_IN_FRESH_LABEL),
+        "a run with no retained token must omit the sign-in row: {texts:?}"
+    );
+
+    let mut signed_in = element(true, false, true);
+    let capture =
+        layout_capture::capture_text(&mut signed_in, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.contains(&super::super::preferences::PREFERENCES_SIGN_OUT_LABEL)
+            && !texts.contains(&super::super::preferences::PREFERENCES_SIGN_IN_FRESH_LABEL),
+        "a stored session must draw only the sign-out row: {texts:?}"
+    );
+
+    let mut latched = element(false, true, true);
+    let capture = layout_capture::capture_text(&mut latched, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.contains(&super::super::preferences::PREFERENCES_SIGN_IN_LABEL)
+            && !texts.contains(&super::super::preferences::PREFERENCES_SIGN_IN_FRESH_LABEL),
+        "the sign-out latch must draw only the recovery row: {texts:?}"
+    );
+}
+
 // A refused submit's inline note draws beneath the box; `Close` and the
 // backdrop each publish the panel's own toggle.
 #[test]
@@ -668,6 +752,7 @@ fn preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop() 
             audio_device: None,
             signed_in: false,
             signed_out: false,
+            sign_in_available: false,
             note: Some(super::super::preferences::PREFERENCES_INVALID_NOTE),
             skin_note: None,
         },

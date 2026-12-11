@@ -323,9 +323,14 @@ preview untouched. After that sign-out the `Sign out` row is replaced by a `Sign
 pressing it reopens the browser sign-in with the same developer token the cleared session
 carried and marks the flow pending, so a second press while it runs does nothing. A successful
 flow restores the signed-in library, drops the signed-out note, and saves a fresh
-`music_kit_user_token=` line; a failed one keeps the row and the note to try again. The developer
-token is kept only in memory, so relaunching after a sign-out still starts on the sample library
-with no saved token. A saved device
+`music_kit_user_token=` line; a failed one keeps the row and the note to try again. A launch
+sign-in that fails, or whose thread cannot start, keeps the developer token it tried in memory
+instead of dropping it: opening Preferences then draws a `Sign in` row after the device rows, and
+pressing it reruns the same browser flow. A successful flow restores the signed-in library and
+replaces the row with `Sign out`; a failed one keeps the `Sign in` row. No account row draws while
+a retry is pending, and the browse panel's `Sign in again` has the same retained token to repeat
+in that run. The developer token is kept only in memory, so relaunching after a sign-out still
+starts on the sample library with no saved token. A saved device
 is restored on the next launch; a saved name the backend refuses at launch is logged with its
 error and stays in the settings file. `Close`, a click on the backdrop, or Escape closes the
 panel without saving, and opening any other panel closes it too. The LCD's `O` letter, Alt+O, the options button at the
