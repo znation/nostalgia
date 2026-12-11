@@ -115,6 +115,110 @@ new message, setting, persistence, remote command, or panel layout: the existing
 - `docs/usage.md` states the saveable levels and the context menu's rows, `docs/invariants.md`
   matches, and `make check` passes.
 
+### Remote control: search the library or catalog with `--search` and `--catalog-search` (planned 2026-12-11 by the plan role)
+
+**Goal.** The browse surface has two search routes — Enter in the `Search library` box and the
+`Search catalog` button — but neither has a remote command, so a script cannot search, only drive
+transport and panels. Add `--search <query>` and `--catalog-search <query>`, two payload commands
+that submit the same query through the same handlers as those two controls: the player switches to
+the Songs view, replaces the shared songs list with the matches, stores the trimmed query in the
+search box, and marks the result list as a search (so Back returns to Artists). A blank or
+control-character-bearing query is refused at both the client and the listener. Neither command
+opens a panel, restores a shaded window, changes playback, or is saved.
+
+**Approach.**
+
+- `src/ipc/protocol.rs`: add `Command::Search(String)` and `Command::CatalogSearch(String)` after
+  `Command::PlayUrl` at the enum's end. `line()` returns `"search <query>"` and
+  `"catalog-search <query>"`; `message()` returns `Message::SearchRemote` and
+  `Message::CatalogSearchRemote` carrying the query. `parse_line` gets the same whole-remainder
+  treatment `play-url` already has (two `strip_prefix` branches before the one-word grammar):
+  trim the remainder, refuse an empty one with `search needs a query` or
+  `catalog-search needs a query`, refuse an embedded control character with
+  `search takes a query with no control characters` or the `catalog-search` equivalent, and keep a
+  query's internal spaces and punctuation intact. Extend the enum, `line`, `message`, and
+  `parse_line` doc comments to name both payload commands beside `play-url`.
+- `src/ui/message.rs`: add `SearchRemote(String)` and `CatalogSearchRemote(String)` beside
+  `PlayUrlRemote`, documented as remote submits of the search box and the `Search catalog` button.
+  `src/ui/mod.rs` routes them to
+  `handlers::browse::search::search_remote` and `catalog_search_remote`.
+- `src/ui/handlers/browse/search.rs`: add
+  `pub(in crate::ui) fn search_remote(player: &mut WinampPlayer, query: String) -> Task<Message>`
+  and its `catalog_search_remote` sibling. Each stores the query in `player.search_query` and
+  calls the existing `search_submitted` or `catalog_search_submitted`, so the fetch, view switch,
+  trimmed query, active-search flag, and failure reports come from the same code the local
+  controls use. Extend the module doc comment to name the remote submits beside the box and
+  button handlers.
+- `src/cli.rs`: map `--search` and `--catalog-search` through one `search_action(flag, args)`
+  helper shaped like `play_url_action`: take the next argument, trim it, reject an empty or
+  control-character-bearing value, reject a second argument with the usual
+  `CliAction::ExtraArgument`, and otherwise return `CliAction::Remote(Command::Search(value))` or
+  `Command::CatalogSearch(value)` by flag. Add one `CliAction::SearchArgument { flag, value }`
+  variant for both flags, a `search_argument_text(flag, value)` two-line error naming the flag
+  (`--search needs a query`, or
+  `--search takes one non-blank query with no control characters, not {value:?}`), and print it
+  from the new arm in `src/main.rs`. Add both flags to `HELP_TEXT` after the `--play-url` line.
+- Tests: `src/ipc/tests.rs` adds `Command::Search("echo")` and
+  `Command::CatalogSearch("catalog hit")` to `every_command_parses_back_from_its_wire_line`, adds
+  their message mappings to `each_command_maps_to_its_player_message`, adds
+  `a_search_line_without_a_query_is_refused` (bare names, blank remainders, and an embedded tab,
+  newline, DEL, and NUL, plus a spaced query round-tripping intact), adds `"ok search echo\n"`
+  and `"ok catalog-search hit\n"` to `an_accepted_reply_is_not_a_refusal`, and adds
+  `searchx`/`catalog-searchx` to `an_unknown_or_malformed_line_is_refused`. `src/cli.rs` adds both
+  flags to `remote_flags_parse_to_their_commands`, adds
+  `search_flags_take_one_non_blank_query` (trimmed round-trip, missing/blank/control values land in
+  `SearchArgument`), adds `["--search", "moon", "extra"]` and the catalog twin to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`, adds both spellings to
+  `help_text_names_every_flag_and_variable`, and pins `search_argument_text`'s flag name and
+  two-line shape. `src/ui/tests/search_tests.rs` adds
+  `remote_search_submits_the_query_like_the_search_box` (seed browsed songs, dispatch
+  `Command::Search(...).message()`, drive the fetch, and assert the Songs view, active search,
+  trimmed query, and replaced rows) and
+  `remote_catalog_search_submits_the_query_like_the_catalog_button` (the same over a signed-in
+  stub transport returning a catalog-only song); a signed-out remote catalog search is covered by
+  the existing `catalog_search_submitted_without_a_session_reports_the_sign_in_failure` path and
+  needs no duplicate test. `src/repo_hygiene.rs` adds both flags to
+  `the_readme_documents_the_cli_flags`'s list.
+- `docs/usage.md` `## Remote control`: add both flags to the command list and to the paragraph
+  describing payload rules; say `search` submits a query exactly like typing it in the `Search
+  library` box and pressing Enter, while `catalog-search` does the same through the `Search catalog`
+  button, including a signed-out catalog search's sign-in report; both replace the showing list
+  with the matches, leave the typed query in the box, do not open a panel or restore a shaded
+  window, and are not saved. A blank or control-character query is refused in the usual usage-error
+  style, and a query with spaces must be one quoted argument. `README.md`'s Usage remote-flag list
+  gets both flags beside `--play-url`.
+- `docs/invariants.md` `## Command line`: after the `play-url` paragraph, record that `search` and
+  `catalog-search` carry the whole trimmed remainder, refuse a blank or control-character query,
+  parse back from their wire lines, and map to `Message::SearchRemote` and
+  `Message::CatalogSearchRemote`, whose handlers submit through the local search and catalog
+  handlers; add the two new UI test names to `Pinned by`.
+
+**Files touched.** `src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`, `src/main.rs`,
+`src/ui/message.rs`, `src/ui/mod.rs`, `src/ui/handlers/browse/search.rs`,
+`src/ui/tests/search_tests.rs`, `src/repo_hygiene.rs`, `docs/usage.md`, `docs/invariants.md`,
+`README.md`.
+
+**Acceptance criteria.**
+
+- With a running player, `nostalgia --search "echo"` exits 0 and leaves the player on the Songs
+  view showing the library matches for `echo`, with the search box holding `echo` and Back
+  returning to Artists; the result is the same as typing `echo` in the box and pressing Enter.
+  `--search "  echo  "` trims the padding and searches `echo`; a query with internal spaces or
+  punctuation (`"far away?"`) is searched whole when quoted.
+- `nostalgia --catalog-search "catalog hit"` exits 0 and replaces the songs list with the catalog
+  matches exactly as the `Search catalog` button does; with no session it exits 0 while the songs
+  placeholder shows the same sign-in failure report the button produces.
+- `nostalgia --search` or `--catalog-search` with no value, a whitespace-only value, or a value
+  containing a control character prints the two-line usage error naming the flag and exits 2
+  without contacting the player; a second argument after a usable query is the usual
+  extra-argument error and exits 2. The listener refuses `search`, `catalog-search`, and a query
+  with an embedded control character with its own one-line reason, while `search echo` and
+  `catalog-search catalog hit` round-trip and are echoed as `ok search echo` and
+  `ok catalog-search catalog hit`.
+- The commands change no playback, volume, balance, equalizer, panel visibility, shade state, or
+  saved setting, and `docs/usage.md`, `--help`, and `README.md` name both flags; `make check`
+  passes.
+
 ## Done
 
 ### Share one song-grouping module between the Genres and Years lists (planned 2026-10-29 by the plan role) — done 2026-12-11 by the feature role
