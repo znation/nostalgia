@@ -4,54 +4,6 @@
 
 _None yet._
 
-### Title format: name the album, year, and genre with `%b`, `%y`, and `%g` (planned 2026-12-11 by the plan role)
-
-**Why:** The `title_format=` formatter renders only `%a`, `%t`, `%n`, and `%l`, although every known
-track already carries its album, year, and genre (the File info panel shows them) and Winamp's title
-formatting exposes them. A user who sets a format cannot include the album or release year in the
-window title or the Now Playing line, and the Preferences hint advertises only the four old tokens.
-Extend the one formatter both surfaces already share instead of adding a second naming path.
-
-**Approach:**
-
-- `src/ui/player/presentation.rs`: in `format_track_text`'s token match add
-  `Some('b') => text.push_str(&track.album)`, `Some('y')` pushing the decimal `track.year` only when
-  it is `Some`, and `Some('g') => text.push_str(&track.genre)`. Extend the function's doc comment's
-  token list, keep an unknown token and a trailing `%` rendering verbatim, and change no signature:
-  `WinampPlayer::window_title` and `now_playing_label` already call this one function.
-- `src/ui/views/preferences.rs`: extend `PREFERENCES_TITLE_HINT` with `%b album  %y year  %g genre`,
-  keeping the existing two-space separation so the hint stays one line; update the constant's doc
-  comment if it repeats the token list.
-- Tests: in `src/ui/tests/window_tests.rs`, extend `window_title_follows_the_title_format_tokens`
-  (giving the known track a year and genre beside its album) to assert `%b (%y) [%g] - %t` renders
-  `First Record (2024) [Rock] - Opening - nostalgia`, and add a test built from the blank
-  `known_track` fixture that `[%b][%y][%g]` renders `[][][]` (a missing field is empty, not `None`)
-  while `%a`/`%t`/`%n`/`%l`/`%%` render as today. In `src/ui/tests/readouts_tests.rs`, extend
-  `the_title_format_feeds_the_now_playing_bar` with one new token (for example `%b - %t`) so the bar
-  and the window title are proven to share the formatter.
-- Docs: `docs/usage.md`'s Preferences `Title format:` paragraph and the settings-file paragraph add
-  `%b` (album), `%y` (year), and `%g` (genre) to their token lists, and the settings-file paragraph
-  drops its stale `(a hand-edit: there is no menu row for it)` parenthetical, since Preferences owns
-  that box. `docs/invariants.md` `## Settings persistence` adds the three tokens to the format
-  guarantee and its History line, naming the new tests in the section's `Pinned by.` list.
-
-**Files touched:** `src/ui/player/presentation.rs`, `src/ui/views/preferences.rs`,
-`src/ui/tests/window_tests.rs`, `src/ui/tests/readouts_tests.rs`, `docs/usage.md`,
-`docs/invariants.md`.
-
-**Acceptance:**
-
-- With a known current track whose album, year, and genre are `First Record`, `2024`, and `Rock`,
-  setting the format to `%b (%y) [%g] - %t` makes the window title read
-  `First Record (2024) [Rock] - Opening - nostalgia` and the Now Playing line read
-  `First Record (2024) [Rock] - Opening`.
-- A track whose source supplied no album, year, or genre renders each of `%b`, `%y`, and `%g` as an
-  empty string, so `[%b][%y][%g]` reads `[][][]` with the surrounding literals intact.
-- `%a`, `%t`, `%n`, `%l`, and `%%` render exactly as before, and an unknown token or a trailing `%`
-  still renders verbatim.
-- The Preferences hint names `%b`, `%y`, and `%g`; `docs/usage.md` lists them in both token lists;
-  `docs/invariants.md` records the extended token set with the new tests pinned; `make check` passes.
-
 ## Done
 
 ### Share one song-grouping module between the Genres and Years lists (planned 2026-10-29 by the plan role) — done 2026-12-11 by the feature role

@@ -1377,6 +1377,19 @@ fn window_title_follows_the_title_format_tokens() {
         "the built-in naming's tokens must reproduce its track portion"
     );
 
+    let track = player
+        .known_tracks
+        .get_mut("song-1")
+        .expect("the current track is recorded");
+    track.year = Some(2024);
+    track.genre = "Rock".to_string();
+    player.title_format = Some("%b (%y) [%g] - %t".to_string());
+    assert_eq!(
+        player.window_title(),
+        "First Record (2024) [Rock] - Opening - nostalgia",
+        "the album, year, and genre tokens must render the known track's fields"
+    );
+
     state.blocking_lock().stop();
     player.title_format = Some("%t [%l]".to_string());
     assert_eq!(
@@ -1410,6 +1423,34 @@ fn window_title_renders_unknown_tokens_and_percents_verbatim() {
 
     state.blocking_lock().current_track = None;
     assert_eq!(player.window_title(), "nostalgia");
+}
+
+// A track whose source supplied no album, year, or genre renders those three
+// tokens as the empty string, with the literal text around them intact, while
+// the older tokens keep their values and `%%` still renders one percent.
+#[test]
+fn window_title_renders_missing_album_year_and_genre_empty() {
+    let (mut player, state) = test_player();
+    player.known_tracks.insert(
+        "song-1".to_string(),
+        known_track("Opening", "The Sample Band", "1. "),
+    );
+    state.blocking_lock().current_track = Some("song-1".to_string());
+    state.blocking_lock().play();
+
+    player.title_format = Some("[%b][%y][%g]".to_string());
+    assert_eq!(
+        player.window_title(),
+        "[][][] - nostalgia",
+        "a missing album, year, or genre must render empty, not `None`"
+    );
+
+    player.title_format = Some("%a|%t|%n|%l|%%".to_string());
+    assert_eq!(
+        player.window_title(),
+        "The Sample Band|Opening|1. |3:30|% - nostalgia",
+        "the older tokens must keep rendering as before"
+    );
 }
 
 #[test]

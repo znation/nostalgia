@@ -301,7 +301,8 @@ change it): type a whole number from 1 to 10 and press Enter to save it — the 
 started with — while any other text keeps the panel open with the inline note
 `Enter a whole number of seconds (1-10)`. Its `Title format:` box holds the saved track-name
 format, or an empty box for the built-in `<number><artist> - <title>` naming: type a format using
-`%a` (artist), `%t` (title), `%n` (number), `%l` (length), and `%%` (a percent sign) and press
+`%a` (artist), `%t` (title), `%n` (number), `%l` (length), `%b` (album), `%y` (year), `%g`
+(genre), and `%%` (a percent sign) and press
 Enter to save it — the window title and the scrolling Now Playing title use it, and an unknown
 token or a trailing `%` is shown verbatim rather than refused, while an empty box restores the
 built-in naming. Its `Skin file:` box holds the saved `.wsz` skin pack path, or an empty box for
@@ -539,9 +540,9 @@ box saves (`note-<song-id>=<one line>` rows, one per noted song), and the librar
 Songs, All Albums, Recently Added, Recently Played, Playlists, Genres, Years, or Composers; a list opened from one of them
 saves that one) are saved to `$XDG_CONFIG_HOME/nostalgia/settings.ini` (or
 `$HOME/.config/nostalgia/settings.ini`) and restored at the next launch; `NOSTALGIA_SETTINGS_PATH`
-overrides the path. The track-name format is the file's `title_format=` line (a hand-edit: there is
-no menu row for it): the tokens `%a` artist, `%t` title, `%n` playlist-number prefix, `%l` formatted
-length, and `%%` a literal percent name the current track in both the window title and the LCD's
+overrides the path. The track-name format is the file's `title_format=` line: the tokens `%a`
+artist, `%t` title, `%n` playlist-number prefix, `%l` formatted length, `%b` album, `%y` release
+year, `%g` genre, and `%%` a literal percent name the current track in both the window title and the LCD's
 `Now Playing:` line (with a format set, the line carries the whole naming), an unknown token and a
 trailing lone `%` render verbatim instead of failing, and no line keeps the built-in naming the
 player has always shown (`<number><artist> - <title>`, with the number only when the track came

@@ -529,6 +529,19 @@ fn known_tracks_record_the_played_songs_content_rating() {
 #[test]
 fn the_title_format_feeds_the_now_playing_bar() {
     let (mut player, current_track) = play_song_1_then_browse_to_album_2();
+    let track = player
+        .known_tracks
+        .get_mut("song-1")
+        .expect("the played track is recorded");
+    track.year = Some(2024);
+    track.genre = "Rock".to_string();
+    player.title_format = Some("%b (%y) [%g] - %t".to_string());
+    assert_eq!(
+        player.now_playing_label(current_track.as_deref()),
+        "First Record (2024) [Rock] - One",
+        "the bar must share the formatter's album, year, and genre tokens with the window title"
+    );
+
     player.title_format = Some("%t [%l]".to_string());
 
     assert_eq!(

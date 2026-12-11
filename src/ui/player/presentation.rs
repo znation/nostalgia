@@ -265,14 +265,22 @@ impl WinampPlayer {
 
 /// Renders one track's naming text from the user's `title_format=` string:
 /// `%a` the artist, `%t` the title, `%n` the playlist-number prefix, `%l`
-/// the formatted length, and `%%` a literal percent. An unknown token, and
-/// a trailing lone `%`, render verbatim rather than failing, so a
-/// hand-edited format can only look odd, never break. [`WinampPlayer::
-/// window_title`] and the Now Playing bar's label path both feed through
-/// this one function, so the two cannot drift apart. Pure so the exact
-/// tokens are testable without a renderer.
+/// the formatted length, `%b` the album, `%y` the release year, `%g` the
+/// genre, and `%%` a literal percent. A missing album or genre renders as
+/// the empty string, and a missing year renders as nothing rather than
+/// `None`. An unknown token, and a trailing lone `%`, render verbatim
+/// rather than failing, so a hand-edited format can only look odd, never
+/// break. [`WinampPlayer::window_title`] and the Now Playing bar's label
+/// path both feed through this one function, so the two cannot drift apart.
+/// Pure so the exact tokens are testable without a renderer.
 pub(in crate::ui) fn format_track_text(format: &str, track: &views::KnownTrack) -> String {
-    let mut text = String::with_capacity(format.len() + track.title.len() + track.artist.len());
+    let mut text = String::with_capacity(
+        format.len()
+            + track.title.len()
+            + track.artist.len()
+            + track.album.len()
+            + track.genre.len(),
+    );
     let mut chars = format.chars();
     while let Some(c) = chars.next() {
         if c != '%' {
@@ -284,6 +292,13 @@ pub(in crate::ui) fn format_track_text(format: &str, track: &views::KnownTrack) 
             Some('t') => text.push_str(&track.title),
             Some('n') => text.push_str(&track.number),
             Some('l') => text.push_str(&track.time),
+            Some('b') => text.push_str(&track.album),
+            Some('y') => {
+                if let Some(year) = track.year {
+                    text.push_str(&year.to_string());
+                }
+            }
+            Some('g') => text.push_str(&track.genre),
             Some('%') => text.push('%'),
             // An unknown token, or a trailing lone `%`, renders verbatim.
             Some(other) => {

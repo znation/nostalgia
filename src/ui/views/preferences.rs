@@ -37,8 +37,10 @@ pub const PREFERENCES_SKIN_FAILURE_NOTE: &str = "Could not load the skin file";
 /// open until a whole number of seconds in 1..=10 is entered.
 pub const PREFERENCES_INVALID_NOTE: &str = "Enter a whole number of seconds (1-10)";
 
-/// The tokens the track-name formatter reads, drawn beneath the title box.
-pub const PREFERENCES_TITLE_HINT: &str = "%a artist  %t title  %n number  %l length  %% percent";
+/// The tokens the track-name formatter reads, drawn beneath the title box:
+/// `%a`, `%t`, `%n`, `%l`, `%b`, `%y`, `%g`, and `%%`.
+pub const PREFERENCES_TITLE_HINT: &str =
+    "%a artist  %t title  %n number  %l length  %b album  %y year  %g genre  %% percent";
 
 /// The device row's label and the button that selects the host default when
 /// the host reports no enumerated names.

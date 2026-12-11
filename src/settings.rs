@@ -171,8 +171,8 @@ pub struct Settings {
     notes: BTreeMap<String, String>,
     /// The user's track-name format from the file's `title_format=` line, or
     /// `None` for the built-in `<number><artist> - <title>` naming. Free
-    /// text; the tokens (`%a`, `%t`, `%n`, `%l`, `%%`) are the presentation
-    /// layer's job, so the codec stores the value verbatim. The player owns
+    /// text; the tokens (`%a`, `%t`, `%n`, `%l`, `%b`, `%y`, `%g`, `%%`) are
+    /// the presentation layer's job, so the codec stores the value verbatim. The player owns
     /// this value, so it reads it back when saving and restores it from the
     /// loaded snapshot at boot.
     title_format: Option<String>,
