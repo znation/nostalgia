@@ -15,10 +15,13 @@ use crate::music_error::AppleMusicError;
 /// The storefront code the user token's JWT payload claims, or a clear error
 /// naming why it could not be read.
 ///
-/// The payload segment is base64url-decoded (padding-free, the shape
-/// `MusicKit` JS mints) and parsed as JSON, and the `storefront` claim is
-/// taken from it. The report never echoes the token: the reasons are fixed
-/// phrases, like [`crate::music_kit_auth::validate_user_token`]'s.
+/// The token is first held to [`super::jwt_shape_problem`]'s three-segment
+/// base64url shape, so a truncated or extended value is refused rather than
+/// having its second segment read as if it were a JWT payload. The payload
+/// segment is then base64url-decoded (padding-free, the shape `MusicKit` JS
+/// mints) and parsed as JSON, and the `storefront` claim is taken from it. The
+/// report never echoes the token: the reasons are fixed phrases, like
+/// [`crate::music_kit_auth::validate_user_token`]'s.
 ///
 /// # Errors
 ///
@@ -26,10 +29,14 @@ use crate::music_error::AppleMusicError;
 /// base64url JWT, the payload is not valid base64url or valid JSON, or the
 /// payload carries no non-blank `storefront` claim.
 pub fn user_token_storefront(token: &str) -> Result<String, AppleMusicError> {
-    let payload = token
-        .split('.')
-        .nth(1)
-        .ok_or_else(|| AppleMusicError::new(PAYLOAD_UNREADABLE))?;
+    if let Some(problem) = super::jwt_shape_problem(token) {
+        return Err(AppleMusicError::new(format!(
+            "the user token must be a three-segment base64url JWT, but {problem}"
+        )));
+    }
+    // The shape check above guarantees a second segment; the fallback is
+    // unreachable and exists only to avoid an `unwrap` in production code.
+    let payload = token.split('.').nth(1).unwrap_or_default();
     let bytes = decode_base64url(payload)?;
     let payload: Payload = serde_json::from_slice(&bytes).map_err(|_| {
         AppleMusicError::new("the user token's payload is not the JSON object MusicKit mints")
@@ -139,16 +146,37 @@ mod tests {
     }
 
     // A segment with a character outside the base64url alphabet must fail the
-    // decode rather than silently decode to an arbitrary storefront.
+    // shape check rather than silently decode to an arbitrary storefront.
     #[test]
     fn reports_a_payload_outside_the_base64url_alphabet() {
-        assert_eq!(error_of("header.a+b/c.signature"), PAYLOAD_UNREADABLE);
+        let error = error_of("header.a+b/c.signature");
+        assert!(error.contains("three-segment base64url JWT"), "got {error}");
     }
 
-    // A token with no middle segment at all cannot have a payload.
+    // A token with no middle segment at all is not a JWT shape, so it must be
+    // refused before the payload is read.
     #[test]
     fn reports_a_token_without_a_payload_segment() {
-        assert_eq!(error_of("header"), PAYLOAD_UNREADABLE);
+        let error = error_of("header");
+        assert!(error.contains("three-segment base64url JWT"), "got {error}");
+    }
+
+    // Only an exact three-segment token is a JWT shape: a two-segment value
+    // (whose second segment happens to decode as JSON) and an extended value
+    // must both be refused, so a malformed token cannot reach the storefront
+    // read at all.
+    #[test]
+    fn reports_a_token_with_the_wrong_number_of_segments() {
+        for token in [
+            "header.eyJzdG9yZWZyb250IjoidXMifQ",
+            "header.eyJzdG9yZWZyb250IjoidXMifQ.signature.extra",
+        ] {
+            let error = error_of(token);
+            assert!(
+                error.contains("three-segment base64url JWT"),
+                "{token:?} got {error}"
+            );
+        }
     }
 
     // A multi-byte UTF-8 payload must survive the six-bit reassembly: the
