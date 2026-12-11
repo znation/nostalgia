@@ -21,12 +21,15 @@ pub(super) fn view_normal(player: &WinampPlayer) -> Element<'_, Message> {
     let (player_panels, footer) = super::player_panels::view_player_panels(player);
     // Player panels share the volume wheel and the options right-press area;
     // the library stays outside so its Scrollable can consume the wheel and a
-    // right-press over it opens nothing.
-    let mut column = Column::new().push(
-        MouseArea::new(player_panels)
-            .on_scroll(views::volume_wheel_message)
-            .on_right_press(Message::ToggleOptions),
-    );
+    // right-press over it opens nothing. The right-press is attached only
+    // while no transient panel is open: the modal backdrops swallow left
+    // presses and wheel rolls but not right-presses, so an always-on handler
+    // would open the options menu behind the open panel's back.
+    let mut panels_area = MouseArea::new(player_panels).on_scroll(views::volume_wheel_message);
+    if !player.transient_panel_open() {
+        panels_area = panels_area.on_right_press(Message::ToggleOptions);
+    }
+    let mut column = Column::new().push(panels_area);
     if let Some(footer) = footer {
         column = column.push(super::library::view_library(player, footer));
     }

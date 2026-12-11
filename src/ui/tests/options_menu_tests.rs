@@ -363,6 +363,41 @@ fn right_press_on_the_library_does_not_toggle_options() {
     }
 }
 
+// While any transient panel is open, the modal backdrop swallows left
+// presses but not right-presses, so the base must not carry the options
+// right-press at all: a right-press behind the panel opens nothing and the
+// panel stays up.
+#[test]
+fn right_press_behind_an_open_panel_does_not_open_options() {
+    let (mut player, state) = test_player();
+    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+    player.current_view = CurrentView::Songs;
+    make_current_track_known(&mut player, &state);
+    player.playback_duration = Some(Duration::from_secs(210));
+
+    for (toggle, is_open) in [
+        (
+            Message::ToggleAbout,
+            (|player: &WinampPlayer| player.about_visible) as fn(&WinampPlayer) -> bool,
+        ),
+        (Message::ToggleFileInfo, |player| player.file_info_visible),
+        (Message::ToggleJumpTime, |player| player.jump_time_visible),
+        (Message::ToggleJumpFile, |player| player.jump_file_visible),
+    ] {
+        let _ = update(&mut player, Message::EscapePressed);
+        let _ = update(&mut player, toggle.clone());
+        assert!(is_open(&player), "{toggle:?} must open its panel");
+        let bounds = captured_root_view_container(&player, views::SEEK_STRIP_ID)
+            .expect("the seek strip must be laid out");
+        let messages = root_right_press_messages(&player, bounds);
+        assert!(
+            messages.is_empty(),
+            "a right-press behind {toggle:?} must publish nothing: {messages:?}"
+        );
+        assert!(is_open(&player));
+    }
+}
+
 #[test]
 fn right_press_on_the_shade_strip_toggles_options() {
     let (mut player, _state) = player_with_window_id();

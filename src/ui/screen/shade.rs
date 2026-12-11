@@ -31,7 +31,11 @@ pub(super) fn view_shade(player: &WinampPlayer) -> Element<'_, Message> {
             player.playback_duration,
         )
     };
-    MouseArea::new(views::view_shade_strip(
+    // The bar shares its wrapper with the volume wheel and the options
+    // right-press; like `view_normal`, the right-press is attached only while
+    // no transient panel is open, since the modal backdrops swallow left
+    // presses but not right-presses.
+    let mut bar_area = MouseArea::new(views::view_shade_strip(
         transport_mode,
         player.blink_visible,
         volume,
@@ -41,7 +45,9 @@ pub(super) fn view_shade(player: &WinampPlayer) -> Element<'_, Message> {
         duration,
         about_visible,
     ))
-    .on_scroll(views::volume_wheel_message)
-    .on_right_press(Message::ToggleOptions)
-    .into()
+    .on_scroll(views::volume_wheel_message);
+    if !player.transient_panel_open() {
+        bar_area = bar_area.on_right_press(Message::ToggleOptions);
+    }
+    bar_area.into()
 }

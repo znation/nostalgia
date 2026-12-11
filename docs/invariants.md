@@ -2452,7 +2452,7 @@ unpersisted options menu listing the app's existing on/off choices plus the Stop
 rows, the Jump to time and
 Jump to file rows, File info, About, and Close:
 
-- Alt+O (without Control, Shift, or Logo) toggles the menu, as does a right-press on the player panels (`MouseArea::on_right_press(Message::ToggleOptions)`); with the menu open the base is ignored, so a second right-press does nothing. Opening resets the layout-only
+- Alt+O (without Control, Shift, or Logo) toggles the menu, as does a right-press on the player panels (`MouseArea::on_right_press(Message::ToggleOptions)`, attached only while no transient panel is open, so the right-press never opens the menu behind another panel's back); with the menu open the base is ignored, so a second right-press does nothing. Opening resets the layout-only
   `options_selected` index to zero. Up/Down clamp the highlight to the first/last row; Enter
   invokes the highlighted row through its existing mouse handler. Closed-menu navigation
   messages do nothing. The selected row uses blue `ROW_HIGHLIGHT` and white `PLAYING_ROW_TEXT`
@@ -2491,7 +2491,7 @@ Jump to file rows, File info, About, and Close:
 **Enforced by.** `views::options::view_options_overlay`, its nine label helpers, and `Message::ToggleOptions`
 and `Message::OptionsChoice`; `handlers::window::toggle_options` and
 `handlers::window::options_choice`; `WinampPlayer::options_visible`; the LCD strip's `O`
-mapping and the transport row's `options_button`; the two `on_right_press` wrappers in `src/ui/screen/normal.rs` and `src/ui/screen/shade.rs`; and the overlay assembly in
+mapping and the transport row's `options_button`; the two `on_right_press` wrappers in `src/ui/screen/normal.rs` and `src/ui/screen/shade.rs`, each guarded by `transient_panel_open`; and the overlay assembly in
 `src/ui/screen/overlay.rs`. `OptionsRow::ALL` and `OptionsRow::message` share row order and messages;
 `options_row_label` and `options_row_style` draw them. `handlers::playback::toggle_autoscroll`
 flips `WinampPlayer::marquee_autoscroll`. `options_shortcut` and
@@ -2532,6 +2532,7 @@ flips `WinampPlayer::marquee_autoscroll`. `options_shortcut` and
 - `toggle_options_while_shaded_restores_the_window_first` (in `src/ui/tests/window_tests.rs`)
 - `right_press_on_the_player_panels_toggles_options` (in `src/ui/tests/options_menu_tests.rs`)
 - `right_press_on_the_library_does_not_toggle_options` (in `src/ui/tests/options_menu_tests.rs`)
+- `right_press_behind_an_open_panel_does_not_open_options` (in `src/ui/tests/options_menu_tests.rs`)
 - `right_press_on_the_shade_strip_toggles_options` (in `src/ui/tests/options_menu_tests.rs`)
 - `options_panel_draws_over_the_player_and_drops_out_in_shade_mode` (in `src/ui/tests/screen_tests.rs`)
 
