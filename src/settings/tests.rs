@@ -932,3 +932,113 @@ fn scalars_match_reports_a_changed_scalar() {
     assert!(base.scalars_match(&lists));
     assert_ne!(base, lists);
 }
+
+// A line the parse cannot use is reported, not silently dropped: a hand-edited
+// or damaged file must say which lines were ignored and why, line by line,
+// while the usable lines around them still load.
+#[test]
+fn from_text_reports_each_unusable_line_and_still_loads_the_others() {
+    let text = "volume=0.25\n\
+                a hand-edited note\n\
+                volune=0.5\n\
+                volume=abc\n\
+                \n\
+                eq_band_99=0.5\n\
+                library_view=nothing\n\
+                eq_preset=nope\n\
+                volume=0.5\n";
+    let (loaded, reports) = Settings::from_text_with_reports(text);
+    // A later valid line still loads, and the malformed one never applied.
+    assert_eq!(loaded.volume, 0.5, "line 8's valid value must load");
+    assert!(loaded.window_position.is_none());
+    assert_eq!(loaded.library_view, Settings::default().library_view);
+
+    assert_eq!(reports.len(), 6, "{reports:?}");
+    // The blank line 5 is not a defect and reports nothing, and each report
+    // names its line number and what the line's problem was.
+    assert!(reports[0].contains("line 2"), "{:?}", reports[0]);
+    assert!(
+        reports[0].contains("not a key=value line"),
+        "{:?}",
+        reports[0]
+    );
+    assert!(
+        reports[0].contains("a hand-edited note"),
+        "{:?}",
+        reports[0]
+    );
+    assert!(reports[1].contains("line 3"), "{:?}", reports[1]);
+    assert!(
+        reports[1].contains("unknown key 'volune'"),
+        "{:?}",
+        reports[1]
+    );
+    assert!(reports[2].contains("line 4"), "{:?}", reports[2]);
+    assert!(
+        reports[2].contains("'volume' value cannot be used"),
+        "{:?}",
+        reports[2]
+    );
+    assert!(reports[2].contains("keeps its default"), "{:?}", reports[2]);
+    assert!(reports[3].contains("line 6"), "{:?}", reports[3]);
+    assert!(reports[4].contains("line 7"), "{:?}", reports[4]);
+    assert!(reports[5].contains("line 8"), "{:?}", reports[5]);
+    assert!(
+        reports[5].contains("'eq_preset' value cannot be used"),
+        "{:?}",
+        reports[5]
+    );
+}
+
+// A file gone truly bad could flood stderr with thousands of reports at
+// startup, so only the first MAX_LINE_REPORTS print and one closing line sums
+// the rest, keeping the count instead of losing it to the cap.
+#[test]
+fn from_text_caps_the_line_reports_and_sums_the_rest() {
+    let text: String = (1..=24)
+        .map(|number| format!("unknown_{number}=x\n"))
+        .collect();
+    let (loaded, reports) = Settings::from_text_with_reports(&text);
+    assert_eq!(reports.len(), 21, "{reports:?}");
+    assert!(
+        reports.last().unwrap().contains("and 4 further"),
+        "{:?}",
+        reports
+    );
+    assert!(
+        reports.last().unwrap().contains("not reported"),
+        "{:?}",
+        reports
+    );
+    assert_eq!(loaded, Settings::default());
+}
+
+// The player's own file parses without a report: a report on it would be
+// noise on every launch, so every line to_text writes must be accepted.
+#[test]
+fn from_text_reports_nothing_for_the_text_the_player_wrote() {
+    let settings = Settings::from_state(&state_with_every_field_set());
+    let (loaded, reports) = Settings::from_text_with_reports(&settings.to_text());
+    assert_eq!(loaded, settings);
+    assert!(reports.is_empty(), "{reports:?}");
+}
+
+// An all-empty `recently_played=` value is a valid empty list, not a defect,
+// so it stays silent like the other deliberately-empty values.
+#[test]
+fn from_text_keeps_an_all_empty_recently_played_value_silent() {
+    let (loaded, reports) = Settings::from_text_with_reports("recently_played=,,\n");
+    assert!(loaded.recently_played.is_empty());
+    assert!(reports.is_empty(), "{reports:?}");
+}
+
+// `from_text` is the one-report form of `from_text_with_reports`: the two
+// must agree on the snapshot they build, whatever the reports are.
+#[test]
+fn from_text_matches_the_reports_form() {
+    let text = "volume=abc\neq_preset=nope\nwindow_position=1,2\n";
+    assert_eq!(
+        Settings::from_text(text),
+        Settings::from_text_with_reports(text).0
+    );
+}

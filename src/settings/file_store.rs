@@ -107,7 +107,9 @@ impl FileStore {
 
     /// Read and parse the settings file, or `None` when persistence is
     /// disabled, the file is missing, or it cannot be read. Malformed lines
-    /// fall back per key through [`Settings::from_text`].
+    /// fall back per key through the settings text parser, and each line the
+    /// parse cannot use prints one stderr report naming the line number and
+    /// why (see [`Settings::from_text_with_reports`]).
     ///
     /// A file that exists but cannot be read is not the defaults: its values
     /// are unknown, so the store records the failure and later [`save`] calls
@@ -128,9 +130,18 @@ impl FileStore {
         sweep_stale_temporaries(path);
         // Read bytes and decode lossily: one corrupt byte must spoil only its
         // own line, not make `read_to_string` reject the whole file and reset
-        // every other setting.
+        // every other setting. Each line the parse cannot use is reported on
+        // stderr, so a hand-edited or damaged file says what was ignored
+        // instead of silently resetting those settings.
         match read(path) {
-            Ok(bytes) => Some(Settings::from_text(&String::from_utf8_lossy(&bytes))),
+            Ok(bytes) => {
+                let (settings, reports) =
+                    Settings::from_text_with_reports(&String::from_utf8_lossy(&bytes));
+                for report in reports {
+                    eprintln!("{report}");
+                }
+                Some(settings)
+            }
             Err(error) => {
                 if let Some(message) = read_failure_message(path, &error) {
                     // The file's values are unknown, so replacing it with a

@@ -191,39 +191,121 @@ impl Settings {
         text
     }
 
-    /// Parse `text` into a snapshot, starting from [`Settings::default`].
+    /// Parse `text` into a snapshot, starting from [`Settings::default`],
+    /// dropping the reports.
+    ///
+    /// The one-report form of [`Self::from_text_with_reports`]: the same
+    /// parse, with the reports dropped, keeping the signature the round-trip
+    /// tests drive. Production reads go through
+    /// [`Self::from_text_with_reports`] so the file store can print the
+    /// reports, so this form only exists for the tests.
+    #[cfg(test)]
+    pub(crate) fn from_text(text: &str) -> Self {
+        Self::from_text_with_reports(text).0
+    }
+
+    /// Parse `text` into a snapshot, starting from [`Settings::default`],
+    /// and return one stderr-shaped report per line the player cannot use.
     ///
     /// Unknown keys, malformed numbers, booleans other than `true`/`false`,
     /// out-of-range band indexes, and unrecognized preset names are ignored,
-    /// so one bad line falls back to its default without failing the load. A
-    /// leading UTF-8 BOM is an encoding marker, not part of the first key, so
-    /// it is dropped before the lines are read. A `NaN` is malformed rather
-    /// than a number: `f32::from_str` accepts it, but it is not a value the
-    /// player can hold, so the field keeps its default. Visible crate-wide so
-    /// the UI-level round-trip tests can drive the file format too.
-    pub(crate) fn from_text(text: &str) -> Self {
+    /// so one bad line falls back to its default without failing the load;
+    /// instead of resetting silently, each such line — and each non-blank
+    /// line without an `=` — is reported, naming the line number and why, so
+    /// a hand-edited or damaged file says what was ignored. A
+    /// whitespace-only line is not a defect (a hand-edited file may carry
+    /// blank lines; the player writes none) and prints nothing, and an
+    /// all-empty `recently_played` value is a valid empty list, so it stays
+    /// silent too. A leading UTF-8 BOM is an encoding marker, not part of
+    /// the first key, so it is dropped before the lines are read. A `NaN` is
+    /// malformed rather than a number: `f32::from_str` accepts it, but it is
+    /// not a value the player can hold, so the field keeps its default. At
+    /// most [`MAX_LINE_REPORTS`] individual reports are returned; a file
+    /// with more unusable lines ends with one summary line naming how many
+    /// further lines were not reported. Visible crate-wide so the file store
+    /// can print the reports at load, and the round-trip tests can drive the
+    /// file format too.
+    pub(crate) fn from_text_with_reports(text: &str) -> (Self, Vec<String>) {
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let mut settings = Self::default();
-        for line in text.lines() {
+        let mut reports = Vec::new();
+        let mut beyond_cap = 0usize;
+        for (index, line) in text.lines().enumerate() {
+            let number = index + 1;
             let Some((key, value)) = line.split_once('=') else {
+                if !line.trim().is_empty() {
+                    record_report(
+                        &mut reports,
+                        &mut beyond_cap,
+                        Some(not_a_key_value_line_report(number, line)),
+                    );
+                }
                 continue;
             };
             let key = key.trim();
             let value = value.trim();
             match key {
-                "volume" => parse_number_into(&mut settings.volume, value),
-                "balance" => parse_number_into(&mut settings.balance, value),
-                "repeat" => parse_into(&mut settings.repeat, value),
-                "shuffle" => parse_into(&mut settings.shuffle, value),
+                "volume" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(parse_number_into(&mut settings.volume, value), number, key),
+                ),
+                "balance" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(parse_number_into(&mut settings.balance, value), number, key),
+                ),
+                "repeat" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(parse_into(&mut settings.repeat, value), number, key),
+                ),
+                "shuffle" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(parse_into(&mut settings.shuffle, value), number, key),
+                ),
                 // A malformed value leaves the default advance-along list.
-                "manual_advance" => parse_into(&mut settings.manual_advance, value),
-                "eq_enabled" => parse_into(&mut settings.eq_enabled, value),
+                "manual_advance" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(parse_into(&mut settings.manual_advance, value), number, key),
+                ),
+                "eq_enabled" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(parse_into(&mut settings.eq_enabled, value), number, key),
+                ),
                 // A malformed value leaves the default AUTO off.
-                "eq_auto" => parse_into(&mut settings.eq_auto, value),
-                "eq_preamp" => parse_number_into(&mut settings.eq_preamp, value),
-                "eq_custom_preset" => settings.parse_eq_custom_preset(value),
-                "eq_preset" => settings.parse_eq_preset(value),
-                "user_playlist" => settings.parse_user_playlist(value),
+                "eq_auto" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(parse_into(&mut settings.eq_auto, value), number, key),
+                ),
+                "eq_preamp" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(
+                        parse_number_into(&mut settings.eq_preamp, value),
+                        number,
+                        key,
+                    ),
+                ),
+                "eq_custom_preset" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(settings.parse_eq_custom_preset(value), number, key),
+                ),
+                "eq_preset" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(settings.parse_eq_preset(value), number, key),
+                ),
+                "user_playlist" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(settings.parse_user_playlist(value), number, key),
+                ),
                 // Ids only, no `:`-split name: blank or all-empty id tokens
                 // skip, and any surviving ids are stored verbatim, order
                 // kept. An empty or all-empty line leaves the default empty
@@ -234,19 +316,47 @@ impl Settings {
                 "time_display" => match value {
                     "remaining" => settings.time_display_remaining = true,
                     "elapsed" => settings.time_display_remaining = false,
-                    _ => {}
+                    _ => record_report(
+                        &mut reports,
+                        &mut beyond_cap,
+                        Some(unusable_value_report(number, key)),
+                    ),
                 },
                 // A malformed value leaves the default shown visualizer.
-                "visualizer_visible" => {
-                    parse_into(&mut settings.visualizer_visible, value);
-                }
+                "visualizer_visible" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(
+                        parse_into(&mut settings.visualizer_visible, value),
+                        number,
+                        key,
+                    ),
+                ),
                 // A malformed value leaves the default autoscrolling title.
-                "autoscroll" => parse_into(&mut settings.autoscroll, value),
+                "autoscroll" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(parse_into(&mut settings.autoscroll, value), number, key),
+                ),
                 // A malformed value leaves the default shown panel.
-                "eq_panel_visible" => parse_into(&mut settings.eq_panel_visible, value),
-                "library_panel_visible" => {
-                    parse_into(&mut settings.library_panel_visible, value);
-                }
+                "eq_panel_visible" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(
+                        parse_into(&mut settings.eq_panel_visible, value),
+                        number,
+                        key,
+                    ),
+                ),
+                "library_panel_visible" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(
+                        parse_into(&mut settings.library_panel_visible, value),
+                        number,
+                        key,
+                    ),
+                ),
                 // An empty or missing value leaves no token; any other text is
                 // the token verbatim (`split_once` stops at the first `=`).
                 // The shape check is `seed_session`'s job at boot, so the
@@ -256,11 +366,27 @@ impl Settings {
                     settings.music_kit_user_token.set(non_empty(value));
                 }
                 // A malformed value leaves the default unpinned window.
-                "always_on_top" => parse_into(&mut settings.always_on_top, value),
+                "always_on_top" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(parse_into(&mut settings.always_on_top, value), number, key),
+                ),
                 // A malformed value leaves the default unshaded window.
-                "shade" => parse_into(&mut settings.shade, value),
+                "shade" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(parse_into(&mut settings.shade, value), number, key),
+                ),
                 // A malformed pair leaves the position unset.
-                "window_position" => parse_window_position(&mut settings.window_position, value),
+                "window_position" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(
+                        parse_window_position(&mut settings.window_position, value),
+                        number,
+                        key,
+                    ),
+                ),
                 // An empty or missing line leaves no track loaded; a
                 // non-empty value is the id verbatim (`split_once` stops at
                 // the first `=`), and an unknown or stale id falls back to
@@ -269,80 +395,110 @@ impl Settings {
                     settings.current_track = non_empty(value);
                 }
                 // An unrecognized word leaves the default Artists list.
-                "library_view" => {
-                    if let Some(view) = LibraryView::from_key(value) {
-                        settings.library_view = view;
-                    }
+                "library_view" => match LibraryView::from_key(value) {
+                    Some(view) => settings.library_view = view,
+                    None => record_report(
+                        &mut reports,
+                        &mut beyond_cap,
+                        Some(unusable_value_report(number, key)),
+                    ),
+                },
+                // A `eq_band_<index>` line whose index is a number past the
+                // last band is a value problem; any other unknown key is the
+                // key's own problem, and both report instead of resetting
+                // silently.
+                _ => {
+                    let applied = settings.parse_eq_band(key, value);
+                    let report = if applied {
+                        None
+                    } else if key
+                        .strip_prefix("eq_band_")
+                        .is_some_and(|index| index.parse::<usize>().is_ok())
+                    {
+                        Some(unusable_value_report(number, key))
+                    } else {
+                        Some(unknown_key_report(number, key))
+                    };
+                    record_report(&mut reports, &mut beyond_cap, report);
                 }
-                _ => settings.parse_eq_band(key, value),
             }
         }
-        settings
+        if beyond_cap > MAX_LINE_REPORTS {
+            reports.push(line_reports_capped_report(beyond_cap - MAX_LINE_REPORTS));
+        }
+        (settings, reports)
     }
 
     /// Apply an `eq_custom_preset` line as `<name>:<preamp>,<band>,…,<band>`.
     /// A line without a `:`, a blank name, a field count other than
     /// `BAND_COUNT + 1`, or a malformed-or-NaN gain is skipped like the other
-    /// malformed-value lines; the text before the first `:` becomes the name
-    /// and `from_curve` clamps the gains it keeps. Repeated lines each push
-    /// one preset in file order, as `.bak`-free repeated keys behave today:
-    /// every valid line loads, and a name equal to an already-loaded one is a
-    /// later row, not a replacement (the player's own replace-on-save rule is
-    /// the naming panel's, not the file's).
-    fn parse_eq_custom_preset(&mut self, value: &str) {
+    /// malformed-value lines, and the return says which: `true` only when a
+    /// preset was pushed, so the caller can report the skipped forms. The
+    /// text before the first `:` becomes the name and `from_curve` clamps
+    /// the gains it keeps. Repeated lines each push one preset in file
+    /// order, as `.bak`-free repeated keys behave today: every valid line
+    /// loads, and a name equal to an already-loaded one is a later row, not
+    /// a replacement (the player's own replace-on-save rule is the naming
+    /// panel's, not the file's).
+    fn parse_eq_custom_preset(&mut self, value: &str) -> bool {
         let Some((name, curve)) = value.split_once(':') else {
-            return;
+            return false;
         };
         if name.is_empty() {
-            return;
+            return false;
         }
         let fields: Vec<&str> = curve.split(',').collect();
         if fields.len() != equalizer::BAND_COUNT + 1 {
-            return;
+            return false;
         }
         let mut numbers = Vec::with_capacity(fields.len());
         for field in &fields {
             let Ok(number) = field.parse::<f32>() else {
-                return;
+                return false;
             };
             if number.is_nan() {
-                return;
+                return false;
             }
             numbers.push(number);
         }
         // The count check above makes the slice pattern and `try_from`
-        // below succeed; the `else { return }` is only the borrow checker's
-        // proof of that.
+        // below succeed; the `else` arm is only the borrow checker's proof
+        // of that.
         if let [gain, rest @ ..] = numbers.as_slice()
             && let Ok(bands) = <[f32; equalizer::BAND_COUNT]>::try_from(rest)
         {
             self.eq_custom_presets
                 .push(CustomPreset::from_curve(name.to_string(), *gain, bands));
+            true
+        } else {
+            false
         }
     }
 
     /// Apply a `user_playlist` line as `<name>:<id>,<id>,…,<id>`. A line
     /// without a `:`, a blank name, or one whose trimmed, comma-split id
-    /// tokens are all empty is skipped like the other malformed-value lines;
-    /// the text before the first `:` becomes the name. Repeated lines each
-    /// push one saved list in file order, and ids arrived with by the player
-    /// (an id the library no longer answers is dropped at open time) are kept
-    /// verbatim here.
-    fn parse_user_playlist(&mut self, value: &str) {
+    /// tokens are all empty is skipped like the other malformed-value lines,
+    /// and the return says which: `true` only when a list was pushed, so the
+    /// caller can report the skipped forms. The text before the first `:`
+    /// becomes the name. Repeated lines each push one saved list in file
+    /// order, and ids arrived with by the player (an id the library no
+    /// longer answers is dropped at open time) are kept verbatim here.
+    fn parse_user_playlist(&mut self, value: &str) -> bool {
         let Some((name, ids)) = value.split_once(':') else {
-            return;
+            return false;
         };
         if name.is_empty() {
-            return;
+            return false;
         }
         let song_ids = parse_ids(ids);
         if song_ids.is_empty() {
-            return;
+            return false;
         }
         self.saved_playlists.push(SavedPlaylist {
             name: name.to_string(),
             song_ids,
         });
+        true
     }
 
     /// Apply a `recently_played` line as `<id>,<id>,…,<id>` — the signed-out
@@ -363,32 +519,41 @@ impl Settings {
         }
     }
 
-    /// Apply an `eq_preset` line: empty clears the preset, a known name selects
-    /// it, and an unrecognized name leaves the current preset.
-    fn parse_eq_preset(&mut self, value: &str) {
+    /// Apply an `eq_preset` line: empty clears the preset, a known name
+    /// selects it, and an unrecognized name leaves the current preset. The
+    /// return says which: `true` when the line was applied (cleared or
+    /// selected), `false` for an unrecognized name, so the caller can report
+    /// it.
+    fn parse_eq_preset(&mut self, value: &str) -> bool {
         if value.is_empty() {
             self.eq_preset = None;
-            return;
+            return true;
         }
         if let Some(preset) = equalizer::PRESETS
             .iter()
             .find(|preset| preset.name == value)
         {
             self.eq_preset = Some(*preset);
+            return true;
         }
+        false
     }
 
-    /// Apply an `eq_band_<index>` line; any other key, or an index past the
-    /// last band, is ignored.
-    fn parse_eq_band(&mut self, key: &str, value: &str) {
+    /// Apply an `eq_band_<index>` line; the return says whether it was
+    /// applied: `false` for any other key, an index past the last band, or a
+    /// malformed number, so the caller can report those and treat a
+    /// non-`eq_band_` key as an unknown key instead.
+    fn parse_eq_band(&mut self, key: &str, value: &str) -> bool {
         let Some(index) = key
             .strip_prefix("eq_band_")
             .and_then(|index| index.parse::<usize>().ok())
         else {
-            return;
+            return false;
         };
         if let Some(slot) = self.eq_bands.get_mut(index) {
-            parse_number_into(slot, value);
+            parse_number_into(slot, value)
+        } else {
+            false
         }
     }
 }
@@ -403,13 +568,19 @@ fn non_empty(value: &str) -> Option<String> {
 }
 
 /// Assign `value`'s parsed form to `slot`, or leave `slot` unchanged when the
-/// value is malformed. [`Settings::from_text`]'s boolean fields follow this
-/// rule, so a bad line falls back to that field's default without failing the
-/// load; the float fields, `eq_band_*`, and `eq_preset` need their own
-/// handling for the NaN, index, and preset lookup.
-fn parse_into<T: std::str::FromStr>(slot: &mut T, value: &str) {
-    if let Ok(parsed) = value.parse() {
-        *slot = parsed;
+/// value is malformed, and return whether the line was applied. The scalar
+/// fields of [`Settings::from_text_with_reports`] follow this rule, so a bad
+/// line falls back to that field's default without failing the load, and the
+/// `false` return lets the caller report it; the float fields,
+/// `eq_band_*`, and `eq_preset` need their own handling for the NaN, index,
+/// and preset lookup.
+fn parse_into<T: std::str::FromStr>(slot: &mut T, value: &str) -> bool {
+    match value.parse() {
+        Ok(parsed) => {
+            *slot = parsed;
+            true
+        }
+        Err(_) => false,
     }
 }
 
@@ -422,25 +593,114 @@ fn parse_into<T: std::str::FromStr>(slot: &mut T, value: &str) {
 /// and passing it on would make each field's fallback depend on its state
 /// setter's neutral value — volume's is silence, not its default — so it is
 /// treated as malformed and the field keeps its default.
-fn parse_number_into(slot: &mut f32, value: &str) {
+fn parse_number_into(slot: &mut f32, value: &str) -> bool {
     if let Ok(parsed) = value.parse::<f32>()
         && !parsed.is_nan()
     {
         *slot = parsed;
+        true
+    } else {
+        false
     }
 }
 
 /// Assign an `x,y` pair to `slot` when both halves parse as finite numbers,
 /// leaving `slot` unchanged otherwise. Negative coordinates are valid: a
 /// monitor left of or above the primary has them.
-fn parse_window_position(slot: &mut Option<(f32, f32)>, value: &str) {
+fn parse_window_position(slot: &mut Option<(f32, f32)>, value: &str) -> bool {
     let Some((x, y)) = value.split_once(',') else {
-        return;
+        return false;
     };
     if let (Ok(x), Ok(y)) = (x.trim().parse::<f32>(), y.trim().parse::<f32>())
         && x.is_finite()
         && y.is_finite()
     {
         *slot = Some((x, y));
+        true
+    } else {
+        false
+    }
+}
+
+/// The most unusable lines one [`Settings::from_text_with_reports`] call
+/// reports individually. A file gone truly bad — a truncated save, a
+/// hand-mangled one — could otherwise flood stderr with thousands of lines
+/// at startup, so the rest are summed into one closing line.
+const MAX_LINE_REPORTS: usize = 20;
+
+/// The longest echoed line a report carries, before a truncation marker.
+/// The line number already locates the line, so the echo only has to be
+/// recognizable; a bloated id-list line must not fill a report with its tail.
+const REPORT_ECHO_LIMIT: usize = 80;
+
+/// `Some(report)` when the line was not applied, `None` when it was: the
+/// shape [`record_report`] collects, so an applied line costs no report.
+fn unusable_value(applied: bool, number: usize, key: &str) -> Option<String> {
+    (!applied).then(|| unusable_value_report(number, key))
+}
+
+/// Collect one report unless the per-file cap is reached, counting every
+/// unusable line either way so the closing summary names the rest.
+fn record_report(reports: &mut Vec<String>, beyond_cap: &mut usize, report: Option<String>) {
+    if let Some(report) = report {
+        *beyond_cap += 1;
+        if reports.len() < MAX_LINE_REPORTS {
+            reports.push(report);
+        }
+    }
+}
+
+/// The report for a non-blank line with no `=`: names the line number and an
+/// echo truncated to [`REPORT_ECHO_LIMIT`], and says the other lines still
+/// load, so a hand-edited stray line is located instead of silently ignored.
+fn not_a_key_value_line_report(number: usize, line: &str) -> String {
+    format!(
+        "ignoring settings line {number} ({}): it is not a key=value line, so \
+         nothing is loaded from it; the other settings lines still load",
+        echo_line(line),
+    )
+}
+
+/// The report for a key the player does not recognize (a misspelled one,
+/// say): names the line number and the key, and says nothing was loaded from
+/// it, so a typo'd key is explained instead of silently ignored.
+fn unknown_key_report(number: usize, key: &str) -> String {
+    format!(
+        "ignoring settings line {number}: unknown key '{key}', so no setting \
+         is loaded from it; the other settings lines still load"
+    )
+}
+
+/// The report for a recognized key whose value cannot be used (a malformed
+/// number, boolean, word, position, band index, preset name, or line shape):
+/// names the line number and the key, and says the setting keeps its
+/// default, so a value that resets a control is explained instead of silent.
+fn unusable_value_report(number: usize, key: &str) -> String {
+    format!(
+        "ignoring settings line {number}: the '{key}' value cannot be used, \
+         so that setting keeps its default; the other settings lines still load"
+    )
+}
+
+/// The closing report for a file with more unusable lines than
+/// [`MAX_LINE_REPORTS`]: names how many further lines were not reported, so
+/// the count is not silently lost to the cap.
+fn line_reports_capped_report(hidden: usize) -> String {
+    format!(
+        "…and {hidden} further unusable settings lines are not reported; \
+         the other settings lines still load"
+    )
+}
+
+/// The line as a report echoes it: whole when it fits
+/// [`REPORT_ECHO_LIMIT`], else the leading characters and a truncation
+/// marker, so a bloated id-list line does not fill the report.
+fn echo_line(line: &str) -> String {
+    if line.chars().count() <= REPORT_ECHO_LIMIT {
+        line.to_owned()
+    } else {
+        let mut echo: String = line.chars().take(REPORT_ECHO_LIMIT).collect();
+        echo.push('…');
+        echo
     }
 }

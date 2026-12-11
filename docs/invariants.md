@@ -1245,7 +1245,12 @@ would resolve a path and the recovery (`disabled_persistence_report` in
 rather than silent.
 A missing file, or a malformed line (including a `NaN` number and bytes that are not UTF-8,
 which are decoded lossily so they spoil only their own line), falls back per key without failing
-startup; an unreadable file
+startup; each line the parse cannot use — a non-blank line without `=`, an unknown key, or a
+value its field cannot take — also prints one stderr line naming the line number and why
+(`not_a_key_value_line_report`, `unknown_key_report`, and `unusable_value_report` in
+`src/settings/text.rs`, printed by `FileStore::load_with`), capped at the first 20 with one
+closing line summing the rest (`line_reports_capped_report`), while a whitespace-only line and an
+all-empty `recently_played=` value (a valid empty list) stay silent; an unreadable file
 falls back the same way and prints one stderr line naming the path (`read_failure_message` in
 `src/settings/file_store.rs`, which stays silent for a missing file), and because its values are
 unknown the store then refuses every later save for the rest of the run, printing one line per
@@ -1372,8 +1377,9 @@ deliberately not persisted.
 the result with `settings::Settings::apply_to`, and
 passes the store and the loaded snapshot (or a `Settings::from_state` snapshot when the file is
 absent) to `ui::init_ui`. The loaded
-file's text is parsed by `Settings::from_text`, which ignores unknown keys and malformed values
-per key, and `apply_to` writes through `AppState::set_volume`, `set_balance`, `set_eq_preamp`, and
+file's text is parsed by `Settings::from_text_with_reports`, which ignores unknown keys and
+malformed values per key and reports each line it cannot use, and `apply_to` writes through
+`AppState::set_volume`, `set_balance`, `set_eq_preamp`, and
 `set_eq_band` before restoring a preset through `apply_eq_preset`. `ui::init_ui` attaches the
 store to `WinampPlayer` and restores the snapshot through
 `WinampPlayer::adopt_saved_settings`, which restores `time_display`, `visualizer_visible`,
@@ -1436,6 +1442,11 @@ arm those controls press.
 - `shade_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `from_text_ignores_malformed_and_unknown_lines` (in `src/settings/tests.rs`)
 - `from_text_ignores_nan_numbers` (in `src/settings/tests.rs`)
+- `from_text_reports_each_unusable_line_and_still_loads_the_others` (in `src/settings/tests.rs`)
+- `from_text_caps_the_line_reports_and_sums_the_rest` (in `src/settings/tests.rs`)
+- `from_text_reports_nothing_for_the_text_the_player_wrote` (in `src/settings/tests.rs`)
+- `from_text_keeps_an_all_empty_recently_played_value_silent` (in `src/settings/tests.rs`)
+- `from_text_matches_the_reports_form` (in `src/settings/tests.rs`)
 - `apply_to_clamps_out_of_range_values_through_the_state_setters` (in `src/settings/tests.rs`)
 - `apply_to_restores_a_saved_preset` (in `src/settings/tests.rs`)
 - `eq_auto_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
