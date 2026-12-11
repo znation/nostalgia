@@ -88,9 +88,11 @@ count beneath theirs. An `EQ` button beside the balance slider shows and
 hides the equalizer panel, which is open on a first launch and then reopens as last left;
 hiding it gives its height to the browse list without changing EQ processing. A `PL` button
 directly beside `EQ` opens and closes the separate playlist editor window — an undecorated
-550×320 window titled `NOSTALGIA PLAYLIST` — without disturbing the main window or its
-docked library; pressing `PL` again, or closing the playlist window, closes it and raises the
-button. The main window's docked library section is controlled by the options menu's
+550×320 window with its own `NOSTALGIA PLAYLIST` title bar — without disturbing the main window or its
+docked library. It shows the same browse controls, search box, list, and transport footer as the
+docked library, and selections and playback are shared with the main window. Drag its title bar
+to move it, and press its `✕` button (or `PL` again, or close it through the window manager) to
+close it and raise the button. The main window's docked library section is controlled by the options menu's
 `Library: Shown/Hidden` row, which shows and hides the `NOSTALGIA LIBRARY` band, browse
 controls, search box, list, and footer while the title bar, Now Playing bar, seek bar,
 transport row, and equalizer stay drawn; the docked library is open on a first

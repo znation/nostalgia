@@ -1230,9 +1230,10 @@ refresh does not re-join and reformat every row.
   open and closes the open one on a second press; Alt+E publishes the same message by physical
   key, its other modifier chords stay unbound, and shade mode changes nothing because the toggle
   never reads `WinampPlayer::shaded`. The daemon draws `screen::playlist::view_playlist` — the
-  `NOSTALGIA PLAYLIST` band over an empty panel for now — for the id in
-  `WinampPlayer::playlist_window`, and the main tree for every other id; the window's iced title
-  is `NOSTALGIA PLAYLIST` for that id and `WinampPlayer::window_title` otherwise. Closing the
+  `NOSTALGIA PLAYLIST` title bar over the shared browse surface (see `## Playlist window`) — for
+  the id in `WinampPlayer::playlist_window`, and the main tree for every other id; the window's
+  iced title is `NOSTALGIA PLAYLIST` for that id and `WinampPlayer::window_title` otherwise.
+  Closing the
   playlist window through the window manager (`Message::WindowClosed`) clears the id and the
   pressed state without ending the daemon, while the main window's close request still exits.
 - The main window's docked library section is independent of the playlist window: the options
@@ -1375,6 +1376,44 @@ LED markers, lit `theme::led_on()` while the flag is on, with the chrome raised 
 state — the options menu keeps its `Repeat: On/Off` and `Shuffle: On/Off` text rows through
 `repeat_label`/`shuffle_label`).
 The equalizer's EQ and AUTO buttons sink while on, through `eq_toggle` and `auto_toggle` (2026-10-27).
+
+## Playlist window
+
+**Guarantee.** The playlist editor window draws the same browse surface as the main window's
+docked library, from the same `WinampPlayer` state:
+
+- `screen::playlist::view_playlist` stacks the `NOSTALGIA PLAYLIST` title bar above
+  `screen::library::view_library`, so the window shows the current browse level's
+  `NOSTALGIA LIBRARY` band, its Back/Retry/Open/Top/Sort/Reload and flat-list buttons, the search
+  row, the rows, and the compact transport footer. The footer comes from
+  `screen::player_panels::view_library_footer`, which resolves the readout from the shared state
+  the same way the docked library does, so a selection or playback in either window appears in
+  the other on the next view.
+- The playlist window's title bar draws `NOSTALGIA PLAYLIST` between the same gold tapes as the
+  app bar. A press on it publishes `Message::PlaylistWindowDragged`, which drags the playlist
+  window through `iced::window::drag` only while `WinampPlayer::playlist_window` holds an id; its
+  `✕` button publishes `Message::ClosePlaylistWindow`, which asks the window system to close that
+  window. `Message::WindowClosed` clears the stored id and the PL button's pressed state, exactly
+  as the window manager's close does.
+
+**Enforced by.** `screen::playlist::view_playlist` in `src/ui/screen/playlist.rs` stacks
+`views::view_playlist_title_bar` over `screen::library::view_library` with the footer from
+`screen::player_panels::view_library_footer`; `views::playlist::view_playlist_title_bar` in
+`src/ui/views/playlist.rs` builds the band from `views::title_bar::title_band_content` inside
+`MouseArea::on_press(Message::PlaylistWindowDragged)` with a
+`views::title_bar::title_bar_glyph_button` publishing `Message::ClosePlaylistWindow`;
+`handlers::window::playlist_window_dragged` and `handlers::window::close_playlist_window` act on
+the stored playlist id and return `Task::none()` with none open; `screen::view_for` routes the
+playlist id to `view_playlist`.
+
+**Pinned by.**
+- `playlist_title_bar_names_the_playlist_window` (in `src/ui/views/tests/playlist.rs`)
+- `playlist_title_bar_close_button_publishes_close_message` (in `src/ui/views/tests/playlist.rs`)
+- `playlist_title_bar_drag_publishes_drag_message` (in `src/ui/views/tests/playlist.rs`)
+- `playlist_window_view_draws_the_shared_browse_list_and_footer` (in `src/ui/tests/playlist_window_tests.rs`)
+- `main_window_view_keeps_the_main_title_bar` (in `src/ui/tests/playlist_window_tests.rs`)
+- `playlist_window_drag_schedules_work_only_with_an_open_playlist_id` (in `src/ui/tests/playlist_window_tests.rs`)
+- `close_playlist_window_schedules_work_only_with_an_open_playlist_id` (in `src/ui/tests/playlist_window_tests.rs`)
 
 ## Display well
 

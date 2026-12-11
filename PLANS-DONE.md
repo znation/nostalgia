@@ -5,6 +5,58 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Playlist editor window, part 3/4: the playlist surface (requires part 2/4 landed) (planned 2026-12-11 by the plan role; split 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
+
+**Why:** part 2 opens an empty shell. The playlist window should show the same
+playlist the docked panel shows, with its own title bar so it can be moved and
+closed, matching the reference's playlist editor window.
+
+**Approach:**
+
+- `screen/player_panels.rs`: extract the footer block into
+  `view_library_footer(player) -> Element` and have `view_player_panels` call
+  it; `screen/playlist.rs` uses it too.
+- `screen/playlist.rs`: `view_playlist` becomes a `Column` of
+  `views::view_playlist_title_bar()` and
+  `screen::library::view_library(player, footer)`, so the playlist window draws
+  the current browse level's band, Back/Retry/nav/search controls, rows, and
+  footer transport from the same `WinampPlayer` state as the main window.
+- New `src/ui/views/playlist.rs`: `view_playlist_title_bar()` reuses
+  `title_bar::title_band_content` (made `pub(super)`) inside a raised 12px
+  band, wraps the band in a `MouseArea` publishing
+  `Message::PlaylistWindowDragged`, and places a
+  `title_bar::title_bar_glyph_button("✕", …)` publishing
+  `Message::ClosePlaylistWindow` at the right; export both from
+  `views/mod.rs`.
+- Messages/handlers: `PlaylistWindowDragged` → `iced::window::drag(id)` when
+  `playlist_window` holds an id; `ClosePlaylistWindow` →
+  `iced::window::close(id)` (the `WindowClosed` arm from part 2 clears the
+  state).
+- `docs/usage.md`: describe the playlist window's title bar, close button, and
+  drag. `docs/invariants.md`: add a `## Playlist window` section pinning the
+  shared-list and footer guarantee and the new tests.
+- Tests: `src/ui/views/tests/playlist.rs` for the title bar's label, close
+  message, and drag message; `src/ui/tests/playlist_window_tests.rs` for
+  `view_for` returning the playlist tree (with the loaded browse rows and
+  footer text) for the playlist id and the main tree for the main id, and for
+  both handlers scheduling work only with an open playlist id.
+
+**Files touched:** `src/ui/screen/{playlist,player_panels,mod}.rs`,
+`src/ui/views/{playlist,mod,title_bar}.rs`, `src/ui/views/tests/mod.rs`,
+`src/ui/handlers/window.rs`, `src/ui/message.rs`,
+`src/ui/tests/{playlist_window_tests,mod}.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance:**
+
+- With the sample library loaded and a playlist window open, the window shows
+  the same browse rows, search box, and footer transport as the docked panel;
+  a selection or playback made there appears in the main window and vice
+  versa.
+- The title bar's `✕` closes the window; pressing and dragging the title bar
+  moves it.
+- `make check` passes.
+
 ### Skins: load a .wsz skin pack, part 3/4: map a pack to the palette and load it at boot (requires parts 1/4 and 2/4 landed) (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
 
 **Why:** part 1/4 parses a pack and part 2/4 exposes a runtime `Colors`;

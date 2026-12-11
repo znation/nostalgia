@@ -457,6 +457,8 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::WindowOpened(id) => handlers::window::window_opened(player, id),
         Message::WindowClosed(id) => handlers::window::window_closed(player, id),
         Message::WindowDragged => handlers::window::window_dragged(player),
+        Message::PlaylistWindowDragged => handlers::window::playlist_window_dragged(player),
+        Message::ClosePlaylistWindow => handlers::window::close_playlist_window(player),
         Message::MinimizeWindow => handlers::window::minimize_window(player),
         Message::CloseWindow => handlers::window::close_window(player),
         Message::WindowCloseRequested(id) => handlers::window::window_close_requested(player, id),

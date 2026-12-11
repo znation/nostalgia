@@ -95,7 +95,7 @@ fn title_tape() -> Element<'static, Message> {
 /// decorative section bands. The two fill-width tapes split the spare width
 /// equally, so the label sits at the row's exact center even though the app
 /// bar's drag region is narrower than the window.
-fn title_band_content(label: &'static str) -> Row<'static, Message> {
+pub(super) fn title_band_content(label: &'static str) -> Row<'static, Message> {
     Row::new()
         .push(title_tape())
         .push(

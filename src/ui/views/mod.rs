@@ -46,6 +46,7 @@ mod modal;
 mod now_playing;
 mod options;
 mod play_url;
+mod playlist;
 mod preferences;
 mod save_list;
 mod save_preset;
@@ -88,6 +89,7 @@ pub use now_playing::{
 };
 pub use options::{OptionsState, view_options_overlay};
 pub use play_url::{PLAY_URL_EMPTY_NOTE, PLAY_URL_INPUT_ID, view_play_url_overlay};
+pub use playlist::view_playlist_title_bar;
 pub use preferences::{
     PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_FADE_INPUT_ID,
     PREFERENCES_INVALID_NOTE, view_preferences_overlay,

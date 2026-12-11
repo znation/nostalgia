@@ -166,8 +166,8 @@ fn view_for_routes_the_playlist_window_to_its_own_tree() {
         "the playlist window must draw its own title band: {playlist_text:?}"
     );
     assert!(
-        !playlist_text.contains(&"NOSTALGIA LIBRARY"),
-        "the playlist window must not draw the main tree: {playlist_text:?}"
+        !playlist_text.contains(&"NOSTALGIA"),
+        "the playlist window must not draw the main tree's title bar: {playlist_text:?}"
     );
 
     let mut main_view = screen::view_for(&player, main);

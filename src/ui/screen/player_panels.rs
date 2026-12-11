@@ -8,9 +8,11 @@ use iced::Element;
 use iced::widget::Column;
 
 /// Builds the player panels column and, while the library section is visible,
-/// the library footer strip — both resolved from one state lock, so the LCD and
-/// the footer show the same values. The caller drops the footer when it is
-/// absent, and the `normal` module puts it under the browse column.
+/// the library footer strip. The footer comes from [`view_library_footer`], so
+/// the docked library and the playlist editor window share one footer builder;
+/// it reads the same shared state as the LCD even though it takes its own
+/// lock. The caller drops the footer when it is absent, and the `normal` module
+/// puts it under the browse column.
 pub(super) fn view_player_panels(
     player: &WinampPlayer,
 ) -> (Element<'_, Message>, Option<Element<'_, Message>>) {
@@ -65,8 +67,6 @@ pub(super) fn view_player_panels(
         )
     };
 
-    let library_elapsed = now_playing_elapsed.clone();
-    let library_total = now_playing_time.clone();
     let mut player_panels = Column::new()
         .push(views::view_title_bar(player.about_visible))
         .push(views::view_now_playing(
@@ -138,14 +138,26 @@ pub(super) fn view_player_panels(
             ));
     }
 
-    let footer = player.library_panel_visible.then(|| {
-        views::view_library_strip(
-            transport_mode,
-            player.blink_visible,
-            volume,
-            library_elapsed,
-            library_total,
-        )
-    });
+    let footer = player
+        .library_panel_visible
+        .then(|| view_library_footer(player));
     (player_panels.into(), footer)
+}
+
+/// The compact library transport footer beneath the browse list: the same
+/// elapsed-over-total readout, blink phase, volume slider, and five transport
+/// buttons the docked library draws, resolved from the shared state. Both the
+/// normal-mode library column and the separate playlist editor window push
+/// this footer, so the two show the same playback snapshot.
+pub(super) fn view_library_footer(player: &WinampPlayer) -> Element<'_, Message> {
+    let (transport_mode, volume, elapsed, total) = {
+        let state = player.state.blocking_lock();
+        (
+            state.transport_mode(),
+            state.volume(),
+            player.now_playing_elapsed(state.current_track.as_deref()),
+            player.now_playing_time(state.current_track.as_deref()),
+        )
+    };
+    views::view_library_strip(transport_mode, player.blink_visible, volume, elapsed, total)
 }

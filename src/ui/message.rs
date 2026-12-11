@@ -548,6 +548,11 @@ pub(crate) enum Message {
     // the main window's close request exits the daemon instead.
     WindowClosed(iced::window::Id),
     WindowDragged,
+    // The playlist editor window's title bar: a press on its drag region moves
+    // that window, and its `✕` button closes it. Both act only on the stored
+    // playlist window id, so they schedule no work while none is open.
+    PlaylistWindowDragged,
+    ClosePlaylistWindow,
     MinimizeWindow,
     CloseWindow,
     // The window manager asked to close a window. With `exit_on_close_request`

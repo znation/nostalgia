@@ -182,6 +182,27 @@ pub(in crate::ui) fn window_dragged(player: &mut WinampPlayer) -> Task<Message> 
     with_window_id(player, iced::window::drag)
 }
 
+/// The playlist editor window's title-bar drag region: drag that window when
+/// one is open. With no playlist id stored there is nothing to drag, so the
+/// arm is a no-op.
+pub(in crate::ui) fn playlist_window_dragged(player: &mut WinampPlayer) -> Task<Message> {
+    match player.playlist_window {
+        Some(id) => iced::window::drag(id),
+        None => Task::none(),
+    }
+}
+
+/// The playlist editor window's title-bar close button: ask the window system
+/// to close the open playlist window. `Message::WindowClosed` then clears the
+/// stored id and the PL button's pressed state; with no playlist id stored the
+/// arm is a no-op.
+pub(in crate::ui) fn close_playlist_window(player: &mut WinampPlayer) -> Task<Message> {
+    match player.playlist_window {
+        Some(id) => iced::window::close(id),
+        None => Task::none(),
+    }
+}
+
 /// The title bar's minimize button.
 pub(in crate::ui) fn minimize_window(player: &mut WinampPlayer) -> Task<Message> {
     with_window_id(player, |id| iced::window::minimize(id, true))
