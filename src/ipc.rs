@@ -219,18 +219,38 @@ fn refusal(reply: &str, command: Command) -> Option<String> {
     }
 }
 
+/// The environment variables that between them resolve a remote-control socket
+/// path: the runtime directory names the socket's directory, and the settings
+/// path — itself resolved from the override, the XDG config directory or home —
+/// names the directory the socket falls back to.
+const SOCKET_PATH_VARIABLES: &str =
+    "XDG_RUNTIME_DIR, NOSTALGIA_SETTINGS_PATH, XDG_CONFIG_HOME or HOME";
+
 /// The error line `main` prints when a client cannot resolve a socket path.
 ///
 /// The player may be running, so this does not claim none is: it names the
-/// three variables that resolve the path and says the values must match the
-/// ones the player was started with. Without that, a shell launched outside a
-/// desktop session (no `XDG_RUNTIME_DIR`, no settings location) reports the
-/// running player as absent and leaves the reader with no fix.
+/// variables that resolve the path and says the values must match the ones the
+/// player was started with. Without that, a shell launched outside a desktop
+/// session (no `XDG_RUNTIME_DIR`, no settings location) reports the running
+/// player as absent and leaves the reader with no fix.
 pub(crate) fn unresolved_socket_path_report() -> String {
-    "nostalgia: no player is reachable: no remote-control socket path could be resolved from \
-     this environment; set XDG_RUNTIME_DIR, NOSTALGIA_SETTINGS_PATH or HOME to the values the \
-     player was started with"
-        .to_string()
+    format!(
+        "nostalgia: no player is reachable: no remote-control socket path could be resolved from \
+         this environment; set {SOCKET_PATH_VARIABLES} to the values the player was started with"
+    )
+}
+
+/// The line the player prints when it starts with no resolvable remote-control
+/// socket path.
+///
+/// Remote control is optional, so this says it is off for the run rather than
+/// failing the launch. It names the same variables as the client's report and
+/// asks for a restart, since changing them only takes effect on the next run.
+pub(crate) fn listener_unresolved_socket_path_report() -> String {
+    format!(
+        "remote control is off: no socket path resolved from this environment; set \
+         {SOCKET_PATH_VARIABLES}, then restart so the player and a client resolve the same path"
+    )
 }
 
 /// The socket path for the resolved environment: `$XDG_RUNTIME_DIR` joined
@@ -273,9 +293,7 @@ pub(crate) fn start_listener() -> Option<Receiver<Message>> {
         std::env::var_os("XDG_RUNTIME_DIR"),
         settings_path.as_deref(),
     ) else {
-        eprintln!(
-            "remote control is off: no socket path resolved (set XDG_RUNTIME_DIR or a settings path)"
-        );
+        eprintln!("{}", listener_unresolved_socket_path_report());
         return None;
     };
     match spawn_listener(&path) {
@@ -618,9 +636,31 @@ mod tests {
             report.contains("no remote-control socket path could be resolved"),
             "{report}"
         );
-        for variable in ["XDG_RUNTIME_DIR", "NOSTALGIA_SETTINGS_PATH", "HOME"] {
+        for variable in [
+            "XDG_RUNTIME_DIR",
+            "NOSTALGIA_SETTINGS_PATH",
+            "XDG_CONFIG_HOME",
+            "HOME",
+        ] {
             assert!(report.contains(variable), "{report}");
         }
+        assert!(!report.contains("no running player"), "{report}");
+    }
+
+    #[test]
+    fn the_listener_unresolved_socket_path_report_names_the_same_variables() {
+        let report = listener_unresolved_socket_path_report();
+        assert!(report.starts_with("remote control is off:"), "{report}");
+        assert!(report.contains("then restart"), "{report}");
+        for variable in [
+            "XDG_RUNTIME_DIR",
+            "NOSTALGIA_SETTINGS_PATH",
+            "XDG_CONFIG_HOME",
+            "HOME",
+        ] {
+            assert!(report.contains(variable), "{report}");
+        }
+        assert!(!report.contains("no player is reachable"), "{report}");
         assert!(!report.contains("no running player"), "{report}");
     }
 

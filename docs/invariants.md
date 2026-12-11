@@ -3775,14 +3775,16 @@ cleared, where no position poll runs to clear it again. `--seek` parses its argu
 non-negative whole number of seconds, and a missing or unusable one exits with status 2 before the
 socket is resolved, exactly as `--volume` does. When a client cannot resolve a socket path at all,
 its one line reports that no player is reachable and names `XDG_RUNTIME_DIR`,
-`NOSTALGIA_SETTINGS_PATH`, and `HOME` as the variables that resolve one; it does not claim no
-player is running, since the player may be running with an environment this process does not
-share. README.md's usage prose documents those two flags and never claims the program takes no CLI
+`NOSTALGIA_SETTINGS_PATH`, `XDG_CONFIG_HOME`, and `HOME` as the variables that resolve one; it
+does not claim no player is running, since the player may be running with an environment this
+process does not share. The listener's own start-up line says remote control is off for the run,
+names the same four variables, and asks for a restart so the player and a client resolve the same
+path. README.md's usage prose documents those two flags and never claims the program takes no CLI
 flags.
 
 **Enforced by.** `cli::parse` and `main` (`src/cli.rs`, `src/main.rs`), and `ipc::send`,
-`ipc::refusal`, `SendFailure::report`, and `ipc::unresolved_socket_path_report`
-for remote-control failures (`src/ipc.rs`).
+`ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
+`ipc::listener_unresolved_socket_path_report` for remote-control failures (`src/ipc.rs`).
 
 **Pinned by.**
 
@@ -3812,6 +3814,7 @@ for remote-control failures (`src/ipc.rs`).
 - `a_refusal_from_a_running_player_is_not_reported_as_no_player` (in `src/ipc.rs`)
 - `sending_with_no_listener_is_an_error` (in `src/ipc.rs`)
 - `the_unresolved_socket_path_report_names_the_variables_that_resolve_one` (in `src/ipc.rs`)
+- `the_listener_unresolved_socket_path_report_names_the_same_variables` (in `src/ipc.rs`)
 
 **History.** An extra argument after a recognized flag was reported as unrecognized until
 2026-12-04: `nostalgia --help --version` told the reader `--version` was an unrecognized argument
@@ -3819,7 +3822,9 @@ while `--help`'s own text lists it as a flag. `CliAction::ExtraArgument` and `ex
 name it as an unexpected argument after the flag instead. Remote-control failures were all
 reported as `no running player answered` until 2026-12-11: a player that answered and refused is
 now named as a refusal, and a client that could not resolve a socket path now names the variables
-that resolve one instead of reporting that no player is running. A remote seek accepted during a
+that resolve one instead of reporting that no player is running. The unresolved-socket line named
+only `XDG_RUNTIME_DIR` and "a settings path" until 2026-12-11; the client and listener reports now
+share one list naming all four variables that resolve a path. A remote seek accepted during a
 Stop transition reached the preview being discarded and restored the cleared readout until
 2026-12-11; it is now ignored while any transport transition is in flight.
 
