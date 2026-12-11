@@ -158,7 +158,9 @@ fn window_event_message_maps_move_and_resize_events() {
 
 #[test]
 fn shift_click_previous_steps_one_song() {
-    let (mut player, _state) = player_stepping_from(Some("song-2"));
+    // Start past the second song so a one-song step (index 1) differs from the
+    // list-edge jump a Control-held click would take (index 0).
+    let (mut player, _state) = player_stepping_from(Some("song-3"));
     let _ = update(
         &mut player,
         Message::ModifiersHeld {
@@ -169,5 +171,5 @@ fn shift_click_previous_steps_one_song() {
 
     let task = update(&mut player, Message::PreviousButton);
 
-    assert_track_selected(task, 0, 0);
+    assert_track_selected(task, 0, 1);
 }
