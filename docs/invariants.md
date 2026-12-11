@@ -400,19 +400,22 @@ players writing at the same instant cannot each publish a snapshot that drops th
 a lock still held after a bounded wait skips that update with a cache-specific report instead of
 blocking iced's update thread or racing the holder. A file deleted after the snapshot was loaded
 keeps the snapshot, so a removal does not lose the levels the process already stored. The cache
-write also applies the settings save's two
-link guards before staging: a settings directory writable by group or other accounts is refused,
-and so is a `browse-cache.json` symlink owned by another account, each with a cache-specific
-stderr report that leaves the link's target untouched; a link the owner created in a private
-directory is still followed. A write that fails for another reason is reported with the level
+applies the settings save's two location guards before staging a write and before every read: a
+settings directory writable by group or other accounts is refused, and so is a
+`browse-cache.json` symlink owned by another account, each with a cache-specific stderr report
+that leaves the link's target untouched; a link the owner created in a private directory is
+still followed. A write that fails for another reason is reported with the level
 whose rows were being written, the OS error, and the consequence — that level may keep its older
 cached rows — so a cache that stops refreshing is diagnosable. Both cache reads — `read_level`,
-and each read `write_level` does to load or reload the file's existing levels — go
-through one bounded regular-file reader: the file is opened nonblocking and
+and each read `write_level` does to load or reload the file's existing levels — apply those
+guards and go through one bounded regular-file reader: the file is opened nonblocking and
 must be a regular file on the opened handle, and both its reported and actual lengths are capped
 at 16 MiB, because these reads run on iced's update thread and a FIFO or device planted at the
 cache path (which a legacy group-writable directory allows, and which can outlive a later
-`chmod 700`) must neither block that thread nor be read into memory. The cached Playlists rows
+`chmod 700`) must neither block that thread nor be read into memory. The directory check runs
+even when the cache file does not exist yet, so a writable directory cannot be raced in between
+that check and the open; a refused read serves no cached rows and leaves the link and its target
+alone. The cached Playlists rows
 hold the library's own playlists alone (the saved
 sentinel rows are not cached rows), and derived display data the model types mark `#[serde(skip)]`
 (album counts, album running times) read back zeroed, with the serving store recomposing the
@@ -449,6 +452,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `read_level_refuses_a_non_regular_cache_file_without_blocking` (in `src/settings/cache.rs`)
 - `a_first_launch_cache_write_creates_the_settings_tree_owner_only` (in `src/settings/cache.rs`)
 - `a_group_writable_settings_directory_refuses_a_planted_cache_symlink` (in `src/settings/cache.rs`)
+- `a_group_writable_settings_directory_refuses_a_planted_cache_symlink_on_read` (in `src/settings/cache.rs`)
 - `a_cache_symlink_its_owner_created_in_a_private_directory_is_still_followed` (in `src/settings/cache.rs`)
 - `unsafe_cache_dir_report_names_the_directory_and_the_recovery` (in `src/settings/cache.rs`)
 - `foreign_cache_symlink_report_names_the_link_and_the_recovery` (in `src/settings/cache.rs`)

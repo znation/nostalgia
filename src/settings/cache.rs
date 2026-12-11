@@ -352,6 +352,12 @@ const MAX_CACHE_BYTES: u64 = 16 * 1024 * 1024;
 /// bounded read then refuse an oversized file even when its reported length is
 /// unreliable.
 fn read_cache_file(path: &Path) -> io::Result<(Vec<u8>, FileStamp)> {
+    if !cache_location_is_safe(path)? {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "the browse cache location is not private",
+        ));
+    }
     let mut options = std::fs::File::options();
     options.read(true);
     #[cfg(unix)]
@@ -476,6 +482,22 @@ fn prepare_cache_write(path: &Path) -> io::Result<bool> {
         return Ok(true);
     };
     super::file_store::create_owner_only_dir(dir)?;
+    cache_location_is_safe(path)
+}
+
+/// Applies the settings save's directory and link guards to a cache path:
+/// refuses a directory writable by group or other accounts and a cache file
+/// symlinked by another account, reporting each refusal and returning
+/// `Ok(false)`. A missing cache path is normal (no file to read yet) and the
+/// link check allows it; the directory check still runs, so a cache that does
+/// not exist yet cannot be raced in through a writable directory. Shared by
+/// the write path (after it builds the tree) and both read paths, so a cache
+/// write cannot be redirected to overwrite a file and a cache read cannot be
+/// fed rows from a file another account chose.
+fn cache_location_is_safe(path: &Path) -> io::Result<bool> {
+    let Some(dir) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) else {
+        return Ok(true);
+    };
     match super::file_store::settings_directory_is_private(dir) {
         Ok(true) => {}
         Ok(false) => {
@@ -535,31 +557,32 @@ fn cache_write_failure_report(path: &Path, level: &str, error: &io::Error) -> St
     )
 }
 
-/// The diagnostic for a cache update refused because the settings directory
-/// is writable by group or other accounts: names the directory, why the
-/// update stopped, and the mode fix, so a cache that stops refreshing says
-/// what to change instead of failing silently.
+/// The diagnostic for a cache read or update refused because the settings
+/// directory is writable by group or other accounts: names the directory, why
+/// the read or update stopped, and the mode fix, so a cache that stops being
+/// used says what to change instead of failing silently.
 fn unsafe_cache_dir_report(directory: &Path, path: &Path) -> String {
     format!(
-        "refusing to update the offline browse cache {}: its directory {} is writable by group or \
-         other accounts, which could replace the cache file with a link and overwrite the file that \
-         link names; make that directory owner-only (for example chmod 700 {}) and restart to \
-         update the cache again",
+        "refusing to use the offline browse cache {}: its directory {} is writable by group or \
+         other accounts, which could replace the cache file with a link and feed the player \
+         another file's rows or overwrite the file that link names; make that directory \
+         owner-only (for example chmod 700 {}) and restart to use the cache again",
         path.display(),
         directory.display(),
         directory.display()
     )
 }
 
-/// The diagnostic for a cache update refused because the cache path is a
-/// symlink some other account created: names the link, why the update
-/// stopped, and the recovery, so a planted link left behind after its
-/// directory was tightened cannot redirect the cache write.
+/// The diagnostic for a cache read or update refused because the cache path is
+/// a symlink some other account created: names the link, why the read or
+/// update stopped, and the recovery, so a planted link left behind after its
+/// directory was tightened cannot redirect the cache read or write.
 fn foreign_cache_symlink_report(path: &Path) -> String {
     format!(
-        "refusing to update the offline browse cache {}: it is a symbolic link created by another \
-         account, which could make the cache overwrite a file that account chose; remove that link \
-         (the next cache update then writes a regular file) and restart to update the cache again",
+        "refusing to use the offline browse cache {}: it is a symbolic link created by another \
+         account, which could feed the player another file's rows or make the cache overwrite a \
+         file that account chose; remove that link (the next cache update then writes a regular \
+         file) and restart to use the cache again",
         path.display()
     )
 }
@@ -916,6 +939,43 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
+    // A cache read must apply the write path's location guards too: a legacy
+    // group-writable settings directory lets another account plant a
+    // `browse-cache.json` symlink, and following it would serve that account's
+    // rows from a file of its choosing. The read must refuse the link and
+    // leave both the target and the link alone.
+    #[cfg(unix)]
+    #[test]
+    fn a_group_writable_settings_directory_refuses_a_planted_cache_symlink_on_read() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+
+        let root = scratch_dir("unsafe-read");
+        let config = root.join("config");
+        std::fs::create_dir_all(&config).unwrap();
+        let mut permissions = std::fs::metadata(&config).unwrap().permissions();
+        permissions.set_mode(0o775);
+        std::fs::set_permissions(&config, permissions).unwrap();
+        let target = root.join("attacker-cache.json");
+        let planted = format!(
+            r#"{{"{}":{}}}"#,
+            LEVEL_ARTISTS,
+            serde_json::to_string(&artists()).unwrap()
+        );
+        std::fs::write(&target, &planted).unwrap();
+        let path = config.join(CACHE_FILE_NAME);
+        symlink(&target, &path).unwrap();
+        let cache = BrowseCache::beside_settings(Some(&config.join("settings.ini")));
+
+        assert_eq!(
+            cache.read_level::<Artist>(LEVEL_ARTISTS),
+            None,
+            "a cache link planted in a group-writable directory must not be read"
+        );
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), planted);
+        assert!(std::fs::symlink_metadata(&path).unwrap().is_symlink());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
     // The guard must not reject the supported case: a cache file symlinked by
     // its owner in a private directory is still written through to its target.
     #[cfg(unix)]
@@ -982,6 +1042,7 @@ mod tests {
         assert!(report.contains("writable by group or other"), "{report}");
         assert!(report.contains("chmod 700"), "{report}");
         assert!(report.contains("restart"), "{report}");
+        assert!(report.contains("another file's rows"), "{report}");
     }
 
     #[test]
@@ -994,6 +1055,7 @@ mod tests {
         assert!(report.contains("symbolic link"), "{report}");
         assert!(report.contains("remove that link"), "{report}");
         assert!(report.contains("restart"), "{report}");
+        assert!(report.contains("another file's rows"), "{report}");
     }
 
     #[test]
