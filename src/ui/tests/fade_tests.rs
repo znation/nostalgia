@@ -63,6 +63,23 @@ fn a_full_fade_steps_the_volume_down_then_stops_and_restores_it() {
 }
 
 #[test]
+fn a_fade_out_leaves_a_stopped_title_still() {
+    let (_recording, mut player, state) = playing_with_recording();
+    seed_current_title(&mut player, &state, &"Long title ".repeat(8));
+    player.marquee_autoscroll = false;
+    let _ = update(&mut player, Message::FadeOutAndStop);
+    let stopped = player.marquee_offset;
+
+    for _ in 0..7 {
+        let _ = tick(&mut player);
+    }
+    assert_eq!(
+        player.marquee_offset, stopped,
+        "the fade-out's ticks must not scroll a stopped title"
+    );
+}
+
+#[test]
 fn fade_out_while_not_playing_acts_as_stop() {
     let (recording, mut player, state) = playing_with_recording();
     state.blocking_lock().is_playing = false;

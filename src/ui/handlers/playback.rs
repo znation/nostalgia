@@ -445,16 +445,17 @@ fn preload_failure_report(url: &str, error: &impl std::fmt::Display) -> String {
 
 /// The marquee timer's tick: while a mixer flash is counting down, spend the
 /// tick on the flash and hold the title window, so the title resumes where it
-/// paused; otherwise advance the title window by one character. The timer also
-/// counts down a running fade-out (see `fade::fade_out_tick`), and is
-/// subscribed while the line is too long to fit the LCD's character budget, a
-/// mixer flash shows, or a fade-out is running (see
+/// paused; otherwise advance the title window by one character, but only while
+/// autoscroll is on for a line too long to fit the LCD's character budget (see
+/// `WinampPlayer::needs_marquee`). The same tick also counts down a running
+/// fade-out (see `fade::fade_out_tick`), so those duties keep the timer
+/// subscribed without scrolling a stopped title (see
 /// `crate::ui::subscriptions::subscriptions`).
 pub(in crate::ui) fn marquee_tick(player: &mut WinampPlayer) -> Task<Message> {
     let fade = fade::fade_out_tick(player);
     if player.mixer_flash_ticks > 0 {
         player.mixer_flash_ticks -= 1;
-    } else {
+    } else if player.marquee_autoscroll {
         player.marquee_offset = player.marquee_offset.wrapping_add(1);
     }
     fade
