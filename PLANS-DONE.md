@@ -5,6 +5,57 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Skins: load a .wsz skin pack, part 1/4: the pack loader (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
+
+**Why:** skins are Winamp 2.x's defining feature and the one surface where
+Nostalgia has nothing: every color is a compile-time constant in
+`src/ui/theme.rs`, so nothing can repaint from a pack. A `.wsz` is a zip of
+classic-skin bitmaps (`main.bmp`, `titlebar.bmp`, `cbuttons.bmp`, `pledit.bmp`,
+…), a `pledit.txt` color list, and a 24-row `viscolor.txt` analyzer
+palette. Nothing in the tree reads a zip or an indexed BMP, so this part adds
+that seam and touches no UI.
+
+**Approach:**
+
+- New `src/skin.rs`, declared `pub mod skin;` in `src/main.rs`:
+  `Skin::load(bytes: &[u8]) -> Result<Skin, SkinError>` reads the zip. Add the
+  `zip` crate to `Cargo.toml` (the one new dependency: a `.wsz` is a deflate
+  zip and std has no inflate) with its default features.
+- Match the pack's entries by file name, ASCII case-insensitively: the images
+  `main.bmp`, `titlebar.bmp`, `cbuttons.bmp`, `text.bmp`, `numbers.bmp`,
+  `playpaus.bmp`, `shufrep.bmp`, `posbar.bmp`, `volume.bmp`, `balance.bmp`,
+  `eqmain.bmp`, `eq_ex.bmp`, `pledit.bmp`, `monoster.bmp`, `video.bmp`, plus
+  `pledit.txt` and `viscolor.txt`. Only `main.bmp` is required; an absent
+  optional entry stays absent.
+- Decode uncompressed (`BI_RGB`) 8-bpp indexed and 24-bpp BMPs in std:
+  bottom-up rows or negative-height top-down rows, each row padded to four
+  bytes, an 8-bpp palette of up to 256 `[u8; 3]` entries. Any other depth or
+  compression is a `SkinError` naming the entry.
+- Expose `Skin { images: BTreeMap<String, Image>, playlist: PlaylistColors,
+  vis: Vec<[u8; 3]> }`. `Image` carries width/height and offers
+  `pixel(x, y) -> Option<[u8; 3]>`, `dominant_color()` and
+  `dominant_color_except(excluded)` (frequency over decoded RGB).
+  `PlaylistColors` holds the `[Text]` keys `Normal`, `Current`, `NormalBG`,
+  `SelectedBG`, `MbFG` and `MbBG` from `pledit.txt` (`#RRGGBB` or decimal
+  `r,g,b`), each optional; `vis` is the `r,g,b` rows of `viscolor.txt`.
+- Treat the pack as untrusted: at most 64 entries, each declared uncompressed
+  size ≤ 8 MiB and the total ≤ 32 MiB, BMP dimensions 1..=4096; exceeding a
+  limit returns `SkinError` instead of allocating. An unparseable
+  `pledit.txt`/`viscolor.txt` row is skipped, leaving the mapping's fallback.
+- `SkinError` implements `Display` + `std::error::Error`, naming the entry and
+  the reason.
+
+**Files touched:** `src/skin.rs` (new, with `#[cfg(test)]` tests),
+`src/main.rs`, `Cargo.toml`, `Cargo.lock`.
+
+**Acceptance:** a fixture `.wsz` built in-test from hand-built 2×2 and 2×1
+BMP bytes (zip entries written by the `zip` writer) parses, and `pixel`
+returns the color its header and palette placed there, `dominant_color`
+returns the color covering more pixels, and the fixture `pledit.txt` and
+`viscolor.txt` values are exposed; a non-zip byte string, a pack with no
+`main.bmp`, a 32-bpp BMP, and a pack over the entry/size cap each return
+`Err` whose message names the entry; `make check` passes.
+
 ### Skins: load a .wsz skin pack, part 2/4: a runtime palette for the chrome (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
 
 **Why:** `src/ui/theme.rs` declares every chrome color as a `pub const`, so

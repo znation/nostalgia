@@ -44,6 +44,9 @@ rodio = { version = "0.22.2", default-features = false, features = ["playback", 
 # The REST browse client parses Apple Music responses in production, so
 # `serde_json` is a runtime dependency, not test-only.
 serde_json = "1.0.146"
+# A `.wsz` skin pack is a deflate zip, and std has no inflate. Default
+# features accept the compression methods classic packs use.
+zip = "9"
 
 [target.'cfg(unix)'.dependencies]
 # std's OpenOptions accepts platform flags but does not expose O_NONBLOCK.

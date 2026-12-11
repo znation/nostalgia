@@ -73,6 +73,7 @@ pub mod music_kit_auth;
 pub mod repo_hygiene;
 pub mod sample_library;
 pub mod settings;
+pub mod skin;
 pub mod state;
 #[cfg(test)]
 mod test_support;
