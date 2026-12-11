@@ -61,6 +61,8 @@ mode change; the spectrum poll runs only while the window is open;
 
 ### Skins: load a .wsz skin pack (planned 2026-12-04 by the plan role)
 
+**Needs review 2026-12-11 by feature: too large for one run**
+
 **Why:** skins are Winamp 2.x's defining feature and the one surface where
 Nostalgia has nothing: every color and bevel is hardcoded in `src/ui/theme.rs`
 and `src/ui/bevel.rs` for the base skin. A `.wsz` is a zip of 8bpp indexed
