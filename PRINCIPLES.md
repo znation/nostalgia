@@ -13,3 +13,4 @@ and will tune it to this project.
 - Small, complete, and correct beats big and half-done: one focused change per tick.
 - Keep external integrations behind a narrow seam so a stub can stand in until the real service lands.
 - Match the original: when a change touches anything visible, compare it against the closest reference screenshot in `winamp-screenshots/` (indexed in `winamp-screenshots/README.md`) and keep the Winamp 2.x base-skin chrome, palette, bevels, and layout.
+- Bind every asynchronous result to the state that asked for it (an epoch, id, or generation), and apply it only while that state is current; drop a reply that arrives after its state was replaced.
