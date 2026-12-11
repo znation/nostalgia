@@ -730,10 +730,11 @@ fn a_line_broken_preset_name_writes_one_whole_settings_line() {
 
 // The same line-based file shape holds for a saved list's name: a
 // pasted line break in a `user_playlist=` name would split its row in
-// two and let the name's tail be read as settings lines of its own (a
-// name like `My List\neq_auto=on` would even flip a visible setting),
-// so the writer flattens line breaks to spaces there too, and the
-// naming panel refuses such a name outright.
+// two and let the name's tail be read as top-level settings text of its
+// own (a tail that is itself a real settings line, such as a pasted
+// `eq_auto=true\n`, could even flip a visible setting), so the writer
+// flattens line breaks to spaces there too, and the naming panel refuses
+// such a name outright.
 #[test]
 fn a_line_broken_playlist_name_writes_one_whole_settings_line() {
     let mut settings = Settings::default();

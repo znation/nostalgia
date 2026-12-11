@@ -1781,8 +1781,10 @@ writer wrote a `user_playlist=` name with no flatten — unlike its sibling `eq_
 name, which both refuse and flatten. A multi-line paste in the name box (typing cannot put one
 in; the text input accepts pasted newlines) then split the row: `SaveListNameChanged("My
 List\neq_auto=on")` + `SaveListSubmitted` wrote `user_playlist=My List` followed by
-`eq_auto=on:<ids>` as a line of its own, so the tail was read as settings lines at the next
-launch and could flip visible settings. Reproduced before the fix by a new codec test (the
+`eq_auto=on:<ids>` as a line of its own, so the tail was read as top-level settings text at the
+next launch and the saved name was truncated (a tail that is itself a real settings line, such
+as a pasted `eq_auto=true\n`, could also flip a visible setting).
+Reproduced before the fix by a new codec test (the
 written file carried 30 lines; the row's tail had become top-level settings text) and by a
 new panel test (the save went through silently). The panel now refuses a name containing
 `\n` or `\r` with the same `Use one line` note the Save preset panel shows, and the writer
