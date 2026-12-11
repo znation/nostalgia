@@ -1007,6 +1007,34 @@ fn visualization_window_size_round_trips_and_ignores_malformed_values() {
     }
 }
 
+// A save merges this process's changed fields over the file's newer values,
+// so the visualization window's size must be on that field list both when
+// this process resized it and when another player did.
+#[test]
+fn merged_with_keeps_the_visualization_window_size_this_process_changed() {
+    let base = Settings::default();
+    let mut ours = base.clone();
+    ours.set_visualization_window_size(Some((700.0, 420.0)));
+    let mut theirs = base.clone();
+    theirs.volume = 0.9;
+
+    let merged = ours.merged_with(&base, &theirs);
+
+    assert_eq!(merged.visualization_window_size(), Some((700.0, 420.0)));
+    assert_eq!(merged.volume, 0.9);
+}
+
+#[test]
+fn merged_with_takes_the_visualization_window_size_this_process_left_alone() {
+    let base = Settings::from_text("visualization_window_size=480,270\n");
+    let mut theirs = base.clone();
+    theirs.set_visualization_window_size(Some((700.0, 420.0)));
+
+    let merged = base.merged_with(&base, &theirs);
+
+    assert_eq!(merged.visualization_window_size(), Some((700.0, 420.0)));
+}
+
 // The `title_format=` line round-trips like the other free-text rows: an
 // unset format writes none, an empty value clears, and the tokens are
 // carried verbatim for the presentation layer to render.

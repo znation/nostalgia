@@ -249,6 +249,103 @@ fn accepts_bmp_dimensions_at_the_dimension_cap() {
     }
 }
 
+// A BMP entry shorter than its 54-byte file and info headers cannot carry
+// the fields the decoder reads, so it must be refused by length alone.
+#[test]
+fn rejects_a_bmp_entry_shorter_than_its_file_header() {
+    let main = bmp_24(1, 1, &[GLYPH]);
+    let truncated = &main[..53];
+    let pack = zip_of(&[("main.bmp", truncated)]);
+    let error = Skin::load(&pack).unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("main.bmp"), "{message}");
+    assert!(
+        message.contains("BMP header truncated at 53 bytes"),
+        "{message}"
+    );
+}
+
+#[test]
+fn rejects_a_bmp_missing_its_bm_signature() {
+    let mut main = bmp_24(1, 1, &[GLYPH]);
+    main[0..2].copy_from_slice(b"XX");
+    let pack = zip_of(&[("main.bmp", &main)]);
+    let error = Skin::load(&pack).unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("main.bmp"), "{message}");
+    assert!(
+        message.contains("not a BMP (missing BM signature)"),
+        "{message}"
+    );
+}
+
+#[test]
+fn rejects_a_bmp_with_an_info_header_shorter_than_40_bytes() {
+    let mut main = bmp_24(1, 1, &[GLYPH]);
+    main[14..18].copy_from_slice(&12u32.to_le_bytes());
+    let pack = zip_of(&[("main.bmp", &main)]);
+    let error = Skin::load(&pack).unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("main.bmp"), "{message}");
+    assert!(
+        message.contains("unsupported BMP header size 12, need at least 40"),
+        "{message}"
+    );
+}
+
+#[test]
+fn rejects_a_bmp_whose_pixel_data_is_truncated() {
+    let complete = bmp_24(2, 2, &[GLYPH; 4]);
+    let truncated = &complete[..complete.len() - 1];
+    let pack = zip_of(&[("main.bmp", truncated)]);
+    let error = Skin::load(&pack).unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("main.bmp"), "{message}");
+    assert!(
+        message.contains(&format!(
+            "BMP pixel data needs {} bytes but the entry has {}",
+            complete.len(),
+            complete.len() - 1
+        )),
+        "{message}"
+    );
+}
+
+// A palette's declared colors must end before the pixel data starts; a pack
+// whose palette runs into the pixels must be refused, not read.
+#[test]
+fn rejects_a_palette_that_overlaps_its_pixel_data() {
+    let mut main = bmp_8(1, 1, &[FACE], &[0]);
+    main[46..50].copy_from_slice(&2u32.to_le_bytes());
+    main.extend_from_slice(&[0, 0, 0, 0]);
+    let pack = zip_of(&[("main.bmp", &main)]);
+    let error = Skin::load(&pack).unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("main.bmp"), "{message}");
+    assert!(
+        message.contains("BMP palette extends past the pixel data or the entry"),
+        "{message}"
+    );
+}
+
+// The other side of the palette guard: a palette can end before the declared
+// pixel offset but still run past the bytes the entry actually carries.
+#[test]
+fn rejects_a_palette_that_extends_past_its_entry() {
+    let mut main = bmp_8(1, 1, &[FACE], &[0]);
+    main[46..50].copy_from_slice(&2u32.to_le_bytes());
+    main.truncate(60);
+    main[10..14].copy_from_slice(&1000u32.to_le_bytes());
+    let pack = zip_of(&[("main.bmp", &main)]);
+    let error = Skin::load(&pack).unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("main.bmp"), "{message}");
+    assert!(
+        message.contains("BMP palette extends past the pixel data or the entry"),
+        "{message}"
+    );
+}
+
 // An 8-bit pixel indexes the palette it declares, and a pack can name an
 // index the palette does not have. That must be a load error naming the
 // entry, not a panic while the palette is looked up on the update thread.
