@@ -3769,6 +3769,8 @@ whose format and length cells are overwritten by every append in either arm.
 
 **Pinned by.**
 - `an_open_ended_stream_plays_through_the_worker` (in `src/audio/tests/preview_stream.rs`)
+- `a_close_delimited_audio_mpeg_body_streams_by_its_media_type` (in `src/audio/tests/preview_stream.rs`)
+- `a_lengthless_mp4_preview_stays_on_the_capped_download` (in `src/audio/tests/preview_stream.rs`)
 - `a_streamed_url_is_never_cached` (in `src/audio/tests/preview_stream.rs`)
 - `the_stream_agent_carries_the_documented_transport_settings` (in `src/audio/tests/preview_stream.rs`)
 - `the_stream_agent_builder_takes_an_injectable_bound` (in `src/audio/tests/preview_stream.rs`)

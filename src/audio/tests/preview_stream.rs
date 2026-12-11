@@ -144,6 +144,89 @@ fn serve_open_ended_stream(
     (address, accepted)
 }
 
+/// Serves `connections` close-delimited responses — no `Content-Length` and no
+/// `Transfer-Encoding`, the Shoutcast-style shape — each carrying `body` with
+/// an `audio/mpeg` media type and then closing. Unlike
+/// [`serve_open_ended_stream`], nothing marks the body chunked, so only the
+/// media-type arm of `streams_by_shape` can route it to the streaming decode.
+fn serve_close_delimited_audio(
+    connections: usize,
+    body: Vec<u8>,
+) -> (SocketAddr, Arc<AtomicUsize>) {
+    let (listener, address) = loopback_listener();
+    let accepted = Arc::new(AtomicUsize::new(0));
+    let counter = Arc::clone(&accepted);
+    std::thread::spawn(move || {
+        for _ in 0..connections {
+            let Ok((mut stream, _)) = listener.accept() else {
+                return;
+            };
+            counter.fetch_add(1, Ordering::SeqCst);
+            let body = body.clone();
+            std::thread::spawn(move || {
+                let _ = read_some_request(&mut stream);
+                let _ = stream.write_all(
+                    b"HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nConnection: close\r\n\r\n",
+                );
+                let _ = stream.write_all(&body);
+            });
+        }
+    });
+    (address, accepted)
+}
+
+// A Shoutcast-style response carries no length and no chunked encoding: its
+// body ends only when the server closes. The media type is the only sign it
+// is a stream, so the `audio/mpeg` arm of `streams_by_shape` must route it to
+// the streaming decode — the open-ended test below sends `Transfer-Encoding:
+// chunked` as well, so it cannot tell that arm from the chunked one. The
+// finite fallback would read the whole body and fail to decode it as MP4.
+#[test]
+fn a_close_delimited_audio_mpeg_body_streams_by_its_media_type() {
+    let body: Vec<u8> = std::iter::repeat_n(silent_mp3_frame(), 300)
+        .flatten()
+        .collect();
+    let (address, accepted) = serve_close_delimited_audio(2, body);
+    let agent = agent_with_timeout(Duration::from_secs(2));
+    let stream_agent = stream_agent_for_tests(Duration::from_secs(2));
+    let url = format!("http://{address}/radio.mp3");
+
+    let fetched = fetch_audio_cached(&PreviewCache::default(), &agent, &stream_agent, &url)
+        .expect("a close-delimited audio/mpeg body must play through the streaming path");
+    assert!(
+        matches!(fetched, FetchedAudio::Streaming(_)),
+        "the audio/mpeg media type must select the streaming decode"
+    );
+    assert_eq!(
+        accepted.load(Ordering::SeqCst),
+        2,
+        "the play must probe and then stream, one connection each"
+    );
+}
+
+// A length-less response that is not a stream — a preview media type, as a
+// close-delimited MP4 body — must keep the capped download-and-decode from
+// before streaming existed. Were the media-type check widened to any audio
+// type, this body would be routed to the mp3 streaming decode and its failure
+// would name the stream rather than the preview decoder.
+#[test]
+fn a_lengthless_mp4_preview_stays_on_the_capped_download() {
+    let address = serve_one_response(
+        "HTTP/1.1 200 OK\r\nContent-Type: audio/mp4\r\nConnection: close\r\n\r\nJUNK",
+    );
+    let agent = agent_with_timeout(Duration::from_secs(5));
+    let url = format!("http://{address}/preview.m4a");
+
+    let error = fetch_audio_cached(&PreviewCache::default(), &agent, &agent, &url)
+        .err()
+        .expect("garbage bytes must not decode as an MP4 preview");
+    let message = error.to_string();
+    assert!(
+        message.contains("decoding the preview from") && message.contains(&url),
+        "a length-less preview must reach the finite decoder, got: {message}"
+    );
+}
+
 // An open-ended body — chunked, no `Content-Length`, never closing — must
 // play: the fetch takes the streaming path (the probe sees no length and
 // re-opens the body through the streaming agent, two connections for one
