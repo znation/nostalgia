@@ -17,7 +17,7 @@ use std::time::Duration;
 use iced::Task;
 
 use crate::apple_music::AppleMusicError;
-use crate::library::Song;
+use crate::library::{Playlist, Song};
 use crate::music_error::AppleMusicErrorKind;
 use crate::settings::SavedPlaylist;
 use crate::timeout::with_timeout;
@@ -42,6 +42,13 @@ fn saved_playlist_index(player: &WinampPlayer, name: &str) -> Option<usize> {
         .position(|saved| saved.name.eq_ignore_ascii_case(name))
 }
 
+/// Whether a Playlists row is the sentinel row standing for the saved list
+/// named `name`: the shared sentinel id plus a case-insensitive name match, so
+/// a Sort or reverse of the view cannot misidentify the row.
+fn is_saved_list_row(row: &Playlist, name: &str) -> bool {
+    row.id == SAVED_PLAYLIST_ROW_ID && row.name.eq_ignore_ascii_case(name)
+}
+
 /// Keep a cached Playlists sentinel row's song count current after an append or
 /// a removal, without rebuilding the list: find the saved list by name ignoring
 /// case and, when the loaded Playlists list holds a sentinel row with that name,
@@ -58,7 +65,7 @@ fn sync_saved_playlist_row_count(player: &mut WinampPlayer, name: &str) {
         .playlists
         .items
         .iter_mut()
-        .find(|row| row.id == SAVED_PLAYLIST_ROW_ID && row.name.eq_ignore_ascii_case(name))
+        .find(|row| is_saved_list_row(row, name))
     {
         row.song_count = Some(count);
     }
@@ -505,7 +512,7 @@ pub(in crate::ui) fn rename_list_submitted(player: &mut WinampPlayer) -> Task<Me
         .playlists
         .items
         .iter_mut()
-        .find(|row| row.id == SAVED_PLAYLIST_ROW_ID && row.name.eq_ignore_ascii_case(&target))
+        .find(|row| is_saved_list_row(row, &target))
     {
         row.name = name;
     }
@@ -668,10 +675,11 @@ pub(in crate::ui) fn remove_saved_list_song(
     player.saved_playlists[index].song_ids.remove(position);
     if player.saved_playlists[index].song_ids.is_empty() {
         player.saved_playlists.remove(index);
-        if let Some(row) =
-            player.playlists.items.iter().position(|row| {
-                row.id == SAVED_PLAYLIST_ROW_ID && row.name.eq_ignore_ascii_case(name)
-            })
+        if let Some(row) = player
+            .playlists
+            .items
+            .iter()
+            .position(|row| is_saved_list_row(row, name))
         {
             player.playlists.remove_row_at(row);
         }
