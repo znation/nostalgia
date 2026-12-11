@@ -1120,8 +1120,8 @@ fn keymap_lines_round_trip_and_report_their_bad_forms() {
     );
 
     let mut keymap = none.keymap().clone();
-    assert!(keymap.set("next", "j"));
-    assert!(keymap.set("stop", ""));
+    assert!(keymap.set("next", "j").is_ok());
+    assert!(keymap.set("stop", "").is_ok());
     let mut saved = none.clone();
     saved.set_keymap(keymap.clone());
     let text = saved.to_text();
@@ -1138,9 +1138,27 @@ fn keymap_lines_round_trip_and_report_their_bad_forms() {
 
     let (loaded, reports) =
         Settings::from_text_with_reports("key-next=hyper+j\nkey-nope=j\nkey-next=j\nkey-play=j\n");
-    assert!(reports.iter().any(|report| report.contains("key-next")));
-    assert!(reports.iter().any(|report| report.contains("key-nope")));
-    assert!(reports.iter().any(|report| report.contains("key-play")));
+    let report_for = |key: &str| {
+        reports
+            .iter()
+            .find(|report| report.contains(key))
+            .unwrap_or_else(|| panic!("no report for {key}: {reports:?}"))
+    };
+    assert!(
+        report_for("key-next").contains("not a valid keysym"),
+        "a malformed keysym says so: {:?}",
+        report_for("key-next")
+    );
+    assert!(
+        report_for("key-nope").contains("unknown action"),
+        "an unknown action says so: {:?}",
+        report_for("key-nope")
+    );
+    assert!(
+        report_for("key-play").contains("already claimed"),
+        "a duplicate keysym says so: {:?}",
+        report_for("key-play")
+    );
     assert_eq!(
         loaded.keymap().override_for("next"),
         Some(&Some(

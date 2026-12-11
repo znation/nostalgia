@@ -263,10 +263,10 @@ impl Settings {
                 // A `key-<action>` row: the user's replacement keysym for one
                 // configurable keyboard action (an empty value unbinds it). An
                 // unknown action, malformed keysym, or a keysym another
-                // override already claims is unusable and is reported; that
-                // action keeps its classic binding.
+                // override already claims is unusable, and its report names
+                // which rule it broke; that action keeps its classic binding.
                 _ if key.starts_with("key-") => {
-                    reports.applied(settings.parse_key_binding(key, value), number, key)
+                    reports.key_binding(settings.parse_key_binding(key, value), number, key, value)
                 }
                 // A `note-<id>` row: the user's one-line note for that song.
                 // An empty note or an id-less key is unusable and is

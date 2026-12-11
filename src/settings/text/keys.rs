@@ -6,6 +6,7 @@ use super::Settings;
 use super::parse_number_into;
 use crate::equalizer::{self, CustomPreset};
 use crate::settings::SavedPlaylist;
+use crate::settings::keymap::KeyBindingProblem;
 
 /// Parse a comma-separated id list, trimming each id and dropping empty
 /// tokens. Used by the saved-playlist rows; the Recently Played row goes
@@ -163,11 +164,16 @@ impl Settings {
     /// names one of the mapper's configurable actions, and `value` is its
     /// keysym (`j`, `shift+alt+up`, …) or empty to unbind it. An unknown
     /// action, a malformed keysym, or a keysym another override already
-    /// claims leaves the map alone and returns `false` so the caller reports
-    /// the line and the action keeps its classic binding.
-    pub(super) fn parse_key_binding(&mut self, key: &str, value: &str) -> bool {
+    /// claims leaves the map alone and returns that [`KeyBindingProblem`] so
+    /// the caller can report both the line and the broken rule; the action
+    /// keeps its classic binding.
+    pub(super) fn parse_key_binding(
+        &mut self,
+        key: &str,
+        value: &str,
+    ) -> Result<(), KeyBindingProblem> {
         let Some(action) = key.strip_prefix("key-") else {
-            return false;
+            return Err(KeyBindingProblem::UnknownAction);
         };
         self.keymap.set(action, value)
     }

@@ -176,7 +176,7 @@ fn a_saved_keymap_rebinds_and_unbinds_next_without_changing_the_default_table() 
     assert_unbound!(Key::Character("n".into()), Modifiers::NONE);
 
     let mut keymap = Keymap::default();
-    assert!(keymap.set("next", "j"));
+    assert!(keymap.set("next", "j").is_ok());
     assert!(matches!(
         message_for_with(
             &keymap,
@@ -194,7 +194,7 @@ fn a_saved_keymap_rebinds_and_unbinds_next_without_changing_the_default_table() 
     );
 
     let mut unbound = Keymap::default();
-    assert!(unbound.set("next", ""));
+    assert!(unbound.set("next", "").is_ok());
     assert!(
         message_for_with(
             &unbound,
@@ -215,7 +215,7 @@ fn a_saved_keymap_rebinds_and_unbinds_next_without_changing_the_default_table() 
 #[test]
 fn a_saved_chord_replaces_its_actions_default() {
     let mut keymap = Keymap::default();
-    assert!(keymap.set("volume-up", "ctrl+shift+k"));
+    assert!(keymap.set("volume-up", "ctrl+shift+k").is_ok());
     assert!(matches!(
         message_for_with(
             &keymap,
@@ -239,7 +239,7 @@ fn a_saved_chord_replaces_its_actions_default() {
 #[test]
 fn a_saved_preferences_chord_replaces_ctrl_p() {
     let mut keymap = Keymap::default();
-    assert!(keymap.set("preferences", "ctrl+shift+k"));
+    assert!(keymap.set("preferences", "ctrl+shift+k").is_ok());
     assert!(matches!(
         message_for_with(
             &keymap,
@@ -260,7 +260,7 @@ fn a_saved_preferences_chord_replaces_ctrl_p() {
     );
 
     let mut unbound = Keymap::default();
-    assert!(unbound.set("preferences", ""));
+    assert!(unbound.set("preferences", "").is_ok());
     assert!(
         message_for_with(
             &unbound,
@@ -274,7 +274,7 @@ fn a_saved_preferences_chord_replaces_ctrl_p() {
 #[test]
 fn a_saved_play_url_chord_replaces_ctrl_l() {
     let mut keymap = Keymap::default();
-    assert!(keymap.set("play-url", "ctrl+shift+u"));
+    assert!(keymap.set("play-url", "ctrl+shift+u").is_ok());
     assert!(matches!(
         message_for_with(
             &keymap,
@@ -295,7 +295,7 @@ fn a_saved_play_url_chord_replaces_ctrl_l() {
     );
 
     let mut unbound = Keymap::default();
-    assert!(unbound.set("play-url", ""));
+    assert!(unbound.set("play-url", "").is_ok());
     assert!(
         message_for_with(
             &unbound,
@@ -309,7 +309,7 @@ fn a_saved_play_url_chord_replaces_ctrl_l() {
 #[test]
 fn a_saved_visualization_window_chord_replaces_ctrl_shift_e() {
     let mut keymap = Keymap::default();
-    assert!(keymap.set("visualization-window", "ctrl+shift+u"));
+    assert!(keymap.set("visualization-window", "ctrl+shift+u").is_ok());
     assert!(matches!(
         message_for_with(
             &keymap,
@@ -333,7 +333,7 @@ fn a_saved_visualization_window_chord_replaces_ctrl_shift_e() {
     );
 
     let mut unbound = Keymap::default();
-    assert!(unbound.set("visualization-window", ""));
+    assert!(unbound.set("visualization-window", "").is_ok());
     for character in ["e", "u"] {
         assert!(
             message_for_with(
@@ -733,7 +733,7 @@ fn message_for_maps_ctrl_j_to_jump_time() {
 #[test]
 fn a_saved_save_list_chord_replaces_ctrl_s() {
     let mut keymap = Keymap::default();
-    assert!(keymap.set("save-list", "ctrl+shift+y"));
+    assert!(keymap.set("save-list", "ctrl+shift+y").is_ok());
     assert!(matches!(
         message_for_with(
             &keymap,
@@ -754,7 +754,7 @@ fn a_saved_save_list_chord_replaces_ctrl_s() {
     );
 
     let mut unbound = Keymap::default();
-    assert!(unbound.set("save-list", ""));
+    assert!(unbound.set("save-list", "").is_ok());
     assert!(
         message_for_with(
             &unbound,

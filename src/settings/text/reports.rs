@@ -2,6 +2,8 @@
 //! with, and the per-file cap that keeps a damaged file from flooding
 //! stderr at startup.
 
+use crate::settings::keymap::KeyBindingProblem;
+
 /// The most unusable lines one [`crate::settings::Settings::from_text_with_reports`] call
 /// reports individually. A file gone truly bad — a truncated save, a
 /// hand-mangled one — could otherwise flood stderr with thousands of lines
@@ -36,6 +38,22 @@ impl Reports {
     /// keeps the value it already had.
     pub(super) fn unusable(&mut self, number: usize, key: &str) {
         self.push(Some(unusable_value_report(number, key)));
+    }
+
+    /// Record a `key-<action>` row's outcome: `Ok` costs no report, while a
+    /// refusal names the line, the value, and the broken key-binding rule.
+    pub(super) fn key_binding(
+        &mut self,
+        result: Result<(), KeyBindingProblem>,
+        number: usize,
+        key: &str,
+        value: &str,
+    ) {
+        self.push(
+            result
+                .err()
+                .map(|problem| unusable_key_binding_report(number, key, value, problem)),
+        );
     }
 
     /// Record a non-blank line with no `=`.
@@ -117,6 +135,36 @@ pub(super) fn line_reports_capped_report(hidden: usize) -> String {
         "…and {hidden} further unusable settings lines are not reported; \
          the other settings lines still load"
     )
+}
+
+/// The report for a `key-<action>` row the keymap refused: names the line,
+/// the row, the value, and which rule it broke, so a hand-edited binding is
+/// fixable from the report instead of only being skipped. The key and value
+/// are escaped like every other settings-file text.
+pub(super) fn unusable_key_binding_report(
+    number: usize,
+    key: &str,
+    value: &str,
+    problem: KeyBindingProblem,
+) -> String {
+    let (key, value) = (escaped(key), escaped(value));
+    match problem {
+        KeyBindingProblem::UnknownAction => format!(
+            "ignoring settings line {number}: '{key}' names an unknown action, so no \
+             binding changes; the other settings lines still load"
+        ),
+        KeyBindingProblem::MalformedKeysym => format!(
+            "ignoring settings line {number}: the '{key}' value '{value}' is not a valid \
+             keysym (one character or a named key, optionally prefixed by ctrl+, shift+, \
+             alt+, and logo+), so that action keeps its classic binding; the other \
+             settings lines still load"
+        ),
+        KeyBindingProblem::AlreadyClaimed => format!(
+            "ignoring settings line {number}: the '{key}' value '{value}' is already \
+             claimed by another action's override, so that action keeps its classic \
+             binding; the other settings lines still load"
+        ),
+    }
 }
 
 /// The line as a report echoes it: whole when it fits

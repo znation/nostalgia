@@ -340,23 +340,33 @@ pub(crate) struct Keymap {
     overrides: BTreeMap<&'static str, Option<KeyChord>>,
 }
 
+/// Why [`Keymap::set`] refused a `key-<action>=<keysym>` value, so the
+/// settings parse can name the broken rule in its report instead of calling
+/// every refusal an unusable value and leaving the hand-editor to guess.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum KeyBindingProblem {
+    /// The action name after `key-` is not one of [`ACTIONS`].
+    UnknownAction,
+    /// The non-empty value is not a chord [`KeyChord::parse`] accepts.
+    MalformedKeysym,
+    /// Another action's override already claims this value's chord.
+    AlreadyClaimed,
+}
+
 impl Keymap {
-    /// Apply one `key-<action>=<keysym>` value to the map. Returns `false` for
-    /// an unknown action, a malformed keysym, or a keysym another action's
-    /// override already claims (the duplicate falls back to this action's
-    /// default, like every other unusable settings value); an empty value is
-    /// valid and unbinds the action.
-    pub(crate) fn set(&mut self, action: &str, value: &str) -> bool {
+    /// Apply one `key-<action>=<keysym>` value to the map. Returns the
+    /// [`KeyBindingProblem`] for an unknown action, a malformed keysym, or a
+    /// keysym another action's override already claims (the refused binding
+    /// falls back to this action's default, like every other unusable settings
+    /// value); an empty value is valid and unbinds the action.
+    pub(crate) fn set(&mut self, action: &str, value: &str) -> Result<(), KeyBindingProblem> {
         let Some(definition) = ACTIONS.iter().find(|entry| entry.name == action) else {
-            return false;
+            return Err(KeyBindingProblem::UnknownAction);
         };
         let binding = if value.is_empty() {
             None
         } else {
-            match KeyChord::parse(value) {
-                Some(chord) => Some(chord),
-                None => return false,
-            }
+            Some(KeyChord::parse(value).ok_or(KeyBindingProblem::MalformedKeysym)?)
         };
         if let Some(chord) = binding
             && self
@@ -364,10 +374,10 @@ impl Keymap {
                 .iter()
                 .any(|(other, saved)| *other != definition.name && *saved == Some(chord))
         {
-            return false;
+            return Err(KeyBindingProblem::AlreadyClaimed);
         }
         self.overrides.insert(definition.name, binding);
-        true
+        Ok(())
     }
 
     /// The saved overrides in action-name order, for the settings writer and
@@ -480,18 +490,36 @@ mod tests {
     #[test]
     fn an_empty_value_unbinds_and_a_bad_action_is_rejected() {
         let mut keymap = Keymap::default();
-        assert!(keymap.set("next", ""));
+        assert!(keymap.set("next", "").is_ok());
         assert_eq!(keymap.override_for("next"), Some(&None));
-        assert!(!keymap.set("not-an-action", "j"));
-        assert!(!keymap.set("next", "hyper+j"));
+        assert!(keymap.set("not-an-action", "j").is_err());
+        assert!(keymap.set("next", "hyper+j").is_err());
     }
 
     #[test]
     fn a_second_override_for_the_same_keysym_is_rejected() {
         let mut keymap = Keymap::default();
-        assert!(keymap.set("next", "j"));
-        assert!(!keymap.set("play", "j"));
+        assert!(keymap.set("next", "j").is_ok());
+        assert!(keymap.set("play", "j").is_err());
         assert_eq!(keymap.override_for("play"), None);
-        assert!(keymap.set("play", "k"));
+        assert!(keymap.set("play", "k").is_ok());
+    }
+
+    #[test]
+    fn set_reports_which_rule_refused_the_binding() {
+        let mut keymap = Keymap::default();
+        assert_eq!(
+            keymap.set("not-an-action", "j"),
+            Err(KeyBindingProblem::UnknownAction)
+        );
+        assert_eq!(
+            keymap.set("next", "hyper+j"),
+            Err(KeyBindingProblem::MalformedKeysym)
+        );
+        assert_eq!(keymap.set("next", "j"), Ok(()));
+        assert_eq!(
+            keymap.set("play", "j"),
+            Err(KeyBindingProblem::AlreadyClaimed)
+        );
     }
 }

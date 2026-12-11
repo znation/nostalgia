@@ -405,7 +405,7 @@ fn the_keymap_reaches_the_saved_snapshot() {
     let store = MemorySettingsStore::default();
     player.settings_store = Some(Box::new(store.clone()));
     let mut keymap = player.keymap.clone();
-    assert!(keymap.set("next", "j"));
+    assert!(keymap.set("next", "j").is_ok());
     player.keymap = keymap.clone();
 
     let _ = update(&mut player, Message::Ignored);
@@ -428,7 +428,7 @@ fn saved_keymap_is_restored_on_boot() {
     let (mut player, _state) = test_player();
     let mut saved = Settings::default();
     let mut keymap = saved.keymap().clone();
-    assert!(keymap.set("next", "j"));
+    assert!(keymap.set("next", "j").is_ok());
     saved.set_keymap(keymap);
 
     player.adopt_saved_settings(saved.clone());

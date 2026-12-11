@@ -567,7 +567,8 @@ the action names follow the classic keys — `next`, `previous`, `play`, `pause`
 optionally prefixed by `ctrl+`, `shift+`, `alt+`, and `logo+` (for example `key-next=j`,
 `key-volume-up=ctrl+shift+k`); a moved action stops answering its old key, an empty value unbinds
 it (`key-next=`), and an unknown action, malformed keysym, or keysym another override already
-claims is skipped like every other malformed line, leaving that action's classic binding in place.
+claims is skipped like every other malformed line, with its stderr line naming which rule it
+broke, leaving that action's classic binding in place.
 Bindings matched by physical key position (Alt+E, Alt+G, Alt+O, Alt+3, Ctrl+Shift+1), the keypad
 digits, and the system media keys stay fixed, as do the menu's own Up/Down/Enter keys while a
 transient panel is open. The saved song lists survive relaunches too: the Playlists view lists them
