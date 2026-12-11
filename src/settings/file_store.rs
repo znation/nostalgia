@@ -425,10 +425,13 @@ const SETTINGS_DIR_MODE: u32 = 0o700;
 /// existing directory (see [`create_owner_only_dir`]), so a legacy `0775` or
 /// `0777` directory would let another account plant or replace the settings
 /// file — for example with a symlink the save would follow — and publish the
-/// token through it; such a save is refused instead. Directory modes do not
-/// apply on non-Unix platforms, where this always answers `true`.
+/// token through it; such a save is refused instead. The remote-control
+/// listener uses the same check before it binds its socket, because a
+/// directory another account can write lets that account replace the socket
+/// path the listener's path-based permission change follows. Directory modes
+/// do not apply on non-Unix platforms, where this always answers `true`.
 #[cfg(unix)]
-pub(super) fn settings_directory_is_private(directory: &Path) -> io::Result<bool> {
+pub(crate) fn settings_directory_is_private(directory: &Path) -> io::Result<bool> {
     use std::os::unix::fs::MetadataExt;
 
     let metadata = std::fs::metadata(directory)?;
@@ -437,7 +440,7 @@ pub(super) fn settings_directory_is_private(directory: &Path) -> io::Result<bool
 /// Directory modes do not apply on non-Unix platforms, so this always
 /// answers `true`.
 #[cfg(not(unix))]
-pub(super) fn settings_directory_is_private(_directory: &Path) -> io::Result<bool> {
+pub(crate) fn settings_directory_is_private(_directory: &Path) -> io::Result<bool> {
     Ok(true)
 }
 

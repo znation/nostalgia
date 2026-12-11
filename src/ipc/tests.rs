@@ -613,6 +613,39 @@ fn a_listener_created_socket_directory_is_owner_only() {
     drop(receiver);
 }
 
+// `create_owner_only_dir` leaves an existing directory's mode alone, so a
+// legacy group-writable settings directory (the same one the save refuses)
+// stays writable by another account. That account could replace the socket
+// path before `bind`'s path-based `set_permissions` follows it, or listen on
+// the path itself. The listener must refuse to bind there and leave no socket
+// behind, not trust a directory another account controls.
+#[cfg(unix)]
+#[test]
+fn a_listener_refuses_a_socket_directory_other_accounts_can_write() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let path = test_socket_path();
+    let parent = path.parent().expect("the test path has a directory");
+    std::fs::create_dir_all(parent).expect("the test directory should be created");
+    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o777))
+        .expect("the test directory should become group- and world-writable");
+
+    let error = spawn_listener(&path).expect_err("a shared directory must be refused");
+    assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+    assert!(
+        error
+            .to_string()
+            .contains("writable by group or other accounts"),
+        "{error}"
+    );
+    assert!(
+        std::fs::symlink_metadata(&path).is_err(),
+        "a refused listener must not leave a socket behind"
+    );
+
+    let _ = std::fs::remove_dir_all(parent);
+}
+
 /// A fresh test directory named for this process and a counter, so
 /// concurrent test runs on the shared host cannot collide on a socket path.
 #[cfg(unix)]

@@ -2019,7 +2019,11 @@ directory the same way: when the socket sits beside the settings file, the liste
 before the first save, so an umask-default directory it created would leave the later
 save's owner-only guard refusing to write (`src/ipc/unix.rs`'s `bind` calls the same
 `create_owner_only_dir`; test `a_listener_created_socket_directory_is_owner_only` in
-`src/ipc/tests.rs`). An existing directory's mode is left untouched, but a
+`src/ipc/tests.rs`). The listener also applies the save's privacy check to an existing directory and
+refuses to bind in one writable by group or other accounts, so another account cannot replace the
+socket path that `bind`'s path-based permission change follows or answer its clients
+(`settings_directory_is_private`; test `a_listener_refuses_a_socket_directory_other_accounts_can_write`
+in `src/ipc/tests.rs`). An existing directory's mode is left untouched, but a
 save whose parent directory is writable by group or other accounts is refused
 before anything is staged and prints one stderr line naming the directory, why
 it stopped, and the `chmod 700` recovery: such a directory lets another account
@@ -2316,6 +2320,7 @@ arm those controls press.
 - `file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged` (in `src/settings/file_store/tests.rs`)
 - `file_store_refuses_a_group_writable_settings_directory` (in `src/settings/file_store/tests.rs`)
 - `a_listener_created_socket_directory_is_owner_only` (in `src/ipc/tests.rs`)
+- `a_listener_refuses_a_socket_directory_other_accounts_can_write` (in `src/ipc/tests.rs`)
 - `file_store_still_saves_through_a_symlink_its_owner_created` (in `src/settings/file_store/tests.rs`)
 - `a_settings_symlink_is_foreign_only_when_another_account_owns_it` (in `src/settings/file_store/tests.rs`)
 - `file_store_sweeps_a_stale_temp_file_left_by_a_killed_save` (in `src/settings/file_store/tests.rs`)

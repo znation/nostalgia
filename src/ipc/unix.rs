@@ -70,6 +70,20 @@ mod transport {
             // the save deliberately leaves an existing directory's mode alone
             // before refusing to write a token-bearing file into it.
             crate::settings::file_store::create_owner_only_dir(parent)?;
+            // `create_owner_only_dir` leaves an existing directory's mode
+            // alone, so a legacy group-writable settings directory is still
+            // writable by another account. Such an account could unlink the
+            // socket and leave a symlink at its name, which the
+            // `set_permissions` below follows, or answer the client itself.
+            // Refuse to bind there, exactly as the settings save refuses to
+            // stage a token-bearing file there, rather than trust a directory
+            // another account can change.
+            if !crate::settings::file_store::settings_directory_is_private(parent)? {
+                return Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "the remote-control socket directory is writable by group or other accounts, so another account could replace the socket; make it owner-only (chmod 700)",
+                ));
+            }
         }
         let listener = match UnixListener::bind(path) {
             Ok(listener) => listener,
