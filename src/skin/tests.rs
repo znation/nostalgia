@@ -111,6 +111,19 @@ fn playlist_colors_leave_a_malformed_color_none() {
 }
 
 #[test]
+fn playlist_colors_refuse_a_non_ascii_hex_color_without_panicking() {
+    // `é` takes two bytes and straddles the second component's 2-byte slice:
+    // without the ASCII guard, `hex[2..4]` would panic on a non-char-boundary
+    // rather than leaving the field `None`.
+    let pledit = "[Text]\r\nNormal=#1\u{e9}234\r\n";
+
+    assert_eq!(
+        PlaylistColors::parse(pledit.as_bytes()),
+        PlaylistColors::default()
+    );
+}
+
+#[test]
 fn viscolor_keeps_each_color_line_and_skips_the_rest() {
     let vis = b"#010203\r\n4, 5, 6\r\nnot a color\r\n1,2,3,4\r\n\r\n7,8,9\r\n";
 
