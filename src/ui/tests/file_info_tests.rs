@@ -39,11 +39,7 @@ fn file_info_panel_draws_each_metadata_line_only_when_the_track_has_it() {
     seed_current_title(&mut player, &state, "Opening");
     player.file_info_visible = true;
 
-    let bare = captured_root_view_text_bounds(&player);
-    let texts: Vec<&str> = bare.texts().collect();
-    assert!(texts.contains(&"Title: Opening"), "{texts:?}");
-    assert!(texts.contains(&"Length: 3:30"), "{texts:?}");
-    for label in [
+    const LABELS: [&str; 8] = [
         "Artist:",
         "Album:",
         "Year:",
@@ -52,35 +48,88 @@ fn file_info_panel_draws_each_metadata_line_only_when_the_track_has_it() {
         "Disc #:",
         "Composer:",
         "Rating:",
-    ] {
+    ];
+
+    let bare = captured_root_view_text_bounds(&player);
+    let texts: Vec<&str> = bare.texts().collect();
+    assert!(texts.contains(&"Title: Opening"), "{texts:?}");
+    assert!(texts.contains(&"Length: 3:30"), "{texts:?}");
+    for label in LABELS {
         assert!(
             texts.iter().all(|text| !text.starts_with(label)),
             "a track with no {label} data must not draw that line: {texts:?}"
         );
     }
 
-    let track = player.known_tracks.get_mut("song-1").unwrap();
-    track.artist = "Band".to_string();
-    track.album = "Record".to_string();
-    track.year = Some(1999);
-    track.genre = "Rock".to_string();
-    track.track_number = Some(4);
-    track.disc_number = Some(2);
-    track.composer = "Writer".to_string();
-    track.content_rating = Some(crate::library::ContentRating::Explicit);
-    let full = captured_root_view_text_bounds(&player);
-    let texts: Vec<&str> = full.texts().collect();
-    for line in [
-        "Artist: Band",
-        "Album: Record",
-        "Year: 1999",
-        "Genre: Rock",
-        "Track #: 4",
-        "Disc #: 2",
-        "Composer: Writer",
-        "Rating: Explicit",
-    ] {
+    type Setter = fn(&mut views::KnownTrack);
+    let cases: [(&str, Setter, Setter); 8] = [
+        (
+            "Artist: Band",
+            |track| track.artist = "Band".to_string(),
+            |track| track.artist.clear(),
+        ),
+        (
+            "Album: Record",
+            |track| track.album = "Record".to_string(),
+            |track| track.album.clear(),
+        ),
+        (
+            "Year: 1999",
+            |track| track.year = Some(1999),
+            |track| track.year = None,
+        ),
+        (
+            "Genre: Rock",
+            |track| track.genre = "Rock".to_string(),
+            |track| track.genre.clear(),
+        ),
+        (
+            "Track #: 4",
+            |track| track.track_number = Some(4),
+            |track| track.track_number = None,
+        ),
+        (
+            "Disc #: 2",
+            |track| track.disc_number = Some(2),
+            |track| track.disc_number = None,
+        ),
+        (
+            "Composer: Writer",
+            |track| track.composer = "Writer".to_string(),
+            |track| track.composer.clear(),
+        ),
+        (
+            "Rating: Explicit",
+            |track| track.content_rating = Some(crate::library::ContentRating::Explicit),
+            |track| track.content_rating = None,
+        ),
+    ];
+
+    for (line, set, clear) in cases {
+        let track = player.known_tracks.get_mut("song-1").unwrap();
+        set(track);
+        let only = captured_root_view_text_bounds(&player);
+        let texts: Vec<&str> = only.texts().collect();
         assert!(texts.contains(&line), "missing {line:?}: {texts:?}");
+        for label in LABELS {
+            if !line.starts_with(label) {
+                assert!(
+                    texts.iter().all(|text| !text.starts_with(label)),
+                    "{line:?} must not also draw a {label} line: {texts:?}"
+                );
+            }
+        }
+
+        let track = player.known_tracks.get_mut("song-1").unwrap();
+        clear(track);
+        let cleared = captured_root_view_text_bounds(&player);
+        let texts: Vec<&str> = cleared.texts().collect();
+        assert!(
+            texts
+                .iter()
+                .all(|text| LABELS.iter().all(|label| !text.starts_with(label))),
+            "clearing {line:?} must drop its line: {texts:?}"
+        );
     }
 
     let track = player.known_tracks.get_mut("song-1").unwrap();
