@@ -19,7 +19,8 @@ use super::{
 ///
 /// The main row and both compact strips (the shade strip and the library footer) build from this
 /// one list, so their glyphs, order, widths, and messages cannot drift apart. The spec is
-/// playback-independent: Play always resumes and Pause always pauses, like the X and C keys.
+/// playback-independent: Play always resumes (or restarts) the preview, while Pause pauses a
+/// playing preview and resumes a paused one, like the X and C keys.
 /// Previous and Next send the button messages, which jump to the list's edge while Control is held;
 /// Stop sends its button message, which fades out while Shift is held.
 pub(super) fn transport_glyphs() -> [(&'static str, &'static str, f32, Message); 5] {

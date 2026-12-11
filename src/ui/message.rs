@@ -33,9 +33,9 @@ pub(in crate::ui) enum Message {
     PlayPause,
     // The explicit Play and Pause controls (the transport row's Play and
     // Pause buttons, the X and C keys, and the system media Play and Pause
-    // keys). Unlike `PlayPause`
-    // they are idempotent: pressing X always plays, while C pauses a loaded
-    // preview and stops a track whose source supplied none.
+    // keys). Play is an explicit set: pressing X always plays. Pause pauses a
+    // playing preview, resumes a paused one, and stops a track whose source
+    // supplied none.
     Play,
     Pause,
     Stop,

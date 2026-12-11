@@ -90,7 +90,8 @@ transport row, and equalizer stay drawn; the library is open on a first
 launch and then reopens as last left, the toggle changes no playback,
 equalizer, browse, or search state, and it does not resize the window. A
 compact transport strip sits beneath the browse list with Previous, Play, Pause, Stop, Next,
-an elapsed-over-total time readout, and a volume slider. Play starts or resumes and Pause pauses, like the main row. The readout shows the elapsed (or remaining) time over the track's
+an elapsed-over-total time readout, and a volume slider. Play starts or resumes and Pause pauses
+or resumes a paused preview, like the main row. The readout shows the elapsed (or remaining) time over the track's
 total (`00:53/3:30`) and shows just the elapsed string when no total is known, so the empty
 state reads the plain `--:--`.
 Each
@@ -267,7 +268,8 @@ up to the base skin's single 14px shade bar — the title bar's own chrome with 
 on it, like the reference windowshade capture: the `M` menu button, Previous, Play, Pause, Stop,
 Next, the same elapsed-over-total time readout, a seek slider over the preview's own length, a
 volume slider, and the shade, minimize, and close buttons — where Play starts or resumes and Pause
-pauses, and back, by the shade button, a double-click on the bar's blank chrome, or `Ctrl+W` again.
+pauses or resumes a paused preview, and back, by the shade button, a double-click on the bar's blank
+chrome, or `Ctrl+W` again.
 Pressing the bar's blank chrome moves the window, like the title bar does unshaded. Its `–` and `✕` buttons minimize and close. The window title (the name the desktop
 environment shows for the app) names the current track as
 `<number>Artist - Title - nostalgia` (omitting the number or artist when empty), ending in ` [Paused]` while paused and ` [Stopped]`
@@ -407,9 +409,10 @@ cached), rewritten after every successful fetch of each level and served only wh
 for that level: a missing, empty, or corrupt cache — or a level never fetched successfully —
 leaves the plain failure report, and the next successful fetch of a level replaces its cached
 rows. Playback plays the selected song's Apple Music preview through
-`rodio` when the library supplies one, and updates the UI state either way. Pause and Stop silence
-the preview through the audio backend; a pause with no loaded preview stops the transport instead,
-since there is nothing to pause. Play resumes a paused preview, restarts a stopped one from the
+`rodio` when the library supplies one, and updates the UI state either way. Stop silences the
+preview through the audio backend. Pause pauses a playing preview and resumes a paused one; a pause
+with no loaded preview stops the transport instead, since there is nothing to pause. Play resumes a
+paused preview, restarts a stopped one from the
 beginning, and restarts a playing one from its start. When a loaded preview reaches its end while playing, the player steps forward through the
 showing list: to the next song, to the first song with Repeat on at the end, or, with Shuffle on, to
 a shuffled song when another exists. Shuffle plays each song of the showing list once before any

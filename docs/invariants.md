@@ -907,7 +907,8 @@ variants to those messages after its Control/Alt/Logo chord guard.
 - `shortcut_ignores_chord_modifiers` (in `src/ui/shortcuts/tests.rs`)
 - `pause_while_paused_resumes_the_preview` (in `src/apple_music/tests/transport.rs`)
 
-**History.** Added with the system media-key transport bindings.
+**History.** Added with the system media-key transport bindings; extended when Pause became a
+toggle that resumes a paused preview, since the media Pause key sends the same `Message::Pause`.
 
 ## List edge jumps
 
@@ -1997,9 +1998,10 @@ its internal id, whenever the id is in the known-track index:
   fixed width and letter order, so the content beside it does not move.
 - A transport glyph leads the row in a fixed `LCD_TRANSPORT_WIDTH` slot before the large elapsed
   readout, so the readout keeps its x position as the glyph changes: green `▶` while playing, green
-  `II` while paused, and red `■` while stopped. Pause of a loaded preview sets the shared paused
-  mode while Play and Stop clear it; a pause with no loaded preview does not set it, so a Paused
-  readout always has a preview Play can resume. `AppState::is_playing` alone no longer distinguishes
+  `II` while paused, and red `■` while stopped. Pause of a playing loaded preview sets the shared
+  paused mode while Play and Stop clear it, and Pause of a paused one clears it again, resuming the
+  preview; a pause with no loaded preview does not set it, so a Paused readout always has a preview
+  Play can resume. `AppState::is_playing` alone no longer distinguishes
   Pause from Stop. `state::TransportMode` and `AppState::transport_mode` resolve the mode,
   `views::now_playing::transport_glyph` and `transport_glyph_color` choose the glyph and color, and
   `views::now_playing::now_playing_row` draws the slot. While the mode is `Paused`, the large
@@ -2037,6 +2039,7 @@ its internal id, whenever the id is in the known-track index:
   `pause_without_a_loaded_preview_leaves_the_transport_stopped`,
   `toggle_without_a_loaded_preview_stops_the_transport`,
   `pause_after_stop_leaves_the_transport_stopped`, `resume_resumes_the_audio_backend`,
+  `pause_while_paused_resumes_the_preview`,
   `stop_stops_the_audio_backend`, `toggle_play_pause_pauses_while_playing`, and
   `resume_after_stop_restarts_the_preview` in `src/apple_music/tests/transport.rs`.
 - The seek slider beneath the LCD measures the backend-reported preview length, not the catalog
