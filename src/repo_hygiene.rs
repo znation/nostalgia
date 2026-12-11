@@ -99,6 +99,7 @@ mod tests {
             "--volume",
             "--balance",
             "--seek",
+            "--fade-out",
             "--visualizer",
             "--play-url",
         ] {

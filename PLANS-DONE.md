@@ -5,6 +5,93 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Remote control: fade the playing song out over a chosen length with `--fade-out <seconds>` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** The remote control can start the same fade-and-stop Shift+V does, and can set the
+saved fade-out length from the command line. `nostalgia --fade-out <seconds>` accepts a whole
+number from 1 to 10, saves it as the fade-out length (the same `fade_out_secs=` value the
+Preferences box writes), and then fades the playing song out over that many seconds and stops.
+Paused or stopped it stops at once like Shift+V, and a fade already running keeps the length it
+started with. The command never changes the saved volume, balance, or any other setting.
+
+**Approach.**
+
+- `src/ipc.rs`: add `Command::FadeOut(u8)` beside `Command::Seek`; `line()` returns
+  `fade-out {seconds}` and `message()` returns the new `Message::RemoteFadeOut(seconds)`.
+  `parse_line` gets a `fade-out` arm after `seek`: one value is required, parsed as `u8` and
+  range-checked against `MIN_FADE_OUT_SECS`..=`MAX_FADE_OUT_SECS`; the missing-value reason is
+  `fade-out needs a length from 1 to 10 seconds`, and an unparseable or out-of-range value is
+  `fade-out length {value:?} is not a whole number from 1 to 10 seconds`. The existing trailing
+  extra-argument check then refuses a second value. Update the enum, `line`, `message`, and
+  `parse_line` doc comments to name the command.
+- `src/ui/message.rs`: add `RemoteFadeOut(u8)` beside `RemoteSeek`, documented as setting the
+  player's fade length and then running the Shift+V handler, so a running fade keeps its total.
+- `src/ui/mod.rs`: route `Message::RemoteFadeOut(seconds)` to
+  `handlers::playback::fade::remote_fade_out(player, seconds)`.
+- `src/ui/handlers/playback/fade.rs`: add `remote_fade_out(player, seconds)` that stores
+  `seconds` in `player.fade_out_secs` and calls the existing `fade_out_and_stop(player)`. That
+  reuses the same playing check, the same `fade_out_secs * 4` tick total, and the same
+  running-fade guard, so no change to `fade_out_and_stop` or `fade_out_tick` is needed. Extend
+  the module doc to name the remote path.
+- `src/cli.rs`: add `CliAction::FadeOutArgument(Option<String>)` beside `SeekArgument`, map
+  `--fade-out` to `fade_out_action`, and add `fade_out_argument_text` with the same two-line
+  `error_text` shape as `seek_argument_text`: the missing-value line names `--fade-out` and the
+  1-to-10 rule, and the refused-value line names the typed value. Add `--fade-out <seconds>` to
+  `HELP_TEXT`'s remote-control block.
+- `src/main.rs`: handle `CliAction::FadeOutArgument(value)` by printing
+  `fade_out_argument_text(&value)` to stderr and exiting with status 2, beside the seek arm.
+- Tests: `src/ipc.rs` adds `Command::FadeOut(1)` and `Command::FadeOut(10)` to
+  `every_command_parses_back_from_its_wire_line`, adds the `RemoteFadeOut` mapping to
+  `each_command_maps_to_its_player_message`, adds `ok fade-out 3` to
+  `an_accepted_reply_is_not_a_refusal`, and adds a `a_malformed_fade_out_is_refused` test over
+  `fade-out`, `fade-out 0`, `fade-out 11`, `fade-out 1.5`, `fade-out soon`, and
+  `fade-out 3 4`. `src/cli.rs` adds `fade_out_takes_a_whole_number_from_one_to_ten`,
+  `fade_out_argument_text_names_the_rule_and_the_typed_value`, `--fade-out` to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`, and `--fade-out` to
+  `help_text_names_every_flag_and_variable`. `src/ui/tests/fade_tests.rs` adds
+  `remote_fade_out_sets_the_saved_length_and_fades_over_it`: with a `MemorySettingsStore`
+  attached and a preview playing, dispatch `Message::RemoteFadeOut(3)`, see
+  `player.fade_out_secs == 3` and twelve remaining ticks, tick to the stop, and see the saved
+  volume restored and the store's snapshot holding `fade_out_secs() == 3`; add
+  `remote_fade_out_while_not_playing_acts_as_stop` (paused or stopped, one stop is sent and the
+  length is still saved) and `remote_fade_out_during_a_fade_keeps_the_running_total` (a second
+  message changes `fade_out_secs` but leaves the running `fade_out_total` and
+  `fade_out_ticks` alone). `src/repo_hygiene.rs` adds `--fade-out` to
+  `the_readme_documents_the_cli_flags`'s list.
+- `docs/usage.md` `## Remote control`: add `--fade-out <seconds>` to the command list and say it
+  saves the length the Preferences `Fade out (seconds):` box writes and then fades and stops
+  exactly like Shift+V over that length, stopping at once while paused or stopped; in the
+  Preferences paragraph note that a remote fade sets the same saved length. Add it to the
+  malformed-value paragraph (a missing, zero, above-10, fractional, or extra value prints the
+  usage error and exits 2) and say it refuses an argument after the value.
+- `docs/invariants.md` `## Fade-out stop`: record that `--fade-out <seconds>` stores
+  `fade_out_secs` and then runs the same handler, so the tick total is `seconds * 4`, a running
+  fade keeps its total, and the saved volume is restored on the closing stop; add the new test
+  names to `Pinned by` and the command to `History`. `## Command line`: record the wire line
+  `fade-out <seconds>`, the 1-to-10 bound using the settings constants, the mapping to
+  `Message::RemoteFadeOut`, the accepted reply, and the refusal cases.
+- `README.md`'s Usage remote-flag list gets `--fade-out <seconds>`.
+
+**Files touched.** `src/ipc.rs`, `src/cli.rs`, `src/main.rs`, `src/ui/message.rs`, `src/ui/mod.rs`,
+`src/ui/handlers/playback/fade.rs`, `src/ui/tests/fade_tests.rs`, `src/repo_hygiene.rs`,
+`docs/usage.md`, `docs/invariants.md`, `README.md`.
+
+**Acceptance criteria.**
+
+- With a running player playing a preview, `nostalgia --fade-out 3` exits 0 and the backend's
+  volume steps down over twelve quarter-second ticks before playback stops; the settings save
+  that follows holds `fade_out_secs=3`, while the saved volume and balance are unchanged and the
+  interrupted track remains the current track.
+- `nostalgia --fade-out 5` while paused or stopped exits 0 and stops at once, like Shift+V, while
+  still saving `fade_out_secs=5`; a second `--fade-out 1` during a running fade leaves that fade's
+  remaining steps and total unchanged, and a later Shift+V uses 1 second.
+- `--fade-out` with no value, `0`, `11`, `1.5`, `soon`, or a value followed by another argument
+  prints the two-line usage error and exits 2 without contacting the player; the listener refuses
+  `fade-out`, `fade-out 0`, `fade-out 11`, `fade-out 1.5`, and `fade-out 3 4`, and accepts and
+  echoes `fade-out 3`.
+- `docs/usage.md` lists `--fade-out <seconds>` with its 1-to-10 rule and its effect, and
+  `README.md` names the flag; `make check` passes.
+
 ### Remote control: fade the playing song out and stop with `--fade-stop` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** The remote control can start, pause, stop, seek, and adjust the volume, but it cannot

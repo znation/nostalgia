@@ -4240,7 +4240,13 @@ a Shift-held Stop click, and the OPTIONS `Stop with fadeout` row publish — so 
 the local handler: it fades the playing preview over the saved fade length and then stops,
 restores and leaves the saved volume alone, acts as Stop while paused or stopped, and does not
 restart a countdown already under way. An argument after it is refused by the same extra-argument
-check. The `quit` command takes no argument, parses back
+check. The `fade-out` command takes one whole number from 1 to 10 seconds, checked against
+`MIN_FADE_OUT_SECS`..=`MAX_FADE_OUT_SECS`, parses back from its wire line `fade-out <seconds>`,
+and maps to `Message::RemoteFadeOut(seconds)`. Its handler stores that value as `fade_out_secs`
+and then runs the same `fade_out_and_stop` handler, so a remote fade uses the stored length and
+leaves a running fade's total alone. A missing value, a value outside 1 to 10, a fractional or
+non-numeric value, or an argument after the value is refused, and an accepted command answers
+`ok fade-out <seconds>`. The `quit` command takes no argument, parses back
 from its wire line `quit`, and maps to `Message::CloseWindow` — the same message the title bar's
 `✕` publishes — so a remote quit exits through the existing close path. Its `ok quit` reply is
 written before `Message::CloseWindow` is queued, so a client never reports a refusal for a player
@@ -5239,7 +5245,10 @@ the total the fade started with, so a Preferences change mid-fade cannot retune 
 Each of the next seven ticks (at eight) forwards a lower fraction (7/8 … 1/8) of the saved volume to
 the backend; the last stops like Stop and then restores the saved volume. The shared state's volume
 is never written, so the slider and the settings file keep the pre-fade level. While paused or
-stopped it acts as Stop, and a second press mid-fade does not restart the countdown. Play, Pause,
+stopped it acts as Stop, and a second press mid-fade does not restart the countdown. The remote
+`--fade-out <seconds>` stores `fade_out_secs` and then runs the same handler, so its tick total is
+`seconds * 4`; a running fade keeps the total it started with, and the saved volume is restored
+on the closing stop. Play, Pause,
 the Play/Pause toggle, a track selection, and a direct URL play (`Message::PlayUrlSubmitted`)
 mid-fade end the fade and re-send the saved volume; Stop mid-fade stops and then re-sends it. A Shift-held click on the Stop button
 (`Message::StopButton`) does the same as Shift+V; without Shift it stops at once. The options
@@ -5262,6 +5271,9 @@ menu and then fades while a preview plays or stops while paused or stopped.
 - `a_track_selection_mid_fade_restores_the_volume` (in `src/ui/tests/fade_tests.rs`)
 - `stop_mid_fade_stops_and_then_restores_the_volume` (in `src/ui/tests/fade_tests.rs`)
 - `a_full_fade_leaves_the_saved_settings_volume_alone` (in `src/ui/tests/fade_tests.rs`)
+- `remote_fade_out_sets_the_saved_length_and_fades_over_it` (in `src/ui/tests/fade_tests.rs`)
+- `remote_fade_out_while_not_playing_acts_as_stop` (in `src/ui/tests/fade_tests.rs`)
+- `remote_fade_out_during_a_fade_keeps_the_running_total` (in `src/ui/tests/fade_tests.rs`)
 - `shift_click_stop_starts_the_fade` (in `src/ui/tests/fade_tests.rs`)
 - `plain_stop_click_stops_at_once` (in `src/ui/tests/fade_tests.rs`)
 - `shift_release_restores_a_plain_stop_click` (in `src/ui/tests/fade_tests.rs`)
@@ -5270,6 +5282,7 @@ menu and then fades while a preview plays or stops while paused or stopped.
 
 **History.** Added 2026-10-28 with the Shift+V fade-out plan.
 Added 2026-12-11 with the Preferences panel: the fade length comes from the saved `fade_out_secs=` setting, and the running fade keeps the total it started with.
+Added 2026-12-11 with the remote `--fade-out <seconds>` command: it stores the chosen length and runs the same fade handler, so the tick total is the saved seconds times four.
 Added 2026-12-05 with the fade report helpers: the two fade stderr lines are named pure report helpers (`fade_step_report`, `fade_restore_report`) pinned by tests, like the seek and transport report helpers.
 
 ## Output device

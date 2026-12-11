@@ -303,8 +303,9 @@ the backdrop, or Escape closes the panel without
 playing, and opening any other panel closes it too. The OPTIONS menu's `Preferences...` row
 (between `Play URL...` and `File info`) opens a transient `PREFERENCES` panel with four saved
 settings. Its `Fade out (seconds):` box holds the saved fade-out length (two seconds until you
-change it): type a whole number from 1 to 10 and press Enter to save it — the next Shift+V or
-`Stop with fadeout` fades over that many seconds, and a fade already running keeps the length it
+change it): type a whole number from 1 to 10 and press Enter to save it — the next Shift+V,
+`Stop with fadeout`, or remote `--fade-out` fades over that many seconds (a remote fade sets the
+same saved length), and a fade already running keeps the length it
 started with — while any other text keeps the panel open with the inline note
 `Enter a whole number of seconds (1-10)`. Its `Title format:` box holds the saved track-name
 format, or an empty box for the built-in `<number><artist> - <title>` naming: type a format using
@@ -653,7 +654,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
-`--seek <seconds>`, `--visualizer <spectrum|scope|off>`, and `--play-url <url>` each
+`--seek <seconds>`, `--fade-out <seconds>`, `--visualizer <spectrum|scope|off>`, and `--play-url <url>` each
 send one command and exit with status 0. `--quit` also takes no argument: it exits the
 running player through the title bar's `✕` close path, after the player's `ok quit` reply
 is written, so a script that started a player can stop it without a PID. When no
@@ -668,7 +669,11 @@ step to the first song of the next/previous album in the showing list, `fade-sto
 player's graceful stop — while a preview plays it fades the volume down over the saved fade-out
 length and then stops, exactly like Shift+V, a Shift-held Stop click, and the OPTIONS
 `Stop with fadeout` row, and while paused or stopped it acts as a plain Stop. It takes no value,
-never changes the saved volume, and is not saved as a setting. `shade`/`unshade` do
+never changes the saved volume, and is not saved as a setting. `fade-out <seconds>` takes one
+whole number from 1 to 10, saves it as the same fade-out length the Preferences `Fade out
+(seconds):` box writes, and then runs the same fade: while a preview plays it steps the volume
+down over that many seconds and stops, and while paused or stopped it acts as a plain Stop at
+once; the saved volume, balance, and current track are left alone. `shade`/`unshade` do
 nothing when the window is already in that mode, `playlist-window` and `visualization-window`
 toggle their window exactly like the `PL` button and `Playlist window` row and the
 `Visualization window` row — opening at the remembered position or closing the open window —
@@ -702,7 +707,9 @@ accepted it before the play resolved. `playlist-window`, `visualization-window`,
 `library`, `repeat`, `shuffle`, `always-on-top`, `time-display`, `autoscroll`,
 `stop-after-current`, `manual-advance`, and `fade-stop` take no argument and refuse
 one in the same usage-error style as a
-malformed `volume` level. A seek past
+malformed `volume` level. `--fade-out` needs one whole number of seconds from 1 to 10: a missing
+value, zero, a value above 10, a fractional or non-numeric value, or a value followed by an extra
+argument prints a usage error and exits with status 2 without contacting the player. A seek past
 the preview's length clamps to its end,
 a seek with no preview loaded does nothing, and a seek issued while any transport transition (a
 Play, Pause, Stop, track selection, or URL play) is still reaching the backend is ignored so it

@@ -9,7 +9,7 @@
 use std::ffi::OsString;
 
 use crate::ipc::Command;
-use crate::settings::VisualizerMode;
+use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS, VisualizerMode};
 
 /// What the process should do for its command-line arguments.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,6 +35,10 @@ pub enum CliAction {
     /// whole number of seconds. `value` is the argument as typed, lossily
     /// rendered, or `None` when the flag ended the line.
     SeekArgument(Option<String>),
+    /// `--fade-out` without a length, or with one that is not a whole number
+    /// from 1 to 10 seconds. `value` is the argument as typed, lossily
+    /// rendered, or `None` when the flag ended the line.
+    FadeOutArgument(Option<String>),
     /// `--play-url` without a value, or with a whitespace-only one. `value` is
     /// the argument as typed, lossily rendered, or `None` when the flag ended
     /// the line.
@@ -78,6 +82,7 @@ Remote control (sent to the running player):
   --volume <0-100>
   --balance <0-100>
   --seek <seconds>
+  --fade-out <seconds>
   --visualizer <spectrum|scope|off>
   --play-url <url>
 
@@ -124,6 +129,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--volume" => return volume_action(&first, args),
         "--balance" => return balance_action(&first, args),
         "--seek" => return seek_action(&first, args),
+        "--fade-out" => return fade_out_action(&first, args),
         "--visualizer" => return visualizer_action(&first, args),
         "--play-url" => return play_url_action(&first, args),
         _ => return CliAction::Unrecognized(first),
@@ -207,6 +213,31 @@ fn seek_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliActio
             extra: extra.to_string_lossy().into_owned(),
         },
         None => CliAction::Remote(Command::Seek(seconds)),
+    }
+}
+
+/// Parses `--fade-out` and the argument after it: a whole number of seconds
+/// from [`MIN_FADE_OUT_SECS`] to [`MAX_FADE_OUT_SECS`] is a
+/// [`CliAction::Remote`] fade-out command, a missing or unusable length is
+/// [`CliAction::FadeOutArgument`], and an argument after the length is the
+/// same extra-argument error every other flag reports.
+fn fade_out_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::FadeOutArgument(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let Ok(seconds) = value.parse::<u8>() else {
+        return CliAction::FadeOutArgument(Some(value));
+    };
+    if !(MIN_FADE_OUT_SECS..=MAX_FADE_OUT_SECS).contains(&seconds) {
+        return CliAction::FadeOutArgument(Some(value));
+    }
+    match args.next() {
+        Some(extra) => CliAction::ExtraArgument {
+            flag: flag.to_string(),
+            extra: extra.to_string_lossy().into_owned(),
+        },
+        None => CliAction::Remote(Command::FadeOut(seconds)),
     }
 }
 
@@ -317,6 +348,17 @@ pub fn seek_argument_text(value: &Option<String>) -> String {
         None => error_text("--seek needs a non-negative whole number of seconds"),
         Some(value) => error_text(&format!(
             "--seek takes a non-negative whole number of seconds, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--fade-out` without a usable length, with
+/// its typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn fade_out_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--fade-out needs a whole number from 1 to 10 seconds"),
+        Some(value) => error_text(&format!(
+            "--fade-out takes a whole number from 1 to 10 seconds, not {value:?}"
         )),
     }
 }
@@ -546,6 +588,30 @@ mod tests {
     }
 
     #[test]
+    fn fade_out_takes_a_whole_number_from_one_to_ten() {
+        assert_eq!(
+            run(&["--fade-out", "1"]),
+            CliAction::Remote(Command::FadeOut(1))
+        );
+        assert_eq!(
+            run(&["--fade-out", "5"]),
+            CliAction::Remote(Command::FadeOut(5))
+        );
+        assert_eq!(
+            run(&["--fade-out", "10"]),
+            CliAction::Remote(Command::FadeOut(10))
+        );
+        for value in ["0", "11", "1.5", "soon", "256"] {
+            assert_eq!(
+                run(&["--fade-out", value]),
+                CliAction::FadeOutArgument(Some(value.to_string())),
+                "{value}"
+            );
+        }
+        assert_eq!(run(&["--fade-out"]), CliAction::FadeOutArgument(None));
+    }
+
+    #[test]
     fn visualizer_takes_one_of_the_three_saved_mode_words() {
         assert_eq!(
             run(&["--visualizer", "spectrum"]),
@@ -653,6 +719,13 @@ mod tests {
             CliAction::ExtraArgument {
                 flag: "--seek".into(),
                 extra: "43".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--fade-out", "3", "4"]),
+            CliAction::ExtraArgument {
+                flag: "--fade-out".into(),
+                extra: "4".into(),
             }
         );
         assert_eq!(
@@ -768,6 +841,17 @@ mod tests {
     }
 
     #[test]
+    fn fade_out_argument_text_names_the_rule_and_the_typed_value() {
+        let missing = fade_out_argument_text(&None);
+        assert!(missing.contains("--fade-out"));
+        assert!(missing.contains("1 to 10"));
+        let refused = fade_out_argument_text(&Some("11".to_string()));
+        assert!(refused.contains("\"11\""), "{refused}");
+        assert!(refused.contains("1 to 10"));
+        assert_eq!(refused.lines().count(), 2);
+    }
+
+    #[test]
     fn visualizer_argument_text_names_the_rule_and_the_typed_value() {
         let missing = visualizer_argument_text(&None);
         assert!(missing.contains("--visualizer"));
@@ -810,6 +894,7 @@ mod tests {
             "--volume",
             "--balance",
             "--seek",
+            "--fade-out",
             "--visualizer",
             "--play-url",
             "APPLE_MUSIC_DEVELOPER_TOKEN",

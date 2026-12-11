@@ -305,6 +305,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         }
         Message::SeekPreviewReleased => handlers::playback::preview::seek_preview_released(player),
         Message::RemoteSeek(seconds) => handlers::playback::preview::remote_seek(player, seconds),
+        Message::RemoteFadeOut(seconds) => {
+            handlers::playback::fade::remote_fade_out(player, seconds)
+        }
         Message::TitleDragPressed => handlers::playback::title_drag::title_drag_pressed(player),
         Message::TitleDragMoved(x) => handlers::playback::title_drag::title_drag_moved(player, x),
         Message::TitleDragReleased => handlers::playback::title_drag::title_drag_released(player),

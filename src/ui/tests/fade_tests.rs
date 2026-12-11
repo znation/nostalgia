@@ -218,6 +218,93 @@ fn remote_fade_stop_on_a_stopped_player_acts_as_stop() {
     assert_eq!(recording.calls(), vec![AudioCall::Stop]);
 }
 
+// A remote `--fade-out <seconds>` stores the length and then fades like
+// Shift+V over it, leaving the saved volume and the current track alone.
+#[test]
+fn remote_fade_out_sets_the_saved_length_and_fades_over_it() {
+    let (recording, mut player, state) = playing_with_recording();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    let saved = state.blocking_lock().volume();
+    let balance = state.blocking_lock().balance();
+
+    let _ = update(&mut player, Message::RemoteFadeOut(3));
+    assert_eq!(player.fade_out_secs, 3);
+    assert_eq!(player.fade_out_total, 12);
+    assert_eq!(player.fade_out_ticks, 12);
+    assert!(recording.calls().is_empty());
+
+    for _ in 0..11 {
+        let _ = tick(&mut player);
+    }
+    let steps = volumes(&recording);
+    assert_eq!(steps.len(), 11);
+    for (index, step) in steps.iter().enumerate() {
+        let expected = saved * (11 - index) as f32 / 12.0;
+        assert!((step - expected).abs() < 1e-6, "{step} vs {expected}");
+    }
+
+    let task = tick(&mut player);
+    futures::executor::block_on(assert_transport_settled(task, "fade stop"));
+    let calls = recording.calls();
+    assert_eq!(calls[11], AudioCall::Stop);
+    assert_eq!(calls[12], AudioCall::SetVolume(saved));
+    assert_eq!(calls.len(), 13);
+
+    let state = state.blocking_lock();
+    assert_eq!(state.volume(), saved);
+    assert_eq!(state.balance(), balance);
+    assert_eq!(state.current_track.as_deref(), Some("song-1"));
+    assert!(!state.is_playing);
+    drop(state);
+
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.last().unwrap().fade_out_secs(), 3);
+}
+
+// Paused or stopped there is no sound to fade, so the remote command stores
+// the length and acts as a plain Stop at once.
+#[test]
+fn remote_fade_out_while_not_playing_acts_as_stop() {
+    let (recording, mut player, state) = playing_with_recording();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    state.blocking_lock().is_playing = false;
+
+    let task = update(&mut player, Message::RemoteFadeOut(5));
+    futures::executor::block_on(assert_transport_settled(task, "stop"));
+    assert_eq!(player.fade_out_ticks, 0);
+    assert_eq!(player.fade_out_secs, 5);
+    assert_eq!(recording.calls(), vec![AudioCall::Stop]);
+    assert_eq!(store.snapshots().last().unwrap().fade_out_secs(), 5);
+}
+
+// A second remote fade during a running fade changes the saved length but not
+// the running countdown's total; the next fade started uses the new length.
+#[test]
+fn remote_fade_out_during_a_fade_keeps_the_running_total() {
+    let (_recording, mut player, state) = playing_with_recording();
+    let _ = update(&mut player, Message::FadeOutAndStop);
+    let _ = tick(&mut player);
+    assert_eq!(player.fade_out_total, 8);
+    assert_eq!(player.fade_out_ticks, 7);
+
+    let _ = update(&mut player, Message::RemoteFadeOut(1));
+    assert_eq!(player.fade_out_secs, 1);
+    assert_eq!(player.fade_out_total, 8);
+    assert_eq!(player.fade_out_ticks, 7);
+
+    for _ in 0..6 {
+        let _ = tick(&mut player);
+    }
+    let task = tick(&mut player);
+    futures::executor::block_on(assert_transport_settled(task, "fade stop"));
+    state.blocking_lock().play();
+    let _ = update(&mut player, Message::FadeOutAndStop);
+    assert_eq!(player.fade_out_total, 4);
+    assert_eq!(player.fade_out_ticks, 4);
+}
+
 fn hold_shift(player: &mut WinampPlayer, shift: bool) {
     let _ = update(
         player,

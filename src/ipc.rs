@@ -17,7 +17,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
 
-use crate::settings::VisualizerMode;
+use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS, VisualizerMode};
 use crate::ui::Message;
 
 /// The socket file's name inside the runtime (or settings) directory.
@@ -41,8 +41,10 @@ const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// separate window open or closed, the equalizer and library panel commands
 /// toggle their docked main-window sections, and the repeat, shuffle,
 /// stop-after-current, manual-advance, always-on-top, time-display, and
-/// autoscroll commands toggle their flags, and the fade-stop command runs the
-/// player's graceful fade-out and stop, exactly as the local controls do.
+/// autoscroll commands toggle their flags, the fade-stop command runs the
+/// player's graceful fade-out and stop exactly as the local controls do, and
+/// the fade-out command stores a chosen fade length and then runs that same
+/// stop.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// Start or resume playback.
@@ -102,6 +104,9 @@ pub enum Command {
     Balance(u8),
     /// Seek the loaded preview to a whole number of seconds from its start.
     Seek(u64),
+    /// Store a fade length from 1 to 10 seconds and then fade the playing
+    /// preview out over it and stop, like Shift+V.
+    FadeOut(u8),
     /// Select the LCD visualizer's drawing: the spectrum's bars, the
     /// oscilloscope, or hidden.
     Visualizer(VisualizerMode),
@@ -141,15 +146,16 @@ impl Command {
             Self::Volume(level) => format!("volume {level}"),
             Self::Balance(level) => format!("balance {level}"),
             Self::Seek(seconds) => format!("seek {seconds}"),
+            Self::FadeOut(seconds) => format!("fade-out {seconds}"),
             Self::Visualizer(mode) => format!("visualizer {}", mode.key()),
             Self::PlayUrl(url) => format!("play-url {url}"),
         }
     }
 
     /// The [`Message`] this command delivers to the running player. The
-    /// transport, window, and panel messages are the same ones the on-screen
-    /// controls and keyboard send, so a remote command cannot drift from local
-    /// behavior.
+    /// transport, window, panel, and fade messages are the same ones the
+    /// on-screen controls and keyboard send, so a remote command cannot drift
+    /// from local behavior.
     #[must_use]
     pub(crate) fn message(&self) -> Message {
         match self {
@@ -184,6 +190,7 @@ impl Command {
             // the wire uses 0–100 with 50 as the center the slider snaps to.
             Self::Balance(level) => Message::BalanceChange(f32::from(*level) / 50.0 - 1.0),
             Self::Seek(seconds) => Message::RemoteSeek(*seconds),
+            Self::FadeOut(seconds) => Message::RemoteFadeOut(*seconds),
             Self::Visualizer(mode) => Message::SetVisualizerMode(*mode),
             Self::PlayUrl(url) => Message::PlayUrlRemote(url.clone()),
         }
@@ -195,6 +202,8 @@ impl Command {
 /// The grammar is one command per line: a lower-case command name, for
 /// [`Command::Volume`] and [`Command::Balance`] one whole-number level from 0
 /// to 100, for [`Command::Seek`] one non-negative whole number of seconds, for
+/// [`Command::FadeOut`] one whole number of seconds from
+/// [`MIN_FADE_OUT_SECS`] to [`MAX_FADE_OUT_SECS`], for
 /// [`Command::Visualizer`] one of the three mode words, and for
 /// [`Command::PlayUrl`] the whole remainder of the line after the name,
 /// trimmed, so a URL's own spaces and punctuation survive. The panel commands
@@ -210,8 +219,9 @@ impl Command {
 /// client: an empty line, an unknown command name, a `play-url` with no URL or
 /// a URL containing a control character, a volume or balance level that is not
 /// a whole number from 0 to 100, a seek position that is not a non-negative
-/// whole number of seconds, a visualizer mode that is not one of the three
-/// accepted words, or an argument after a command that takes none.
+/// whole number of seconds, a fade-out length that is not a whole number from
+/// 1 to 10 seconds, a visualizer mode that is not one of the three accepted
+/// words, or an argument after a command that takes none.
 pub fn parse_line(line: &str) -> Result<Command, String> {
     let trimmed = line.trim();
     // A URL carries its own punctuation and may contain spaces, so `play-url`
@@ -296,6 +306,20 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
                 format!("seek position {value:?} is not a non-negative whole number of seconds")
             })?;
             Command::Seek(seconds)
+        }
+        "fade-out" => {
+            let Some(value) = parts.next() else {
+                return Err("fade-out needs a length from 1 to 10 seconds".to_string());
+            };
+            let seconds: u8 = value.parse().map_err(|_| {
+                format!("fade-out length {value:?} is not a whole number from 1 to 10 seconds")
+            })?;
+            if !(MIN_FADE_OUT_SECS..=MAX_FADE_OUT_SECS).contains(&seconds) {
+                return Err(format!(
+                    "fade-out length {value:?} is not a whole number from 1 to 10 seconds"
+                ));
+            }
+            Command::FadeOut(seconds)
         }
         "visualizer" => {
             let Some(value) = parts.next() else {
@@ -820,6 +844,8 @@ mod tests {
             Command::Balance(100),
             Command::Seek(0),
             Command::Seek(42),
+            Command::FadeOut(1),
+            Command::FadeOut(10),
             Command::Visualizer(VisualizerMode::Spectrum),
             Command::Visualizer(VisualizerMode::Scope),
             Command::Visualizer(VisualizerMode::Off),
@@ -913,6 +939,10 @@ mod tests {
         match Command::Seek(42).message() {
             Message::RemoteSeek(seconds) => assert_eq!(seconds, 42),
             other => panic!("seek mapped to {other:?}"),
+        }
+        match Command::FadeOut(3).message() {
+            Message::RemoteFadeOut(seconds) => assert_eq!(seconds, 3),
+            other => panic!("fade-out mapped to {other:?}"),
         }
         for mode in [
             VisualizerMode::Spectrum,
@@ -1103,6 +1133,20 @@ mod tests {
     }
 
     #[test]
+    fn a_malformed_fade_out_is_refused() {
+        for line in [
+            "fade-out",
+            "fade-out 0",
+            "fade-out 11",
+            "fade-out 1.5",
+            "fade-out soon",
+            "fade-out 3 4",
+        ] {
+            assert!(parse_line(line).is_err(), "{line:?}");
+        }
+    }
+
+    #[test]
     fn a_visualizer_mode_is_one_of_the_three_saved_words() {
         for (word, mode) in [
             ("spectrum", VisualizerMode::Spectrum),
@@ -1164,6 +1208,7 @@ mod tests {
         assert_eq!(refusal("ok time-display\n", &Command::TimeDisplay), None);
         assert_eq!(refusal("ok autoscroll\n", &Command::Autoscroll), None);
         assert_eq!(refusal("ok seek 42\n", &Command::Seek(42)), None);
+        assert_eq!(refusal("ok fade-out 3\n", &Command::FadeOut(3)), None);
         assert_eq!(
             refusal(
                 "ok visualizer scope\n",

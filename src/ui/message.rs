@@ -173,6 +173,10 @@ pub(crate) enum Message {
     // transition (a Play, Pause, Stop, track selection, or URL play) is still
     // reaching the backend.
     RemoteSeek(u64),
+    // A remote-control fade-and-stop: stores the 1-to-10-second length as the
+    // saved fade length and then runs Shift+V's fade handler. A running fade
+    // keeps the total it started with; paused or stopped it acts as Stop.
+    RemoteFadeOut(u8),
     // The large left-hand LCD readout's mode toggle: flips between elapsed and
     // remaining time. It changes no playback state and leaves the right-edge
     // total alone.

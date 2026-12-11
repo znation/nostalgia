@@ -1,5 +1,6 @@
 //! Shift+V "Fade out and stop": the output volume steps down to silence over
-//! the saved fade length's LCD ticks and then the transport stops.
+//! the saved fade length's LCD ticks and then the transport stops. The remote
+//! `--fade-out` command stores a chosen length and then runs the same handler.
 //!
 //! The fade only lowers the backend's gain. The saved volume in shared state is
 //! never written, so the slider, the settings file, and the next play keep the
@@ -43,6 +44,15 @@ pub(in crate::ui) fn fade_out_and_stop(player: &mut WinampPlayer) -> Task<Messag
         player.fade_out_ticks = player.fade_out_total;
     }
     Task::none()
+}
+
+/// A remote `--fade-out <seconds>`: stores the length as the saved fade-out
+/// length and then fades and stops exactly like Shift+V. A running fade keeps
+/// its own total, and paused or stopped it acts as Stop, because
+/// [`fade_out_and_stop`] makes both choices.
+pub(in crate::ui) fn remote_fade_out(player: &mut WinampPlayer, seconds: u8) -> Task<Message> {
+    player.fade_out_secs = seconds;
+    fade_out_and_stop(player)
 }
 
 /// A click on the Stop button: fades out while Shift is held, otherwise stops at once.
