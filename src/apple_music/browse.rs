@@ -14,6 +14,12 @@ use crate::library::{Album, Artist, Playlist, Song, album_counts_by_artist};
 use crate::music_kit_auth::{MusicKitSession, user_token_storefront};
 use crate::sample_library::sample_library;
 
+/// How many of [`AppleMusicService::resolve_songs`]'s lookups may be in flight
+/// at once. Each lookup is a separate library request; overlapping a few keeps
+/// a large saved list from waiting for one round trip per row, while the bound
+/// avoids opening an unbounded burst of connections against the library.
+const RESOLVE_CONCURRENCY: usize = 8;
+
 /// Reads the whole-library song durations and fills each of `albums` from
 /// them, returning the albums. The durations map is keyed by the exact
 /// `(album title, artist display name)` pair the whole-library songs read
@@ -278,15 +284,23 @@ impl AppleMusicService {
             .flatten()
     }
 
-    /// Resolves `ids` through [`AppleMusicService::resolve_song`] in order,
-    /// keeping one entry per id — `None` where the library cannot answer —
-    /// so a caller that pairs ids with songs (the signed-out Recently Played
-    /// restore, a saved list's rows) sees the answers line up with the ids
-    /// it passed. Every id is attempted, so a bad id cannot abort the walk.
+    /// Resolves `ids` through [`AppleMusicService::resolve_song`], keeping one
+    /// entry per id — `None` where the library cannot answer — so a caller
+    /// that pairs ids with songs (the signed-out Recently Played restore, a
+    /// saved list's rows) sees the answers line up with the ids it passed.
+    /// Every id is attempted, so a bad id cannot abort the walk.
+    ///
+    /// At most [`RESOLVE_CONCURRENCY`] lookups run at once, and the results
+    /// stay in `ids` order. Each lookup is its own library request, so
+    /// resolving a saved list one id at a time would make the list wait for
+    /// one round trip per row — long enough for a large list to hit its
+    /// opening bound.
     pub async fn resolve_songs(&self, ids: &[String]) -> Vec<Option<Song>> {
         let mut songs = Vec::with_capacity(ids.len());
-        for id in ids {
-            songs.push(self.resolve_song(id).await);
+        for chunk in ids.chunks(RESOLVE_CONCURRENCY) {
+            songs.extend(
+                iced::futures::future::join_all(chunk.iter().map(|id| self.resolve_song(id))).await,
+            );
         }
         songs
     }

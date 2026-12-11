@@ -1060,6 +1060,70 @@ async fn resolve_song_rejects_a_blank_or_control_id_as_none() {
     assert!(stub.calls().is_empty());
 }
 
+// A batch of ids is looked up concurrently, so opening a saved list does not
+// wait for one round trip per row, while the answers keep the ids' order. The
+// transport pauses in every request and records how many overlapped, so a
+// sequential walk (one request at a time) fails the overlap assertion.
+#[tokio::test]
+async fn resolve_songs_overlaps_lookups_and_keeps_id_order() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct OverlapTransport {
+        in_flight: Arc<AtomicUsize>,
+        peak: Arc<AtomicUsize>,
+    }
+
+    impl crate::apple_music::rest::HttpTransport for OverlapTransport {
+        fn get(&self, url: &str, _session: &MusicKitSession) -> Result<String, AppleMusicError> {
+            let active = self.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
+            self.peak.fetch_max(active, Ordering::SeqCst);
+            std::thread::sleep(Duration::from_millis(30));
+            self.in_flight.fetch_sub(1, Ordering::SeqCst);
+            let id = url.rsplit('/').next().unwrap_or_default();
+            Ok(format!(
+                r#"{{"data":[{{"id":"{id}","attributes":{{"name":"Name {id}","artistName":"Artist"}}}}]}}"#
+            ))
+        }
+
+        fn post(
+            &self,
+            _url: &str,
+            _body: &str,
+            _session: &MusicKitSession,
+        ) -> Result<String, AppleMusicError> {
+            Err(AppleMusicError::new("a resolve never posts"))
+        }
+    }
+
+    let peak = Arc::new(AtomicUsize::new(0));
+    let transport = OverlapTransport {
+        in_flight: Arc::new(AtomicUsize::new(0)),
+        peak: Arc::clone(&peak),
+    };
+    let service = AppleMusicService::with_transport(
+        Arc::new(Mutex::new(AppState::default())),
+        Box::new(transport),
+    );
+    service
+        .authenticate_with("developer-token", &|_| Ok(rest_session()))
+        .unwrap();
+
+    let ids: Vec<String> = (0..8).map(|index| format!("rest-{index}")).collect();
+    let songs = service.resolve_songs(&ids).await;
+
+    let resolved: Vec<&str> = songs
+        .iter()
+        .map(|song| song.as_ref().map_or("<none>", |song| song.id.as_str()))
+        .collect();
+    let expected: Vec<&str> = ids.iter().map(String::as_str).collect();
+    assert_eq!(resolved, expected);
+    assert!(
+        peak.load(Ordering::SeqCst) > 1,
+        "lookups overlapped at most {} request(s) at a time",
+        peak.load(Ordering::SeqCst)
+    );
+}
+
 // The per-artist Albums view's load reads the albums collection and then —
 // only when there are albums to fill — the whole-library songs collection for
 // the running times. An empty signed-in album result is an ordinary empty
