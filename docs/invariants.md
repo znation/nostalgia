@@ -1238,7 +1238,7 @@ and current-track id, and gates its Back, Retry, and flat-list buttons on `can_g
 `views::title_bar::title_tape` in `src/ui/views/title_bar.rs` build the
 section bands and the app bar's tape/label row from `theme::TITLE_TAPE` and
 `theme::TITLE_TAPE_SHADOW`; the ten transient panels draw their own heading from the shared
-`views::modal::panel_heading` in that same tape gold, six of them through the shared
+`views::modal::panel_heading` in that same tape gold, seven of them through the shared
 `views::modal::panel_column` (`views::options::view_options_overlay`, `views::view_sort_menu_overlay`,
 and `views::view_browse_context_overlay` share the heading but keep their own tighter row spacing). `view_player_panels` in `src/ui/screen/player_panels.rs` and `view_library` in
 `src/ui/screen/library.rs` push their section bands into the normal-mode tree only. The harness records each drawn text fragment's absolute bounds with iced's headless
@@ -2888,10 +2888,10 @@ transient, unpersisted Save preset panel that saves the equalizer's applied curv
 name:
 
 - `handlers::mixer::eq_preset_selected` routes `PresetChoice::Save` to
-  `handlers::save_preset::toggle_save_preset`, which flips `WinampPlayer::save_preset_open`. Opening closes every other
-  transient panel (`about_visible`,
-  `options_visible`, `file_info_visible`, `jump_time_visible`, `save_list_open`, and
-  `jump_file_visible`) through
+  `handlers::save_preset::toggle_save_preset`, which flips `WinampPlayer::save_preset_open`.
+  Opening closes every other transient panel (`about_visible`, `options_visible`,
+  `file_info_visible`, `note_edit_open`, `jump_time_visible`, `save_list_open`,
+  `play_url_open`, `jump_file_visible`, `sort_menu_open`, and `browse_context_open`) through
   `close_transient_panels`, focuses the name box, and while `shaded` holds first calls
   `toggle_window_shade`. Opening any of those panels closes the Save preset panel, and the flag is
   never persisted. A plain or Shift-held Escape press also closes it (see
@@ -3116,13 +3116,14 @@ the browse
 context menu — including
 while its
 filter, name, or time box
-has focus. It changes only the ten visibility flags; no query, selection, playback, transport,
+has focus. It changes only the eleven visibility flags, plus clearing the Edit note box's text;
+no query, selection, playback, transport,
 mixer, browse, or settings state changes, no work is scheduled, and nothing is persisted. Escape
 with Control, Alt, or Logo held, and Escape releases, map to nothing. With no panel open the
 listener is not subscribed, so Escape stays unbound there and a focused `Search library` box keeps
 it for clearing its own focus; `Message::EscapePressed` is still a no-op.
 
-- `WinampPlayer::transient_panel_open` is the read side of the ten flags
+- `WinampPlayer::transient_panel_open` is the read side of the eleven flags
   `WinampPlayer::close_transient_panels` clears, so the subscription gate and the closer share one
   set.
 - `ui::subscriptions::escape_key_message` maps the press through `iced::event::listen_with`, ignoring the

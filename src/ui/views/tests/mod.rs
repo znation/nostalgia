@@ -197,9 +197,9 @@ fn region_has_color(region: &[u8], color: Color) -> bool {
     region.as_chunks::<4>().0.contains(&[r, g, b, a])
 }
 
-// The nine transient panels re-based their 18 px texts onto the 8-px grid the
+// The modal panels re-based their 18 px texts onto the 8-px grid the
 // vendored pixel faces draw crisp at (the pixel-font split's part 4/4); the
-// shared constant keeps the claim in one pin instead of ten literals.
+// shared constant keeps the claim in one pin instead of a literal per panel.
 #[test]
 fn panel_text_size_is_on_the_pixel_grid() {
     assert_eq!(PANEL_TEXT_SIZE, 16.0);

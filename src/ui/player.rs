@@ -637,10 +637,11 @@ impl WinampPlayer {
 
     /// Close every transient panel — About, Options, File info, Jump to
     /// time, Save preset, Save list, Play URL, Sort, Jump to File, and the
-    /// browse context menu — so that at most one is open (the invariant the
-    /// `*_visible`/`*_open` fields document). A toggle handler that opens its
-    /// panel calls this first, then sets its own flag, so the full set of
-    /// panels lives here instead of being listed again in each opener.
+    /// browse context menu — and the File info panel's Edit note box, so that
+    /// at most one panel is open (the invariant the `*_visible`/`*_open`
+    /// fields document). A toggle handler that opens its panel calls this
+    /// first, then sets its own flag, so the full set of panels lives here
+    /// instead of being listed again in each opener.
     pub(in crate::ui) fn close_transient_panels(&mut self) {
         self.about_visible = false;
         self.options_visible = false;
@@ -658,9 +659,10 @@ impl WinampPlayer {
 
     /// Whether any transient panel — About, Options, File info, Jump to
     /// time, Save preset, Save list, Play URL, Sort, Jump to File, or the
-    /// browse context menu — is open. The read
-    /// side of the same ten flags [`Self::close_transient_panels`] clears,
-    /// so the subscription gate and the closer cannot drift.
+    /// browse context menu — or the File info panel's Edit note box is open.
+    /// The read side of the same eleven flags
+    /// [`Self::close_transient_panels`] clears, so the subscription gate and
+    /// the closer cannot drift.
     pub(in crate::ui) fn transient_panel_open(&self) -> bool {
         self.about_visible
             || self.options_visible

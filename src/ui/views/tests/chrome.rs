@@ -183,13 +183,14 @@ fn about_overlay_captures_the_wheel_from_the_base_beneath() {
 
 // Every modal panel's heading draws in the tape gold of `theme::TITLE_TAPE`,
 // not the `theme::TEXT` color its body lines use. The heading comes from one
-// shared builder (`views::modal::panel_heading`, reached by six panels through
-// `panel_column` and directly by the Options menu), so one pin here covers the
-// whole chrome: each sampled heading's pixels must carry the tape's red and
-// must stay under the tape's blue, which the ordinary chrome text exceeds. Five
-// panels are sampled here — four reach the heading through `panel_column`
-// (About, Jump to time, and the two Save naming panels) and Options shares only
-// the heading.
+// shared builder (`views::modal::panel_heading`, reached by eight panels
+// through `panel_column` and directly by the Options menu, the Sort panel, and
+// the browse context menu), so one pin here covers the whole chrome: each
+// sampled heading's pixels must carry the tape's red and must stay under the
+// tape's blue, which the ordinary chrome text exceeds. Six panels are sampled
+// here — five reach the heading through `panel_column` (About, Jump to time,
+// the two Save naming panels, and Play URL) and Options shares only the
+// heading.
 #[test]
 fn panel_headings_draw_in_tape_gold_not_the_chrome_text_color() {
     let mut renderer = layout_capture::headless_renderer();

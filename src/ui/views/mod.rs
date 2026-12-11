@@ -15,7 +15,8 @@
 //! title bar's smaller text sizes), `now_playing` (the LCD well, title row, indicator strip, status
 //! row, and visualizer row, with its pure label, time, and marquee resolution in
 //! `now_playing::text`), `seek_bar`, `transport`, `equalizer`, and `modal` (the shared modal
-//! overlay the transient panels stack through, plus the naming panel the two Save panels share),
+//! overlay the transient panels stack through, plus the naming panel the two Save panels,
+//! Play URL, and the Edit note box share),
 //! `file_info`, `jump_time`, `jump_file`, `save_list`, `save_preset`, and `play_url` — while the chrome
 //! helpers, slider specs, and track-length formatting the panels share ([`spacer`],
 //! [`labeled_button`], [`fixed_width_button`], [`chrome_text_input`], [`chrome_slider`], and
@@ -248,12 +249,12 @@ fn fixed_width_toggle_button(
 
 /// A chrome [`TextInput`] holding `value`: the placeholder text, the widget
 /// `id` that lets a shortcut focus it, the `on_input` message carrying each
-/// keystroke, and the `submit` message Enter publishes. All four text boxes in
-/// the app build through here — the library search box ([`browse`]), the Jump
-/// to time box ([`jump_time`]), the Jump to File filter box ([`jump_file`]),
-/// and the name box the two Save panels share
-/// ([`modal::view_naming_panel`], which the Play URL panel reuses without a
-/// `Delete` button) — so they all draw with
+/// keystroke, and the `submit` message Enter publishes. Every chrome text box
+/// in the app builds through here — the library search box ([`browse`]), the
+/// Jump to time box ([`jump_time`]), the Jump to File filter box
+/// ([`jump_file`]), and the name box the shared naming panel draws
+/// ([`modal::view_naming_panel`], used by the two Save panels, Play URL, and
+/// Edit note) — so they all draw with
 /// [`style::chrome_text_input_style`] and none can drift to a different bevel
 /// or lose its submit-on-Enter binding.
 fn chrome_text_input<'a>(
@@ -270,12 +271,12 @@ fn chrome_text_input<'a>(
         .style(|_theme, status| style::chrome_text_input_style(status))
 }
 
-/// The size the nine transient panels' headings (`ABOUT NOSTALGIA`, `FILE
-/// INFO`, `JUMP TO FILE`, `JUMP TO TIME`, `OPTIONS`, `SAVE LIST`, `SAVE
-/// PRESET`, `SORT`, `BROWSE`) and jump-file match rows draw at. The pixel-font split re-based
-/// the panels' 18 px texts onto the 8-px grid the vendored faces draw crisp
-/// at; named here so the grid claim is one testable pin instead of ten
-/// literals (the pin test in the `tests` submodule).
+/// The size the modal panels' headings (`ABOUT NOSTALGIA`, `EDIT NOTE`, `FILE
+/// INFO`, `JUMP TO FILE`, `JUMP TO TIME`, `OPTIONS`, `PLAY URL`, `SAVE LIST`,
+/// `SAVE PRESET`, `SORT`, `BROWSE`) and jump-file match rows draw at. The
+/// pixel-font split re-based the panels' 18 px texts onto the 8-px grid the
+/// vendored faces draw crisp at; named here so the grid claim is one testable
+/// pin instead of a literal per panel (the pin test in the `tests` submodule).
 pub(super) const PANEL_TEXT_SIZE: f32 = 16.0;
 
 /// The volume slider's silence floor, the same lower bound
