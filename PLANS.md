@@ -80,6 +80,78 @@ listener with the unexpected-argument error.
 the LCD's drawing unchanged.
 - `make check` passes.
 
+### Remote control: toggle the elapsed/remaining readout and the autoscroll song name (planned 2026-12-11 by the plan role)
+
+**Goal.** The remote control reaches the transport, both separate windows, and most of the
+OPTIONS menu's saved flags, but two display toggles still have no remote publisher: the
+`Time: Remaining/Elapsed` readout mode and `Autoscroll song name: On/Off`. Add `--time-display`
+and `--autoscroll`, each a no-argument toggle over the local socket that runs the same handler as
+its local control and is saved like it. `--time-display` flips only the large readout's elapsed/
+remaining mode; it never seeks, pauses, or changes the visualizer drawing.
+
+**Approach.**
+
+- `src/ipc.rs`: add `Command::TimeDisplay` and `Command::Autoscroll` beside the other toggle
+  variants. `line()` returns `"time-display"` and `"autoscroll"`; `message()` returns the existing
+  `Message::ToggleTimeDisplay` and `Message::ToggleAutoscroll`, so no new message variant or
+  handler is added; `parse_line` gets one-word arms for both names (the existing trailing
+  `if let Some(extra) = parts.next()` then refuses an argument after either). Update the enum,
+  `line`, `message`, and `parse_line` doc comments to name the two commands.
+- `src/cli.rs`: map `--time-display` to `Command::TimeDisplay` and `--autoscroll` to
+  `Command::Autoscroll` in `parse`, beside the other no-argument remote flags (the post-flag check
+  already turns an extra argument into `CliAction::ExtraArgument`). Add both to `HELP_TEXT`'s
+  remote-control block.
+- No change to `src/ui/message.rs`, `src/ui/handlers/playback.rs`, or `src/ui/player/persist.rs`:
+  `toggle_time_display` and `toggle_autoscroll` already flip `WinampPlayer::time_display` and
+  `WinampPlayer::marquee_autoscroll`, and the existing snapshot write and adopt paths already save
+  and restore them as `time_display=remaining|elapsed` and `autoscroll=true|false`. Both handlers
+  work while the window is shaded, so neither command gets the panel toggles' shade guard.
+- Tests: `src/ipc.rs` adds both commands to `every_command_parses_back_from_its_wire_line` and
+  `each_command_maps_to_its_player_message`, adds `"time-display remaining"` and
+  `"autoscroll on"` to `an_unknown_or_malformed_line_is_refused`, and adds their `ok` lines to
+  `an_accepted_reply_is_not_a_refusal`. `src/cli.rs` adds both to
+  `remote_flags_parse_to_their_commands`, to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`, and to
+  `help_text_names_every_flag_and_variable`. `src/repo_hygiene.rs` adds both to
+  `the_readme_documents_the_cli_flags`'s flag list. `src/ui/tests/panels_tests.rs` adds
+  `remote_display_toggles_flip_the_readout_and_autoscroll`, dispatching
+  `Command::TimeDisplay.message()` and `Command::Autoscroll.message()` through `update`: the first
+  flips `time_display` (elapsed to remaining and back) and the second flips `marquee_autoscroll`,
+  each scheduling no work and leaving playback, browse, and search state alone.
+- `docs/usage.md` `## Remote control`: add both to the command list and say `--time-display`
+  switches the large readout between elapsed and remaining time exactly like clicking it or
+  pressing Ctrl+T, including the compact readouts in the library footer and shade strip, and is
+  saved as `time_display=`; `--autoscroll` toggles the same song-name scrolling flag as the
+  OPTIONS row, stops or resumes the marquee at its stopped offset, and is saved as `autoscroll=`.
+  Both take no value and refuse one in the existing usage-error style, and both work while the
+  window is rolled up.
+- `docs/invariants.md` `## Command line`: record that both take no argument, parse back from
+  their wire lines, and map to the shared `Message::ToggleTimeDisplay` and
+  `Message::ToggleAutoscroll`, so a remote toggle runs the local handler and persists through the
+  existing snapshot; add the new test names to `Pinned by`. `README.md`'s Usage remote-flag list
+  gets both flags.
+
+**Files touched.** `src/ipc.rs`, `src/cli.rs`, `src/repo_hygiene.rs`,
+`src/ui/tests/panels_tests.rs`, `docs/usage.md`, `docs/invariants.md`, `README.md`.
+
+**Acceptance criteria.**
+
+- With a running player and a loaded preview, `nostalgia --time-display` exits 0 after the
+  player accepts it and flips the large readout, and the compact footer and shade-strip readouts,
+  from the elapsed form to the remaining form (the same time with a leading `-`); a second
+  invocation flips them back. The next settings save holds `time_display=remaining`, then
+  `time_display=elapsed`, and playback position, transport state, and the LCD's visualizer drawing
+  are unchanged throughout.
+- `nostalgia --autoscroll` exits 0, stops then resumes an over-long title's automatic scrolling,
+  and the next settings save holds `autoscroll=false` then `autoscroll=true`; a hand drag in
+  progress is untouched, and a relaunch after either command reopens in that mode.
+- An extra argument after either flag prints the usual two-line usage error and exits 2 without
+  contacting the player; the wire lines `time-display remaining` and `autoscroll on` are refused
+  by the listener with the unexpected-argument error.
+- Both commands work while the window is shaded, unlike the equalizer and library panel toggles,
+  and neither changes playback, the showing browse list, a search, or a selection.
+- `make check` passes.
+
 ## Done
 
 ### Share one song-grouping module between the Genres and Years lists (planned 2026-10-29 by the plan role) — done 2026-12-11 by the feature role
