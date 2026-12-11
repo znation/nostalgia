@@ -332,15 +332,16 @@ impl Settings {
                 // key's own problem, and both report instead of resetting
                 // silently.
                 _ => {
-                    if !settings.parse_eq_band(key, value) {
-                        if key
-                            .strip_prefix("eq_band_")
-                            .is_some_and(|index| index.parse::<usize>().is_ok())
-                        {
-                            reports.unusable(number, key);
-                        } else {
-                            reports.unknown_key(number, key);
-                        }
+                    if settings.parse_eq_band(key, value) {
+                        continue;
+                    }
+                    if key
+                        .strip_prefix("eq_band_")
+                        .is_some_and(|index| index.parse::<usize>().is_ok())
+                    {
+                        reports.unusable(number, key);
+                    } else {
+                        reports.unknown_key(number, key);
                     }
                 }
             }

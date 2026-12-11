@@ -56,24 +56,25 @@ impl CacheLock {
             .open(&lock_path)?;
         let deadline = std::time::Instant::now() + CACHE_LOCK_WAIT;
         loop {
-            match rustix::fs::flock(&file, rustix::fs::FlockOperation::NonBlockingLockExclusive) {
+            let error = match rustix::fs::flock(
+                &file,
+                rustix::fs::FlockOperation::NonBlockingLockExclusive,
+            ) {
                 Ok(()) => return Ok(Self { _file: file }),
-                Err(error) => {
-                    let error = io::Error::from(error);
-                    if error.kind() != io::ErrorKind::WouldBlock {
-                        return Err(error);
-                    }
-                    if std::time::Instant::now() >= deadline {
-                        return Err(io::Error::new(
-                            io::ErrorKind::TimedOut,
-                            format!(
-                                "another process held the cache lock for more than {CACHE_LOCK_WAIT:?}"
-                            ),
-                        ));
-                    }
-                    std::thread::sleep(CACHE_LOCK_POLL);
-                }
+                Err(error) => io::Error::from(error),
+            };
+            if error.kind() != io::ErrorKind::WouldBlock {
+                return Err(error);
             }
+            if std::time::Instant::now() >= deadline {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    format!(
+                        "another process held the cache lock for more than {CACHE_LOCK_WAIT:?}"
+                    ),
+                ));
+            }
+            std::thread::sleep(CACHE_LOCK_POLL);
         }
     }
 }
