@@ -807,7 +807,14 @@ song from — and maps to the Alt+3 toggle `Message::ToggleFileInfo`, so it open
 row the menu was opened on and leaves playback unchanged. `Remove`, `Clear`, and `Save list` appear
 only on the shared **Songs** buffer, the same `CurrentView::Songs` restriction
 `handlers::browse::ordering::remove_selected`, `remove_all`, and
-`save_list::can_save_showing_list` put on the browse button row's own buttons. Choosing a row closes
+`save_list::can_save_showing_list` put on the browse button row's own buttons. `Delete list`
+appears only on the Playlists level when the right-pressed row is a saved list's sentinel
+(`row.id == SAVED_PLAYLIST_ROW_ID`); a library playlist row and every other level draw no such row.
+It maps to `Message::DeleteSelectedSavedList`, whose handler re-checks the Playlists view, the
+selected row, its sentinel id, and that a saved list still carries the row's name, so a stale row
+or another view changes nothing. It removes exactly that saved list and its row through
+`BrowseList::remove_selected_row`, schedules no fetch or Apple Music request, and the shared
+persist sweep stores the shortened list. Choosing a row closes
 the menu and re-dispatches the message that button publishes — `OpenSelected`, `ToggleFileInfo`,
 `RemoveSelectedBrowse`, `RemoveAllBrowse`, `ToggleSortMenu`, `ToggleSaveList`, `ReloadLibrary` — so a
 menu row cannot drift from the button, and each action keeps its own guards (a `Save list` row over a
@@ -821,7 +828,8 @@ cached `RowKey` epoch and position; iced only asks a widget that did not capture
 left press still reaches the `Button` and the area sees the right press. `handlers::browse::context`
 holds the three arms (`browse_row_context`, `browse_context_action`, `close_browse_context`) and
 `context_rows_for`; `views::browse_context::view_browse_context_overlay` draws the panel through
-`views::modal::modal_overlay` and `panel_heading`; `WinampPlayer::browse_context_open` is the flag
+`views::modal::modal_overlay` and `panel_heading`; `handlers::save_list::delete_selected_saved_list`
+is the `Delete list` row's handler; `WinampPlayer::browse_context_open` is the flag
 `screen::overlay::apply_overlays` reads (and skips while shaded), and `close_transient_panels` and
 `transient_panel_open` are its closer and its read side.
 
@@ -831,6 +839,12 @@ holds the three arms (`browse_row_context`, `browse_context_action`, `close_brow
 - `a_right_press_replaces_the_menu_from_another_and_closes_the_other_panels` (in `src/ui/tests/browse_context_tests.rs`)
 - `the_close_row_and_escape_close_the_menu_without_running_an_action` (in `src/ui/tests/browse_context_tests.rs`)
 - `context_rows_for_lists_each_levels_actions` (in `src/ui/tests/browse_context_tests.rs`)
+- `context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_delete_list_row_removes_the_selected_saved_playlist_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_delete_list_row_changes_nothing_for_a_library_row_or_no_selection` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_selected_saved_playlist_draws_one_delete_list_row` (in `src/ui/views/tests/browse_context.rs`)
+- `delete_selected_saved_list_removes_the_row_and_the_saved_entry` (in `src/ui/tests/save_list_tests.rs`)
+- `delete_selected_saved_list_is_a_noop_off_the_playlists_view_or_without_a_saved_selection` (in `src/ui/tests/save_list_tests.rs`)
 - `an_open_row_plays_the_selected_song_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_file_info_row_opens_the_panel_for_the_right_clicked_song_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_remove_row_drops_the_selected_song_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
@@ -3983,6 +3997,15 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   button acts only while the panel is open. Deleting a list whose songs are currently showing
   touches only the saved list: the showing rows, the playing track, and the transport are
   untouched, like a removed preset's applied curve.
+- `delete_selected_saved_list` (the Playlists context menu's `Delete list` row) removes the saved
+  list the selected sentinel row names, and that row, through
+  `BrowseList::remove_selected_row`. It acts only while `CurrentView::Playlists` shows, the
+  selected row exists, its id is `SAVED_PLAYLIST_ROW_ID`, and a saved list still carries the
+  row's name; a library playlist row, no selection, or another view changes nothing. It
+  schedules no work and opens no panel, and the shared persist sweep stores the shortened list.
+  The showing songs, playback, the current view, the played history, the browse cache, every
+  other saved list, and the library's playlists are untouched, and no Apple Music request is
+  sent.
 - The persisted form is a `user_playlist=<name>:<id>,<id,…` line per saved list; the file is
   line-based, so the writer flattens `\r`/`\n` to spaces in both a saved list's name and its
   song ids (the naming panel refuses a line-break name outright; the ids are copied verbatim
@@ -4013,7 +4036,8 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 **Enforced by.** `Settings::saved_playlists` and `settings::text`'s `user_playlist` line
 handling (`parse_user_playlist`, capped by `parse_ids_capped`), `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
 sync_into, save_list_synced, sync_failure_report, delete_list_submitted,
-saved_playlist_index, user_playlist_selected, user_playlist_loaded,
+delete_selected_saved_list, saved_playlist_index, user_playlist_selected,
+user_playlist_loaded,
 resolve_into, SAVED_LIST_RESOLVE_TIMEOUT}`,
 `handlers::browse::{selection::{playlist_selected, show_group_songs},
 switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
@@ -4024,6 +4048,12 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `ctrl_s_is_a_noop_without_a_saveable_songs_list` (in `src/ui/tests/save_list_tests.rs`)
 - `message_for_maps_ctrl_s_to_save_list` (in `src/ui/shortcuts/tests.rs`)
 - `a_saved_save_list_chord_replaces_ctrl_s` (in `src/ui/shortcuts/tests.rs`)
+- `delete_selected_saved_list_removes_the_row_and_the_saved_entry` (in `src/ui/tests/save_list_tests.rs`)
+- `delete_selected_saved_list_is_a_noop_off_the_playlists_view_or_without_a_saved_selection` (in `src/ui/tests/save_list_tests.rs`)
+- `context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_delete_list_row_removes_the_selected_saved_playlist_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_delete_list_row_changes_nothing_for_a_library_row_or_no_selection` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_selected_saved_playlist_draws_one_delete_list_row` (in `src/ui/views/tests/browse_context.rs`)
 - `a_hung_saved_list_resolution_reports_a_failed_songs_list` (in `src/ui/tests/save_list_tests.rs`)
 - `the_saved_list_resolution_shares_the_browse_fetch_bound` (in `src/ui/tests/save_list_tests.rs`)
 - `user_playlist_lines_round_trip_and_skip_the_malformed_ones` (in `src/settings/tests.rs`)

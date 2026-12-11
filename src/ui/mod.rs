@@ -543,6 +543,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             handlers::save_list::save_list_synced(player, &name, result)
         }
         Message::DeleteListSubmitted => handlers::save_list::delete_list_submitted(player),
+        Message::DeleteSelectedSavedList => handlers::save_list::delete_selected_saved_list(player),
         Message::UserPlaylistLoaded(songs) => {
             handlers::save_list::user_playlist_loaded(player, songs)
         }

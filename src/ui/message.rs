@@ -770,6 +770,13 @@ pub(crate) enum Message {
     // panel. Like the save row, it acts only while the Save list panel is
     // open and the flag is not persisted.
     DeleteListSubmitted,
+    // The Playlists context menu's `Delete list` row: removes the saved song
+    // list the selected sentinel row names, and that row. A no-op unless the
+    // Playlists view is showing, the selected row is a saved list's sentinel,
+    // and a saved list carries the row's name; a library playlist row is
+    // never removed. It schedules no work — the shared persist sweep stores
+    // the shortened saved lists — and the flag is not persisted.
+    DeleteSelectedSavedList,
     // One resolved saved song list: the ids were resolved to songs through
     // `resolve_song` (ids the library no longer answers are already dropped)
     // and the songs are to be shown in the shared songs list under

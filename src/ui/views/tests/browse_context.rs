@@ -4,14 +4,14 @@ use crate::ui::handlers::browse::context::context_rows_for;
 
 /// The context menu over a blank full-space base for the browse level `view`,
 /// laid out against the same window limits as the root view.
-fn context_element(view: &CurrentView) -> Element<'static, Message> {
-    super::super::view_browse_context_overlay(fill_base(), view)
+fn context_element(view: &CurrentView, saved_playlist_selected: bool) -> Element<'static, Message> {
+    super::super::view_browse_context_overlay(fill_base(), view, saved_playlist_selected)
 }
 
 /// The labels one browse level's context menu must draw: its action rows plus
 /// Close.
-fn expected_labels(view: &CurrentView) -> Vec<&'static str> {
-    context_rows_for(view)
+fn expected_labels(view: &CurrentView, saved_playlist_selected: bool) -> Vec<&'static str> {
+    context_rows_for(view, saved_playlist_selected)
         .into_iter()
         .map(|row| row.label)
         .collect()
@@ -27,8 +27,8 @@ fn context_menu_draws_the_heading_and_the_levels_rows() {
         CurrentView::AllSongs,
         CurrentView::Playlists,
     ] {
-        let labels = expected_labels(&view);
-        let mut element = context_element(&view);
+        let labels = expected_labels(&view, false);
+        let mut element = context_element(&view, false);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let texts: Vec<&str> = capture.texts().collect();
         for expected in [HEADING]
@@ -51,21 +51,53 @@ fn context_menu_draws_the_heading_and_the_levels_rows() {
     }
     // The songs level is the only one offering the list edits, so the levels'
     // row lists differ and the menu is not one fixed list.
-    assert_eq!(expected_labels(&CurrentView::Songs).len(), 7);
-    assert_eq!(expected_labels(&CurrentView::Artists).len(), 3);
-    assert_eq!(expected_labels(&CurrentView::Albums).len(), 3);
+    assert_eq!(expected_labels(&CurrentView::Songs, false).len(), 7);
+    assert_eq!(expected_labels(&CurrentView::Artists, false).len(), 3);
+    assert_eq!(expected_labels(&CurrentView::Albums, false).len(), 3);
     // The flat song lists offer File info but keep the browse buttons'
     // restriction: their Remove, Clear, and Save list buttons do not appear
     // there either.
-    assert_eq!(expected_labels(&CurrentView::AllSongs).len(), 4);
-    assert_eq!(expected_labels(&CurrentView::RecentlyPlayed).len(), 4);
+    assert_eq!(expected_labels(&CurrentView::AllSongs, false).len(), 4);
+    assert_eq!(
+        expected_labels(&CurrentView::RecentlyPlayed, false).len(),
+        4
+    );
+}
+
+#[test]
+fn a_selected_saved_playlist_draws_one_delete_list_row() {
+    let renderer = layout_capture::headless_renderer();
+    let labels = expected_labels(&CurrentView::Playlists, true);
+    assert_eq!(labels, ["Open", "Delete list", "Sort", "Reload"]);
+
+    let mut element = context_element(&CurrentView::Playlists, true);
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    let texts: Vec<&str> = capture.texts().collect();
+    assert_eq!(
+        texts.iter().filter(|text| **text == "Delete list").count(),
+        1,
+        "the saved-list menu must draw Delete list exactly once: {texts:?}"
+    );
+    assert_eq!(
+        labels.len() + 2,
+        texts.len(),
+        "a saved-list menu must draw only its action rows and Close: {texts:?}"
+    );
+
+    // The unsaved case keeps the menu it had: no Delete list row.
+    let mut element = context_element(&CurrentView::Playlists, false);
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    assert!(
+        !capture.texts().any(|text| text == "Delete list"),
+        "a library playlist row must draw no Delete list row"
+    );
 }
 
 #[test]
 fn context_rows_publish_their_action_and_close_from_close_and_backdrop() {
     let mut renderer = layout_capture::headless_renderer();
-    for row in context_rows_for(&CurrentView::Songs) {
-        let mut element = context_element(&CurrentView::Songs);
+    for row in context_rows_for(&CurrentView::Songs, false) {
+        let mut element = context_element(&CurrentView::Songs, false);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let point = capture.find(row.label);
         let messages = layout_capture::click_at(
@@ -94,7 +126,7 @@ fn context_rows_publish_their_action_and_close_from_close_and_backdrop() {
     // Close and the backdrop each dismiss the menu with one CloseBrowseContext
     // and run no action.
     for label in ["Close", "BACKDROP"] {
-        let mut element = context_element(&CurrentView::Songs);
+        let mut element = context_element(&CurrentView::Songs, false);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let point = if label == "BACKDROP" {
             iced::Point::new(2.0, capture.size().height - 2.0)

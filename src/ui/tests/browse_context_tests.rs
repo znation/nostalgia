@@ -178,14 +178,14 @@ fn the_close_row_and_escape_close_the_menu_without_running_an_action() {
 
 #[test]
 fn context_rows_for_lists_each_levels_actions() {
-    let actions = |view: &CurrentView| -> Vec<BrowseContextAction> {
-        handlers::browse::context::context_rows_for(view)
+    let actions = |view: &CurrentView, saved_playlist_selected: bool| -> Vec<BrowseContextAction> {
+        handlers::browse::context::context_rows_for(view, saved_playlist_selected)
             .into_iter()
             .map(|row| row.action)
             .collect()
     };
     assert_eq!(
-        actions(&CurrentView::Songs),
+        actions(&CurrentView::Songs, false),
         [
             BrowseContextAction::Open,
             BrowseContextAction::FileInfo,
@@ -202,7 +202,7 @@ fn context_rows_for_lists_each_levels_actions() {
     // their message is a no-op.
     for view in [CurrentView::AllSongs, CurrentView::RecentlyPlayed] {
         assert_eq!(
-            actions(&view),
+            actions(&view, false),
             [
                 BrowseContextAction::Open,
                 BrowseContextAction::FileInfo,
@@ -225,7 +225,7 @@ fn context_rows_for_lists_each_levels_actions() {
         CurrentView::Composers,
     ] {
         assert_eq!(
-            actions(&view),
+            actions(&view, false),
             [
                 BrowseContextAction::Open,
                 BrowseContextAction::Sort,
@@ -233,6 +233,52 @@ fn context_rows_for_lists_each_levels_actions() {
             ],
             "{view:?}"
         );
+    }
+}
+
+#[test]
+fn context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist() {
+    // The Playlists level's saved-list sentinel rows are the only place the
+    // menu offers a deletion: `Delete list` sits between Open and Sort.
+    let actions = |view: &CurrentView, saved: bool| -> Vec<BrowseContextAction> {
+        handlers::browse::context::context_rows_for(view, saved)
+            .into_iter()
+            .map(|row| row.action)
+            .collect()
+    };
+    assert_eq!(
+        actions(&CurrentView::Playlists, true),
+        [
+            BrowseContextAction::Open,
+            BrowseContextAction::DeleteList,
+            BrowseContextAction::Sort,
+            BrowseContextAction::Reload,
+        ]
+    );
+    // A library playlist row is not a saved list, so the flag only ever comes
+    // back false for it; the menu keeps its three rows.
+    assert_eq!(
+        actions(&CurrentView::Playlists, false),
+        [
+            BrowseContextAction::Open,
+            BrowseContextAction::Sort,
+            BrowseContextAction::Reload,
+        ]
+    );
+    // Every other level ignores the flag: only Playlists lists saved lists.
+    for view in [
+        CurrentView::Songs,
+        CurrentView::AllSongs,
+        CurrentView::RecentlyPlayed,
+        CurrentView::Artists,
+        CurrentView::Albums,
+        CurrentView::AllAlbums,
+        CurrentView::RecentlyAdded,
+        CurrentView::Genres,
+        CurrentView::Years,
+        CurrentView::Composers,
+    ] {
+        assert!(!actions(&view, true).contains(&BrowseContextAction::DeleteList));
     }
 }
 
@@ -433,6 +479,74 @@ fn a_reload_row_closes_the_menu_and_refetches() {
         "a Reload row must schedule the refetch"
     );
     assert_eq!(player.current_view, CurrentView::Artists);
+}
+
+#[test]
+fn a_delete_list_row_removes_the_selected_saved_playlist_and_closes_the_menu() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-1".to_string()],
+    }];
+    player.current_view = CurrentView::Playlists;
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    // The fetched library playlist is row 0 and the saved sentinel row 1.
+    let epoch = player.playlists.epoch;
+    let _ = right_press(&mut player, epoch, 1);
+    assert!(player.browse_context_open);
+
+    let task = run_context_action(
+        &mut player,
+        BrowseContextAction::DeleteList,
+        "DeleteSelectedSavedList",
+    );
+    assert_no_task(task);
+
+    assert!(player.saved_playlists.is_empty());
+    assert_eq!(player.playlists.items.len(), 1);
+    assert_eq!(player.playlists.items[0].id, "playlist-1");
+    assert!(player.playlists.selected().is_none());
+    assert!(!player.browse_context_open);
+}
+
+#[test]
+fn a_delete_list_row_changes_nothing_for_a_library_row_or_no_selection() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-1".to_string()],
+    }];
+    player.current_view = CurrentView::Playlists;
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    let rows = player.playlists.items.clone();
+
+    // No selection.
+    let task = update(&mut player, Message::DeleteSelectedSavedList);
+    assert_no_task(task);
+    assert_eq!(player.saved_playlists.len(), 1);
+    assert_eq!(player.playlists.items, rows);
+
+    // A library playlist row selected: the library is read-only.
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    let task = update(&mut player, Message::DeleteSelectedSavedList);
+    assert_no_task(task);
+    assert_eq!(player.saved_playlists.len(), 1);
+    assert_eq!(player.playlists.items, rows);
+
+    // The saved row selected, but another view showing.
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    player.current_view = CurrentView::Songs;
+    let task = update(&mut player, Message::DeleteSelectedSavedList);
+    assert_no_task(task);
+    assert_eq!(player.saved_playlists.len(), 1);
+    assert_eq!(player.playlists.items, rows);
 }
 
 #[test]

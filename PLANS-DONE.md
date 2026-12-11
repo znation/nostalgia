@@ -5,6 +5,110 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Delete a saved song list from the Playlists view's context menu (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** Every Playlists row that is a saved song list can be opened, sorted, and reloaded, but
+it cannot be deleted from the view that lists it: the only removal is the Save list panel's
+`Delete` button, which requires knowing the name and typing it. Add a `Delete list` row to the
+Playlists view's right-click context menu when the right-pressed row is a saved song list's
+sentinel row, so that row can be removed directly. A library playlist row (an Apple Music
+playlist whose id is not `SAVED_PLAYLIST_ROW_ID`) is not a saved list and must not offer the row:
+the library integration is read-only. Deleting a saved list removes exactly that local list and
+its Playlists row, persists through the existing settings sweep, and sends nothing to Apple Music.
+
+**Approach.**
+
+- `src/ui/message/context.rs`: add `DeleteList` to `BrowseContextAction`, documented as removing
+the saved song list the menu was opened on and publishing the new message; no payload.
+- `src/ui/handlers/browse/context.rs`: change `context_rows_for` to
+  `context_rows_for(view: &CurrentView, saved_playlist_selected: bool)`. Keep every existing row's
+  position. For `CurrentView::Playlists` with `saved_playlist_selected`, insert
+  `("Delete list", BrowseContextAction::DeleteList)` after `Open` and before `Sort`; every other
+  view and the false case keep today's list. Map `DeleteList` to
+  `Message::DeleteSelectedSavedList` in `browse_context_action`. Update the function's doc comment
+  to state the guard: the row is drawn only when the showing level is Playlists and the selected
+  row is a saved list's sentinel, so a library playlist row never draws a no-op.
+- `src/ui/views/browse_context.rs`: give `view_browse_context_overlay` a third parameter
+  `saved_playlist_selected: bool` and pass it through to `context_rows_for`; the row renders with
+  the existing `labeled_button`, so the menu's geometry, heading, and styling do not change.
+- `src/ui/screen/overlay.rs`: where it calls `view_browse_context_overlay`, compute the flag from
+  `player.current_view == CurrentView::Playlists` and the selected row:
+  `player.playlists.selected()` -> `player.playlists.items.get(index)` -> `row.id == SAVED_PLAYLIST_ROW_ID`.
+  Import `SAVED_PLAYLIST_ROW_ID` as needed.
+- `src/ui/message.rs`: add `DeleteSelectedSavedList` beside `DeleteListSubmitted`, documented as
+  the Playlists context menu's `Delete list` row: it acts only on a selected saved-list sentinel
+  row, removes that local saved list and its row, and is not persisted on its own. Route it in
+  `src/ui/mod.rs` beside `Message::DeleteListSubmitted` to
+  `handlers::save_list::delete_selected_saved_list`.
+- `src/ui/handlers/save_list.rs`: add
+  `pub(in crate::ui) fn delete_selected_saved_list(player: &mut WinampPlayer) -> Task<Message>`.
+  It is a no-op unless `player.current_view == CurrentView::Playlists`, the selected row exists,
+  that row's id is `SAVED_PLAYLIST_ROW_ID`, and `saved_playlist_index(player, &row.name)` finds the
+  saved entry (a stale row changes nothing). Then remove the entry from
+  `player.saved_playlists` and call `player.playlists.remove_selected_row()`, which drops the row,
+  its cached title/label, and the selection together and keeps a sorted Playlists view's
+  permutation consistent. Return `Task::none()`: no fetch, no Apple Music request, and no panel
+  opens; the shared persist sweep sees the shortened `saved_playlists`. Import
+  `SAVED_PLAYLIST_ROW_ID` and extend the module doc comment to name the view deletion beside the
+  panel's `delete_list_submitted`.
+- Tests:
+  - `src/ui/tests/browse_context_tests.rs`: update the `context_rows_for` call sites for the new
+    bool (existing assertions pass `false`). Add
+    `context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist`: Playlists with
+    `true` yields `Open, Delete list, Sort, Reload`; Playlists with `false` and every other view
+    with `true` keep their current lists. Add
+    `a_delete_list_row_removes_the_selected_saved_playlist_and_closes_the_menu`: load Playlists
+    with one library playlist and one saved list through `Message::PlaylistsLoaded`, right-press
+    the sentinel row, choose the action with `run_context_action` (expecting
+    `DeleteSelectedSavedList`), and assert the saved list is gone, the Playlists rows are the
+    library row alone, no row is selected, and the menu is closed. Add a companion no-op test
+    for a right-pressed library playlist row and for no selection.
+  - `src/ui/tests/save_list_tests.rs`: add
+    `delete_selected_saved_list_removes_the_row_and_the_saved_entry` (two saved lists plus one
+    library playlist; delete the selected sentinel by dispatching the message directly; the
+    other saved list keeps its name/ids and its row order, the count drops by one) and
+    `delete_selected_saved_list_is_a_noop_off_the_playlists_view_or_without_a_saved_selection`.
+  - `src/ui/views/tests/browse_context.rs`: pass the new bool in `context_element`; keep the
+    existing Playlists case at `false` and add a case with `true` whose labels are exactly the
+    four rows plus `Close`, with `Delete list` drawn once.
+- `docs/usage.md`: in the right-click context-menu paragraph, state that Playlists rows which are
+  saved lists (the ones below the library's playlists) also offer `Delete list`, while library
+  playlist rows do not; choosing it closes the menu and removes that saved list and its row, is
+  not offered for a list that is not saved locally, and sends nothing to Apple Music. Mention the
+  same removal in the Playlists view paragraph and point at the Save list panel's `Delete` button
+  as the by-name route.
+- `docs/invariants.md`: in `## Saved playlists`, record that the Playlists context menu removes a
+  selected sentinel row's saved list and row in place, persists it, and leaves library playlists,
+  playback, and the showing songs untouched; in `## Browse row context menu`, record the new
+  conditional row, its message, and its guard, and add the new test names to both `**Pinned by.**`
+  lists. Update the sentence that lists the actions each level offers.
+- The visible change is one row in an existing modal: compare the widened Playlists menu against
+  `winamp-screenshots/winamp-2.95-stack.png` for palette and bevels; the menu itself is
+  Nostalgia's existing `panel_heading`/`labeled_button` modal and gets no new styling.
+
+**Files touched.** `src/ui/message/context.rs`, `src/ui/message.rs`, `src/ui/mod.rs`,
+`src/ui/handlers/browse/context.rs`, `src/ui/handlers/save_list.rs`, `src/ui/views/browse_context.rs`,
+`src/ui/screen/overlay.rs`, `src/ui/tests/browse_context_tests.rs`, `src/ui/tests/save_list_tests.rs`,
+`src/ui/views/tests/browse_context.rs`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- Right-pressing a saved-list row in the Playlists view opens the context menu with `Open`,
+  `Delete list`, `Sort`, `Reload`, and `Close`. Choosing `Delete list` closes the menu, removes
+  exactly that saved list from the settings snapshot, and removes its row from the showing
+  Playlists list; the list footer's count drops by one, the remaining rows keep their order and
+  names, and no row stays selected. Reopening or refetching Playlists after the next settings
+  sweep does not bring the deleted row back.
+- Right-pressing a library playlist row, or any non-Playlists browse row, draws no `Delete list`
+  row. Dispatching `DeleteSelectedSavedList` with a library playlist selected, no selection, or
+  another view showing changes neither `saved_playlists` nor the Playlists rows.
+- Deleting a saved list leaves the showing songs, playback, the current view, the played history,
+  the browse cache, and every other saved list untouched, and schedules no Apple Music request or
+  browse fetch.
+- The Save list panel's existing by-name `Delete` flow, the `user_playlist=` codec, and
+  `SavedPlaylist`'s shape are unchanged; `docs/usage.md` and `docs/invariants.md` carry the new
+  behavior, and `make check` passes.
+
 ### Remote control: toggle equalizer processing and AUTO with `--eq-processing` and `--eq-auto` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** `--equalizer` toggles only the docked equalizer section, so a script still cannot flip the

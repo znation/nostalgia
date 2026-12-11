@@ -30,10 +30,16 @@ fn rows_are_songs(view: &CurrentView) -> bool {
 /// `Remove`, `Clear`, and `Save list` — the same levels
 /// `handlers::browse::ordering::remove_selected`, `remove_all`, and
 /// `save_list::can_save_showing_list` restrict those three buttons to, so a
-/// menu row is never drawn where its message would be a no-op. Pure, and
-/// shared with the view, so the panel draws exactly the actions the handler
-/// runs for the showing level.
-pub(in crate::ui) fn context_rows_for(view: &CurrentView) -> Vec<BrowseContextRow> {
+/// menu row is never drawn where its message would be a no-op. The Playlists
+/// level, when `saved_playlist_selected` says the menu was opened on a saved
+/// list's sentinel row, adds `Delete list` between `Open` and `Sort`; a
+/// library playlist row never draws it, because the library integration is
+/// read-only. Pure, and shared with the view, so the panel draws exactly the
+/// actions the handler runs for the showing level.
+pub(in crate::ui) fn context_rows_for(
+    view: &CurrentView,
+    saved_playlist_selected: bool,
+) -> Vec<BrowseContextRow> {
     let songs_level = matches!(view, CurrentView::Songs);
     let mut rows = vec![BrowseContextRow {
         label: "Open",
@@ -54,6 +60,12 @@ pub(in crate::ui) fn context_rows_for(view: &CurrentView) -> Vec<BrowseContextRo
             ]
             .map(|(label, action)| BrowseContextRow { label, action }),
         );
+    }
+    if matches!(view, CurrentView::Playlists) && saved_playlist_selected {
+        rows.push(BrowseContextRow {
+            label: "Delete list",
+            action: BrowseContextAction::DeleteList,
+        });
     }
     rows.push(BrowseContextRow {
         label: "Sort",
@@ -111,6 +123,7 @@ pub(in crate::ui) fn browse_context_action(
         BrowseContextAction::FileInfo => Message::ToggleFileInfo,
         BrowseContextAction::Remove => Message::RemoveSelectedBrowse,
         BrowseContextAction::Clear => Message::RemoveAllBrowse,
+        BrowseContextAction::DeleteList => Message::DeleteSelectedSavedList,
         BrowseContextAction::Sort => Message::ToggleSortMenu,
         BrowseContextAction::SaveList => Message::ToggleSaveList,
         BrowseContextAction::Reload => Message::ReloadLibrary,

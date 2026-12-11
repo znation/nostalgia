@@ -3,7 +3,7 @@
 //! shaded.
 
 use crate::ui::player::CurrentView;
-use crate::ui::{message::Message, player::WinampPlayer, views};
+use crate::ui::{SAVED_PLAYLIST_ROW_ID, message::Message, player::WinampPlayer, views};
 use iced::Element;
 
 /// The OPTIONS menu's current toggle state: the player's layout flags, plus
@@ -124,7 +124,17 @@ pub(super) fn apply_overlays<'a>(
         return views::view_sort_menu_overlay(base, &player.current_view);
     }
     if player.browse_context_open {
-        return views::view_browse_context_overlay(base, &player.current_view);
+        let saved_playlist_selected = player.current_view == CurrentView::Playlists
+            && player
+                .playlists
+                .selected()
+                .and_then(|index| player.playlists.items.get(index))
+                .is_some_and(|row| row.id == SAVED_PLAYLIST_ROW_ID);
+        return views::view_browse_context_overlay(
+            base,
+            &player.current_view,
+            saved_playlist_selected,
+        );
     }
     if player.jump_file_visible {
         return match player.current_view {

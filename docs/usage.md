@@ -161,7 +161,10 @@ opens a flat list of every song in the library, whose rows play like any other s
 second opens a flat list of every album, sorted by album title then artist ignoring case, whose rows open that album's songs, the third opens a
 flat list of every playlist, whose rows open that playlist's songs (the song lists you saved with
 `Save list` list beneath them, each opening its saved songs, numbered from 1 and counted in the
-footer like any song list, and Back from them returns to Playlists), the fourth lists the library's genres (described below), the fifth lists the library's release years (described below), the sixth lists the library's composers (described below), the seventh lists the library's
+footer like any song list, and Back from them returns to Playlists; a saved list's row also offers
+`Delete list` in its right-click menu, while a library playlist row offers no deletion, and the
+Save list panel's `Delete` button is the by-name way to remove a saved list), the fourth lists the
+library's genres (described below), the fifth lists the library's release years (described below), the sixth lists the library's composers (described below), the seventh lists the library's
 recently added albums newest first (the sample library's albums in reverse order when
 signed out), whose rows open that album's songs, and the eighth lists the songs you played most recently
 first (while signed out, the songs whose plays committed this run, newest first — the sample
@@ -188,11 +191,15 @@ headings read `BROWSE`, and its rows are the browse button row's own actions. Ev
 `File info`, which opens the File info panel for the row you right-clicked — the same panel Alt+3
 toggles — and the other levels omit it. The shared songs list (the `Songs` view) also offers
 `Remove`, `Clear`, and `Save list`, the same three the button row restricts to that view, and the
-other levels leave them out. Choosing a row closes the menu and does exactly what pressing that
+other levels leave them out. The Playlists level also offers `Delete list` on a saved list's row —
+one of the saved lists below the library's playlists — and not on a library playlist row: choosing
+it closes the menu and removes exactly that saved list and its Playlists row, persists the
+shortened list, and sends nothing to Apple Music, and a row whose list is not saved locally is not
+offered it. Choosing a row closes the menu and does exactly what pressing that
 button does — `Open` opens the row you right-clicked (playing the song on a song list, drilling in
 elsewhere), `File info` opens the File info panel for that row's song with playback unchanged,
 `Sort` opens the Sort panel over the same list without reordering anything, `Save list` opens the
-naming panel, `Reload`
+naming panel, `Delete list` removes that saved list and its row, `Reload`
 refetches the library and returns to Artists — and each action keeps its own rules, so `Save list` over
 a loading list opens nothing. The right press itself plays and fetches nothing and changes no view: it
 selects the row and opens the menu, and a press rendered before the list was replaced selects nothing

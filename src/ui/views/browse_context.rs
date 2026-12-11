@@ -24,11 +24,15 @@ pub(in crate::ui) const HEADING: &str = "BROWSE";
 /// [`Message::BrowseContextAction`] with its own action, and a `Close` row.
 /// The backdrop and `Close` publish [`Message::CloseBrowseContext`], and
 /// Escape closes the menu through the shared transient-panel closer without
-/// running an action. Like the Sort panel the menu maps `base` to
-/// [`Message::Ignored`], so a covered control cannot act behind it.
+/// running an action. `saved_playlist_selected` adds the Playlists level's
+/// `Delete list` row when the right-pressed row is a saved list's sentinel;
+/// the caller computes it, so a library playlist row draws no such row. Like
+/// the Sort panel the menu maps `base` to [`Message::Ignored`], so a covered
+/// control cannot act behind it.
 pub fn view_browse_context_overlay<'a>(
     base: Element<'a, Message>,
     view: &CurrentView,
+    saved_playlist_selected: bool,
 ) -> Element<'a, Message> {
     // The menu keeps the Sort panel's tighter 8-px row spacing rather than the
     // naming panels' 10-px body, so it starts from a bare Column and shares
@@ -37,7 +41,9 @@ pub fn view_browse_context_overlay<'a>(
         .spacing(8)
         .align_x(iced::alignment::Horizontal::Center)
         .push(panel_heading(HEADING));
-    for BrowseContextRow { label, action } in handlers::browse::context::context_rows_for(view) {
+    for BrowseContextRow { label, action } in
+        handlers::browse::context::context_rows_for(view, saved_playlist_selected)
+    {
         content = content.push(labeled_button(label, Message::BrowseContextAction(action)));
     }
     content = content.push(labeled_button("Close", Message::CloseBrowseContext));

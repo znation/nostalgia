@@ -57,6 +57,25 @@ fn player_showing_songs() -> (WinampPlayer, Arc<Mutex<AppState>>) {
     (player, state)
 }
 
+/// A player showing the Playlists view: one fetched library playlist, then one
+/// sentinel row per saved list name in `names`.
+fn player_showing_playlists(names: &[&str]) -> (WinampPlayer, Arc<Mutex<AppState>>) {
+    let (mut player, state) = test_player();
+    player.saved_playlists = names
+        .iter()
+        .map(|name| crate::settings::SavedPlaylist {
+            name: (*name).to_string(),
+            song_ids: vec!["song-1".to_string()],
+        })
+        .collect();
+    player.current_view = CurrentView::Playlists;
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    (player, state)
+}
+
 // The button is a no-op like Sort's no-ops: off the shared songs list, and
 // while the list is loading, failed, or empty, it opens no panel, schedules
 // no work, and saves nothing.
@@ -319,6 +338,62 @@ fn delete_list_submitted_removes_the_named_saved_list() {
         kept.song_ids,
         vec!["song-2".to_string(), "song-3".to_string()]
     );
+}
+
+// The Playlists context menu's `Delete list` row removes the selected saved
+// list and its sentinel row in place, leaving the library row, the other
+// saved list, its ids, and its row order untouched; the selection goes with
+// the row and the view stays Playlists.
+#[test]
+fn delete_selected_saved_list_removes_the_row_and_the_saved_entry() {
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive", "Evening Drive"]);
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 2 });
+    let library_row = player.playlists.items[0].clone();
+    let first_saved_row = player.playlists.items[1].clone();
+
+    let task = update(&mut player, Message::DeleteSelectedSavedList);
+    assert_no_task(task);
+
+    assert_eq!(player.saved_playlists.len(), 1);
+    assert_eq!(player.saved_playlists[0].name, "Morning Drive");
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        vec!["song-1".to_string()]
+    );
+    assert_eq!(player.playlists.items, vec![library_row, first_saved_row]);
+    assert_eq!(player.playlists.items[1].id, SAVED_PLAYLIST_ROW_ID);
+    assert_eq!(player.playlists.items[1].name, "Morning Drive");
+    assert!(player.playlists.selected().is_none());
+    assert_eq!(player.current_view, CurrentView::Playlists);
+}
+
+// The context row is a no-op with no selection, on a library playlist row
+// (the library is read-only), and while another view is showing.
+#[test]
+fn delete_selected_saved_list_is_a_noop_off_the_playlists_view_or_without_a_saved_selection() {
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive"]);
+    let saved = player.saved_playlists.clone();
+    let rows = player.playlists.items.clone();
+
+    let task = update(&mut player, Message::DeleteSelectedSavedList);
+    assert_no_task(task);
+    assert_eq!(player.saved_playlists, saved);
+    assert_eq!(player.playlists.items, rows);
+
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    let task = update(&mut player, Message::DeleteSelectedSavedList);
+    assert_no_task(task);
+    assert_eq!(player.saved_playlists, saved);
+    assert_eq!(player.playlists.items, rows);
+
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    player.current_view = CurrentView::Songs;
+    let task = update(&mut player, Message::DeleteSelectedSavedList);
+    assert_no_task(task);
+    assert_eq!(player.saved_playlists, saved);
+    assert_eq!(player.playlists.items, rows);
 }
 
 // Deleting refuses inline and removes nothing: an empty box keeps the panel

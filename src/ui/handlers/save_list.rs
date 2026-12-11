@@ -1,6 +1,8 @@
 //! The `Save list` button's naming panel and the saved song lists' open path:
-//! saving the showing song list's ids under a name, and resolving a saved
-//! list's ids back to songs when its Playlists row opens.
+//! saving the showing song list's ids under a name, deleting a list by name
+//! from that panel, deleting the selected list from the Playlists view's
+//! context menu, and resolving a saved list's ids back to songs when its
+//! Playlists row opens.
 //!
 //! Saving mirrors the equalizer's Save preset panel (see [`super::save_preset`]),
 //! because the two are the same naming-panel shape over different payloads:
@@ -22,7 +24,7 @@ use crate::ui::views::{
     SAVE_LIST_LINE_BREAK_NAME_NOTE, SAVE_LIST_NO_SUCH_NOTE, SAVE_LIST_SYNC_AUTH_NOTE,
     SAVE_LIST_SYNC_FAILED_NOTE, SAVE_LIST_SYNC_SAVING_NOTE, SAVE_LIST_SYNC_SUCCESS_NOTE,
 };
-use crate::ui::{CurrentView, Message, SongsOrigin, WinampPlayer};
+use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
 
 use super::browse::selection::show_group_songs;
 use super::browse::switch_view;
@@ -255,6 +257,38 @@ pub(in crate::ui) fn delete_list_submitted(player: &mut WinampPlayer) -> Task<Me
     } else {
         player.save_list_note = Some(SAVE_LIST_NO_SUCH_NOTE);
     }
+    Task::none()
+}
+
+/// The Playlists context menu's `Delete list` row: remove the saved song list
+/// the selected sentinel row names, and that row. A no-op unless the Playlists
+/// view is showing, a row is selected, that row is a saved list's sentinel,
+/// and a saved list still carries the row's name (a stale row changes
+/// nothing). The entry leaves `saved_playlists` and the showing list drops its
+/// row — cached title and label and the selection with it, keeping a sorted
+/// view's permutation consistent — in place. Returns no task: no fetch, no
+/// Apple Music request, and no panel open. The shared persist sweep stores the
+/// shortened `user_playlist=` lines afterwards, exactly as
+/// [`delete_list_submitted`] does. The showing songs, playback, and every
+/// other saved list are untouched.
+pub(in crate::ui) fn delete_selected_saved_list(player: &mut WinampPlayer) -> Task<Message> {
+    if player.current_view != CurrentView::Playlists {
+        return Task::none();
+    }
+    let Some(index) = player.playlists.selected() else {
+        return Task::none();
+    };
+    let Some(row) = player.playlists.items.get(index) else {
+        return Task::none();
+    };
+    if row.id != SAVED_PLAYLIST_ROW_ID {
+        return Task::none();
+    }
+    let Some(saved_index) = saved_playlist_index(player, &row.name) else {
+        return Task::none();
+    };
+    player.saved_playlists.remove(saved_index);
+    player.playlists.remove_selected_row();
     Task::none()
 }
 
