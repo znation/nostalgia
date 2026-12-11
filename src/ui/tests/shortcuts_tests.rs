@@ -197,6 +197,45 @@ fn ctrl_p_opens_and_closes_the_preferences_panel() {
     assert!(player.preferences_open);
 }
 
+// Ctrl+L is the Play URL panel's keyboard route: the same toggle the OPTIONS
+// menu's row publishes. It opens, a second press closes, and while shaded it
+// restores the window before opening the panel.
+#[test]
+fn ctrl_l_opens_and_closes_the_play_url_panel() {
+    use iced::keyboard::{Event, Key, Modifiers, key};
+
+    let (mut player, _state) = player_with_window_id();
+    assert!(!player.play_url_open);
+
+    let ctrl_l = || Event::KeyPressed {
+        key: Key::Character("l".into()),
+        modified_key: Key::Character("l".into()),
+        physical_key: key::Physical::Code(key::Code::KeyL),
+        location: iced::keyboard::Location::Standard,
+        modifiers: Modifiers::CTRL,
+        text: None,
+        repeat: false,
+    };
+    let message = || {
+        let message =
+            super::shortcuts::message_for(ctrl_l()).expect("Ctrl+L must map to a message");
+        assert!(matches!(message, Message::TogglePlayUrl));
+        message
+    };
+
+    assert_message_schedules_work(&mut player, message());
+    assert!(player.play_url_open);
+    assert!(player.play_url_url.is_empty());
+
+    assert_message_schedules_no_work(&mut player, message());
+    assert!(!player.play_url_open);
+
+    shade_with_known_size(&mut player);
+    assert_message_schedules_work(&mut player, message());
+    assert!(!player.shaded, "Ctrl+L must restore the window first");
+    assert!(player.play_url_open);
+}
+
 #[test]
 fn t_toggles_the_time_display_from_the_keyboard() {
     use iced::keyboard::{Event, Key, Modifiers, key};

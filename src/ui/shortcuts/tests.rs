@@ -272,6 +272,41 @@ fn a_saved_preferences_chord_replaces_ctrl_p() {
 }
 
 #[test]
+fn a_saved_play_url_chord_replaces_ctrl_l() {
+    let mut keymap = Keymap::default();
+    assert!(keymap.set("play-url", "ctrl+shift+u"));
+    assert!(matches!(
+        message_for_with(
+            &keymap,
+            key_pressed(
+                Key::Character("u".into()),
+                Modifiers::CTRL | Modifiers::SHIFT
+            )
+        ),
+        Some(Message::TogglePlayUrl)
+    ));
+    assert!(
+        message_for_with(
+            &keymap,
+            key_pressed(Key::Character("l".into()), Modifiers::CTRL)
+        )
+        .is_none(),
+        "Ctrl+L must stop answering after the move"
+    );
+
+    let mut unbound = Keymap::default();
+    assert!(unbound.set("play-url", ""));
+    assert!(
+        message_for_with(
+            &unbound,
+            key_pressed(Key::Character("l".into()), Modifiers::CTRL)
+        )
+        .is_none(),
+        "an empty value must unbind Ctrl+L"
+    );
+}
+
+#[test]
 fn message_for_maps_each_bound_letter() {
     assert_letter_bindings(|letter| {
         message_for(key_pressed(Key::Character(letter.into()), Modifiers::NONE))
@@ -670,6 +705,27 @@ fn message_for_maps_ctrl_p_to_preferences() {
         Modifiers::CTRL | Modifiers::LOGO,
     ] {
         assert_unbound!(Key::Character("p".into()), modifiers);
+    }
+}
+
+#[test]
+fn message_for_maps_ctrl_l_to_play_url() {
+    for character in ["l", "L"] {
+        assert_maps!(
+            Key::Character(character.into()),
+            Modifiers::CTRL => Message::TogglePlayUrl
+        );
+    }
+    for modifiers in [
+        Modifiers::NONE,
+        Modifiers::SHIFT,
+        Modifiers::ALT,
+        Modifiers::LOGO,
+        Modifiers::CTRL | Modifiers::SHIFT,
+        Modifiers::CTRL | Modifiers::ALT,
+        Modifiers::CTRL | Modifiers::LOGO,
+    ] {
+        assert_unbound!(Key::Character("l".into()), modifiers);
     }
 }
 

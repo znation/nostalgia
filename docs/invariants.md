@@ -916,7 +916,7 @@ extended with the Page Up and Page Down one-page scrolling.
 **Guarantee.** The settings file's `key-<action>=<keysym>` rows may move a configurable classic
 binding or, with an empty value, unbind it. The action names are the settings keymap's table
 (`previous`, `play`, `pause`, `stop`, `fade-out`, `next`, `repeat`, `shuffle`, `always-on-top`,
-`time-display`, `equalizer-panel`, `preferences`, `jump-file`, `open-selected`, `back`, `remove-selected`,
+`time-display`, `equalizer-panel`, `preferences`, `jump-file`, `play-url`, `open-selected`, `back`, `remove-selected`,
 `scroll-top`, `scroll-bottom`, `scroll-page-down`, `scroll-page-up`, `reload-library`,
 `volume-up`, `volume-down`, `seek-backward`, `seek-forward`, `search`, `first-track`,
 `last-track`, `reverse-browse`, `randomize-browse`, `window-shade`, `jump-time`,
@@ -3502,7 +3502,10 @@ library does not name, such as an internet radio stream:
 - `handlers::play_url::toggle_play_url` flips `WinampPlayer::play_url_open`. Opening closes every
   other transient panel through `close_transient_panels`, starts with an empty box, focuses the
   box, and while `shaded` holds first calls `toggle_window_shade`; the flag is layout-only and
-  never persisted, and opening any other panel closes it.
+  never persisted, and opening any other panel closes it. Ctrl+L is the row's keyboard route:
+  the configurable keymap's `play-url` action defaults to it, and `shortcuts::action_message`
+  maps the action to `Message::TogglePlayUrl`, so the chord and any saved override publish the
+  same toggle as the menu row.
 - The panel draws through the shared `views::modal::view_naming_panel` with no `Delete` message
   (`views::modal::NamingPanel`'s `delete` field is `Option<Message>`; the two Save panels wrap
   theirs in `Some`), so its button row reads `Save`, `Close`. `Save` and Enter publish
@@ -3539,6 +3542,9 @@ and the overlay assembly in `src/ui/screen/overlay.rs`.
 - `toggle_play_url_opens_the_panel_and_closes_the_others` (in `src/ui/tests/play_url_tests.rs`)
 - `toggle_play_url_closes_the_options_menu` (in `src/ui/tests/play_url_tests.rs`)
 - `play_url_row_publishes_toggle_between_jump_file_and_file_info` (in `src/ui/tests/play_url_tests.rs`)
+- `message_for_maps_ctrl_l_to_play_url` (in `src/ui/shortcuts/tests.rs`)
+- `a_saved_play_url_chord_replaces_ctrl_l` (in `src/ui/shortcuts/tests.rs`)
+- `ctrl_l_opens_and_closes_the_play_url_panel` (in `src/ui/tests/shortcuts_tests.rs`)
 - `play_url_changed_stores_the_text_and_clears_the_note` (in `src/ui/tests/play_url_tests.rs`)
 - `blank_submit_keeps_the_panel_open_and_plays_nothing` (in `src/ui/tests/play_url_tests.rs`)
 - `a_played_url_resets_the_position_readout_the_previous_song_filled` (in `src/ui/tests/play_url_tests.rs`)

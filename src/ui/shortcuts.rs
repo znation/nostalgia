@@ -25,8 +25,9 @@ use crate::settings::keymap::{ACTIONS, ChordKey, KeyChord, Keymap};
 /// list, Ctrl+F to focus the `Search library` box, Ctrl+Z and Ctrl+B to play
 /// the first and last song of the showing list, Ctrl+R to reverse the showing
 /// list, Ctrl+Shift+R to shuffle it, Ctrl+W to toggle window-shade mode, Ctrl+P
-/// to open and close the Preferences panel, Ctrl+J to flip the Jump to time
-/// panel, Ctrl+A and Ctrl+T to repeat the classic
+/// to open and close the Preferences panel, Ctrl+L to open and close the Play
+/// URL panel, Ctrl+J to flip the Jump to time panel, Ctrl+A and Ctrl+T to
+/// repeat the classic
 /// always-on-top and elapsed/remaining toggles, Ctrl+V to arm Stop after
 /// current, Ctrl+Shift+Delete to clear the showing songs list, Ctrl+Up and
 /// Ctrl+Down to step the browse selection bar, Ctrl+F1 to open the About panel,
@@ -300,6 +301,7 @@ fn action_message(action: &str) -> Option<Message> {
         "equalizer-panel" => Some(Message::ToggleEqualizerPanel),
         "preferences" => Some(Message::TogglePreferences),
         "jump-file" => Some(Message::ToggleJumpFile),
+        "play-url" => Some(Message::TogglePlayUrl),
         "open-selected" => Some(Message::OpenSelected),
         "back" => Some(Message::Back),
         "remove-selected" => Some(Message::RemoveSelectedBrowse),
@@ -452,7 +454,8 @@ fn numpad_shortcut(key: &Key, location: Location, modifiers: Modifiers) -> Optio
 /// Apart from Ctrl+F, Ctrl+Z (play the first song), Ctrl+B (play the last
 /// song), Ctrl+R (reverse the showing list), Ctrl+Shift+R (shuffle it),
 /// Ctrl+Shift+Delete (clear the showing songs list), Ctrl+P (open and close the
-/// Preferences panel), Ctrl+J (flip the Jump to time panel), Ctrl+W (toggle
+/// Preferences panel), Ctrl+L (open and close the Play URL panel), Ctrl+J
+/// (flip the Jump to time panel), Ctrl+W (toggle
 /// window-shade mode), Ctrl+A and Ctrl+T (repeat the classic always-on-top and
 /// elapsed/remaining toggles), Ctrl+V (arm Stop
 /// after current), Ctrl+Up and Ctrl+Down (step the browse selection bar one row

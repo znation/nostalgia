@@ -207,6 +207,10 @@ pub(crate) const ACTIONS: &[ActionDef] = &[
         defaults: &[chord(character('j'))],
     },
     ActionDef {
+        name: "play-url",
+        defaults: &[controlled(character('l'))],
+    },
+    ActionDef {
         name: "open-selected",
         defaults: &[chord(named("enter"))],
     },
