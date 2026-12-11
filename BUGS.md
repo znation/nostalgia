@@ -20,31 +20,30 @@ window occupies y 0..115, the equalizer y 116..231, and the playlist y 232..347.
 All eight entries from that pass are in Fixed, so this preamble describes no entry
 now open here.
 
-### A refused output-device pick is saved and shown as selected although the worker kept the old device (found by the bugfix role 2026-12-11)
+### A device pick that times out is shown as refused and left unsaved although the worker may switch later (found by the bugfix role 2026-12-11)
 
-**Symptom:** Picking an output device whose sink fails to open (for example a
-USB headset unplugged between enumeration and the pick) highlights that device in
-Preferences and persists it as `audio_device=<name>`, while the worker logs the
-refusal and keeps playing on the old device. The Preferences row shows no error,
-so the panel claims a device that is not actually in use.
+**Symptom:** Picking an output device while a preview download is in flight can
+draw `switching the output device timed out` in the Preferences row and leave
+`audio_device=` unchanged, yet the worker handles the queued `SetDevice` after
+the download and moves playback to the picked device. The row then denies a
+device that is in use, the mirror image of the bug just fixed.
 
-**Reproduce:** With a device that enumerates but refuses to open, trigger
-`Message::PreferencesDevicePicked("<name>")`. `RodioOutput::set_output_device`
-sends `Command::SetDevice` over the worker channel and returns `Ok` as soon as the
-send succeeds; the worker then logs `set_device_failure_report` and leaves
-`device_name` and the player untouched. The handler's `Ok` arm stores
-`player.audio_device = Some(name)` and the settings snapshot saves it.
+**Reproduce:** Start a `Play` whose download stalls (up to
+`preview::PREVIEW_TIMEOUT`, 30 s), then trigger
+`Message::PreferencesDevicePicked("<name>")`. The worker is inside the download
+and cannot take the `SetDevice` off the channel. `RodioOutput::set_output_device`
+waits `DEVICE_OPEN_TIMEOUT` (5 s), reports a timeout, and the handler stores no
+pick; when the download finishes, the worker opens the named device.
 
-**Suspected cause:** `SetDevice` is the one device command with no reply channel,
-while `OutputDevices` already answers over one. The UI therefore cannot tell a
-worker-side refusal from acceptance, so the documented "refused pick keeps the old
-device and shows the backend's error as the row's note" only holds for the
-test fake that fails the synchronous send. The plan expected `set_output_device`
-to return the refusal.
+**Suspected cause:** The bounded reply covers the worker's whole queue, not just
+the device open. The worker's reply is correct and prompt once it reaches the
+command; the caller cannot distinguish "still queued behind a download" from
+"refused".
 
-**Fix direction:** Give `SetDevice` a bounded reply (as `OutputDevices` has) and
-have the Preference pick store and save the device only on acceptance, showing the
-refusal in `preferences_device_note`; boot-time adoption should keep logging the
-refusal without blocking startup longer than the device bound.
+**Fix direction:** Keep the refusal reply, but do not report a timeout as a
+refusal: either carry a distinct timed-out outcome that leaves the row's note
+honest without claiming the old device is current, or take the device commands
+off the download's critical path. A test should pin whichever distinction is
+chosen.
 
 ## Fixed

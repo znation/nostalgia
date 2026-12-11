@@ -4383,14 +4383,20 @@ a named open matches one of those names exactly, and a name no device answers is
 it. The worker keeps the current device name and the URL of the preview it last installed. A
 `SetDevice` opens the new sink, stops and drops the old player, installs a fresh player, and — when
 a preview is loaded — re-fetches and installs it through the normal play path, so gain, balance,
-and equalizer carry over and the loaded preview restarts from its beginning on the new device. A
-refused device logs `set_device_failure_report(name, error)` and leaves the current player
-sounding; picking the current device changes nothing. A `Stop` clears the remembered URL, and a
-failed play clears it too. Opening the Preferences panel asks the backend for the device list; a
-refused pick keeps the old device and shows the backend's error as the row's note. A saved
-`audio_device=` line is sent once at boot by `adopt_saved_settings`; a refused saved name is
-logged while the default keeps playing and the line stays in the file. The settings codec writes
-`audio_device=<name>` only when the value is set and reads it back verbatim with `non_empty`.
+and equalizer carry over and the loaded preview restarts from its beginning on the new device. It
+answers over a bounded reply channel: `Ok` once the new sink is installed (before the preview
+restart), or the open error when the device is refused, so `RodioOutput::set_output_device`
+returns the refusal rather than the queued send. The wait is bounded by
+`DEVICE_OPEN_TIMEOUT`, so an unanswered command reports a timeout rather than blocking;
+a timeout does not by itself prove the device was refused. A refused device logs
+`set_device_failure_report(name, error)` and leaves the current player sounding; picking the
+current device answers `Ok` and changes nothing. A `Stop` clears the remembered URL, and a failed
+play clears it too. Opening the Preferences panel asks the backend for the device list; a refused
+pick keeps the old device, leaves the saved pick unchanged, and shows the backend's error as the
+row's note. A saved `audio_device=` line is sent once at boot by `adopt_saved_settings`; a
+refused saved name is logged while the default keeps playing and the line stays in the file. The
+settings codec writes `audio_device=<name>` only when the value is set and reads it back verbatim
+with `non_empty`.
 
 **Enforced by.** `audio::player::device::{output_device_names, open_default_device,
 open_named_device, set_device_failure_report}`, `audio::player::worker::{Command::OutputDevices,
@@ -4407,11 +4413,15 @@ preferences_device_picked}`, and `views::view_preferences_overlay`; and `adopt_s
 - `audio_device_round_trips_and_absent_means_the_default` (in `src/settings/tests.rs`)
 - `set_device_reopens_the_named_device_and_restarts_the_current_preview` (in `src/audio/tests/worker.rs`)
 - `a_refused_device_keeps_the_current_player_playing` (in `src/audio/tests/worker.rs`)
+- `rodio_output_relays_the_workers_device_switch_answer` (in `src/audio/tests/rodio_output.rs`)
+- `rodio_output_bounds_a_device_switch_that_is_never_answered` (in `src/audio/tests/rodio_output.rs`)
 - `preferences_lists_devices_and_a_pick_is_forwarded_and_saved` (in `src/ui/tests/preferences_tests.rs`)
 - `a_refused_pick_or_saved_device_keeps_the_current_device` (in `src/ui/tests/preferences_tests.rs`)
 - `preferences_overlay_draws_device_names_and_publishes_a_pick` (in `src/ui/views/tests/chrome.rs`)
 
 **History.** Added 2026-12-11 with the Preferences output-device pick (part 3/3).
+Updated 2026-12-11: `SetDevice` answers over a bounded reply channel, so a worker-side refusal
+reaches the Preferences row instead of being saved as an accepted pick.
 
 ## Service failure reporting
 

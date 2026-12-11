@@ -5,6 +5,35 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A refused output-device pick is saved and shown as selected although the worker kept the old device (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom:** Picking an output device whose sink fails to open (for example a
+USB headset unplugged between enumeration and the pick) highlights that device in
+Preferences and persists it as `audio_device=<name>`, while the worker logs the
+refusal and keeps playing on the old device. The Preferences row shows no error,
+so the panel claims a device that is not actually in use.
+
+**Reproduce:** With a device that enumerates but refuses to open, trigger
+`Message::PreferencesDevicePicked("<name>")`. `RodioOutput::set_output_device`
+sends `Command::SetDevice` over the worker channel and returns `Ok` as soon as the
+send succeeds; the worker then logs `set_device_failure_report` and leaves
+`device_name` and the player untouched. The handler's `Ok` arm stores
+`player.audio_device = Some(name)` and the settings snapshot saves it.
+
+**Suspected cause:** `SetDevice` is the one device command with no reply channel,
+while `OutputDevices` already answers over one. The UI therefore cannot tell a
+worker-side refusal from acceptance, so the documented "refused pick keeps the old
+device and shows the backend's error as the row's note" only holds for the
+test fake that fails the synchronous send. The plan expected `set_output_device`
+to return the refusal.
+
+**Fix direction:** Give `SetDevice` a bounded reply (as `OutputDevices` has) and
+have the Preference pick store and save the device only on acceptance, showing the
+refusal in `preferences_device_note`; boot-time adoption should keep logging the
+refusal without blocking startup longer than the device bound.
+
+**Validation gap:** no-fake — the synchronous `set_output_device` fake could not model a worker-side refusal, so no test could see the discarded error until a worker-reply fake was added.
+
 ### A failed preloaded install stalls the UI on a track that never plays (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom:** A preloaded advance whose fresh-player swap cannot open the output device

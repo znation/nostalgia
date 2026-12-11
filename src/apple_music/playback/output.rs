@@ -44,15 +44,15 @@ impl AppleMusicService {
 
     /// Forwards a device pick to the audio backend, where an empty `name`
     /// selects the host default. A successful switch reopens the sink and
-    /// restarts the loaded preview from its beginning; a refused name is
-    /// logged on the worker and the current device keeps playing.
-    /// Synchronous, and touches no shared state, like the other output
-    /// forwards.
+    /// restarts the loaded preview from its beginning; a refused name comes
+    /// back as an error, is logged on the worker, and leaves the current
+    /// device playing. Synchronous, and touches no shared state, like the
+    /// other output forwards.
     ///
     /// # Errors
     ///
     /// Returns an [`AppleMusicError`] when the backend cannot accept the
-    /// request.
+    /// request, refuses the named device, or misses its bound.
     pub(crate) fn set_output_device(&self, name: &str) -> Result<(), AppleMusicError> {
         self.audio.set_output_device(name)
     }

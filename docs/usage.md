@@ -265,9 +265,10 @@ token or a trailing `%` is shown verbatim rather than refused, while an empty bo
 built-in naming. The panel's `Output device:` row lists the host's
 output devices and highlights the saved one; clicking a name routes playback there and restarts
 the current preview from its beginning (a button reads `Default` when the host reports no names,
-and selecting it returns to the default device). A saved device is restored on the next launch;
-a name the backend refuses is logged with its error, keeps the current device playing, and stays
-in the settings file. `Close`, a click on the backdrop, or Escape closes the
+and selecting it returns to the default device). A refused name keeps the current device playing,
+draws the backend's error as the row's note, and leaves the saved pick unchanged. A saved device
+is restored on the next launch; a saved name the backend refuses at launch is logged with its
+error and stays in the settings file. `Close`, a click on the backdrop, or Escape closes the
 panel without saving, and opening any other panel closes it too. The LCD's `O` letter, Alt+O, the options button at the
 end of the transport row, or a right-click anywhere on the player (title bar, LCD, seek strip,
 transport row, equalizer, or the rolled-up shade strip, but not the library), like Winamp's

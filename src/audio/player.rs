@@ -28,7 +28,8 @@ pub(super) mod worker;
 use worker::{Command, await_device_ready, run_worker};
 
 /// The longest [`RodioOutput::new`] waits for the worker to report whether the
-/// default audio device opened.
+/// default audio device opened, and the longest [`RodioOutput`]'s
+/// `set_output_device` waits for the worker to open a picked device.
 ///
 /// `rodio::DeviceSinkBuilder::open_default_sink` talks to the platform audio
 /// daemon, which can block indefinitely when that daemon is wedged or
@@ -196,7 +197,12 @@ impl AudioOutput for RodioOutput {
     }
 
     fn set_output_device(&self, name: &str) -> Result<(), AppleMusicError> {
-        self.send(Command::SetDevice(name.to_string()))
+        let (reply, replies) = mpsc::channel();
+        self.send(Command::SetDevice(name.to_string(), reply))?;
+        replies
+            .recv_timeout(DEVICE_OPEN_TIMEOUT)
+            .map_err(|_| AppleMusicError::new("switching the output device timed out"))?
+            .map_err(AppleMusicError::new)
     }
 
     fn set_equalizer(&self, equalizer: EqSnapshot) -> Result<(), AppleMusicError> {

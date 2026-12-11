@@ -156,12 +156,22 @@ fn await_device_ready_reports_a_worker_that_ended_early() {
 
 #[test]
 fn rodio_output_maps_each_seam_method_to_its_worker_command() {
-    // Hold the receiver open so the sends succeed, then read back the
-    // command each public seam method put on the worker channel.
+    // The device command waits for its reply, so a stand-in worker answers it
+    // while recording every command; the other sends are fire-and-forget.
     let (commands, receiver) = std::sync::mpsc::channel();
     let output = RodioOutput {
         commands: Mutex::new(commands),
     };
+    let worker = std::thread::spawn(move || {
+        let mut seen = Vec::new();
+        while let Ok(command) = receiver.recv() {
+            if let Command::SetDevice(_, reply) = &command {
+                reply.send(Ok(())).unwrap();
+            }
+            seen.push(command);
+        }
+        seen
+    });
 
     for (command, result) in every_command(&output) {
         assert!(
@@ -169,25 +179,81 @@ fn rodio_output_maps_each_seam_method_to_its_worker_command() {
             "RodioOutput::{command} must reach the worker"
         );
     }
+    drop(output);
+    let seen = worker.join().unwrap();
 
-    match receiver.try_recv() {
-        Ok(Command::Play(url)) => assert_eq!(url, PREVIEW_URL),
+    match &seen[0] {
+        Command::Play(url) => assert_eq!(url, PREVIEW_URL),
         _ => panic!("play did not send Command::Play"),
     }
-    match receiver.try_recv() {
-        Ok(Command::Preload(url)) => assert_eq!(url, PREVIEW_URL),
+    match &seen[1] {
+        Command::Preload(url) => assert_eq!(url, PREVIEW_URL),
         _ => panic!("preload did not send Command::Preload"),
     }
-    assert!(matches!(receiver.try_recv(), Ok(Command::Pause)));
-    assert!(matches!(receiver.try_recv(), Ok(Command::Resume)));
-    assert!(matches!(receiver.try_recv(), Ok(Command::Stop)));
-    assert!(matches!(receiver.try_recv(), Ok(Command::SetVolume(v)) if v == 0.4));
-    assert!(matches!(receiver.try_recv(), Ok(Command::SetBalance(v)) if v == -0.4));
-    assert!(matches!(receiver.try_recv(), Ok(Command::SeekBy(v)) if v == -5));
-    assert!(matches!(receiver.try_recv(), Ok(Command::SeekTo(v)) if v == Duration::from_secs(10)));
-    assert!(
-        matches!(receiver.try_recv(), Ok(Command::SetEqualizer(v)) if v == EqSnapshot::default())
+    assert!(matches!(&seen[2], Command::Pause));
+    assert!(matches!(&seen[3], Command::Resume));
+    assert!(matches!(&seen[4], Command::Stop));
+    assert!(matches!(&seen[5], Command::SetVolume(v) if *v == 0.4));
+    assert!(matches!(&seen[6], Command::SetBalance(v) if *v == -0.4));
+    assert!(matches!(&seen[7], Command::SeekBy(v) if *v == -5));
+    assert!(matches!(&seen[8], Command::SeekTo(v) if *v == Duration::from_secs(10)));
+    assert!(matches!(&seen[9], Command::SetEqualizer(v) if *v == EqSnapshot::default()));
+    assert!(matches!(&seen[10], Command::SetDevice(name, _) if name == "Speakers"));
+}
+
+// A device reply is the caller's result, not a fire-and-forget send: a
+// refusal crosses back as the error and an accepted switch as success.
+#[test]
+fn rodio_output_relays_the_workers_device_switch_answer() {
+    let (output, worker) = output_with_worker(|command| match command {
+        Command::SetDevice(_, reply) => {
+            let _ = reply.send(Ok(()));
+        }
+        _ => panic!("set_output_device did not send Command::SetDevice"),
+    });
+    output.set_output_device("Speakers").unwrap();
+    worker.join().unwrap();
+
+    let (output, worker) = output_with_worker(|command| match command {
+        Command::SetDevice(_, reply) => {
+            let _ = reply.send(Err("no output device named \"Broken\"".to_string()));
+        }
+        _ => panic!("set_output_device did not send Command::SetDevice"),
+    });
+    assert_eq!(
+        output.set_output_device("Broken").unwrap_err().to_string(),
+        "no output device named \"Broken\"",
+        "a worker-side refusal must reach the caller instead of reading as success"
     );
+    worker.join().unwrap();
+}
+
+// A worker that accepts the device command but never answers must not block
+// the caller past the backend's device-open bound.
+#[test]
+fn rodio_output_bounds_a_device_switch_that_is_never_answered() {
+    let (output, worker) = output_with_worker(|command| match command {
+        Command::SetDevice(_, reply) => {
+            // Hold the reply past the caller's bound instead of dropping it,
+            // so this exercises the timeout rather than a closed channel.
+            std::thread::sleep(DEVICE_OPEN_TIMEOUT + Duration::from_millis(100));
+            drop(reply);
+        }
+        _ => panic!("set_output_device did not send Command::SetDevice"),
+    });
+    let started = Instant::now();
+    assert_eq!(
+        output
+            .set_output_device("Speakers")
+            .unwrap_err()
+            .to_string(),
+        "switching the output device timed out"
+    );
+    assert!(
+        started.elapsed() < DEVICE_OPEN_TIMEOUT * 2,
+        "an unanswered device switch must time out instead of blocking"
+    );
+    worker.join().unwrap();
 }
 
 /// A `RodioOutput` wired to a stand-in worker thread that receives the first

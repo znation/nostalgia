@@ -265,17 +265,21 @@ pub trait AudioOutput: Send + Sync {
     /// Routes playback to the output device `name`, or to the host default
     /// when `name` is empty.
     ///
-    /// The production backend queues the switch: a refused name is logged on
-    /// the worker and the current device keeps playing, while a successful
-    /// switch reopens the sink and restarts the loaded preview from its
-    /// beginning, because the worker keeps no decoded source to move between
-    /// devices. The default accepts the request, so the silent fallback and
-    /// every test fake that does not model devices keep compiling without one.
+    /// The production backend waits for the worker to open the picked sink: a
+    /// refused name comes back as an error, is logged on the worker, and
+    /// leaves the current device playing, while a successful switch reopens
+    /// the sink and restarts the loaded preview from its beginning, because
+    /// the worker keeps no decoded source to move between devices. The wait is
+    /// bounded by the backend's device-open bound, so a wedged host reports a
+    /// timeout instead of blocking forever. The default accepts the request,
+    /// so the silent fallback and every test fake that does not model devices
+    /// keep compiling without one.
     ///
     /// # Errors
     ///
     /// Returns an [`AppleMusicError`] when the backend cannot accept the
-    /// request (see [`AudioOutput::play`]).
+    /// request (see [`AudioOutput::play`]), refuses the named device, or
+    /// misses its bound before the switch is answered.
     fn set_output_device(&self, name: &str) -> Result<(), AppleMusicError> {
         let _ = name;
         Ok(())

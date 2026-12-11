@@ -43,8 +43,10 @@ pub(in crate::audio) enum Command {
     /// Report the host's output device names on `reply`.
     OutputDevices(Sender<Result<Vec<String>, String>>),
     /// Switch playback to the named output device; an empty name selects the
-    /// host default.
-    SetDevice(String),
+    /// host default. The worker answers on `reply`: `Ok` once the new sink is
+    /// installed (the loaded preview restarts after the answer), or the open
+    /// error when the device is refused, leaving the current device playing.
+    SetDevice(String, Sender<Result<(), String>>),
     /// Set the stereo balance (`-1.0` hard left, `1.0` hard right).
     SetBalance(f32),
     /// Seek the current player by this many seconds (negative moves backward).
@@ -396,9 +398,10 @@ pub(in crate::audio) fn serve_commands<P, D>(
                 let _ = reply
                     .send(super::device::output_device_names().map_err(|error| error.to_string()));
             }
-            Command::SetDevice(name) => {
+            Command::SetDevice(name, reply) => {
                 let target = (!name.is_empty()).then_some(name.as_str());
                 if device_name.as_deref() == target {
+                    let _ = reply.send(Ok(()));
                     continue;
                 }
                 let next = match create_player(target) {
@@ -408,6 +411,7 @@ pub(in crate::audio) fn serve_commands<P, D>(
                             "{}",
                             super::device::set_device_failure_report(name.as_str(), &error)
                         );
+                        let _ = reply.send(Err(error));
                         continue;
                     }
                 };
@@ -418,6 +422,10 @@ pub(in crate::audio) fn serve_commands<P, D>(
                 with_player(&player, WorkerPlayer::stop);
                 player = Some(next);
                 device_name = target.map(str::to_string);
+                // Answer before the restart re-downloads the loaded preview:
+                // the switch itself is done, and that download can outlast the
+                // caller's bound.
+                let _ = reply.send(Ok(()));
                 if let Some(url) = current_url.clone() {
                     let failed = handle_play(
                         &url,

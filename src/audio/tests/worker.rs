@@ -1309,15 +1309,24 @@ fn set_device_reopens_the_named_device_and_restarts_the_current_preview() {
     };
 
     sender.send(Command::Play("A".to_string())).unwrap();
+    let (first_reply, first_replies) = mpsc::channel();
     sender
-        .send(Command::SetDevice("Speakers".to_string()))
+        .send(Command::SetDevice("Speakers".to_string(), first_reply))
         .unwrap();
     // Picking the device already selected changes nothing.
+    let (second_reply, second_replies) = mpsc::channel();
     sender
-        .send(Command::SetDevice("Speakers".to_string()))
+        .send(Command::SetDevice("Speakers".to_string(), second_reply))
         .unwrap();
     drop(sender);
     run_commands(receiver, create_player, fetch);
+
+    assert_eq!(first_replies.recv().unwrap(), Ok(()));
+    assert_eq!(
+        second_replies.recv().unwrap(),
+        Ok(()),
+        "picking the current device must still answer its reply"
+    );
 
     assert_eq!(
         opened.lock().unwrap().as_slice(),
@@ -1363,12 +1372,18 @@ fn a_refused_device_keeps_the_current_player_playing() {
     };
 
     sender.send(Command::Play("A".to_string())).unwrap();
+    let (reply, replies) = mpsc::channel();
     sender
-        .send(Command::SetDevice("Broken".to_string()))
+        .send(Command::SetDevice("Broken".to_string(), reply))
         .unwrap();
     drop(sender);
     run_commands(receiver, create_player, fetch);
 
+    assert_eq!(
+        replies.recv().unwrap(),
+        Err("no output device named \"Broken\"".to_string()),
+        "a refused device must report the open error to the caller"
+    );
     let players = players.lock().unwrap();
     assert_eq!(
         players.len(),
