@@ -272,6 +272,30 @@ fn the_title_preview_renders_album_year_genre_and_length() {
     );
 }
 
+// The preview renders the composer, disc, and rating tokens against the
+// current track without touching the saved format.
+#[test]
+fn the_title_preview_renders_composer_disc_and_rating() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    let track = player
+        .known_tracks
+        .get_mut("song-1")
+        .expect("the current track is recorded");
+    track.composer = "Sam Ample".to_string();
+    track.disc_number = Some(2);
+    track.content_rating = Some(crate::library::ContentRating::Clean);
+    player.title_format = Some("%a - %t".to_string());
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(
+        &mut player,
+        Message::PreferencesTitleChanged("%c|%d|%r".to_string()),
+    );
+    assert_eq!(player.title_format_preview(), "Sam Ample|2|Clean");
+    assert_eq!(player.title_format.as_deref(), Some("%a - %t"));
+}
+
 // With no track current the preview uses the sample library's first song, and
 // an empty or all-spaces box previews the built-in naming; an unknown token
 // stays verbatim.

@@ -301,20 +301,23 @@ fn track_name(format: Option<&str>, track: &views::KnownTrack) -> String {
 /// Renders one track's naming text from the user's `title_format=` string:
 /// `%a` the artist, `%t` the title, `%n` the playlist-number prefix, `%l`
 /// the formatted length, `%b` the album, `%y` the release year, `%g` the
-/// genre, and `%%` a literal percent. A missing album or genre renders as
-/// the empty string, and a missing year renders as nothing rather than
-/// `None`. An unknown token, and a trailing lone `%`, render verbatim
-/// rather than failing, so a hand-edited format can only look odd, never
-/// break. [`WinampPlayer::window_title`] and the Now Playing bar's label
-/// path both feed through this one function, so the two cannot drift apart.
-/// Pure so the exact tokens are testable without a renderer.
+/// genre, `%c` the composer, `%d` the disc number, `%r` the content rating
+/// (`Explicit` or `Clean`), and `%%` a literal percent. A missing album,
+/// genre, or composer renders as the empty string; a missing year, disc
+/// number, or rating renders as nothing rather than `None` or `0`. An
+/// unknown token, and a trailing lone `%`, render verbatim rather than
+/// failing, so a hand-edited format can only look odd, never break.
+/// [`WinampPlayer::window_title`] and the Now Playing bar's label path both
+/// feed through this one function, so the two cannot drift apart. Pure so
+/// the exact tokens are testable without a renderer.
 pub(in crate::ui) fn format_track_text(format: &str, track: &views::KnownTrack) -> String {
     let mut text = String::with_capacity(
         format.len()
             + track.title.len()
             + track.artist.len()
             + track.album.len()
-            + track.genre.len(),
+            + track.genre.len()
+            + track.composer.len(),
     );
     let mut chars = format.chars();
     while let Some(c) = chars.next() {
@@ -334,6 +337,17 @@ pub(in crate::ui) fn format_track_text(format: &str, track: &views::KnownTrack) 
                 }
             }
             Some('g') => text.push_str(&track.genre),
+            Some('c') => text.push_str(&track.composer),
+            Some('d') => {
+                if let Some(disc) = track.disc_number {
+                    text.push_str(&disc.to_string());
+                }
+            }
+            Some('r') => {
+                if let Some(rating) = track.content_rating {
+                    text.push_str(rating.label());
+                }
+            }
             Some('%') => text.push('%'),
             // An unknown token, or a trailing lone `%`, renders verbatim.
             Some(other) => {

@@ -459,6 +459,19 @@ fn play_url_overlay_buttons_and_backdrop_publish_their_messages() {
     }
 }
 
+// The title-token hint names the composer, disc, and rating tokens beside the
+// older ones, as one text row.
+#[test]
+fn the_title_token_hint_names_the_composer_disc_and_rating_tokens() {
+    let hint = super::super::preferences::PREFERENCES_TITLE_HINT;
+    for expected in ["%c composer", "%d disc", "%r rating"] {
+        assert!(
+            hint.contains(expected),
+            "the title-token hint must name {expected:?}: {hint:?}"
+        );
+    }
+}
+
 // The Preferences overlay draws its heading, both settings labels, the
 // title-token hint, and its `Close` button — the saved settings with a
 // surface of their own.

@@ -39,9 +39,8 @@ pub const PREFERENCES_SKIN_FAILURE_NOTE: &str = "Could not load the skin file";
 pub const PREFERENCES_INVALID_NOTE: &str = "Enter a whole number of seconds (1-10)";
 
 /// The tokens the track-name formatter reads, drawn beneath the title box:
-/// `%a`, `%t`, `%n`, `%l`, `%b`, `%y`, `%g`, and `%%`.
-pub const PREFERENCES_TITLE_HINT: &str =
-    "%a artist  %t title  %n number  %l length  %b album  %y year  %g genre  %% percent";
+/// `%a`, `%t`, `%n`, `%l`, `%b`, `%y`, `%g`, `%c`, `%d`, `%r`, and `%%`.
+pub const PREFERENCES_TITLE_HINT: &str = "%a artist  %t title  %n number  %l length  %b album  %y year  %g genre  %c composer  %d disc  %r rating  %% percent";
 
 /// The prefix of the line beneath [`PREFERENCES_TITLE_HINT`] that renders the
 /// title box's current text against a track.

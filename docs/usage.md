@@ -329,10 +329,11 @@ started with — while any other text keeps the panel open with the inline note
 `Enter a whole number of seconds (1-10)`. Its `Title format:` box holds the saved track-name
 format, or an empty box for the built-in `<number><artist> - <title>` naming: type a format using
 `%a` (artist), `%t` (title), `%n` (number), `%l` (length), `%b` (album), `%y` (year), `%g`
-(genre), and `%%` (a percent sign) and press
+(genre), `%c` (composer), `%d` (disc number), `%r` (rating, `Explicit` or `Clean`), and `%%` (a
+percent sign) and press
 Enter to save it — the window title and the scrolling Now Playing title use it, and an unknown
 token or a trailing `%` is shown verbatim rather than refused, while an empty box restores the
-built-in naming. The token hint beneath the box is followed by a `Preview:` line that renders the
+built-in naming. A token whose source supplies no value renders empty. The token hint beneath the box is followed by a `Preview:` line that renders the
 box text against the playing track — or the sample library's first song when nothing is playing —
 so it updates as you type; an empty or all-spaces box previews the built-in naming against the
 same track. The preview saves nothing: Enter still saves the trimmed box text as before.
