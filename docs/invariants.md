@@ -3866,8 +3866,13 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   song ids (the naming panel refuses a line-break name outright; the ids are copied verbatim
   from the showing list with no panel to refuse at, so the writer guard is their only
   defense). Parsing skips
-  a line without a `:`, a blank name, or an empty id list, and keeps a whole list round-tripping
-  through `to_text` → `from_text` untouched.
+  a line without a `:`, a blank name, or an empty id list, keeps a whole list round-tripping
+  through `to_text` → `from_text` untouched, and keeps only the leading 4,096 ids of a single
+  `user_playlist=` line, stopping the split past them. The line is unbounded up to the settings
+  file's 1 MiB read cap, so a damaged or hand-edited row could otherwise seed hundreds of
+  thousands of ids; 4,096 sits above the 1,000 rows a full browse fetch can read (`MAX_PAGES` ×
+  Apple's 100-item page cap), so no list the player wrote is ever cut, and the next save writes
+  only the kept ids.
 - Every Playlists fetch that lands appends one sentinel row (`id: SAVED_PLAYLIST_ROW_ID`, the
   saved name) per saved list after the library's rows; the rows render with continued numbering
   and the footer counts them. A failed fetch stores the report instead, so no sentinel exists
@@ -3884,7 +3889,7 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   The panel is modal and its flag is never persisted.
 
 **Enforced by.** `Settings::saved_playlists` and `settings::text`'s `user_playlist` line
-handling, `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
+handling (`parse_user_playlist`, capped by `parse_ids_capped`), `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
 sync_into, save_list_synced, sync_failure_report, delete_list_submitted,
 saved_playlist_index, user_playlist_selected, user_playlist_loaded,
 resolve_into, SAVED_LIST_RESOLVE_TIMEOUT}`,
@@ -3900,6 +3905,8 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `a_hung_saved_list_resolution_reports_a_failed_songs_list` (in `src/ui/tests/save_list_tests.rs`)
 - `the_saved_list_resolution_shares_the_browse_fetch_bound` (in `src/ui/tests/save_list_tests.rs`)
 - `user_playlist_lines_round_trip_and_skip_the_malformed_ones` (in `src/settings/tests.rs`)
+- `a_bloated_user_playlist_line_keeps_only_the_leading_ids` (in `src/settings/tests.rs`)
+- `a_player_sized_user_playlist_survives_the_parse` (in `src/settings/tests.rs`)
 - `a_line_broken_playlist_name_writes_one_whole_settings_line` (in `src/settings/tests.rs`)
 - `a_line_broken_playlist_song_id_writes_one_whole_settings_line` (in `src/settings/tests.rs`)
 - `a_saved_song_list_reaches_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)

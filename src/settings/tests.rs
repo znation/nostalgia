@@ -476,6 +476,51 @@ fn user_playlist_lines_round_trip_and_skip_the_malformed_ones() {
     assert!(!Settings::default().to_text().contains("user_playlist"));
 }
 
+// A saved list's line is as unbounded as the Recently Played line: a damaged
+// or hand-edited 1 MiB file can carry hundreds of thousands of comma-split
+// ids on one `user_playlist=` row. The parse keeps only the leading
+// SAVED_PLAYLIST_ID_LIMIT ids, so the snapshot (and the per-message comparison
+// of it) stays bounded, and the next save writes the shortened line back.
+#[test]
+fn a_bloated_user_playlist_line_keeps_only_the_leading_ids() {
+    let ids: Vec<String> = (0..text::SAVED_PLAYLIST_ID_LIMIT + 25)
+        .map(|index| format!("song-{index}"))
+        .collect();
+    let bloated = format!("user_playlist=Huge:{}\n", ids.join(","));
+
+    let settings = Settings::from_text(&bloated);
+    let kept = &settings.saved_playlists()[0].song_ids;
+
+    assert_eq!(kept.len(), text::SAVED_PLAYLIST_ID_LIMIT);
+    assert_eq!(kept.first().map(String::as_str), Some("song-0"));
+    let last_kept = format!("song-{}", text::SAVED_PLAYLIST_ID_LIMIT - 1);
+    assert_eq!(kept.last().map(String::as_str), Some(last_kept.as_str()));
+    // Re-saving writes only the kept ids, so the line shrinks back.
+    let written = Settings::from_text(&settings.to_text()).to_text();
+    let line = written
+        .lines()
+        .find(|line| line.starts_with("user_playlist="))
+        .expect("the snapshot still carries the saved list");
+    assert_eq!(line.split(',').count(), text::SAVED_PLAYLIST_ID_LIMIT);
+    assert!(!written.contains(&format!("song-{},", text::SAVED_PLAYLIST_ID_LIMIT)));
+}
+
+// The cap only trims a corrupted line. A list as large as a full browse fetch
+// (MAX_PAGES × 100 rows) is what the player itself can save, and it survives
+// whole.
+#[test]
+fn a_player_sized_user_playlist_survives_the_parse() {
+    let ids: Vec<String> = (0..1000).map(|index| format!("song-{index}")).collect();
+    let line = format!("user_playlist=Big:{}\n", ids.join(","));
+
+    let settings = Settings::from_text(&line);
+    let kept = &settings.saved_playlists()[0].song_ids;
+
+    assert_eq!(kept.len(), 1000);
+    assert_eq!(kept.first().map(String::as_str), Some("song-0"));
+    assert_eq!(kept.last().map(String::as_str), Some("song-999"));
+}
+
 // The signed-out Recently Played list is one `recently_played=` line of
 // ids only, no `:`-split name: trimmed tokens, empty ones dropped, order
 // kept verbatim (newest first), stored only when at least one id

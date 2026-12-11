@@ -2,27 +2,19 @@
 //! key or key family, dispatched by [`Settings::from_text_with_reports`].
 
 use super::RECENTLY_PLAYED_LIMIT;
+use super::SAVED_PLAYLIST_ID_LIMIT;
 use super::Settings;
 use super::parse_number_into;
 use crate::equalizer::{self, CustomPreset};
 use crate::settings::SavedPlaylist;
 use crate::settings::keymap::KeyBindingProblem;
 
-/// Parse a comma-separated id list, trimming each id and dropping empty
-/// tokens. Used by the saved-playlist rows; the Recently Played row goes
-/// through [`parse_ids_capped`] instead, because its line is unbounded.
-fn parse_ids(value: &str) -> Vec<String> {
-    value
-        .split(',')
-        .map(str::trim)
-        .filter(|id| !id.is_empty())
-        .map(str::to_string)
-        .collect()
-}
-
 /// Comma-split `value` into at most `limit` trimmed, non-empty ids, keeping the
 /// leading ones. Splitting stops at the cap, so an overlong value costs no work
-/// past it.
+/// past it. Both id rows are capped because each `key=value` line is unbounded
+/// up to the settings file's read cap: `recently_played=` keeps its newest
+/// [`RECENTLY_PLAYED_LIMIT`] ids and `user_playlist=` its leading
+/// [`SAVED_PLAYLIST_ID_LIMIT`].
 fn parse_ids_capped(value: &str, limit: usize) -> Vec<String> {
     value
         .split(',')
@@ -123,7 +115,11 @@ impl Settings {
     /// caller can report the skipped forms. The text before the first `:`
     /// becomes the name. Repeated lines each push one saved list in file
     /// order, and ids arrived with by the player (an id the library no
-    /// longer answers is dropped at open time) are kept verbatim here.
+    /// longer answers is dropped at open time) are kept verbatim here, except
+    /// that only the leading [`SAVED_PLAYLIST_ID_LIMIT`] survive: the line is
+    /// unbounded up to the file's read cap, so a bloated one keeps the saved
+    /// order's leading run and drops the dead tail no browse fetch could have
+    /// produced.
     pub(super) fn parse_user_playlist(&mut self, value: &str) -> bool {
         let Some((name, ids)) = value.split_once(':') else {
             return false;
@@ -131,7 +127,7 @@ impl Settings {
         if name.is_empty() {
             return false;
         }
-        let song_ids = parse_ids(ids);
+        let song_ids = parse_ids_capped(ids, SAVED_PLAYLIST_ID_LIMIT);
         if song_ids.is_empty() {
             return false;
         }

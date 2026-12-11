@@ -34,6 +34,20 @@ use reports::{Reports, unknown_key_report, unusable_value_report};
 /// `a_full_recently_played_list_the_player_wrote_survives_the_parse`.
 pub(super) const RECENTLY_PLAYED_LIMIT: usize = 512;
 
+/// The most ids one `user_playlist=` line can contribute to a snapshot.
+///
+/// A saved list has a name but no count field, so a corrupted or hand-edited
+/// file can carry as many ids on its line as the 1 MiB settings read cap
+/// allows — the same unbounded shape the `recently_played=` cap closes. The
+/// player itself can only save the showing songs list, and a browse fetch
+/// reads at most `MAX_PAGES` × Apple's 100-item page cap (1,000) rows, so no
+/// list the player wrote approaches this bound; it only trims a damaged line's
+/// dead tail, keeping its leading ids in saved order.
+///
+/// Pinned by `a_bloated_user_playlist_line_keeps_only_the_leading_ids` and
+/// `a_player_sized_user_playlist_survives_the_parse`.
+pub(super) const SAVED_PLAYLIST_ID_LIMIT: usize = 4096;
+
 impl Settings {
     /// Parse `text` into a snapshot, starting from [`Settings::default`],
     /// dropping the reports.
