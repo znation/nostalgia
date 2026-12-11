@@ -250,6 +250,15 @@ pub(super) fn replay_failure_report<E: std::fmt::Display>(track_id: &str, err: &
     format!("failed to resolve track {track_id:?} for replay: {err}")
 }
 
+/// Formats the play-url failure report: names the URL whose play failed and
+/// includes the underlying error, the direct-URL twin of [`play_failure_report`]
+/// (the URL is the track id `play_url` commits, minus its `url:` prefix).
+/// Pure, like the other report formatters, so the contract is testable
+/// without capturing stderr.
+pub(super) fn play_url_failure_report<E: std::fmt::Display>(url: &str, err: &E) -> String {
+    format!("failed to play url {url:?}: {err}")
+}
+
 /// Formats the transport failure report: names the action that failed (e.g.
 /// "pause") and includes the underlying error, the transport twin of
 /// [`fetch_failure_report`] and [`play_failure_report`]. Pure, like the other
@@ -537,6 +546,19 @@ mod tests {
         // would quote it as `"boom"`.
         let report = play_failure_report("track-1", &"boom");
         assert_eq!(report, "failed to play track \"track-1\": boom");
+    }
+
+    #[test]
+    fn play_url_failure_report_names_the_url_and_includes_the_error() {
+        // The URL play report must name which URL failed and carry the
+        // service's cause, so a refused URL is as diagnosable from the log as
+        // a failed track play. `Display` formatting is pinned here too —
+        // `&str` renders bare, so a regression to `Debug` would quote it.
+        let report = play_url_failure_report("https://example.com/live", &"boom");
+        assert_eq!(
+            report,
+            "failed to play url \"https://example.com/live\": boom"
+        );
     }
 
     #[test]

@@ -1,0 +1,48 @@
+//! The transient Play URL panel: a modal overlay over the normal-mode screen
+//! whose box carries a URL to play directly, the user-facing entry to
+//! [`crate::apple_music::AppleMusicService::play_url`] — a way to play what
+//! the library does not name, such as an internet radio stream.
+
+use iced::Element;
+
+use crate::ui::Message;
+
+use super::modal::{NamingPanel, view_naming_panel};
+
+/// The Play URL box's widget id, so the panel can focus it on opening.
+pub const PLAY_URL_INPUT_ID: &str = "nostalgia-play-url";
+
+/// The panel's note for a blank box: Enter or `Save` keeps the panel open
+/// and asks for a URL instead of calling the service with nothing.
+pub const PLAY_URL_EMPTY_NOTE: &str = "Type a URL";
+
+/// The panel's wording and messages, as the shared naming panel draws them.
+/// No `Delete` message: a URL is played, never stored, so the row reads
+/// `Save` / `Close`.
+const NAMING: NamingPanel = NamingPanel {
+    heading: "PLAY URL",
+    placeholder: "https:// URL",
+    input_id: PLAY_URL_INPUT_ID,
+    on_input: Message::PlayUrlChanged,
+    submit: Message::PlayUrlSubmitted,
+    delete: None,
+    close: Message::TogglePlayUrl,
+};
+
+/// Stacks the transient Play URL panel over `base`.
+///
+/// The panel is modal (see [`view_naming_panel`] and the
+/// [`super::modal::modal_overlay`] it wraps): `Close` and the backdrop each
+/// publish [`Message::TogglePlayUrl`], while `Save` and Enter in the box
+/// publish [`Message::PlayUrlSubmitted`]. The box shows the typed `url` and
+/// `note`, an inline message a refused submit stored — `Type a URL` for a
+/// blank box, the service's `play_url` error text otherwise; `None` draws no
+/// note, as on opening. No playback state is touched here; the submit
+/// handler plays the URL.
+pub fn view_play_url_overlay<'a>(
+    base: Element<'a, Message>,
+    url: &'a str,
+    note: Option<&'a str>,
+) -> Element<'a, Message> {
+    view_naming_panel(NAMING, base, url, note)
+}

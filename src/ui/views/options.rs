@@ -1,8 +1,8 @@
 //! The transient options menu: a modal overlay listing the app's existing on/off choices plus the
 //! Autoscroll song name row, the Manual playlist advance, 10 songs back, 10 songs forward, Back 5
-//! seconds, Fwd 5 seconds, Start of list, End of list, Jump to time, Jump to file, File info, and
-//! About rows, each applying that choice and closing the menu like a Winamp menu item. Its
-//! highlight is layout-only and unpersisted.
+//! seconds, Fwd 5 seconds, Start of list, End of list, Jump to time, Jump to file, the Play URL
+//! panel toggle, File info, and About rows, each applying that choice and closing the menu like a
+//! Winamp menu item. Its highlight is layout-only and unpersisted.
 
 use iced::Element;
 use iced::widget::Column;
@@ -156,6 +156,7 @@ pub(super) fn options_row_label(row: OptionsRow, state: OptionsState) -> &'stati
         OptionsRow::EndOfList => "End of list",
         OptionsRow::JumpTime => "Jump to time",
         OptionsRow::JumpFile => "Jump to file",
+        OptionsRow::PlayUrl => "Play URL...",
         OptionsRow::FileInfo => "File info",
         OptionsRow::About => "About Nostalgia",
         OptionsRow::Close => "Close",
@@ -178,7 +179,8 @@ pub(super) fn options_row_style(
 
 /// Stacks the transient options menu over `base` through [`modal_overlay`]. The backdrop and Close
 /// publish [`Message::ToggleOptions`]; toggle rows publish [`Message::OptionsChoice`] (so do the
-/// Stop with fadeout, Back/Fwd 5 seconds, Start/End of list, and Jump rows) and About publishes
+/// Stop with fadeout, Back/Fwd 5 seconds, Start/End of list, and Jump rows), the Play URL row
+/// publishes [`Message::TogglePlayUrl`], and About publishes
 /// [`Message::ToggleAbout`]. Each row closes the menu through its
 /// existing handler. `selected` highlights the keyboard row without changing the labels or mouse
 /// messages.

@@ -442,6 +442,10 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::UserPlaylistLoaded(songs) => {
             handlers::save_list::user_playlist_loaded(player, songs)
         }
+        Message::TogglePlayUrl => handlers::play_url::toggle_play_url(player),
+        Message::PlayUrlChanged(text) => handlers::play_url::play_url_changed(player, text),
+        Message::PlayUrlSubmitted => handlers::play_url::play_url_submitted(player),
+        Message::PlayUrlSettled(settled) => handlers::play_url::play_url_settled(player, settled),
         Message::ToggleSavePreset => handlers::save_preset::toggle_save_preset(player),
         Message::SavePresetNameChanged(text) => {
             handlers::save_preset::save_preset_name_changed(player, text)

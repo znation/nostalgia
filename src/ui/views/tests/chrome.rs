@@ -205,6 +205,7 @@ fn panel_headings_draw_in_tape_gold_not_the_chrome_text_color() {
         ("JUMP TO TIME", jump_time_element()),
         ("SAVE PRESET", save_preset_element()),
         ("SAVE LIST", save_list_element()),
+        ("PLAY URL", play_url_element()),
         ("OPTIONS", options_overlay_element(false)),
     ] {
         let (capture, pixels) = layout_capture::capture_text_and_pixels(
@@ -264,6 +265,11 @@ fn save_list_element() -> Element<'static, Message> {
         "Morning Drive",
         Some(super::super::save_list::SAVE_LIST_EMPTY_NAME_NOTE),
     )
+}
+
+fn play_url_element() -> Element<'static, Message> {
+    let base: Element<'_, Message> = fill_base();
+    super::super::view_play_url_overlay(base, "https://example.com/live", None)
 }
 
 // The Save list overlay draws its heading, box, note, and buttons through the
@@ -343,6 +349,76 @@ fn save_list_overlay_buttons_and_backdrop_publish_their_messages() {
         assert!(
             matches!(messages.as_slice(), [Message::ToggleSaveList]),
             "{target} must publish one ToggleSaveList: {messages:?}"
+        );
+    }
+}
+
+// The Play URL overlay draws its heading, box, and buttons through the same
+// modal script the Save naming panels use — with no `Delete`, since a URL is
+// played, never stored.
+#[test]
+fn play_url_overlay_draws_its_heading_and_buttons_without_delete() {
+    let mut element = play_url_element();
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    for expected in ["PLAY URL", "Save", "Close"] {
+        assert!(
+            texts.contains(&expected),
+            "the Play URL overlay must draw {expected:?}: {texts:?}"
+        );
+    }
+    assert!(
+        !texts.contains(&"Delete"),
+        "the Play URL overlay must draw no Delete button: {texts:?}"
+    );
+}
+
+// A Play URL panel with a stored note draws it, so a refused submit shows
+// its wording; the box's placeholder is the panel's own.
+#[test]
+fn play_url_overlay_draws_a_stored_note() {
+    let base: Element<'_, Message> = fill_base();
+    let mut element = super::super::view_play_url_overlay(
+        base,
+        "",
+        Some(super::super::play_url::PLAY_URL_EMPTY_NOTE),
+    );
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.contains(&"Type a URL"),
+        "a stored note must draw: {texts:?}"
+    );
+}
+
+// `Close` and the backdrop each publish one TogglePlayUrl, `Save` publishes
+// one PlayUrlSubmitted, and no `Delete` sits in the row: the same modal
+// script the other naming panels use, minus the delete.
+#[test]
+fn play_url_overlay_buttons_and_backdrop_publish_their_messages() {
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element = play_url_element();
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    let bounds = capture.find("Save");
+    let point = iced::Point::new(bounds.center_x(), bounds.center_y());
+    let messages = layout_capture::click_at(element, &mut renderer, point);
+    assert!(
+        matches!(messages.as_slice(), [Message::PlayUrlSubmitted]),
+        "Save must publish one PlayUrlSubmitted: {messages:?}"
+    );
+    for target in ["Close", "BACKDROP"] {
+        let mut element = play_url_element();
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        let point = if target == "BACKDROP" {
+            iced::Point::new(2.0, capture.size().height - 2.0)
+        } else {
+            let bounds = capture.find(target);
+            iced::Point::new(bounds.center_x(), bounds.center_y())
+        };
+        let messages = layout_capture::click_at(element, &mut renderer, point);
+        assert!(
+            matches!(messages.as_slice(), [Message::TogglePlayUrl]),
+            "{target} must publish one TogglePlayUrl: {messages:?}"
         );
     }
 }

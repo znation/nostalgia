@@ -1,0 +1,109 @@
+//! The OPTIONS menu's `Play URL...` row and its Play URL panel: playing a
+//! URL directly through the merged `AppleMusicService::play_url` entry
+//! point, so a user can play what the library does not name.
+//!
+//! The toggle mirrors the Save panels' open path (see
+//! [`super::save_list`]): it closes every other transient panel, starts with
+//! an empty box, and focuses the box; while shaded it first restores the
+//! window. A blank submit is refused inline (`Type a URL`) without calling
+//! the service; any other submit runs `play_url` as a
+//! [`Task::perform`] task, and the settled message closes the panel on
+//! success or keeps it open with the error's text as the panel's inline note
+//! — the browse panel's show-the-report behavior, since `play_url`'s
+//! validation already names what it refused.
+
+use iced::Task;
+
+use crate::ui::loading::play_url_failure_report;
+use crate::ui::views::PLAY_URL_EMPTY_NOTE;
+use crate::ui::views::PLAY_URL_INPUT_ID;
+use crate::ui::{Message, WinampPlayer};
+
+use super::window::toggle_window_shade;
+
+/// The OPTIONS menu's `Play URL...` row: flip the Play URL panel. Opening
+/// closes every other transient panel, starts with an empty box, and focuses
+/// the box; while shaded it first restores the window. Closing only clears
+/// the flag. The flag is layout-only and not persisted.
+pub(in crate::ui) fn toggle_play_url(player: &mut WinampPlayer) -> Task<Message> {
+    if player.play_url_open {
+        player.play_url_open = false;
+        return Task::none();
+    }
+    player.close_transient_panels();
+    player.play_url_open = true;
+    player.play_url_url.clear();
+    player.play_url_note = None;
+    let focus = Task::batch([
+        iced::widget::operation::focus(PLAY_URL_INPUT_ID),
+        iced::widget::operation::select_all(PLAY_URL_INPUT_ID),
+    ]);
+    if player.shaded {
+        Task::batch([toggle_window_shade(player), focus])
+    } else {
+        focus
+    }
+}
+
+/// A keystroke in the Play URL box: store the typed URL and clear the
+/// panel's inline note, so the next submit re-asks from a clean slate.
+pub(in crate::ui) fn play_url_changed(player: &mut WinampPlayer, text: String) -> Task<Message> {
+    player.play_url_url = text;
+    player.play_url_note = None;
+    Task::none()
+}
+
+/// Enter or the panel's `Save` button: with a blank box keep the panel open
+/// with the `Type a URL` note and call nothing; otherwise play the trimmed
+/// URL through `AppleMusicService::play_url` as a task mapped to
+/// [`Message::PlayUrlSettled`]. The clone-then-perform shape the other
+/// service calls use — the future moves `service` and the URL, while the
+/// mapping closure echoes a failure to stderr in the transport failures'
+/// report shape before the settled message carries the same text to the
+/// panel.
+pub(in crate::ui) fn play_url_submitted(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.play_url_open {
+        return Task::none();
+    }
+    let url = player.play_url_url.trim().to_string();
+    if url.is_empty() {
+        player.play_url_note = Some(PLAY_URL_EMPTY_NOTE.to_string());
+        return Task::none();
+    }
+    let service = player.apple_music_service.clone();
+    let log_url = url.clone();
+    Task::perform(
+        async move { service.play_url(&url).await.map_err(|err| err.to_string()) },
+        move |settled| {
+            if let Err(report) = &settled {
+                eprintln!("{}", play_url_failure_report(&log_url, report));
+            }
+            Message::PlayUrlSettled(settled)
+        },
+    )
+}
+
+/// One settled `play_url` call. On `Ok` the panel closes and the box clears;
+/// on `Err` the panel stays open with the error's text as its inline note.
+/// A result for a panel the user already closed (the backdrop or `Close`
+/// while the task ran) changes nothing — it must not reopen the panel or
+/// clear a later session's state.
+pub(in crate::ui) fn play_url_settled(
+    player: &mut WinampPlayer,
+    settled: Result<(), String>,
+) -> Task<Message> {
+    if !player.play_url_open {
+        return Task::none();
+    }
+    match settled {
+        Ok(()) => {
+            player.play_url_open = false;
+            player.play_url_url.clear();
+            player.play_url_note = None;
+        }
+        Err(report) => {
+            player.play_url_note = Some(report);
+        }
+    }
+    Task::none()
+}

@@ -16,11 +16,12 @@
 //! row, and visualizer row, with its pure label, time, and marquee resolution in
 //! `now_playing::text`), `seek_bar`, `transport`, `equalizer`, and `modal` (the shared modal
 //! overlay the transient panels stack through, plus the naming panel the two Save panels share),
-//! `file_info`, `jump_time`, `jump_file`, `save_list`, and `save_preset` — while the chrome
+//! `file_info`, `jump_time`, `jump_file`, `save_list`, `save_preset`, and `play_url` — while the chrome
 //! helpers, slider specs, and track-length formatting the panels share ([`spacer`],
 //! [`labeled_button`], [`fixed_width_button`], [`chrome_text_input`], [`chrome_slider`], and
 //! [`format_track_time`]) live here. The transient overlays are `about`, `options`, `file_info`,
-//! `jump_time`, `jump_file`, `save_list`, `save_preset`, `sort_menu`, and `browse_context`.
+//! `jump_time`, `jump_file`, `save_list`, `save_preset`, `play_url`, `sort_menu`, and
+//! `browse_context`.
 
 use iced::{
     Color, Element, Length,
@@ -42,6 +43,7 @@ mod mini_transport;
 mod modal;
 mod now_playing;
 mod options;
+mod play_url;
 mod save_list;
 mod save_preset;
 mod seek_bar;
@@ -82,6 +84,7 @@ pub use now_playing::{
     seek_readout_text, view_now_playing, visible_spectrum,
 };
 pub use options::{OptionsState, view_options_overlay};
+pub use play_url::{PLAY_URL_EMPTY_NOTE, PLAY_URL_INPUT_ID, view_play_url_overlay};
 pub use save_list::{
     SAVE_LIST_COLON_NAME_NOTE, SAVE_LIST_EMPTY_NAME_NOTE, SAVE_LIST_INPUT_ID,
     SAVE_LIST_LINE_BREAK_NAME_NOTE, SAVE_LIST_NO_SUCH_NOTE, SAVE_LIST_SYNC_AUTH_NOTE,
@@ -249,7 +252,8 @@ fn fixed_width_toggle_button(
 /// the app build through here — the library search box ([`browse`]), the Jump
 /// to time box ([`jump_time`]), the Jump to File filter box ([`jump_file`]),
 /// and the name box the two Save panels share
-/// ([`modal::view_naming_panel`]) — so they all draw with
+/// ([`modal::view_naming_panel`], which the Play URL panel reuses without a
+/// `Delete` button) — so they all draw with
 /// [`style::chrome_text_input_style`] and none can drift to a different bevel
 /// or lose its submit-on-Enter binding.
 fn chrome_text_input<'a>(

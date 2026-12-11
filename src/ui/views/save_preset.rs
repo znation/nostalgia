@@ -41,7 +41,7 @@ const NAMING: NamingPanel = NamingPanel {
     input_id: SAVE_PRESET_INPUT_ID,
     on_input: Message::SavePresetNameChanged,
     submit: Message::SavePresetSubmitted,
-    delete: Message::DeletePresetSubmitted,
+    delete: Some(Message::DeletePresetSubmitted),
     close: Message::ToggleSavePreset,
 };
 

@@ -1,0 +1,241 @@
+//! The OPTIONS menu's `Play URL...` row and its Play URL panel: opening and
+//! closing the panel, the blank-box refusal, and the submit path through
+//! `AppleMusicService::play_url`.
+
+use super::*;
+
+/// A player with the Play URL panel open, over a recording backend the test
+/// keeps to read the calls the submit forwarded.
+fn player_with_play_url_open() -> (Arc<RecordingAudio>, WinampPlayer, Arc<Mutex<AppState>>) {
+    let (recording, mut player, state) = player_with_recording();
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    (recording, player, state)
+}
+
+// The OPTIONS row's message opens the panel with an empty box and closes
+// every other transient panel; pressing it again closes the panel.
+#[test]
+fn toggle_play_url_opens_the_panel_and_closes_the_others() {
+    let (mut player, _state) = test_player();
+
+    player.about_visible = true;
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    assert!(player.play_url_open);
+    assert!(!player.about_visible);
+    assert!(player.play_url_url.is_empty());
+    assert!(player.play_url_note.is_none());
+    assert!(player.transient_panel_open());
+
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    assert!(!player.play_url_open);
+    assert!(!player.transient_panel_open());
+}
+
+// Opening over the options menu itself closes the menu: the row both closes
+// it and opens the panel.
+#[test]
+fn toggle_play_url_closes_the_options_menu() {
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Message::ToggleOptions);
+    assert!(player.options_visible);
+
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    assert!(player.play_url_open);
+    assert!(!player.options_visible);
+}
+
+// The OPTIONS row's message is the row's own toggle, wired through
+// OptionsRow::PlayUrl between Jump file and File info.
+#[test]
+fn play_url_row_publishes_toggle_between_jump_file_and_file_info() {
+    let rows = OptionsRow::ALL;
+    let index = rows
+        .iter()
+        .position(|row| matches!(row, OptionsRow::PlayUrl));
+    assert!(
+        matches!(rows[index.unwrap() - 1], OptionsRow::JumpFile),
+        "the row must sit right after Jump file"
+    );
+    assert!(
+        matches!(rows[index.unwrap() + 1], OptionsRow::FileInfo),
+        "the row must sit right before File info"
+    );
+    assert!(matches!(
+        rows[index.unwrap()].message(),
+        Message::TogglePlayUrl
+    ));
+}
+
+// A keystroke stores the typed URL and clears the panel's inline note.
+#[test]
+fn play_url_changed_stores_the_text_and_clears_the_note() {
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    player.play_url_note = Some("stale".to_string());
+
+    let _ = update(
+        &mut player,
+        Message::PlayUrlChanged("https://example.com/live".to_string()),
+    );
+    assert_eq!(player.play_url_url, "https://example.com/live");
+    assert!(player.play_url_note.is_none());
+}
+
+// A blank submit keeps the panel open with the `Type a URL` note, calls the
+// audio backend nothing, and schedules no work.
+#[test]
+fn blank_submit_keeps_the_panel_open_and_plays_nothing() {
+    let (recording, mut player, _state) = player_with_play_url_open();
+
+    assert_message_schedules_no_work(&mut player, Message::PlayUrlSubmitted);
+    assert!(player.play_url_open);
+    assert_eq!(player.play_url_note, Some("Type a URL".to_string()));
+    assert!(
+        recording.calls().is_empty(),
+        "a blank submit must record no backend calls: {:?}",
+        recording.calls()
+    );
+
+    // Whitespace-only is blank too; the box is not trimmed into a call.
+    let _ = update(&mut player, Message::PlayUrlChanged("   ".to_string()));
+    assert_message_schedules_no_work(&mut player, Message::PlayUrlSubmitted);
+    assert!(player.play_url_open);
+    assert_eq!(player.play_url_note, Some("Type a URL".to_string()));
+    assert!(recording.calls().is_empty());
+}
+
+// Submit with the panel closed acts on nothing.
+#[test]
+fn submitted_with_the_panel_closed_is_a_noop() {
+    let (recording, mut player, _state) = player_with_recording();
+
+    let _ = update(
+        &mut player,
+        Message::PlayUrlChanged("https://example.com/live".to_string()),
+    );
+    assert_message_schedules_no_work(&mut player, Message::PlayUrlSubmitted);
+    assert!(!player.play_url_open);
+    assert!(recording.calls().is_empty());
+}
+
+// An `https://` submit reaches `play_url` — the backend records the URL —
+// and the settled success closes the panel with an empty box. The shared
+// state names the synthetic track `url:<url>` and reports playing.
+#[test]
+fn https_submit_plays_and_the_settled_success_closes_the_panel() {
+    let (recording, mut player, state) = player_with_play_url_open();
+    let url = "https://example.com/song.mp3".to_string();
+    let _ = update(&mut player, Message::PlayUrlChanged(url.clone()));
+
+    let task = update(&mut player, Message::PlayUrlSubmitted);
+    let settled = futures::executor::block_on(task_output(task, "play url"));
+    assert!(
+        matches!(settled, Message::PlayUrlSettled(Ok(()))),
+        "the stub backend accepts the URL: {settled:?}"
+    );
+
+    let _ = update(&mut player, settled);
+    assert!(!player.play_url_open);
+    assert!(player.play_url_url.is_empty());
+    assert!(player.play_url_note.is_none());
+    assert!(
+        recording
+            .calls()
+            .iter()
+            .any(|call| call == &AudioCall::Play(url.clone())),
+        "the backend must be asked to play the submitted URL: {:?}",
+        recording.calls()
+    );
+    {
+        let state = state.blocking_lock();
+        assert_eq!(
+            state.current_track.as_deref(),
+            Some("url:https://example.com/song.mp3")
+        );
+        assert!(state.is_playing);
+    }
+}
+
+// An `http://` submit leaves the panel open with the same wording `play_url`
+// reports for an invalid preview URL — the error's `Display` text as the
+// note — and the backend records no call.
+#[test]
+fn http_submit_keeps_the_panel_open_with_play_url_s_wording() {
+    let (recording, mut player, _state) = player_with_play_url_open();
+    let url = "http://example.com/song.mp3".to_string();
+    let _ = update(&mut player, Message::PlayUrlChanged(url.clone()));
+
+    let task = update(&mut player, Message::PlayUrlSubmitted);
+    let settled = futures::executor::block_on(task_output(task, "play url"));
+    let Message::PlayUrlSettled(Err(ref report)) = settled else {
+        panic!("an http:// URL must be refused: {settled:?}")
+    };
+    assert_eq!(
+        report,
+        &format!("preview URL must use the https scheme (got {url:?})"),
+        "the note must be the error's Display text"
+    );
+
+    let _ = update(&mut player, settled.clone());
+    assert!(
+        player.play_url_open,
+        "a refused submit keeps the panel open"
+    );
+    assert_eq!(player.play_url_note, Some(report.clone()));
+    assert!(
+        recording.calls().is_empty(),
+        "a refused URL must reach no backend: {:?}",
+        recording.calls()
+    );
+}
+
+// A settled result for a panel the user closed while the task ran changes
+// nothing: it must not reopen the panel or clear a later session's state.
+#[test]
+fn settled_after_the_panel_closed_is_a_noop() {
+    let (_recording, mut player, _state) = player_with_play_url_open();
+
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    assert_message_schedules_no_work(&mut player, Message::PlayUrlSettled(Ok(())));
+    assert!(!player.play_url_open);
+
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    let _ = update(
+        &mut player,
+        Message::PlayUrlChanged("https://example.com/live".to_string()),
+    );
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    assert_message_schedules_no_work(
+        &mut player,
+        Message::PlayUrlSettled(Err("late failure".to_string())),
+    );
+    assert!(!player.play_url_open);
+    assert_eq!(
+        player.play_url_note, None,
+        "a settled failure for a closed panel must not surface as a note"
+    );
+}
+
+// A settled failure keeps the panel open with the error text as the note,
+// and typing clears it.
+#[test]
+fn settled_failure_keeps_the_panel_open_with_the_report() {
+    let (_recording, mut player, _state) = player_with_play_url_open();
+    let _ = update(
+        &mut player,
+        Message::PlayUrlChanged("https://example.com/live".to_string()),
+    );
+
+    let _ = update(
+        &mut player,
+        Message::PlayUrlSettled(Err("the backend could not start".to_string())),
+    );
+    assert!(player.play_url_open);
+    assert_eq!(
+        player.play_url_note,
+        Some("the backend could not start".to_string())
+    );
+
+    let _ = update(&mut player, Message::PlayUrlChanged("https://".to_string()));
+    assert!(player.play_url_note.is_none());
+}

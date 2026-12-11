@@ -375,6 +375,7 @@ fn escape_closes_each_transient_panel_without_touching_anything_else() {
         Message::ToggleJumpTime,
         Message::ToggleSavePreset,
         Message::ToggleSaveList,
+        Message::TogglePlayUrl,
         Message::ToggleJumpFile,
         Message::ToggleSortMenu,
     ] {

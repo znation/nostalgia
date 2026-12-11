@@ -113,22 +113,25 @@ pub(super) struct NamingPanel {
     pub on_input: fn(String) -> Message,
     /// Publishes on `Save` and on Enter in the box.
     pub submit: Message,
-    /// Publishes on `Delete`.
-    pub delete: Message,
+    /// Publishes on `Delete`, or `None` for a panel that deletes nothing:
+    /// the row then reads `Save` / `Close` and no `Delete` button is drawn.
+    /// Both Save panels pass a message; the Play URL panel passes none.
+    pub delete: Option<Message>,
     /// Publishes on `Close` and on the backdrop.
     pub close: Message,
 }
 
 /// Stacks the naming panel `panel` describes over `base`: the tape-colored
 /// heading, a name box holding `name`, the inline `note` (when present) a
-/// refused submit stored, and the `Save` / `Delete` / `Close` row, wrapped in
-/// [`modal_overlay`] closing with the panel's own `close`. Neither Save panel
-/// draws any of this itself; each only names its wording and messages.
+/// refused submit stored, and the `Save` / (`Delete`, when the panel carries
+/// one) / `Close` row, wrapped in [`modal_overlay`] closing with the panel's
+/// own `close`. Neither Save panel nor the Play URL panel draws any of this
+/// itself; each only names its wording and messages.
 pub(super) fn view_naming_panel<'a>(
     panel: NamingPanel,
     base: Element<'a, Message>,
     name: &'a str,
-    note: Option<&'static str>,
+    note: Option<&'a str>,
 ) -> Element<'a, Message> {
     let NamingPanel {
         heading,
@@ -149,12 +152,10 @@ pub(super) fn view_naming_panel<'a>(
     if let Some(note) = note {
         content = content.push(Text::new(note).color(theme::TEXT));
     }
-    content = content.push(
-        Row::new()
-            .spacing(10)
-            .push(labeled_button("Save", submit))
-            .push(labeled_button("Delete", delete))
-            .push(labeled_button("Close", close.clone())),
-    );
+    let mut row = Row::new().spacing(10).push(labeled_button("Save", submit));
+    if let Some(delete) = delete {
+        row = row.push(labeled_button("Delete", delete));
+    }
+    content = content.push(row.push(labeled_button("Close", close.clone())));
     modal_overlay(base, content, close)
 }

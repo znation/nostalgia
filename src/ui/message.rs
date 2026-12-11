@@ -616,6 +616,24 @@ pub(in crate::ui) enum Message {
     // in `BrowseReply` like every fetch reply, so a newer songs request
     // supersedes it.
     UserPlaylistLoaded(Vec<Song>),
+    // The OPTIONS menu's `Play URL...` row: flips the transient Play URL
+    // panel. Opening it closes every other transient panel, and while shaded
+    // first restores the window, exactly like the other panel toggles. The
+    // flag is not persisted.
+    TogglePlayUrl,
+    // A keystroke in the Play URL box: stores the typed URL and clears the
+    // panel's inline note.
+    PlayUrlChanged(String),
+    // Enter or the panel's `Save` button: with a blank box the panel stays
+    // open with an inline `Type a URL` note; otherwise the trimmed URL is
+    // played through `AppleMusicService::play_url` as a task.
+    PlayUrlSubmitted,
+    // One settled `play_url` call: on `Ok` the panel closes and the box
+    // clears; on `Err` the panel stays open with the error's text as its
+    // inline note, exactly as the browse panel shows a failed fetch's report.
+    // The error is carried as its `Display` text because only the wording is
+    // shown or logged.
+    PlayUrlSettled(Result<(), String>),
     // Plain J: flips the transient Jump to File panel. Opening needs a showing
     // song list (Songs or All Songs), closes About, Options, File info, and Jump
     // to time, and while shaded first restores the window. The flag is not

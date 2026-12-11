@@ -235,14 +235,23 @@ a transient About panel naming the app, showing its `v`-prefixed package version
 library source (`Library: Apple Music` once a MusicKit session is stored, `Library: Sample
 library` otherwise); `M` (through the backdrop over its slot), `Ctrl+F1`, the panel's `Close`
 button, or a click on the backdrop outside the panel closes it, and opening it while the window is
-rolled up restores the window first. The LCD's `O` letter, Alt+O, the options button at the
+rolled up restores the window first. The OPTIONS menu's `Play URL...` row (between `Jump to file`
+and `File info`) opens a transient `PLAY URL` panel that plays a URL the library does not name —
+an internet radio stream, say: type an `https://` URL and press Enter (or the panel's `Save`
+button) to play it directly through the audio backend, and a successful play closes the panel and
+clears the box (the Now Playing bar names the synthetic track `url:<url>`). A blank box keeps the
+panel open with an inline `Type a URL` note and calls nothing, and a non-`https` URL keeps it open
+with the same wording the preview validation reports (typing clears the note, and the failure is
+also logged to stderr). The panel's button row reads `Save`, `Close` — no `Delete`, since a URL is
+played, never stored. `Close`, a click on the backdrop, or Escape closes the panel without
+playing, and opening any other panel closes it too. The LCD's `O` letter, Alt+O, the options button at the
 end of the transport row, or a right-click anywhere on the player (title bar, LCD, seek strip,
 transport row, equalizer, or the rolled-up shade strip, but not the library), like Winamp's
 main-window menu, opens an `OPTIONS` menu over the player listing `Always on Top: On/Off`,
 `Time: Remaining/Elapsed`, `Autoscroll song name: On/Off`, `Visualizer: Shown/Hidden`, `Equalizer: Shown/Hidden`,
-`Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `File info`, `About Nostalgia`, and `Close`, with each label reflecting the current
+`Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `File info`, `About Nostalgia`, and `Close`, with each label reflecting the current
 state. `Autoscroll song name: Off` stops a too-long title's automatic scrolling — the roller coasts to a stop at the offset it had, the hand drag still scrolls the title by holding the left button on it, and turning the row back on resumes the scroll from the stopped offset — while its LCD tick duties (the mixer-level readout flashes and the fade-out countdown) keep running. Choosing a row applies that one toggle and closes the menu; `Stop with fadeout` fades out and stops exactly like Shift+V while a preview plays and stops like V while paused or stopped; `10 songs back` and `10 songs forward` jump ten songs back or forward exactly like keypad 1 and 3 (doing nothing beyond closing the menu with no song list showing); `Back 5 seconds` and `Fwd 5 seconds` seek five seconds back or forward exactly like the Left and Right arrows (scheduling no work, exactly like the arrows); `Start of list` and `End of list` jump to the first or last song of the list exactly like Ctrl+Z and Ctrl+B (only closing the menu with no song list showing); `Jump to time` and `Jump to file` open the Ctrl+J and J panels (doing nothing beyond closing
-the menu while that panel is unavailable); `File info` opens the Alt+3 File info panel for the showing song list's selected row when one
+the menu while that panel is unavailable); `Play URL...` opens the Play URL panel (it needs nothing from the library, so it is always available); `File info` opens the Alt+3 File info panel for the showing song list's selected row when one
 is picked and for the current track otherwise (doing nothing beyond closing the menu when there
 is neither a song row selected nor a current track); `About Nostalgia` opens the
 About panel, and `Close`, a click on the backdrop, or Escape closes the menu. Opening it while the

@@ -65,7 +65,7 @@ const NAMING: NamingPanel = NamingPanel {
     input_id: SAVE_LIST_INPUT_ID,
     on_input: Message::SaveListNameChanged,
     submit: Message::SaveListSubmitted,
-    delete: Message::DeleteListSubmitted,
+    delete: Some(Message::DeleteListSubmitted),
     close: Message::ToggleSaveList,
 };
 

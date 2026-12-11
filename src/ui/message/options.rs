@@ -74,13 +74,14 @@ pub(in crate::ui) enum OptionsRow {
     EndOfList,
     JumpTime,
     JumpFile,
+    PlayUrl,
     FileInfo,
     About,
     Close,
 }
 
 impl OptionsRow {
-    pub(in crate::ui) const ALL: [Self; 22] = [
+    pub(in crate::ui) const ALL: [Self; 23] = [
         Self::AlwaysOnTop,
         Self::TimeDisplay,
         Self::Autoscroll,
@@ -100,6 +101,7 @@ impl OptionsRow {
         Self::EndOfList,
         Self::JumpTime,
         Self::JumpFile,
+        Self::PlayUrl,
         Self::FileInfo,
         Self::About,
         Self::Close,
@@ -126,6 +128,7 @@ impl OptionsRow {
             Self::EndOfList => Message::OptionsChoice(OptionsChoice::EndOfList),
             Self::JumpTime => Message::OptionsChoice(OptionsChoice::JumpTime),
             Self::JumpFile => Message::OptionsChoice(OptionsChoice::JumpFile),
+            Self::PlayUrl => Message::TogglePlayUrl,
             Self::FileInfo => Message::OptionsChoice(OptionsChoice::FileInfo),
             Self::About => Message::ToggleAbout,
             Self::Close => Message::ToggleOptions,

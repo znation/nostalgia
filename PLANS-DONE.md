@@ -5,6 +5,58 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Play-a-URL, part 1/2: the OPTIONS row and Play URL panel (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
+
+**Why:** the service entry point is already merged —
+`AppleMusicService::play_url` (`src/apple_music/playback/url.rs`) validates
+the URL through the preview seam, commits the synthetic current track
+`url:<url>`, and plays it through the audio backend, rolling the playing flag
+back on backend failure. Only the user-facing entry point is missing, so a
+user cannot play anything the library does not name.
+
+**Approach:** add an `OptionsRow::PlayUrl` variant to `src/ui/message/options.rs`,
+between `JumpFile` and `FileInfo`, labeled `Play URL...`, publishing
+`Message::TogglePlayUrl` so the row closes the options menu and opens the
+panel. The panel is a new `src/ui/views/play_url.rs` on
+`views::modal::view_naming_panel`: generalize the shared naming panel's
+`delete` field and its `Delete` button in `src/ui/views/modal.rs` to
+`Option<Message>` (drawn only when present), wrap the two Save panels'
+existing values in `Some` (`src/ui/views/save_list.rs`,
+`src/ui/views/save_preset.rs`), and give the Play URL panel none — heading
+`PLAY URL`, placeholder `https:// URL`, on_input
+`Message::PlayUrlChanged`, submit `Message::PlayUrlSubmitted`, close
+`Message::TogglePlayUrl`. The panel's open flag and typed URL live beside the
+save-list panel's in `src/ui/player.rs`; the overlay arm stacks
+`view_play_url_overlay` like `view_save_list_overlay`. Submit: a blank box
+shows the panel's inline note `Type a URL` and calls nothing; otherwise the
+handler runs `play_url` through `Task::perform` mapped to a
+`Message::PlayUrlSettled(Result<(), String>)` (the error's `Display` text) —
+on `Ok` it closes the panel and clears the box, on `Err` it keeps the panel
+open with that text as the note (the browse panel's show-the-report
+behavior) and logs it to stderr in the shape the transport failures use
+(`src/ui/loading.rs`).
+
+**Files touched:** `src/ui/message/options.rs`, `src/ui/message.rs`,
+`src/ui/views/options.rs`, `src/ui/views/modal.rs`, `src/ui/views/play_url.rs`
+(new), `src/ui/views/mod.rs`, `src/ui/player.rs`, the message arms in
+`src/ui/handlers/`, a focused `src/ui/tests/play_url_tests.rs` (registered in
+`src/ui/tests/mod.rs`), `docs/usage.md`.
+
+**Acceptance:**
+- With the options menu open a `Play URL...` row sits between Jump file and
+  File info; activating it closes the menu and opens the PLAY URL panel,
+  and `docs/usage.md` names the row in the same change.
+- A blank submit leaves the panel open showing `Type a URL` and the test
+  service records no play call.
+- An `https://` submit reaches `play_url` (test fake records the URL) and a
+  success closes the panel with an empty box.
+- An `http://` submit leaves the panel open with the same wording `play_url`
+  reports for an invalid preview URL (the error's `Display` text as the note).
+- The two Save panels still draw the Save / Delete / Close row (their
+  `delete` messages are `Some`), and Close or the backdrop closes the Play
+  URL panel without playing.
+- `make check` passes.
+
 ### Create a server playlist from Save list when signed in (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
 
 **Why:** Save list writes only to the settings file (`user_playlist=` lines),

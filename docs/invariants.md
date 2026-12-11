@@ -1236,7 +1236,7 @@ and current-track id, and gates its Back, Retry, and flat-list buttons on `can_g
 `can_retry_artists`, and a `CurrentView::Artists` match. `views::view_title_band` and
 `views::title_bar::title_tape` in `src/ui/views/title_bar.rs` build the
 section bands and the app bar's tape/label row from `theme::TITLE_TAPE` and
-`theme::TITLE_TAPE_SHADOW`; the nine transient panels draw their own heading from the shared
+`theme::TITLE_TAPE_SHADOW`; the ten transient panels draw their own heading from the shared
 `views::modal::panel_heading` in that same tape gold, six of them through the shared
 `views::modal::panel_column` (`views::options::view_options_overlay`, `views::view_sort_menu_overlay`,
 and `views::view_browse_context_overlay` share the heading but keep their own tighter row spacing). `view_player_panels` in `src/ui/screen/player_panels.rs` and `view_library` in
@@ -2449,8 +2449,8 @@ on each rebuild rather than caching the source in UI state.
 
 **Guarantee.** The LCD strip's `O`, the transport row's `≡` button, and a right-press on the player panels or shade strip (not the library) open a transient,
 unpersisted options menu listing the app's existing on/off choices plus the Stop with fadeout row, the Manual playlist advance row, the 10 songs back, 10 songs forward, Back 5 seconds, Fwd 5 seconds, Start of list and End of list
-rows, the Jump to time and
-Jump to file rows, File info, About, and Close:
+rows, the Jump to time,
+Jump to file, and Play URL rows, File info, About, and Close:
 
 - Alt+O (without Control, Shift, or Logo) toggles the menu, as does a right-press on the player panels (`MouseArea::on_right_press(Message::ToggleOptions)`, attached only while no transient panel is open, so the right-press never opens the menu behind another panel's back); with the menu open the base is ignored, so a second right-press does nothing. Opening resets the layout-only
   `options_selected` index to zero. Up/Down clamp the highlight to the first/last row; Enter
@@ -2472,8 +2472,9 @@ Jump to file rows, File info, About, and Close:
   `Column` around that heading). Its rows are `Always on Top: On/Off`, `Time:
   Remaining/Elapsed`, `Autoscroll song name: On/Off`, `Visualizer: Shown/Hidden`, `Equalizer: Shown/Hidden`, `Library:
   Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5
-  seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `File info`, `About Nostalgia`, and `Close`, with the labels resolved from the passed current
-  state on every rebuild (the Stop with fadeout, Back 5 seconds, Fwd 5 seconds, Start of list, and End of list labels are fixed). Each choice row publishes `Message::OptionsChoice(..)`; the About row
+  seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `File info`, `About Nostalgia`, and `Close`, with the labels resolved from the passed current
+  state on every rebuild (the Stop with fadeout, Back 5 seconds, Fwd 5 seconds, Start of list, End of list, and Play URL labels are fixed). Each choice row publishes `Message::OptionsChoice(..)`; the Play URL row
+  publishes `Message::TogglePlayUrl` and the About row
   publishes `Message::ToggleAbout`; `Close`, the full-window backdrop, and Escape close the menu.
 - `handlers::window::options_choice` clears `options_visible` first, then dispatches to the
   existing `toggle_always_on_top`, `handlers::playback::toggle_time_display`,
@@ -2488,7 +2489,7 @@ Jump to file rows, File info, About, and Close:
   panel, library panel, stop-after-current, repeat, shuffle, and manual-advance state (repeat, shuffle, and manual advance read from the shared state) through `views::OptionsState`; the shade branch never draws it.
 - A plain or Shift-held Escape press also closes it (see `## Transient panel dismissal`).
 
-**Enforced by.** `views::options::view_options_overlay`, its nine label helpers, and `Message::ToggleOptions`
+**Enforced by.** `views::options::view_options_overlay`, its ten label helpers, and `Message::ToggleOptions`
 and `Message::OptionsChoice`; `handlers::window::toggle_options` and
 `handlers::window::options_choice`; `WinampPlayer::options_visible`; the LCD strip's `O`
 mapping and the transport row's `options_button`; the two `on_right_press` wrappers in `src/ui/screen/normal.rs` and `src/ui/screen/shade.rs`, each guarded by `transient_panel_open`; and the overlay assembly in
@@ -2906,6 +2907,58 @@ transient_panel_open, persist_settings_if_changed, adopt_saved_settings}`, `Sett
 - `save_preset_overlay_buttons_and_backdrop_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
 - `escape_closes_each_transient_panel_without_touching_anything_else` (in `src/ui/tests/panels_tests.rs`)
 
+## Play URL panel
+
+**Guarantee.** The OPTIONS menu's `Play URL...` row (`OptionsRow::PlayUrl`, between `Jump to file`
+and `File info`) publishes `Message::TogglePlayUrl`, flipping a transient, unpersisted Play URL
+panel that plays a URL directly through the merged
+`AppleMusicService::play_url` (`src/apple_music/playback/url.rs`) entry point — a URL the
+library does not name, such as an internet radio stream:
+
+- `handlers::play_url::toggle_play_url` flips `WinampPlayer::play_url_open`. Opening closes every
+  other transient panel through `close_transient_panels`, starts with an empty box, focuses the
+  box, and while `shaded` holds first calls `toggle_window_shade`; the flag is layout-only and
+  never persisted, and opening any other panel closes it.
+- The panel draws through the shared `views::modal::view_naming_panel` with no `Delete` message
+  (`views::modal::NamingPanel`'s `delete` field is `Option<Message>`; the two Save panels wrap
+  theirs in `Some`), so its button row reads `Save`, `Close`. `Save` and Enter publish
+  `Message::PlayUrlSubmitted`; `Close` and the backdrop publish `Message::TogglePlayUrl`. The
+  heading is `PLAY URL`, the box's placeholder is `https:// URL`, and the box's widget id is
+  `views::play_url::PLAY_URL_INPUT_ID`.
+- `handlers::play_url::play_url_submitted` with a blank box keeps the panel open with the inline
+  `views::play_url::PLAY_URL_EMPTY_NOTE` note (`Type a URL`), calls nothing, and schedules no
+  work; a keystroke in the box (`Message::PlayUrlChanged`) stores the typed URL and clears the
+  note. With any other text it runs `AppleMusicService::play_url` over the trimmed URL as a
+  `Task::perform` mapped to `Message::PlayUrlSettled(Result<(), String>)` — the error's `Display`
+  text — echoing a failure to stderr first through `loading::play_url_failure_report` (the same
+  report shape the transport failures use).
+- On `PlayUrlSettled(Ok(()))` the panel closes with an empty box; on `PlayUrlSettled(Err(..))` it
+  stays open with the error text as its inline note, the browse panel's show-the-report behavior.
+  A settled result for a panel the user closed while the task ran changes nothing: it reopens no
+  panel and stores no note.
+
+**Enforced by.** `handlers::play_url::{toggle_play_url, play_url_changed, play_url_submitted,
+play_url_settled}`; `views::play_url::view_play_url_overlay` and the naming-panel generalization in
+`views::modal`; `WinampPlayer::{play_url_open, play_url_url, play_url_note}`; `OptionsRow::PlayUrl`;
+and the overlay assembly in `src/ui/screen/overlay.rs`.
+
+**Pinned by.**
+- `toggle_play_url_opens_the_panel_and_closes_the_others` (in `src/ui/tests/play_url_tests.rs`)
+- `toggle_play_url_closes_the_options_menu` (in `src/ui/tests/play_url_tests.rs`)
+- `play_url_row_publishes_toggle_between_jump_file_and_file_info` (in `src/ui/tests/play_url_tests.rs`)
+- `play_url_changed_stores_the_text_and_clears_the_note` (in `src/ui/tests/play_url_tests.rs`)
+- `blank_submit_keeps_the_panel_open_and_plays_nothing` (in `src/ui/tests/play_url_tests.rs`)
+- `submitted_with_the_panel_closed_is_a_noop` (in `src/ui/tests/play_url_tests.rs`)
+- `https_submit_plays_and_the_settled_success_closes_the_panel` (in `src/ui/tests/play_url_tests.rs`)
+- `http_submit_keeps_the_panel_open_with_play_url_s_wording` (in `src/ui/tests/play_url_tests.rs`)
+- `settled_after_the_panel_closed_is_a_noop` (in `src/ui/tests/play_url_tests.rs`)
+- `settled_failure_keeps_the_panel_open_with_the_report` (in `src/ui/tests/play_url_tests.rs`)
+- `play_url_overlay_draws_its_heading_and_buttons_without_delete` (in `src/ui/views/tests/chrome.rs`)
+- `play_url_overlay_draws_a_stored_note` (in `src/ui/views/tests/chrome.rs`)
+- `play_url_overlay_buttons_and_backdrop_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
+- `panel_headings_draw_in_tape_gold_not_the_chrome_text_color` (in `src/ui/views/tests/chrome.rs`)
+- `escape_closes_each_transient_panel_without_touching_anything_else` (in `src/ui/tests/panels_tests.rs`)
+
 ## Saved playlists
 
 **Guarantee.** The browse button row's `Save list` button opens a naming panel that saves the
@@ -2991,17 +3044,18 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 ## Transient panel dismissal
 
 **Guarantee.** A plain or Shift-held Escape press closes whichever transient panel is showing —
-About, Options, File info, Jump to time, Save preset, Save list, Sort, Jump to File, or the browse
+About, Options, File info, Jump to time, Save preset, Save list, Play URL, Sort, Jump to File, or
+the browse
 context menu — including
 while its
 filter, name, or time box
-has focus. It changes only the nine visibility flags; no query, selection, playback, transport,
+has focus. It changes only the ten visibility flags; no query, selection, playback, transport,
 mixer, browse, or settings state changes, no work is scheduled, and nothing is persisted. Escape
 with Control, Alt, or Logo held, and Escape releases, map to nothing. With no panel open the
 listener is not subscribed, so Escape stays unbound there and a focused `Search library` box keeps
 it for clearing its own focus; `Message::EscapePressed` is still a no-op.
 
-- `WinampPlayer::transient_panel_open` is the read side of the nine flags
+- `WinampPlayer::transient_panel_open` is the read side of the ten flags
   `WinampPlayer::close_transient_panels` clears, so the subscription gate and the closer share one
   set.
 - `ui::subscriptions::escape_key_message` maps the press through `iced::event::listen_with`, ignoring the

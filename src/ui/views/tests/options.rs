@@ -52,6 +52,7 @@ fn options_overlay_highlights_only_the_selected_row() {
         "End of list",
         "Jump to time",
         "Jump to file",
+        "Play URL...",
         "File info",
         "About Nostalgia",
         "Close",
@@ -140,6 +141,7 @@ fn options_overlay_draws_each_row_with_its_state() {
             "End of list",
             "Jump to time",
             "Jump to file",
+            "Play URL...",
             "File info",
             "About Nostalgia",
             "Close",
@@ -178,6 +180,7 @@ fn options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop() {
         "End of list",
         "Jump to time",
         "Jump to file",
+        "Play URL...",
         "File info",
         "About Nostalgia",
         "Close",
@@ -337,6 +340,12 @@ fn options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop() {
                     Message::OptionsChoice(OptionsChoice::FileInfo)
                 )),
                 "the file-info row must publish its choice: {messages:?}"
+            ),
+            "Play URL..." => assert!(
+                messages
+                    .iter()
+                    .any(|message| matches!(message, Message::TogglePlayUrl)),
+                "the Play URL row must publish TogglePlayUrl: {messages:?}"
             ),
             "About Nostalgia" => assert!(
                 messages

@@ -25,6 +25,7 @@ fn options_rows_map_to_mouse_messages_in_draw_order() {
             Message::OptionsChoice(OptionsChoice::EndOfList),
             Message::OptionsChoice(OptionsChoice::JumpTime),
             Message::OptionsChoice(OptionsChoice::JumpFile),
+            Message::TogglePlayUrl,
             Message::OptionsChoice(OptionsChoice::FileInfo),
             Message::ToggleAbout,
             Message::ToggleOptions,
