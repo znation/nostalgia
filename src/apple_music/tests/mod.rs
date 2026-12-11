@@ -441,6 +441,8 @@ mod browse_rest;
 
 mod play_track;
 
+mod play_url;
+
 mod audio_forwarding;
 
 mod transport;

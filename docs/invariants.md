@@ -4081,6 +4081,8 @@ and the overlay assembly in `src/ui/screen/overlay.rs`.
 - `a_failed_submit_keeps_the_previous_last_played_url` (in `src/ui/tests/play_url_tests.rs`)
 - `a_stale_success_does_not_record_the_last_played_url` (in `src/ui/tests/play_url_tests.rs`)
 - `a_url_superseded_by_a_newer_play_records_nothing` (in `src/ui/tests/play_url_tests.rs`)
+- `play_url_propagates_an_audio_backend_failure` (in `src/apple_music/tests/play_url.rs`)
+- `play_url_rollback_leaves_a_newer_plays_flag_alone` (in `src/apple_music/tests/play_url.rs`)
 
 ## Saved playlists
 
