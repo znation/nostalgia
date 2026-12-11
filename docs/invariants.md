@@ -4043,7 +4043,12 @@ path. The listener does not busy-spin on an `accept` failure: every failure paus
 next attempt, and a non-interrupted failure is reported once per failure streak, so a persistent
 failure (for example file-descriptor exhaustion) cannot pin a thread, while a later accepted
 connection starts a fresh streak. An interrupted call is not reported and does not start a
-streak. README.md's usage prose documents those two flags and never claims the program takes no
+streak. The listener serves one connection at a time and bounds the whole command line it reads
+by one deadline from its first byte, arming each read with only the time left, so a client that
+drips one byte just before every per-read timeout cannot hold every later command behind it. A
+failure to arm the read or write timeout is returned as that connection's error rather than
+ignored, so the connection cannot be served without its bound. README.md's usage prose documents
+those two flags and never claims the program takes no
 CLI flags.
 
 **Enforced by.** `cli::parse` and `main` (`src/cli.rs`, `src/main.rs`), and `ipc::send`,
@@ -4091,6 +4096,7 @@ CLI flags.
 - `the_unresolved_socket_path_report_names_the_variables_that_resolve_one` (in `src/ipc.rs`)
 - `the_listener_unresolved_socket_path_report_names_the_same_variables` (in `src/ipc.rs`)
 - `an_accept_failure_reports_once_per_streak_and_pauses_before_retrying` (in `src/ipc.rs`)
+- `a_slow_client_is_bounded_by_one_deadline_for_the_whole_line` (in `src/ipc.rs`)
 
 **History.** An extra argument after a recognized flag was reported as unrecognized until
 2026-12-04: `nostalgia --help --version` told the reader `--version` was an unrecognized argument

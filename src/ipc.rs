@@ -398,7 +398,7 @@ mod unix {
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::path::Path;
     use std::sync::mpsc::{Receiver, Sender};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use super::{MAX_COMMAND_BYTES, MAX_REPLY_BYTES, Message, SendFailure};
 
@@ -498,8 +498,6 @@ mod unix {
             match connection {
                 Ok(stream) => {
                     reported = false;
-                    let _ = stream.set_read_timeout(Some(IO_TIMEOUT));
-                    let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
                     let reply = reply_for(&stream, sender);
                     let _ = (&stream).write_all(reply.as_bytes());
                 }
@@ -538,19 +536,74 @@ mod unix {
         }
     }
 
+    /// Reads one command line, bounding the *whole* read by [`IO_TIMEOUT`]
+    /// from the first byte to the newline.
     fn read_line(stream: &UnixStream) -> io::Result<String> {
-        use std::io::BufRead;
+        read_line_within(stream, IO_TIMEOUT)
+    }
 
-        let mut reader = std::io::BufReader::new(stream.take(MAX_COMMAND_BYTES as u64 + 1));
-        let mut line = String::new();
-        reader.read_line(&mut line)?;
-        if line.len() > MAX_COMMAND_BYTES {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "the command line is too long",
-            ));
+    /// [`read_line`] with an injectable deadline, so a test can prove a client
+    /// that keeps dripping bytes is still bounded by one deadline rather than
+    /// resetting it on every read.
+    ///
+    /// Each read waits no longer than the time left, so a peer that sends one
+    /// byte just before every per-read timeout cannot hold the listener thread
+    /// (which serves one connection at a time) for the cap's worth of reads.
+    /// The reply's write bound is armed here too, before any bytes are
+    /// consumed, and a failure to arm either timeout is returned rather than
+    /// ignored: without a read bound the next read could wait forever.
+    pub(super) fn read_line_within(
+        mut stream: &UnixStream,
+        budget: Duration,
+    ) -> io::Result<String> {
+        stream.set_write_timeout(Some(IO_TIMEOUT))?;
+        let deadline = Instant::now() + budget;
+        let mut bytes = Vec::new();
+        let mut chunk = [0u8; 32];
+        loop {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "the command line was not sent within the connection deadline",
+                ));
+            }
+            stream.set_read_timeout(Some(remaining))?;
+            let room = (MAX_COMMAND_BYTES + 1).saturating_sub(bytes.len());
+            let limit = room.min(chunk.len());
+            match stream.read(&mut chunk[..limit]) {
+                Ok(0) => break,
+                Ok(read) => {
+                    bytes.extend_from_slice(&chunk[..read]);
+                    if bytes.len() > MAX_COMMAND_BYTES {
+                        return Err(command_line_too_long());
+                    }
+                    if let Some(newline) = bytes.iter().position(|byte| *byte == b'\n') {
+                        bytes.truncate(newline + 1);
+                        break;
+                    }
+                }
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::WouldBlock
+                            | io::ErrorKind::TimedOut
+                            | io::ErrorKind::Interrupted
+                    ) =>
+                {
+                    continue;
+                }
+                Err(error) => return Err(error),
+            }
         }
-        Ok(line)
+        String::from_utf8(bytes).map_err(|_| {
+            io::Error::new(io::ErrorKind::InvalidData, "the command line is not UTF-8")
+        })
+    }
+
+    /// The error for a command line longer than [`MAX_COMMAND_BYTES`].
+    fn command_line_too_long() -> io::Error {
+        io::Error::new(io::ErrorKind::InvalidData, "the command line is too long")
     }
 
     /// Sends `command` to the listener at `path` and checks that it was
@@ -961,6 +1014,39 @@ mod tests {
         // Every failure, interrupted or not, pauses before the next accept,
         // so no accept-error path can spin the listener thread.
         assert_eq!(pauses, 4);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_slow_client_is_bounded_by_one_deadline_for_the_whole_line() {
+        use std::os::unix::net::UnixStream;
+        use std::time::{Duration, Instant};
+
+        use crate::ipc::unix::read_line_within;
+
+        let (server, mut client) = UnixStream::pair().expect("the test streams should pair");
+        // One byte every 20ms with no newline: each read completes well inside
+        // the 100ms deadline, so a per-read timeout would keep resetting and
+        // eventually accept the 10-byte line. Only a single deadline for the
+        // whole line bounds this client.
+        let writer = std::thread::spawn(move || {
+            for _ in 0..10 {
+                if std::io::Write::write_all(&mut client, b"x").is_err() {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        });
+
+        let started = Instant::now();
+        let error = read_line_within(&server, Duration::from_millis(100))
+            .expect_err("a client that never finishes its line must time out");
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+        assert!(
+            started.elapsed() < Duration::from_secs(1),
+            "the whole line must be bounded by its deadline, not by each read"
+        );
+        writer.join().expect("the slow writer should finish");
     }
 
     #[cfg(unix)]
