@@ -46,12 +46,10 @@ pub(in crate::ui) fn artists_loaded(
     player: &mut WinampPlayer,
     artists: Vec<Artist>,
 ) -> Task<Message> {
-    player.artists.store_with_labels(artists, |artist| {
-        views::artist_album_count_label(artist).into_owned()
-    });
     player
         .browse_cache
-        .write_level(cache::LEVEL_ARTISTS, &player.artists.items);
+        .write_level(cache::LEVEL_ARTISTS, &artists);
+    store_artists(&mut player.artists, artists);
     Task::none()
 }
 
@@ -66,26 +64,36 @@ pub(in crate::ui) fn albums_loaded(player: &mut WinampPlayer, albums: Vec<Album>
     Task::none()
 }
 
+/// Store a loaded artist list, caching each row's album-count label through
+/// `BrowseList::store_with_labels` (the artist names stay borrowed from the
+/// rows). Shared by [`artists_loaded`] and the artists load failure handler's
+/// cached serve so both render a row's count the same way.
+fn store_artists(list: &mut BrowseList<Artist>, artists: Vec<Artist>) {
+    list.store_with_labels(artists, |artist| {
+        views::artist_album_count_label(artist).into_owned()
+    });
+}
+
 /// Store a loaded album list, caching each row's display title and formatted
 /// running time once (see `BrowseList::store_with_row_text`), the album twin
 /// of [`store_songs`]. Without the cache a view refresh re-joins every album's
 /// artist and title and reformats every running time, and the flat All Albums
 /// list can hold the whole library. Shared by the album levels' success and
 /// failure handlers' cached serve.
-/// Store a loaded grouped list (Genres, Years, or Composers), caching each
-/// row's song-count and playing-time label. Shared by the three group
-/// levels' success and failure handlers' cached serve; the group rows are
-/// all [`SongGroup`]s.
-fn store_grouped(list: &mut BrowseList<SongGroup>, rows: Vec<SongGroup>) {
-    list.store_with_labels(rows, group_row_label);
-}
-
 fn store_albums(list: &mut BrowseList<Album>, albums: Vec<Album>) {
     list.store_with_row_text(
         albums,
         |album| album.display_title().into_owned(),
         views::album_row_label,
     );
+}
+
+/// Store a loaded grouped list (Genres, Years, or Composers), caching each
+/// row's song-count and playing-time label. Shared by the three group
+/// levels' success and failure handlers' cached serve; the group rows are
+/// all [`SongGroup`]s.
+fn store_grouped(list: &mut BrowseList<SongGroup>, rows: Vec<SongGroup>) {
+    list.store_with_labels(rows, group_row_label);
 }
 
 /// The songs fetch landed: store the rows in the songs list, write them to
@@ -225,11 +233,7 @@ pub(in crate::ui) fn artists_load_failed(
         cache::LEVEL_ARTISTS,
         &mut player.artists,
         report,
-        |list, rows| {
-            list.store_with_labels(rows, |artist| {
-                views::artist_album_count_label(artist).into_owned()
-            })
-        },
+        store_artists,
     )
 }
 
@@ -312,7 +316,7 @@ pub(in crate::ui) fn genres_loaded(player: &mut WinampPlayer, genres: Vec<Genre>
     player
         .browse_cache
         .write_level(cache::LEVEL_GENRES, &genres);
-    player.genres.store_with_labels(genres, group_row_label);
+    store_grouped(&mut player.genres, genres);
     Task::none()
 }
 
@@ -321,7 +325,7 @@ pub(in crate::ui) fn genres_loaded(player: &mut WinampPlayer, genres: Vec<Genre>
 /// browse cache.
 pub(in crate::ui) fn years_loaded(player: &mut WinampPlayer, years: Vec<Year>) -> Task<Message> {
     player.browse_cache.write_level(cache::LEVEL_YEARS, &years);
-    player.years.store_with_labels(years, group_row_label);
+    store_grouped(&mut player.years, years);
     Task::none()
 }
 
@@ -346,9 +350,7 @@ pub(in crate::ui) fn composers_loaded(
     player
         .browse_cache
         .write_level(cache::LEVEL_COMPOSERS, &composers);
-    player
-        .composers
-        .store_with_labels(composers, group_row_label);
+    store_grouped(&mut player.composers, composers);
     Task::none()
 }
 
