@@ -64,17 +64,18 @@ pub(in crate::ui) fn window_moved(
     Task::none()
 }
 
-/// The playlist editor window's settings: an undecorated, unresizable
-/// [`PLAYLIST_WINDOW_SIZE`] window titled by [`window_title`], at `position`.
-/// A window-manager close is forwarded to `Message::WindowCloseRequested`
-/// (`exit_on_close_request: false`), whose handler clears the pressed state
-/// before asking the window system to close it; the resulting
-/// `Message::WindowClosed` clears the stored id.
-pub(in crate::ui) fn playlist_window_settings(
+/// The shared settings for a secondary window of `size` at `position`: an
+/// undecorated, unresizable window titled by [`window_title`], whose
+/// window-manager close is forwarded to `Message::WindowCloseRequested`
+/// (`exit_on_close_request: false`) so the close request's save point cannot
+/// persist the window as open. [`playlist_window_settings`] and
+/// [`visualization_window_settings`] differ only in the size they pass.
+fn secondary_window_settings(
+    size: iced::Size,
     position: iced::window::Position,
 ) -> iced::window::Settings {
     iced::window::Settings {
-        size: PLAYLIST_WINDOW_SIZE,
+        size,
         position,
         decorations: false,
         resizable: false,
@@ -83,6 +84,17 @@ pub(in crate::ui) fn playlist_window_settings(
         exit_on_close_request: false,
         ..Default::default()
     }
+}
+
+/// The playlist editor window's settings: the shared
+/// [`secondary_window_settings`] at [`PLAYLIST_WINDOW_SIZE`], at `position`.
+/// A window-manager close is forwarded to `Message::WindowCloseRequested`,
+/// whose handler clears the pressed state before asking the window system to
+/// close it; the resulting `Message::WindowClosed` clears the stored id.
+pub(in crate::ui) fn playlist_window_settings(
+    position: iced::window::Position,
+) -> iced::window::Settings {
+    secondary_window_settings(PLAYLIST_WINDOW_SIZE, position)
 }
 
 /// Reopen the playlist editor window at boot when the saved flag says it was
@@ -126,24 +138,15 @@ pub(in crate::ui) fn toggle_playlist_window(player: &mut WinampPlayer) -> Task<M
     open.map(Message::WindowOpened)
 }
 
-/// The visualization window's settings: an undecorated, unresizable 480×270
-/// window titled by [`window_title`], at `position`. A window-manager close is
-/// forwarded to `Message::WindowCloseRequested` (`exit_on_close_request:
-/// false`), whose handler clears the stored id before asking the window system
-/// to close it; the resulting `Message::WindowClosed` then confirms it.
+/// The visualization window's settings: the shared
+/// [`secondary_window_settings`] at 480×270, at `position`. A window-manager
+/// close is forwarded to `Message::WindowCloseRequested`, whose handler clears
+/// the stored id before asking the window system to close it; the resulting
+/// `Message::WindowClosed` then confirms it.
 pub(in crate::ui) fn visualization_window_settings(
     position: iced::window::Position,
 ) -> iced::window::Settings {
-    iced::window::Settings {
-        size: iced::Size::new(480.0, 270.0),
-        position,
-        decorations: false,
-        resizable: false,
-        // The default would close the window without a message, so the close
-        // request's save point could persist the window as open.
-        exit_on_close_request: false,
-        ..Default::default()
-    }
+    secondary_window_settings(iced::Size::new(480.0, 270.0), position)
 }
 
 /// The options menu's Visualization window row: open the visualization window
