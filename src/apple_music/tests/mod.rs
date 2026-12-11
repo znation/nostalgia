@@ -1,5 +1,5 @@
 use super::address::{ip_is_internal, is_numeric_host_form};
-use super::playback::play::play_log_line;
+use super::playback::play::{play_log_line, resume_seek_failure_report};
 use super::threads::{
     off_thread, off_thread_with, spawn_sign_in_thread, start_sign_in_with, startup_token,
 };

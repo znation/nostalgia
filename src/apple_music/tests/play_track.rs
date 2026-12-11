@@ -26,6 +26,57 @@ async fn a_saved_resume_position_seeks_the_fresh_preview_once() {
     assert_playback_state(&state, Some("song-1"), true).await;
 }
 
+// A backend that refuses the saved-resume seek must not fail the committed
+// play: the preview already sounds, so the play still succeeds and marks the
+// track playing. The refusal is reported through the reporter seam, naming the
+// track, the saved position, and the backend's cause, because otherwise a
+// resume that silently stops working leaves no clue why.
+#[tokio::test]
+async fn a_refused_resume_seek_is_reported_without_failing_the_play() {
+    let recorder = Arc::new(RecordingReporter::new());
+    let state = Arc::new(Mutex::new(AppState::default()));
+    state
+        .lock()
+        .await
+        .resume_positions
+        .insert("song-1".to_string(), 12);
+    let service = AppleMusicService::with_reporter(
+        Arc::clone(&state),
+        Box::new(StubTransport::returning("")),
+        Arc::new(FailingAudio::failing_seek()) as Arc<dyn AudioOutput>,
+        Arc::clone(&recorder) as Arc<dyn Reporter>,
+    );
+
+    service
+        .play_track("song-1", Some(PREVIEW_URL), || true)
+        .await
+        .unwrap();
+
+    assert_eq!(
+        recorder.recorded(),
+        vec![(
+            ReportChannel::Stderr,
+            "could not resume track \"song-1\" at its saved 12s position: \
+             the audio device is gone; the preview starts from the beginning"
+                .to_string()
+        )]
+    );
+    assert_playback_state(&state, Some("song-1"), true).await;
+}
+
+// The report names every part of the failure: the track whose position could
+// not be restored, the saved seconds, the backend's cause, and what happens
+// instead. Pinned as exact text because it is the line the operator reads.
+#[test]
+fn resume_seek_failure_report_names_the_track_the_position_and_the_cause() {
+    let report = resume_seek_failure_report("song-1", 12, &"seek refused");
+    assert_eq!(
+        report,
+        "could not resume track \"song-1\" at its saved 12s position: seek refused; \
+         the preview starts from the beginning"
+    );
+}
+
 // A saved position belongs to its own song: a fresh play of a song whose id
 // carries no saved seconds seeks nothing, exactly like a first-ever play.
 #[tokio::test]

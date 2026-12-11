@@ -6,7 +6,7 @@
 use std::time::Duration;
 
 use super::super::validation::{IdKind, ensure_id_is_valid, ensure_preview_url_is_valid};
-use super::super::{AppleMusicError, AppleMusicService};
+use super::super::{AppleMusicError, AppleMusicService, ReportChannel};
 
 impl AppleMusicService {
     /// Plays the given track by id, recording it as the current track and
@@ -132,11 +132,16 @@ impl AppleMusicService {
         // A song whose id carries a saved resume position starts there:
         // issued once, after the backend accepted the preview, so the seek
         // lands on the just-started player. A backend that refuses the seek
-        // is dropped rather than failing the play: the preview already
-        // committed and sounds, and starting at zero instead of the saved
-        // seconds is the degradation the position poll then reports.
-        if let Some(seconds) = resume_from.filter(|_| preview_url.is_some()) {
-            let _ = self.seek_output_to(Duration::from_secs(seconds));
+        // is reported on stderr rather than failing the play: the preview
+        // already committed and sounds, and starting at zero instead of the
+        // saved seconds is the degradation the position poll then shows.
+        if let Some(seconds) = resume_from.filter(|_| preview_url.is_some())
+            && let Err(error) = self.seek_output_to(Duration::from_secs(seconds))
+        {
+            self.report(
+                ReportChannel::Stderr,
+                resume_seek_failure_report(track_id, seconds, &error),
+            );
         }
         Ok(())
     }
@@ -155,4 +160,23 @@ impl AppleMusicService {
 /// contract is testable without capturing stdout.
 pub(crate) fn play_log_line(track_id: &str) -> String {
     format!("Playing track: {track_id:?}")
+}
+
+/// The report for a saved resume position the audio backend refused to seek
+/// to while starting `track_id`'s preview.
+///
+/// The play itself still commits, so the line says what was lost — the
+/// preview sounds from its start instead of the saved `seconds` — and carries
+/// the backend's cause. Without it the resume quietly stops working with no
+/// clue why. The id is quoted with `Debug`, like [`play_log_line`]'s, though
+/// the seam has already rejected a control-character id.
+pub(crate) fn resume_seek_failure_report(
+    track_id: &str,
+    seconds: u64,
+    error: &impl std::fmt::Display,
+) -> String {
+    format!(
+        "could not resume track {track_id:?} at its saved {seconds}s position: {error}; \
+         the preview starts from the beginning"
+    )
 }

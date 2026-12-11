@@ -1876,9 +1876,10 @@ wrap, a replay after the Stop path, the relaunch's Play) starts from the beginni
 reply (stale epoch, transition in flight, paused or stopped) removes nothing. A play whose id
 carries saved seconds seeks the fresh preview there exactly once through the existing
 `AudioOutput::seek_to` seam after the backend accepts the preview (`play_track` in
-`src/apple_music/playback/play.rs`); a failed seek is dropped rather than failing the committed
-play, and a play whose id carries no saved seconds — or whose selection has no preview — seeks
-nothing. The writer flattens a `\r`/`\n` in the saved id to spaces, keeping the
+`src/apple_music/playback/play.rs`); a failed seek is reported on stderr, naming the track, the
+saved seconds, and the backend's cause, and is dropped rather than failing the committed play, so
+its preview still sounds from the beginning. A play whose id carries no saved seconds — or whose
+selection has no preview — seeks nothing. The writer flattens a `\r`/`\n` in the saved id to spaces, keeping the
 line-based file whole, like the `recently_played=` ids above. A `resume-<id>=` line's codec: the
 seconds value is a non-negative whole number, a non-number (or empty) value and an id-less key
 are unusable lines reported like every other, a repeated id loads as the later row, and a file
@@ -2053,6 +2054,8 @@ arm those controls press.
 - `a_later_note_line_replaces_an_earlier_one_for_the_same_id` (in `src/settings/tests.rs`)
 - `a_later_resume_line_replaces_an_earlier_one_for_the_same_id` (in `src/settings/tests.rs`)
 - `a_saved_resume_position_seeks_the_fresh_preview_once` (in `src/apple_music/tests/play_track.rs`)
+- `a_refused_resume_seek_is_reported_without_failing_the_play` (in `src/apple_music/tests/play_track.rs`)
+- `resume_seek_failure_report_names_the_track_the_position_and_the_cause` (in `src/apple_music/tests/play_track.rs`)
 - `a_saved_position_for_another_song_seeks_nothing` (in `src/apple_music/tests/play_track.rs`)
 - `a_selection_without_a_preview_never_seeks` (in `src/apple_music/tests/play_track.rs`)
 - `the_playing_position_reaches_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
