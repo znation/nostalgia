@@ -1,11 +1,13 @@
-//! `apply_overlays`' selection through the root view: the options menu
-//! drawing in, About taking precedence over it, and shading hiding both.
+//! `apply_overlays`' About-over-Options precedence through the root view.
 //!
 //! The overlays themselves are pinned at the direct-call level in
 //! `views::tests::chrome`; `file_info` ahead of `jump_time` is pinned by
-//! `jump_time_tests`. What those misses leave is `apply_overlays` itself —
-//! no other test reaches it — so these tests drive it through the root
-//! view's capture, like [`super::jump_time_tests`] does.
+//! `jump_time_tests`; and the options menu's root-view draw and shade
+//! suppression are pinned by `view_tests`'
+//! `options_panel_draws_over_the_player_and_drops_out_in_shade_mode`. What
+//! those miss is the About-vs-Options order: the handlers clear one flag
+//! before setting the other, so no other test sets both and reaches
+//! `apply_overlays`.
 
 use super::*;
 
@@ -13,17 +15,6 @@ fn player_showing_options() -> WinampPlayer {
     let (mut player, _state) = test_player();
     player.options_visible = true;
     player
-}
-
-#[test]
-fn the_root_view_draws_the_options_menu_with_its_default_labels() {
-    let player = player_showing_options();
-
-    let capture = captured_root_view_text_bounds(&player);
-    let texts: Vec<&str> = capture.texts().collect();
-    for expected in ["OPTIONS", "Always on Top: Off", "Visualizer: Shown"] {
-        assert!(texts.contains(&expected), "{expected:?} missing: {texts:?}");
-    }
 }
 
 // The handler that opens About while the options menu is open clears its
@@ -41,8 +32,6 @@ fn the_about_overlay_wins_over_the_options_menu() {
     assert!(!texts.contains(&"OPTIONS"), "{texts:?}");
 }
 
-/// A player with both naming panels open at once, the state the overlay
-/// precedence picks between.
 /// A player with both naming panels open at once — the pair the overlay
 /// precedence has to pick between.
 pub(super) fn player_showing_save_panels() -> WinampPlayer {
@@ -85,13 +74,4 @@ fn the_root_view_draws_no_save_panels_while_shaded() {
     let capture = captured_root_view_text_bounds(&player);
     assert!(!capture.texts().any(|t| t == "SAVE LIST"));
     assert!(!capture.texts().any(|t| t == "SAVE PRESET"));
-}
-
-#[test]
-fn the_root_view_draws_no_options_menu_while_shaded() {
-    let mut player = player_showing_options();
-    player.shaded = true;
-
-    let capture = captured_root_view_text_bounds(&player);
-    assert!(!capture.texts().any(|t| t == "OPTIONS"));
 }
