@@ -886,3 +886,44 @@ fn the_saved_custom_presets_are_adopted_at_launch() {
     assert_eq!(player.custom_eq_presets[0].preamp, 2.5);
     assert_eq!(player.custom_eq_presets[0].bands, bands);
 }
+
+// Deleting a song from the saved list it was opened from changes the player's
+// saved ids, so the shared persist sweep's next save carries the shortened
+// `user_playlist=` line.
+#[test]
+fn removing_a_saved_list_song_reaches_the_saved_snapshot() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-0".to_string(), "song-1".to_string()],
+    }];
+    // Adopt the same saved view and lists the player is about to hold, so the
+    // removal alone makes the next update save; a view mismatch here would
+    // write an extra snapshot before the Delete.
+    let mut saved = Settings::default();
+    saved.set_library_view(crate::settings::library_view::LibraryView::Playlists);
+    saved.set_saved_playlists(player.saved_playlists.clone());
+    player.adopt_saved_settings(saved);
+    player.current_view = CurrentView::Songs;
+    player.songs_origin = SongsOrigin::UserPlaylist("Morning Drive".to_string());
+    let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
+    let epoch = player.songs.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+
+    let _ = update(&mut player, Message::RemoveSelectedBrowse);
+    let _ = update(&mut player, Message::Ignored);
+
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(snapshots[0].saved_playlists().len(), 1);
+    assert_eq!(snapshots[0].saved_playlists()[0].song_ids, vec!["song-1"]);
+    assert!(
+        snapshots[0]
+            .to_text()
+            .contains("user_playlist=Morning Drive:song-1"),
+        "{}",
+        snapshots[0].to_text()
+    );
+}

@@ -504,7 +504,7 @@ pub(in crate::ui) fn delete_selected_saved_list(player: &mut WinampPlayer) -> Ta
     // it would switch back to Songs and show the deleted list. The generation
     // check keeps a superseded resolution from being mistaken for this one.
     let cancel_resolution = player.songs.loading
-        && player.songs_origin == SongsOrigin::UserPlaylist
+        && matches!(player.songs_origin, SongsOrigin::UserPlaylist(_))
         && player
             .resolving_saved_list
             .as_ref()
@@ -520,6 +520,49 @@ pub(in crate::ui) fn delete_selected_saved_list(player: &mut WinampPlayer) -> Ta
     player.saved_playlists.remove(saved_index);
     player.playlists.remove_selected_row();
     Task::none()
+}
+
+/// Delete on one of a saved list's songs: drop the first stored occurrence of
+/// `song_id` from the saved list named `name`, in place, and when that leaves
+/// no ids remove the whole saved list and its matching Playlists sentinel row
+/// (an empty id list is not a persisted list). The list's name, stored
+/// position, and the order of its surviving ids are kept; a name with no saved
+/// list or an id the list does not hold changes nothing. Returns whether
+/// anything changed. No dedicated write: the shared persist sweep stores the
+/// shortened `user_playlist=` line.
+///
+/// The sentinel row is found by `SAVED_PLAYLIST_ROW_ID` and the list's name,
+/// and removed through [`BrowseList::remove_row_at`], so the Playlists list's
+/// own epoch bumps and selection drops exactly as they do for a row removed
+/// from the Playlists view. A not-yet-loaded Playlists list holds no sentinel
+/// row; its next fetch appends one only for a saved list that still exists.
+pub(in crate::ui) fn remove_saved_list_song(
+    player: &mut WinampPlayer,
+    name: &str,
+    song_id: &str,
+) -> bool {
+    let Some(index) = saved_playlist_index(player, name) else {
+        return false;
+    };
+    let Some(position) = player.saved_playlists[index]
+        .song_ids
+        .iter()
+        .position(|id| id == song_id)
+    else {
+        return false;
+    };
+    player.saved_playlists[index].song_ids.remove(position);
+    if player.saved_playlists[index].song_ids.is_empty() {
+        player.saved_playlists.remove(index);
+        if let Some(row) =
+            player.playlists.items.iter().position(|row| {
+                row.id == SAVED_PLAYLIST_ROW_ID && row.name.eq_ignore_ascii_case(name)
+            })
+        {
+            player.playlists.remove_row_at(row);
+        }
+    }
+    true
 }
 
 /// The longest a saved list's whole id resolution may run before the UI
@@ -562,7 +605,7 @@ pub(in crate::ui) fn user_playlist_selected(
     // album fetch in flight is superseded and stale rows cannot be pressed.
     player.songs.clear();
     let generation = player.songs.begin_fetch();
-    player.songs_origin = SongsOrigin::UserPlaylist;
+    player.songs_origin = SongsOrigin::UserPlaylist(row_name.to_string());
     player.resolving_saved_list = Some((row_name.to_string(), generation.issued()));
     switch_view(player, CurrentView::Songs);
     resolve_into(
@@ -632,13 +675,17 @@ pub(in crate::ui) fn resolve_into(
 }
 
 /// A resolved saved song list is showing: store the songs in the shared
-/// songs buffer under `SongsOrigin::UserPlaylist`, exactly as a genre's or a
-/// year's group stores. The rows play, sort, reverse, shuffle, and report
-/// through the ordinary song-list paths from here.
+/// songs buffer under `SongsOrigin::UserPlaylist(name)`, exactly as a genre's
+/// or a year's group stores, where `name` is the pending resolution's saved
+/// list — the target Delete removes from. The rows play, sort, reverse,
+/// shuffle, and report through the ordinary song-list paths from here.
 pub(in crate::ui) fn user_playlist_loaded(
     player: &mut WinampPlayer,
     songs: Vec<crate::library::Song>,
 ) -> Task<Message> {
-    player.resolving_saved_list = None;
-    show_group_songs(player, songs, SongsOrigin::UserPlaylist)
+    let name = player
+        .resolving_saved_list
+        .take()
+        .map_or_else(String::new, |(name, _)| name);
+    show_group_songs(player, songs, SongsOrigin::UserPlaylist(name))
 }

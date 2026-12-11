@@ -388,6 +388,25 @@ fn move_selected_is_a_noop_without_a_selection_at_an_edge_or_while_loading() {
 }
 
 #[test]
+fn remove_row_at_drops_an_arbitrary_row_and_bumps_the_epoch() {
+    let mut list = loaded(&["a", "b", "c"]);
+    let epoch = list.epoch;
+    assert_eq!(list.select_row(epoch, 2), Some(false));
+
+    assert!(list.remove_row_at(1));
+
+    assert_eq!(list.items, ["a", "c"]);
+    assert_eq!(list.selected(), None);
+    assert_eq!(list.epoch, epoch.wrapping_add(1));
+
+    // An index past the shortened list is the same defensive no-op the
+    // selected-row removal guards.
+    assert!(!list.remove_row_at(2));
+    assert_eq!(list.items, ["a", "c"]);
+    assert_eq!(list.epoch, epoch.wrapping_add(1));
+}
+
+#[test]
 fn remove_selected_row_drops_the_selection_and_bumps_the_epoch() {
     let mut list = loaded(&["a", "b", "c"]);
     let epoch = list.epoch;

@@ -736,21 +736,31 @@ draw beside Top.
 **Guarantee.** Delete (the plain named key, with no Control, Alt, Logo, or Shift) removes the
 showing **Songs** list's selected row: the one destructive sibling of the row-order edits, and
 Winamp's playlist editor's "Remove selected" on the playlist-shaped list the songs view shows. The
-removal is one-shot and local to the shared songs buffer: it drops the row and its cached title
+removal is one-shot over the shared songs buffer: it drops the row and its cached title
 and label, sets the selection to `None`, and bumps only that list's epoch, so a selection press
 rendered before the removal is rejected. The other lists, the current view, the search state,
-playback, the played history, and the saved playlists are left alone — the playing track is not
+playback, and the played history are left alone — the playing track is not
 named by any browse-list index, so deleting the row that is playing touches neither the Now
-Playing line nor the track itself. It is a no-op returning `false`: with no selection, on a
+Playing line nor the track itself. When the showing songs came from a saved list
+(`SongsOrigin::UserPlaylist(name)`, with no search active), the same Delete also drops the
+selected song's first stored id from that saved list in place, keeping the list's name, stored
+position, and the order of its surviving ids; removing the list's last song removes the empty
+saved list and its Playlists sentinel row, since an empty id list is not persisted. That is the
+one removal that persists: the shared persist sweep's next save carries the shortened
+`user_playlist=` line, so reopening the saved list and the next launch show the shortened list.
+Every other origin — an album's, a library playlist's, a genre's, a year's, a composer's, a
+search result over a saved list, All Songs, Recently Played — removes only the showing row and
+changes no `saved_playlists` entry. It is a no-op returning `false`: with no selection, on a
 loading or failed list, on an empty list (or a defensively out-of-range selection, which
 `select_row` never produced), and on every non-Songs view, where the handler routes nowhere (Sort
 on those views still reorders; nothing deletes their rows). For the library-order restore the
 removal keeps `library_positions` a bijection over the remaining rows: the selected entry is
 dropped and every surviving entry greater than its library index is decremented, so a later
 `restore_library_order` returns library order *minus* the removed row instead of collapsing or
-indexing past the shortened list. Rows still in library order keep `library_positions: None`. No
-removal persists: a refetch of the list or reopening it rebuilds the rows from the library, and
-the settings file is never involved.
+indexing past the shortened list. Rows still in library order keep `library_positions: None`. A
+removal outside a saved list does not persist: a refetch of the list or reopening it rebuilds the
+rows from the library. A saved-list removal does, through the saved list's shortened ids
+described above.
 
 The widening sibling, Ctrl+Shift+Delete, is Winamp's playlist editor's "Remove all": it empties
 the showing **Songs** list in place — `items`, `titles`, and `labels` clear together, the
@@ -759,10 +769,13 @@ library order, so no permutation survives to be restored over nothing) — bumpi
 epoch. It rides the Control block's no-Alt, no-Logo gate (`Message::RemoveAllBrowse`) and inherits
 the same localness and no-persistence rules as "Remove selected" above: the guard is the same
 `CurrentView::Songs` check, and it is a no-op returning `false` on an empty, loading, or failed
-list or on any non-Songs view.
+list or on any non-Songs view. Clear is always one-shot, a saved list's songs included: it
+empties the showing rows and leaves every saved list's ids intact.
 
-**Enforced by.** `BrowseList::remove_selected_row` and `BrowseList::remove_all_rows` in
-`src/ui/browse/ordering.rs`, `browse::ordering::remove_selected` and
+**Enforced by.** `BrowseList::remove_selected_row`, `BrowseList::remove_row_at`, and
+`BrowseList::remove_all_rows` in `src/ui/browse/ordering.rs`,
+`save_list::remove_saved_list_song` in `src/ui/handlers/save_list.rs`,
+`browse::ordering::remove_selected` and
 `browse::ordering::remove_all` in `src/ui/handlers/browse/ordering.rs` (routed from
 `Message::RemoveSelectedBrowse` and `Message::RemoveAllBrowse` in the `update` dispatch table,
 guarding on `CurrentView::Songs`), the plain-Delete arm of `shortcut` in `src/ui/shortcuts.rs`
@@ -780,6 +793,7 @@ withholds the clear from every other modifier combination, Control without Shift
 - `clearing_a_playing_list_leaves_playback_and_the_now_playing_line_alone` (in `src/ui/tests/remove_all_tests.rs`)
 - `sort_then_clear_then_back_restores_the_parent_and_leaves_the_list_cleared` (in `src/ui/tests/remove_all_tests.rs`)
 - `remove_all_on_an_emptied_loading_or_failed_list_is_a_noop` (in `src/ui/tests/remove_all_tests.rs`)
+- `remove_row_at_drops_an_arbitrary_row_and_bumps_the_epoch` (in `src/ui/browse/tests.rs`)
 - `remove_selected_row_drops_the_selection_and_bumps_the_epoch` (in `src/ui/browse/tests.rs`)
 - `remove_selected_row_drops_the_cached_text_with_the_row` (in `src/ui/browse/tests.rs`)
 - `removing_a_sorted_row_restores_library_order_minus_it` (in `src/ui/browse/tests.rs`)
@@ -791,6 +805,11 @@ withholds the clear from every other modifier combination, Control without Shift
 - `removing_a_playing_row_leaves_playback_and_the_now_playing_line_alone` (in `src/ui/tests/removal_tests.rs`)
 - `sort_then_remove_then_restore_yields_library_order_minus_the_removed_row` (in `src/ui/tests/removal_tests.rs`)
 - `remove_selected_without_a_selection_or_while_loading_or_failed_is_a_noop` (in `src/ui/tests/removal_tests.rs`)
+- `removing_a_row_from_a_saved_lists_songs_drops_its_id_from_that_list` (in `src/ui/tests/removal_tests.rs`)
+- `removing_a_duplicated_id_from_a_saved_list_drops_one_occurrence` (in `src/ui/tests/removal_tests.rs`)
+- `deleting_the_last_song_removes_the_empty_saved_list_and_its_playlists_row` (in `src/ui/tests/removal_tests.rs`)
+- `clearing_a_saved_lists_songs_remains_one_shot` (in `src/ui/tests/removal_tests.rs`)
+- `deleting_a_row_outside_a_saved_list_leaves_saved_lists_untouched` (in `src/ui/tests/removal_tests.rs`)
 
 ## Browse row context menu
 
@@ -4156,7 +4175,8 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   against a list that never landed.
 - Opening a saved list clears the songs buffer, issues a songs-request generation, resolves each
   id in saved order through `resolve_songs`, drops the ids the library no longer answers, and
-  stores the songs through the group path under `SongsOrigin::UserPlaylist`, wrapped in
+  stores the songs through the group path under `SongsOrigin::UserPlaylist(name)`, where `name`
+  is the saved list's stored name, wrapped in
   `BrowseReply` so a newer songs request supersedes the reply. The list's name and that
   generation are recorded as the pending resolution while it runs and cleared when its reply is
   stored, so deleting the list can invalidate exactly that reply; renaming the list updates the
@@ -4167,6 +4187,15 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   loading forever. Back returns to the Playlists
   view, and the rows play, sort, reverse, shuffle, and report exactly like a genre's songs.
   The panel is modal and its flag is never persisted.
+- Delete on a saved list's songs edits that saved list. With the list's songs showing under
+  `SongsOrigin::UserPlaylist(name)` and no search active, the selected row's removal also drops
+  the song's first stored id from the saved list named `name`
+  (`handlers::save_list::remove_saved_list_song`), keeping the list's name, stored position, and
+  the order of its surviving ids. A duplicated id loses one occurrence; removing the last song
+  removes the whole saved list and its Playlists sentinel row, since an empty id list is not
+  persisted. The shared persist sweep stores the shortened `user_playlist=` line, so reopening
+  the list and the next launch show the shortened list. A search result over the list, every
+  other origin, and Ctrl+Shift+Delete leave every saved list's ids untouched.
 
 **Enforced by.** `Settings::saved_playlists` and `settings::text`'s `user_playlist` line
 handling (`parse_user_playlist`, capped by `parse_ids_capped`),
@@ -4175,7 +4204,7 @@ sync_into, save_list_synced, sync_failure_report, delete_list_submitted,
 delete_selected_saved_list, rename_list_selected, rename_list_submitted,
 open_add_to_list, add_to_list_name_changed, add_to_list_submitted, close_add_to_list,
 saved_playlist_index, user_playlist_selected,
-user_playlist_loaded,
+user_playlist_loaded, remove_saved_list_song,
 resolve_into, SAVED_LIST_RESOLVE_TIMEOUT}`,
 `handlers::browse::{selection::{playlist_selected, show_group_songs},
 switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
@@ -4221,7 +4250,13 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `a_line_broken_playlist_name_writes_one_whole_settings_line` (in `src/settings/tests.rs`)
 - `a_line_broken_playlist_song_id_writes_one_whole_settings_line` (in `src/settings/tests.rs`)
 - `a_saved_song_list_reaches_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
+- `removing_a_saved_list_song_reaches_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
 - `saved_song_lists_are_restored_on_boot` (in `src/ui/tests/settings_tests.rs`)
+- `removing_a_row_from_a_saved_lists_songs_drops_its_id_from_that_list` (in `src/ui/tests/removal_tests.rs`)
+- `removing_a_duplicated_id_from_a_saved_list_drops_one_occurrence` (in `src/ui/tests/removal_tests.rs`)
+- `deleting_the_last_song_removes_the_empty_saved_list_and_its_playlists_row` (in `src/ui/tests/removal_tests.rs`)
+- `clearing_a_saved_lists_songs_remains_one_shot` (in `src/ui/tests/removal_tests.rs`)
+- `deleting_a_row_outside_a_saved_list_leaves_saved_lists_untouched` (in `src/ui/tests/removal_tests.rs`)
 - `the_save_list_button_lays_out_in_the_nav_row` (in `src/ui/tests/save_list_tests.rs`)
 - `delete_list_submitted_removes_the_named_saved_list` (in `src/ui/tests/save_list_tests.rs`)
 - `delete_list_submitted_refuses_blank_colon_line_break_and_unknown_names` (in `src/ui/tests/save_list_tests.rs`)

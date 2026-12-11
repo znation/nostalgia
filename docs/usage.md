@@ -229,11 +229,18 @@ same one-shot way. Alt+Up and Alt+Down move the selected row of the showing list
 down, the same one-shot way, keeping the row selected and scrolling the list only as far as needed
 to keep it in view, and Alt+Shift+Up and Alt+Shift+Down move the selected row all the way to the
 first or last row of the showing list, with the same no-op rules (nothing selected, already at
-that edge, or a loading or failed list). Delete removes the selected song row from the showing list, the one-shot
-"Remove selected" of Winamp's playlist editor: the deletion touches only the showing list, the
-sorted order composes with it so Back-style restores still return library order minus the deleted
-row, and refetching the list or reopening it rebuilds the rows from the library. It is a no-op
-with no selection or on any list the shared songs buffer does not show. Alt+3 opens a transient File info panel naming the showing song list's
+that edge, or a loading or failed list). Delete removes the selected song row from the showing list,
+Winamp's playlist editor's "Remove selected". On a saved list's songs — opened from its Playlists
+row, not a search result over it — the deletion also drops the song's first stored id from that
+saved list in place, keeping the list's name, stored position, and the order of its surviving ids,
+and the next settings save carries the shortened list, so reopening the list and the next launch
+show it shortened; a duplicated id loses one occurrence, and deleting the last song removes the
+now-empty saved list and its Playlists row. On every other source — an album's, a library
+playlist's, a genre's, a year's, a composer's, search results, All Songs, Recently Played — the
+deletion touches only the showing list, and the sorted order composes with it so Back-style
+restores still return library order minus the deleted row; refetching or reopening such a list
+rebuilds the rows from the library. It is a no-op with no selection or on any list the shared
+songs buffer does not show. Alt+3 opens a transient File info panel naming the showing song list's
 selected row's song when one is picked (the browsed album's or playlist's songs, a search-result
 list sharing that song list, All Songs, or Recently Played — the selection decides, not the
 playing track) and the current track otherwise — its title, artist, album, year, genre, track
@@ -452,8 +459,10 @@ Ctrl+Shift+E opens and closes the separate visualization window exactly like the
 `Visualization window: Shown/Hidden` row. Delete removes the selected song row from the showing songs list, like
 Winamp's playlist editor's Remove selected: a no-op with no selection or on any list the shared
 songs buffer does not show, and it rides the same plain-key gate Backspace does: chords keep
-their window-manager meaning, so even Shift does not reach it.
-Ctrl+Shift+Delete clears the showing song list (one-shot, like Sort; a no-op when the list is
+their window-manager meaning, so even Shift does not reach it. On a saved list's songs it also
+shortens that saved list, exactly as the browse Delete paragraph above describes.
+Ctrl+Shift+Delete clears the showing song list (one-shot, like Sort, a saved list's songs
+included — their saved ids stay untouched; a no-op when the list is
 empty, loading, or failed, or on any list the shared songs buffer does not show, and it does
 nothing on the other views). Backspace steps the browse list back one level exactly like the
 `Back` button, and does nothing at the Artists list; Home snaps the browse list to its first row

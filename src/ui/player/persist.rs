@@ -219,7 +219,7 @@ impl WinampPlayer {
                 SongsOrigin::Genre => LibraryView::Genres,
                 SongsOrigin::Year => LibraryView::Years,
                 SongsOrigin::Composer => LibraryView::Composers,
-                SongsOrigin::UserPlaylist => LibraryView::Playlists,
+                SongsOrigin::UserPlaylist(_) => LibraryView::Playlists,
             },
         }
     }

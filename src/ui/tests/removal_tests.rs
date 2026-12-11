@@ -4,6 +4,17 @@ fn song_ids(list: &BrowseList<Song>) -> Vec<&str> {
     list.items.iter().map(|song| song.id.as_str()).collect()
 }
 
+fn saved_list(name: &str, ids: &[&str]) -> crate::settings::SavedPlaylist {
+    crate::settings::SavedPlaylist {
+        name: name.to_string(),
+        song_ids: ids.iter().map(|id| id.to_string()).collect(),
+    }
+}
+
+fn saved_ids(saved: &crate::settings::SavedPlaylist) -> Vec<&str> {
+    saved.song_ids.iter().map(String::as_str).collect()
+}
+
 /// Delete outside the shared songs buffer is a no-op, like Sort's reorder is
 /// the only row edit the other views offer: the songs view is the
 /// playlist-shaped artifact, and the Artists/Albums views must never cut a row
@@ -224,4 +235,156 @@ fn remove_selected_without_a_selection_or_while_loading_or_failed_is_a_noop() {
     // Nothing else moved: the epoch never left its loading-time value while
     // every message ran.
     assert_eq!(player.songs.epoch, epoch);
+}
+
+// Delete on a saved list's songs also drops the song's id from that saved
+// list, in place: reopening the list and the next launch show the shortened
+// list. Every other saved list is untouched.
+#[test]
+fn removing_a_row_from_a_saved_lists_songs_drops_its_id_from_that_list() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![
+        saved_list("Morning Drive", &["song-1", "song-2", "song-3"]),
+        saved_list("Evening Drive", &["song-3"]),
+    ];
+    player.current_view = CurrentView::Songs;
+    player.songs_origin = SongsOrigin::UserPlaylist("Morning Drive".to_string());
+    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+    let epoch = player.songs.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+
+    let _ = update(&mut player, Message::RemoveSelectedBrowse);
+
+    assert_eq!(song_ids(&player.songs), ["song-1", "song-3"]);
+    assert_eq!(saved_ids(&player.saved_playlists[0]), ["song-1", "song-3"]);
+    assert_eq!(
+        saved_ids(&player.saved_playlists[1]),
+        ["song-3"],
+        "a different saved list changed"
+    );
+    assert_eq!(player.saved_playlists[1].name, "Evening Drive");
+}
+
+// A list holding the same id twice loses exactly one occurrence: the first
+// stored one, keeping the surviving ids in their stored order.
+#[test]
+fn removing_a_duplicated_id_from_a_saved_list_drops_one_occurrence() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![saved_list("Morning Drive", &["song-1", "song-2", "song-1"])];
+    player.current_view = CurrentView::Songs;
+    player.songs_origin = SongsOrigin::UserPlaylist("Morning Drive".to_string());
+    let rows = vec![sample_song(), stepping_songs()[1].clone(), sample_song()];
+    let _ = update(&mut player, Message::SongsLoaded(rows));
+    let epoch = player.songs.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+
+    let _ = update(&mut player, Message::RemoveSelectedBrowse);
+
+    assert_eq!(song_ids(&player.songs), ["song-2", "song-1"]);
+    assert_eq!(saved_ids(&player.saved_playlists[0]), ["song-2", "song-1"]);
+}
+
+// An empty id list is not a persisted list: removing the saved list's last
+// song removes the list and its Playlists sentinel row instead of leaving an
+// empty row behind.
+#[test]
+fn deleting_the_last_song_removes_the_empty_saved_list_and_its_playlists_row() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![saved_list("Morning Drive", &["song-1"])];
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    assert_eq!(player.playlists.items.len(), 2);
+    player.current_view = CurrentView::Songs;
+    player.songs_origin = SongsOrigin::UserPlaylist("Morning Drive".to_string());
+    let _ = update(&mut player, Message::SongsLoaded(vec![sample_song()]));
+    let epoch = player.songs.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+
+    let _ = update(&mut player, Message::RemoveSelectedBrowse);
+
+    assert!(player.saved_playlists.is_empty());
+    assert!(player.songs.items.is_empty());
+    assert_eq!(player.playlists.items.len(), 1);
+    assert_eq!(player.playlists.items[0].id, "playlist-1");
+}
+
+// Clear stays one-shot everywhere, a saved list's songs included: the showing
+// rows empty and the saved list's ids are untouched.
+#[test]
+fn clearing_a_saved_lists_songs_remains_one_shot() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![saved_list("Morning Drive", &["song-1", "song-2", "song-3"])];
+    player.current_view = CurrentView::Songs;
+    player.songs_origin = SongsOrigin::UserPlaylist("Morning Drive".to_string());
+    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+
+    let _ = update(&mut player, Message::RemoveAllBrowse);
+
+    assert!(player.songs.items.is_empty());
+    assert_eq!(
+        saved_ids(&player.saved_playlists[0]),
+        ["song-1", "song-2", "song-3"]
+    );
+}
+
+// Only a row shown from a saved list edits that list. An album's songs, a
+// search result over a saved list, and a row whose saved list was removed
+// meanwhile all remove the showing row alone and leave the saved ids intact.
+#[test]
+fn deleting_a_row_outside_a_saved_list_leaves_saved_lists_untouched() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![saved_list("Morning Drive", &["song-1", "song-2", "song-3"])];
+    player.current_view = CurrentView::Songs;
+    player.songs_origin = SongsOrigin::Album;
+    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+    let epoch = player.songs.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+
+    let _ = update(&mut player, Message::RemoveSelectedBrowse);
+
+    assert_eq!(song_ids(&player.songs), ["song-1", "song-3"]);
+    assert_eq!(
+        saved_ids(&player.saved_playlists[0]),
+        ["song-1", "song-2", "song-3"],
+        "an album's Delete changed a saved list"
+    );
+
+    // A search result over the saved list: its origin may still name the list,
+    // but the rows are the search's, so Delete is the ordinary one-shot.
+    player.search_active = true;
+    player.songs_origin = SongsOrigin::UserPlaylist("Morning Drive".to_string());
+    let _ = update(
+        &mut player,
+        Message::SongsLoaded(vec![stepping_songs()[1].clone()]),
+    );
+    let epoch = player.songs.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+
+    let _ = update(&mut player, Message::RemoveSelectedBrowse);
+
+    assert!(player.songs.items.is_empty());
+    assert_eq!(
+        saved_ids(&player.saved_playlists[0]),
+        ["song-1", "song-2", "song-3"],
+        "a search result's Delete changed a saved list"
+    );
+
+    // A row whose saved list was removed after it opened: there is nothing to
+    // edit, so only the showing row goes.
+    player.search_active = false;
+    player.songs_origin = SongsOrigin::UserPlaylist("Gone Drive".to_string());
+    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+    let epoch = player.songs.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+
+    let _ = update(&mut player, Message::RemoveSelectedBrowse);
+
+    assert_eq!(song_ids(&player.songs), ["song-1", "song-3"]);
+    assert_eq!(
+        saved_ids(&player.saved_playlists[0]),
+        ["song-1", "song-2", "song-3"],
+        "a removed saved list's late Delete changed another list"
+    );
 }

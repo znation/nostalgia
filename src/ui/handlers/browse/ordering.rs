@@ -5,17 +5,20 @@
 //! rejected) and leaves every other list, the current view, the search state,
 //! and playback alone. Returning to an edited parent restores that list's
 //! library order, and reopening a list fetches it afresh, so no edit mode
-//! persists — except the removal, which is destructive: a refetch or
-//! reopening rebuilds the removed row from the library.
+//! persists — except Delete on a saved list's songs, which also drops the
+//! song's id from that saved list so the shortened list survives a reopen and
+//! the next launch. Every other removal is destructive only to the showing
+//! rows, which a refetch rebuilds from the library.
 
 use iced::Task;
 
 use crate::library::{Album, Song};
 use crate::ui::browse::BrowseList;
 use crate::ui::message::{SortField, SortOrder};
-use crate::ui::{CurrentView, Message, WinampPlayer};
+use crate::ui::{CurrentView, Message, SongsOrigin, WinampPlayer};
 
 use super::super::restore_window_before;
+use super::super::save_list::remove_saved_list_song;
 use super::{ShowingList, scroll, showing_list};
 
 /// The Name row every browse level offers.
@@ -222,20 +225,50 @@ pub(in crate::ui) fn randomize_browse(player: &mut WinampPlayer) -> Task<Message
 
 /// Delete was pressed: remove the showing songs list's selected row.
 ///
-/// Like [`reverse_browse`] the edit is one-shot and local to the visible list:
-/// it bumps that list's epoch and clears its selection, and leaves every other
-/// list, the current view, the search state, playback, and the played history
-/// alone (the playing track is not named by any browse-list index). Unlike
+/// Like [`reverse_browse`] the edit is one-shot over the visible list: it bumps
+/// that list's epoch and clears its selection, and leaves every other list, the
+/// current view, the search state, playback, and the played history alone (the
+/// playing track is not named by any browse-list index). Unlike
 /// [`randomize_browse`] it is restricted to `CurrentView::Songs`: the songs
 /// view is Winamp's playlist-shaped artifact the row edits compose on, and a
 /// deletion on the artists, albums, or the other song lists would cut a row
 /// the user did not compose — so every other view is a no-op there, like
 /// Sort is a reorder rather than a deletion outside the songs buffer.
-/// Nothing persists; a refetch or reopening the list
-/// rebuilds the rows from the library.
+///
+/// A row shown from a saved list (`SongsOrigin::UserPlaylist(name)`, with no
+/// search active) also drops the selected song's first stored id from that
+/// saved list through [`remove_saved_list_song`], keeping the list's name,
+/// stored position, and the order of its surviving ids; removing its last song
+/// removes the empty saved list and its Playlists sentinel row. That one edit
+/// persists through the shared settings sweep, so reopening the saved list and
+/// the next launch show the shortened list. A search result over a saved list,
+/// and every other origin (an album's, a library playlist's, a genre's, a
+/// year's, a composer's, All Songs, Recently Played), removes only the showing
+/// row and leaves every saved list intact.
 pub(in crate::ui) fn remove_selected(player: &mut WinampPlayer) -> Task<Message> {
-    if player.current_view == CurrentView::Songs {
-        player.songs.remove_selected_row();
+    if player.current_view != CurrentView::Songs {
+        return Task::none();
+    }
+    // A search result over a saved list is not that saved list, so its Delete
+    // stays one-shot and leaves the stored ids alone.
+    let saved_list = if player.search_active {
+        None
+    } else {
+        match &player.songs_origin {
+            SongsOrigin::UserPlaylist(name) => Some(name.clone()),
+            _ => None,
+        }
+    };
+    let song_id = player
+        .songs
+        .selected()
+        .and_then(|index| player.songs.items.get(index))
+        .map(|song| song.id.clone());
+    if !player.songs.remove_selected_row() {
+        return Task::none();
+    }
+    if let (Some(name), Some(song_id)) = (saved_list, song_id) {
+        remove_saved_list_song(player, &name, &song_id);
     }
     Task::none()
 }
@@ -248,8 +281,10 @@ pub(in crate::ui) fn remove_selected(player: &mut WinampPlayer) -> Task<Message>
 /// `CurrentView::Songs` so the artists, albums, and the other song lists can
 /// never be emptied, and playback, the played history, and the saved
 /// playlists are left alone (the playing track is not named by any
-/// browse-list index). Nothing persists; a refetch or reopening the list
-/// rebuilds the rows.
+/// browse-list index). Clear is one-shot even over a saved list's songs: the
+/// saved list's ids are untouched, so reopening that saved list restores the
+/// cleared rows. Nothing persists; a refetch or reopening the list rebuilds
+/// the rows.
 pub(in crate::ui) fn remove_all(player: &mut WinampPlayer) -> Task<Message> {
     if player.current_view == CurrentView::Songs {
         player.songs.remove_all_rows();

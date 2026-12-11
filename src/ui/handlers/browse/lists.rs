@@ -48,7 +48,7 @@ pub(in crate::ui) fn back(player: &mut WinampPlayer) -> Task<Message> {
                 SongsOrigin::Genre => CurrentView::Genres,
                 SongsOrigin::Year => CurrentView::Years,
                 SongsOrigin::Composer => CurrentView::Composers,
-                SongsOrigin::UserPlaylist => CurrentView::Playlists,
+                SongsOrigin::UserPlaylist(_) => CurrentView::Playlists,
             },
             CurrentView::Albums => CurrentView::Artists,
             CurrentView::AllSongs => CurrentView::Artists,

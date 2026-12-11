@@ -739,8 +739,9 @@ pub(in crate::ui) enum SongsOrigin {
     Composer,
     /// A saved song list opened from its row in the Playlists view:
     /// Back returns to `CurrentView::Playlists`, like the library's own
-    /// playlists do.
-    UserPlaylist,
+    /// playlists do. The payload is the saved list's stored name, the list
+    /// Delete removes from.
+    UserPlaylist(String),
 }
 
 impl WinampPlayer {

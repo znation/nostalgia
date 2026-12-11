@@ -265,10 +265,28 @@ impl<T> BrowseList<T> {
         self.epoch = self.epoch.wrapping_add(1);
     }
 
-    /// Removes the showing list's selected row: the row and its cached title
-    /// and label are dropped at the selected index, and the removal is
-    /// recorded for [`Self::restore_library_order`] so a later restore yields
-    /// library order *minus* the removed row rather than re-inserting it.
+    /// Removes the showing list's selected row, with [`Self::remove_row_at`]'s
+    /// whole effect: the row and its cached title and label drop, the epoch
+    /// bumps, and the selection is dropped because no index names the removed
+    /// row any more. Returns whether anything was removed: `false` with no
+    /// selection, on a loading or failed list, or on an empty list (also when
+    /// an out-of-range selection is somehow recorded; `select_row` keeps the
+    /// index in range, so this is a defensive guard, not a state the handlers
+    /// can produce). A one-row list with its only row selected is emptied,
+    /// epoch and all.
+    pub(in crate::ui) fn remove_selected_row(&mut self) -> bool {
+        let Some(index) = self.selected else {
+            return false;
+        };
+        self.remove_row_at(index)
+    }
+
+    /// Removes the row at `index` and its cached title and label, recording
+    /// the removal for [`Self::restore_library_order`] so a later restore
+    /// yields library order *minus* the removed row rather than re-inserting
+    /// it. The caller names the row; [`Self::remove_selected_row`] passes the
+    /// selection, and a caller holding a row's sentinel index (the saved-list
+    /// sentinel row a saved list's last song removes) passes that index.
     ///
     /// One-shot like the reorders: the epoch is bumped because a row index
     /// that survived the removal now names a different entry, so a press
@@ -285,15 +303,9 @@ impl<T> BrowseList<T> {
     /// `None` already restores the shortened list.
     ///
     /// Returns whether anything was removed, like [`Self::move_selected`]'s
-    /// observable change: `false` with no selection, on a loading or failed
-    /// list, or on an empty list (also when an out-of-range selection is
-    /// somehow recorded; `select_row` keeps the index in range, so this is a
-    /// defensive guard, not a state the handlers can produce). A one-row list
-    /// with its only row selected is emptied, epoch and all.
-    pub(in crate::ui) fn remove_selected_row(&mut self) -> bool {
-        let Some(index) = self.selected else {
-            return false;
-        };
+    /// observable change: `false` on a loading or failed list or on an
+    /// out-of-range index.
+    pub(in crate::ui) fn remove_row_at(&mut self, index: usize) -> bool {
         if self.loading || self.error.is_some() || index >= self.items.len() {
             return false;
         }

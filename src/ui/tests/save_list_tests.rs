@@ -876,7 +876,10 @@ fn a_sentinel_row_press_opens_the_saved_lists_songs() {
 
     let task = update(&mut player, Message::PlaylistSelected { epoch, index: 1 });
     assert!(player.current_view == CurrentView::Songs);
-    assert_eq!(player.songs_origin, SongsOrigin::UserPlaylist);
+    assert!(matches!(
+        &player.songs_origin,
+        SongsOrigin::UserPlaylist(name) if name == "Morning Drive"
+    ));
     let reply = futures::executor::block_on(task_output(task, "saved playlist open"));
     let _ = update(&mut player, reply);
     // The ids resolve in saved order, so the songs are stored in that
