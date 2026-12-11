@@ -21,14 +21,14 @@ Nostalgia's own captures, not the target.
 <!-- tumwater:status:start -->
 A 0.1.0 iced (0.14) desktop clone of the Winamp 2.x UI: a themed player (Now Playing LCD with a
 spectrum, oscilloscope, or blank visualizer; transport with Repeat and Shuffle; volume and balance;
-equalizer with named presets; a Preferences panel for the fade-out length; window-shade mode with a
-remembered rolled-up state) and an artist → album → song browser with library and catalog search,
-per-field sorts, row context menus, saved playlists mirrored to Apple Music when signed in, per-song
-notes, a Play URL panel for streams, and flat library views. A settings file persists the
-last-played track and its resume position, lists, presets, MusicKit sign-in, notes, window-shade
-choice, fade-out length, visualizer mode, title format, and keyboard overrides; cached rows serve
-failed fetches marked stale, and Apple Music browse/search and preview playback sit behind injectable
-seams with sample-library and silence fallbacks.
+equalizer with named presets; a Preferences panel for fade-out, title format, and output
+device; window-shade mode with a remembered rolled-up state) and an artist → album → song browser
+with library and catalog search, per-field sorts, row context menus, saved playlists mirrored to
+Apple Music when signed in, per-song notes, a Play URL panel, and flat library views. A settings
+file persists the last-played track and its resume position, lists, presets, MusicKit sign-in,
+notes, window-shade choice, fade-out length, visualizer mode, title format, output device, and
+keyboard overrides; cached rows serve failed fetches marked stale, and Apple Music browse/search
+and preview playback sit behind injectable seams with sample-library and silence fallbacks.
 Open work lives in PLANS.md, BUGS.md, and QUESTIONS.md.
 <!-- tumwater:status:end -->
 

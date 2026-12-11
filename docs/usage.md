@@ -456,6 +456,7 @@ while signed out (`recently_played=<id>,<id>,…` one line, ids newest first), t
 spectrum/scope/hidden mode, the autoscroll song-name choice, the equalizer and library panels' shown/hidden choices, the always-on-top
 choice, the window-shade mode, the window's last screen position, the last-played track, the saved
 MusicKit sign-in token, the track-name format, the fade-out length (`fade_out_secs=<seconds>`),
+the chosen output device (`audio_device=<name>`, written only once you pick a named device),
 the per-song notes the File info panel's `Edit note`
 box saves (`note-<song-id>=<one line>` rows, one per noted song), and the library's top-level browse list (Artists, All
 Songs, All Albums, Recently Added, Recently Played, Playlists, Genres, Years, or Composers; a list opened from one of them
