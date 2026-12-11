@@ -220,8 +220,10 @@ fn the_bootstrap_sweep_reports_an_unreadable_root_through_its_reporter() {
     let reports = reports.into_inner().expect("report lock");
     assert_eq!(reports.len(), 1, "the read failure must be reported once");
     assert!(
-        reports[0].contains("could not read the temp directory"),
-        "the report must name what failed, got: {}",
+        reports[0].contains(&format!(
+            "could not read the temp directory {missing:?} to clean up stale sign-in pages"
+        )),
+        "the report must name the directory it could not read, got: {}",
         reports[0]
     );
 }

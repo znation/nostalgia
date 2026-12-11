@@ -78,9 +78,7 @@ pub(super) fn sweep_stale_bootstrap_dirs_with(
     let entries = match fs::read_dir(root) {
         Ok(entries) => entries,
         Err(error) => {
-            report(format!(
-                "could not read the temp directory to clean up stale sign-in pages: {error}"
-            ));
+            report(sweep_read_failure_report(root, &error));
             return;
         }
     };
@@ -123,6 +121,16 @@ pub(super) fn sweep_stale_bootstrap_dirs_with(
 /// links in `apple_music::rest::paging`.
 fn sweep_removal_failure_report(path: &Path, error: &io::Error) -> String {
     format!("could not remove the stale sign-in page directory {path:?}: {error}")
+}
+
+/// The report for the temp directory the sweep could not read.
+///
+/// The root comes from the environment's temp-directory setting, so it is
+/// formatted with `Debug` like the removal report's path: an unconventional
+/// name cannot pass a control character to the terminal raw. Naming the root
+/// matters because the OS error alone does not say which directory was tried.
+fn sweep_read_failure_report(root: &Path, error: &io::Error) -> String {
+    format!("could not read the temp directory {root:?} to clean up stale sign-in pages: {error}")
 }
 
 impl BootstrapPage {
