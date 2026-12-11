@@ -16,6 +16,7 @@ fn options_overlay_element_selected(all_on: bool, selected: usize) -> Element<'s
         time_remaining: all_on,
         autoscroll: all_on,
         visualizer_visible: all_on,
+        visualization_window_visible: all_on,
         eq_panel_visible: all_on,
         library_panel_visible: all_on,
         stop_after_current: all_on,
@@ -37,6 +38,7 @@ fn options_overlay_highlights_only_the_selected_row() {
         "Time: Elapsed",
         "Autoscroll song name: Off",
         "Visualizer: Hidden",
+        "Visualization window: Hidden",
         "Equalizer: Hidden",
         "Library: Hidden",
         "Stop with fadeout",
@@ -102,6 +104,7 @@ fn options_overlay_draws_each_row_with_its_state() {
                 "Time: Elapsed",
                 "Autoscroll song name: Off",
                 "Visualizer: Hidden",
+                "Visualization window: Hidden",
                 "Equalizer: Hidden",
                 "Library: Hidden",
                 "Stop with fadeout",
@@ -118,6 +121,7 @@ fn options_overlay_draws_each_row_with_its_state() {
                 "Time: Remaining",
                 "Autoscroll song name: On",
                 "Visualizer: Shown",
+                "Visualization window: Shown",
                 "Equalizer: Shown",
                 "Library: Shown",
                 "Stop with fadeout",
@@ -166,6 +170,7 @@ fn options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop() {
         "Time: Elapsed",
         "Autoscroll song name: Off",
         "Visualizer: Hidden",
+        "Visualization window: Hidden",
         "Equalizer: Hidden",
         "Library: Hidden",
         "Stop with fadeout",
@@ -230,6 +235,13 @@ fn options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop() {
                     Message::OptionsChoice(OptionsChoice::Visualizer)
                 )),
                 "the visualizer row must publish its choice: {messages:?}"
+            ),
+            "Visualization window: Hidden" => assert!(
+                messages.iter().any(|message| matches!(
+                    message,
+                    Message::OptionsChoice(OptionsChoice::VisualizationWindow)
+                )),
+                "the visualization window row must publish its choice: {messages:?}"
             ),
             "Equalizer: Hidden" => assert!(
                 messages.iter().any(|message| matches!(

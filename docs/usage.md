@@ -92,7 +92,11 @@ directly beside `EQ` opens and closes the separate playlist editor window — an
 docked library. It shows the same browse controls, search box, list, and transport footer as the
 docked library, and selections and playback are shared with the main window. Drag its title bar
 to move it, and press its `✕` button (or `PL` again, or close it through the window manager) to
-close it and raise the button. The main window's docked library section is controlled by the options menu's
+close it and raise the button. The options menu's `Visualization window: Shown/Hidden` row opens
+or closes a separate undecorated 480×270 visualization window titled `NOSTALGIA VISUALIZATION`,
+leaving the main window and its saved position alone; pressing the row again, or the window's `✕`
+title-bar button, closes it. The window's title band is draggable to move only that window, and
+the band frames a black visualization field. The main window's docked library section is controlled by the options menu's
 `Library: Shown/Hidden` row, which shows and hides the `NOSTALGIA LIBRARY` band, browse
 controls, search box, list, and footer while the title bar, Now Playing bar, seek bar,
 transport row, and equalizer stay drawn; the docked library is open on a first
@@ -282,7 +286,7 @@ panel without saving, and opening any other panel closes it too. The LCD's `O` l
 end of the transport row, or a right-click anywhere on the player (title bar, LCD, seek strip,
 transport row, equalizer, or the rolled-up shade strip, but not the library), like Winamp's
 main-window menu, opens an `OPTIONS` menu over the player listing `Always on Top: On/Off`,
-`Time: Remaining/Elapsed`, `Autoscroll song name: On/Off`, `Visualizer: Shown/Hidden`, `Equalizer: Shown/Hidden`,
+`Time: Remaining/Elapsed`, `Autoscroll song name: On/Off`, `Visualizer: Shown/Hidden`, `Visualization window: Shown/Hidden`, `Equalizer: Shown/Hidden`,
 `Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `Preferences...`, `File info`, `About Nostalgia`, and `Close`, with each label reflecting the current
 state. `Autoscroll song name: Off` stops a too-long title's automatic scrolling — the roller coasts to a stop at the offset it had, the hand drag still scrolls the title by holding the left button on it, and turning the row back on resumes the scroll from the stopped offset — while its LCD tick duties (the mixer-level readout flashes and the fade-out countdown) keep running. Choosing a row applies that one toggle and closes the menu; `Stop with fadeout` fades out and stops exactly like Shift+V while a preview plays and stops like V while paused or stopped; `10 songs back` and `10 songs forward` jump ten songs back or forward exactly like keypad 1 and 3 (doing nothing beyond closing the menu with no song list showing); `Back 5 seconds` and `Fwd 5 seconds` seek five seconds back or forward exactly like the Left and Right arrows (scheduling no work, exactly like the arrows); `Start of list` and `End of list` jump to the first or last song of the list exactly like Ctrl+Z and Ctrl+B (only closing the menu with no song list showing); `Jump to time` and `Jump to file` open the Ctrl+J and J panels (doing nothing beyond closing
 the menu while that panel is unavailable); `Play URL...` opens the Play URL panel (it needs nothing from the library, so it is always available); `Preferences...` opens the Preferences panel; `File info` opens the Alt+3 File info panel for the showing song list's selected row when one

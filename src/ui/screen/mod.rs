@@ -15,6 +15,7 @@ mod overlay;
 mod player_panels;
 mod playlist;
 mod shade;
+mod visualization;
 
 /// Assembles the app screen: the title bar, Now Playing bar, seek strip,
 /// transport row, and — while [`WinampPlayer::eq_panel_visible`] holds — the
@@ -60,15 +61,20 @@ pub(in crate::ui) fn view(player: &WinampPlayer) -> Element<'_, Message> {
 }
 
 /// The per-window tree: the playlist editor window (the id stored in
-/// [`WinampPlayer::playlist_window`]) draws [`playlist::view_playlist`], and
-/// every other id — including the main window — draws [`view`]. The daemon's
-/// view function calls this for every window it owns.
+/// [`WinampPlayer::playlist_window`]) draws [`playlist::view_playlist`], the
+/// visualization window (the id stored in
+/// [`WinampPlayer::visualization_window`]) draws
+/// [`visualization::view_visualization`], and every other id — including the
+/// main window — draws [`view`]. The daemon's view function calls this for
+/// every window it owns.
 pub(in crate::ui) fn view_for(
     player: &WinampPlayer,
     window: iced::window::Id,
 ) -> Element<'_, Message> {
     if player.playlist_window == Some(window) {
         playlist::view_playlist(player)
+    } else if player.visualization_window == Some(window) {
+        visualization::view_visualization(player)
     } else {
         view(player)
     }

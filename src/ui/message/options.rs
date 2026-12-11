@@ -17,6 +17,8 @@ pub(crate) enum OptionsChoice {
     Autoscroll,
     /// Reuses [`Message::ToggleVisualizer`].
     Visualizer,
+    /// Reuses [`Message::ToggleVisualizationWindow`].
+    VisualizationWindow,
     /// Reuses [`Message::ToggleEqualizerPanel`].
     EqualizerPanel,
     /// Reuses [`Message::ToggleLibraryPanel`].
@@ -59,6 +61,7 @@ pub(crate) enum OptionsRow {
     TimeDisplay,
     Autoscroll,
     Visualizer,
+    VisualizationWindow,
     EqualizerPanel,
     LibraryPanel,
     FadeOutAndStop,
@@ -82,11 +85,12 @@ pub(crate) enum OptionsRow {
 }
 
 impl OptionsRow {
-    pub(in crate::ui) const ALL: [Self; 24] = [
+    pub(in crate::ui) const ALL: [Self; 25] = [
         Self::AlwaysOnTop,
         Self::TimeDisplay,
         Self::Autoscroll,
         Self::Visualizer,
+        Self::VisualizationWindow,
         Self::EqualizerPanel,
         Self::LibraryPanel,
         Self::FadeOutAndStop,
@@ -115,6 +119,7 @@ impl OptionsRow {
             Self::TimeDisplay => Message::OptionsChoice(OptionsChoice::TimeDisplay),
             Self::Autoscroll => Message::OptionsChoice(OptionsChoice::Autoscroll),
             Self::Visualizer => Message::OptionsChoice(OptionsChoice::Visualizer),
+            Self::VisualizationWindow => Message::OptionsChoice(OptionsChoice::VisualizationWindow),
             Self::EqualizerPanel => Message::OptionsChoice(OptionsChoice::EqualizerPanel),
             Self::LibraryPanel => Message::OptionsChoice(OptionsChoice::LibraryPanel),
             Self::FadeOutAndStop => Message::OptionsChoice(OptionsChoice::FadeOutAndStop),

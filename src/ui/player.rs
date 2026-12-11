@@ -66,6 +66,13 @@ pub(in crate::ui) struct WinampPlayer {
     /// state only, set and cleared with [`Self::playlist_window`]; it is not
     /// persisted yet, so a relaunch starts with no playlist window.
     pub(in crate::ui) playlist_window_visible: bool,
+    /// The visualization window's id while it is open, `None` while it is
+    /// closed. `Message::ToggleVisualizationWindow` opens one with
+    /// `iced::window::open` and stores the returned id;
+    /// `Message::WindowClosed` clears it when the window manager closes the
+    /// window. Its open state is not persisted yet, so a relaunch starts with
+    /// no visualization window.
+    pub(in crate::ui) visualization_window: Option<iced::window::Id>,
     /// Whether the window is rolled up into shade mode: `view` then renders
     /// only the title bar's single 14px shade bar, and the window is resized
     /// to [`views::SHADED_HEIGHT`]. The choice is saved and restored by
@@ -641,6 +648,7 @@ impl WinampPlayer {
             window_id: None,
             playlist_window: None,
             playlist_window_visible: false,
+            visualization_window: None,
             shaded: false,
             window_position: None,
             remote_commands: None,

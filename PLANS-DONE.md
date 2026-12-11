@@ -5,6 +5,88 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Visualization window, part 1/4: the window shell (requires Playlist editor window part 2/4 landed) (planned 2026-12-04 by the plan role; split 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
+
+**Why:** Winamp 2.x runs its visualization in a window of its own, while
+Nostalgia's only visualizer is the 24 px LCD row (`LCD_VISUALIZER_HEIGHT` in
+`src/ui/views/now_playing/visualizer.rs`), so the analyzer can never be taller
+than that row. The playlist-window plan's part 2/4 supplies the daemon's
+per-window routing (`screen::view_for`, the `WindowOpened`/`WindowClosed`
+messages, and the open/close idiom for a second window); this part adds the
+visualization window on that plumbing with a placeholder field, and part 2/4
+fills the field with the live analyzer and waveform.
+
+**Approach:**
+
+- `WinampPlayer` (`src/ui/player.rs`): add
+  `visualization_window: Option<iced::window::Id>` with a doc comment,
+  defaulting to `None`.
+- `src/ui/message.rs` + `src/ui/mod.rs` update: add
+  `ToggleVisualizationWindow`, `VisualizationWindowOpened(iced::window::Id)`,
+  `VisualizationWindowDragged`, and `CloseVisualizationWindow`.
+- `src/ui/handlers/window.rs`: `toggle_visualization_window` closes the window
+  through `iced::window::close` when `visualization_window` holds an id
+  (clearing it at once; `close_visualization_window` does the same for `✕`),
+  and otherwise opens `visualization_window_settings()`
+  (`iced::window::Settings { size: Size::new(480.0, 270.0),
+  decorations: false, resizable: false, ..Default::default() }`), stores the
+  id `iced::window::open` returns, and maps its task to
+  `VisualizationWindowOpened`. Add `visualization_window_opened`,
+  `visualization_window_dragged` (`iced::window::drag`), and
+  `close_visualization_window` (`iced::window::close`). Extend the
+  `window_closed`/`window_close_requested` handlers from playlist part 2/4 to
+  clear the visualization id when the event names it, keeping the main-window
+  exit and the playlist branch as they are.
+- `src/ui/screen/mod.rs`: add a `visualization` module and extend `view_for`
+  from playlist part 2/4 to return
+  `screen::visualization::view_visualization(player)` when
+  `player.visualization_window == Some(window)`.
+- New `src/ui/screen/visualization.rs`: `view_visualization` stacks
+  `views::view_visualization_title_bar()` over a black field that fills the
+  rest of the 480×270 body.
+- New `src/ui/views/visualization.rs`: `view_visualization_title_bar()` wraps
+  `title_bar::title_band_content(VISUALIZATION_WINDOW_TITLE)` (made
+  `pub(super)`) in a raised band and a `MouseArea` publishing
+  `VisualizationWindowDragged`, with
+  `title_bar::title_bar_glyph_button("✕", TITLE_BAR_BUTTON_WIDTH,
+  theme::shape_font(), Message::CloseVisualizationWindow)` at the right; the
+  title string is `handlers::window::VISUALIZATION_WINDOW_TITLE`, shared with
+  the iced title so the two cannot drift, and the view is exported from
+  `views/mod.rs`.
+- OPTIONS: `OptionsChoice::VisualizationWindow` (reusing
+  `Message::ToggleVisualizationWindow`) and `OptionsRow::VisualizationWindow`
+  in `src/ui/message/options.rs`, placed after `Visualizer`, with
+  `OptionsRow::ALL` grown to 25; `visualization_window_label(bool)` in
+  `src/ui/views/options.rs` reading `Visualization window: Shown`/`Hidden`;
+  `OptionsState` gains `visualization_window_visible`, filled in
+  `src/ui/screen/overlay.rs` from `player.visualization_window.is_some()`;
+  `handlers::window::options_choice` routes the new choice.
+- `src/ui/mod.rs` `.title` closure: `handlers::window::window_title` names the
+  visualization id from `VISUALIZATION_WINDOW_TITLE`, leaving the playlist and
+  main names as playlist part 2/4 sets them.
+- `docs/usage.md`: the new OPTIONS row and the window's title bar and close
+  control. `docs/invariants.md`: add `## Visualization window` pinning open,
+  close, and the id routing.
+
+**Files touched:** `src/ui/player.rs`, `src/ui/message.rs`,
+`src/ui/message/options.rs` (+ its tests), `src/ui/handlers/window.rs`,
+`src/ui/screen/{mod,visualization}.rs`,
+`src/ui/views/{mod,visualization,options,title_bar}.rs`, `src/ui/screen/overlay.rs`,
+`src/ui/mod.rs`,
+`src/ui/tests/{mod,visualization_window_tests,options_menu_tests}.rs`,
+`src/ui/views/tests/options.rs`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance:**
+
+- Choosing the OPTIONS menu's `Visualization window: Shown` row opens a second
+  undecorated 480×270 window titled `NOSTALGIA VISUALIZATION`; choosing it
+  again (or its `✕`) closes the window and the row reads `Hidden` again.
+- Closing the visualization window through the window manager leaves the main
+  window running; the main window's close button still ends the process.
+- Pressing and dragging the title band moves the visualization window without
+  changing the saved main-window position.
+- `make check` passes.
+
 ### Remote control: seek within the playing preview with --seek (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Why:** The CLI remote control (`src/cli.rs`, `src/ipc.rs`) drives play, pause,

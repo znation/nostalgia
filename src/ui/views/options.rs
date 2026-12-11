@@ -55,6 +55,16 @@ pub(super) fn visualizer_label(visualizer_visible: bool) -> &'static str {
     }
 }
 
+/// The visualization window row's label: `Shown` while the separate
+/// visualization window is open, `Hidden` otherwise.
+pub(super) fn visualization_window_label(visualization_window_visible: bool) -> &'static str {
+    if visualization_window_visible {
+        "Visualization window: Shown"
+    } else {
+        "Visualization window: Hidden"
+    }
+}
+
 /// The equalizer row's label: `Shown` while the equalizer section is drawn,
 /// `Hidden` otherwise.
 pub(super) fn equalizer_label(eq_panel_visible: bool) -> &'static str {
@@ -120,6 +130,8 @@ pub struct OptionsState {
     pub autoscroll: bool,
     /// The LCD draws the spectrum bars.
     pub visualizer_visible: bool,
+    /// The separate visualization window is open.
+    pub visualization_window_visible: bool,
     /// The equalizer section is drawn.
     pub eq_panel_visible: bool,
     /// The library section is drawn.
@@ -141,6 +153,9 @@ pub(super) fn options_row_label(row: OptionsRow, state: OptionsState) -> &'stati
         OptionsRow::TimeDisplay => time_label(state.time_remaining),
         OptionsRow::Autoscroll => autoscroll_label(state.autoscroll),
         OptionsRow::Visualizer => visualizer_label(state.visualizer_visible),
+        OptionsRow::VisualizationWindow => {
+            visualization_window_label(state.visualization_window_visible)
+        }
         OptionsRow::EqualizerPanel => equalizer_label(state.eq_panel_visible),
         OptionsRow::LibraryPanel => library_label(state.library_panel_visible),
         OptionsRow::FadeOutAndStop => "Stop with fadeout",
@@ -257,6 +272,18 @@ mod tests {
     fn visualizer_label_mirrors_the_flag() {
         assert_eq!(visualizer_label(true), "Visualizer: Shown");
         assert_eq!(visualizer_label(false), "Visualizer: Hidden");
+    }
+
+    #[test]
+    fn visualization_window_label_mirrors_the_window_state() {
+        assert_eq!(
+            visualization_window_label(true),
+            "Visualization window: Shown"
+        );
+        assert_eq!(
+            visualization_window_label(false),
+            "Visualization window: Hidden"
+        );
     }
 
     #[test]

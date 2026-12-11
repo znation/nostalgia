@@ -237,6 +237,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::ToggleEqualizerPanel => handlers::window::toggle_equalizer_panel(player),
         Message::ToggleLibraryPanel => handlers::window::toggle_library_panel(player),
         Message::TogglePlaylistWindow => handlers::window::toggle_playlist_window(player),
+        Message::ToggleVisualizationWindow => handlers::window::toggle_visualization_window(player),
         Message::ToggleEqualizer => handlers::mixer::toggle_equalizer(player),
         Message::ToggleEqAuto => handlers::mixer::toggle_eq_auto(player),
         Message::EqPreampChange(gain) => handlers::mixer::eq_preamp_change(player, gain),
@@ -456,10 +457,17 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         }
         Message::WindowIdResolved(id) => handlers::window::window_id_resolved(player, id),
         Message::WindowOpened(id) => handlers::window::window_opened(player, id),
+        Message::VisualizationWindowOpened(id) => {
+            handlers::window::visualization_window_opened(player, id)
+        }
         Message::WindowClosed(id) => handlers::window::window_closed(player, id),
         Message::WindowDragged => handlers::window::window_dragged(player),
         Message::PlaylistWindowDragged => handlers::window::playlist_window_dragged(player),
         Message::ClosePlaylistWindow => handlers::window::close_playlist_window(player),
+        Message::VisualizationWindowDragged => {
+            handlers::window::visualization_window_dragged(player)
+        }
+        Message::CloseVisualizationWindow => handlers::window::close_visualization_window(player),
         Message::MinimizeWindow => handlers::window::minimize_window(player),
         Message::CloseWindow => handlers::window::close_window(player),
         Message::WindowCloseRequested(id) => handlers::window::window_close_requested(player, id),

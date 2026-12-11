@@ -32,6 +32,7 @@ pub(super) fn apply_overlays<'a>(
                 time_remaining: player.time_display == views::TimeDisplay::Remaining,
                 autoscroll: player.marquee_autoscroll,
                 visualizer_visible: player.visualizer_visible,
+                visualization_window_visible: player.visualization_window.is_some(),
                 eq_panel_visible: player.eq_panel_visible,
                 library_panel_visible: player.library_panel_visible,
                 stop_after_current: player.stop_after_current,

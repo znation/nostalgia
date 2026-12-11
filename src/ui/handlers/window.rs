@@ -17,12 +17,19 @@ use crate::ui::{Message, OptionsChoice, OptionsRow, WinampPlayer};
 /// [`window_title`] and `screen::playlist` so the two cannot drift.
 pub(in crate::ui) const PLAYLIST_WINDOW_TITLE: &str = "NOSTALGIA PLAYLIST";
 
+/// The visualization window's title and title-band label, shared by
+/// [`window_title`] and `screen::visualization` so the two cannot drift.
+pub(in crate::ui) const VISUALIZATION_WINDOW_TITLE: &str = "NOSTALGIA VISUALIZATION";
+
 /// The iced title for `window`: [`PLAYLIST_WINDOW_TITLE`] for the open
-/// playlist editor window and [`WinampPlayer::window_title`] for the main
+/// playlist editor window, [`VISUALIZATION_WINDOW_TITLE`] for the open
+/// visualization window, and [`WinampPlayer::window_title`] for the main
 /// window. The daemon's `.title` closure calls this for every window id.
 pub(in crate::ui) fn window_title(player: &WinampPlayer, window: iced::window::Id) -> String {
     if player.playlist_window == Some(window) {
         PLAYLIST_WINDOW_TITLE.to_string()
+    } else if player.visualization_window == Some(window) {
+        VISUALIZATION_WINDOW_TITLE.to_string()
     } else {
         player.window_title()
     }
@@ -73,6 +80,66 @@ pub(in crate::ui) fn toggle_playlist_window(player: &mut WinampPlayer) -> Task<M
     open.map(Message::WindowOpened)
 }
 
+/// The visualization window's settings: an undecorated, unresizable 480×270
+/// window titled by [`window_title`]. Closing it through the window manager
+/// closes just that window (the default `exit_on_close_request`), and the
+/// resulting `Message::WindowClosed` clears the player's state.
+pub(in crate::ui) fn visualization_window_settings() -> iced::window::Settings {
+    iced::window::Settings {
+        size: iced::Size::new(480.0, 270.0),
+        decorations: false,
+        resizable: false,
+        ..Default::default()
+    }
+}
+
+/// The options menu's Visualization window row: open the visualization window
+/// when none is open, or close the open one. Opening stores the id the open
+/// request returns at once, so a second choice can close it before the open
+/// task lands. Closing clears the id at once and asks the window system to
+/// close the window; `Message::WindowClosed` then confirms it.
+pub(in crate::ui) fn toggle_visualization_window(player: &mut WinampPlayer) -> Task<Message> {
+    if let Some(id) = player.visualization_window {
+        player.visualization_window = None;
+        return iced::window::close(id);
+    }
+    let (id, open) = iced::window::open(visualization_window_settings());
+    player.visualization_window = Some(id);
+    open.map(Message::VisualizationWindowOpened)
+}
+
+/// The visualization window's open task resolved: confirm the stored id. An
+/// open already superseded by a close (the id cleared) is left alone, so a
+/// late task cannot reopen a window the state says is closed.
+pub(in crate::ui) fn visualization_window_opened(
+    player: &mut WinampPlayer,
+    id: iced::window::Id,
+) -> Task<Message> {
+    if player.visualization_window.is_some() {
+        player.visualization_window = Some(id);
+    }
+    Task::none()
+}
+
+/// The visualization window's title band: drag that window with the pointer.
+/// A no-op while no visualization window is open.
+pub(in crate::ui) fn visualization_window_dragged(player: &mut WinampPlayer) -> Task<Message> {
+    match player.visualization_window {
+        Some(id) => iced::window::drag(id),
+        None => Task::none(),
+    }
+}
+
+/// The visualization window's `✕`: clear the stored id and ask the window
+/// system to close that window. The main window and its saved position are
+/// untouched; `Message::WindowClosed` confirms the close.
+pub(in crate::ui) fn close_visualization_window(player: &mut WinampPlayer) -> Task<Message> {
+    match player.visualization_window.take() {
+        Some(id) => iced::window::close(id),
+        None => Task::none(),
+    }
+}
+
 /// The playlist editor window's open task resolved: confirm the stored id. An
 /// open already superseded by a close (`playlist_window_visible` cleared) is
 /// left alone, so a late task cannot reopen the pressed state.
@@ -87,8 +154,9 @@ pub(in crate::ui) fn window_opened(
 }
 
 /// The window system closed a window. Closing the playlist editor clears its
-/// id and the PL button's pressed state; the main window's close request exits
-/// the daemon before this arrives, so any other id is ignored.
+/// id and the PL button's pressed state; closing the visualization window
+/// clears its id. The main window's close request exits the daemon before this
+/// arrives, so any other id is ignored.
 pub(in crate::ui) fn window_closed(
     player: &mut WinampPlayer,
     id: iced::window::Id,
@@ -96,6 +164,8 @@ pub(in crate::ui) fn window_closed(
     if player.playlist_window == Some(id) {
         player.playlist_window = None;
         player.playlist_window_visible = false;
+    } else if player.visualization_window == Some(id) {
+        player.visualization_window = None;
     }
     Task::none()
 }
@@ -217,15 +287,20 @@ pub(in crate::ui) fn close_window(_player: &mut WinampPlayer) -> Task<Message> {
 
 /// A window manager close request. With `exit_on_close_request` off, iced
 /// forwards the request here instead of closing on its own; the playlist
-/// editor's request closes just that window, while the main window's request
-/// exits the daemon. An unresolved id exits too, since no other window could
-/// keep the process running. Any other window's request is ignored.
+/// editor's and visualization window's requests close just that window, while
+/// the main window's request exits the daemon. An unresolved id exits too,
+/// since no other window could keep the process running. Any other window's
+/// request is ignored.
 pub(in crate::ui) fn window_close_requested(
     player: &mut WinampPlayer,
     id: iced::window::Id,
 ) -> Task<Message> {
     if player.playlist_window == Some(id) {
         player.playlist_window_visible = false;
+        return iced::window::close(id);
+    }
+    if player.visualization_window == Some(id) {
+        player.visualization_window = None;
         return iced::window::close(id);
     }
     match player.window_id {
@@ -405,6 +480,12 @@ pub(in crate::ui) fn options_choice(
         OptionsChoice::TimeDisplay => super::playback::toggle_time_display(player),
         OptionsChoice::Autoscroll => crate::ui::update(player, Message::ToggleAutoscroll),
         OptionsChoice::Visualizer => super::playback::toggle_visualizer(player),
+        OptionsChoice::VisualizationWindow => {
+            // The OPTIONS menu row is this toggle's only publisher, so the
+            // choice re-dispatches through the shared message (like the
+            // library row) rather than reaching past `update`'s dispatch.
+            crate::ui::update(player, Message::ToggleVisualizationWindow)
+        }
         OptionsChoice::EqualizerPanel => toggle_equalizer_panel(player),
         OptionsChoice::LibraryPanel => {
             // The OPTIONS menu row is `Message::ToggleLibraryPanel`'s only

@@ -98,6 +98,7 @@ fn options_choice_applies_each_toggle_and_closes_the_panel() {
         OptionsChoice::TimeDisplay,
         OptionsChoice::Autoscroll,
         OptionsChoice::Visualizer,
+        OptionsChoice::VisualizationWindow,
         OptionsChoice::EqualizerPanel,
         OptionsChoice::LibraryPanel,
     ]
@@ -164,6 +165,12 @@ fn options_choice_applies_each_toggle_and_closes_the_panel() {
                 }
                 OptionsChoice::Visualizer => {
                     (before.0, before.1, !before.2, before.3, before.4, before.5)
+                }
+                // The window id is not part of this flag snapshot; the
+                // dedicated test covers the open/close, so only the other
+                // flags staying put is asserted here.
+                OptionsChoice::VisualizationWindow => {
+                    (before.0, before.1, before.2, before.3, before.4, before.5)
                 }
                 OptionsChoice::EqualizerPanel => {
                     (before.0, before.1, before.2, before.3, !before.4, before.5)
@@ -232,6 +239,29 @@ fn options_choice_applies_each_toggle_and_closes_the_panel() {
             );
         }
     }
+}
+
+// The visualization row opens the separate window through the shared toggle
+// message, closes the menu, and a second press closes the window again.
+#[test]
+fn options_visualization_window_row_opens_and_closes_the_window() {
+    let (mut player, _state) = test_player();
+    player.options_visible = true;
+    player.options_selected = OptionsRow::ALL
+        .iter()
+        .position(|row| matches!(row, OptionsRow::VisualizationWindow))
+        .expect("the visualization window row is in the menu");
+
+    assert_message_schedules_work(&mut player, Message::OptionsActivate);
+    assert!(!player.options_visible);
+    let id = player
+        .visualization_window
+        .expect("choosing the row must open the window and store its id");
+
+    assert_message_schedules_work(&mut player, Message::ToggleVisualizationWindow);
+    assert_eq!(player.visualization_window, None);
+    assert_message_schedules_no_work(&mut player, Message::WindowClosed(id));
+    assert_eq!(player.visualization_window, None);
 }
 
 #[test]

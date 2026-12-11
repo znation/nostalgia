@@ -182,6 +182,10 @@ pub(crate) enum Message {
     // `playlist_window_visible` so the button's sunken state follows the
     // window; the docked library section stays on `ToggleLibraryPanel`.
     TogglePlaylistWindow,
+    // The options menu's Visualization window row: opens the separate
+    // visualization window when none is open, and closes the open one on a
+    // second press. It changes only the window's id.
+    ToggleVisualizationWindow,
     ToggleEqualizer,
     // The equalizer panel's AUTO button: flips whether a track selection
     // applies a preset matched to its genre. It changes no curve, preset, or
@@ -546,9 +550,15 @@ pub(crate) enum Message {
     // confirms it; a window closed before the task lands leaves the state
     // alone.
     WindowOpened(iced::window::Id),
+    // The visualization window's `iced::window::open` task resolved. As with
+    // `WindowOpened`, the handler already stored the id when it requested the
+    // open, so this only confirms it; a close before the task lands leaves the
+    // state alone.
+    VisualizationWindowOpened(iced::window::Id),
     // The window system closed a window. The playlist editor's arm clears its
     // id and `playlist_window_visible`, so the PL button stops looking pressed;
-    // the main window's close request exits the daemon instead.
+    // the visualization window's arm clears its id; the main window's close
+    // request exits the daemon instead.
     WindowClosed(iced::window::Id),
     WindowDragged,
     // The playlist editor window's title bar: a press on its drag region moves
@@ -556,6 +566,12 @@ pub(crate) enum Message {
     // playlist window id, so they schedule no work while none is open.
     PlaylistWindowDragged,
     ClosePlaylistWindow,
+    // The visualization window's title band was pressed: begin the OS window
+    // drag for that window. A no-op while no visualization window is open.
+    VisualizationWindowDragged,
+    // The visualization window's `✕` button: close that window, leaving the
+    // main window and its saved position alone.
+    CloseVisualizationWindow,
     MinimizeWindow,
     CloseWindow,
     // The window manager asked to close a window. With `exit_on_close_request`

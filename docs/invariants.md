@@ -1236,6 +1236,17 @@ refresh does not re-join and reformat every row.
   Closing the
   playlist window through the window manager (`Message::WindowClosed`) clears the id and the
   pressed state without ending the daemon, while the main window's close request still exits.
+- The options menu's `Visualization window: Shown/Hidden` row opens and closes a separate
+  visualization window, independent of the playlist window and of the docked library. Opening
+  (`Message::ToggleVisualizationWindow`) opens an undecorated, unresizable 480×270 window that
+  stores its id in `WinampPlayer::visualization_window` at once; a second press, its `✕`
+  (`Message::CloseVisualizationWindow`), or a window-manager close
+  (`Message::WindowClosed`) clears the id without ending the daemon, and the main window's close
+  request still exits. The daemon draws `screen::visualization::view_visualization` — a
+  `NOSTALGIA VISUALIZATION` title band over a black field for now — for that id; the band's drag
+  region emits `Message::VisualizationWindowDragged`, which drags only that window, and the
+  window's move is ignored by the saved main-window position. Its iced title is
+  `NOSTALGIA VISUALIZATION` for that id.
 - The main window's docked library section is independent of the playlist window: the options
   menu's `Library: Shown/Hidden` row keeps `Message::ToggleLibraryPanel`, and the root `view`
   draws the whole normal-mode library column — the `NOSTALGIA LIBRARY` band, the
@@ -1415,6 +1426,49 @@ playlist id to `view_playlist`.
 - `playlist_window_drag_schedules_work_only_with_an_open_playlist_id` (in `src/ui/tests/playlist_window_tests.rs`)
 - `close_playlist_window_schedules_work_only_with_an_open_playlist_id` (in `src/ui/tests/playlist_window_tests.rs`)
 
+## Visualization window
+
+**Guarantee.** The separate visualization window is opened, routed, dragged, and closed
+independently of the main and playlist windows. `handlers::window::toggle_visualization_window`
+opens `visualization_window_settings()` — an undecorated, unresizable 480×270 window — and stores
+the id `iced::window::open` returns immediately in `WinampPlayer::visualization_window`, so a
+second choice closes it before the open task lands; closing clears the id at once and
+`Message::WindowClosed` confirms it. `visualization_window_opened` confirms the stored id only
+while the id is still present, so a late open task cannot reopen a closed window.
+`Message::VisualizationWindowDragged` schedules `iced::window::drag` for the stored id and is a
+no-op without one; `Message::CloseVisualizationWindow` closes only that window. Closing the
+visualization window through the window manager leaves the main window running, while the main
+window's close request still exits. `screen::view_for` draws
+`screen::visualization::view_visualization` for the stored visualization id and the main tree for
+every other id, and `handlers::window::window_title` names that id `NOSTALGIA VISUALIZATION`. The
+options menu's `Visualization window: Shown/Hidden` row reads the id through
+`OptionsState::visualization_window_visible` and applies the same
+`Message::ToggleVisualizationWindow` toggle.
+
+**Enforced by.** `handlers::window::{visualization_window_settings,
+toggle_visualization_window, visualization_window_opened, visualization_window_dragged,
+close_visualization_window, window_closed, window_close_requested, window_title}`;
+`WinampPlayer::visualization_window`; `screen::view_for` and
+`screen::visualization::view_visualization`; `views::view_visualization_title_bar`;
+`OptionsChoice::VisualizationWindow`, `OptionsRow::VisualizationWindow`, and
+`views::options::visualization_window_label`; the `VisualizationWindowOpened`,
+`VisualizationWindowDragged`, `ToggleVisualizationWindow`, and `CloseVisualizationWindow`
+messages.
+
+**Pinned by.**
+
+- `visualization_window_settings_are_undecorated_and_fixed_size` (in `src/ui/tests/visualization_window_tests.rs`)
+- `toggle_visualization_window_opens_then_closes` (in `src/ui/tests/visualization_window_tests.rs`)
+- `visualization_window_opened_confirms_the_id_only_while_open` (in `src/ui/tests/visualization_window_tests.rs`)
+- `window_closed_clears_the_visualization_id_and_ignores_foreign_ids` (in `src/ui/tests/visualization_window_tests.rs`)
+- `a_close_request_for_the_visualization_window_closes_only_it` (in `src/ui/tests/visualization_window_tests.rs`)
+- `the_close_button_closes_only_the_visualization_window` (in `src/ui/tests/visualization_window_tests.rs`)
+- `dragging_the_title_band_needs_an_open_visualization_window` (in `src/ui/tests/visualization_window_tests.rs`)
+- `the_visualization_window_is_titled_for_its_id_only` (in `src/ui/tests/visualization_window_tests.rs`)
+- `view_for_routes_the_visualization_window_to_its_own_tree` (in `src/ui/tests/visualization_window_tests.rs`)
+- `options_visualization_window_row_opens_and_closes_the_window` (in `src/ui/tests/options_menu_tests.rs`)
+- `visualization_window_label_mirrors_the_window_state` (in `src/ui/views/options.rs`)
+- `options_rows_map_to_mouse_messages_in_draw_order` (in `src/ui/message/options/tests.rs`)
 ## Display well
 
 **Guarantee.** The LCD's display recess and the playlist editor's well paint the base skin's
@@ -2713,8 +2767,8 @@ Jump to file, Play URL, and Preferences rows, File info, About, and Close:
   base through `views::modal::modal_overlay`, its heading drawn by the shared
   `views::modal::panel_heading` (the menu keeps its own tighter row spacing, so it builds its own
   `Column` around that heading). Its rows are `Always on Top: On/Off`, `Time:
-  Remaining/Elapsed`, `Autoscroll song name: On/Off`, `Visualizer: Shown/Hidden`, `Equalizer: Shown/Hidden`, `Library:
-  Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5
+  Remaining/Elapsed`, `Autoscroll song name: On/Off`, `Visualizer: Shown/Hidden`, `Visualization
+  window: Shown/Hidden`, `Equalizer: Shown/Hidden`, `Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5
   seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `Preferences...`, `File info`, `About Nostalgia`, and `Close`, with the labels resolved from the passed current
   state on every rebuild (the Stop with fadeout, Back 5 seconds, Fwd 5 seconds, Start of list, End of list, Play URL, and Preferences labels are fixed). Each choice row publishes `Message::OptionsChoice(..)`; the Play URL row
   publishes `Message::TogglePlayUrl`, the Preferences row publishes `Message::TogglePreferences`, and the About row
@@ -2723,16 +2777,18 @@ Jump to file, Play URL, and Preferences rows, File info, About, and Close:
   existing `toggle_always_on_top`, `handlers::playback::toggle_time_display`,
   `Message::ToggleAutoscroll` (re-dispatched through `update`, because the OPTIONS menu row is that
   toggle's only publisher), `handlers::playback::toggle_visualizer`,
+  `Message::ToggleVisualizationWindow` (re-dispatched through `update` for the same reason),
   `handlers::window::toggle_equalizer_panel`, or
   `handlers::window::toggle_library_panel`, `handlers::playback::fade::fade_out_and_stop`,
   `handlers::playback::toggle_stop_after_current`, `handlers::playback::toggle_repeat`, `handlers::playback::toggle_shuffle`, `handlers::playback::toggle_manual_advance`, `handlers::playback::stepping::jump_ten_tracks` (back or forward, pinned by `options_ten_song_rows_jump_like_the_keypad`), `handlers::mixer::seek_backward` and `handlers::mixer::seek_forward` (the arrows' five-second step, pinned by `options_back_and_fwd_seconds_rows_seek_like_the_arrows`), `handlers::playback::stepping::jump_to_edge_track` (first or last song, pinned by `options_start_and_end_of_list_rows_jump_like_the_keys`), `handlers::jump::toggle_jump_time`, `handlers::jump::toggle_jump_file`, or `handlers::window::toggle_file_info` (pinned by `options_file_info_row_opens_the_panel_or_just_closes`) and returns its task, so each row's non-menu behavior is
   exactly that toggle's.
 - The overlay assembly in `src/ui/screen/overlay.rs` wraps the base tree only while `options_visible &&
-  !shaded` holds and passes the current always-on-top, elapsed/remaining, autoscroll, visualizer, equalizer
-  panel, library panel, stop-after-current, repeat, shuffle, and manual-advance state (repeat, shuffle, and manual advance read from the shared state) through `views::OptionsState`; the shade branch never draws it.
+  !shaded` holds and passes the current always-on-top, elapsed/remaining, autoscroll, visualizer,
+  visualization-window, equalizer panel, library panel, stop-after-current, repeat, shuffle, and
+  manual-advance state (repeat, shuffle, and manual advance read from the shared state) through `views::OptionsState`; the shade branch never draws it.
 - A plain or Shift-held Escape press also closes it (see `## Transient panel dismissal`).
 
-**Enforced by.** `views::options::view_options_overlay`, its ten label helpers, and `Message::ToggleOptions`
+**Enforced by.** `views::options::view_options_overlay`, its label helpers, and `Message::ToggleOptions`
 and `Message::OptionsChoice`; `handlers::window::toggle_options` and
 `handlers::window::options_choice`; `WinampPlayer::options_visible`; the LCD strip's `O`
 mapping and the transport row's `options_button`; the two `on_right_press` wrappers in `src/ui/screen/normal.rs` and `src/ui/screen/shade.rs`, each guarded by `transient_panel_open`; and the overlay assembly in
