@@ -126,6 +126,31 @@ fn settings_dir_create_report_names_the_directory_and_the_recovery() {
     assert!(report.contains("restart"), "{report}");
 }
 
+// A directory another account can write is refused rather than used, so the
+// report must name it, say why the save stopped, and give the mode fix.
+#[test]
+fn unsafe_settings_dir_report_names_the_directory_and_the_recovery() {
+    let report = unsafe_settings_dir_report(
+        Path::new("/cfg/nostalgia"),
+        Path::new("/cfg/nostalgia/settings.ini"),
+    );
+    assert!(report.contains("/cfg/nostalgia"), "{report}");
+    assert!(report.contains("writable by group or other"), "{report}");
+    assert!(report.contains("chmod 700"), "{report}");
+    assert!(report.contains("restart"), "{report}");
+}
+
+// A link another account planted outlives a later directory fix, so the
+// report must name it, say why the save stopped, and give the recovery.
+#[test]
+fn foreign_settings_symlink_report_names_the_link_and_the_recovery() {
+    let report = foreign_settings_symlink_report(Path::new("/cfg/nostalgia/settings.ini"));
+    assert!(report.contains("/cfg/nostalgia/settings.ini"), "{report}");
+    assert!(report.contains("created by another account"), "{report}");
+    assert!(report.contains("remove"), "{report}");
+    assert!(report.contains("restart"), "{report}");
+}
+
 // A save that cannot replace the settings file (full disk, read-only file) is
 // retried on every later change, so the report must say which run's changes
 // are lost rather than print a bare fs error.
@@ -551,6 +576,115 @@ fn file_store_leaves_an_existing_settings_directory_mode_alone() {
         permissions.mode() & 0o777,
         "an existing settings directory must keep its mode"
     );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A legacy group-writable settings directory is not safe for the
+// token-bearing file: another account with those rights can plant a
+// `settings.ini` symlink to a file it can read, and a save that followed the
+// link would publish the token there. The save must refuse the directory,
+// leave the link's target alone, and stage no temp file in it.
+#[cfg(unix)]
+#[test]
+fn file_store_refuses_a_group_writable_settings_directory() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let root = temporary_root("unsafe-dir");
+    let config = root.join("config");
+    std::fs::create_dir_all(&config).unwrap();
+    let mut permissions = std::fs::metadata(&config).unwrap().permissions();
+    permissions.set_mode(0o775);
+    std::fs::set_permissions(&config, permissions).unwrap();
+    let target = root.join("readable.txt");
+    std::fs::write(&target, "user bytes\n").unwrap();
+    let mut target_permissions = std::fs::metadata(&target).unwrap().permissions();
+    target_permissions.set_mode(0o644);
+    std::fs::set_permissions(&target, target_permissions).unwrap();
+    let path = config.join("settings.ini");
+    symlink(&target, &path).unwrap();
+    let store = FileStore::at(path);
+
+    let mut settings = varied_settings();
+    settings.set_music_kit_user_token(Some("x.y.z".to_string()));
+    store.save(&settings);
+
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "user bytes\n");
+    let mut entries: Vec<_> = std::fs::read_dir(&config)
+        .unwrap()
+        .flatten()
+        .map(|entry| entry.file_name())
+        .collect();
+    entries.sort();
+    assert_eq!(
+        entries,
+        vec![std::ffi::OsString::from("settings.ini")],
+        "the refused save must leave only the planted link"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A link its owner created on purpose is still followed; only one another
+// account owns is refused. The `/proc/self/exe` pair models the planted link
+// on Linux: the link is root-owned while `/proc/self` resolves to this
+// process's directory.
+#[cfg(unix)]
+#[test]
+fn a_settings_symlink_is_foreign_only_when_another_account_owns_it() {
+    use std::os::unix::fs::symlink;
+
+    let root = temporary_root("symlink-owner");
+    let private = root.join("config");
+    std::fs::create_dir_all(&private).unwrap();
+    let target = root.join("target.ini");
+    std::fs::write(&target, "volume=0.25\n").unwrap();
+    let link = private.join("settings.ini");
+    symlink(&target, &link).unwrap();
+    assert!(!settings_symlink_is_foreign(&link, &private).unwrap());
+
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::MetadataExt;
+
+        let system_link = Path::new("/proc/self/exe");
+        let system_dir = Path::new("/proc/self");
+        if let (Ok(link_metadata), Ok(directory_metadata)) = (
+            std::fs::symlink_metadata(system_link),
+            std::fs::metadata(system_dir),
+        ) && link_metadata.is_symlink()
+            && link_metadata.uid() != directory_metadata.uid()
+        {
+            assert!(settings_symlink_is_foreign(system_link, system_dir).unwrap());
+        }
+    }
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// The foreign-link guard must not reject the supported case: a settings file
+// symlinked by its owner in a private directory still saves through to the
+// target it names.
+#[cfg(unix)]
+#[test]
+fn file_store_still_saves_through_a_symlink_its_owner_created() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let root = temporary_root("owned-symlink");
+    let private = root.join("config");
+    std::fs::create_dir_all(&private).unwrap();
+    let mut permissions = std::fs::metadata(&private).unwrap().permissions();
+    permissions.set_mode(0o700);
+    std::fs::set_permissions(&private, permissions).unwrap();
+    let target = root.join("real.ini");
+    std::fs::write(&target, "volume=0.25\n").unwrap();
+    let path = private.join("settings.ini");
+    symlink(&target, &path).unwrap();
+    let store = FileStore::at(path.clone());
+
+    let mut settings = varied_settings();
+    settings.set_music_kit_user_token(Some("x.y.z".to_string()));
+    store.save(&settings);
+
+    assert!(std::fs::symlink_metadata(&path).unwrap().is_symlink());
+    assert_eq!(store.load(), Some(settings));
     std::fs::remove_dir_all(&root).unwrap();
 }
 

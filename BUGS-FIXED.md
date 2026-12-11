@@ -5,6 +5,38 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A legacy group-writable settings directory lets a planted settings.ini symlink publish the token into a readable file (found by the security role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom:** On an install whose settings directory already exists with group or world
+write (for example a directory created by an earlier build under umask `002`, before the
+owner-only creation fix), another account with those rights can replace `settings.ini`
+with a symlink to a user-owned, group-readable file such as `~/.bashrc`. The next settings
+save follows the link and publishes the token-bearing settings over that file, where the
+attacker can read the `music_kit_user_token=` line.
+
+**Reproduce:** Pre-create the settings directory with mode `0777` (or `0775`, as umask `002`
+does) and put a `settings.ini` symlink inside it pointing at a user-owned `0644` file
+outside the directory; save settings containing `music_kit_user_token=x.y.z` through
+`FileStore`; the target file now holds the token. The existing-target mode fix republishes
+that file `0600`, but it cannot stop an already-planted link from redirecting the write.
+
+**Cause:** `FileStore::save` calls `create_owner_only_dir`, which deliberately leaves an
+existing directory's mode alone, and `atomic_write::write_atomically_syncing` resolves the
+settings symlink and writes through it. Nothing rejects a settings directory another
+account can write, or a symlink planted in one.
+
+**Fix:** `FileStore::save` now refuses to save when its existing parent directory is
+group- or world-writable on Unix, or when the settings path is a symlink owned by an
+account other than that directory's owner, printing one stderr line naming the
+directory or link, the reason, and the recovery, before any temp file is staged or the
+settings symlink is followed. A directory the save creates is still `0o700`, and a
+symlink the settings directory's owner created is still followed to its target.
+
+**Validation gap:** unclear-invariant — the recorded invariant only said an existing
+settings directory's mode is left untouched, without saying what a group- or
+world-writable one should do; the reconstructed guarantee (refuse the save before
+staging) is recorded in `docs/invariants.md`.
+
 ### Play URL does not cancel a running fade-out, so the new URL fades and stops (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom:** Starting a fade-out with Shift+V and then submitting a URL through

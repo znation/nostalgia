@@ -295,6 +295,38 @@ fn settings_dir_create_report(dir: &Path, error: &std::io::Error) -> String {
     )
 }
 
+/// The diagnostic for a save refused because an existing settings directory is
+/// writable by group or other accounts: names the directory, why the save
+/// stopped (another account could redirect the token-bearing file), and the
+/// recovery, so a launch whose settings stop saving says what to change.
+#[must_use]
+fn unsafe_settings_dir_report(directory: &Path, path: &Path) -> String {
+    format!(
+        "refusing to save the settings file {}: its directory {} is writable by group or other \
+         accounts, which could replace the settings file with a link and publish the stored MusicKit \
+         token into a file they can read; make that directory owner-only (for example chmod 700 {}) \
+         and restart to save settings again",
+        path.display(),
+        directory.display(),
+        directory.display()
+    )
+}
+
+/// The diagnostic for a save refused because the settings path is a symlink
+/// some other account created: names the link, why the save stopped, and the
+/// recovery, so a planted link left behind after its directory was tightened
+/// cannot redirect the token.
+#[must_use]
+fn foreign_settings_symlink_report(path: &Path) -> String {
+    format!(
+        "refusing to save the settings file {}: it is a symbolic link created by another account, \
+         which could redirect the stored MusicKit token into a file that account can read; remove \
+         that link (the next save then writes a regular owner-only file) and restart to save \
+         settings again",
+        path.display()
+    )
+}
+
 /// The diagnostic for a settings file that could not be written: names the
 /// file, the OS error, and what the user loses — every change made this run —
 /// so a run whose settings silently stop surviving relaunches explains itself.
@@ -350,6 +382,57 @@ pub(super) fn create_owner_only_dir(directory: &Path) -> io::Result<()> {
 #[cfg(unix)]
 const SETTINGS_DIR_MODE: u32 = 0o700;
 
+/// Whether `directory` is private enough to hold the token-bearing settings
+/// file on Unix: no group or other write bit. A save never tightens an
+/// existing directory (see [`create_owner_only_dir`]), so a legacy `0775` or
+/// `0777` directory would let another account plant or replace the settings
+/// file — for example with a symlink the save would follow — and publish the
+/// token through it; such a save is refused instead. Directory modes do not
+/// apply on non-Unix platforms, where this always answers `true`.
+#[cfg(unix)]
+fn settings_directory_is_private(directory: &Path) -> io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
+
+    let metadata = std::fs::metadata(directory)?;
+    Ok(metadata.is_dir() && metadata.mode() & 0o022 == 0)
+}
+#[cfg(not(unix))]
+fn settings_directory_is_private(_directory: &Path) -> io::Result<bool> {
+    Ok(true)
+}
+
+/// The directory a save writes `path` into, or `None` for a bare file name
+/// whose parent is the empty path and which belongs to the current directory.
+fn settings_parent(path: &Path) -> Option<&Path> {
+    path.parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+}
+
+/// Whether the settings path is a symlink created by an account other than the
+/// settings directory's owner, on Unix. A link its owner put there on purpose
+/// is followed like before, but one another account planted while the
+/// directory was writable can outlive a later `chmod 700`; following it would
+/// publish the token into the link's target, so the save is refused instead.
+#[cfg(unix)]
+fn settings_symlink_is_foreign(path: &Path, directory: &Path) -> io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
+
+    let link = match std::fs::symlink_metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    if !link.file_type().is_symlink() {
+        return Ok(false);
+    }
+    let directory = std::fs::metadata(directory)?;
+    Ok(link.uid() != directory.uid())
+}
+#[cfg(not(unix))]
+fn settings_symlink_is_foreign(_path: &Path, _directory: &Path) -> io::Result<bool> {
+    Ok(false)
+}
+
 impl SettingsWriter for FileStore {
     fn save(&self, settings: &Settings) {
         let Some(path) = self.path.as_ref() else {
@@ -363,13 +446,34 @@ impl SettingsWriter for FileStore {
             eprintln!("{}", unreadable_settings_save_report(path));
             return;
         }
-        if let Some(parent) = path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-            && let Err(error) = create_owner_only_dir(parent)
-        {
-            eprintln!("{}", settings_dir_create_report(parent, &error));
-            return;
+        if let Some(parent) = settings_parent(path) {
+            if let Err(error) = create_owner_only_dir(parent) {
+                eprintln!("{}", settings_dir_create_report(parent, &error));
+                return;
+            }
+            match settings_directory_is_private(parent) {
+                Ok(true) => {}
+                Ok(false) => {
+                    eprintln!("{}", unsafe_settings_dir_report(parent, path));
+                    return;
+                }
+                Err(error) => {
+                    eprintln!("{}", settings_write_report(path, &error));
+                    return;
+                }
+            }
+        }
+        let directory = settings_parent(path).unwrap_or_else(|| Path::new("."));
+        match settings_symlink_is_foreign(path, directory) {
+            Ok(false) => {}
+            Ok(true) => {
+                eprintln!("{}", foreign_settings_symlink_report(path));
+                return;
+            }
+            Err(error) => {
+                eprintln!("{}", settings_write_report(path, &error));
+                return;
+            }
         }
         if let Err(error) = write_atomically(path, &settings.to_text()) {
             eprintln!("{}", settings_write_report(path, &error));

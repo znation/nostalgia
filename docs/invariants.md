@@ -1420,7 +1420,8 @@ interrupted, or crashed write leaves the previous file intact instead of a trunc
 staged file is created with the mode it will end up with, so the staged bytes are never readable
 beyond the mode the rename publishes them under; a failed
 write or rename removes the temp file, and a load sweeps temp files a killed save left behind once
-they are old enough not to belong to an in-flight save. A symlinked settings file stays a link: the
+they are old enough not to belong to an in-flight save. A symlinked settings file in a private
+settings directory stays a link: the
 save, the directory sync, and the stale-temp sweep all follow it to the file and directory it points
 at, so the link is never replaced; a dangling link or a missing file is used as the path given, and a brand-new file is created
 and published owner-only (`0o600` on Unix, whatever the umask): the settings file can carry
@@ -1444,8 +1445,26 @@ boot fetch's cache write can land before the first save
 (`src/settings/cache.rs`'s `write_cache` calls the same
 `create_owner_only_dir`; test
 `a_first_launch_cache_write_creates_the_settings_tree_owner_only` in
-`src/settings/cache.rs`); an existing directory's mode is left
-untouched. The last-played track is a plain `apply_to` field,
+`src/settings/cache.rs`). An existing directory's mode is left untouched, but a
+save whose parent directory is writable by group or other accounts is refused
+before anything is staged and prints one stderr line naming the directory, why
+it stopped, and the `chmod 700` recovery: such a directory lets another account
+plant a `settings.ini` symlink that the save would follow and publish the token
+through, and the prior `0o600` file mode cannot stop the redirection
+(`settings_directory_is_private` and `unsafe_settings_dir_report` in
+`src/settings/file_store.rs`; tests
+`file_store_refuses_a_group_writable_settings_directory` and
+`unsafe_settings_dir_report_names_the_directory_and_the_recovery` in
+`src/settings/file_store/tests.rs`). A settings symlink whose owner is not the
+settings directory's owner is refused the same way, with a report naming the
+link and the removal recovery, so a link another account planted before the
+directory was tightened cannot redirect a later save; a link its owner created
+is still followed (`settings_symlink_is_foreign` and
+`foreign_settings_symlink_report` in `src/settings/file_store.rs`; tests
+`a_settings_symlink_is_foreign_only_when_another_account_owns_it`,
+`file_store_still_saves_through_a_symlink_its_owner_created`, and
+`foreign_settings_symlink_report_names_the_link_and_the_recovery` in
+`src/settings/file_store/tests.rs`). The last-played track is a plain `apply_to` field,
 not one of the UI-owned values: the id is held in `AppState` (`current_track`), `from_state`
 carries it straight from the snapshot, and the boot `apply_to` restores the track stopped with a
 blank elapsed readout, the state Stop leaves; a track change or stop rewrites the line on the
@@ -1661,6 +1680,9 @@ arm those controls press.
 - `file_store_save_then_load_returns_the_same_settings` (in `src/settings/file_store/tests.rs`)
 - `file_store_saves_and_loads_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store/tests.rs`)
 - `file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged` (in `src/settings/file_store/tests.rs`)
+- `file_store_refuses_a_group_writable_settings_directory` (in `src/settings/file_store/tests.rs`)
+- `file_store_still_saves_through_a_symlink_its_owner_created` (in `src/settings/file_store/tests.rs`)
+- `a_settings_symlink_is_foreign_only_when_another_account_owns_it` (in `src/settings/file_store/tests.rs`)
 - `file_store_sweeps_a_stale_temp_file_left_by_a_killed_save` (in `src/settings/file_store/tests.rs`)
 - `the_sweep_covers_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store/tests.rs`)
 - `the_sweep_follows_a_symlink_to_the_targets_directory` (in `src/settings/file_store/tests.rs`)
@@ -1681,6 +1703,8 @@ arm those controls press.
 - `unreadable_settings_save_report_names_the_file_and_the_recovery` (in `src/settings/file_store/tests.rs`)
 - `disabled_persistence_report_names_the_variables_and_the_recovery` (in `src/settings/file_store/tests.rs`)
 - `settings_dir_create_report_names_the_directory_and_the_recovery` (in `src/settings/file_store/tests.rs`)
+- `unsafe_settings_dir_report_names_the_directory_and_the_recovery` (in `src/settings/file_store/tests.rs`)
+- `foreign_settings_symlink_report_names_the_link_and_the_recovery` (in `src/settings/file_store/tests.rs`)
 - `settings_write_report_names_the_file_and_the_recovery` (in `src/settings/file_store/tests.rs`)
 - `the_disabled_persistence_report_matches_an_unresolvable_environment` (in `src/settings/file_store/tests.rs`)
 - `a_burst_of_saves_collapses_to_the_latest_snapshot` (in `src/settings/writer/tests.rs`)

@@ -10,25 +10,23 @@ not only in the Fixed entry.
 
 ## Open
 
-### A legacy group-writable settings directory lets a planted settings.ini symlink publish the token into a readable file (found by the security role 2026-12-11)
+### A legacy group-writable settings directory also lets a planted browse-cache.json symlink overwrite a user file (found by the bugfix role 2026-12-11)
 
-**Symptom:** On an install whose settings directory already exists with group or world
-write (for example a directory created by an earlier build under umask `002`, before the
-owner-only creation fix), another account with those rights can replace `settings.ini`
-with a symlink to a user-owned, group-readable file such as `~/.bashrc`. The next settings
-save follows the link and publishes the token-bearing settings over that file, where the
-attacker can read the `music_kit_user_token=` line.
+**Symptom:** The settings save now refuses a group- or world-writable settings
+directory, but the offline browse cache beside `settings.ini` still writes into
+that directory: a `browse-cache.json` symlink planted there is followed, and the
+cache JSON replaces the link's target, a user-owned file outside the directory.
 
-**Reproduce:** Pre-create the settings directory with mode `0777` (or `0775`, as umask `002`
-does) and put a `settings.ini` symlink inside it pointing at a user-owned `0644` file
-outside the directory; save settings containing `music_kit_user_token=x.y.z` through
-`FileStore`; the target file now holds the token. The existing-target mode fix republishes
-that file `0600`, but it cannot stop an already-planted link from redirecting the write.
+**Reproduce:** Pre-create the settings directory with mode `0775`, put a
+`browse-cache.json` symlink inside it pointing at a user-owned `0644` file outside
+the directory, and write a level through `BrowseCache::write_level`; the target
+file now holds the cache JSON.
 
-**Cause:** `FileStore::save` calls `create_owner_only_dir`, which deliberately leaves an
-existing directory's mode alone, and `atomic_write::write_atomically_syncing` resolves the
-settings symlink and writes through it. Nothing rejects a settings directory another
-account can write, or a symlink planted in one.
+**Cause:** `settings::cache::write_cache` calls `create_owner_only_dir`, which
+leaves an existing directory's mode alone, then `write_atomically`, which resolves
+a symlink and writes through it. The settings-save guards
+(`settings_directory_is_private` and `settings_symlink_is_foreign`) run only in
+`FileStore::save`, not on this sibling write path.
 
 The reference-comparison pass of 2026-10-29 captured the running app under
 X11/Xwayland at 1:1 scale (`WINIT_X11_SCALE_FACTOR=1`, so the default 1024×768
