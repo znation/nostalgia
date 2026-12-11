@@ -1004,6 +1004,7 @@ fn file_store_without_a_path_disables_load_and_save() {
         path: None,
         read_failed: Arc::new(AtomicBool::new(false)),
         baseline: Arc::new(Mutex::new(None)),
+        last_write: Arc::new(Mutex::new(None)),
     };
 
     assert_eq!(store.load(), None);
@@ -1539,6 +1540,71 @@ fn a_save_with_nothing_to_merge_renders_the_snapshot_once() {
 
     // The reused text is the same snapshot the first save wrote.
     assert_eq!(FileStore::at(path).load(), Some(settings));
+
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A save whose file still holds this store's own last published text has
+// nothing another player changed to merge, so it skips the parse-and-merge
+// work entirely. Counting the merges proves the second save took that path.
+#[test]
+fn a_save_whose_file_still_holds_this_stores_write_skips_the_merge() {
+    let root = temporary_root("skip-merge");
+    let path = root.join("settings.ini");
+    let store = FileStore::at(path.clone());
+    let mut settings = Settings::from_text("volume=0.25\nbalance=0.0\n");
+
+    store.save(&settings);
+    let before = super::merge_count();
+    settings.volume = 0.5;
+    store.save(&settings);
+
+    assert_eq!(
+        super::merge_count(),
+        before,
+        "an unchanged file must skip the merge"
+    );
+    assert_eq!(
+        FileStore::at(path)
+            .load()
+            .expect("the saved file is readable")
+            .volume,
+        0.5
+    );
+
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// The skip is only for a file this store itself last wrote: after another
+// store rewrites it, the next save parses and merges again, keeping both
+// players' changes.
+#[test]
+fn a_save_after_another_store_rewrote_the_file_merges_again() {
+    let root = temporary_root("merge-after-other-write");
+    let path = root.join("settings.ini");
+    let first = FileStore::at(path.clone());
+    let second = FileStore::at(path.clone());
+    let mut one = Settings::from_text("volume=0.25\nbalance=0.0\n");
+    first.save(&one);
+
+    let mut two = second.load().expect("the first save is readable");
+    two.balance = 0.6;
+    second.save(&two);
+
+    let before = super::merge_count();
+    one.volume = 0.9;
+    first.save(&one);
+
+    assert_eq!(
+        super::merge_count(),
+        before + 1,
+        "a rewritten file must be merged"
+    );
+    let saved = FileStore::at(path)
+        .load()
+        .expect("the merged file is readable");
+    assert_eq!(saved.volume, 0.9);
+    assert_eq!(saved.balance, 0.6);
 
     std::fs::remove_dir_all(&root).unwrap();
 }

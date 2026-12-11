@@ -34,6 +34,20 @@ pub(super) use self::safety::directory_is_private;
 pub(super) use self::safety::settings_symlink_is_foreign;
 pub(crate) use self::safety::{create_owner_only_dir, settings_directory_is_private};
 
+// Counts the read-parse-merge runs the current test thread performs, so a test
+// can prove a save with nothing to merge skips it.
+#[cfg(test)]
+thread_local! {
+    static MERGE_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many read-parse-merge runs the current test thread has performed.
+/// Test-only.
+#[cfg(test)]
+pub(super) fn merge_count() -> usize {
+    MERGE_COUNT.with(std::cell::Cell::get)
+}
+
 /// Whether `path` is not absolute, so it depends on a current directory.
 ///
 /// On Windows this also rejects rooted paths without a drive such as `/xdg`
@@ -66,6 +80,12 @@ pub struct FileStore {
     /// clones. `None` until a load succeeds, which is the first-run and
     /// disabled-persistence case where a whole snapshot is written.
     baseline: Arc<Mutex<Option<Settings>>>,
+    /// The exact text this store last published, shared with clones. When the
+    /// file still holds it byte for byte, the file is this process's own last
+    /// save, so a later save can skip parsing it back into a snapshot and
+    /// merging field by field. `None` before the first published save, which
+    /// keeps the merge for a file another process may have written.
+    last_write: Arc<Mutex<Option<String>>>,
 }
 
 impl FileStore {
@@ -88,6 +108,7 @@ impl FileStore {
             path,
             read_failed: Arc::new(AtomicBool::new(false)),
             baseline: Arc::new(Mutex::new(None)),
+            last_write: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -162,6 +183,7 @@ impl FileStore {
             path: Some(path),
             read_failed: Arc::new(AtomicBool::new(false)),
             baseline: Arc::new(Mutex::new(None)),
+            last_write: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -452,19 +474,31 @@ impl FileStore {
         // would render the identical snapshot again, so reuse the text already
         // rendered for the size check above. Rendering is the expensive part of
         // a save for a file carrying large saved lists.
-        let merged = self.merged_for_save(settings);
-        let text = if merged == *settings {
-            text
+        // The file holding the exact text this store last published is this
+        // process's own last save, so there is nothing another player changed
+        // to merge in. Comparing the bytes is much cheaper than parsing them
+        // back into a snapshot and merging field by field, which a file
+        // carrying large saved lists pays for on every save.
+        let file_unchanged = self.file_holds_last_write(path);
+        let merged = if file_unchanged {
+            None
         } else {
-            // The merged snapshot can encode longer than this one (another
-            // player's lists may be larger), so re-check the cap.
-            let text = merged.to_text();
-            let length = u64::try_from(text.len()).unwrap_or(u64::MAX);
-            if length > MAX_SETTINGS_BYTES {
-                eprintln!("{}", oversized_settings_save_report(path, length));
-                return;
+            Some(self.merged_for_save(settings))
+        };
+        let text = match &merged {
+            None => text,
+            Some(merged) if *merged == *settings => text,
+            Some(merged) => {
+                // The merged snapshot can encode longer than this one (another
+                // player's lists may be larger), so re-check the cap.
+                let text = merged.to_text();
+                let length = u64::try_from(text.len()).unwrap_or(u64::MAX);
+                if length > MAX_SETTINGS_BYTES {
+                    eprintln!("{}", oversized_settings_save_report(path, length));
+                    return;
+                }
+                text
             }
-            text
         };
         after_merge();
         let outcome = write(path, &text);
@@ -482,7 +516,30 @@ impl FileStore {
         // process's own previous save — over the revert. An unpublished
         // failure above leaves the base alone, because the file did not take
         // `merged`.
-        *self.baseline.lock().unwrap_or_else(PoisonError::into_inner) = Some(merged);
+        if outcome.published {
+            let next_base = merged.unwrap_or_else(|| settings.clone());
+            *self.baseline.lock().unwrap_or_else(PoisonError::into_inner) = Some(next_base);
+            *self
+                .last_write
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = Some(text);
+        }
+    }
+
+    /// Whether the file still holds byte for byte the text this store last
+    /// published, which means it holds this process's own last save and the
+    /// merge would find nothing another player changed. A file that cannot be
+    /// read, or that was rewritten since (by another process or an editor),
+    /// answers `false`, so the save takes the full read-parse-merge path.
+    fn file_holds_last_write(&self, path: &Path) -> bool {
+        let last_write = self
+            .last_write
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let Some(last_write) = last_write.as_ref() else {
+            return false;
+        };
+        read_settings_file(path).is_ok_and(|bytes| bytes == last_write.as_bytes())
     }
 }
 
@@ -503,6 +560,8 @@ impl FileStore {
     /// values are still merged instead of being overwritten by this process's
     /// stale copy.
     fn merged_for_save(&self, settings: &Settings) -> Settings {
+        #[cfg(test)]
+        MERGE_COUNT.with(|count| count.set(count.get() + 1));
         let Some(path) = self.path.as_ref() else {
             return settings.clone();
         };
