@@ -232,6 +232,14 @@ fn with_player<P>(player: &Option<P>, act: impl FnOnce(&P)) {
     }
 }
 
+/// Stops the loaded player and drops it. Every path that discards a selection
+/// — an explicit stop or a play that failed to fetch or open — does this, so a
+/// failed selection never leaves the old preview audible under the new name.
+fn stop_and_drop_player<P: WorkerPlayer>(player: &mut Option<P>) {
+    with_player(player, WorkerPlayer::stop);
+    *player = None;
+}
+
 /// Serves [`Command`]s until the sender closes, driving players created by
 /// `create_player` and previews decoded by `fetch`.
 ///
@@ -380,8 +388,7 @@ pub(in crate::audio) fn serve_commands<P, D>(
             Command::Pause => with_player(&player, WorkerPlayer::pause),
             Command::Resume => with_player(&player, WorkerPlayer::play),
             Command::Stop => {
-                with_player(&player, WorkerPlayer::stop);
-                player = None;
+                stop_and_drop_player(&mut player);
                 current_url = None;
                 failed_fetches = 0;
                 // Nothing will Play the held URL until a new selection
@@ -608,9 +615,7 @@ where
                 true
             }
             Err(error) => {
-                if let Some(player) = player.as_ref() {
-                    player.stop();
-                }
+                stop_and_drop_player(player);
                 eprintln!(
                     "{}",
                     super::device::set_device_failure_report(
@@ -618,7 +623,6 @@ where
                         &error
                     )
                 );
-                *player = None;
                 false
             }
         },
@@ -656,10 +660,7 @@ where
             // Stop and drop the previous player (as `Command::Stop` does) so a
             // failed new selection is not misreported by the old preview still
             // playing.
-            if let Some(player) = player.as_ref() {
-                player.stop();
-            }
-            *player = None;
+            stop_and_drop_player(player);
             eprintln!("{}", playback_failure_report(url, &error));
             return true;
         }
@@ -681,10 +682,7 @@ where
     let next = match new_player(create_player, device_name, settings, preview) {
         Ok(next) => next,
         Err(error) => {
-            if let Some(player) = player.as_ref() {
-                player.stop();
-            }
-            *player = None;
+            stop_and_drop_player(player);
             eprintln!(
                 "{}",
                 super::device::set_device_failure_report(device_name.unwrap_or_default(), &error)
