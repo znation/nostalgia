@@ -116,12 +116,14 @@ pub fn view_now_playing<'a>(
 /// Builds the content [`view_now_playing`] wraps in the LCD well: the
 /// indicator strip lit by `modes`, then the elapsed/title row and status row
 /// in a filling column so the total stays at the right edge. Generic over the
-/// theme and renderer, unlike the concrete well wrapper, so the tests can lay
-/// it out with iced's null renderer and read back the text it would draw.
+/// renderer, unlike the concrete well wrapper, so the tests can lay it out
+/// with iced's null renderer and read back the text it would draw. The theme
+/// is iced's: the visualizer row caches its `'static` element, and a concrete
+/// theme keeps its style classes available at every lifetime.
 // Mirrors `view_now_playing`'s arguments (without the well wrapper) so the
 // tests can lay out the same content headlessly.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn now_playing_content<'a, Theme, Renderer>(
+pub(super) fn now_playing_content<'a, Renderer>(
     elapsed: Cow<'a, str>,
     label: Cow<'a, str>,
     artist: Cow<'a, str>,
@@ -136,13 +138,9 @@ pub(super) fn now_playing_content<'a, Theme, Renderer>(
     elapsed_visible: bool,
     mixer_readout: Option<String>,
     modes: IndicatorModes,
-) -> Row<'a, Message, Theme, Renderer>
+) -> Row<'a, Message, iced::Theme, Renderer>
 where
-    Theme: iced::widget::text::Catalog + iced::widget::container::Catalog + 'a,
-    <Theme as iced::widget::text::Catalog>::Class<'a>: From<iced::widget::text::StyleFn<'a, Theme>>,
-    <Theme as iced::widget::container::Catalog>::Class<'a>:
-        From<iced::widget::container::StyleFn<'a, Theme>>,
-    Renderer: iced::advanced::text::Renderer + 'a,
+    Renderer: iced::advanced::text::Renderer + iced::advanced::Renderer + 'a + 'static,
     <Renderer as iced::advanced::text::Renderer>::Font: From<iced::Font>,
 {
     Row::new().push(lcd_indicator_strip(modes)).push(

@@ -754,3 +754,76 @@ fn visualizer_peak_marker_bottom_for_keeps_the_marker_inside_any_field() {
         "the LCD wrapper must keep the old geometry"
     );
 }
+
+// The LCD row is cached by its levels and mode: an unchanged spectrum reuses
+// the built analyzer columns and their resolved layout, while a new spectrum
+// rebuilds them. The row sits in the main window, which iced rebuilds on every
+// message — the position and marquee polls included — so an uncached row would
+// lay out all 78 columns for messages that cannot change them.
+#[test]
+fn now_playing_visualizer_row_reuses_its_layout_until_the_spectrum_changes() {
+    fn row(bars: f32) -> iced::Element<'static, Message, iced::Theme, ()> {
+        now_playing_visualizer_row(
+            Some(Spectrum {
+                bars: [bars; ANALYZER_BINS],
+                ..Spectrum::default()
+            }),
+            None,
+            VisualizerMode::Spectrum,
+        )
+        .into()
+    }
+
+    let before = layout_computation_count();
+    let mut first = row(0.5);
+    let mut tree = Tree::new(first.as_widget());
+    let _ = first
+        .as_widget_mut()
+        .layout(&mut tree, &(), &layout_capture::limits());
+    assert_eq!(
+        layout_computation_count() - before,
+        1,
+        "the first view lays the row out once"
+    );
+
+    let mut same = row(0.5);
+    tree.diff(same.as_widget());
+    let _ = same
+        .as_widget_mut()
+        .layout(&mut tree, &(), &layout_capture::limits());
+    assert_eq!(
+        layout_computation_count() - before,
+        1,
+        "an unchanged spectrum reuses the row's resolved layout"
+    );
+
+    let mut changed = row(0.9);
+    tree.diff(changed.as_widget());
+    let _ = changed
+        .as_widget_mut()
+        .layout(&mut tree, &(), &layout_capture::limits());
+    assert_eq!(
+        layout_computation_count() - before,
+        2,
+        "a spectrum reply rebuilds the row"
+    );
+
+    let mut scoped: iced::Element<'_, Message, iced::Theme, ()> = now_playing_visualizer_row(
+        Some(Spectrum {
+            bars: [0.5; ANALYZER_BINS],
+            ..Spectrum::default()
+        }),
+        None,
+        VisualizerMode::Scope,
+    )
+    .into();
+    tree.diff(scoped.as_widget());
+    let _ = scoped
+        .as_widget_mut()
+        .layout(&mut tree, &(), &layout_capture::limits());
+    assert_eq!(
+        layout_computation_count() - before,
+        3,
+        "a mode change rebuilds the row"
+    );
+}

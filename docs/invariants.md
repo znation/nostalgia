@@ -1193,6 +1193,30 @@ size before its element is built, so `Column::push` sees the same hint the uncac
 - `a_carriage_return_in_a_title_does_not_change_the_row_pitch` (in `src/ui/tests/row_pitch_tests.rs`)
 - `a_crlf_in_a_title_does_not_change_the_row_pitch` (in `src/ui/tests/row_pitch_tests.rs`)
 
+## LCD visualizer row caching
+
+**Guarantee.** The Now Playing LCD's visualizer row reuses its built analyzer columns and their
+resolved layout across view rebuilds while the drawing mode, the reported bars and peaks, and the
+scope waveform stay the same. The main window is rebuilt for every message, including the position
+and marquee polls, which cannot change the bars; those rebuilds no longer build the
+`ANALYZER_BINS` one-pixel columns and their ramp segments again. A spectrum reply changes the key
+and rebuilds the row, so the drawn heights are always the ones the stored spectrum describes, and
+the row keeps its fixed height either way.
+
+**Enforced by.** `views::now_playing::visualizer::now_playing_visualizer_row` wraps the row
+`lcd_visualizer_row` builds in `views::browse::rows::lazy::LazyRow`, keyed by `VisualizerRowKey`
+(the mode and the drawn levels hashed by `f32::to_bits`, since `f32` has no `Hash`
+implementation). The row passes `LazyRow::with_size_hint` its own shrink-width,
+fixed-`LCD_VISUALIZER_HEIGHT` hint, so a parent `Column::push` sees the same size hint the uncached
+row gave it.
+
+**Pinned by.**
+- `now_playing_visualizer_row_reuses_its_layout_until_the_spectrum_changes` (in `src/ui/views/tests/visualizer.rs`)
+- `a_custom_unbuilt_hint_is_reported_until_the_element_is_built` (in `src/ui/views/browse/rows/lazy.rs`)
+- `now_playing_visualizer_row_keeps_its_height_without_a_spectrum` (in `src/ui/views/tests/visualizer.rs`)
+- `now_playing_visualizer_row_draws_one_pixel_wide_column_per_bin` (in `src/ui/views/tests/visualizer.rs`)
+- `visualizer_row_press_publishes_the_mode_cycle` (in `src/ui/views/tests/visualizer.rs`)
+
 ## Browse album running times
 
 **Guarantee.** Each album row in the per-artist Albums view and the flat All Albums view shows the

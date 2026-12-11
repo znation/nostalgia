@@ -3,8 +3,10 @@
 //! the bars, and the flag that hides both while the spectrum poll keeps
 //! running.
 
+use std::hash::{Hash, Hasher};
+
 use iced::{
-    Color, Length,
+    Color, Element, Length, Size,
     alignment::Vertical,
     mouse::Interaction,
     widget::{Column, Container, MouseArea, Row, Space, container},
@@ -14,6 +16,7 @@ use crate::audio::{ANALYZER_BINS, Spectrum};
 use crate::clamp::clamp_with_nan_fallback;
 use crate::equalizer::BAND_COUNT;
 use crate::settings::VisualizerMode;
+use crate::ui::views::browse::rows::LazyRow;
 use crate::ui::{Message, theme};
 
 /// The fixed height of the LCD's visualizer row, in pixels, and the maximum
@@ -409,19 +412,79 @@ where
 /// positive entry in `peaks` also draws a 1 px gray marker above its bar (see
 /// [`visualizer_peak_marker_bottom`]); a bar at full height gives its top pixel
 /// to the marker, and a bin without one draws only its bar.
-pub fn now_playing_visualizer_row<'a, Theme, Renderer>(
+///
+/// The row's element is cached by [`VisualizerRowKey`]: a spectrum reply
+/// changes the key and rebuilds the [`ANALYZER_BINS`] columns, while a
+/// position or marquee tick leaves it unchanged and reuses the built row and
+/// its resolved layout, so the LCD does not rebuild every analyzer column on
+/// every message.
+pub fn now_playing_visualizer_row<'a, Renderer>(
     spectrum: Option<Spectrum>,
     peaks: Option<Spectrum>,
     mode: VisualizerMode,
-) -> MouseArea<'a, Message, Theme, Renderer>
+) -> MouseArea<'a, Message, iced::Theme, Renderer>
 where
-    Theme: iced::widget::text::Catalog + iced::widget::container::Catalog + 'a,
-    <Theme as iced::widget::text::Catalog>::Class<'a>: From<iced::widget::text::StyleFn<'a, Theme>>,
-    <Theme as iced::widget::container::Catalog>::Class<'a>:
-        From<iced::widget::container::StyleFn<'a, Theme>>,
-    Renderer: iced::advanced::text::Renderer + 'a,
+    Renderer: iced::advanced::text::Renderer + iced::advanced::Renderer + 'a + 'static,
 {
-    let row = if mode == VisualizerMode::Scope {
+    let row = LazyRow::with_size_hint(
+        VisualizerRowKey {
+            spectrum,
+            peaks,
+            mode,
+        },
+        Size::new(Length::Shrink, Length::Fixed(LCD_VISUALIZER_HEIGHT)),
+        |key: &VisualizerRowKey| -> Element<'static, Message, iced::Theme, Renderer> {
+            lcd_visualizer_row(key.spectrum, key.peaks, key.mode).into()
+        },
+    );
+    MouseArea::new(row)
+        .on_press(Message::CycleVisualizerMode)
+        .interaction(Interaction::Pointer)
+}
+
+/// The LCD visualizer row's cache key: the drawing mode and the levels it
+/// draws. A spectrum reply revises it; the other playback polls leave it
+/// alone.
+#[derive(Clone, Copy)]
+struct VisualizerRowKey {
+    spectrum: Option<Spectrum>,
+    peaks: Option<Spectrum>,
+    mode: VisualizerMode,
+}
+
+impl Hash for VisualizerRowKey {
+    /// Hashes the levels the built row draws. `f32` has no [`Hash`]
+    /// implementation (NaN is not equal to itself), so each level is hashed by
+    /// its bit pattern; the row draws `bars` in spectrum mode and `wave` in
+    /// scope mode, so both arrays take part and a changed drawing always
+    /// rebuilds it. The unused `bands` array is left out.
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.mode.hash(state);
+        for spectrum in [self.spectrum, self.peaks] {
+            match spectrum {
+                Some(spectrum) => {
+                    state.write_u8(1);
+                    for level in spectrum.bars.iter().chain(spectrum.wave.iter()) {
+                        state.write_u32(level.to_bits());
+                    }
+                }
+                None => state.write_u8(0),
+            }
+        }
+    }
+}
+
+/// Builds the uncached element [`now_playing_visualizer_row`] hands to its
+/// [`LazyRow`]. Owns the levels it draws, so the cached element is `'static`.
+fn lcd_visualizer_row<Renderer>(
+    spectrum: Option<Spectrum>,
+    peaks: Option<Spectrum>,
+    mode: VisualizerMode,
+) -> Row<'static, Message, iced::Theme, Renderer>
+where
+    Renderer: iced::advanced::text::Renderer + 'static,
+{
+    if mode == VisualizerMode::Scope {
         let wave = spectrum.map_or([0.0; ANALYZER_BINS], |spectrum| spectrum.wave);
         wave.into_iter().fold(
             Row::new()
@@ -443,8 +506,5 @@ where
                     .align_y(Vertical::Bottom),
                 |row, (height, peak_height)| row.push(visualizer_bar_column(height, peak_height)),
             )
-    };
-    MouseArea::new(row)
-        .on_press(Message::CycleVisualizerMode)
-        .interaction(Interaction::Pointer)
+    }
 }

@@ -6,7 +6,7 @@
 /// oscilloscope's waveform, or nothing. The row's click cycles
 /// spectrum → scope → off → spectrum; the indicator strip's `V` shows or
 /// hides it without forgetting which drawing was showing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum VisualizerMode {
     /// The fine analyzer's bars, the base skin's default analyzer surface.
     #[default]

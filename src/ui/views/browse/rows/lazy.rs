@@ -11,11 +11,14 @@
 //! it while its dependency hashes the same.
 //!
 //! This is a small non-overlay copy of iced's `lazy` widget, which the crate
-//! does not enable. Two lists share it: the browse list, whose rows are buttons
-//! with text, and the Jump to File panel's match list (see
-//! `views::jump_file`), whose element is a `Column` of such buttons. Neither
-//! opens an overlay, so the `overlay` method returns `None` and documents that
-//! restriction rather than carrying iced's self-referencing overlay support.
+//! does not enable. Two row lists share it — the browse list, whose rows are
+//! buttons with text, and the Jump to File panel's match list (see
+//! `views::jump_file`), whose element is a `Column` of such buttons — as does
+//! the LCD's visualizer row (see `views::now_playing::visualizer`), whose
+//! element is a fixed-height `Row` that changes only when the spectrum does.
+//! None of them opens an overlay, so the `overlay` method returns `None` and
+//! documents that restriction rather than carrying iced's self-referencing
+//! overlay support.
 
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
@@ -46,6 +49,9 @@ where
     // never runs.
     view: Build,
     element: RefCell<Option<CachedElement<Message, Theme, Renderer>>>,
+    /// The size reported before the element is built, standing in for the
+    /// element's own hint during the parent's `push`.
+    unbuilt: Size<Length>,
 }
 
 impl<Message, Theme, Renderer, Dependency, Build>
@@ -63,10 +69,24 @@ where
     /// Creates a row whose element is `view(&dependency)`, rebuilt only when
     /// the dependency's hash changes.
     pub(in crate::ui::views) fn new(dependency: Dependency, view: Build) -> Self {
+        Self::with_size_hint(dependency, Self::UNBUILT_SIZE, view)
+    }
+
+    /// [`Self::new`] for a cached element that is not a browse button: the
+    /// widget reports `unbuilt` until its element is built, so the parent's
+    /// size hint matches the uncached element's own. A full-width,
+    /// content-height browse row keeps [`Self::UNBUILT_SIZE`]; a fixed-height
+    /// row such as the LCD's visualizer passes its real shape instead.
+    pub(in crate::ui::views) fn with_size_hint(
+        dependency: Dependency,
+        unbuilt: Size<Length>,
+        view: Build,
+    ) -> Self {
         Self {
             dependency,
             view,
             element: RefCell::new(None),
+            unbuilt,
         }
     }
 
@@ -205,16 +225,17 @@ where
 
     fn size(&self) -> Size<Length> {
         self.with_element(|element| element.as_widget().size())
-            .unwrap_or(Self::UNBUILT_SIZE)
+            .unwrap_or(self.unbuilt)
     }
 
     fn size_hint(&self) -> Size<Length> {
         // `Column::push` asks a child's hint before any tree exists, so this
-        // must name the row button's own size instead of waiting for the
-        // element `state` builds. A row button is full-width and
-        // content-height.
+        // must name the element's own size instead of waiting for the one
+        // `state` builds. A browse row is full-width and content-height; a
+        // cached fixed-height element passes its own hint to
+        // [`LazyRow::with_size_hint`].
         self.with_element(|element| element.as_widget().size_hint())
-            .unwrap_or(Self::UNBUILT_SIZE)
+            .unwrap_or(self.unbuilt)
     }
 
     fn layout(
@@ -416,6 +437,34 @@ mod tests {
                 height: Length::Shrink,
             }
         );
+        assert_eq!(
+            builds.get(),
+            0,
+            "asking for the hint must not build the row"
+        );
+    }
+
+    // A cached element that is not a browse button carries its own unbuilt
+    // hint, so a parent `push` sees the shape the element will have. The
+    // LCD's visualizer row is fixed-height and shrink-width; reporting the
+    // browse button's hint there would give the parent a different height.
+    #[test]
+    fn a_custom_unbuilt_hint_is_reported_until_the_element_is_built() {
+        let builds = Rc::new(Cell::new(0));
+        let unbuilt = Size {
+            width: Length::Shrink,
+            height: Length::Fixed(24.0),
+        };
+        let counter = Rc::clone(&builds);
+        let lazy: LazyRow<Message, iced::Theme, iced::Renderer, u64, _> =
+            LazyRow::with_size_hint(1_u64, unbuilt, move |_: &u64| {
+                counter.set(counter.get() + 1);
+                let row: Element<'static, Message, iced::Theme, iced::Renderer> =
+                    iced::widget::Row::new().height(Length::Fixed(24.0)).into();
+                row
+            });
+
+        assert_eq!(lazy.size_hint(), unbuilt);
         assert_eq!(
             builds.get(),
             0,
