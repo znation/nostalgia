@@ -1299,6 +1299,33 @@ fn window_resized_stores_only_the_unshaded_playlist_size() {
     );
 }
 
+// A strip resize report can arrive after an unshade has already cleared the
+// shaded flag. The strip is the only playlist size 14px tall, and the
+// unshaded window's minimum is 320, so a report from it must never replace the
+// unshaded size the next shade or reopen restores.
+#[test]
+fn a_late_strip_resize_after_unshade_keeps_the_unshaded_size() {
+    let (mut player, _state) = test_player();
+    let playlist = iced::window::Id::unique();
+    player.playlist_window = Some(playlist);
+    player.playlist_window_visible = true;
+    let resized = iced::Size::new(700.0, 500.0);
+    player.playlist_window_size = resized;
+
+    let _ = update(&mut player, Message::TogglePlaylistWindowShade);
+    let _ = update(&mut player, Message::TogglePlaylistWindowShade);
+    assert!(!player.playlist_window_shaded);
+
+    let _ = update(
+        &mut player,
+        Message::WindowResized(playlist, iced::Size::new(700.0, views::SHADED_HEIGHT)),
+    );
+    assert_eq!(
+        player.playlist_window_size, resized,
+        "a shade-strip resize landing after an unshade must not replace the unshaded size"
+    );
+}
+
 #[test]
 fn playlist_window_resize_dragged_schedules_work_only_for_an_open_unshaded_id() {
     let (mut player, _state) = test_player();

@@ -88,13 +88,19 @@ pub(in crate::ui) fn window_move_checked(
 /// window's size so shading, closing, and reopening it in the same run keep
 /// it. A resize of the main window, the visualization window, or the 14px
 /// shade strip changes nothing; the strip's size is only the rolled-up form of
-/// the stored unshaded size.
+/// the stored unshaded size. The height check matters even when the flag is
+/// already clear: a strip resize still in flight when an unshade flips the
+/// flag can report its 14px size afterwards, and the unshaded minimum is
+/// 320px, so no unshaded window can legitimately be the strip's height.
 pub(in crate::ui) fn window_resized(
     player: &mut WinampPlayer,
     id: iced::window::Id,
     size: iced::Size,
 ) -> Task<Message> {
-    if player.playlist_window == Some(id) && !player.playlist_window_shaded {
+    if player.playlist_window == Some(id)
+        && !player.playlist_window_shaded
+        && size.height > views::SHADED_HEIGHT
+    {
         player.playlist_window_size = size;
     }
     Task::none()

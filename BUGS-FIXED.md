@@ -5,6 +5,28 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Playlist window: a late shade-strip resize overwrites the remembered unshaded size (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** Resize the playlist window taller than 320px, then shade and unshade it. A resize
+report from the 14px strip that was still in flight when the unshade cleared the shaded flag
+lands afterwards and is stored as the unshaded size. The next shade/unshade or close/reopen
+restores the 320px minimum height instead of the height the user chose.
+
+**Repro.** `a_late_strip_resize_after_unshade_keeps_the_unshaded_size` (in
+`src/ui/tests/window_tests.rs`): store a 700x500 playlist size, toggle shade on and off, then
+deliver `Message::WindowResized(playlist, 700x14)`; before the fix `playlist_window_size` became
+`700x14`, after it stays `700x500`.
+
+**Cause.** `handlers::window::window_resized` guarded only on the stored playlist id and
+`!playlist_window_shaded`. The flag flips before the window system answers, so a strip resize
+still in flight can report after the unshade. It now also ignores a report whose height is not
+above `views::SHADED_HEIGHT`; the unshaded window's 320px minimum means no legitimate unshaded
+size can be the strip's height.
+
+**Validation gap:** unclear-invariant — the guarantee that a resize report belongs to the current
+shade mode was not recorded or tested across the unshade transition; the `## Playlist window`
+section of `docs/invariants.md` now records the height guard.
+
 ### Play URL panel: an older submit polled late can play over the newer URL (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Submit URL A, then URL B before A's task settles. Both tasks can reach

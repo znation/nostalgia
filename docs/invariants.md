@@ -1430,8 +1430,10 @@ docked library, from the same `WinampPlayer` state:
   id is stored and the window is unshaded, and returns `Task::none()` otherwise.
 - The unshaded playlist window is resizable with a 550×320 minimum. `WinampPlayer::playlist_window_size`
   starts at `PLAYLIST_WINDOW_SIZE`; `handlers::window::window_resized` replaces it only when the
-  resized id is the stored playlist window and `playlist_window_shaded` is false, so the main
-  window's, the visualization window's, and the shade strip's resize reports change nothing.
+  resized id is the stored playlist window, `playlist_window_shaded` is false, and the reported
+  height is above `views::SHADED_HEIGHT`, so the main window's, the visualization window's, and
+  the shade strip's resize reports change nothing even when a strip resize lands after an
+  unshade has cleared the flag.
   `playlist_window_target_size(shaded, size)` clamps the stored size to at least 550×320 when
   unshaded and uses that width at `views::SHADED_HEIGHT` when shaded, and
   `playlist_window_settings(position, shaded, size)` opens the unshaded window `resizable: true`
@@ -1526,6 +1528,7 @@ through `Message::TogglePlaylistWindow`.
 - `playlist_resize_grip_press_publishes_the_resize_drag` (in `src/ui/views/tests/playlist.rs`)
 - `playlist_window_settings_size_to_the_saved_window_while_the_visualization_stays_fixed` (in `src/ui/tests/window_tests.rs`)
 - `window_resized_stores_only_the_unshaded_playlist_size` (in `src/ui/tests/window_tests.rs`)
+- `a_late_strip_resize_after_unshade_keeps_the_unshaded_size` (in `src/ui/tests/window_tests.rs`)
 - `saved_playlist_window_state_is_adopted_at_boot` (in `src/ui/tests/window_tests.rs`)
 - `a_playlist_window_resize_reaches_the_saved_snapshot_once` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `playlist_window_size_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
