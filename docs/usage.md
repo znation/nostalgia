@@ -298,14 +298,15 @@ recorded. The saved list stays local either way; pressing
 `Save` again saves and offers it again, and the panel's backdrop, `Close` button, or Escape closes
 it once the note is showing. The panel's button row reads
 `Save`, `Delete`, `Close`: the box's Enter keeps submitting `Save`, and deleting is the button only
-— typing a saved list's name (any case) and pressing `Delete` removes that list and its
-Playlists-view row, keeping every other saved list in stored order, and the shortened list survives
-relaunches, and a name carrying a line break (a multi-line paste can put one in the box) shows
-the same `Use one line` note the save flow uses. An unmatching name shows an inline `No such
-playlist` note and removes nothing (with the panel staying open, like every other refused name);
-deleting a list whose songs are showing
-changes nothing about the showing rows or playback — it touches only the saved list. The panel's
-backdrop, `Close` button, or Escape closes it without saving, and opening any other panel closes it too.
+— typing a saved list's name (any case) and pressing `Delete` removes that list, keeping every
+other saved list in stored order, and the shortened list survives relaunches. A Playlists list
+already loaded keeps the removed list's row until that view is fetched again; the next fetch
+rebuilds the rows without it. A name carrying a line break (a multi-line paste can put one in the
+box) shows the same `Use one line` note the save flow uses. An unmatching name shows an inline
+`No such playlist` note and removes nothing (with the panel staying open, like every other refused
+name); deleting a list whose songs are showing changes nothing about the showing rows or
+playback — it touches only the saved list. The panel's backdrop, `Close` button, or Escape closes
+it without saving, and opening any other panel closes it too.
 The same naming chrome draws the `RENAME LIST` panel: choosing `Rename list` on a saved list's
 Playlists row prefills the box with that list's stored name (selected so typing replaces it), and
 `Save` or Enter renames it in place — its song ids and stored position stay, its Playlists row
