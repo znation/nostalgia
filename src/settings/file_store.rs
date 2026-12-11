@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use super::Settings;
-use super::atomic_write::{sweep_stale_temporaries, write_atomically};
+use super::atomic_write::{WriteOutcome, sweep_stale_temporaries, write_atomically_reported};
 use super::seam::SettingsWriter;
 
 /// Whether `path` is not absolute, so it depends on a current directory.
@@ -473,6 +473,15 @@ pub(super) fn settings_symlink_is_foreign(_path: &Path, _directory: &Path) -> io
 
 impl SettingsWriter for FileStore {
     fn save(&self, settings: &Settings) {
+        self.save_with(settings, write_atomically_reported);
+    }
+}
+
+impl FileStore {
+    /// [`SettingsWriter::save`] with the publishing write injected, so a test
+    /// can make the rename succeed and the directory sync fail without
+    /// relying on the OS to produce that failure.
+    fn save_with(&self, settings: &Settings, write: impl FnOnce(&Path, &str) -> WriteOutcome) {
         let Some(path) = self.path.as_ref() else {
             return;
         };
@@ -534,16 +543,21 @@ impl SettingsWriter for FileStore {
             eprintln!("{}", oversized_settings_save_report(path, length));
             return;
         }
-        if let Err(error) = write_atomically(path, &text) {
-            eprintln!("{}", settings_write_report(path, &error));
-            return;
+        let outcome = write(path, &text);
+        if let Err(error) = &outcome.result {
+            eprintln!("{}", settings_write_report(path, error));
+            if !outcome.published {
+                return;
+            }
         }
-        // The file now holds `merged`, so that snapshot is the base for the
-        // next save's merge. Leaving the load-time base standing would make a
+        // The file now holds `merged` — even when only the directory sync
+        // after the rename failed — so that snapshot is the base for the next
+        // save's merge. Leaving the load-time base standing would make a
         // field changed back to its loaded value look untouched (`mine ==
         // base`), and the merge would take the file's earlier value — this
-        // process's own previous save — over the revert. A failed write above
-        // leaves the base alone, because the file did not take `merged`.
+        // process's own previous save — over the revert. An unpublished
+        // failure above leaves the base alone, because the file did not take
+        // `merged`.
         *self.baseline.lock().unwrap_or_else(PoisonError::into_inner) = Some(merged);
     }
 }

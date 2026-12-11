@@ -1908,8 +1908,11 @@ merged snapshot every successful save writes, so a field changed back to the val
 loaded — after an intervening save wrote the changed one — is this process's edit again and
 keeps its reverted value instead of taking the file's earlier one
 (`a_value_changed_back_to_its_loaded_value_after_a_save_is_saved` in
-`src/settings/file_store/tests.rs`); a failed write leaves the base alone, since the file did
-not take that snapshot. The merge is skipped when the file cannot be read or has
+`src/settings/file_store/tests.rs`); a write that fails before its rename leaves the base alone,
+since the file did not take that snapshot, while a write whose rename published the new file and
+then failed the directory sync still advances it, because the new file is already in place
+(`the_merge_base_advances_when_a_published_write_fails_its_directory_sync` in
+`src/settings/file_store/tests.rs`). The merge is skipped when the file cannot be read or has
 any unusable line. An
 unwritable file is logged
 rather than crashing the player. Each save stages the whole snapshot in
@@ -2264,6 +2267,7 @@ arm those controls press.
 - `a_missing_settings_file_still_allows_the_first_save` (in `src/settings/file_store/tests.rs`)
 - `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` (in `src/settings/file_store/tests.rs`)
 - `a_value_changed_back_to_its_loaded_value_after_a_save_is_saved` (in `src/settings/file_store/tests.rs`)
+- `the_merge_base_advances_when_a_published_write_fails_its_directory_sync` (in `src/settings/file_store/tests.rs`)
 - `an_oversized_settings_file_is_refused_without_being_read_or_overwritten` (in `src/settings/file_store/tests.rs`)
 - `a_save_over_the_read_cap_is_refused_and_leaves_the_file_alone` (in `src/settings/file_store/tests.rs`)
 - `oversized_settings_save_report_names_the_file_the_size_and_the_cap` (in `src/settings/file_store/tests.rs`)

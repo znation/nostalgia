@@ -624,6 +624,68 @@ fn a_value_changed_back_to_its_loaded_value_after_a_save_is_saved() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// A save whose rename publishes the new file and whose directory sync then
+// fails reports an error, but the new file is already in place. The merge base
+// must still advance to that snapshot: leaving it at the loaded value makes a
+// later revert of the field look untouched, and the merge writes the file's
+// earlier value — this process's own published save — over the revert.
+#[test]
+fn the_merge_base_advances_when_a_published_write_fails_its_directory_sync() {
+    let root = temporary_root("published-before-sync-failed");
+    std::fs::create_dir_all(&root).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(&root, permissions).unwrap();
+    }
+    let path = root.join("settings.ini");
+
+    FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\n"));
+
+    let store = FileStore::at(path.clone());
+    let loaded = store.load().expect("the seeded file is readable");
+    assert_eq!(loaded.volume, 0.25);
+
+    // The user raises the volume. The injected write models a rename that
+    // published the file followed by a failed directory sync: the new bytes
+    // are in place, and the save still reports an error.
+    let mut raised = loaded.clone();
+    raised.volume = 0.9;
+    store.save_with(&raised, |path, text| {
+        std::fs::write(path, text).expect("the published write should land");
+        crate::settings::atomic_write::WriteOutcome {
+            published: true,
+            result: Err(std::io::Error::other("the directory sync failed")),
+        }
+    });
+    assert_eq!(
+        FileStore::at(path.clone())
+            .load()
+            .expect("the published file is readable")
+            .volume,
+        0.9
+    );
+
+    // Then the user puts it back to the value the store loaded. A stale base
+    // would make the revert match the base and take the file's 0.9 instead.
+    let mut restored = loaded.clone();
+    restored.volume = 0.25;
+    store.save(&restored);
+
+    assert_eq!(
+        FileStore::at(path)
+            .load()
+            .expect("the reverted file is readable")
+            .volume,
+        0.25,
+        "a published save must advance the merge base even when its directory sync failed"
+    );
+
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // A save path with no directory component (`settings.ini`, say) belongs to
 // the process's current directory, whose `Path::parent` is the empty path.
 // The store must skip creating that empty parent and stage, rename, and

@@ -138,6 +138,25 @@ pub(super) fn sync_parent_directory(path: &Path) -> io::Result<()> {
     }
 }
 
+/// A write's result and whether its rename published the new file.
+///
+/// The rename happens before the directory sync, so a failed sync is reported
+/// while the new file is already in place. A caller that keeps state tied to
+/// the file (the settings save's merge base, say) must advance it when
+/// `published` is true even if `result` is an error; only an unpublished
+/// failure leaves the previous file intact.
+pub(super) struct WriteOutcome {
+    pub(super) published: bool,
+    pub(super) result: io::Result<()>,
+}
+
+/// [`write_atomically`] with its publication state reported, so a caller can
+/// tell a failure before the rename (the old file is still in place) from one
+/// after it (the new file is in place and only the directory sync failed).
+pub(super) fn write_atomically_reported(path: &Path, text: &str) -> WriteOutcome {
+    write_atomically_syncing_reported(path, text, File::sync_all, sync_parent_directory)
+}
+
 /// [`write_atomically`] with the flush steps injected. The file sync runs after the
 /// bytes are written and before the rename: without it a delayed-allocation
 /// filesystem could report ENOSPC during writeback after the rename already
@@ -149,14 +168,30 @@ pub(super) fn write_atomically_syncing(
     sync: impl FnOnce(&File) -> io::Result<()>,
     sync_directory: impl FnOnce(&Path) -> io::Result<()>,
 ) -> io::Result<()> {
+    write_atomically_syncing_reported(path, text, sync, sync_directory).result
+}
+
+/// [`write_atomically_syncing`] with the flush steps injected and the rename's
+/// publication state reported.
+pub(super) fn write_atomically_syncing_reported(
+    path: &Path,
+    text: &str,
+    sync: impl FnOnce(&File) -> io::Result<()>,
+    sync_directory: impl FnOnce(&Path) -> io::Result<()>,
+) -> WriteOutcome {
     // Resolve once so the directory synced is the one the rename happened in.
     let path = resolve_symlink(path);
-    write_atomically_with(&path, |file| {
+    let mut published = false;
+    let result = write_atomically_with(&path, |file| {
         file.write_all(text.as_bytes())?;
         sync(file)?;
         Ok(())
-    })?;
-    sync_directory(&path)
+    })
+    .and_then(|()| {
+        published = true;
+        sync_directory(&path)
+    });
+    WriteOutcome { published, result }
 }
 
 /// The owner-only mode (`st_mode` permission bits) the staged replacement is
