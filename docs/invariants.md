@@ -4110,8 +4110,9 @@ a refusal leaves it open with the same inline report a typed URL gets. Because t
 line, the listener's cap is 4096 bytes (`MAX_COMMAND_BYTES`) and the client's reply cap is
 `MAX_COMMAND_BYTES + 16` (`MAX_REPLY_BYTES`), since an acceptance echoes `ok <line>`; both stay
 bounded, and a line over the command cap is refused by the listener. `--play-url` takes one
-non-blank URL: a missing or whitespace-only value, or a value followed by an extra argument, exits
-with status 2 before the socket is resolved. When a client cannot resolve a socket path at all,
+non-blank URL with surrounding whitespace trimmed (matching `parse_line` and the panel's submit),
+so the client's `ok` comparison sees the same URL the listener echoed: a missing or whitespace-only
+value, or a value followed by an extra argument, exits with status 2 before the socket is resolved. When a client cannot resolve a socket path at all,
 its one line reports that no player is reachable and names `XDG_RUNTIME_DIR`,
 `NOSTALGIA_SETTINGS_PATH`, `XDG_CONFIG_HOME`, and `HOME` as the variables that resolve one; it
 does not claim no player is running, since the player may be running with an environment this
@@ -4180,6 +4181,7 @@ CLI flags.
 - `an_accept_failure_reports_once_per_streak_and_pauses_before_retrying` (in `src/ipc.rs`)
 - `a_slow_client_is_bounded_by_one_deadline_for_the_whole_line` (in `src/ipc.rs`)
 - `play_url_takes_one_non_empty_url` (in `src/cli.rs`)
+- `play_url_trims_surrounding_whitespace_from_the_url` (in `src/cli.rs`)
 - `play_url_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
 - `a_play_url_line_without_a_url_is_refused` (in `src/ipc.rs`)
 - `a_command_line_over_the_cap_is_refused` (in `src/ipc.rs`)

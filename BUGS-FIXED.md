@@ -5,6 +5,27 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### CLI `--play-url` with surrounding whitespace plays the URL but reports the command refused (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** `nostalgia --play-url "  https://example.com/live.mp3  "` started the stream but
+printed `the player answered "ok play-url https://example.com/live.mp3", not an acceptance` and
+exited with status 1: the player accepted and played the URL while the client called it refused.
+
+**Cause.** `cli::play_url_action` kept the argument "as typed" in `Command::PlayUrl`, but
+`ipc::parse_line` trims the URL off the wire line and the listener echoes the trimmed
+`ok play-url <url>`; `ipc::refusal` compares that reply with `Command::line()`, which still carried
+the padding, so the acceptance looked like a different answer. Both the Play URL panel's submit and
+the socket parser already trim, so the CLI was the only entry point that did not.
+
+**Fix.** `play_url_action` trims the value before building `Command::PlayUrl` (inner spaces and
+punctuation survive; a whitespace-only value is still the usage error, reported with the original
+text). `docs/usage.md` and `docs/invariants.md` say the surrounding whitespace is trimmed, and the
+invariants list names the new test
+`play_url_trims_surrounding_whitespace_from_the_url`, which fails before the fix
+(`Remote(PlayUrl("  https://example.com/live.mp3  "))` vs the trimmed command) and passes after.
+
+**Validation gap:** none — closest fit, since no existing test fed a whitespace-padded URL through the CLI: the suite never observed the mismatch, and the new CLI test reproduces it deterministically.
+
 ### Streamed audio grows the forward buffer without bound until the player runs out of memory (found by the security role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Playing an open-ended preview URL — the Play URL panel, or an API-supplied

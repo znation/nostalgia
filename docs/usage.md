@@ -678,4 +678,5 @@ extra argument prints a usage error and exits with status 2 without contacting t
 word followed by an extra argument, prints the same usage error and exits with status 2 without
 contacting the player. `--play-url` needs one non-blank URL: a missing or whitespace-only value, or
 a value followed by an extra argument, prints the same usage error and exits with status 2 without
-contacting the player.
+contacting the player; surrounding whitespace is trimmed, so a quoted URL with padding reaches the
+player as the URL itself.

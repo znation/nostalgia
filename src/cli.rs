@@ -224,15 +224,20 @@ fn visualizer_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> Cl
 }
 
 /// Parses `--play-url` and the argument after it: a non-blank value is a
-/// [`CliAction::Remote`] play-url command carrying the URL as typed, a missing
-/// or whitespace-only value is [`CliAction::PlayUrlArgument`], and an argument
-/// after the URL is the same extra-argument error every other flag reports.
+/// [`CliAction::Remote`] play-url command carrying the URL with its surrounding
+/// whitespace trimmed, a missing or whitespace-only value is
+/// [`CliAction::PlayUrlArgument`], and an argument after the URL is the same
+/// extra-argument error every other flag reports. The trim matches the socket
+/// parser and the Play URL panel, both of which also trim, so the listener's
+/// `ok` echo names the same URL the client sent; otherwise a padded URL would
+/// play while the client reported it as refused.
 fn play_url_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
     let Some(value) = args.next() else {
         return CliAction::PlayUrlArgument(None);
     };
     let value = value.to_string_lossy().into_owned();
-    if value.trim().is_empty() {
+    let url = value.trim();
+    if url.is_empty() {
         return CliAction::PlayUrlArgument(Some(value));
     }
     match args.next() {
@@ -240,7 +245,7 @@ fn play_url_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliA
             flag: flag.to_string(),
             extra: extra.to_string_lossy().into_owned(),
         },
-        None => CliAction::Remote(Command::PlayUrl(value)),
+        None => CliAction::Remote(Command::PlayUrl(url.to_string())),
     }
 }
 
@@ -543,6 +548,22 @@ mod tests {
                 "{value:?}"
             );
         }
+    }
+
+    // The listener's parser trims the URL off the wire line and echoes the
+    // trimmed `ok`, so the client must build the command from the trimmed URL;
+    // otherwise a padded URL plays but the client reports it as refused. Inner
+    // spaces are part of the URL and survive.
+    #[test]
+    fn play_url_trims_surrounding_whitespace_from_the_url() {
+        assert_eq!(
+            run(&["--play-url", "  https://example.com/live.mp3  "]),
+            CliAction::Remote(Command::PlayUrl("https://example.com/live.mp3".to_string()))
+        );
+        assert_eq!(
+            run(&["--play-url", "\thttps://example.com/a b\t\n"]),
+            CliAction::Remote(Command::PlayUrl("https://example.com/a b".to_string()))
+        );
     }
 
     #[test]
