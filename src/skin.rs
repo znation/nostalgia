@@ -5,12 +5,14 @@
 //! (`BI_RGB`) 8- and 24-bit BMPs a classic skin uses. The launch reads the pack
 //! named by the saved `skin=` path and maps its colors into the chrome palette;
 //! no view draws the pack's bitmaps yet. A pack is untrusted input from disk, so
-//! the loader caps the archive's entry count and declared sizes and rejects any
-//! other BMP depth or compression before allocating pixel storage.
+//! [`load_file`] reads it without trusting its path or reported length — a
+//! nonblocking open of a regular file, capped in bytes — and the loader caps the
+//! archive's entry count and declared sizes and rejects any other BMP depth or
+//! compression before allocating pixel storage.
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::io::{Cursor, Read};
+use std::io::{self, Cursor, Read};
 use std::path::Path;
 
 /// The images a classic skin may supply, in canonical lower-case form.
@@ -49,6 +51,17 @@ const MAX_TOTAL_BYTES: u64 = 32 * 1024 * 1024;
 
 /// The largest width or height of a decoded BMP, in pixels.
 const MAX_DIMENSION: u32 = 4096;
+
+/// The largest `.wsz` file [`load_file`] will read from disk.
+///
+/// A pack's entries are capped at [`MAX_TOTAL_BYTES`] declared uncompressed in
+/// total, so a legitimate archive of them stays well under this even stored
+/// rather than deflated. Both [`load_file`] callers — the launch install in
+/// `init_ui` and the Preferences row's check — run on iced's update thread, and
+/// the saved path can sit in a settings directory a legacy install left
+/// group-writable, so a huge file, a device, or a FIFO there must not be read
+/// into memory or waited on.
+const MAX_PACK_BYTES: u64 = 64 * 1024 * 1024;
 
 /// A loaded skin pack.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -170,10 +183,55 @@ impl Skin {
 /// Returns [`SkinError`] when the file cannot be read or [`Skin::load`]
 /// rejects its bytes.
 pub fn load_file(path: &Path) -> Result<Skin, SkinError> {
-    let bytes = std::fs::read(path).map_err(|error| {
+    let bytes = read_pack_file(path).map_err(|error| {
         SkinError::new(None, format!("could not read {}: {error}", path.display()))
     })?;
     Skin::load(&bytes)
+}
+
+/// Reads a pack file without trusting its path or reported length.
+///
+/// The open is nonblocking on Unix and the metadata comes from the opened
+/// handle, so a path swapped between naming and opening still cannot make the
+/// read block on a FIFO, and a character device such as `/dev/zero` is refused
+/// rather than read forever. The length check and the bounded read then refuse
+/// an oversized file even when its reported length is unreliable.
+fn read_pack_file(path: &Path) -> io::Result<Vec<u8>> {
+    let mut options = std::fs::File::options();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32);
+    }
+    let file = options.open(path)?;
+    let metadata = file.metadata()?;
+    if !metadata.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "the skin pack path is not a regular file",
+        ));
+    }
+    if metadata.len() > MAX_PACK_BYTES {
+        return Err(oversized_pack_error());
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_PACK_BYTES + 1).read_to_end(&mut bytes)?;
+    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_PACK_BYTES {
+        return Err(oversized_pack_error());
+    }
+    Ok(bytes)
+}
+
+/// The error for a pack file larger than [`MAX_PACK_BYTES`].
+fn oversized_pack_error() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!(
+            "the skin pack is larger than the {} MiB cap",
+            MAX_PACK_BYTES / (1024 * 1024)
+        ),
+    )
 }
 
 fn is_known(name: &str) -> bool {
@@ -616,6 +674,57 @@ mod tests {
         let message = error.to_string();
         assert!(message.contains(&path.display().to_string()), "{message}");
         assert!(message.contains("could not read"), "{message}");
+    }
+
+    // `load_file` runs at launch and from the Preferences row on iced's update
+    // thread, and the saved path can sit in a settings directory a legacy
+    // install left group-writable. Before the cap it read the whole file into
+    // memory before discovering it was not a zip; a sparse file reports the
+    // oversize without writing it to disk.
+    #[test]
+    fn load_file_refuses_a_pack_file_larger_than_the_cap() {
+        let path = temp_path("skin-oversized");
+        let file = std::fs::File::create(&path).unwrap();
+        file.set_len(MAX_PACK_BYTES + 1).unwrap();
+        drop(file);
+
+        let error = load_file(&path).unwrap_err();
+        let message = error.to_string();
+        let _ = std::fs::remove_file(&path);
+
+        assert!(message.contains(&path.display().to_string()), "{message}");
+        assert!(message.contains("larger than the 64 MiB cap"), "{message}");
+    }
+
+    // A FIFO planted at the saved pack path used to make `std::fs::read` wait
+    // for a writer forever, freezing iced's update thread at launch; a symlink
+    // to `/dev/zero` would have been read until memory ran out. The read must
+    // refuse the non-regular file on the opened handle instead.
+    #[cfg(unix)]
+    #[test]
+    fn load_file_refuses_a_non_regular_pack_file_without_blocking() {
+        let path = temp_path("skin-fifo");
+        rustix::fs::mkfifoat(
+            rustix::fs::CWD,
+            &path,
+            rustix::fs::Mode::from_raw_mode(0o600),
+        )
+        .unwrap();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let thread_path = path.clone();
+        std::thread::spawn(move || {
+            let message = match load_file(&thread_path) {
+                Ok(_) => String::new(),
+                Err(error) => error.to_string(),
+            };
+            let _ = sender.send(message);
+        });
+
+        let message = receiver
+            .recv_timeout(std::time::Duration::from_secs(5))
+            .expect("a non-regular pack path must be refused without waiting for a writer");
+        let _ = std::fs::remove_file(&path);
+        assert!(message.contains("not a regular file"), "{message}");
     }
 
     #[test]
