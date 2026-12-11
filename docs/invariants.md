@@ -387,14 +387,19 @@ write the cache before the first save runs. Each write re-serializes only the le
 the first write on a cache reads the file once into an in-memory snapshot of the other levels,
 and later writes splice those untouched texts back in, so a
 one-row level update on a large library does not pay for every other level's rows on the update
-thread. The cache write also applies the settings save's two
+thread. The snapshot records the file's stamp (length, modification time, and, on Unix, inode,
+which each atomic write's rename changes); if the file is present with another stamp before a
+write, another process rewrote the cache (a second player keeps running when its remote-control
+socket fails to bind) and the snapshot is re-read first, so that process's levels are kept. A file
+deleted after the snapshot was loaded keeps the snapshot, so a removal does not lose the levels
+the process already stored. The cache write also applies the settings save's two
 link guards before staging: a settings directory writable by group or other accounts is refused,
 and so is a `browse-cache.json` symlink owned by another account, each with a cache-specific
 stderr report that leaves the link's target untouched; a link the owner created in a private
 directory is still followed. A write that fails for another reason is reported with the level
 whose rows were being written, the OS error, and the consequence — that level may keep its older
 cached rows — so a cache that stops refreshing is diagnosable. Both cache reads — `read_level`,
-and the one read the first `write_level` on a cache does to load the file's existing levels — go
+and each read `write_level` does to load or reload the file's existing levels — go
 through one bounded regular-file reader: the file is opened nonblocking and
 must be a regular file on the opened handle, and both its reported and actual lengths are capped
 at 16 MiB, because these reads run on iced's update thread and a FIFO or device planted at the
@@ -441,6 +446,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `cache_write_failure_report_names_the_level_the_error_and_the_loss` (in `src/settings/cache.rs`)
 - `writing_one_level_preserves_the_others` (in `src/settings/cache.rs`)
 - `a_later_write_keeps_the_levels_an_earlier_write_stored` (in `src/settings/cache.rs`)
+- `a_write_after_another_cache_rewrote_the_file_keeps_its_levels` (in `src/settings/cache.rs`)
 - `a_disabled_cache_reads_and_writes_nothing` (in `src/settings/cache.rs`)
 - `the_cache_file_sits_beside_the_settings_file_and_carries_every_level` (in `src/settings/cache.rs`)
 - `the_cache_path_follows_the_settings_path_or_is_disabled` (in `src/settings/cache.rs`)

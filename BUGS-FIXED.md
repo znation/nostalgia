@@ -5,6 +5,29 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Offline browse cache: another player's level is dropped by the next write (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** Two players can run against one settings directory: the second's remote-control socket
+fails to bind, but it keeps running and browsing. Each process's cache keeps the cache file's
+levels from its first write. The last writer builds the file from that stale snapshot, so a level
+the other process stored after that load is dropped; a later failed fetch of that level then serves
+older cached rows or none.
+
+**Repro.** `a_write_after_another_cache_rewrote_the_file_keeps_its_levels` (in
+`src/settings/cache.rs`): two `BrowseCache` instances beside one settings file; the first writes
+artists, the second writes albums, then the first writes songs. Before the fix
+`read_level(LEVEL_ALBUMS)` was `None`; after it returns the album while artists and songs remain.
+
+**Cause.** `BrowseCache::write_level` spliced the new level into the snapshot its first write had
+loaded and never checked the file again. The snapshot now records the file's stamp (length,
+modification time, and on Unix the inode, which each atomic write's rename changes), and the next
+write re-reads the file when it is present with a different stamp; a file deleted since the load
+keeps the snapshot.
+
+**Validation gap:** unclear-invariant — the guarantee that a write preserves levels another
+process stored was not stated or tested; the offline-cache section of `docs/invariants.md` now
+records the reload-on-changed-stamp rule and names the test.
+
 ### Playlist window: a late shade-strip resize overwrites the remembered unshaded size (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Resize the playlist window taller than 320px, then shade and unshade it. A resize

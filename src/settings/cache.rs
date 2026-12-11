@@ -11,6 +11,7 @@ use std::collections::BTreeMap;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::SystemTime;
 
 use serde::{Serialize, de::DeserializeOwned};
 
@@ -62,16 +63,51 @@ pub const LEVEL_COMPOSERS: &str = "composers";
 ///
 /// The first write reads and parses the existing file into one serialized
 /// text per level; each later write serializes only the level it replaces and
-/// splices it into that snapshot. A large library's file is megabytes, so
-/// re-reading and re-serializing every other level on each write would make a
-/// one-row level update pay for the whole file on iced's update thread.
+/// splices it into that snapshot, re-reading it first if another process
+/// rewrote the file. A large library's file is megabytes, so re-reading and
+/// re-serializing every other level on each write would make a one-row level
+/// update pay for the whole file on iced's update thread.
 #[derive(Clone)]
 pub struct BrowseCache {
     path: Option<PathBuf>,
     /// The serialized levels, loaded from the file by the first write and
     /// shared by clones. `None` until then; a missing or corrupt file loads
     /// as an empty map.
-    levels: Arc<Mutex<Option<BTreeMap<String, String>>>>,
+    levels: Arc<Mutex<Option<Levels>>>,
+}
+
+/// The cache's serialized levels and the identity of the file they came from.
+struct Levels {
+    /// Each level's rows as their serialized JSON text.
+    texts: BTreeMap<String, String>,
+    /// The stamp of the file these texts were loaded from or last written to,
+    /// or `None` when the file was missing. Before a write, a file that is
+    /// now present with another stamp was rewritten by another process (a
+    /// second player keeps running when its remote-control socket fails to
+    /// bind), so the snapshot is reloaded instead of clobbering its levels.
+    file: Option<FileStamp>,
+}
+
+/// A file's identity for spotting an external rewrite: its length, its
+/// modification time, and (on Unix) its inode, which each atomic write's
+/// rename changes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct FileStamp {
+    len: u64,
+    modified: Option<SystemTime>,
+    #[cfg(unix)]
+    inode: u64,
+}
+
+impl FileStamp {
+    fn of(metadata: &std::fs::Metadata) -> Self {
+        Self {
+            len: metadata.len(),
+            modified: metadata.modified().ok(),
+            #[cfg(unix)]
+            inode: std::os::unix::fs::MetadataExt::ino(metadata),
+        }
+    }
 }
 
 /// Shows the path alone: the cached level texts are megabytes on a large
@@ -118,51 +154,89 @@ impl BrowseCache {
     /// of never updating again.
     ///
     /// Only the level being replaced is serialized; the others are the texts
-    /// the first write loaded, so an update's cost follows its own rows plus
-    /// the file's bytes, not every level's rows again.
+    /// loaded from the file, so an update's cost follows its own rows plus
+    /// the file's bytes, not every level's rows again. A file another process
+    /// rewrote since those texts were loaded is re-read first, so that
+    /// process's levels are not dropped by this write.
     pub fn write_level<T: Serialize>(&self, level: &str, rows: &[T]) {
         let Some(path) = &self.path else { return };
         let Ok(rows) = serde_json::to_string(rows) else {
             return;
         };
-        let text = {
-            let mut levels = self.loaded_levels();
-            let Some(levels) = levels.as_mut() else {
-                return;
-            };
-            levels.insert(level.to_string(), rows);
-            levels_text(levels)
+        let mut levels = self.loaded_levels();
+        let Some(levels) = levels.as_mut() else {
+            return;
         };
+        levels.texts.insert(level.to_string(), rows);
+        let text = levels_text(&levels.texts);
         if let Err(error) = write_cache(path, &text) {
             eprintln!("{}", cache_write_failure_report(path, level, &error));
         }
+        // The write may have failed after publishing the file (the
+        // directory sync is the last step), so stamp whatever is there now
+        // rather than assuming the old stamp still names it.
+        levels.file = self.file_stamp();
     }
 
-    /// The cache's serialized levels, reading and parsing the file once on the
-    /// first call. A missing, unreadable, corrupt, or non-object file counts
-    /// as empty, so one corrupt cache degrades to a rewrite instead of never
-    /// updating again.
-    fn loaded_levels(&self) -> MutexGuard<'_, Option<BTreeMap<String, String>>> {
+    /// The cache's serialized levels, reading and parsing the file on the
+    /// first call and again when the file has been rewritten since. A
+    /// missing, unreadable, corrupt, or non-object file counts as empty, so
+    /// one corrupt cache degrades to a rewrite instead of never updating
+    /// again. A file that disappeared since the snapshot was loaded keeps the
+    /// snapshot: the earlier write's levels are still this process's best
+    /// copy, as pinned by `a_later_write_keeps_the_levels_an_earlier_write_stored`.
+    fn loaded_levels(&self) -> MutexGuard<'_, Option<Levels>> {
         let mut levels = self.levels.lock().unwrap_or_else(PoisonError::into_inner);
-        if levels.is_none() {
-            *levels = Some(self.read_file_levels().unwrap_or_default());
+        let reload = match levels.as_ref() {
+            None => true,
+            Some(current) => {
+                let on_disk = self.file_stamp();
+                on_disk.is_some() && on_disk != current.file
+            }
+        };
+        if reload {
+            *levels = Some(self.read_snapshot());
         }
         levels
     }
 
-    /// The file's levels as their serialized JSON texts, or `None` when the
-    /// file is missing, unreadable, or not a JSON object. The read goes
-    /// through the same bounded regular-file reader as [`Self::read_level`].
-    fn read_file_levels(&self) -> Option<BTreeMap<String, String>> {
+    /// The file's levels now, with an empty map and the current file stamp
+    /// when it is missing, unreadable, corrupt, or not a JSON object.
+    fn read_snapshot(&self) -> Levels {
+        match self.read_file_levels() {
+            Some((texts, file)) => Levels {
+                texts,
+                file: Some(file),
+            },
+            None => Levels {
+                texts: BTreeMap::new(),
+                file: self.file_stamp(),
+            },
+        }
+    }
+
+    /// The current cache file's stamp, or `None` when it cannot be read.
+    fn file_stamp(&self) -> Option<FileStamp> {
         let path = self.path.as_ref()?;
-        let bytes = read_cache_file(path).ok()?;
+        std::fs::metadata(path)
+            .ok()
+            .map(|metadata| FileStamp::of(&metadata))
+    }
+
+    /// The file's levels as their serialized JSON texts and the stamp of the
+    /// file they came from, or `None` when the file is missing, unreadable, or
+    /// not a JSON object. The read goes through the same bounded regular-file
+    /// reader as [`Self::read_level`].
+    fn read_file_levels(&self) -> Option<(BTreeMap<String, String>, FileStamp)> {
+        let path = self.path.as_ref()?;
+        let (bytes, stamp) = read_cache_file(path).ok()?;
         let value: serde_json::Map<String, serde_json::Value> =
             serde_json::from_slice(&bytes).ok()?;
         let mut levels = BTreeMap::new();
         for (level, rows) in value {
             levels.insert(level, serde_json::to_string(&rows).ok()?);
         }
-        Some(levels)
+        Some((levels, stamp))
     }
 
     /// The rows cached for `level`, or `None` when the cache is disabled,
@@ -171,7 +245,7 @@ impl BrowseCache {
     #[must_use]
     pub fn read_level<T: DeserializeOwned>(&self, level: &str) -> Option<Vec<T>> {
         let path = self.path.as_ref()?;
-        let bytes = read_cache_file(path).ok()?;
+        let (bytes, _) = read_cache_file(path).ok()?;
         let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
         let rows = value.get(level)?;
         serde_json::from_value(rows.clone()).ok()
@@ -222,7 +296,7 @@ const MAX_CACHE_BYTES: u64 = 16 * 1024 * 1024;
 /// and opening still cannot make the read block; the length check and the
 /// bounded read then refuse an oversized file even when its reported length is
 /// unreliable.
-fn read_cache_file(path: &Path) -> io::Result<Vec<u8>> {
+fn read_cache_file(path: &Path) -> io::Result<(Vec<u8>, FileStamp)> {
     let mut options = std::fs::File::options();
     options.read(true);
     #[cfg(unix)]
@@ -246,7 +320,7 @@ fn read_cache_file(path: &Path) -> io::Result<Vec<u8>> {
     if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_CACHE_BYTES {
         return Err(oversized_cache_error());
     }
-    Ok(bytes)
+    Ok((bytes, FileStamp::of(&metadata)))
 }
 
 /// The error for a cache file larger than [`MAX_CACHE_BYTES`]; the read paths
@@ -475,6 +549,38 @@ mod tests {
             read.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(),
             ["Second"]
         );
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    // Two players can run against one settings directory: the second's
+    // remote-control bind fails, but it still browses and caches. Each cache
+    // loads the file once and keeps its snapshot, so the first writer used to
+    // clobber the level the second stored. A file rewritten since the
+    // snapshot was loaded must be re-read before the new level is spliced in.
+    #[test]
+    fn a_write_after_another_cache_rewrote_the_file_keeps_its_levels() {
+        let root = scratch_dir("two-writers");
+        let settings = root.join("settings.ini");
+        let first = BrowseCache::beside_settings(Some(&settings));
+        let second = BrowseCache::beside_settings(Some(&settings));
+
+        first.write_level(LEVEL_ARTISTS, &artists());
+
+        let mut album = sample_album();
+        album.title = "Second".to_string();
+        second.write_level(LEVEL_ALBUMS, &[album]);
+
+        first.write_level(LEVEL_SONGS, &songs());
+
+        let read: Vec<Album> = first.read_level(LEVEL_ALBUMS).expect("albums kept");
+        assert_eq!(
+            read.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(),
+            ["Second"]
+        );
+        let read: Vec<Artist> = first.read_level(LEVEL_ARTISTS).expect("artists kept");
+        assert_eq!(read, vec![uncached_artist_count()]);
+        let read: Vec<Song> = first.read_level(LEVEL_SONGS).expect("songs written");
+        assert_eq!(read, songs());
         std::fs::remove_dir_all(&root).unwrap();
     }
 
