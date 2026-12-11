@@ -255,15 +255,7 @@ pub(in crate::ui) fn playback_finished(
     // themselves; this only has to cover the advance path.
     player.playback_position = None;
     match stepped {
-        Some(index) => Task::batch([
-            Task::done(Message::TrackSelected {
-                epoch: list_epoch,
-                index,
-            }),
-            // A natural preview end follows the advanced row exactly as Next
-            // does, so keep that row in view too.
-            super::super::browse::scroll::scroll_browse_to_playing_row(player, index),
-        ]),
+        Some(index) => super::select_landed_track(player, list_epoch, index),
         None => stop(player),
     }
 }

@@ -841,13 +841,15 @@ column, so every row keeps that pitch and stays inside its column;
 list's current offset and viewport height and schedules the minimal absolute offset computed by
 `reveal_offset` from the browse row's top and height, and
 `handlers::browse::scroll::scroll_browse_to_playing_row` gates it on the
-current view.
+current view, and `handlers::playback::select_landed_track` batches that
+reveal with `TrackSelected`. The stepping handlers —
 `handlers::playback::stepping::step_track`,
 `handlers::playback::stepping::jump_to_edge_track`,
 `handlers::playback::stepping::jump_ten_tracks`, and
-`handlers::playback::preview::playback_finished` batch that reveal with their `TrackSelected`,
-so Next, Previous, a shuffled retrace, an edge jump, a ten-song jump, and a natural preview end
-all follow the landed row.
+`handlers::playback::stepping::step_album` — and
+`handlers::playback::preview::playback_finished` all land through that helper,
+so Next, Previous, a shuffled retrace, an edge jump, a ten-song jump, an album
+step, and a natural preview end all follow the landed row.
 
 **Pinned by.**
 - `scrollable_list_clips_an_overlong_title_to_its_column` (in `src/ui/views/tests/browse.rs`)

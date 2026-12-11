@@ -29,6 +29,22 @@ pub(in crate::ui) mod resolve;
 pub(in crate::ui) mod stepping;
 pub(in crate::ui) mod title_drag;
 
+/// Schedule a landed track row: the `TrackSelected` message that plays the
+/// song at `index` in the list rendered with `epoch`, plus the browse-list
+/// reveal that keeps that row on screen. The Next/Previous steps, the keypad
+/// jumps, the album step, and a natural preview end all land a row this way,
+/// so every one selects and reveals through the same pair of tasks.
+pub(in crate::ui) fn select_landed_track(
+    player: &WinampPlayer,
+    epoch: u64,
+    index: usize,
+) -> Task<Message> {
+    Task::batch([
+        Task::done(Message::TrackSelected { epoch, index }),
+        super::browse::scroll::scroll_browse_to_playing_row(player, index),
+    ])
+}
+
 /// The system media Play/Pause key: toggles the preview between playing and
 /// paused. From stopped, it starts the service's remembered URL when one
 /// exists, resolving the restored last-played track through the service seam

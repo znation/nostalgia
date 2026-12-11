@@ -154,12 +154,7 @@ pub(in crate::ui) fn step_track(player: &mut WinampPlayer, forward: bool) -> Tas
         // not per view refresh, and the stepped id always names a song in
         // this buffer.
         Some(track_id) => match items.iter().position(|song| song.id == track_id) {
-            Some(index) => Task::batch([
-                Task::done(Message::TrackSelected { epoch, index }),
-                // Keep the landed row in view: Next and Previous (including
-                // Shuffle's retrace) can step outside the visible list.
-                super::super::browse::scroll::scroll_browse_to_playing_row(player, index),
-            ]),
+            Some(index) => super::select_landed_track(player, epoch, index),
             None => Task::none(),
         },
         None => Task::none(),
@@ -195,10 +190,7 @@ pub(in crate::ui) fn jump_to_edge_track(player: &mut WinampPlayer, last: bool) -
         return Task::none();
     };
     let index = if last { final_index } else { 0 };
-    Task::batch([
-        Task::done(Message::TrackSelected { epoch, index }),
-        super::super::browse::scroll::scroll_browse_to_playing_row(player, index),
-    ])
+    super::select_landed_track(player, epoch, index)
 }
 
 /// The task keypad 1 (`forward` false) and 3 schedule: play the song ten
@@ -216,10 +208,7 @@ pub(in crate::ui) fn jump_ten_tracks(player: &mut WinampPlayer, forward: bool) -
     let Some(index) = index else {
         return Task::none();
     };
-    Task::batch([
-        Task::done(Message::TrackSelected { epoch, index }),
-        super::super::browse::scroll::scroll_browse_to_playing_row(player, index),
-    ])
+    super::select_landed_track(player, epoch, index)
 }
 
 /// The task the remote-control `next-album`/`prev-album` commands schedule:
@@ -241,10 +230,7 @@ pub(in crate::ui) fn step_album(player: &mut WinampPlayer, forward: bool) -> Tas
         }
     };
     match stepped.and_then(|id| items.iter().position(|song| song.id == id)) {
-        Some(index) => Task::batch([
-            Task::done(Message::TrackSelected { epoch, index }),
-            super::super::browse::scroll::scroll_browse_to_playing_row(player, index),
-        ]),
+        Some(index) => super::select_landed_track(player, epoch, index),
         None => Task::none(),
     }
 }
