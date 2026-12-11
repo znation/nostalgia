@@ -23,6 +23,14 @@ use crate::ui::{Message, WinampPlayer};
 
 use super::{focus_input, restore_window_before};
 
+/// Whether `name` is a built-in curve's name in any ASCII case: the naming
+/// panel refuses to save over, rename onto, or delete a built-in.
+fn is_built_in_name(name: &str) -> bool {
+    crate::equalizer::PRESETS
+        .iter()
+        .any(|preset| preset.name.eq_ignore_ascii_case(name))
+}
+
 /// Opens the Save preset naming panel (empty box) or closes it: the open path
 /// is shared with [`open_rename_preset`], so it closes every other transient
 /// panel through [`WinampPlayer::close_transient_panels`], focuses and selects
@@ -114,10 +122,7 @@ pub(in crate::ui) fn save_preset_submitted(player: &mut WinampPlayer) -> Task<Me
             return Task::none();
         }
     };
-    if crate::equalizer::PRESETS
-        .iter()
-        .any(|preset| preset.name.eq_ignore_ascii_case(name))
-    {
+    if is_built_in_name(name) {
         player.save_preset_note = Some(BUILT_IN_NAME_NOTE);
         return Task::none();
     }
@@ -179,10 +184,7 @@ pub(in crate::ui) fn rename_preset_submitted(player: &mut WinampPlayer) -> Task<
             return Task::none();
         }
     };
-    if crate::equalizer::PRESETS
-        .iter()
-        .any(|preset| preset.name.eq_ignore_ascii_case(name))
-    {
+    if is_built_in_name(name) {
         player.save_preset_note = Some(BUILT_IN_NAME_NOTE);
         return Task::none();
     }
@@ -241,10 +243,7 @@ pub(in crate::ui) fn delete_preset_submitted(player: &mut WinampPlayer) -> Task<
             return Task::none();
         }
     };
-    if crate::equalizer::PRESETS
-        .iter()
-        .any(|preset| preset.name.eq_ignore_ascii_case(name))
-    {
+    if is_built_in_name(name) {
         player.save_preset_note = Some(BUILT_IN_NAME_NOTE);
         return Task::none();
     }
