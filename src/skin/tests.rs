@@ -372,6 +372,23 @@ fn rejects_a_palette_declaring_more_than_256_colors() {
     assert!(message.contains("257"), "{message}");
 }
 
+// BMP's `biClrUsed` field may be zero, meaning "use the full palette for
+// the bit depth" — 256 colors for 8-bit pixels — and writers emit it that
+// way. The declared count must resolve zero to 256 and read the whole
+// palette, or a real 8-bit pack whose pixel indexes past the colors it
+// physically carries would fail to load.
+#[test]
+fn an_8bit_palette_with_a_zero_color_count_defaults_to_256() {
+    let palette: Vec<[u8; 3]> = (0..=255u8).map(|value| [value, 0, 0]).collect();
+    let mut main = bmp_8(1, 1, &palette, &[200]);
+    main[46..50].copy_from_slice(&0u32.to_le_bytes());
+    let pack = zip_of(&[("main.bmp", &main)]);
+
+    let skin = Skin::load(&pack).expect("a zero color count means the full 256-color palette");
+
+    assert_eq!(skin.images["main.bmp"].pixel(0, 0), Some([200, 0, 0]));
+}
+
 #[test]
 fn rejects_a_pack_over_the_entry_cap() {
     let names: Vec<String> = (0..=MAX_ENTRIES).map(|i| format!("{i}.bin")).collect();
