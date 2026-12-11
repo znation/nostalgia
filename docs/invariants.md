@@ -3888,7 +3888,10 @@ rather than panicking, because `main` reads `std::env::args_os()`. A remote-cont
 failure line distinguishes the two cases: a socket no player answered (the connection error is
 named) from a player that answered and refused the command (the listener's reason is named). A
 refusal is never reported as an absent player, and an empty or unexpected reply is a refusal with
-an unexpected reply `Debug`-escaped. A remote `seek` takes one non-negative whole number of
+an unexpected reply `Debug`-escaped. A listener's `error:` reason is escaped the same way: a
+control or Unicode format character in it cannot reach the terminal raw, while printable text
+(including the quotes this program's listener uses around a `Debug`-formatted argument) is kept
+readable. A remote `seek` takes one non-negative whole number of
 seconds with no artificial upper bound; a missing, negative, fractional, or extra argument is
 refused in the same one-line style as a malformed `volume` level, and an accepted seek answers
 `ok seek <seconds>`. It seeks only a loaded preview, through the same path as the seek bar's
@@ -3945,6 +3948,7 @@ CLI flags.
 - `remote_seek_during_a_transport_transition_does_nothing` (in `src/ui/tests/seek_preview_tests.rs`)
 - `an_accepted_reply_is_not_a_refusal` (in `src/ipc.rs`)
 - `a_reply_other_than_acceptance_is_reported_as_refused` (in `src/ipc.rs`)
+- `a_refusal_reason_escapes_terminal_controls` (in `src/ipc.rs`)
 - `a_refusal_report_does_not_claim_no_player_answered` (in `src/ipc.rs`)
 - `an_unreachable_report_names_the_socket_and_the_io_error` (in `src/ipc.rs`)
 - `a_refusal_from_a_running_player_is_not_reported_as_no_player` (in `src/ipc.rs`)
@@ -3959,7 +3963,8 @@ while `--help`'s own text lists it as a flag. `CliAction::ExtraArgument` and `ex
 name it as an unexpected argument after the flag instead. Remote-control failures were all
 reported as `no running player answered` until 2026-12-11: a player that answered and refused is
 now named as a refusal, and a client that could not resolve a socket path now names the variables
-that resolve one instead of reporting that no player is running. The unresolved-socket line named
+that resolve one instead of reporting that no player is running. A refusal reason from the socket's
+owner was printed raw until 2026-12-11; it is now escaped like an unexpected reply. The unresolved-socket line named
 only `XDG_RUNTIME_DIR` and "a settings path" until 2026-12-11; the client and listener reports now
 share one list naming all four variables that resolve a path. A remote seek accepted during a
 Stop transition reached the preview being discarded and restored the cleared readout until

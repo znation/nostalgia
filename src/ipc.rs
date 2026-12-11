@@ -213,8 +213,8 @@ impl SendFailure {
 /// The listener prefixes its reasons with `error:`, which is protocol framing
 /// rather than part of the reason, so it is stripped for the client's line.
 /// An empty reply means the connection closed before the listener answered;
-/// any other reply is echoed `Debug`-escaped because it came from whatever
-/// owns the socket, not from this program's listener.
+/// both the reason and any other reply are escaped because they came from
+/// whatever owns the socket, not necessarily from this program's listener.
 fn refusal(reply: &str, command: Command) -> Option<String> {
     let reply = reply.trim();
     if reply == format!("ok {}", command.line()) {
@@ -224,10 +224,29 @@ fn refusal(reply: &str, command: Command) -> Option<String> {
         return Some("the player closed the connection without a reply".to_string());
     }
     match reply.strip_prefix("error:") {
-        Some(reason) if !reason.trim().is_empty() => Some(reason.trim().to_string()),
+        Some(reason) if !reason.trim().is_empty() => Some(escaped_reply_reason(reason.trim())),
         Some(_) => Some("the player sent an empty error reply".to_string()),
         None => Some(format!("the player answered {reply:?}, not an acceptance")),
     }
+}
+
+/// A socket reply's reason as the client prints it: every character that
+/// needs escaping (a control character, or a Unicode format character such as
+/// a direction override) is debug-escaped, so the socket's owner cannot drive
+/// the terminal that runs the command. Ordinary printable text, including the
+/// quotes this program's own listener puts around a Debug-formatted argument,
+/// is kept as-is so a normal refusal still reads naturally.
+fn escaped_reply_reason(reason: &str) -> String {
+    let mut escaped = String::with_capacity(reason.len());
+    for character in reason.chars() {
+        let debug = character.escape_debug().to_string();
+        if debug == character.to_string() || matches!(character, '"' | '\'' | '\\') {
+            escaped.push(character);
+        } else {
+            escaped.push_str(&debug);
+        }
+    }
+    escaped
 }
 
 /// The environment variables that between them resolve a remote-control socket
@@ -668,6 +687,19 @@ mod tests {
         );
         let unexpected = refusal("hello\n", Command::Play).expect("hello is not an acceptance");
         assert!(unexpected.contains("\"hello\""), "{unexpected}");
+    }
+
+    #[test]
+    fn a_refusal_reason_escapes_terminal_controls() {
+        // The reply comes from whatever owns the socket, which may not be this
+        // program's listener. A control or direction-override character in it
+        // must read as text instead of reaching the terminal raw.
+        let reason = refusal("error: \u{1b}[2Jowned \u{202e}txet\n", Command::Play)
+            .expect("an error reply is not an acceptance");
+        assert!(!reason.contains('\u{1b}'), "{reason:?}");
+        assert!(!reason.contains('\u{202e}'), "{reason:?}");
+        assert!(reason.contains("\\u{1b}"), "{reason:?}");
+        assert!(reason.contains("owned"), "{reason:?}");
     }
 
     #[test]
