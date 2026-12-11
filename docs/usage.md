@@ -169,11 +169,13 @@ library's songs in reverse order until something has played this run, and the li
 settings file after a relaunch — and the service's own list once signed in), whose rows play like
 any other song row. Every open of the list recomputes it, like the other flat lists, so newly
 played songs take their spots at the top the next time you reopen it. `Genres` lists the library's genres by name, each with its song count and total playing time and any
-songs without a genre under `Unknown` last; opening a genre lists its songs, which play like any
+songs without a genre, or whose genre is spelled `Unknown` in any case, under `Unknown` last;
+opening a genre lists its songs, which play like any
 other song row. `Years` lists the library's release years oldest first, each with its song count and total playing time and
 any songs without a year under `Unknown` last; opening a year lists its songs, which play like any
 other song row. `Composers` lists the library's composers by name ignoring case, each with its song
-count and total playing time and any songs without a composer under `Unknown` last; opening a composer lists its songs,
+count and total playing time and any songs without a composer, or whose composer is spelled `Unknown` in any
+case, under `Unknown` last; opening a composer lists its songs,
 which play like any other song row. Back from any of these lists
 returns to the artists list, Back from songs opened through All Albums returns to All Albums, Back from songs opened through
 Recently Added returns to Recently Added, Back
