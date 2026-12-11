@@ -196,12 +196,10 @@ pub(in crate::ui) fn save_list_submitted(player: &mut WinampPlayer) -> Task<Mess
     if !player.save_list_open {
         return Task::none();
     }
-    let name = match naming::checked_name(&player.save_list_name) {
-        Ok(name) => name,
-        Err(note) => {
-            player.save_list_note = Some(note);
-            return Task::none();
-        }
+    let Some(name) =
+        naming::checked_name_or_note(&player.save_list_name, &mut player.save_list_note)
+    else {
+        return Task::none();
     };
     let Some(songs) = saveable_songs(player) else {
         return Task::none();
@@ -413,12 +411,10 @@ pub(in crate::ui) fn delete_list_submitted(player: &mut WinampPlayer) -> Task<Me
     // A line break can never match a saved list — the writer flattens line
     // breaks to spaces — but the shared refusal keeps the save flow's
     // `Use one line` note instead of misleadingly reading `No such playlist`.
-    let name = match naming::checked_name(&player.save_list_name) {
-        Ok(name) => name,
-        Err(note) => {
-            player.save_list_note = Some(note);
-            return Task::none();
-        }
+    let Some(name) =
+        naming::checked_name_or_note(&player.save_list_name, &mut player.save_list_note)
+    else {
+        return Task::none();
     };
     if let Some(index) = saved_playlist_index(player, name) {
         let stored_name = player.saved_playlists[index].name.clone();
@@ -474,13 +470,12 @@ pub(in crate::ui) fn rename_list_submitted(player: &mut WinampPlayer) -> Task<Me
     let Some(target) = player.rename_list_target.clone() else {
         return Task::none();
     };
-    let name = match naming::checked_name(&player.save_list_name) {
-        Ok(name) => name.to_string(),
-        Err(note) => {
-            player.save_list_note = Some(note);
-            return Task::none();
-        }
+    let Some(name) =
+        naming::checked_name_or_note(&player.save_list_name, &mut player.save_list_note)
+    else {
+        return Task::none();
     };
+    let name = name.to_string();
     let Some(target_index) = saved_playlist_index(player, &target) else {
         player.save_list_open = false;
         player.save_list_note = None;
@@ -583,13 +578,12 @@ pub(in crate::ui) fn add_to_list_submitted(player: &mut WinampPlayer) -> Task<Me
     let Some(song_id) = player.add_to_list_song.clone() else {
         return Task::none();
     };
-    let name = match naming::checked_name(&player.add_to_list_name) {
-        Ok(name) => name.to_string(),
-        Err(note) => {
-            player.add_to_list_note = Some(note);
-            return Task::none();
-        }
+    let Some(name) =
+        naming::checked_name_or_note(&player.add_to_list_name, &mut player.add_to_list_note)
+    else {
+        return Task::none();
     };
+    let name = name.to_string();
     let Some(index) = saved_playlist_index(player, &name) else {
         player.add_to_list_note = Some(SAVE_LIST_NO_SUCH_NOTE);
         return Task::none();

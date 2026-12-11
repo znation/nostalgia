@@ -115,12 +115,10 @@ pub(in crate::ui) fn save_preset_submitted(player: &mut WinampPlayer) -> Task<Me
     if !player.save_preset_open || player.rename_preset_target.is_some() {
         return Task::none();
     }
-    let name = match naming::checked_name(&player.save_preset_name) {
-        Ok(name) => name,
-        Err(note) => {
-            player.save_preset_note = Some(note);
-            return Task::none();
-        }
+    let Some(name) =
+        naming::checked_name_or_note(&player.save_preset_name, &mut player.save_preset_note)
+    else {
+        return Task::none();
     };
     if is_built_in_name(name) {
         player.save_preset_note = Some(BUILT_IN_NAME_NOTE);
@@ -177,12 +175,10 @@ pub(in crate::ui) fn rename_preset_submitted(player: &mut WinampPlayer) -> Task<
         player.save_preset_note = None;
         return Task::none();
     }
-    let name = match naming::checked_name(&player.save_preset_name) {
-        Ok(name) => name,
-        Err(note) => {
-            player.save_preset_note = Some(note);
-            return Task::none();
-        }
+    let Some(name) =
+        naming::checked_name_or_note(&player.save_preset_name, &mut player.save_preset_note)
+    else {
+        return Task::none();
     };
     if is_built_in_name(name) {
         player.save_preset_note = Some(BUILT_IN_NAME_NOTE);
@@ -236,12 +232,10 @@ pub(in crate::ui) fn delete_preset_submitted(player: &mut WinampPlayer) -> Task<
     if !player.save_preset_open || player.rename_preset_target.is_some() {
         return Task::none();
     }
-    let name = match naming::checked_name(&player.save_preset_name) {
-        Ok(name) => name,
-        Err(note) => {
-            player.save_preset_note = Some(note);
-            return Task::none();
-        }
+    let Some(name) =
+        naming::checked_name_or_note(&player.save_preset_name, &mut player.save_preset_note)
+    else {
+        return Task::none();
     };
     if is_built_in_name(name) {
         player.save_preset_note = Some(BUILT_IN_NAME_NOTE);

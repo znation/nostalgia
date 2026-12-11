@@ -35,6 +35,23 @@ pub(crate) fn checked_name(raw: &str) -> Result<&str, &'static str> {
     Ok(name)
 }
 
+/// Like [`checked_name`], but when the typed name is refused, records the
+/// shared refusal note in `note` and returns `None`, so a naming panel's
+/// submit can keep itself open in one step. A name is accepted with `note`
+/// left untouched.
+pub(crate) fn checked_name_or_note<'a>(
+    raw: &'a str,
+    note: &mut Option<&'static str>,
+) -> Option<&'a str> {
+    match checked_name(raw) {
+        Ok(name) => Some(name),
+        Err(refusal) => {
+            *note = Some(refusal);
+            None
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -50,5 +67,17 @@ mod tests {
         assert_eq!(checked_name("mix:tape"), Err(COLON_NAME_NOTE));
         assert_eq!(checked_name("mix\ntape"), Err(LINE_BREAK_NAME_NOTE));
         assert_eq!(checked_name("mix\rtape"), Err(LINE_BREAK_NAME_NOTE));
+    }
+
+    #[test]
+    fn checked_name_or_note_records_only_a_refusal() {
+        let mut note = Some("an earlier note");
+        assert_eq!(
+            checked_name_or_note("  Mix tape  ", &mut note),
+            Some("Mix tape")
+        );
+        assert_eq!(note, Some("an earlier note"));
+        assert_eq!(checked_name_or_note("mix:tape", &mut note), None);
+        assert_eq!(note, Some(COLON_NAME_NOTE));
     }
 }
