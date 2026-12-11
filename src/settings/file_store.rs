@@ -789,15 +789,25 @@ impl FileStore {
         };
         // A second player may have written a setting this process has not
         // touched since it loaded; merge those values in before rendering the
-        // replacement. The merged snapshot can encode longer than this one
-        // (another player's lists may be larger), so re-check the cap.
+        // replacement. A merge that leaves the snapshot unchanged — the steady
+        // state, where the file still holds this process's own last save —
+        // would render the identical snapshot again, so reuse the text already
+        // rendered for the size check above. Rendering is the expensive part of
+        // a save for a file carrying large saved lists.
         let merged = self.merged_for_save(settings);
-        let text = merged.to_text();
-        let length = u64::try_from(text.len()).unwrap_or(u64::MAX);
-        if length > MAX_SETTINGS_BYTES {
-            eprintln!("{}", oversized_settings_save_report(path, length));
-            return;
-        }
+        let text = if merged == *settings {
+            text
+        } else {
+            // The merged snapshot can encode longer than this one (another
+            // player's lists may be larger), so re-check the cap.
+            let text = merged.to_text();
+            let length = u64::try_from(text.len()).unwrap_or(u64::MAX);
+            if length > MAX_SETTINGS_BYTES {
+                eprintln!("{}", oversized_settings_save_report(path, length));
+                return;
+            }
+            text
+        };
         after_merge();
         let outcome = write(path, &text);
         if let Err(error) = &outcome.result {

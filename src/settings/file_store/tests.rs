@@ -1434,3 +1434,62 @@ fn a_save_keeps_a_last_play_url_another_store_changed_since_this_store_loaded() 
 
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+// A save renders its snapshot once for the size check and, when nothing
+// merges, a second time for the merged text it writes. The steady state — the
+// file still holds this process's own last save — has nothing to merge, so the
+// second render would repeat the first exactly; the save reuses it instead.
+// Counting the renders proves the large-snapshot save stopped encoding twice.
+#[test]
+fn a_save_with_nothing_to_merge_renders_the_snapshot_once() {
+    let root = temporary_root("one-render");
+    let path = root.join("settings.ini");
+    let store = FileStore::at(path.clone());
+    let settings = Settings::from_text("volume=0.25\nbalance=0.0\n");
+
+    store.save(&settings);
+    let before = crate::settings::text::render_count();
+    store.save(&settings);
+    let rendered = crate::settings::text::render_count() - before;
+    assert_eq!(rendered, 1);
+
+    // The reused text is the same snapshot the first save wrote.
+    assert_eq!(FileStore::at(path).load(), Some(settings));
+
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// The reuse must not swallow a real merge: when the file holds another store's
+// newer value, the merged snapshot differs from this one and is rendered for
+// writing, so both the first and the merged render happen.
+#[test]
+fn a_save_that_merges_another_store_renders_the_merged_snapshot() {
+    let root = temporary_root("merge-renders");
+    let path = root.join("settings.ini");
+    FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
+
+    let first = FileStore::at(path.clone());
+    let second = FileStore::at(path.clone());
+    let first_base = first.load().expect("the seeded file is readable");
+    let second_base = second.load().expect("the seeded file is readable");
+
+    let mut from_first = first_base.clone();
+    from_first.volume = 0.9;
+    first.save(&from_first);
+
+    // The second store still holds its load-time snapshot, so its save merges
+    // the first store's volume and renders the merged snapshot in full.
+    let mut from_second = second_base;
+    from_second.balance = 0.6;
+    let before = crate::settings::text::render_count();
+    second.save(&from_second);
+    assert_eq!(crate::settings::text::render_count() - before, 2);
+
+    let saved = FileStore::at(path)
+        .load()
+        .expect("the merged file is readable");
+    assert_eq!(saved.volume, 0.9);
+    assert_eq!(saved.balance, 0.6);
+
+    std::fs::remove_dir_all(&root).unwrap();
+}

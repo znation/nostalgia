@@ -4,6 +4,19 @@
 
 use super::Settings;
 
+// Counts the snapshot renderings the current test thread performs, so a test
+// can prove a save with nothing to merge renders its snapshot once, not twice.
+#[cfg(test)]
+thread_local! {
+    static RENDER_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many snapshots the current test thread has rendered. Test-only.
+#[cfg(test)]
+pub(crate) fn render_count() -> usize {
+    RENDER_COUNT.with(std::cell::Cell::get)
+}
+
 /// The free-text form of a name or a seam id as the writer emits it: every
 /// line break flattened to a space.
 ///
@@ -41,6 +54,8 @@ impl Settings {
     /// and a custom curve stores an empty `eq_preset` value. Visible crate-
     /// wide so the UI-level round-trip tests can drive the file format too.
     pub(crate) fn to_text(&self) -> String {
+        #[cfg(test)]
+        RENDER_COUNT.with(|count| count.set(count.get() + 1));
         let mut text = String::new();
         text.push_str(&format!("volume={}\n", self.volume));
         text.push_str(&format!("balance={}\n", self.balance));

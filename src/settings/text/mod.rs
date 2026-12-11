@@ -13,6 +13,8 @@ mod encode;
 mod keys;
 mod reports;
 
+#[cfg(test)]
+pub(super) use encode::render_count;
 use reports::Reports;
 
 /// The most ids one `recently_played=` line can contribute to a snapshot.

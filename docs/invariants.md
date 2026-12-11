@@ -2062,6 +2062,12 @@ instead of reverting to this process's stale copy
 cannot be applied — a line without an `=`, a value its field cannot use, or a refused key
 binding — because that field could read as a default and replace a value this process kept
 (`a_save_with_a_damaged_known_line_does_not_merge_the_files_other_values` in
+`src/settings/file_store/tests.rs`). A save whose merge leaves the snapshot unchanged — the
+steady state, where the file still holds this process's own last save — writes the text already
+rendered for the cap check instead of rendering the same snapshot again, so a snapshot carrying
+large saved lists is not encoded twice per save
+(`a_save_with_nothing_to_merge_renders_the_snapshot_once` and
+`a_save_that_merges_another_store_renders_the_merged_snapshot` in
 `src/settings/file_store/tests.rs`). An
 unwritable file is logged
 rather than crashing the player. Each save stages the whole snapshot in
