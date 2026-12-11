@@ -75,6 +75,29 @@ fn year_selected_shows_that_years_songs_and_back_returns_to_years() {
 }
 
 #[test]
+fn open_button_opens_the_selected_year() {
+    let mut player = player_with_years();
+    let epoch = player.years.epoch;
+
+    assert_message_schedules_no_work(&mut player, Message::SelectRow { epoch, index: 0 });
+    assert_eq!(player.years.selected(), Some(0));
+
+    let task = update(&mut player, Message::OpenSelected);
+    let opened = futures::executor::block_on(task_output(task, "open the selected year"));
+    let _ = update(&mut player, opened);
+
+    assert_view(&player, CurrentView::Songs);
+    assert_eq!(player.songs_origin, SongsOrigin::Year);
+    let ids: Vec<&str> = player
+        .songs
+        .items
+        .iter()
+        .map(|song| song.id.as_str())
+        .collect();
+    assert_eq!(ids, ["song-1", "song-3"]);
+}
+
+#[test]
 fn a_stale_year_press_does_nothing() {
     let player = player_with_years();
     let epoch = player.years.epoch;
