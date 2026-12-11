@@ -3865,8 +3865,12 @@ its one line reports that no player is reachable and names `XDG_RUNTIME_DIR`,
 does not claim no player is running, since the player may be running with an environment this
 process does not share. The listener's own start-up line says remote control is off for the run,
 names the same four variables, and asks for a restart so the player and a client resolve the same
-path. README.md's usage prose documents those two flags and never claims the program takes no CLI
-flags.
+path. The listener does not busy-spin on an `accept` failure: every failure pauses before the
+next attempt, and a non-interrupted failure is reported once per failure streak, so a persistent
+failure (for example file-descriptor exhaustion) cannot pin a thread, while a later accepted
+connection starts a fresh streak. An interrupted call is not reported and does not start a
+streak. README.md's usage prose documents those two flags and never claims the program takes no
+CLI flags.
 
 **Enforced by.** `cli::parse` and `main` (`src/cli.rs`, `src/main.rs`), and `ipc::send`,
 `ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
@@ -3901,6 +3905,7 @@ flags.
 - `sending_with_no_listener_is_an_error` (in `src/ipc.rs`)
 - `the_unresolved_socket_path_report_names_the_variables_that_resolve_one` (in `src/ipc.rs`)
 - `the_listener_unresolved_socket_path_report_names_the_same_variables` (in `src/ipc.rs`)
+- `an_accept_failure_reports_once_per_streak_and_pauses_before_retrying` (in `src/ipc.rs`)
 
 **History.** An extra argument after a recognized flag was reported as unrecognized until
 2026-12-04: `nostalgia --help --version` told the reader `--version` was an unrecognized argument
@@ -3912,7 +3917,10 @@ that resolve one instead of reporting that no player is running. The unresolved-
 only `XDG_RUNTIME_DIR` and "a settings path" until 2026-12-11; the client and listener reports now
 share one list naming all four variables that resolve a path. A remote seek accepted during a
 Stop transition reached the preview being discarded and restored the cleared readout until
-2026-12-11; it is now ignored while any transport transition is in flight.
+2026-12-11; it is now ignored while any transport transition is in flight. Until 2026-12-11 the
+remote-control listener retried every `accept` failure without a pause or a report, so a
+persistent failure spun its thread; it now pauses and reports once per streak, and the next
+accepted connection starts a fresh streak.
 
 ## Usage documentation
 

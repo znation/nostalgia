@@ -329,6 +329,16 @@ mod unix {
     /// serves one connection at a time.
     const IO_TIMEOUT: Duration = Duration::from_secs(2);
 
+    /// How long the listener pauses after an `accept` failure before trying
+    /// again.
+    ///
+    /// A failure such as file-descriptor exhaustion (`EMFILE`) persists until
+    /// something frees a descriptor, so retrying immediately would spin the
+    /// listener thread at full CPU for as long as the condition lasts. The
+    /// pause keeps the retry cheap while still recovering on its own; the
+    /// failure is reported once per streak so it cannot flood stderr.
+    const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(100);
+
     /// The thread name a panic in the listener is attributed to.
     const LISTENER_THREAD_NAME: &str = "nostalgia-ipc-listener";
 
@@ -384,15 +394,54 @@ mod unix {
     }
 
     fn serve(listener: &UnixListener, sender: &Sender<Message>) {
-        for connection in listener.incoming() {
-            let Ok(stream) = connection else {
-                continue;
-            };
-            let _ = stream.set_read_timeout(Some(IO_TIMEOUT));
-            let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
-            let reply = reply_for(&stream, sender);
-            let _ = (&stream).write_all(reply.as_bytes());
+        serve_connections(
+            listener.incoming(),
+            sender,
+            |error| eprintln!("{}", accept_failure_report(error)),
+            || std::thread::sleep(ACCEPT_RETRY_DELAY),
+        );
+    }
+
+    /// Serves each connection the iterator yields, with the accept error
+    /// report and retry pause injected so a test can drive a failure without
+    /// relying on the OS to produce one.
+    pub(super) fn serve_connections<I, R, P>(
+        connections: I,
+        sender: &Sender<Message>,
+        mut report: R,
+        mut pause: P,
+    ) where
+        I: IntoIterator<Item = io::Result<UnixStream>>,
+        R: FnMut(&io::Error),
+        P: FnMut(),
+    {
+        let mut reported = false;
+        for connection in connections {
+            match connection {
+                Ok(stream) => {
+                    reported = false;
+                    let _ = stream.set_read_timeout(Some(IO_TIMEOUT));
+                    let _ = stream.set_write_timeout(Some(IO_TIMEOUT));
+                    let reply = reply_for(&stream, sender);
+                    let _ = (&stream).write_all(reply.as_bytes());
+                }
+                // A signal interrupted the call, not the listener, so it is
+                // not reported and does not start a failure streak. Every
+                // error still pauses, so no error path can spin the loop.
+                Err(error) => {
+                    if error.kind() != io::ErrorKind::Interrupted && !reported {
+                        reported = true;
+                        report(&error);
+                    }
+                    pause();
+                }
+            }
         }
+    }
+
+    /// The line reporting an `accept` failure the listener is about to retry.
+    fn accept_failure_report(error: &io::Error) -> String {
+        format!("remote control: accepting a command failed ({error}); retrying after a pause")
     }
 
     /// The reply to one connection: `ok <command>` after the message is
@@ -722,6 +771,37 @@ mod tests {
         assert!(matches!(message, Message::NextTrack));
 
         let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_accept_failure_reports_once_per_streak_and_pauses_before_retrying() {
+        use std::os::unix::net::UnixStream;
+
+        use crate::ipc::unix::serve_connections;
+
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let (server, mut client) = UnixStream::pair().expect("the test streams should pair");
+        std::io::Write::write_all(&mut client, b"next\n")
+            .expect("the command line should be written");
+        let connections = vec![
+            Err(io::Error::from(io::ErrorKind::Other)),
+            Err(io::Error::from(io::ErrorKind::Interrupted)),
+            Err(io::Error::from(io::ErrorKind::Other)),
+            Ok(server),
+            Err(io::Error::from(io::ErrorKind::Other)),
+        ];
+        let mut reports = 0;
+        let mut pauses = 0;
+        serve_connections(connections, &sender, |_| reports += 1, || pauses += 1);
+        assert!(matches!(receiver.try_recv(), Ok(Message::NextTrack)));
+        // Two failure streaks, separated by the accepted connection: the
+        // second error before it and the interrupted call between them are
+        // one report, and the error after it starts a new streak.
+        assert_eq!(reports, 2);
+        // Every failure, interrupted or not, pauses before the next accept,
+        // so no accept-error path can spin the listener thread.
+        assert_eq!(pauses, 4);
     }
 
     #[cfg(unix)]
