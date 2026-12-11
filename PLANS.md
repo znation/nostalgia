@@ -69,41 +69,223 @@ appends on the advance the way a decoded one does, and let the acceptance
 bullet about a `Content-Length` body playing unchanged cover a preloaded
 finite body too.
 
-### Preferences panel (planned 2026-12-04 by the plan role)
+### Preferences panel, part 1/3: the panel and the fade-out length row (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing)
 
 **Why:** Winamp 2.x's Options menu opens a real Preferences dialog; Nostalgia's
-OPTIONS overlay only flips booleans, so every non-toggle setting (title format,
-fade length, output device) has no surface. This panel is the host for the
-title-format plan and the natural home for the two settings that have no
-control today.
+OPTIONS menu only flips booleans, so a setting with no toggle has no surface.
+This part builds the panel and its first row, and leaves the shell that part
+2/3's title-format row and part 3/3's device pick plug into. The fade length is
+fixed today: `FADE_OUT_TICKS` (`src/ui/player.rs`, 8) `MarqueeTick`s of 250 ms
+(`MARQUEE_TICK`, `src/ui/subscriptions/marquee.rs`), about two seconds, on
+every Shift+V and `Stop with fadeout`.
 
-**Approach:** a transient PREFERENCES overlay (`modal_overlay` + the OPTIONS
-selection-list pattern) opened by an OPTIONS row `Preferences...`. Part 1:
-rows for the title-format text input (the `title_format=` plan above) and fade
-out length (`fade_out_secs=`, replacing the fixed `FADE_OUT_TICKS`/
-`FADE_OUT_MS` in `src/ui/player.rs` and `handlers/playback/fade.rs` as the
-source of truth). Part 2: an output-device pick — enumerate through the cpal
-re-export (`rodio::cpal`, `rodio-0.22.2/src/lib.rs:186`;
-`output_devices()` at `cpal-0.17.3/src/traits.rs:83`), persist
-`audio_device=<name>`, and add `Command::SetDevice(name)` to the worker, which
-reopens the sink via `DeviceSinkBuilder::with_device`
-(`rodio-0.22.2/src/stream.rs:270`) and re-installs the current preview.
+**Approach:**
 
-**Files touched:** `src/ui/views/` (new preferences panel), `src/ui/message.rs`,
-`src/ui/handlers/window.rs` (options selection), `src/settings*`,
-`src/ui/handlers/playback/fade.rs`, `src/audio/player/worker.rs`, tests,
+- `src/settings.rs`: a player-owned `fade_out_secs: u8` field with
+  `DEFAULT_FADE_OUT_SECS = 2`, `fade_out_secs()`/`set_fade_out_secs`, carried
+  through `Settings::default`, `from_state`, and `scalars_match`; `apply_to`
+  leaves it alone, like `title_format`.
+- `src/settings/text/encode.rs` writes `fade_out_secs=<n>`;
+  `src/settings/text/mod.rs` parses it with `parse_into` and keeps the default
+  for anything outside 1..=10 (reported through `unusable_value` like the other
+  scalar lines).
+- `src/ui/player.rs`: `fade_out_secs: u8` plus `fade_out_total: u8` (the tick
+  count a running fade started from), and layout-only `preferences_open: bool`,
+  `preferences_note: Option<String>`, and `preferences_fade_text: String`; add
+  `preferences_open` to `close_transient_panels` and `transient_panel_open`.
+  Remove `FADE_OUT_TICKS`: `fade_out_and_stop` sets `fade_out_ticks` and
+  `fade_out_total` from `fade_out_secs * 4` (the 250 ms tick), and
+  `fade_out_tick` divides by `fade_out_total`, so a preference change mid-fade
+  cannot retune the running steps.
+- `src/ui/player/persist.rs`: `persist_settings_if_changed` sets
+  `snapshot.set_fade_out_secs(self.fade_out_secs)`; `adopt_saved_settings`
+  restores it.
+- `src/ui/message.rs`, `src/ui/mod.rs`, and a new
+  `src/ui/handlers/preferences.rs` (registered in `src/ui/handlers/mod.rs`):
+  `TogglePreferences`, `PreferencesFadeChanged(String)`, and
+  `PreferencesFadeSubmitted`. Opening mirrors
+  `handlers::play_url::toggle_play_url` (close other panels, seed the box from
+  `fade_out_secs`, clear the note, focus and select
+  `PREFERENCES_FADE_INPUT_ID`, restore the window first when shaded); a submit
+  trims the text, accepts a `u8` in 1..=10, and otherwise keeps the panel open
+  with the inline note `Enter a whole number of seconds (1-10)`.
+- `src/ui/views/preferences.rs`: `view_preferences_overlay` built from
+  `views::modal::{modal_overlay, panel_column}`, heading `PREFERENCES`, the
+  label `Fade out (seconds):`, `chrome_text_input` bound to the box, the note
+  when present, and a `Close` button; export it from `src/ui/views/mod.rs` and
+  draw it in `src/ui/screen/overlay.rs` after the Options menu and before File
+  info.
+- `src/ui/message/options.rs`: add `OptionsRow::Preferences` (label
+  `Preferences...`) between `PlayUrl` and `FileInfo`, whose message is
+  `Message::TogglePreferences`; `handlers::window::options_activate` gains the
+  matching arm so Enter opens it as a click does.
+- `src/ui/tests/panels_tests.rs`'s
+  `escape_closes_each_transient_panel_without_touching_anything_else` gains
+  `Message::TogglePreferences`; `src/ui/message/options/tests.rs` gains the new
+  row in its expected message list.
+- `docs/usage.md` (the OPTIONS row list and a Preferences paragraph) and
+  `docs/invariants.md` (`## Fade-out stop` and `## Options panel`: the fade
+  length is the saved setting and the row list names `Preferences...`).
+
+**Files touched:** `src/settings.rs`, `src/settings/text/{encode,mod}.rs`,
+`src/ui/player.rs`, `src/ui/player/persist.rs`, `src/ui/message.rs`,
+`src/ui/message/options.rs`, `src/ui/mod.rs`,
+`src/ui/handlers/{mod,window,preferences}.rs`,
+`src/ui/views/{mod,preferences}.rs`, `src/ui/screen/overlay.rs`, tests
+(`src/ui/tests/{fade_tests,panels_tests,options_menu_tests}.rs`, a new
+`src/ui/tests/preferences_tests.rs`, `src/ui/views/tests/chrome.rs`,
+`src/ui/message/options/tests.rs`, `src/settings/tests.rs`), `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance:**
+
+- `Preferences...` shows in OPTIONS; a click or Enter on it opens `PREFERENCES`
+  with `Fade out (seconds): 2`, and Close, the backdrop, or Escape closes it
+  with nothing else changed.
+- Entering `3` and submitting makes the next Shift+V take 12 `MarqueeTick`s,
+  forwarding 11/12 … 1/12 of the saved volume and stopping on the twelfth; the
+  slider and the settings `volume=` keep the pre-fade level.
+- A saved `fade_out_secs=3` line restores `3` at boot and seeds the box with
+  `3`; a saved value of `0`, `11`, or `abc` leaves `2` and is reported on
+  stderr like the other unusable lines.
+- Submitting a new value mid-fade leaves the running fade's step fractions
+  unchanged.
+- With no saved line the fade still takes 8 ticks.
+- `make check` passes.
+
+### Preferences panel, part 2/3: the title-format row (requires part 1/3 landed) (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing)
+
+**Why:** `title_format=` is rendered (the window title, the Now Playing label,
+and the marquee all read it in `src/ui/player/presentation.rs`) and saved, but
+it has no surface: `src/ui/tests/toggle_persist_tests.rs` records that the line
+has no menu, so a user must hand-edit the settings file. Winamp's Preferences
+is where the display format lives.
+
+**Approach:** add a second row to `views::preferences`: the label
+`Title format:`, a `chrome_text_input` (`PREFERENCES_TITLE_INPUT_ID`) seeded
+when the panel opens from `player.title_format` (empty for the built-in
+naming), the hint `%a artist  %t title  %n number  %l length  %% percent`, and
+the panel's inline note for a refused submit. New player fields
+`preferences_title_text` and `preferences_title_note`, and the messages
+`PreferencesTitleChanged(String)`/`PreferencesTitleSubmitted` dispatched in
+`handlers::preferences`. A submit stores the trimmed text as
+`Some(format)`, or `None` when the box is empty so the presentation layer
+falls back to its built-in `<number><artist> - <title>` naming; there is no
+token validation, because the presentation ignores unknown tokens today and
+the hint says which ones it reads. Persistence already flows through
+`set_title_format` in `persist_settings_if_changed`, so no new settings line.
+
+**Files touched:** `src/ui/views/preferences.rs`, `src/ui/player.rs`,
+`src/ui/message.rs`, `src/ui/mod.rs`, `src/ui/handlers/preferences.rs`, tests
+(`src/ui/tests/preferences_tests.rs`, `src/ui/views/tests/chrome.rs`),
 `docs/usage.md`.
 
-**Acceptance:** the OPTIONS row opens the panel; the fade row changes the fade
-length the next Shift+Stop uses; Part 2: picking a device (fake enumeration)
-issues `SetDevice` and the fake worker records the reopen; Escape closes;
-`make check` passes.
+**Acceptance:**
 
-**Needs review 2026-12-11 by feature: too large for one run**
-Part 2 alone — a cpal device-enumeration seam, `audio_device=` persistence, and
-`Command::SetDevice` reopening the sink and reinstalling the preview in
-`src/audio/player/worker.rs` — is a full run's worth of audio-core work, on top
-of the Part 1 panel, title-format text input, and `fade_out_secs` refactor.
+- Opening Preferences seeds the title box with the saved format, or an empty
+  box when none is saved.
+- Submitting `%a - %t` changes the window title, the Now Playing label, and the
+  marquee to the formatted text, and the next save writes
+  `title_format=%a - %t`; a relaunch renders the same format and seeds the box
+  with it.
+- Submitting an empty box restores the built-in naming, and the next save drops
+  the `title_format=` line.
+- Submitting a format with an unknown token keeps the rest of the text and
+  leaves the unknown token's slot empty, as the presentation layer already
+  does.
+- `make check` passes.
+
+### Preferences panel, part 3/3: the output-device pick (requires part 1/3 landed) (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing)
+
+**Why:** the worker always opens the default output device
+(`rodio::DeviceSinkBuilder::open_default_sink()` in
+`src/audio/player/worker.rs`), so a machine with HDMI, a USB headset, and
+on-board audio has no way to route playback. `AudioOutput` (`src/audio.rs`)
+has no device query or selection, and the settings file has no
+`audio_device=` line. A pick reopens the sink and restarts the current
+preview from its beginning, the only reinstall the worker can do: it keeps no
+decoded source to move between devices.
+
+**Approach:**
+
+- New `src/audio/player/device.rs` (worker-thread side):
+  `output_device_names()` through `rodio::cpal::default_host().output_devices()`
+  and `DeviceTrait::description().name()`, `open_named_device(name)` through
+  `DeviceSinkBuilder::from_device(device)?.open_sink_or_fallback()`, and
+  `open_default_device()` for today's path; a missing name returns an error
+  naming it.
+- `src/audio.rs`: `AudioOutput` gains
+  `output_devices() -> Result<Vec<String>, AppleMusicError>` and
+  `set_output_device(name: &str) -> Result<(), AppleMusicError>`, both
+defaulting to the old behavior (`Ok(Vec::new())` / `Ok(())`); `SilentOutput`
+  keeps those defaults and `RodioOutput` adds
+  `Command::OutputDevices(Sender<Result<Vec<String>, String>>)` and
+  `Command::SetDevice(String)`.
+- `src/audio/player/worker.rs`: the worker remembers `device_name:
+  Option<String>` and `current_url: Option<String>` (set by a successful Play
+  or preload install, cleared by Stop and by a failed Play). `serve_commands`'s
+  player factory becomes fallible and device-named
+  (`FnMut(Option<&str>) -> Result<P, String>`), so `run_worker` passes
+  `device::open_default_device`/`open_named_device` with
+  `RodioPlayer::new(rodio::Player::connect_new(sink.mixer()))`. On
+  `SetDevice(name)`: open the named device; on error log
+  `set_device_failure_report(name, &error)` and keep the current player
+  sounding; on success swap the new player in and, when `current_url` names a
+  preview, re-fetch and install it through `handle_play`, so gain, balance,
+  and equalizer carry over and the audio restarts from the beginning on the
+  new device. Update the `install_preloaded`/`handle_play` factory parameters
+  and the recording factories in `src/audio/tests/mod.rs` for the new shape.
+- `src/apple_music/playback/output.rs`: forward `output_devices` and
+  `set_output_device` from `AppleMusicService` like `set_output_volume`.
+- `src/settings.rs` + `src/settings/text/{encode,mod}.rs`: a player-owned
+  `audio_device: Option<String>` with `audio_device()`/`set_audio_device`,
+  encoded as `audio_device=<name>` (no line when unset) and parsed verbatim
+  with `non_empty` like `title_format`; persisted in
+  `persist_settings_if_changed` and restored in `adopt_saved_settings`, which
+  sends a saved name to the service once (a refused name logs and keeps the
+  default, with the line left in place).
+- UI row: `views::preferences` draws `Output device:` plus a `labeled_button`
+  per enumerated name (a `Default` button when the list is empty), the current
+  one highlighted like an OPTIONS row; opening the panel fills
+  `player.preferences_devices` through
+  `player.apple_music_service.output_devices()` (a failure shows
+  `player.preferences_device_note`). A pick calls `set_output_device` and sets
+  `player.audio_device` (or clears it for `Default`), and a refused pick keeps
+  the old device with the returned error as the note.
+- Tests: `src/audio/tests/worker.rs` with a recording factory (one device name
+  per creation) for SetDevice success/reinstall and failure keeping the
+  player, `src/apple_music/tests/audio_forwarding.rs` for the forwarding,
+  `src/settings/tests.rs` for the round trip, `src/ui/tests/preferences_tests.rs`
+  for the panel and the pick, and `src/ui/views/tests/chrome.rs` for the row.
+- `docs/usage.md` (the row and what a pick does) and `docs/invariants.md`: keep
+  `## Preview preload` accurate if the factory change alters it, and add an
+  `## Output device` section naming the seam, the restart rule, and the pinned
+  tests.
+
+**Files touched:** `src/audio.rs`, `src/audio/silent.rs`,
+`src/audio/player/{worker,device}.rs`, `src/audio/tests/{mod,worker}.rs`,
+`src/apple_music/playback/output.rs`,
+`src/apple_music/tests/audio_forwarding.rs`, `src/settings.rs`,
+`src/settings/text/{encode,mod}.rs`, `src/settings/tests.rs`,
+`src/ui/player.rs`, `src/ui/player/persist.rs`, `src/ui/message.rs`,
+`src/ui/mod.rs`, `src/ui/handlers/preferences.rs`,
+`src/ui/views/preferences.rs`, `src/ui/screen/overlay.rs`, UI tests,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance:**
+
+- Opening Preferences lists the enumerated output names (a fixed fake list in
+  tests) with the saved one selected, or the default device when none is
+  saved.
+- Picking a different name sends `SetDevice`; with a preview playing the audio
+  restarts from its beginning on the new device and the old player is gone;
+  picking the current device changes nothing.
+- A saved `audio_device=Headphones` line is sent at boot; a name the backend
+  refuses logs a report, keeps the default device playing, and leaves the saved
+  line intact.
+- A pick persists: the next save writes `audio_device=Headphones`, and a
+  relaunch sends it again.
+- `make check` passes.
 
 ### Configurable keymap (planned 2026-12-04 by the plan role)
 
