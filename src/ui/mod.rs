@@ -487,6 +487,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::VisualizationWindowDragged => {
             handlers::window::visualization_window_dragged(player)
         }
+        Message::VisualizationWindowResizeDragged => {
+            handlers::window::visualization_window_resize_dragged(player)
+        }
         Message::CloseVisualizationWindow => handlers::window::close_visualization_window(player),
         Message::ToggleVisualizationFullscreen => {
             handlers::window::toggle_visualization_fullscreen(player)

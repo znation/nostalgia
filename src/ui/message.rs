@@ -602,6 +602,11 @@ pub(crate) enum Message {
     // The visualization window's title band was pressed: begin the OS window
     // drag for that window. A no-op while no visualization window is open.
     VisualizationWindowDragged,
+    // The visualization window's resize grip was pressed: begin the OS resize
+    // in its bottom-right corner. `handlers::window::visualization_window_resize_dragged`
+    // publishes nothing while no visualization window is open or while it is
+    // fullscreen.
+    VisualizationWindowResizeDragged,
     // The visualization window's `✕` button: close that window, leaving the
     // main window and its saved position alone.
     CloseVisualizationWindow,

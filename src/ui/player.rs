@@ -31,7 +31,7 @@ use crate::state::AppState;
 use super::browse::BrowseList;
 use super::composers::Composer;
 use super::genres::Genre;
-use super::handlers::window::PLAYLIST_WINDOW_SIZE;
+use super::handlers::window::{PLAYLIST_WINDOW_SIZE, VISUALIZATION_WINDOW_SIZE};
 use super::years::Year;
 use super::{Message, transport, views};
 
@@ -76,6 +76,11 @@ pub(in crate::ui) struct WinampPlayer {
     /// playlist window refreshes it, so a close and reopen in the same run
     /// keeps the size and shading keeps the width. Part 2 persists it.
     pub(in crate::ui) playlist_window_size: iced::Size,
+    /// The visualization window's windowed size, initialized to
+    /// [`VISUALIZATION_WINDOW_SIZE`]. A window-system resize of the windowed
+    /// visualization window refreshes it, so closing and reopening it in the
+    /// same run keeps the size. Part 2 persists it.
+    pub(in crate::ui) visualization_window_size: iced::Size,
     /// The visualization window's id while it is open, `None` while it is
     /// closed. `Message::ToggleVisualizationWindow` opens one with
     /// `iced::window::open` and stores the returned id;
@@ -699,6 +704,7 @@ impl WinampPlayer {
             playlist_window_visible: false,
             playlist_window_shaded: false,
             playlist_window_size: PLAYLIST_WINDOW_SIZE,
+            visualization_window_size: VISUALIZATION_WINDOW_SIZE,
             visualization_window: None,
             visualization_fullscreen: false,
             shaded: false,

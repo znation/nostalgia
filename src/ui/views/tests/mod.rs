@@ -40,6 +40,7 @@ use super::now_playing::{
     needs_marquee, now_playing_artist, now_playing_content, now_playing_elapsed, now_playing_label,
     now_playing_number, now_playing_row, now_playing_time, transport_glyph, transport_glyph_color,
 };
+use super::resize_grip::RESIZE_GRIP_WIDTH;
 use super::seek_bar::seek_wheel_message;
 use super::shade::{SHADE_VOLUME_RIGHT_INSET, SHADED_HEIGHT, view_shade_strip};
 use super::title_bar::{TITLE_BAR_BUTTON_WIDTH, TITLE_BAR_LEFT_BUTTON_WIDTH};
@@ -50,6 +51,7 @@ use super::transport::{
 use super::visualization::{
     VISUALIZATION_COLUMN_WIDTH, VISUALIZATION_FIELD_HEIGHT, view_visualization_field,
     view_visualization_field_filling, view_visualization_field_sized,
+    view_visualization_resize_grip,
 };
 use super::{
     BALANCE_MAX, BALANCE_MIN, BALANCE_STEP, EQ_STEP, PANEL_TEXT_SIZE, TITLE_BAR_HEIGHT, VOLUME_MAX,

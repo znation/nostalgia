@@ -1,13 +1,24 @@
 use super::*;
 
 #[test]
-fn visualization_window_settings_are_undecorated_and_fixed_size() {
-    use crate::ui::handlers::window::visualization_window_settings;
+fn visualization_window_settings_are_undecorated_and_resizable() {
+    use crate::ui::handlers::window::{
+        VISUALIZATION_WINDOW_MIN_SIZE, visualization_window_settings,
+    };
 
-    let settings = visualization_window_settings(iced::window::Position::Default);
-    assert_eq!(settings.size, iced::Size::new(480.0, 270.0));
+    let size = iced::Size::new(640.0, 400.0);
+    let settings = visualization_window_settings(iced::window::Position::Default, size);
+    assert_eq!(settings.size, size);
     assert!(!settings.decorations);
-    assert!(!settings.resizable);
+    assert!(
+        settings.resizable,
+        "the windowed visualization must resize from its corner grip"
+    );
+    assert_eq!(
+        settings.min_size,
+        Some(VISUALIZATION_WINDOW_MIN_SIZE),
+        "the visualization window must never shrink below its minimum"
+    );
     assert!(
         !settings.exit_on_close_request,
         "a window-manager close must reach the update loop to clear the saved open state"

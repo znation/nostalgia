@@ -49,6 +49,7 @@ mod options;
 mod play_url;
 mod playlist;
 mod preferences;
+mod resize_grip;
 mod save_list;
 mod save_preset;
 mod seek_bar;
@@ -98,6 +99,7 @@ pub use preferences::{
     PREFERENCES_INVALID_NOTE, PREFERENCES_SIGNED_OUT_NOTE, PREFERENCES_SKIN_FAILURE_NOTE,
     PREFERENCES_SKIN_RESTART_NOTE, PreferencesState, view_preferences_overlay,
 };
+pub use resize_grip::view_resize_grip;
 pub use save_list::{
     SAVE_LIST_COLON_NAME_NOTE, SAVE_LIST_EMPTY_NAME_NOTE, SAVE_LIST_INPUT_ID,
     SAVE_LIST_LINE_BREAK_NAME_NOTE, SAVE_LIST_NO_SUCH_NOTE, SAVE_LIST_SYNC_AUTH_NOTE,
@@ -115,7 +117,9 @@ pub use sort_menu::view_sort_menu_overlay;
 pub use sort_menu::{sort_field_label, sort_rows_for};
 pub use title_bar::{view_title_band, view_title_bar};
 pub use transport::view_transport_controls;
-pub use visualization::{view_visualization_field_filling, view_visualization_title_bar};
+pub use visualization::{
+    view_visualization_field_filling, view_visualization_resize_grip, view_visualization_title_bar,
+};
 
 #[cfg(test)]
 pub(super) use browse::BROWSE_VIEWS;

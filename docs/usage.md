@@ -104,16 +104,20 @@ bottom-right corner carries the base skin's diagonal resize grip: drag it to mak
 larger, never smaller than 550×320; the browse rows and footer reflow to fill the new size, and
 shading a wider window rolls it up to that width × 14px. Moving it leaves the main window's saved
 position alone (and vice versa). The options menu's `Visualization window: Shown/Hidden` row opens
-or closes a separate undecorated 480×270 visualization window titled `NOSTALGIA VISUALIZATION`,
+or closes a separate undecorated visualization window titled `NOSTALGIA VISUALIZATION` at 480×270,
 leaving the main window and its saved position alone; pressing the row again, the window's `✕`
 title-bar button, or Ctrl+Shift+E (the rebindable `visualization-window` action) closes it. The window remembers whether it was open and where it sat: the next
 launch reopens it when it was open, at its saved spot clamped on screen, and moving it leaves the
 main and playlist windows' saved positions alone (and vice versa). The window's title band is draggable to move only that window, and
 the band frames the live visualization field: the same fine analyzer the LCD draws, scaled to the
 window with its green→yellow→orange ramp and gray peak markers, or the oscilloscope waveform when
-the LCD is switched to Scope, and black while the LCD is Off. Double-click the field to switch the window
-to fullscreen, where the field fills the screen, and double-click again, or press Escape, to return
-it to its 480×270 size; a fullscreen transition does not replace the spot the window remembers, so
+the LCD is switched to Scope, and black while the LCD is Off. The window's bottom-right corner
+carries the base skin's diagonal resize grip: drag it to resize the window, never below 240×135,
+and the analyzer or waveform field reflows to the new bounds. Closing and reopening the window in
+the same run keeps the resized size. Double-click the field to switch the window
+to fullscreen, where the field fills the screen and no grip is drawn; double-click again, or press
+Escape, to return to the resized windowed size, and a resize reported while fullscreen does not
+replace it. A fullscreen transition does not replace the spot the window remembers, so
 closing the window while it is fullscreen reopens it windowed at the next launch where it last sat
 in windowed mode. The main window's docked library section is controlled by the options menu's
 `Library: Shown/Hidden` row, which shows and hides the `NOSTALGIA LIBRARY` band, browse

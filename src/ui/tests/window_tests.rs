@@ -99,9 +99,10 @@ fn playlist_window_restore_opens_only_when_the_saved_flag_holds() {
 }
 
 #[test]
-fn playlist_window_settings_size_to_the_saved_window_while_the_visualization_stays_fixed() {
+fn playlist_window_settings_size_to_the_saved_window_while_the_visualization_takes_its_own_size() {
     use crate::ui::handlers::window::{
-        PLAYLIST_WINDOW_SIZE, playlist_window_settings, visualization_window_settings,
+        PLAYLIST_WINDOW_SIZE, VISUALIZATION_WINDOW_MIN_SIZE, playlist_window_settings,
+        visualization_window_settings,
     };
 
     let size = iced::Size::new(700.0, 500.0);
@@ -132,10 +133,17 @@ fn playlist_window_settings_size_to_the_saved_window_while_the_visualization_sta
     assert!(!shaded.resizable);
     assert_eq!(shaded.min_size, None, "the strip is a fixed-size window");
 
-    let visualization = visualization_window_settings(iced::window::Position::Default);
-    assert!(!visualization.resizable);
-    assert_eq!(visualization.min_size, None);
-    assert_eq!(visualization.size, iced::Size::new(480.0, 270.0));
+    let visualization = visualization_window_settings(iced::window::Position::Default, size);
+    assert!(
+        visualization.resizable,
+        "the windowed visualization must resize from its corner grip"
+    );
+    assert_eq!(
+        visualization.min_size,
+        Some(VISUALIZATION_WINDOW_MIN_SIZE),
+        "the visualization window must never shrink below its minimum"
+    );
+    assert_eq!(visualization.size, size);
 }
 
 #[test]
@@ -1257,12 +1265,13 @@ fn playlist_window_target_size_keeps_the_width_and_shades_to_14px() {
 }
 
 // A resize report changes the stored size only for the unshaded playlist
-// window: the main window, the visualization window, and the shade strip have
-// no user resizing of their own, and the strip's size is just the rolled-up
-// form of the stored unshaded size.
+// window and the windowed visualization window. The main window and the shade
+// strip have no user resizing of their own, and the strip's size is just the
+// rolled-up form of the stored unshaded size. A fullscreen visualization
+// resize is ignored so leaving fullscreen returns to the windowed size.
 #[test]
-fn window_resized_stores_only_the_unshaded_playlist_size() {
-    use crate::ui::handlers::window::PLAYLIST_WINDOW_SIZE;
+fn window_resized_stores_the_unshaded_playlist_and_windowed_visualization_sizes() {
+    use crate::ui::handlers::window::{PLAYLIST_WINDOW_SIZE, VISUALIZATION_WINDOW_SIZE};
 
     let (mut player, _state) = player_with_window_id();
     let main = player.window_id.expect("the player has a main window id");
@@ -1271,22 +1280,46 @@ fn window_resized_stores_only_the_unshaded_playlist_size() {
     player.playlist_window = Some(playlist);
     player.visualization_window = Some(visualization);
     assert_eq!(player.playlist_window_size, PLAYLIST_WINDOW_SIZE);
+    assert_eq!(
+        player.visualization_window_size, VISUALIZATION_WINDOW_SIZE,
+        "the visualization window starts at its default size"
+    );
 
     assert_message_schedules_no_work(
         &mut player,
         Message::WindowResized(main, iced::Size::new(800.0, 600.0)),
     );
     assert_eq!(player.playlist_window_size, PLAYLIST_WINDOW_SIZE);
+    assert_eq!(player.visualization_window_size, VISUALIZATION_WINDOW_SIZE);
 
+    let visualization_resized = iced::Size::new(640.0, 400.0);
     assert_message_schedules_no_work(
         &mut player,
-        Message::WindowResized(visualization, iced::Size::new(900.0, 700.0)),
+        Message::WindowResized(visualization, visualization_resized),
     );
-    assert_eq!(player.playlist_window_size, PLAYLIST_WINDOW_SIZE);
+    assert_eq!(player.visualization_window_size, visualization_resized);
+    assert_eq!(
+        player.playlist_window_size, PLAYLIST_WINDOW_SIZE,
+        "a visualization resize must not replace the playlist size"
+    );
+
+    player.visualization_fullscreen = true;
+    assert_message_schedules_no_work(
+        &mut player,
+        Message::WindowResized(visualization, iced::Size::new(1600.0, 900.0)),
+    );
+    assert_eq!(
+        player.visualization_window_size, visualization_resized,
+        "a fullscreen resize must not replace the windowed size"
+    );
 
     let resized = iced::Size::new(700.0, 500.0);
     assert_message_schedules_no_work(&mut player, Message::WindowResized(playlist, resized));
     assert_eq!(player.playlist_window_size, resized);
+    assert_eq!(
+        player.visualization_window_size, visualization_resized,
+        "a playlist resize must not replace the visualization size"
+    );
 
     player.playlist_window_shaded = true;
     assert_message_schedules_no_work(
@@ -1365,6 +1398,19 @@ fn playlist_window_resize_dragged_schedules_work_only_for_an_open_unshaded_id() 
 
     player.playlist_window_shaded = true;
     assert_message_schedules_no_work(&mut player, Message::PlaylistWindowResizeDragged);
+}
+
+#[test]
+fn visualization_window_resize_dragged_schedules_work_only_for_an_open_windowed_id() {
+    let (mut player, _state) = test_player();
+
+    assert_message_schedules_no_work(&mut player, Message::VisualizationWindowResizeDragged);
+
+    player.visualization_window = Some(iced::window::Id::unique());
+    assert_message_schedules_work(&mut player, Message::VisualizationWindowResizeDragged);
+
+    player.visualization_fullscreen = true;
+    assert_message_schedules_no_work(&mut player, Message::VisualizationWindowResizeDragged);
 }
 
 #[test]

@@ -1264,8 +1264,9 @@ refresh does not re-join and reformat every row.
   pressed state without ending the daemon, while the main window's close request still exits.
 - The options menu's `Visualization window: Shown/Hidden` row opens and closes a separate
   visualization window, independent of the playlist window and of the docked library. Opening
-  (`Message::ToggleVisualizationWindow`) opens an undecorated, unresizable 480×270 window that
-  stores its id in `WinampPlayer::visualization_window` at once; a second press, its `✕`
+  (`Message::ToggleVisualizationWindow`) opens an undecorated, resizable window at the stored
+  size (480×270 initially, never below 240×135) that stores its id in
+  `WinampPlayer::visualization_window` at once; a second press, its `✕`
   (`Message::CloseVisualizationWindow`), or a window-manager close
   (`Message::WindowClosed`) clears the id without ending the daemon, and the main window's close
   request still exits. The daemon draws `screen::visualization::view_visualization` — a
@@ -1379,7 +1380,7 @@ tiny-skia renderer.
 - `alt_g_toggles_the_equalizer_panel` (in `src/ui/tests/shortcuts_tests.rs`)
 - `toggle_playlist_window_opens_then_closes` (in `src/ui/tests/window_tests.rs`)
 - `toggle_playlist_window_reopens_before_the_close_confirmation` (in `src/ui/tests/window_tests.rs`)
-- `playlist_window_settings_size_to_the_saved_window_while_the_visualization_stays_fixed` (in `src/ui/tests/window_tests.rs`)
+- `playlist_window_settings_size_to_the_saved_window_while_the_visualization_takes_its_own_size` (in `src/ui/tests/window_tests.rs`)
 - `the_playlist_window_is_titled_for_its_id_only` (in `src/ui/tests/window_tests.rs`)
 - `view_for_routes_the_playlist_window_to_its_own_tree` (in `src/ui/tests/window_tests.rs`)
 - `shaded_root_view_draws_no_section_title_bands` (in `src/ui/tests/shade_tests.rs`)
@@ -1439,8 +1440,9 @@ docked library, from the same `WinampPlayer` state:
   starts at `PLAYLIST_WINDOW_SIZE`; `handlers::window::window_resized` replaces it only when the
   resized id is the stored playlist window, `playlist_window_shaded` is false, and the reported
   height is at least `PLAYLIST_WINDOW_SIZE.height` within one pixel of DPI-rounding slack, so the
-  main window's, the visualization window's, and the shade strip's resize reports change nothing
-  even when a strip resize lands after an unshade has cleared the flag. The minimum height, not
+  main window's and the shade strip's resize reports change nothing even when a strip resize lands
+  after an unshade has cleared the flag, while a windowed visualization report stores the
+  visualization size independently. The minimum height, not
   the strip's exact `views::SHADED_HEIGHT`, is the bound because a fractional scale factor makes
   the strip report slightly more than 14: at 125% a 14px strip is 17.5 physical pixels, rounded
   to 18 and converted back to 14.4 logical pixels.
@@ -1506,8 +1508,10 @@ docked library, from the same `WinampPlayer` state:
 `src/ui/views/playlist.rs` builds the band from `views::title_bar::title_band_content` inside
 `MouseArea::on_press(Message::PlaylistWindowDragged)` with a
 `views::title_bar::title_bar_glyph_button` publishing `Message::ClosePlaylistWindow`.
-`views::playlist::view_playlist_resize_grip` builds the 12px resize corner inside
-`MouseArea::on_press(Message::PlaylistWindowResizeDragged)`;
+`views::playlist::view_playlist_resize_grip` delegates to the shared
+`views::view_resize_grip` in `src/ui/views/resize_grip.rs` with
+`Message::PlaylistWindowResizeDragged`, so the playlist and
+visualization grips draw the same 12px corner inside a `MouseArea`;
 `handlers::window::playlist_window_resize_dragged` calls
 `iced::window::drag_resize(id, Direction::SouthEast)` only for a stored unshaded playlist id and
 `handlers::window::window_resized` stores the reported size only for that same window.
@@ -1536,8 +1540,8 @@ through `Message::TogglePlaylistWindow`.
 - `playlist_shade_strip_draws_the_track_and_its_length` (in `src/ui/views/tests/playlist.rs`)
 - `playlist_shade_strip_publishes_drag_restore_and_close` (in `src/ui/views/tests/playlist.rs`)
 - `playlist_resize_grip_press_publishes_the_resize_drag` (in `src/ui/views/tests/playlist.rs`)
-- `playlist_window_settings_size_to_the_saved_window_while_the_visualization_stays_fixed` (in `src/ui/tests/window_tests.rs`)
-- `window_resized_stores_only_the_unshaded_playlist_size` (in `src/ui/tests/window_tests.rs`)
+- `playlist_window_settings_size_to_the_saved_window_while_the_visualization_takes_its_own_size` (in `src/ui/tests/window_tests.rs`)
+- `window_resized_stores_the_unshaded_playlist_and_windowed_visualization_sizes` (in `src/ui/tests/window_tests.rs`)
 - `a_late_strip_resize_after_unshade_keeps_the_unshaded_size` (in `src/ui/tests/window_tests.rs`)
 - `a_strip_resize_rounded_up_by_fractional_scaling_keeps_the_unshaded_size` (in `src/ui/tests/window_tests.rs`)
 - `saved_playlist_window_state_is_adopted_at_boot` (in `src/ui/tests/window_tests.rs`)
@@ -1568,7 +1572,8 @@ through `Message::TogglePlaylistWindow`.
 
 **Guarantee.** The separate visualization window is opened, routed, dragged, and closed
 independently of the main and playlist windows. `handlers::window::toggle_visualization_window`
-opens `visualization_window_settings()` — an undecorated, unresizable 480×270 window — and stores
+opens `visualization_window_settings()` — an undecorated, resizable window at the stored size
+(480×270 initially, never below 240×135) — and stores
 the id `iced::window::open` returns immediately in `WinampPlayer::visualization_window`, so a
 second choice closes it before the open task lands; closing clears the id at once and
 `Message::WindowClosed` confirms it. `visualization_window_opened` accepts only the stored id: a
@@ -1605,9 +1610,26 @@ and theirs leave it alone; a move reported while the window is fullscreen is ign
 window systems report the fullscreen placement as a move and saving it would replace the windowed
 spot with the screen origin, while a move reported after the flag clears is saved normally.
 `toggle_visualization_window` and `restore_visualization_window` open through
-`visualization_window_settings(visualization_launch_position(position))`, whose saved point is
-clamped inside the monitor the window opens on by `clamp_into_monitor`, so closing and reopening
-during the run uses the last reported windowed position instead of the window system's default.
+`visualization_window_settings(visualization_launch_position(position), visualization_window_size)`,
+whose saved point is clamped inside the monitor the window opens on by `clamp_into_monitor`, so
+closing and reopening during the run uses the last reported windowed position instead of the
+window system's default.
+
+The window's bottom-right corner carries a resize grip while it is windowed:
+`screen::visualization::view_visualization` overlays `views::view_visualization_resize_grip`
+inside a `Fill`/`Fill` container aligned end/end over the title band and field, and omits the
+grip while `visualization_fullscreen` holds. The grip is the shared `views::view_resize_grip`,
+a 12px-wide, `MINI_TRANSPORT_HEIGHT`-tall `MouseArea` whose press publishes
+`Message::VisualizationWindowResizeDragged`;
+`handlers::window::visualization_window_resize_dragged` turns that into
+`iced::window::drag_resize(id, Direction::SouthEast)` only while the visualization id is stored
+and the window is not fullscreen, and returns `Task::none()` otherwise. The window opens
+`resizable: true` with `VISUALIZATION_WINDOW_MIN_SIZE` as its minimum.
+`WinampPlayer::visualization_window_size` starts at `VISUALIZATION_WINDOW_SIZE` (480×270) and
+`handlers::window::window_resized` replaces it only when the resized id is the stored
+visualization window and `visualization_fullscreen` is clear, so the playlist and main sizes are
+left alone, a fullscreen resize report is ignored, and closing and reopening the window in the
+same run keeps the windowed size. Part 2 persists it.
 
 The field below the 12 px title band fills the window — 480×258 at the windowed 480×270 size and
 the fullscreen screen otherwise — and draws the same stored spectrum as the LCD, sharing one poll
@@ -1640,20 +1662,23 @@ close_visualization_window, toggle_visualization_fullscreen, exit_visualization_
 restore_visualization_window, visualization_launch_position, window_closed,
 window_close_requested, window_title}`;
 `listeners::visualization_escape_message`; `WinampPlayer::visualization_window`,
-`WinampPlayer::visualization_window_position`, and
-`WinampPlayer::visualization_fullscreen`; `screen::view_for` and
-`screen::visualization::view_visualization`; `views::view_visualization_title_bar` and
+`WinampPlayer::visualization_window_position`, `WinampPlayer::visualization_window_size`, and
+`WinampPlayer::visualization_fullscreen`; `VISUALIZATION_WINDOW_SIZE` and
+`VISUALIZATION_WINDOW_MIN_SIZE`; `visualization_window_resize_dragged`; `screen::view_for` and
+`screen::visualization::view_visualization`; `views::view_visualization_title_bar`,
+`views::view_visualization_resize_grip`, `views::view_resize_grip`, and
 `views::view_visualization_field`; `views::now_playing::visualizer::{bar_heights_for,
 bar_segments_for, scope_marker_top_for, visualizer_peak_marker_bottom_for, bar_column_for,
 scope_column_for, peak_marker_color}`;
 `OptionsChoice::VisualizationWindow`, `OptionsRow::VisualizationWindow`, and
 `views::options::visualization_window_label`; the `VisualizationWindowOpened`,
-`VisualizationWindowDragged`, `ToggleVisualizationWindow`, `CloseVisualizationWindow`,
-`ToggleVisualizationFullscreen`, and `ExitVisualizationFullscreen` messages.
+`VisualizationWindowDragged`, `VisualizationWindowResizeDragged`, `ToggleVisualizationWindow`,
+`CloseVisualizationWindow`, `ToggleVisualizationFullscreen`, and
+`ExitVisualizationFullscreen` messages.
 
 **Pinned by.**
 
-- `visualization_window_settings_are_undecorated_and_fixed_size` (in `src/ui/tests/visualization_window_tests.rs`)
+- `visualization_window_settings_are_undecorated_and_resizable` (in `src/ui/tests/visualization_window_tests.rs`)
 - `toggle_visualization_window_opens_then_closes` (in `src/ui/tests/visualization_window_tests.rs`)
 - `message_for_maps_ctrl_shift_e_to_the_visualization_window` (in `src/ui/shortcuts/tests.rs`)
 - `ctrl_shift_e_opens_and_closes_the_visualization_window` (in `src/ui/tests/shortcuts_tests.rs`)
@@ -1662,6 +1687,10 @@ scope_column_for, peak_marker_color}`;
 - `a_close_request_for_the_visualization_window_closes_only_it` (in `src/ui/tests/visualization_window_tests.rs`)
 - `the_close_button_closes_only_the_visualization_window` (in `src/ui/tests/visualization_window_tests.rs`)
 - `dragging_the_title_band_needs_an_open_visualization_window` (in `src/ui/tests/visualization_window_tests.rs`)
+- `visualization_resize_grip_press_publishes_the_resize_drag` (in `src/ui/views/tests/visualization.rs`)
+- `visualization_window_resize_dragged_schedules_work_only_for_an_open_windowed_id` (in `src/ui/tests/window_tests.rs`)
+- `window_resized_stores_the_unshaded_playlist_and_windowed_visualization_sizes` (in `src/ui/tests/window_tests.rs`)
+- `playlist_window_settings_size_to_the_saved_window_while_the_visualization_takes_its_own_size` (in `src/ui/tests/window_tests.rs`)
 - `the_visualization_window_is_titled_for_its_id_only` (in `src/ui/tests/visualization_window_tests.rs`)
 - `view_for_routes_the_visualization_window_to_its_own_tree` (in `src/ui/tests/visualization_window_tests.rs`)
 - `opening_and_closing_the_visualization_window_reaches_the_saved_snapshot` (in `src/ui/tests/visualization_window_tests.rs`)

@@ -151,6 +151,14 @@ where
     .into()
 }
 
+/// The visualization window's bottom-right resize grip: the shared
+/// [`super::view_resize_grip`] on the raised window face, whose press
+/// publishes [`Message::VisualizationWindowResizeDragged`], matching the base
+/// skin's corner grip.
+pub fn view_visualization_resize_grip() -> Element<'static, Message> {
+    super::view_resize_grip(Message::VisualizationWindowResizeDragged)
+}
+
 /// The visualization window's title bar: the app's tape-and-label band on a
 /// raised [`theme::title_bar_fill()`] panel at [`TITLE_BAR_HEIGHT`]. The band
 /// except the button is a [`MouseArea`], so a press anywhere on it emits

@@ -26,6 +26,14 @@ pub(in crate::ui) const PLAYLIST_WINDOW_SIZE: iced::Size = iced::Size::new(550.0
 /// [`window_title`] and `screen::visualization` so the two cannot drift.
 pub(in crate::ui) const VISUALIZATION_WINDOW_TITLE: &str = "NOSTALGIA VISUALIZATION";
 
+/// The visualization window's default windowed size. [`visualization_window_settings`]
+/// opens it at the stored size, which starts here; part 2 persists it.
+pub(in crate::ui) const VISUALIZATION_WINDOW_SIZE: iced::Size = iced::Size::new(480.0, 270.0);
+
+/// The visualization window's minimum size: half the default on each axis, so
+/// the bottom-right grip can shrink it but the field stays readable.
+pub(in crate::ui) const VISUALIZATION_WINDOW_MIN_SIZE: iced::Size = iced::Size::new(240.0, 135.0);
+
 /// The iced title for `window`: [`PLAYLIST_WINDOW_TITLE`] for the open
 /// playlist editor window, [`VISUALIZATION_WINDOW_TITLE`] for the open
 /// visualization window, and [`WinampPlayer::window_title`] for the main
@@ -86,9 +94,13 @@ pub(in crate::ui) fn window_move_checked(
 
 /// The window system resized a window: remember the unshaded playlist editor
 /// window's size so shading, closing, and reopening it in the same run keep
-/// it. A resize of the main window, the visualization window, or the 14px
-/// shade strip changes nothing; the strip's size is only the rolled-up form of
-/// the stored unshaded size. The height check matters even when the flag is
+/// it, and the windowed visualization window's size so closing and reopening
+/// that window in the same run keeps it. A resize of the main window or the
+/// 14px shade strip changes nothing; the strip's size is only the rolled-up
+/// form of the stored unshaded size. A visualization resize while that window
+/// is fullscreen is ignored, like a fullscreen move, so leaving fullscreen
+/// returns to the size it had before. The height check matters even when the
+/// flag is
 /// already clear: a strip resize still in flight when an unshade flips the
 /// flag can report its 14px size afterwards. It compares against the unshaded
 /// minimum rather than the strip's 14px because a fractional DPI scale makes
@@ -110,6 +122,8 @@ pub(in crate::ui) fn window_resized(
         && size.height + DPI_ROUNDING_SLACK >= PLAYLIST_WINDOW_SIZE.height
     {
         player.playlist_window_size = size;
+    } else if player.visualization_window == Some(id) && !player.visualization_fullscreen {
+        player.visualization_window_size = size;
     }
     Task::none()
 }
@@ -118,9 +132,9 @@ pub(in crate::ui) fn window_resized(
 /// an undecorated, unresizable window titled by [`window_title`], whose
 /// window-manager close is forwarded to `Message::WindowCloseRequested`
 /// (`exit_on_close_request: false`) so the close request's save point cannot
-/// persist the window as open. [`playlist_window_settings`] overrides the
-/// resizability and minimum size; [`visualization_window_settings`] takes the
-/// base settings unchanged.
+/// persist the window as open. [`playlist_window_settings`] and
+/// [`visualization_window_settings`] override the resizability and minimum
+/// size for their windows.
 fn secondary_window_settings(
     size: iced::Size,
     position: iced::window::Position,
@@ -201,14 +215,21 @@ pub(in crate::ui) fn toggle_playlist_window(player: &mut WinampPlayer) -> Task<M
 }
 
 /// The visualization window's settings: the shared
-/// [`secondary_window_settings`] at 480×270, at `position`. A window-manager
-/// close is forwarded to `Message::WindowCloseRequested`, whose handler clears
-/// the stored id before asking the window system to close it; the resulting
-/// `Message::WindowClosed` then confirms it.
+/// [`secondary_window_settings`] at the stored `size`, at `position`. The
+/// windowed window is resizable with [`VISUALIZATION_WINDOW_MIN_SIZE`] as its
+/// minimum, so its bottom-right grip can shrink or enlarge the field. A
+/// window-manager close is forwarded to `Message::WindowCloseRequested`,
+/// whose handler clears the stored id before asking the window system to
+/// close it; the resulting `Message::WindowClosed` then confirms it.
 pub(in crate::ui) fn visualization_window_settings(
     position: iced::window::Position,
+    size: iced::Size,
 ) -> iced::window::Settings {
-    secondary_window_settings(iced::Size::new(480.0, 270.0), position)
+    iced::window::Settings {
+        resizable: true,
+        min_size: Some(VISUALIZATION_WINDOW_MIN_SIZE),
+        ..secondary_window_settings(size, position)
+    }
 }
 
 /// Open the visualization window at its saved position: store the id the open
@@ -219,6 +240,7 @@ pub(in crate::ui) fn visualization_window_settings(
 fn open_visualization_window(player: &mut WinampPlayer) -> Task<Message> {
     let (id, open) = iced::window::open(visualization_window_settings(
         visualization_launch_position(player.visualization_window_position),
+        player.visualization_window_size,
     ));
     player.visualization_window = Some(id);
     open.map(Message::VisualizationWindowOpened)
@@ -260,6 +282,21 @@ pub(in crate::ui) fn visualization_window_dragged(player: &mut WinampPlayer) -> 
     match player.visualization_window {
         Some(id) => iced::window::drag(id),
         None => Task::none(),
+    }
+}
+
+/// The visualization window's resize grip: begin the OS resize from its
+/// bottom-right corner. A no-op while no visualization window is open or
+/// while it is fullscreen, so the fullscreen tree never resizes the windowed
+/// size.
+pub(in crate::ui) fn visualization_window_resize_dragged(
+    player: &mut WinampPlayer,
+) -> Task<Message> {
+    match player.visualization_window {
+        Some(id) if !player.visualization_fullscreen => {
+            iced::window::drag_resize(id, iced::window::Direction::SouthEast)
+        }
+        _ => Task::none(),
     }
 }
 
