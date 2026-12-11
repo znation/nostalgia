@@ -134,3 +134,28 @@ fn remote_seek_without_a_loaded_preview_does_nothing() {
     assert_eq!(player.playback_position, Some(Duration::from_secs(3)));
     assert_eq!(player.position_epoch, epoch);
 }
+
+// A remote seek that lands while a transport transition is still reaching the
+// backend is a no-op. Stop clears the readout and begins its transition before
+// the backend discards the preview, so `has_loaded_preview` still answers true
+// through that window (it reports true while the transition holds the
+// transport lock). Seeking then would queue a seek for the preview being
+// discarded and put the position Stop just cleared back on the stopped
+// readout, where no poll runs to clear it again.
+#[test]
+fn remote_seek_during_a_transport_transition_does_nothing() {
+    let recording = Arc::new(RecordingAudio::default());
+    let (mut player, _state) =
+        futures::executor::block_on(player_playing_preview(Arc::clone(&recording)));
+
+    assert_message_schedules_work(&mut player, Message::Stop);
+    assert_eq!(player.playback_position, None);
+    assert!(player.pending_position_transitions > 0);
+    let epoch = player.position_epoch;
+
+    assert_message_schedules_no_work(&mut player, Message::RemoteSeek(42));
+
+    assert_preview_calls(&recording.calls(), &[]);
+    assert_eq!(player.playback_position, None);
+    assert_eq!(player.position_epoch, epoch);
+}

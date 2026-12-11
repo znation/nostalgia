@@ -577,7 +577,9 @@ Pause, `prev` follows the Previous button's three-second restart rule, `next-alb
 step to the first song of the next/previous album in the showing list, `shade`/`unshade` do
 nothing when the window is already in that mode, `volume` sets the same 0–100 level the
 slider shows, and `seek` moves the loaded preview to that many whole seconds from its start
-exactly as releasing the seek bar does. A seek past the preview's length clamps to its end, and
-a seek with no preview loaded does nothing. `--seek` needs one non-negative whole number of
+exactly as releasing the seek bar does. A seek past the preview's length clamps to its end,
+a seek with no preview loaded does nothing, and a seek issued while any transport transition (a
+Play, Pause, Stop, track selection, or URL play) is still reaching the backend is ignored so it
+cannot revive a readout the Stop just cleared. `--seek` needs one non-negative whole number of
 seconds: a missing value, a clock-style `1:35`, a negative number, or a value followed by an
 extra argument prints a usage error and exits with status 2 without contacting the player.

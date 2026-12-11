@@ -330,11 +330,20 @@ pub(in crate::ui) fn seek_preview_released(player: &mut WinampPlayer) -> Task<Me
 }
 
 /// The remote-control seek: seeks a loaded preview to `seconds` from its start
-/// and does nothing when no preview is loaded, so a second invocation cannot
-/// start playback or touch a stopped player. It shares [`seek_preview_to`]
-/// with the seek bar's release and the Jump to time panel, so the readout and
-/// any in-flight position reply behave the same.
+/// and does nothing when no preview is loaded or while any transport
+/// transition (a Play, Pause, Stop, track selection, or URL play) is still
+/// reaching the backend, so a second invocation cannot start playback or touch
+/// a stopped player. The transition guard is
+/// required because `has_loaded_preview` answers `true` across a held
+/// transition: a seek that raced a Stop would otherwise queue a seek for the
+/// preview being discarded and restore the position Stop had just cleared,
+/// where no position poll runs to clear it again. It shares [`seek_preview_to`]
+/// with the seek bar's release and the Jump to time panel, so the readout for a
+/// settled transport and any in-flight position reply behave the same.
 pub(in crate::ui) fn remote_seek(player: &mut WinampPlayer, seconds: u64) -> Task<Message> {
+    if player.pending_position_transitions > 0 {
+        return Task::none();
+    }
     if player.apple_music_service.has_loaded_preview() {
         seek_preview_to(player, Duration::from_secs(seconds));
     }

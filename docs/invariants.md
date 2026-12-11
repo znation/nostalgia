@@ -3683,7 +3683,12 @@ an unexpected reply `Debug`-escaped. A remote `seek` takes one non-negative whol
 seconds with no artificial upper bound; a missing, negative, fractional, or extra argument is
 refused in the same one-line style as a malformed `volume` level, and an accepted seek answers
 `ok seek <seconds>`. It seeks only a loaded preview, through the same path as the seek bar's
-release; with no preview loaded it changes nothing. `--seek` parses its argument as a
+release; with no preview loaded it changes nothing, and it is ignored while any transport
+transition (a Play, Pause, Stop, track selection, or URL play) is still reaching the backend. That
+in-flight guard is needed because
+`has_loaded_preview` answers `true` across a held transition: a seek that raced a Stop would
+otherwise queue a seek for the preview being discarded and restore the position Stop had just
+cleared, where no position poll runs to clear it again. `--seek` parses its argument as a
 non-negative whole number of seconds, and a missing or unusable one exits with status 2 before the
 socket is resolved, exactly as `--volume` does. When a client cannot resolve a socket path at all,
 its one line reports that no player is reachable and names `XDG_RUNTIME_DIR`,
@@ -3716,6 +3721,7 @@ for remote-control failures (`src/ipc.rs`).
 - `a_malformed_seek_is_refused` (in `src/ipc.rs`)
 - `remote_seek_seeks_a_loaded_preview_once` (in `src/ui/tests/seek_preview_tests.rs`)
 - `remote_seek_without_a_loaded_preview_does_nothing` (in `src/ui/tests/seek_preview_tests.rs`)
+- `remote_seek_during_a_transport_transition_does_nothing` (in `src/ui/tests/seek_preview_tests.rs`)
 - `an_accepted_reply_is_not_a_refusal` (in `src/ipc.rs`)
 - `a_reply_other_than_acceptance_is_reported_as_refused` (in `src/ipc.rs`)
 - `a_refusal_report_does_not_claim_no_player_answered` (in `src/ipc.rs`)
@@ -3730,7 +3736,9 @@ while `--help`'s own text lists it as a flag. `CliAction::ExtraArgument` and `ex
 name it as an unexpected argument after the flag instead. Remote-control failures were all
 reported as `no running player answered` until 2026-12-11: a player that answered and refused is
 now named as a refusal, and a client that could not resolve a socket path now names the variables
-that resolve one instead of reporting that no player is running.
+that resolve one instead of reporting that no player is running. A remote seek accepted during a
+Stop transition reached the preview being discarded and restored the cleared readout until
+2026-12-11; it is now ignored while any transport transition is in flight.
 
 ## Usage documentation
 

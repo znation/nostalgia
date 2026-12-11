@@ -5,6 +5,30 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A remote seek that races a Stop reaches the discarded preview and restores the readout (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** Running `nostalgia --stop` and then immediately `nostalgia --seek 42` while the Stop
+transition is still reaching the backend queues a seek for the preview Stop is discarding, and the
+stopped readout shows `0:42` instead of `--:--` — no position poll runs while stopped, so nothing
+clears it again.
+
+**Reproduce.** A player playing `song-1`'s preview, then `Message::Stop` (which clears the readout
+and begins the transition) followed by `Message::RemoteSeek(42)` before the Stop task lands. The
+recording backend saw `SeekTo(42s)` and the player held `playback_position = Some(42s)`.
+
+**Cause.** `remote_seek` (`src/ui/handlers/playback/preview.rs`) guarded only on
+`has_loaded_preview`, which deliberately answers `true` while a transport transition holds the
+transport lock. The seek is a non-blocking channel send, so it accepted a preview the Stop was
+already discarding and optimistically recorded the position.
+
+**Fix.** `remote_seek` also returns without acting while `pending_position_transitions > 0`, the
+same in-flight-transition signal the position poll and reply handlers use. `docs/invariants.md`'s
+Command line guarantee records the reconstructed rule.
+
+**Validation gap:** unclear-invariant — the guard checked a predicate documented to report `true`
+across a held transition, so what "a loaded preview" means for a state-changing remote command had
+to be reconstructed before the failure could be confirmed.
+
 ### A launch skin is erased by the first settings save (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** A hand-edited `skin=<path>` line installs its palette at launch, but the settings
