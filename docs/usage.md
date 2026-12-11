@@ -121,7 +121,7 @@ the typed query; when a search is showing it
 also returns to the artists list exactly as Back does, and otherwise it changes only the box's
 text. The Artists list also has `All Songs`, `All Albums`, `Playlists`, `Genres`, `Years`, `Composers`, `Recently Added`, and `Recently Played` buttons: the first
 opens a flat list of every song in the library, whose rows play like any other song row, the
-second opens a flat list of every album, whose rows open that album's songs, the third opens a
+second opens a flat list of every album, sorted by album title then artist ignoring case, whose rows open that album's songs, the third opens a
 flat list of every playlist, whose rows open that playlist's songs (the song lists you saved with
 `Save list` list beneath them, each opening its saved songs, numbered from 1 and counted in the
 footer like any song list, and Back from them returns to Playlists), the fourth lists the library's genres (described below), the fifth lists the library's release years (described below), the sixth lists the library's composers (described below), the seventh lists the library's

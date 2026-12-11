@@ -184,16 +184,23 @@ impl RestLibrary {
         Ok(durations)
     }
 
-    /// Every album in the signed-in user's library, in library order.
+    /// Every album in the signed-in user's library, sorted by album title then
+    /// artist, ignoring case.
     ///
     /// The whole library is read through the same paginated collection
     /// helper the artist and song queries use, so a library larger than one
-    /// page is read in full. A library album carries no artist id in this
-    /// collection response, so every mapped [`Album`] leaves `artist_id`
-    /// empty — the same shape [`RestLibrary::get_all_songs`] gives its songs'
-    /// `album_id`. The resource is mapped with [`Resource::into_album`], which
-    /// moves its id and title into the model. Nothing that opens an all-albums
-    /// row reads the artist id (`get_songs_from_album` uses only the album id).
+    /// page is read in full. The returned list is sorted after pagination with
+    /// [`slice::sort_by_cached_key`], so an album's position is the same on
+    /// every response rather than whatever sequence the server happened to
+    /// send; equal keys keep the server's order (the sort is stable). A
+    /// library album carries no artist id in this collection response, so
+    /// every mapped [`Album`] leaves `artist_id` empty — the same shape
+    /// [`RestLibrary::get_all_songs`] gives its songs' `album_id`. The resource
+    /// is mapped with [`Resource::into_album`], which moves its id and title
+    /// into the model. Nothing that opens an all-albums row reads the artist id
+    /// (`get_songs_from_album` uses only the album id). Recently Added is a
+    /// different query ([`RestLibrary::get_recently_added_albums`]) and keeps
+    /// Apple's newest-first order.
     ///
     /// # Errors
     ///
@@ -201,7 +208,10 @@ impl RestLibrary {
     /// not valid JSON, or a resource carries a blank id or no name.
     pub fn get_all_albums(&self, session: &MusicKitSession) -> Result<Vec<Album>, AppleMusicError> {
         let url = format!("{API_BASE}/me/library/albums");
-        self.fetch(&url, session, |resource| resource.into_album(""))
+        let mut albums = self.fetch(&url, session, |resource| resource.into_album(""))?;
+        albums
+            .sort_by_cached_key(|album| (album.title.to_lowercase(), album.artist.to_lowercase()));
+        Ok(albums)
     }
 
     /// The signed-in user's recently added library albums, newest first as Apple orders them.

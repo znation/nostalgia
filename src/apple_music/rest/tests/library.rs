@@ -543,6 +543,30 @@ fn get_all_albums_maps_the_library_albums_collection() {
     assert_single_call(&stub, "https://api.music.apple.com/v1/me/library/albums");
 }
 
+// The all-albums list is sorted after mapping by the album's own title, then
+// artist, ignoring case, so the order it shows does not depend on the sequence
+// the server returned. Equal keys keep the server's order.
+#[test]
+fn get_all_albums_sorts_out_of_order_albums_by_title_then_artist() {
+    let stub = StubTransport::returning(
+        r#"{"data":[
+            {"id":"album-b","attributes":{"name":"beta","artistName":"Zed"}},
+            {"id":"album-c","attributes":{"name":"alpha","artistName":"zed"}},
+            {"id":"album-a","attributes":{"name":"Alpha","artistName":"Ann"}},
+            {"id":"album-d","attributes":{"name":"Alpha","artistName":"Ann"}}
+        ]}"#,
+    );
+    let library = library_over(&stub);
+
+    let albums = library.get_all_albums(&rest_session()).unwrap();
+
+    assert_ids(
+        &albums,
+        |album| album.id.as_str(),
+        &["album-a", "album-d", "album-c", "album-b"],
+    );
+}
+
 // A `releaseDate` maps to the album's release year; an absent one maps to
 // `None`.
 #[test]

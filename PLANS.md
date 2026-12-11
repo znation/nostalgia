@@ -136,26 +136,6 @@ defaulting to the old behavior (`Ok(Vec::new())` / `Ok(())`); `SilentOutput`
   relaunch sends it again.
 - `make check` passes.
 
-### Album library order (planned 2026-12-04 by the plan role)
-
-**Why:** parked QUESTIONS.md option 5 — the user never named the desired
-order, and the parked entry itself says "needs a named order". All Albums and
-Albums-by-artist render whatever sequence the server returns, which is not
-stable across responses. This plan picks the boring default; if the user names
-another order, change the comparator and nothing else.
-
-**Approach:** sort `RestLibrary::get_all_albums` (`src/apple_music/rest.rs:202`)
-after mapping by `(title, artist)` case-insensitively — the same key the Sort
-button uses — and leave Albums-by-artist in the server's track-listing order
-(it is already an album-level sequence the user browses chronologically).
-Document the choice in `docs/usage.md`.
-
-**Files touched:** `src/apple_music/rest.rs`, its tests, `docs/usage.md`.
-
-**Acceptance:** a fixture fed out of order comes back title-sorted; the
-Recently Added level keeps its newest-first order untouched; `make check`
-passes.
-
 ### Playlist editor as an independent window (planned 2026-12-04 by the plan role)
 
 **Why:** Winamp 2.x's playlist editor is its own window (the
