@@ -3742,7 +3742,9 @@ name:
 - The new or replaced list reaches the settings file through the shared
   `persist_settings_if_changed` sweep, as repeated `eq_custom_preset=<name>:<preamp>,<band>,…,<band>`
   lines; parsing skips a line without a `:`, a blank name, the wrong field count, or a
-  malformed-or-NaN gain, and `from_curve` clamps what a valid line keeps. A relaunch adopts the
+  malformed-or-NaN gain, and `from_curve` clamps what a valid line keeps. The field scan
+  stops one field past the expected curve, so a damaged line's long tail is not split or
+  collected. A relaunch adopts the
   list through `adopt_saved_settings`, and an applied custom relaunches with the closed label
   `Custom` and its curve restored through the `eq_preamp`/`eq_band_*` lines, the saved
   `eq_preset=` name never resolving to a custom.
@@ -3778,6 +3780,7 @@ transient_panel_open, persist_settings_if_changed, adopt_saved_settings}`, `Sett
 - `saving_a_preset_reaches_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
 - `the_saved_custom_presets_are_adopted_at_launch` (in `src/ui/tests/settings_tests.rs`)
 - `eq_custom_preset_lines_round_trip_and_skip_the_malformed_ones` (in `src/settings/tests.rs`)
+- `eq_custom_curve_parse_stops_at_one_field_past_the_curve` (in `src/settings/text/keys.rs`)
 - `preset_choices_list_save_then_the_builtins_then_the_saved_customs` (in `src/ui/views/tests/equalizer.rs`)
 - `save_preset_overlay_draws_its_heading_note_and_buttons` (in `src/ui/views/tests/chrome.rs`)
 - `save_preset_overlay_buttons_and_backdrop_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)

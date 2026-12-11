@@ -25,6 +25,29 @@ fn parse_ids_capped(value: &str, limit: usize) -> Vec<String> {
         .collect()
 }
 
+/// Parses a custom curve's comma-separated gains into its preamp and bands.
+/// `None` means a malformed or NaN gain, or a field count other than
+/// [`equalizer::BAND_COUNT`] + 1.
+///
+/// The scan stops as soon as one field past the expected curve proves the
+/// count wrong, so a damaged line's long tail is neither split nor collected.
+fn parse_eq_custom_curve<'a>(
+    fields: impl Iterator<Item = &'a str>,
+) -> Option<[f32; equalizer::BAND_COUNT + 1]> {
+    let mut fields = fields;
+    let mut numbers = [0.0; equalizer::BAND_COUNT + 1];
+    for slot in &mut numbers {
+        *slot = fields.next()?.parse::<f32>().ok()?;
+        if slot.is_nan() {
+            return None;
+        }
+    }
+    if fields.next().is_some() {
+        return None;
+    }
+    Some(numbers)
+}
+
 impl Settings {
     /// Apply an `eq_custom_preset` line as `<name>:<preamp>,<band>,…,<band>`.
     /// A line without a `:`, a blank name, a field count other than
@@ -32,7 +55,9 @@ impl Settings {
     /// malformed-value lines, and the return says which: `true` only when a
     /// preset was pushed, so the caller can report the skipped forms. The
     /// text before the first `:` becomes the name and `from_curve` clamps
-    /// the gains it keeps. Repeated lines each push one preset in file
+    /// the gains it keeps; the field scan stops one field past the expected
+    /// curve, so a damaged line's long tail is neither split nor collected.
+    /// Repeated lines each push one preset in file
     /// order, as `.bak`-free repeated keys behave today: every valid line
     /// loads, and a name equal to an already-loaded one is a later row, not
     /// a replacement (the player's own replace-on-save rule is the naming
@@ -44,21 +69,10 @@ impl Settings {
         if name.is_empty() {
             return false;
         }
-        let fields: Vec<&str> = curve.split(',').collect();
-        if fields.len() != equalizer::BAND_COUNT + 1 {
+        let Some(numbers) = parse_eq_custom_curve(curve.split(',')) else {
             return false;
-        }
-        let mut numbers = Vec::with_capacity(fields.len());
-        for field in &fields {
-            let Ok(number) = field.parse::<f32>() else {
-                return false;
-            };
-            if number.is_nan() {
-                return false;
-            }
-            numbers.push(number);
-        }
-        // The count check above makes the slice pattern and `try_from`
+        };
+        // The helper's count check makes the slice pattern and `try_from`
         // below succeed; the `else` arm is only the borrow checker's proof
         // of that.
         if let [gain, rest @ ..] = numbers.as_slice()
@@ -210,5 +224,28 @@ impl Settings {
         } else {
             false
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // A custom curve's line is unbounded up to the settings file's read cap,
+    // so a damaged one can carry far more comma-separated fields than the
+    // curve. The scan must stop once one field past the expected curve proves
+    // the count wrong, instead of splitting or collecting the whole tail.
+    #[test]
+    fn eq_custom_curve_parse_stops_at_one_field_past_the_curve() {
+        let mut examined = 0;
+        let fields = std::iter::repeat_n("0", 20).inspect(|_| examined += 1);
+
+        assert_eq!(parse_eq_custom_curve(fields), None);
+
+        assert_eq!(
+            examined,
+            equalizer::BAND_COUNT + 2,
+            "a wrong-count curve must not be scanned past its first extra field"
+        );
     }
 }

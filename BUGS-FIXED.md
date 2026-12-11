@@ -5,6 +5,28 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### An `eq_custom_preset=` line splits its whole comma tail before rejecting the count (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** A damaged or hand-edited `eq_custom_preset=` line can carry as many
+comma-separated fields as the settings file's 1 MiB read cap allows. Parsing it allocated a
+`Vec` holding one `&str` per field just to discover that the count was not
+`BAND_COUNT + 1`, and scanned the whole tail on every launch.
+
+**Reproduction.** `parse_eq_custom_curve` over an iterator of 20 curve fields examined all 20
+before the fix; with a curve of `BAND_COUNT + 1` fields it needs to inspect only one more. The
+new `eq_custom_curve_parse_stops_at_one_field_past_the_curve` test failed at 20 examined and
+now passes at `BAND_COUNT + 2` (12).
+
+**Cause.** `Settings::parse_eq_custom_preset` in `src/settings/text/keys.rs` ran
+`curve.split(',').collect::<Vec<&str>>()` before its field-count check.
+
+**Fix.** A `parse_eq_custom_curve` helper fills a fixed `[f32; BAND_COUNT + 1]` from the
+iterator, then accepts only when no field follows; a wrong-count line is refused after one
+field past the curve without allocating its tail. `docs/invariants.md` records the bound.
+
+**Validation gap:** no-observability (closest) — the over-allocation left no behavioral trace;
+the new test observes the scan by counting fields, and failed at 20 examined before the fix.
+
 ### A Play URL success superseded by a newer play is recorded as the last-played URL (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Submit a URL, then start another play (a browse row or a transport step) before the
