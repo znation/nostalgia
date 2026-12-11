@@ -168,10 +168,13 @@ fn a_no_op_mixer_roll_keeps_the_flash() {
 #[test]
 fn a_band_roll_flashes_the_rolled_band_with_its_new_gain() {
     let (player, state) = nudged(Message::EqBandWheel(BAND_COUNT - 1, 1.0));
-    let gain = state.blocking_lock().eq_bands()[BAND_COUNT - 1];
-    assert!(gain > 0.0);
+    assert_eq!(
+        state.blocking_lock().eq_bands()[BAND_COUNT - 1],
+        views::EQ_STEP
+    );
+    let expected = format!("+{} DB", views::EQ_STEP.round() as i32);
     assert!(root_view_draws(&player, "16KHZ"));
-    assert!(root_view_draws(&player, &format!("+{gain:.0} DB")));
+    assert!(root_view_draws(&player, &expected));
     assert!(!root_view_draws(&player, "60HZ"));
 }
 
