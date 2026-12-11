@@ -125,3 +125,151 @@ impl Widget<Message, Theme, Renderer> for OptionsShortcut<'_> {
         )
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use iced::keyboard::{self, Modifiers, key};
+    use std::{cell::RefCell, rc::Rc};
+
+    /// The (physical key, press phase) pairs the wrapper handed the wrapped
+    /// widget, in arrival order.
+    type Forwarded = Rc<RefCell<Vec<(&'static str, &'static str)>>>;
+
+    /// A leaf widget that records the key presses it is updated with, and
+    /// nothing else: it has no focus, publishes no messages, and draws
+    /// nothing, so an entry in the record can only mean the wrapper
+    /// forwarded the event itself.
+    struct Recording(Forwarded);
+
+    impl Widget<Message, Theme, Renderer> for Recording {
+        fn size(&self) -> Size<Length> {
+            Size::new(Length::Fill, Length::Fill)
+        }
+
+        fn layout(
+            &mut self,
+            _tree: &mut widget::Tree,
+            _renderer: &Renderer,
+            _limits: &layout::Limits,
+        ) -> layout::Node {
+            layout::Node::new(Size::new(10.0, 10.0))
+        }
+
+        fn draw(
+            &self,
+            _tree: &widget::Tree,
+            _renderer: &mut Renderer,
+            _theme: &Theme,
+            _style: &renderer::Style,
+            _layout: Layout<'_>,
+            _cursor: mouse::Cursor,
+            _viewport: &Rectangle,
+        ) {
+        }
+
+        fn update(
+            &mut self,
+            _tree: &mut widget::Tree,
+            event: &Event,
+            _layout: Layout<'_>,
+            _cursor: mouse::Cursor,
+            _renderer: &Renderer,
+            _clipboard: &mut dyn Clipboard,
+            _shell: &mut Shell<'_, Message>,
+            _viewport: &Rectangle,
+        ) {
+            let (code, phase) = match event {
+                Event::Keyboard(keyboard::Event::KeyPressed {
+                    physical_key: key::Physical::Code(code),
+                    ..
+                }) => (Some(code), "pressed"),
+                Event::Keyboard(keyboard::Event::KeyReleased {
+                    physical_key: key::Physical::Code(code),
+                    ..
+                }) => (Some(code), "released"),
+                _ => (None, ""),
+            };
+            let Some(code) = code else { return };
+            let name = match code {
+                key::Code::KeyO => "KeyO",
+                key::Code::KeyA => "KeyA",
+                _ => "other",
+            };
+            self.0.borrow_mut().push((name, phase));
+        }
+    }
+
+    /// A `KeyPressed` at `physical` carrying `key` and `modifiers`. The
+    /// wrapper decides on the physical key and modifiers alone, so the
+    /// event's other fields stay neutral.
+    fn pressed(physical: key::Physical, key: keyboard::Key, modifiers: Modifiers) -> Event {
+        Event::Keyboard(keyboard::Event::KeyPressed {
+            key: key.clone(),
+            modified_key: key,
+            physical_key: physical,
+            location: keyboard::Location::Standard,
+            modifiers,
+            text: None,
+            repeat: false,
+        })
+    }
+
+    /// Dispatches `events` into `OptionsShortcut` around an unfocused
+    /// [`Recording`] and returns the key events the wrapper let through.
+    fn forwarded_through(events: &[Event]) -> Vec<(&'static str, &'static str)> {
+        let seen: Forwarded = Rc::default();
+        let element = Element::new(OptionsShortcut(Element::new(Recording(Rc::clone(&seen)))));
+        let mut renderer = crate::ui::layout_capture::headless_renderer();
+        let published = crate::ui::layout_capture::publish_at(
+            element,
+            &mut renderer,
+            events,
+            iced::Point::ORIGIN,
+        );
+        assert!(
+            published.is_empty(),
+            "the wrapper tree published: {published:?}"
+        );
+        seen.borrow().clone()
+    }
+
+    // The Alt+O press that opens Options must stop at the wrapper: the
+    // subscription behind it publishes the single toggle, and no focused
+    // input behind the tree may see the chord. Its release maps to nothing,
+    // so it is forwarded like any other event.
+    #[test]
+    fn an_alt_o_press_stops_at_the_wrapper_and_its_release_is_forwarded() {
+        let physical = key::Physical::Code(key::Code::KeyO);
+        let named = keyboard::Key::Character("o".into());
+        let forwarded = forwarded_through(&[
+            pressed(physical, named.clone(), Modifiers::ALT),
+            Event::Keyboard(keyboard::Event::KeyReleased {
+                key: named.clone(),
+                modified_key: named,
+                physical_key: physical,
+                location: keyboard::Location::Standard,
+                modifiers: Modifiers::ALT,
+            }),
+        ]);
+        assert_eq!(
+            forwarded,
+            [("KeyO", "released")],
+            "the release alone is forwarded"
+        );
+    }
+
+    // A press the table maps to a message that is not ToggleOptions — here
+    // the plain `A` that toggles always-on-top — is not the wrapper's to
+    // stop: the wrapped tree must see it, or every letter shortcut dies
+    // behind the root widget.
+    #[test]
+    fn a_press_mapping_to_a_non_options_message_is_forwarded() {
+        let forwarded = forwarded_through(&[pressed(
+            key::Physical::Code(key::Code::KeyA),
+            keyboard::Key::Character("a".into()),
+            Modifiers::empty(),
+        )]);
+        assert_eq!(forwarded, [("KeyA", "pressed")]);
+    }
+}

@@ -2509,6 +2509,8 @@ flips `WinampPlayer::marquee_autoscroll`. `options_shortcut` and
 `options_open` mapper, then normal shortcuts.
 
 **Pinned by.**
+- `an_alt_o_press_stops_at_the_wrapper_and_its_release_is_forwarded` (in `src/ui/screen/options_shortcut.rs`)
+- `a_press_mapping_to_a_non_options_message_is_forwarded` (in `src/ui/screen/options_shortcut.rs`)
 - `options_shortcut_maps_alt_o_and_rejects_other_chords` (in `src/ui/shortcuts/tests.rs`)
 - `alt_o_routes_captured_text_with_options_open_or_closed` (in `src/ui/tests/subscriptions_tests.rs`)
 - `options_navigation_routes_captured_search_keys_without_submitting` (in `src/ui/tests/subscriptions_tests.rs`)
