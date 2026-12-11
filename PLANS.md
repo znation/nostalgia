@@ -108,6 +108,14 @@ the new feature adds), a fixture and tests in `src/audio/tests/`.
 
 ### Re-authenticate without a restart after an auth failure (planned 2026-12-04 by the plan role) — done 2026-12-11 by the feature role
 
+**Needs review 2026-12-11 by feature: plan defect — nothing to build.** The deliverable
+already landed on main in b668ddec ("Let a stale-token browse failure offer Sign in
+again, no restart"): `AppleMusicService::sign_in_again`, `Message::SignInAgain` /
+`SignInAgainFinished`, `WinampPlayer.sign_in_pending`, `loading::report_names_auth_failure`,
+the browse-placeholder button, tests, and the usage.md / invariants.md updates are all
+present, and PLANS-DONE.md already carries the done record for this heading. This copy
+under `## Planned` is a stale duplicate the move left behind — remove it.
+
 **Why:** `AppleMusicErrorKind::Auth` (`src/music_error.rs:46`) already names the
 recovery as "signing in again", but the sign-in flow runs only at boot
 (`apple_music::init_service`); when the user token expires mid-run every fetch
