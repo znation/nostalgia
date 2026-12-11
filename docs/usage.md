@@ -610,7 +610,7 @@ state, AUTO choice, curve, and preset, the equalizer's saved custom preset curve
 while signed out (`recently_played=<id>,<id>,…` one line, ids newest first), the elapsed/remaining readout choice, the visualizer's
 spectrum/scope/hidden mode, the autoscroll song-name choice, the equalizer and library panels' shown/hidden choices, the always-on-top
 choice, the window-shade mode, the window's last screen position, the last-played track, the saved
-MusicKit sign-in token, the track-name format, the fade-out length (`fade_out_secs=<seconds>`),
+MusicKit sign-in token, the last successful Play URL (`last_play_url=<url>`), the track-name format, the fade-out length (`fade_out_secs=<seconds>`),
 the chosen output device (`audio_device=<name>`, written only once you pick a named device),
 the per-song notes the File info panel's `Edit note`
 box saves (`note-<song-id>=<one line>` rows, one per noted song), and the library's top-level browse list (Artists, All
@@ -619,7 +619,8 @@ saves that one) are saved to `$XDG_CONFIG_HOME/nostalgia/settings.ini` (or
 `$HOME/.config/nostalgia/settings.ini`) and restored at the next launch; `NOSTALGIA_SETTINGS_PATH`
 overrides the path. The track-name format is the file's `title_format=` line: the tokens `%a`
 artist, `%t` title, `%n` playlist-number prefix, `%l` formatted length, `%b` album, `%y` release
-year, `%g` genre, and `%%` a literal percent name the current track in both the window title and the LCD's
+year, `%g` genre, `%c` composer, `%d` disc number, `%r` rating (`Explicit` or `Clean`), and `%%` a
+literal percent name the current track in both the window title and the LCD's
 `Now Playing:` line (with a format set, the line carries the whole naming), an unknown token and a
 trailing lone `%` render verbatim instead of failing, and no line keeps the built-in naming the
 player has always shown (`<number><artist> - <title>`, with the number only when the track came
