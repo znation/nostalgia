@@ -802,6 +802,32 @@ mod tests {
         assert!(message.contains("compression"), "{message}");
     }
 
+    // An 8-bit pixel indexes the palette it declares, and a pack can name an
+    // index the palette does not have. That must be a load error naming the
+    // entry, not a panic while the palette is looked up on the update thread.
+    #[test]
+    fn rejects_an_8bit_pixel_index_outside_its_palette() {
+        let main = bmp_8(1, 1, &[FACE], &[1]);
+        let pack = zip_of(&[("main.bmp", &main)]);
+        let error = Skin::load(&pack).unwrap_err();
+        let message = error.to_string();
+        assert!(message.contains("main.bmp"), "{message}");
+        assert!(message.contains("palette index 1"), "{message}");
+    }
+
+    // The declared palette count sizes the palette read, so a count past the
+    // 8-bit ceiling must be refused before any color is read from the entry.
+    #[test]
+    fn rejects_a_palette_declaring_more_than_256_colors() {
+        let mut main = bmp_8(1, 1, &[FACE], &[0]);
+        main[46..50].copy_from_slice(&257u32.to_le_bytes());
+        let pack = zip_of(&[("main.bmp", &main)]);
+        let error = Skin::load(&pack).unwrap_err();
+        let message = error.to_string();
+        assert!(message.contains("main.bmp"), "{message}");
+        assert!(message.contains("257"), "{message}");
+    }
+
     #[test]
     fn rejects_a_pack_over_the_entry_cap() {
         let names: Vec<String> = (0..=MAX_ENTRIES).map(|i| format!("{i}.bin")).collect();
