@@ -32,11 +32,14 @@ pub(in crate::ui) fn sign_in_again(player: &mut WinampPlayer) -> Task<Message> {
 /// The re-authentication sign-in finished: `Ok` means the service stored the
 /// fresh session, so the showing level refetches through the same arms a
 /// startup sign-in runs (`lists::session_ready` — the artists list, plus the
-/// flat list showing, plus the restored-track resolve). A child level whose
-/// fetch named its parent (Albums, Songs, a group's songs) is not refetched by
-/// this path: Back returns to its parent list, and reopening it refetches
-/// against the fresh session. `Err` was already reported by the service;
-/// clearing the pending flag is all the arm adds.
+/// flat list showing, plus the restored-track resolve). It also clears the
+/// latch and the Preferences panel's note, so a panel that signed out and
+/// then signed back in drops the stale `Signed out; using the sample library`
+/// line and saves the fresh token. A child level whose fetch named its parent
+/// (Albums, Songs, a group's songs) is not refetched by this path: Back
+/// returns to its parent list, and reopening it refetches against the fresh
+/// session. `Err` was already reported by the service; clearing the pending
+/// flag is all the arm adds, so the latch and the recovery row stay.
 pub(in crate::ui) fn sign_in_again_finished(
     player: &mut WinampPlayer,
     result: Result<(), AppleMusicError>,
@@ -45,8 +48,9 @@ pub(in crate::ui) fn sign_in_again_finished(
     match result {
         Ok(()) => {
             // A fresh session is always saved, even if this run signed out
-            // before re-authenticating.
+            // before re-authenticating; the signed-out note no longer applies.
             player.signed_out = false;
+            player.preferences_note = None;
             lists::session_ready(player)
         }
         Err(_) => Task::none(),

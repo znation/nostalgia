@@ -302,7 +302,13 @@ stored, a `Sign out` button draws after the device rows: pressing it clears the 
 and the saved `music_kit_user_token=` line (even one this launch reused), shows
 `Signed out; using the sample library`, and switches the browse behind the panel to the sample
 library's artists while leaving the panel open and playback, volume, equalizer, and the current
-preview untouched. Signed out, the row is not drawn; signing in again saves a fresh token. A saved device
+preview untouched. After that sign-out the `Sign out` row is replaced by a `Sign in again` row:
+pressing it reopens the browser sign-in with the same developer token the cleared session
+carried and marks the flow pending, so a second press while it runs does nothing. A successful
+flow restores the signed-in library, drops the signed-out note, and saves a fresh
+`music_kit_user_token=` line; a failed one keeps the row and the note to try again. The developer
+token is kept only in memory, so relaunching after a sign-out still starts on the sample library
+with no saved token. A saved device
 is restored on the next launch; a saved name the backend refuses at launch is logged with its
 error and stays in the settings file. `Close`, a click on the backdrop, or Escape closes the
 panel without saving, and opening any other panel closes it too. The LCD's `O` letter, Alt+O, the options button at the
@@ -455,7 +461,9 @@ requests — wait a bit, then use the panel's Retry button`, and echoes `Retry-A
 reply carries one) stays signed in and only needs the browse panel's Retry button once the
 wait is over. A user who wants a fresh flow
 anyway presses the Preferences panel's `Sign out` row — the only control that clears the saved
-line, on the next settings save — or, without the row, deletes the `music_kit_user_token=` line
+line, on the next settings save; the panel's `Sign in again` row that then appears reopens the
+browser flow with the same developer token — or, without the row, deletes the
+`music_kit_user_token=` line
 (with the variable still set) and relaunches. The
 token is stored unencrypted in the settings file like the rest of its content
 (the settings file is published readable only by its owner, `0600` on Unix,

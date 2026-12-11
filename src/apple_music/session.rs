@@ -8,7 +8,10 @@
 //! [`AppleMusicService::wait_for_session`], and [`AppleMusicService::session`]
 //! is the read the browse queries and save path use. The Preferences panel's
 //! sign-out clears the session through [`AppleMusicService::sign_out`], the
-//! single clear site and the inverse of the insert site.
+//! single clear site and the inverse of the insert site; it first copies the
+//! session's developer token into the service's in-memory
+//! `retained_developer_token`, so the panel's `Sign in again` row can reopen
+//! the browser flow with it.
 
 use crate::music_kit_auth::MusicKitSession;
 use crate::music_kit_auth::{validate_developer_token, validate_user_token};
@@ -72,14 +75,25 @@ impl AppleMusicService {
     /// inverse of [`Self::store_session`]: it takes the same session mutex
     /// with the same poison handling and stores `None`, so every later
     /// [`Self::session`] and [`Self::session_user_token`] read answers none
-    /// and the save path stops writing the saved token. It notifies nothing:
-    /// [`Self::wait_for_session`] waits for a session to arrive, and a waiter
-    /// outliving a sign-out has no library to load.
+    /// and the save path stops writing the saved token. Before clearing, the
+    /// session's developer token is copied into `retained_developer_token`,
+    /// so [`Self::sign_in_again_with`] can reopen the browser flow from the
+    /// panel afterwards; the user token is not retained, so the saved
+    /// sign-in stays cleared. It notifies nothing: [`Self::wait_for_session`]
+    /// waits for a session to arrive, and a waiter outliving a sign-out has
+    /// no library to load.
     pub(crate) fn sign_out(&self) {
         let mut stored = self
             .session
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(session) = stored.as_ref() {
+            let mut retained = self
+                .retained_developer_token
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            *retained = Some(session.developer_token.clone());
+        }
         *stored = None;
     }
 
@@ -148,11 +162,13 @@ impl AppleMusicService {
     }
 
     /// Runs the blocking `MusicKit` sign-in flow again with the developer
-    /// token the stored session carries — the recovery the browse panel's
-    /// `Sign in again` button offers after a mid-run auth rejection
+    /// token the stored session carries, or — when the Preferences panel's
+    /// `Sign out` cleared the session — the token that session left retained
+    /// — the recovery the browse panel's and the Preferences panel's
+    /// `Sign in again` rows offer after a mid-run auth rejection
     /// ([`super::AppleMusicErrorKind::Auth`]: the user token went stale or was
     /// revoked, while the developer token is long-lived, so repeating it is
-    /// correct).
+    /// correct) and after a sign-out.
     ///
     /// Opening the browser and waiting for the loopback callback blocks like a
     /// REST query, so the flow runs on [`threads::sign_in_on_thread`]'s named
@@ -166,28 +182,36 @@ impl AppleMusicService {
     ///
     /// # Errors
     ///
-    /// Returns an [`AppleMusicError`] when no session is stored (there is no
-    /// developer token to repeat the flow with) or when the flow itself fails
-    /// (see [`Self::authenticate`]).
+    /// Returns an [`AppleMusicError`] when neither a session is stored nor a
+    /// developer token was retained (there is no token to repeat the flow
+    /// with) or when the flow itself fails (see [`Self::authenticate`]).
     pub async fn sign_in_again(self) -> Result<(), AppleMusicError> {
         self.sign_in_again_with(browser_sign_in).await
     }
 
     /// [`sign_in_again`](Self::sign_in_again) with an injectable sign-in flow,
     /// so a test drives the re-authentication without a browser and without
-    /// the real thread timing. The stored session's developer token is read
-    /// before the flow runs, so the flow that replaces it cannot run against
-    /// a token it just invalidated.
+    /// the real thread timing. The developer token is read before the flow
+    /// runs, so the flow that replaces it cannot run against a token it just
+    /// invalidated; a stored session's token wins over the retained copy,
+    /// which `sign_out` filled when it cleared the session.
     pub(crate) async fn sign_in_again_with(
         self,
         authorize: impl Fn(&str) -> Result<MusicKitSession, AppleMusicError> + Send + Sync + 'static,
     ) -> Result<(), AppleMusicError> {
-        let Some(stored) = self.session() else {
+        let developer_token = match self.session() {
+            Some(stored) => Some(stored.developer_token),
+            None => self
+                .retained_developer_token
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone(),
+        };
+        let Some(developer_token) = developer_token else {
             return Err(AppleMusicError::new(
                 "cannot sign in again: no developer token is stored",
             ));
         };
-        let developer_token = stored.developer_token;
         let fresh = threads::sign_in_on_thread(move || authorize(&developer_token)).await;
         match &fresh {
             Ok(_) => println!("Apple Music session stored"),

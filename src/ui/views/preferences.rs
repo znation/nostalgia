@@ -59,6 +59,10 @@ pub const PREFERENCES_DEVICE_PENDING_NOTE: &str =
 /// session: the browse behind the panel has switched back to the sample
 /// library and the next save writes no `music_kit_user_token=` line.
 pub const PREFERENCES_SIGN_OUT_LABEL: &str = "Sign out";
+
+/// The recovery row's label after a sign-out: it reopens the browser sign-in
+/// with the developer token the cleared session left retained.
+pub const PREFERENCES_SIGN_IN_LABEL: &str = "Sign in again";
 pub const PREFERENCES_SIGNED_OUT_NOTE: &str = "Signed out; using the sample library";
 
 /// A device button: the current name draws with the OPTIONS menu's row
@@ -88,6 +92,10 @@ pub struct PreferencesState<'a> {
     pub audio_device: Option<&'a str>,
     /// Whether a session is stored, so the panel offers its `Sign out` row.
     pub signed_in: bool,
+    /// Whether this run's `Sign out` cleared the session, so the panel offers
+    /// its `Sign in again` row — the latch after a sign-out, not merely "no
+    /// session". The caller passes `false` while a sign-in is pending.
+    pub signed_out: bool,
     /// A refused fade submit, failed enumeration, refused pick, or pending
     /// device switch, drawn beneath the device rows.
     pub note: Option<&'a str>,
@@ -108,10 +116,12 @@ pub struct PreferencesState<'a> {
 /// present; the device row lists `devices` (a `Default` button when the list
 /// is empty) with `audio_device` highlighted; and the `note` a refused fade
 /// submit, failed enumeration, refused pick, or pending device switch stored
-/// draws beneath the rows when present. When `signed_in` holds, a `Sign out`
-/// button draws after the device rows and publishes [`Message::SignOut`]. No
-/// playback state is touched here; the handlers save the new settings and
-/// forward the pick.
+/// draws beneath the rows when present. When `signed_in` holds and `signed_out`
+/// does not, a `Sign out` button draws after the device rows and publishes
+/// [`Message::SignOut`]; when `signed_out` holds instead, a `Sign in again`
+/// button draws there and publishes [`Message::SignInAgain`], so the two rows
+/// never draw together. No playback state is touched here; the handlers save
+/// the new settings and forward the pick.
 pub fn view_preferences_overlay<'a>(
     base: Element<'a, Message>,
     state: PreferencesState<'a>,
@@ -158,9 +168,15 @@ pub fn view_preferences_overlay<'a>(
         }
     }
     content = content.push(device_rows);
-    if state.signed_in {
+    if state.signed_in && !state.signed_out {
         content = content
             .push(Row::new().push(labeled_button(PREFERENCES_SIGN_OUT_LABEL, Message::SignOut)));
+    }
+    if state.signed_out {
+        content = content.push(Row::new().push(labeled_button(
+            PREFERENCES_SIGN_IN_LABEL,
+            Message::SignInAgain,
+        )));
     }
     if let Some(note) = state.note {
         content = content.push(Text::new(note).color(theme::text()));

@@ -66,6 +66,7 @@ pub(super) fn apply_overlays<'a>(
                 skin_note: player.preferences_skin_note.as_deref(),
                 signed_in: player.apple_music_service.session().is_some()
                     && !player.sign_in_pending,
+                signed_out: player.signed_out && !player.sign_in_pending,
             },
         )
     } else if player.note_edit_open && player.file_info_visible && !player.shaded {

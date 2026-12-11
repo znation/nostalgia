@@ -4876,15 +4876,26 @@ no transport, volume, equalizer, or current-track state and leaves the panel ope
 writes no `music_kit_user_token=` line while that latch holds, even over a token the launch
 adopted; a finished `Sign in again` `Ok` clears the latch so a fresh session is saved. With no
 session stored the row is not drawn, and a press while the panel is closed or a sign-in is
-pending changes no session and no latch. A run that never presses the row keeps saving the
+pending changes no session and no latch. After the press, while the latch holds and no sign-in is
+pending, the panel draws a `Sign in again` row instead of `Sign out` (the two never draw
+together): pressing it marks a sign-in pending and schedules one browser flow that runs with the
+developer token `sign_out` retained in memory from the cleared session (a stored session's token
+wins when one exists, and no retained token leaves the existing missing-token error and runs no
+flow). A successful reply stores the fresh session, clears the latch and the signed-out note,
+keeps the panel open, and lets the next save write the fresh token; a failed reply keeps the
+latch, the note, and the row. The retained token is an in-memory copy only — never written to the
+settings file, never logged — so a relaunch after a sign-out still starts on the sample library
+with no saved token. A run that never presses the row keeps saving the
 adopted token.
 
-**Enforced by.** `AppleMusicService::sign_out` in `src/apple_music/session.rs`;
+**Enforced by.** `AppleMusicService::sign_out`, `sign_in_again_with`, and the
+`retained_developer_token` field in `src/apple_music.rs` and `src/apple_music/session.rs`;
 `WinampPlayer::signed_out` and `persist_settings_if_changed` in `src/ui/player.rs` and
 `src/ui/player/persist.rs`; `handlers::preferences::sign_out`; the `Ok` arm of
 `handlers::browse::sign_in::sign_in_again_finished`; `views::PREFERENCES_SIGN_OUT_LABEL`,
-`PREFERENCES_SIGNED_OUT_NOTE`, `PreferencesState::signed_in`, and `view_preferences_overlay`; and
-the `signed_in` value `screen::overlay::apply_overlays` passes.
+`PREFERENCES_SIGN_IN_LABEL`, `PREFERENCES_SIGNED_OUT_NOTE`, `PreferencesState::signed_in`,
+`PreferencesState::signed_out`, and `view_preferences_overlay`; and the `signed_in` and
+`signed_out` values `screen::overlay::apply_overlays` passes.
 
 **Pinned by.**
 - `sign_out_clears_the_session_and_its_saved_token` (in `src/apple_music/tests/threads_and_session.rs`)
@@ -4892,9 +4903,15 @@ the `signed_in` value `screen::overlay::apply_overlays` passes.
 - `preferences_sign_out_clears_the_session_and_the_saved_token` (in `src/ui/tests/preferences_tests.rs`)
 - `an_adopted_token_survives_saves_without_a_sign_out` (in `src/ui/tests/preferences_tests.rs`)
 - `sign_out_with_the_panel_closed_or_a_sign_in_pending_is_a_noop` (in `src/ui/tests/preferences_tests.rs`)
+- `sign_in_again_after_sign_out_repeats_the_retained_developer_token` (in `src/apple_music/tests/threads_and_session.rs`)
+- `sign_out_without_a_session_retains_no_developer_token` (in `src/apple_music/tests/threads_and_session.rs`)
+- `signing_in_again_after_signing_out_restores_the_session_and_the_panel` (in `src/ui/tests/preferences_tests.rs`)
+- `a_failed_sign_in_again_after_signing_out_keeps_the_recovery_row` (in `src/ui/tests/preferences_tests.rs`)
 - `preferences_overlay_draws_sign_out_only_when_signed_in` (in `src/ui/views/tests/chrome.rs`)
+- `preferences_overlay_draws_sign_in_again_only_after_signing_out` (in `src/ui/views/tests/chrome.rs`)
 
-**History.** Added 2026-12-11 with the Preferences sign-out row.
+**History.** Added 2026-12-11 with the Preferences sign-out row. Extended 2026-12-11 with the
+in-memory retained developer token and the `Sign in again` recovery row.
 
 ## Service failure reporting
 

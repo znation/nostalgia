@@ -285,6 +285,7 @@ fn preferences_element() -> Element<'static, Message> {
             devices: &[],
             audio_device: None,
             signed_in: false,
+            signed_out: false,
             note: None,
             skin_note: None,
         },
@@ -485,6 +486,7 @@ fn preferences_overlay_draws_device_names_and_publishes_a_pick() {
             devices: &devices,
             audio_device: Some("Headphones"),
             signed_in: false,
+            signed_out: false,
             note: None,
             skin_note: None,
         },
@@ -524,6 +526,7 @@ fn preferences_overlay_draws_the_skin_row_and_its_note() {
             devices: &[],
             audio_device: None,
             signed_in: false,
+            signed_out: false,
             note: None,
             skin_note: Some(super::super::preferences::PREFERENCES_SKIN_RESTART_NOTE),
         },
@@ -556,6 +559,7 @@ fn preferences_overlay_draws_sign_out_only_when_signed_in() {
                 devices: &[],
                 audio_device: None,
                 signed_in,
+                signed_out: false,
                 note: None,
                 skin_note: None,
             },
@@ -588,6 +592,67 @@ fn preferences_overlay_draws_sign_out_only_when_signed_in() {
     );
 }
 
+// The `Sign in again` row draws only after a sign-out latch, never beside the
+// `Sign out` row, and a press publishes the sign-in message.
+#[test]
+fn preferences_overlay_draws_sign_in_again_only_after_signing_out() {
+    fn element(signed_in: bool, signed_out: bool) -> Element<'static, Message> {
+        let base: Element<'_, Message> = fill_base();
+        super::super::view_preferences_overlay(
+            base,
+            super::super::PreferencesState {
+                fade_text: "2",
+                title_text: "%a - %t",
+                skin_text: "",
+                devices: &[],
+                audio_device: None,
+                signed_in,
+                signed_out,
+                note: None,
+                skin_note: None,
+            },
+        )
+    }
+
+    let mut signed_out = element(false, true);
+    let mut renderer = layout_capture::headless_renderer();
+    let capture = layout_capture::capture_text(&mut signed_out, &renderer);
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.contains(&super::super::preferences::PREFERENCES_SIGN_IN_LABEL),
+        "the latch must draw the sign-in recovery row: {texts:?}"
+    );
+    assert!(
+        !texts.contains(&super::super::preferences::PREFERENCES_SIGN_OUT_LABEL),
+        "the sign-out row must not draw beside the recovery row: {texts:?}"
+    );
+    let bounds = capture.find(super::super::preferences::PREFERENCES_SIGN_IN_LABEL);
+    let point = iced::Point::new(bounds.center_x(), bounds.center_y());
+    let messages = layout_capture::click_at(signed_out, &mut renderer, point);
+    assert!(
+        matches!(messages.as_slice(), [Message::SignInAgain]),
+        "the recovery row must publish SignInAgain: {messages:?}"
+    );
+
+    let mut signed_in = element(true, false);
+    let capture =
+        layout_capture::capture_text(&mut signed_in, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        !texts.contains(&super::super::preferences::PREFERENCES_SIGN_IN_LABEL),
+        "a stored session must omit the recovery row: {texts:?}"
+    );
+
+    let mut neither = element(false, false);
+    let capture = layout_capture::capture_text(&mut neither, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        !texts.contains(&super::super::preferences::PREFERENCES_SIGN_IN_LABEL)
+            && !texts.contains(&super::super::preferences::PREFERENCES_SIGN_OUT_LABEL),
+        "no session and no latch must draw neither row: {texts:?}"
+    );
+}
+
 // A refused submit's inline note draws beneath the box; `Close` and the
 // backdrop each publish the panel's own toggle.
 #[test]
@@ -602,6 +667,7 @@ fn preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop() 
             devices: &[],
             audio_device: None,
             signed_in: false,
+            signed_out: false,
             note: Some(super::super::preferences::PREFERENCES_INVALID_NOTE),
             skin_note: None,
         },

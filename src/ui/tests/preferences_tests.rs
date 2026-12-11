@@ -732,3 +732,96 @@ fn sign_out_with_the_panel_closed_or_a_sign_in_pending_is_a_noop() {
     assert_eq!(player.preferences_note, None);
     assert_eq!(player.current_view, CurrentView::Albums);
 }
+
+// After a sign-out the panel offers `Sign in again`: the press marks a flow
+// pending and schedules one task, and a successful reply clears the latch and
+// the signed-out note, keeps the panel open, and lets the next save write the
+// fresh token.
+#[test]
+fn signing_in_again_after_signing_out_restores_the_session_and_the_panel() {
+    let (_recording, mut player, _state) = player_with_preferences_open();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player
+        .apple_music_service
+        .seed_session("ey1.dev.ey", "ey1.user.ey")
+        .unwrap();
+
+    let _ = update(&mut player, Message::SignOut);
+    assert!(player.apple_music_service.session().is_none());
+    assert!(player.signed_out);
+    assert_eq!(
+        player.preferences_note.as_deref(),
+        Some(PREFERENCES_SIGNED_OUT_NOTE)
+    );
+
+    let task = update(&mut player, Message::SignInAgain);
+    assert!(player.sign_in_pending);
+    assert_eq!(task.units(), 1, "the press must schedule the browser flow");
+    let again = update(&mut player, Message::SignInAgain);
+    assert_eq!(
+        again.units(),
+        0,
+        "a second press while pending must schedule nothing"
+    );
+
+    // The real flow stores its fresh session before replying `Ok`; seed one so
+    // the reply sees the same service state.
+    player
+        .apple_music_service
+        .seed_session("ey1.dev.ey", "ey1.fresh.ey")
+        .unwrap();
+    let _refetch = update(&mut player, Message::SignInAgainFinished(Ok(())));
+
+    assert!(!player.sign_in_pending);
+    assert!(!player.signed_out, "a successful flow must clear the latch");
+    assert_eq!(
+        player.preferences_note, None,
+        "the signed-out note must not remain under a signed-in panel"
+    );
+    assert!(player.preferences_open, "the panel must stay open");
+
+    let _ = update(&mut player, Message::ToggleTimeDisplay);
+    let snapshot = store
+        .snapshots()
+        .last()
+        .cloned()
+        .expect("the save must write a snapshot");
+    assert_eq!(snapshot.music_kit_user_token(), Some("ey1.fresh.ey"));
+    assert!(
+        snapshot
+            .to_text()
+            .contains("music_kit_user_token=ey1.fresh.ey")
+    );
+}
+
+// A failed recovery flow leaves the latch, the signed-out note, and the
+// recovery row in place once the pending flag clears.
+#[test]
+fn a_failed_sign_in_again_after_signing_out_keeps_the_recovery_row() {
+    let (_recording, mut player, _state) = player_with_preferences_open();
+    player
+        .apple_music_service
+        .seed_session("ey1.dev.ey", "ey1.user.ey")
+        .unwrap();
+    let _ = update(&mut player, Message::SignOut);
+    let _task = update(&mut player, Message::SignInAgain);
+
+    let _ = update(
+        &mut player,
+        Message::SignInAgainFinished(Err(crate::music_error::AppleMusicError::new("flow failed"))),
+    );
+
+    assert!(!player.sign_in_pending);
+    assert!(player.signed_out, "a failed flow must keep the latch");
+    assert!(player.apple_music_service.session().is_none());
+    assert_eq!(
+        player.preferences_note.as_deref(),
+        Some(PREFERENCES_SIGNED_OUT_NOTE)
+    );
+    assert!(player.preferences_open);
+    assert!(
+        player.signed_out && !player.sign_in_pending,
+        "the recovery row returns once the pending flag clears"
+    );
+}

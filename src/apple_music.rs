@@ -89,6 +89,13 @@ impl Reporter for StdReporter {
 #[derive(Clone)]
 pub struct AppleMusicService {
     session: Arc<std::sync::Mutex<Option<MusicKitSession>>>,
+    /// The developer token the last cleared session carried, so the
+    /// Preferences panel's `Sign in again` row can reopen the browser flow
+    /// after [`AppleMusicService::sign_out`] emptied the session. It is an
+    /// in-memory copy only — never persisted and never logged — and
+    /// [`AppleMusicService::sign_in_again_with`] prefers a stored session's
+    /// token over it.
+    retained_developer_token: Arc<std::sync::Mutex<Option<String>>>,
     /// Fires when [`AppleMusicService::authenticate_with`] stores a session.
     /// [`AppleMusicService::wait_for_session`] awaits it, so a session that
     /// lands after the UI's first browse fetch still triggers a re-fetch.
@@ -266,6 +273,7 @@ impl AppleMusicService {
     ) -> Self {
         Self {
             session: Arc::new(std::sync::Mutex::new(None)),
+            retained_developer_token: Arc::new(std::sync::Mutex::new(None)),
             session_ready: Arc::new(tokio::sync::Notify::new()),
             rest: Arc::new(rest::RestLibrary::new(transport)),
             state,

@@ -342,6 +342,55 @@ fn sign_out_clears_the_session_and_its_saved_token() {
     assert_eq!(service.session_user_token(), None);
 }
 
+// A sign-out retains the cleared session's developer token in memory, so the
+// Preferences panel's `Sign in again` row can reopen the browser flow: the
+// flow receives that token and its fresh session is stored over the cleared
+// one.
+#[tokio::test]
+async fn sign_in_again_after_sign_out_repeats_the_retained_developer_token() {
+    let service = test_service();
+    service.seed_session("ey1.dev.ey", "ey1.user.ey").unwrap();
+    service.sign_out();
+    assert_eq!(service.session(), None);
+
+    let seen = Arc::new(std::sync::Mutex::new(None));
+    let seen_in_flow = Arc::clone(&seen);
+    service
+        .clone()
+        .sign_in_again_with(move |token| {
+            *seen_in_flow.lock().unwrap() = Some(token.to_string());
+            Ok(rest_session())
+        })
+        .await
+        .unwrap();
+
+    assert_eq!(
+        seen.lock().unwrap().as_deref(),
+        Some("ey1.dev.ey"),
+        "the flow must run with the developer token the cleared session carried"
+    );
+    assert_eq!(service.session(), Some(rest_session()));
+}
+
+// A sign-out with no session to clear retains no developer token, so the
+// missing-token error path stays intact and no flow runs.
+#[tokio::test]
+async fn sign_out_without_a_session_retains_no_developer_token() {
+    let service = test_service();
+    service.sign_out();
+
+    let error = service
+        .clone()
+        .sign_in_again_with(|_| panic!("no retained token means no flow to run"))
+        .await
+        .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "cannot sign in again: no developer token is stored"
+    );
+}
+
 // Signing out before any session was stored is a no-op, and a later sign-in
 // still stores normally.
 #[test]
