@@ -22,8 +22,9 @@ fn spectrum_bands_peak_at_the_matching_band_for_a_sine() {
     );
 }
 
-// An empty window or an unreported (zero) sample rate has nothing to analyze,
-// so the bands read zero rather than dividing by zero into NaN.
+// An empty window has nothing to analyze, so the bands read zero rather than
+// dividing by zero into NaN. An unreported (zero) sample rate reads zero too:
+// every band sits at or above its Nyquist.
 #[test]
 fn spectrum_bands_read_zero_without_samples_or_a_sample_rate() {
     assert_eq!(spectrum_bands(&[], 44_100), [0.0; BAND_COUNT]);

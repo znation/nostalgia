@@ -4521,9 +4521,11 @@ oscilloscope waveform (`Spectrum::wave`: one decimated sample per analyzer bin, 
 `-1.0..=1.0` around silence's zero)
 only while a preview is loaded, computed from the samples the
 worker actually pulls through `audio::meter::MeterSource`; those samples reach the equalizer,
-balance, and output unchanged. A band at or above Nyquist reads zero, as do silence and an empty
-window, and so does an analyzer bin centered at or above Nyquist. A seek clears the recorded window without resetting the partial downmix frame, so the
-sample rodio leaves on the same channel stays in phase; a seek the backend rejects leaves the
+balance, and output unchanged. A band at or above Nyquist reads zero, as do silence, an empty
+window, and an unreported (zero) sample rate, and so does an analyzer bin centered at or above
+Nyquist; a push with a zero channel count is dropped before it can form a frame, leaving the
+window untouched. A seek clears the recorded window without resetting the partial downmix frame,
+so the sample rodio leaves on the same channel stays in phase; a seek the backend rejects leaves the
 recorded window untouched, so a failed seek does not blank the audio still playing. A player that
 has not appended a preview
 reports nothing, so Stop and a new selection cannot report the previous preview's spectrum. The
@@ -4565,6 +4567,8 @@ markers at fixed width for the `VisualizerMode` it is given, while `views::visib
 **Pinned by.**
 - `spectrum_bands_peak_at_the_matching_band_for_a_sine` (in `src/audio/tests/sources.rs`)
 - `spectrum_bands_zero_a_band_at_or_above_nyquist` (in `src/audio/tests/sources.rs`)
+- `spectrum_bands_read_zero_without_samples_or_a_sample_rate` (in `src/audio/tests/sources.rs`)
+- `meter_push_ignores_a_zero_channel_count` (in `src/audio/tests/sources.rs`)
 - `spectrum_analyzer_bars_light_the_bin_matching_the_sine` (in `src/audio/tests/sources.rs`)
 - `spectrum_analyzer_bars_read_zero_without_a_representable_tone` (in `src/audio/tests/sources.rs`)
 - `spectrum_waveform_decimates_one_sample_per_column` (in `src/audio/tests/sources.rs`)
