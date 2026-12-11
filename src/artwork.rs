@@ -480,6 +480,18 @@ mod tests {
         bytes
     }
 
+    /// A JPEG start-of-image, then `segment`, then a SOF0 frame header naming
+    /// `width` and `height`, so a test can put a segment ahead of the frame
+    /// header the scanner must find. [`jpeg_header`] builds a whole minimal
+    /// JPEG, so only its SOI and its frame header are kept around `segment`.
+    fn jpeg_with_leading_segment(segment: &[u8], width: u16, height: u16) -> Vec<u8> {
+        let frame = jpeg_header(width, height);
+        let mut bytes = frame[..2].to_vec();
+        bytes.extend_from_slice(segment);
+        bytes.extend_from_slice(&frame[2..]);
+        bytes
+    }
+
     /// A PNG signature and IHDR chunk carrying `width` and `height`; the
     /// dimension guard needs no later chunk or CRC.
     fn png_header(width: u32, height: u32) -> Vec<u8> {
@@ -541,6 +553,43 @@ mod tests {
                 panic!("a {label} at the dimension cap must pass: {error}")
             });
         }
+    }
+
+    // Real JPEGs carry an APP0/JFIF segment before the frame header. The
+    // scanner skips each earlier segment by its own length, so it must find
+    // the SOF0 after that segment instead of refusing the body as malformed.
+    #[test]
+    fn jpeg_dimensions_finds_the_frame_header_after_an_app_segment() {
+        let mut segment = vec![0xFF, 0xE0, 0x00, 0x10];
+        segment.extend_from_slice(b"JFIF\0\x01\x01\0\0\x01\0\x01\0\0");
+        assert_eq!(segment.len(), 18, "APP0 carries its 16-byte length worth");
+
+        let bytes = jpeg_with_leading_segment(&segment, 640, 480);
+        assert_eq!(jpeg_dimensions(&bytes), Some((640, 480)));
+    }
+
+    // A marker may be preceded by any number of 0xFF fill bytes, and TEM
+    // (0x01) carries no length. The walk must step over both without
+    // misreading the fill byte as the frame header.
+    #[test]
+    fn jpeg_dimensions_skips_fill_bytes_and_a_standalone_marker() {
+        // One fill 0xFF, then TEM (0xFF 0x01), then the SOF0 the helper adds.
+        let segment = [0xFF, 0xFF, 0x01];
+        let bytes = jpeg_with_leading_segment(&segment, 320, 200);
+        assert_eq!(jpeg_dimensions(&bytes), Some((320, 200)));
+    }
+
+    // DHT (0xC4) shares the SOF marker range but is not a frame header. The
+    // scanner must skip its segment by its declared length and read the
+    // dimensions from the real SOF0 after it; mistaking DHT for a frame header
+    // would return the payload bytes as 256x256 instead.
+    #[test]
+    fn jpeg_dimensions_ignores_a_non_frame_marker_in_the_sof_range() {
+        // Marker 0xFFC4, length 8 (2 length bytes + 6 payload bytes). The
+        // payload is chosen so a mistaken SOF read would find 256x256.
+        let segment = [0xFF, 0xC4, 0x00, 0x08, 0x00, 0x01, 0x00, 0x01, 0x00, 0x01];
+        let bytes = jpeg_with_leading_segment(&segment, 640, 480);
+        assert_eq!(jpeg_dimensions(&bytes), Some((640, 480)));
     }
 
     #[test]
