@@ -1,6 +1,6 @@
 //! The transient options menu: a modal overlay listing the app's existing on/off choices plus the
-//! Autoscroll song name row, the Manual playlist advance, Back 5 seconds, Fwd 5 seconds, Start of
-//! list, End of list, Jump to time, Jump to file, File info, and
+//! Autoscroll song name row, the Manual playlist advance, 10 songs back, 10 songs forward, Back 5
+//! seconds, Fwd 5 seconds, Start of list, End of list, Jump to time, Jump to file, File info, and
 //! About rows, each applying that choice and closing the menu like a Winamp menu item. Its
 //! highlight is layout-only and unpersisted.
 
