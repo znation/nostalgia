@@ -14,7 +14,7 @@
 
 use iced::Task;
 
-use crate::ui::loading::play_url_failure_report;
+use crate::ui::loading::{RequestGeneration, play_url_failure_report};
 use crate::ui::views::PLAY_URL_EMPTY_NOTE;
 use crate::ui::views::PLAY_URL_INPUT_ID;
 use crate::ui::{Message, WinampPlayer};
@@ -91,10 +91,19 @@ pub(in crate::ui) fn play_url_submitted(player: &mut WinampPlayer) -> Task<Messa
     begin_position_transition(player);
     player.play_url_epoch += 1;
     let submission = player.play_url_epoch;
+    // A later submit must win even when this task is polled after it: both
+    // reach the service's transport lock in either order, so the service gets
+    // the same generation guard a row selection's play uses.
+    let generation = RequestGeneration::issue(&player.plays_generation);
     let service = player.apple_music_service.clone();
     let log_url = url.clone();
     Task::perform(
-        async move { service.play_url(&url).await.map_err(|err| err.to_string()) },
+        async move {
+            service
+                .play_url(&url, || generation.is_current())
+                .await
+                .map_err(|err| err.to_string())
+        },
         move |settled| {
             if let Err(report) = &settled {
                 eprintln!("{}", play_url_failure_report(&log_url, report));

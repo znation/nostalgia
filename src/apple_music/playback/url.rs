@@ -17,22 +17,32 @@ impl AppleMusicService {
     /// `url:<url>`, the playback log line is the same shape as [`Self::play_track`],
     /// and the backend is started at the sliders' values.
     ///
-    /// This is a plain "play", not a selection: no generation guard, no
-    /// history recording — a new URL is not a new row, and a later selection
-    /// still wins through its own guard. On backend failure the playing flag
-    /// is rolled back, mirroring `play_track`.
+    /// This is a plain "play", not a selection: no history recording — a new
+    /// URL is not a new row. `is_current` guards the commit the same way
+    /// `play_track`'s does: two submits' tasks can reach the transport lock in
+    /// either order, so an older URL whose task is polled late must not commit
+    /// over the newer one the user submitted after it. On backend failure the
+    /// playing flag is rolled back, mirroring `play_track`: only when no newer
+    /// play has replaced this one.
     ///
     /// # Errors
     ///
     /// Returns an [`AppleMusicError`] when `url` is blank/non-https/internal
     /// or the backend cannot start the URL.
-    pub async fn play_url(&self, url: &str) -> Result<(), AppleMusicError> {
+    pub async fn play_url(
+        &self,
+        url: &str,
+        is_current: impl Fn() -> bool,
+    ) -> Result<(), AppleMusicError> {
         ensure_preview_url_is_valid(Some(url))?;
 
         let track_id = format!("url:{url}");
 
         let mut transport = self.transport.lock().await;
         let mut state = self.state.lock().await;
+        if !is_current() {
+            return Ok(());
+        }
         state.current_track = Some(track_id.clone());
         state.play();
         // The gain, balance, and equalizer curve to start at, read before the
@@ -55,7 +65,9 @@ impl AppleMusicService {
             .and_then(|()| self.audio.play(url));
         if let Err(error) = started {
             let mut state = self.state.lock().await;
-            state.stop();
+            if is_current() {
+                state.stop();
+            }
             transport.last_url = None;
             return Err(error);
         }

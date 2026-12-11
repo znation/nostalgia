@@ -5,6 +5,26 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Play URL panel: an older submit polled late can play over the newer URL (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** Submit URL A, then URL B before A's task settles. Both tasks can reach
+`AppleMusicService::play_url` in either order; if A's task is polled after B's, A commits last,
+so the backend plays A while the panel closed for B (the UI epoch treats B as the current submit).
+
+**Repro.** `a_late_earlier_submit_does_not_override_the_newer_url` (in
+`src/ui/tests/play_url_tests.rs`): submit two URLs without driving the first task, drive the
+newer submit's task and its settle, then drive the older task; before the fix the recorded plays
+were `[new, old]` and `current_track` was `url:old`.
+
+**Cause.** `play_url` took no generation guard, unlike `play_track`; the transport lock serialized
+the calls but not the tasks' poll order. Each accepted submit now issues a `RequestGeneration`
+over `WinampPlayer::plays_generation`, and `play_url` checks it under the locks before committing
+or rolling back.
+
+**Validation gap:** unclear-invariant — the guarantee that the latest Play URL submit wins
+regardless of task completion order was not recorded or tested; the `## Play URL panel` section
+in `docs/invariants.md` now pins it.
+
 ### OPTIONS menu: Enter on the Play URL row does nothing (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** With the OPTIONS menu open, move the highlight to `Play URL...` and press Enter:

@@ -161,6 +161,50 @@ fn https_submit_plays_and_the_settled_success_closes_the_panel() {
     }
 }
 
+// Two submits' tasks can reach the service in either order. When the newer
+// submit's task lands first and an older one is polled afterwards, the older
+// URL must not commit over the newer one: the service's generation guard sees
+// the later request and drops the stale play, so the backend's last play and
+// the current track both name the newer URL.
+#[test]
+fn a_late_earlier_submit_does_not_override_the_newer_url() {
+    let (recording, mut player, state) = player_with_play_url_open();
+
+    let old_url = "https://example.com/old".to_string();
+    let _ = update(&mut player, Message::PlayUrlChanged(old_url.clone()));
+    let old_task = update(&mut player, Message::PlayUrlSubmitted);
+
+    let new_url = "https://example.com/new".to_string();
+    let _ = update(&mut player, Message::PlayUrlChanged(new_url.clone()));
+    let new_task = update(&mut player, Message::PlayUrlSubmitted);
+
+    // The newer submit lands first; the older task completes after it, as a
+    // task the executor polled late would.
+    let settled = futures::executor::block_on(task_output(new_task, "new play url"));
+    let _ = update(&mut player, settled);
+    let settled = futures::executor::block_on(task_output(old_task, "old play url"));
+    let _ = update(&mut player, settled);
+
+    let plays: Vec<String> = recording
+        .calls()
+        .into_iter()
+        .filter_map(|call| match call {
+            AudioCall::Play(url) => Some(url),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        plays,
+        vec![new_url.clone()],
+        "only the newer submit may reach the backend: {plays:?}"
+    );
+    assert_eq!(
+        state.blocking_lock().current_track.as_deref(),
+        Some(format!("url:{new_url}").as_str()),
+        "the newer submit must stay the current track"
+    );
+}
+
 // An `http://` submit leaves the panel open with the same wording `play_url`
 // reports for an invalid preview URL — the error's `Display` text as the
 // note — and the backend records no call. The submit still holds the poll

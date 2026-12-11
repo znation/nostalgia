@@ -3549,7 +3549,13 @@ library does not name, such as an internet radio stream:
   `Display` text, and the id of the panel session that submitted it — echoing a failure to
   stderr first through `loading::play_url_failure_report` (the same report shape the transport
   failures use). Opening the panel and each accepted submit bump `play_url_epoch`, so a reopen or
-  a newer submit makes the older task's id stale.
+  a newer submit makes the older task's id stale. Each accepted submit also issues a
+  `loading::RequestGeneration` over `WinampPlayer::plays_generation`, exactly as a row selection
+  does. The service's `play_url` checks that guard while holding the transport and state locks:
+  a submit whose task reaches the lock after a newer request must return without committing the
+  track or starting its URL, because two submits' tasks can reach the lock in either order. Its
+  backend-failure rollback is guarded the same way, so an older failure cannot clear a newer
+  play's playing flag.
 - A non-blank submit takes the steps a row selection takes before its play: it ends a running
   fade-out through `fade::cancel_fade_out` and re-sends the saved volume, then resets the
   position readout through `reset_position_readout` (bumping `position_epoch`, so in-flight poll
@@ -3589,6 +3595,7 @@ and the overlay assembly in `src/ui/screen/overlay.rs`.
 - `settled_after_the_panel_closed_is_a_noop` (in `src/ui/tests/play_url_tests.rs`)
 - `a_settle_from_before_a_reopen_changes_nothing_in_the_new_session` (in `src/ui/tests/play_url_tests.rs`)
 - `settled_failure_keeps_the_panel_open_with_the_report` (in `src/ui/tests/play_url_tests.rs`)
+- `a_late_earlier_submit_does_not_override_the_newer_url` (in `src/ui/tests/play_url_tests.rs`)
 - `play_url_overlay_draws_its_heading_and_buttons_without_delete` (in `src/ui/views/tests/chrome.rs`)
 - `play_url_overlay_draws_a_stored_note` (in `src/ui/views/tests/chrome.rs`)
 - `play_url_overlay_buttons_and_backdrop_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
