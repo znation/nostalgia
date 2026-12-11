@@ -16,7 +16,7 @@ use crate::apple_music::AppleMusicService;
 use crate::library::Song;
 use crate::ui::loading::query_into;
 use crate::ui::loading::{replay_failure_report, replay_missing_report};
-use crate::ui::{Message, ReplayLookup, WinampPlayer, views};
+use crate::ui::{CurrentView, Message, ReplayLookup, WinampPlayer, views};
 use iced::Task;
 
 /// Resolves the replay id through the service's library seam. A failed
@@ -212,9 +212,15 @@ pub(in crate::ui) fn resolve_recently_played(player: &mut WinampPlayer) -> Task<
 /// a session was stored) is skipped: the signed-in view fetches the
 /// service's own list and the restored rows would be dropped anyway.
 ///
-/// Nothing else changes: no fetch, no view switch, no transport state — the
-/// list stays put until the user opens Recently Played, whose signed-out
-/// arm shows `newest_first`.
+/// A launch that restored the Recently Played view opened it before this
+/// answer landed (the boot's `restore_view` runs the show with the played
+/// list still empty), so the showing list holds the sample stand-in or a
+/// fetch still in flight: the answer restates it from the restored rows, the
+/// same clear-then-store a reopen runs, and issues a newer request
+/// generation so a sample-fetch reply that lands afterwards is dropped
+/// instead of overwriting the restored rows. No fetch and no transport
+/// state either way, and nothing restated when every saved id went
+/// unanswerable.
 pub(in crate::ui) fn recently_played_resolved(
     player: &mut WinampPlayer,
     songs: Vec<Option<Song>>,
@@ -243,6 +249,12 @@ pub(in crate::ui) fn recently_played_resolved(
     player.played_songs.restore(songs);
     for song in mid_flight_plays {
         player.played_songs.record(song);
+    }
+    if player.current_view == CurrentView::RecentlyPlayed && !player.played_songs.is_empty() {
+        // The restatement replaces whatever the boot's show fetched, so the
+        // in-flight request is superseded and its reply must not store.
+        let _ = player.recently_played.begin_fetch();
+        return crate::ui::handlers::browse::lists::show_recently_played(player);
     }
     Task::none()
 }

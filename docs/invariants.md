@@ -473,7 +473,9 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 **Guarantee.** While no MusicKit session is stored, the Recently Played button shows the songs
 whose plays committed this run, newest first, numbered like every other song list, refreshed on
 every reopen; with nothing played yet — and after a relaunch until the saved list's restore
-answers — it shows the service seam's sample stand-in instead. A committed play whose track is
+answers — it shows the service seam's sample stand-in instead, and the answer restates a
+showing Recently Played list from the restored rows (a boot fetch's reply that lands afterwards
+is superseded and dropped). A committed play whose track is
 absent from the showing list feeds the play history only. A fetch issued for the list the signed-out
 store replaced cannot overwrite the played rows when its reply lands later. The list is persisted in the settings
 file, one `recently_played=` line of ids newest first, written only when non-empty; a blank,
@@ -488,8 +490,8 @@ keeping the line-based file whole (the play seams have no naming panel to refuse
 seed, the boot resolves each saved id through the read-only `resolve_songs` (in save order, the
 reply's rows lining up with the ids) and records only the answerable rows through the same
 `record` the play path uses — the cap and replay dedupe apply during the merge, and a play that
-committed while the restore was in flight keeps its row and its newest position, even when the
-snapshot cannot name its song: the restore reply re-records every play recorded since the boot
+committed while the restore was in flight keeps its row and its newest position, whether or not
+the saved list named it: the restore reply re-records every play recorded since the boot
 on top of the walk's answer, so a mid-restore play is not dropped below the restored rows. A relaunch with
 a stored session restores nothing, because the view fetches the service's own list; a sign-in
 racing the restore drops the restored rows and keeps the fetch. An id the launch cannot answer
@@ -511,9 +513,10 @@ replays dedupe and the cap holds mid-restore;
 `handlers::playback::resolve::resolve_recently_played` resolves the seed only when no session is stored
 and the seed is non-empty, and never re-issues at `session_ready`;
 `handlers::playback::resolve::recently_played_resolved` skips a restore whose session landed under it,
-and re-records the mid-restore plays on top of the walk's answer (the resolve is the only
+re-records the mid-restore plays on top of the walk's answer (the resolve is the only
 non-live writer of the rows, so the rows standing before the reply are exactly the plays
-committed since the boot);
+committed since the boot), and restates a showing Recently Played list from the restored rows
+with a newer request generation, so a boot fetch's reply cannot overwrite them;
 `WinampPlayer::recently_played_seeded` feeds `persist_settings_if_changed` when the rows are
 empty (seed parity); while `recently_played_restore_pending` stands — set at the resolve's
 issue, cleared whatever the reply holds — that persist composes the seed's rows underneath
@@ -547,6 +550,8 @@ non-empty, and fetches otherwise.
 - `recently_played_resolved_stores_the_answered_rows_in_play_order` (in `src/ui/tests/recently_played_tests.rs`)
 - `recently_played_resolved_drops_unanswerable_ids` (in `src/ui/tests/recently_played_tests.rs`)
 - `recently_played_resolved_skips_once_a_session_is_stored` (in `src/ui/tests/recently_played_tests.rs`)
+- `recently_played_resolved_refreshes_the_showing_restored_view` (in `src/ui/tests/recently_played_tests.rs`)
+- `a_boot_sample_fetch_reply_is_dropped_after_the_restore` (in `src/ui/tests/recently_played_tests.rs`)
 - `a_mid_restore_play_persists_the_seed_rows_with_the_play_on_top` (in `src/ui/tests/settings_tests.rs`)
 - `boot_resolves_the_saved_recently_played_after_the_last_played_track` (in `src/ui/tests/recently_played_tests.rs`)
 - `session_arrival_refetches_the_showing_played_list_and_drops_the_played_rows` (in `src/ui/tests/recently_played_tests.rs`)

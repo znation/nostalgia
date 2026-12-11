@@ -428,6 +428,66 @@ fn recently_played_resolved_keeps_a_play_committed_mid_restore_newest() {
     );
 }
 
+// A launch that saved the Recently Played browse view opens it at boot,
+// before the saved ids' resolve answers, so it shows the sample stand-in:
+// the answer restates the showing list from the restored rows, the same way
+// a reopen would, instead of leaving the stand-in up until the user
+// navigates away and back.
+#[test]
+fn recently_played_resolved_refreshes_the_showing_restored_view() {
+    let (mut player, _state) = test_player();
+    let songs = stepping_songs();
+    // The boot's `restore_view` showed the stand-in (here song-3) before the
+    // seeded resolve answered.
+    player.current_view = CurrentView::RecentlyPlayed;
+    player.recently_played.items = vec![songs[2].clone()];
+
+    let _ = update(
+        &mut player,
+        Message::RecentlyPlayedResolved {
+            songs: vec![Some(songs[1].clone()), Some(songs[0].clone())],
+        },
+    );
+
+    assert_eq!(
+        titles(&player),
+        vec![songs[1].title.clone(), songs[0].title.clone()]
+    );
+    assert_eq!(
+        player.played_songs.newest_first_ids(),
+        vec!["song-2".to_string(), "song-1".to_string()]
+    );
+}
+
+// The boot's saved-view fetch can still be in flight when the seeded
+// resolve answers: the restatement supersedes that request, so the sample
+// reply landing afterwards is dropped instead of replacing the restored
+// rows with the stand-in.
+#[test]
+fn a_boot_sample_fetch_reply_is_dropped_after_the_restore() {
+    let (mut player, _state) = test_player();
+    let songs = stepping_songs();
+    player.current_view = CurrentView::RecentlyPlayed;
+    // The boot's show cleared the list and issued the sample fetch.
+    let boot_fetch = player.recently_played.begin_fetch().issued();
+
+    let _ = update(
+        &mut player,
+        Message::RecentlyPlayedResolved {
+            songs: vec![Some(songs[1].clone()), Some(songs[0].clone())],
+        },
+    );
+    let _ = update(
+        &mut player,
+        Message::BrowseReply {
+            issued: boot_fetch,
+            reply: Box::new(Message::RecentlyPlayedLoaded(songs)),
+        },
+    );
+
+    assert_eq!(titles(&player), vec!["Two".to_string(), "One".to_string()]);
+}
+
 // A sign-in racing the restore drops the restored rows: the reply landing
 // after a session was stored stores nothing, because the signed-in view
 // fetches the service's own list and the restored rows would be dead anyway.
