@@ -317,6 +317,50 @@ fn window_moved_stores_the_visualization_position_independently() {
     assert_eq!(last.visualization_window_position(), Some((40.0, 50.0)));
 }
 
+// A window system can report a move when a window enters fullscreen (its
+// fullscreen placement). That is not where the window sat windowed, so it must
+// not overwrite the remembered spot: closing the fullscreen window later
+// reopens it at the windowed position. A move reported after fullscreen ends
+// is still the window's real windowed point and is saved.
+#[test]
+fn a_fullscreen_visualization_move_keeps_the_windowed_saved_position() {
+    let (mut player, _state) = player_with_window_id();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    let visualization = iced::window::Id::unique();
+    player.visualization_window = Some(visualization);
+
+    let _ = update(
+        &mut player,
+        Message::WindowMoved(visualization, iced::Point::new(40.0, 50.0)),
+    );
+    assert_eq!(player.visualization_window_position, Some((40.0, 50.0)));
+    let windowed_snapshots = store.snapshots().len();
+
+    player.visualization_fullscreen = true;
+    let _ = update(
+        &mut player,
+        Message::WindowMoved(visualization, iced::Point::new(0.0, 0.0)),
+    );
+    assert_eq!(
+        player.visualization_window_position,
+        Some((40.0, 50.0)),
+        "the fullscreen placement must not replace the windowed spot"
+    );
+    assert_eq!(
+        store.snapshots().len(),
+        windowed_snapshots,
+        "an ignored fullscreen move must not record a new settings snapshot"
+    );
+
+    player.visualization_fullscreen = false;
+    let _ = update(
+        &mut player,
+        Message::WindowMoved(visualization, iced::Point::new(12.0, 34.0)),
+    );
+    assert_eq!(player.visualization_window_position, Some((12.0, 34.0)));
+}
+
 #[test]
 fn saved_playlist_window_state_is_adopted_at_boot() {
     let (mut player, _state) = test_player();

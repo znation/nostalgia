@@ -5,6 +5,30 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A fullscreen visualization move overwrites the remembered windowed position (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** Close the visualization window while it is fullscreen, then reopen it in the same run
+or at the next launch: it opens at the fullscreen placement (the screen or monitor origin) instead
+of the spot it last held in windowed mode.
+
+**Reproduction.** `handlers::window::window_moved` saved every reported move for the visualization
+window's id, including a fullscreen placement report. The new
+`a_fullscreen_visualization_move_keeps_the_windowed_saved_position` test first saves a windowed
+point, sets `visualization_fullscreen`, and reports the `(0,0)` move a fullscreen transition can
+send; against the old handler the saved point became `(0,0)` instead of staying at the windowed
+point.
+
+**Cause.** The handler did not distinguish a windowed move from the window system placing the
+window for fullscreen, so the fullscreen origin replaced the remembered windowed spot.
+
+**Fix.** `window_moved` ignores a visualization window move while `visualization_fullscreen` holds;
+the flag clears before the windowed-mode restore, so moves reported after leaving fullscreen are
+still saved. The remembered windowed point therefore survives closing the fullscreen window.
+
+**Validation gap:** no-repro — the fullscreen placement report comes from the window system, so the
+test drives the handler with the move such a transition reports instead of reproducing a real
+window-manager transition.
+
 ### The visualization field stays 480×258 in a fullscreen window (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom:** `docs/usage.md` says the visualization field is "scaled to the window", but a

@@ -1525,12 +1525,15 @@ restored id is in place before the first settings snapshot is written.
 
 The window's screen position is saved and restored the same way (see
 `## Settings persistence`): `Message::WindowMoved` stores a moved visualization window's point
-in `WinampPlayer::visualization_window_position` when the moved id is the visualization window's,
-so a move leaves the main and playlist positions alone and theirs leave it alone;
+in `WinampPlayer::visualization_window_position` when the moved id is the visualization window's
+and `visualization_fullscreen` is clear, so a move leaves the main and playlist positions alone
+and theirs leave it alone; a move reported while the window is fullscreen is ignored, since some
+window systems report the fullscreen placement as a move and saving it would replace the windowed
+spot with the screen origin, while a move reported after the flag clears is saved normally.
 `toggle_visualization_window` and `restore_visualization_window` open through
 `visualization_window_settings(visualization_launch_position(position))`, whose saved point is
 clamped inside the monitor the window opens on by `clamp_into_monitor`, so closing and reopening
-during the run uses the last reported position instead of the window system's default.
+during the run uses the last reported windowed position instead of the window system's default.
 
 The field below the 12 px title band fills the window — 480×258 at the windowed 480×270 size and
 the fullscreen screen otherwise — and draws the same stored spectrum as the LCD, sharing one poll
@@ -1590,6 +1593,7 @@ scope_column_for, peak_marker_color}`;
 - `restore_visualization_window_opens_only_when_saved_visible` (in `src/ui/tests/visualization_window_tests.rs`)
 - `saved_visualization_window_position_is_adopted_at_boot` (in `src/ui/tests/window_tests.rs`)
 - `window_moved_stores_the_visualization_position_independently` (in `src/ui/tests/window_tests.rs`)
+- `a_fullscreen_visualization_move_keeps_the_windowed_saved_position` (in `src/ui/tests/window_tests.rs`)
 - `visualization_launch_position_clamps_the_saved_point_or_uses_the_default` (in `src/ui/tests/window_tests.rs`)
 - `double_clicking_the_visualization_field_toggles_fullscreen` (in `src/ui/tests/visualization_window_tests.rs`)
 - `double_click_toggles_between_fullscreen_and_windowed_modes` (in `src/ui/tests/visualization_window_tests.rs`)
@@ -1885,7 +1889,8 @@ window's (`WinampPlayer::visualization_window_position`) are UI-owned values res
 by `adopt_saved_settings`: `Message::WindowMoved`, fed by `window_moved_message` from iced's
 `Moved` window event, stores the main position when the moved window is the main window's id, the
 playlist position when it is the playlist window's id, and the visualization position when it is
-the visualization window's id, so a move of any window leaves the other two saved points alone.
+the visualization window's id and that window is not fullscreen (a fullscreen placement report is
+not a windowed move), so a move of any window leaves the other two saved points alone.
 The update loop saves them as `window_position=<x>,<y>`, `playlist_window_position=<x>,<y>`, and
 `visualization_window_position=<x>,<y>`, each line written only once that window's position is
 known. A missing line, or one that is not two finite numbers (`abc`, `10`, `NaN,5`, `inf,5`),

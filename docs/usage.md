@@ -108,8 +108,9 @@ the band frames the live visualization field: the same fine analyzer the LCD dra
 window with its green→yellow→orange ramp and gray peak markers, or the oscilloscope waveform when
 the LCD is switched to Scope, and black while the LCD is Off. Double-click the field to switch the window
 to fullscreen, where the field fills the screen, and double-click again, or press Escape, to return
-it to its 480×270 size; closing the
-window while it is fullscreen reopens it windowed at the next launch. The main window's docked library section is controlled by the options menu's
+it to its 480×270 size; a fullscreen transition does not replace the spot the window remembers, so
+closing the window while it is fullscreen reopens it windowed at the next launch where it last sat
+in windowed mode. The main window's docked library section is controlled by the options menu's
 `Library: Shown/Hidden` row, which shows and hides the `NOSTALGIA LIBRARY` band, browse
 controls, search box, list, and footer while the title bar, Now Playing bar, seek bar,
 transport row, and equalizer stay drawn; the docked library is open on a first

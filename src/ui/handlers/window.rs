@@ -43,8 +43,12 @@ pub(in crate::ui) fn window_title(player: &WinampPlayer, window: iced::window::I
 /// The window system moved a window: remember the main window's, the
 /// playlist editor window's, or the visualization window's screen position,
 /// each in its own field, so the update loop's settings comparison saves it
-/// without disturbing the other windows' saved points. The drag's burst of
-/// moves collapses in the background writer.
+/// without disturbing the other windows' saved points. A visualization move
+/// reported while that window is fullscreen is ignored: some window systems
+/// report the fullscreen placement as a move, and saving it would replace the
+/// windowed spot with the screen origin, so closing the fullscreen window
+/// would reopen it there instead of where it sat. The drag's burst of moves
+/// collapses in the background writer.
 pub(in crate::ui) fn window_moved(
     player: &mut WinampPlayer,
     id: iced::window::Id,
@@ -54,7 +58,7 @@ pub(in crate::ui) fn window_moved(
         player.window_position = Some((point.x, point.y));
     } else if player.playlist_window == Some(id) {
         player.playlist_window_position = Some((point.x, point.y));
-    } else if player.visualization_window == Some(id) {
+    } else if player.visualization_window == Some(id) && !player.visualization_fullscreen {
         player.visualization_window_position = Some((point.x, point.y));
     }
     Task::none()
