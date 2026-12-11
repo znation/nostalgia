@@ -26,7 +26,7 @@ use crate::ui::views::{
 };
 use crate::ui::{Message, WinampPlayer};
 
-use super::window::toggle_window_shade;
+use super::{focus_input, restore_window_before};
 
 /// The OPTIONS menu's `Preferences...` row: flip the Preferences panel.
 /// Opening closes every other transient panel, seeds the fade-length and
@@ -54,15 +54,7 @@ pub(in crate::ui) fn toggle_preferences(player: &mut WinampPlayer) -> Task<Messa
                 Some(format!("{PREFERENCES_DEVICE_FAILURE_NOTE}: {error}"));
         }
     }
-    let focus = Task::batch([
-        iced::widget::operation::focus(PREFERENCES_FADE_INPUT_ID),
-        iced::widget::operation::select_all(PREFERENCES_FADE_INPUT_ID),
-    ]);
-    if player.shaded {
-        Task::batch([toggle_window_shade(player), focus])
-    } else {
-        focus
-    }
+    restore_window_before(player, focus_input(PREFERENCES_FADE_INPUT_ID))
 }
 
 /// A press on the Preferences panel's `Sign out` row: clear the stored session

@@ -24,7 +24,7 @@ use crate::ui::{Message, WinampPlayer};
 use super::playback::{
     begin_position_transition, end_position_transition, fade, reset_position_readout,
 };
-use super::window::toggle_window_shade;
+use super::{focus_input, restore_window_before};
 
 /// The OPTIONS menu's `Play URL...` row: flip the Play URL panel. Opening
 /// closes every other transient panel, seeds the box with
@@ -41,15 +41,7 @@ pub(in crate::ui) fn toggle_play_url(player: &mut WinampPlayer) -> Task<Message>
     player.play_url_open = true;
     player.play_url_url = player.last_play_url.clone().unwrap_or_default();
     player.play_url_note = None;
-    let focus = Task::batch([
-        iced::widget::operation::focus(PLAY_URL_INPUT_ID),
-        iced::widget::operation::select_all(PLAY_URL_INPUT_ID),
-    ]);
-    if player.shaded {
-        Task::batch([toggle_window_shade(player), focus])
-    } else {
-        focus
-    }
+    restore_window_before(player, focus_input(PLAY_URL_INPUT_ID))
 }
 
 /// A keystroke in the Play URL box: store the typed URL and clear the
@@ -128,7 +120,7 @@ pub(in crate::ui) fn play_url_submitted(player: &mut WinampPlayer) -> Task<Messa
 ///
 /// Opening mirrors [`toggle_play_url`]: every other transient panel closes
 /// first, and while shaded the window is restored through
-/// [`toggle_window_shade`] before the submit. The box is seeded before
+/// [`restore_window_before`] before the submit. The box is seeded before
 /// [`play_url_submitted`] so the task it starts plays exactly this URL, and the
 /// epoch is bumped first so a settle left over from an earlier panel session
 /// cannot touch this one.
@@ -139,11 +131,7 @@ pub(in crate::ui) fn play_url_remote(player: &mut WinampPlayer, url: String) -> 
     player.play_url_note = None;
     player.play_url_epoch += 1;
     let submit = play_url_submitted(player);
-    if player.shaded {
-        Task::batch([toggle_window_shade(player), submit])
-    } else {
-        submit
-    }
+    restore_window_before(player, submit)
 }
 
 /// One settled `play_url` call. It ends the poll hold the submit began —

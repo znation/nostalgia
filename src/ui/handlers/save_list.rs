@@ -33,13 +33,28 @@ use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, SongsOrigin, Winamp
 
 use super::browse::selection::show_group_songs;
 use super::browse::switch_view;
-use super::window::toggle_window_shade;
+use super::{focus_input, restore_window_before};
 
 fn saved_playlist_index(player: &WinampPlayer, name: &str) -> Option<usize> {
     player
         .saved_playlists
         .iter()
         .position(|saved| saved.name.eq_ignore_ascii_case(name))
+}
+
+/// The shared open path of the panel's Save and Rename modes: close every
+/// other transient panel, open this one with `name` in the box and no note,
+/// start a fresh sync session so a reply to an earlier open is stale, and
+/// focus and select the box in a restored window.
+fn open_naming_panel(player: &mut WinampPlayer, name: &str) -> Task<Message> {
+    player.close_transient_panels();
+    player.save_list_open = true;
+    player.save_list_name.clear();
+    player.save_list_name.push_str(name);
+    player.save_list_note = None;
+    // A fresh panel session: a reply to a save issued before this open is stale.
+    player.save_list_sync_epoch += 1;
+    restore_window_before(player, focus_input(SAVE_LIST_INPUT_ID))
 }
 
 /// The browse button row's `Save list` button: flip the naming panel that
@@ -59,21 +74,7 @@ pub(in crate::ui) fn toggle_save_list(player: &mut WinampPlayer) -> Task<Message
     if !can_save_showing_list(player) {
         return Task::none();
     }
-    player.close_transient_panels();
-    player.save_list_open = true;
-    player.save_list_name.clear();
-    player.save_list_note = None;
-    // A fresh panel session: a reply to a save issued before this open is stale.
-    player.save_list_sync_epoch += 1;
-    let focus = Task::batch([
-        iced::widget::operation::focus(SAVE_LIST_INPUT_ID),
-        iced::widget::operation::select_all(SAVE_LIST_INPUT_ID),
-    ]);
-    if player.shaded {
-        Task::batch([toggle_window_shade(player), focus])
-    } else {
-        focus
-    }
+    open_naming_panel(player, "")
 }
 
 /// The song list the showing view saves, if any: the shared `Songs` buffer
@@ -311,23 +312,9 @@ pub(in crate::ui) fn rename_list_selected(player: &mut WinampPlayer) -> Task<Mes
     if saved_playlist_index(player, &row_name).is_none() {
         return Task::none();
     }
-    player.close_transient_panels();
-    player.save_list_open = true;
-    // A fresh panel session, like the Save list toggle's open: a reply to a
-    // save issued before this panel opened is stale.
-    player.save_list_sync_epoch += 1;
-    player.save_list_name = row_name.clone();
-    player.save_list_note = None;
+    let task = open_naming_panel(player, &row_name);
     player.rename_list_target = Some(row_name);
-    let focus = Task::batch([
-        iced::widget::operation::focus(SAVE_LIST_INPUT_ID),
-        iced::widget::operation::select_all(SAVE_LIST_INPUT_ID),
-    ]);
-    if player.shaded {
-        Task::batch([toggle_window_shade(player), focus])
-    } else {
-        focus
-    }
+    task
 }
 
 /// Rename mode's Enter or the panel's `Save` button: with the panel open on a

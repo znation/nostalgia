@@ -8,7 +8,7 @@ use std::time::Duration;
 use iced::Task;
 
 use super::playback::preview::seek_preview_to;
-use super::window::toggle_window_shade;
+use super::{focus_input, restore_window_before};
 use crate::ui::views;
 use crate::ui::{CurrentView, Message, WinampPlayer};
 
@@ -130,15 +130,7 @@ pub(in crate::ui) fn toggle_jump_time(player: &mut WinampPlayer) -> Task<Message
         }
         None => player.jump_time_query.clear(),
     }
-    let focus = Task::batch([
-        iced::widget::operation::focus(views::JUMP_TIME_INPUT_ID),
-        iced::widget::operation::select_all(views::JUMP_TIME_INPUT_ID),
-    ]);
-    if player.shaded {
-        Task::batch([toggle_window_shade(player), focus])
-    } else {
-        focus
-    }
+    restore_window_before(player, focus_input(views::JUMP_TIME_INPUT_ID))
 }
 
 /// A keystroke in the time box: store the typed text and clear the panel's
@@ -193,12 +185,10 @@ pub(in crate::ui) fn toggle_jump_file(player: &mut WinampPlayer) -> Task<Message
     player.jump_file_visible = true;
     player.jump_file_query.clear();
     player.jump_file_selected = None;
-    let focus = iced::widget::operation::focus(views::JUMP_FILE_INPUT_ID);
-    if player.shaded {
-        Task::batch([toggle_window_shade(player), focus])
-    } else {
-        focus
-    }
+    restore_window_before(
+        player,
+        iced::widget::operation::focus(views::JUMP_FILE_INPUT_ID),
+    )
 }
 
 /// A keystroke in the Jump to File filter box: store the typed text so the view

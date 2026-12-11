@@ -8,6 +8,7 @@ use iced::Task;
 use crate::ui::views;
 use crate::ui::{Message, OptionsChoice, OptionsRow, WinampPlayer};
 
+use super::super::restore_window_before;
 use super::{toggle_always_on_top, window_level};
 
 /// The app window's id, resolved once at boot by the main window's
@@ -116,8 +117,8 @@ pub(in crate::ui) fn window_shade_measured(
 }
 
 /// The title bar's `M` button: flip the transient About panel. Opening it
-/// while the window is shaded first calls [`toggle_window_shade`] and returns
-/// that task, so the window restores before the panel draws; closing it never
+/// while the window is shaded first restores the window through
+/// [`restore_window_before`], so the panel draws unshaded; closing it never
 /// touches the window. The flag is layout-only and not persisted.
 pub(in crate::ui) fn toggle_about(player: &mut WinampPlayer) -> Task<Message> {
     if player.about_visible {
@@ -126,17 +127,13 @@ pub(in crate::ui) fn toggle_about(player: &mut WinampPlayer) -> Task<Message> {
     }
     player.close_transient_panels();
     player.about_visible = true;
-    if player.shaded {
-        toggle_window_shade(player)
-    } else {
-        Task::none()
-    }
+    restore_window_before(player, Task::none())
 }
 
 /// The LCD strip's `O` or the transport row's options (`≡`) button: flip the
-/// transient options menu. Opening it while the window is shaded first calls
-/// [`toggle_window_shade`] and returns that task, so the window restores before
-/// the menu draws; opening it also closes every other transient panel. Closing
+/// transient options menu. Opening it while the window is shaded first restores
+/// the window through [`restore_window_before`], so the menu draws unshaded;
+/// opening it also closes every other transient panel. Closing
 /// it never touches the window, and the flag is layout-only and not persisted.
 pub(in crate::ui) fn toggle_options(player: &mut WinampPlayer) -> Task<Message> {
     if player.options_visible {
@@ -146,11 +143,7 @@ pub(in crate::ui) fn toggle_options(player: &mut WinampPlayer) -> Task<Message> 
     player.close_transient_panels();
     player.options_visible = true;
     player.options_selected = 0;
-    if player.shaded {
-        toggle_window_shade(player)
-    } else {
-        Task::none()
-    }
+    restore_window_before(player, Task::none())
 }
 
 /// The player row's EQ button, the E key, Alt+G, the OPTIONS row, and the
@@ -313,11 +306,7 @@ pub(in crate::ui) fn toggle_file_info(player: &mut WinampPlayer) -> Task<Message
     player.close_transient_panels();
     player.file_info_visible = true;
     let artwork = super::super::file_info::request_artwork(player);
-    if player.shaded {
-        Task::batch([toggle_window_shade(player), artwork])
-    } else {
-        artwork
-    }
+    restore_window_before(player, artwork)
 }
 
 /// Runs `action` with the resolved window id, or returns no task when it has

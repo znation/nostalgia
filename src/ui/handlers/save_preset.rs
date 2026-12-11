@@ -21,7 +21,7 @@ use crate::ui::views::{
 };
 use crate::ui::{Message, WinampPlayer};
 
-use super::window::toggle_window_shade;
+use super::{focus_input, restore_window_before};
 
 /// Opens the Save preset naming panel (empty box) or closes it: the open path
 /// is shared with [`open_rename_preset`], so it closes every other transient
@@ -48,15 +48,7 @@ fn open_naming_panel(player: &mut WinampPlayer, name: &str) -> Task<Message> {
     player.save_preset_name.clear();
     player.save_preset_name.push_str(name);
     player.save_preset_note = None;
-    let focus = Task::batch([
-        iced::widget::operation::focus(SAVE_PRESET_INPUT_ID),
-        iced::widget::operation::select_all(SAVE_PRESET_INPUT_ID),
-    ]);
-    if player.shaded {
-        Task::batch([toggle_window_shade(player), focus])
-    } else {
-        focus
-    }
+    restore_window_before(player, focus_input(SAVE_PRESET_INPUT_ID))
 }
 
 /// The pick list's `Rename preset…` row: open the naming panel in rename mode

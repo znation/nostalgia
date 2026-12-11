@@ -6,6 +6,7 @@
 
 use iced::Task;
 
+use super::focus_input;
 use crate::ui::views;
 use crate::ui::{Message, WinampPlayer};
 
@@ -31,10 +32,7 @@ pub(in crate::ui) fn toggle_note_edit(player: &mut WinampPlayer) -> Task<Message
         state.notes.get(&id).cloned().unwrap_or_default()
     };
     player.note_edit_open = true;
-    Task::batch([
-        iced::widget::operation::focus(views::NOTE_EDIT_INPUT_ID),
-        iced::widget::operation::select_all(views::NOTE_EDIT_INPUT_ID),
-    ])
+    focus_input(views::NOTE_EDIT_INPUT_ID)
 }
 
 /// A keystroke in the Edit note box: store the typed text. The box carries no

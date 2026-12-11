@@ -15,6 +15,7 @@ use crate::ui::browse::BrowseList;
 use crate::ui::message::{SortField, SortOrder};
 use crate::ui::{CurrentView, Message, WinampPlayer};
 
+use super::super::restore_window_before;
 use super::{ShowingList, scroll, showing_list};
 
 /// The Name row every browse level offers.
@@ -130,11 +131,7 @@ pub(in crate::ui) fn toggle_sort_menu(player: &mut WinampPlayer) -> Task<Message
     }
     player.close_transient_panels();
     player.sort_menu_open = true;
-    if player.shaded {
-        super::super::window::toggle_window_shade(player)
-    } else {
-        Task::none()
-    }
+    restore_window_before(player, Task::none())
 }
 
 /// A row of the Sort panel: reorder the showing list, then close the panel. The
