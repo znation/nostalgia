@@ -186,6 +186,86 @@ Deleting or renaming a saved list locally still does not touch its remote playli
 - `make check` passes, and `docs/usage.md` plus `docs/invariants.md` describe the
   create-before-delete update and its failure outcomes.
 
+### Re-list the output devices from the Preferences panel with a `Refresh` button (planned 2026-12-11 by the plan role)
+
+**Goal.** The Preferences panel fills its `Output device:` row only while it opens, so a device
+plugged in or removed after that press does not appear or disappear until the panel is closed and
+reopened, and a failed enumeration has no in-place retry. Add a `Refresh` button beside the
+row's `Output device:` label: pressing it asks the audio backend for the names again and redraws
+the row. A successful refresh replaces the names and clears the row's enumeration-failure note,
+while leaving the saved pick, a pending device switch, a refused pick's note, playback, and every
+other panel row untouched. A failed refresh clears the row and shows the same
+`Could not list output devices: <error>` note the open path shows. Nothing else about the panel
+changes.
+
+**Approach.**
+
+- `src/ui/handlers/preferences.rs`: move the device enumeration the open path does today into a
+  private `fn load_output_devices(player: &mut WinampPlayer)`. On `Ok(names)` it replaces
+  `preferences_devices` and clears `preferences_device_note` only when that note starts with
+  `PREFERENCES_DEVICE_FAILURE_NOTE`, so a pending-switch or refused-pick note stays; on
+  `Err(error)` it clears the list and writes
+  `format!("{PREFERENCES_DEVICE_FAILURE_NOTE}: {error}")`. `toggle_preferences` keeps clearing
+  every note before calling the helper, so opening behaves as today. Add
+  `pub(in crate::ui) fn refresh_preferences_devices(player: &mut WinampPlayer) -> Task<Message>`:
+  a no-op that schedules nothing while the panel is closed, otherwise calls the helper and
+  returns `Task::none()`.
+- `src/ui/message.rs`: add `RefreshPreferencesDevices` beside the other Preferences messages,
+  documented as the `Refresh` press re-enumerating the row without changing the saved pick.
+- `src/ui/views/preferences.rs`: add
+  `pub const PREFERENCES_DEVICE_REFRESH_LABEL: &str = "Refresh";` beside the device constants,
+  and draw the label and button in one `Row` (the label `Text` plus
+  `labeled_button(PREFERENCES_DEVICE_REFRESH_LABEL, Message::RefreshPreferencesDevices)`) in
+  place of the bare label `Text`, so the button uses the same chrome as the panel's `Close` and
+  `Sign out` buttons. Extend `view_preferences_overlay`'s doc comment to name the button and the
+  message it publishes; `PreferencesState` gains no field.
+- `src/ui/mod.rs`: route `Message::RefreshPreferencesDevices` to the new handler beside
+  `Message::TogglePreferences`.
+- `src/test_support/audio.rs`: make `RecordingAudio::set_output_devices` also clear
+  `devices_error`, so a test can model a backend whose enumeration recovers after a failure;
+  leave `set_output_devices_error` unchanged.
+- Tests: `src/ui/tests/preferences_tests.rs` adds the refresh cases named in the criteria, using
+  `set_output_devices`, `set_output_devices_error`, and the existing `pick_device` helper.
+  `src/ui/views/tests/chrome.rs` adds `"Refresh"` to
+  `preferences_overlay_draws_its_heading_label_and_close`'s expected labels, and adds a press on
+  the `Refresh` bounds (the `find`/`click_at` pattern the device-name press uses) asserting it
+  publishes `Message::RefreshPreferencesDevices`.
+- `docs/usage.md`: in the Preferences `Output device:` paragraph, say a `Refresh` button beside
+  the label re-lists the host's devices without closing the panel, picks up a device connected
+  or removed since the panel opened, clears a failed-enumeration note, and leaves the saved pick
+  and any pending switch alone; a failed refresh shows the same enumeration note.
+- `docs/invariants.md` `## Output device`: extend the enumeration sentence to cover the refresh
+  press, its note rules, and the closed-panel no-op; extend `**Enforced by.**` with
+  `refresh_preferences_devices` and `**Pinned by.**` with the new test names.
+- No `README.md` change: the panel's controls are described in `docs/usage.md`, and the README
+  does not enumerate them. `winamp-screenshots/README.md` indexes no Preferences capture; the
+  button reuses the panel's existing `labeled_button` chrome, so it adds no new style, color, or
+  layout vocabulary.
+
+**Files touched.** `src/ui/message.rs`, `src/ui/handlers/preferences.rs`,
+`src/ui/views/preferences.rs`, `src/ui/mod.rs`, `src/test_support/audio.rs`,
+`src/ui/tests/preferences_tests.rs`, `src/ui/views/tests/chrome.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With the Preferences panel open and the backend reporting `Speakers`, pressing `Refresh` draws
+  `Speakers` and no note. After the backend reports `Speakers` and `Headphones`, a second press
+  draws both names; the saved device, playback, volume, settings snapshot, and every other panel
+  row are unchanged, and no device switch is requested.
+- Opening the panel while enumeration fails draws no device rows and
+  `Could not list output devices: <error>`; after the backend recovers, pressing `Refresh`
+  replaces the empty row with the reported names and clears that note.
+- A refresh whose enumeration fails clears the device rows and draws
+  `Could not list output devices: <error>`. A refresh after a pick that timed out keeps the
+  pending-switch note, and a refresh after a refused pick keeps that pick's note.
+- Pressing `Refresh` while the panel is closed changes no device list and no note.
+- The panel draws the `Refresh` button beside `Output device:` and pressing it publishes
+  `Message::RefreshPreferencesDevices`; the existing device buttons, `Default`, and `Close` still
+  draw and publish as before.
+- `make check` passes, and `docs/usage.md` plus `docs/invariants.md` describe the refresh
+  behavior and its note rules.
+
 ## Done
 
 ### Share one song-grouping module between the Genres and Years lists (planned 2026-10-29 by the plan role) — done 2026-12-11 by the feature role
