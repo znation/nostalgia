@@ -17,6 +17,38 @@ fn a_changed_setting_is_saved_once_and_unchanged_updates_are_not() {
     assert_eq!(store.snapshots().len(), 1);
 }
 
+// A launch adopts a hand-edited `skin=` line and the palette it names, but
+// the save snapshot is built from `AppState`, which has no skin field: the
+// player must carry the adopted path onto it. Otherwise the first save (a
+// changed setting, or even the boot's first persist, since `scalars_match`
+// compares `skin`) writes a snapshot without the line and the next launch
+// silently loses the skin.
+#[test]
+fn a_launch_skin_is_carried_into_the_saved_snapshot() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let mut saved = Settings::default();
+    saved.set_skin(Some("/packs/classic.wsz".to_string()));
+    player.adopt_saved_settings(saved);
+
+    // An unchanged message still matches the adopted snapshot, so it writes
+    // nothing at all.
+    let _ = update(&mut player, Message::Ignored);
+    assert_eq!(store.snapshots().len(), 0);
+
+    let _ = update(&mut player, Message::VolumeChange(0.8));
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(snapshots[0].skin(), Some("/packs/classic.wsz"));
+    assert!(
+        snapshots[0].to_text().contains("skin=/packs/classic.wsz"),
+        "{}",
+        snapshots[0].to_text()
+    );
+}
+
 #[test]
 fn repeat_and_equalizer_changes_reach_the_saved_snapshot() {
     let (mut player, state) = test_player();

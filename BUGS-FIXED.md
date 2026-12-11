@@ -5,6 +5,27 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A launch skin is erased by the first settings save (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** A hand-edited `skin=<path>` line installs its palette at launch, but the settings
+file loses the line at the first save: the next launch draws the base skin with no report.
+
+**Reproduce.** Save `skin=/packs/classic.wsz` in the settings file, launch, and change any
+setting (volume, Repeat, a shade toggle). The rewritten file has no `skin=` line. Even an
+unchanged launch writes a snapshot without it on the first message, because `scalars_match`
+compares `skin` and the new snapshot never carried it.
+
+**Cause.** `persist_settings_if_changed` builds its snapshot from `AppState`, which has no skin
+field, and the feature merge that added `Settings::skin` did not copy the adopted value onto the
+snapshot. The accessors' comments already promised the player writes it back.
+
+**Fix.** The persist path now carries `self.saved_settings.skin()` onto the snapshot beside
+`audio_device`, so a save preserves the hand-edited line and an unchanged launch writes nothing.
+
+**Validation gap:** unclear-invariant — the suite never pinned that launch-adopted, UI-owned
+values reach the save snapshot, so the guarantee was reconstructed and added to the Skin packs
+section of `docs/invariants.md` with its new test.
+
 ### A device pick that times out is shown as refused and left unsaved although the worker may switch later (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom:** Picking an output device while a preview download is in flight can

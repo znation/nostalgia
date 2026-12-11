@@ -81,6 +81,12 @@ impl WinampPlayer {
         snapshot.set_keymap(self.keymap.clone());
         snapshot.set_fade_out_secs(self.fade_out_secs);
         snapshot.set_audio_device(self.audio_device.clone());
+        // The skin lives only in the settings file (`AppState` has no field
+        // for it), so carry the adopted path onto the snapshot. Without this
+        // the first save drops the `skin=` line, and `scalars_match` sees a
+        // mismatch on the boot's first message and rewrites the file even
+        // when nothing changed.
+        snapshot.set_skin(self.saved_settings.skin().map(str::to_string));
         // The signed-out Recently Played rows while they are non-empty, or
         // the launch's seed while they are not: the seed holds snapshot
         // parity with the saved file until the boot restore answers, so the

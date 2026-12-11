@@ -1513,7 +1513,9 @@ ramp and the last row as its peak. Missing images and tables keep the base value
 tape always keeps the base ribbon because a classic pack has no reliable source for it. A path
 that cannot be read or parsed installs the base palette and prints exactly one stderr report
 naming the path, the reason, and the base-skin fallback, so a bad hand-edited line never prevents
-the launch from drawing.
+the launch from drawing. The adopted path is carried onto every save snapshot, so a save that
+changes another setting keeps the `skin=` line instead of dropping it; an unchanged launch writes
+nothing.
 
 **Enforced by.** `theme::boot_colors` and `theme::install_colors` in `src/ui/theme.rs`, called by
 `init_ui` in `src/ui/mod.rs` before the iced application is built; `Colors::from_skin` in
@@ -1530,6 +1532,7 @@ the launch from drawing.
 - `reads_a_pack_from_the_path_it_is_given` (in `src/skin.rs`)
 - `load_file_names_a_missing_path` (in `src/skin.rs`)
 - `skin_path_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)
+- `a_launch_skin_is_carried_into_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
 
 ## Settings persistence
 
