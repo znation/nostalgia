@@ -1,0 +1,316 @@
+//! The Unix-domain socket transport: binding the listener, serving one
+//! connection at a time, and sending one command from a client.
+//!
+//! Only Unix has a local socket in `std`; the non-Unix module below keeps the
+//! flags parseable and reports that no listener can exist.
+
+#[cfg(unix)]
+mod transport {
+    use std::io::{self, Read, Write};
+    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::path::Path;
+    use std::sync::mpsc::{Receiver, Sender};
+    use std::time::{Duration, Instant};
+
+    use crate::ipc::{Command, MAX_COMMAND_BYTES, MAX_REPLY_BYTES, SendFailure};
+    use crate::ui::Message;
+
+    /// How long one client gets to send its line or read its reply. A client
+    /// that connects and then stalls must not hold the accepting thread, which
+    /// serves one connection at a time.
+    const IO_TIMEOUT: Duration = Duration::from_secs(2);
+
+    /// How long the listener pauses after an `accept` failure before trying
+    /// again.
+    ///
+    /// A failure such as file-descriptor exhaustion (`EMFILE`) persists until
+    /// something frees a descriptor, so retrying immediately would spin the
+    /// listener thread at full CPU for as long as the condition lasts. The
+    /// pause keeps the retry cheap while still recovering on its own; the
+    /// failure is reported once per streak so it cannot flood stderr.
+    const ACCEPT_RETRY_DELAY: Duration = Duration::from_millis(100);
+
+    /// The thread name a panic in the listener is attributed to.
+    const LISTENER_THREAD_NAME: &str = "nostalgia-ipc-listener";
+
+    /// Binds `path` and starts a named thread that turns each accepted line
+    /// into a [`Message`] on the returned channel.
+    ///
+    /// A socket file left by a dead player is replaced only after probing it:
+    /// if another player answers a connection, binding fails with
+    /// [`io::ErrorKind::AddrInUse`] rather than stealing the live socket. The
+    /// file is created with mode `0600`, so only this user can connect.
+    ///
+    /// # Errors
+    ///
+    /// Returns the I/O error from creating the parent directory, binding the
+    /// socket, setting its permissions, or starting the listener thread.
+    pub(crate) fn spawn_listener(path: &Path) -> io::Result<Receiver<Message>> {
+        let listener = bind(path)?;
+        let (sender, receiver) = std::sync::mpsc::channel();
+        if let Err(error) =
+            crate::threads::spawn_named(LISTENER_THREAD_NAME, move || serve(&listener, &sender))
+        {
+            let _ = std::fs::remove_file(path);
+            return Err(error);
+        }
+        Ok(receiver)
+    }
+
+    fn bind(path: &Path) -> io::Result<UnixListener> {
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            // The fallback socket sits beside the settings file, so the
+            // listener may create the settings tree before the first save
+            // does. Build it owner-only like the save and the browse cache:
+            // the default umask can make a new directory group-writable, and
+            // the save deliberately leaves an existing directory's mode alone
+            // before refusing to write a token-bearing file into it.
+            crate::settings::file_store::create_owner_only_dir(parent)?;
+        }
+        let listener = match UnixListener::bind(path) {
+            Ok(listener) => listener,
+            Err(error) if error.kind() == io::ErrorKind::AddrInUse => {
+                if UnixStream::connect(path).is_ok() {
+                    return Err(io::Error::new(
+                        io::ErrorKind::AddrInUse,
+                        format!("another player is already listening at {}", path.display()),
+                    ));
+                }
+                // The probe failed, so the file is a stale socket from a
+                // player that exited without cleaning up; replace it.
+                std::fs::remove_file(path)?;
+                UnixListener::bind(path)?
+            }
+            Err(error) => return Err(error),
+        };
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+        Ok(listener)
+    }
+
+    fn serve(listener: &UnixListener, sender: &Sender<Message>) {
+        serve_connections(
+            listener.incoming(),
+            sender,
+            |error| eprintln!("{}", accept_failure_report(error)),
+            || std::thread::sleep(ACCEPT_RETRY_DELAY),
+        );
+    }
+
+    /// Serves each connection the iterator yields, with the accept error
+    /// report and retry pause injected so a test can drive a failure without
+    /// relying on the OS to produce one.
+    pub(crate) fn serve_connections<I, R, P>(
+        connections: I,
+        sender: &Sender<Message>,
+        mut report: R,
+        mut pause: P,
+    ) where
+        I: IntoIterator<Item = io::Result<UnixStream>>,
+        R: FnMut(&io::Error),
+        P: FnMut(),
+    {
+        let mut reported = false;
+        for connection in connections {
+            match connection {
+                Ok(stream) => {
+                    reported = false;
+                    let (reply, after_reply) = reply_for(&stream, sender);
+                    let _ = (&stream).write_all(reply.as_bytes());
+                    if let Some(message) = after_reply {
+                        let _ = sender.send(message);
+                    }
+                }
+                // A signal interrupted the call, not the listener, so it is
+                // not reported and does not start a failure streak. Every
+                // error still pauses, so no error path can spin the loop.
+                Err(error) => {
+                    if error.kind() != io::ErrorKind::Interrupted && !reported {
+                        reported = true;
+                        report(&error);
+                    }
+                    pause();
+                }
+            }
+        }
+    }
+
+    /// The line reporting an `accept` failure the listener is about to retry.
+    fn accept_failure_report(error: &io::Error) -> String {
+        format!("remote control: accepting a command failed ({error}); retrying after a pause")
+    }
+
+    /// The reply to one connection and, for `quit` alone, the message to
+    /// deliver after that reply is written: `ok <command>` after the message
+    /// is queued, or `error: <reason>` when the line is refused or the UI has
+    /// gone away.
+    ///
+    /// Every command is queued before its acceptance is written, so a reply
+    /// never accepts a command the UI will not receive. `quit` is the
+    /// exception: its close message starts the player exiting, so its `ok` is
+    /// written first — a client must not report a refusal for a player that is
+    /// already going away. `serve_connections` writes the reply and then sends
+    /// the returned message, preserving the queued-then-reply order for every
+    /// other command.
+    fn reply_for(stream: &UnixStream, sender: &Sender<Message>) -> (String, Option<Message>) {
+        match read_line(stream) {
+            Ok(line) => match crate::ipc::parse_line(&line) {
+                Ok(command) => {
+                    let reply = format!("ok {}\n", command.line());
+                    if matches!(command, Command::Quit) {
+                        return (reply, Some(command.message()));
+                    }
+                    match sender.send(command.message()) {
+                        Ok(()) => (reply, None),
+                        Err(_) => (
+                            "error: the player is not accepting commands\n".to_string(),
+                            None,
+                        ),
+                    }
+                }
+                Err(error) => (format!("error: {error}\n"), None),
+            },
+            Err(error) => (format!("error: {error}\n"), None),
+        }
+    }
+
+    /// Reads one command line, bounding the *whole* read by [`IO_TIMEOUT`]
+    /// from the first byte to the newline.
+    fn read_line(stream: &UnixStream) -> io::Result<String> {
+        read_line_within(stream, IO_TIMEOUT)
+    }
+
+    /// [`read_line`] with an injectable deadline, so a test can prove a client
+    /// that keeps dripping bytes is still bounded by one deadline rather than
+    /// resetting it on every read.
+    ///
+    /// Each read waits no longer than the time left, so a peer that sends one
+    /// byte just before every per-read timeout cannot hold the listener thread
+    /// (which serves one connection at a time) for the cap's worth of reads.
+    /// The reply's write bound is armed here too, before any bytes are
+    /// consumed, and a failure to arm either timeout is returned rather than
+    /// ignored: without a read bound the next read could wait forever.
+    pub(crate) fn read_line_within(
+        mut stream: &UnixStream,
+        budget: Duration,
+    ) -> io::Result<String> {
+        stream.set_write_timeout(Some(IO_TIMEOUT))?;
+        let deadline = Instant::now() + budget;
+        let mut bytes = Vec::new();
+        let mut chunk = [0u8; 32];
+        loop {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    "the command line was not sent within the connection deadline",
+                ));
+            }
+            stream.set_read_timeout(Some(remaining))?;
+            let room = (MAX_COMMAND_BYTES + 1).saturating_sub(bytes.len());
+            let limit = room.min(chunk.len());
+            match stream.read(&mut chunk[..limit]) {
+                Ok(0) => break,
+                Ok(read) => {
+                    bytes.extend_from_slice(&chunk[..read]);
+                    if bytes.len() > MAX_COMMAND_BYTES {
+                        return Err(command_line_too_long());
+                    }
+                    if let Some(newline) = bytes.iter().position(|byte| *byte == b'\n') {
+                        bytes.truncate(newline + 1);
+                        break;
+                    }
+                }
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::WouldBlock
+                            | io::ErrorKind::TimedOut
+                            | io::ErrorKind::Interrupted
+                    ) =>
+                {
+                    continue;
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        String::from_utf8(bytes).map_err(|_| {
+            io::Error::new(io::ErrorKind::InvalidData, "the command line is not UTF-8")
+        })
+    }
+
+    /// The error for a command line longer than [`MAX_COMMAND_BYTES`].
+    fn command_line_too_long() -> io::Error {
+        io::Error::new(io::ErrorKind::InvalidData, "the command line is too long")
+    }
+
+    /// Sends `command` to the listener at `path` and checks that it was
+    /// accepted: `Ok(())` only after the listener answers `ok`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SendFailure::Unreachable`] with the connection or write
+    /// error when no player answers (the usual `ConnectionRefused`/`NotFound`
+    /// when none is running), or [`SendFailure::Refused`] carrying the
+    /// listener's reason when it rejects the command.
+    pub(crate) fn send(path: &Path, command: Command) -> Result<(), SendFailure> {
+        let mut stream = UnixStream::connect(path).map_err(SendFailure::Unreachable)?;
+        stream
+            .set_read_timeout(Some(IO_TIMEOUT))
+            .map_err(SendFailure::Unreachable)?;
+        stream
+            .set_write_timeout(Some(IO_TIMEOUT))
+            .map_err(SendFailure::Unreachable)?;
+        writeln!(stream, "{}", command.line()).map_err(SendFailure::Unreachable)?;
+        stream.flush().map_err(SendFailure::Unreachable)?;
+
+        let mut reader = std::io::BufReader::new(stream.take(MAX_REPLY_BYTES));
+        let mut reply = String::new();
+        reader
+            .read_to_string(&mut reply)
+            .map_err(SendFailure::Unreachable)?;
+        match crate::ipc::refusal(&reply, &command) {
+            None => Ok(()),
+            Some(reason) => Err(SendFailure::Refused(reason)),
+        }
+    }
+}
+
+#[cfg(not(unix))]
+mod unsupported {
+    use std::io;
+    use std::path::Path;
+    use std::sync::mpsc::Receiver;
+
+    use crate::ipc::{Command, SendFailure};
+    use crate::ui::Message;
+
+    /// Reports that remote control is unsupported: the listener needs a
+    /// Unix-domain socket, which std exposes only on Unix, so the flags still
+    /// parse but no listener can exist.
+    pub(crate) fn spawn_listener(_path: &Path) -> io::Result<Receiver<Message>> {
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "remote control needs a Unix-domain socket",
+        ))
+    }
+
+    /// Reports that remote control is unsupported: sending a command needs a
+    /// Unix-domain socket, which std exposes only on Unix.
+    pub(crate) fn send(_path: &Path, _command: Command) -> Result<(), SendFailure> {
+        Err(SendFailure::Unreachable(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "remote control needs a Unix-domain socket",
+        )))
+    }
+}
+
+#[cfg(all(unix, test))]
+pub(crate) use transport::{read_line_within, serve_connections};
+#[cfg(unix)]
+pub(crate) use transport::{send, spawn_listener};
+#[cfg(not(unix))]
+pub(crate) use unsupported::{send, spawn_listener};

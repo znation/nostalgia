@@ -17,7 +17,7 @@ share.
 
 **Approach.**
 
-- `src/ipc.rs`: add `Command::BackTen` and `Command::ForwardTen` after
+- `src/ipc/protocol.rs`: add `Command::BackTen` and `Command::ForwardTen` after
   `Command::PreviousAlbum` (a stable neighbour away from the in-flight seek and edge-jump
   additions); `line()` returns `"back-10"` and `"forward-10"`, and `message()` returns the
   existing `Message::JumpTracksBack` and `Message::JumpTracksForward`. `src/ui/mod.rs` already
@@ -30,7 +30,7 @@ share.
   whole behavior.
 - `src/cli.rs`: map `--back-10` and `--forward-10` to those commands in `parse`, beside
   `--prev-album`/`--next-album`; add both to `HELP_TEXT`'s transport block beside `--next`/`--prev`.
-- Tests: `src/ipc.rs` adds both to `every_command_parses_back_from_its_wire_line`, adds their
+- Tests: `src/ipc/tests.rs` adds both to `every_command_parses_back_from_its_wire_line`, adds their
   message mappings to `each_command_maps_to_its_player_message`, adds `"back-10 now"` and
   `"forward-10 3"` to `an_unknown_or_malformed_line_is_refused`, and adds `"ok back-10\n"` and
   `"ok forward-10\n"` to `an_accepted_reply_is_not_a_refusal`. `src/cli.rs` adds both to
@@ -52,7 +52,7 @@ share.
   and 3; add `remote_ten_song_jumps_jump_like_the_keypad_ones` to `Pinned by`. `README.md`'s Usage
   remote-flag list gets both flags.
 
-**Files touched.** `src/ipc.rs`, `src/cli.rs`, `src/repo_hygiene.rs`, `src/ui/tests/jump_tests.rs`,
+**Files touched.** `src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`, `src/repo_hygiene.rs`, `src/ui/tests/jump_tests.rs`,
 `docs/usage.md`, `docs/invariants.md`, `README.md`.
 
 **Acceptance criteria.**

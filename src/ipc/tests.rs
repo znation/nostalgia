@@ -1,0 +1,737 @@
+//! Tests for the remote-control protocol, socket path, client failures, and
+//! listener transport.
+
+use std::ffi::OsString;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use super::*;
+use crate::settings::VisualizerMode;
+use crate::ui::Message;
+
+#[test]
+fn every_command_parses_back_from_its_wire_line() {
+    let commands = [
+        Command::Play,
+        Command::Pause,
+        Command::Stop,
+        Command::FadeStop,
+        Command::Quit,
+        Command::Next,
+        Command::Previous,
+        Command::NextAlbum,
+        Command::PreviousAlbum,
+        Command::FirstTrack,
+        Command::LastTrack,
+        Command::Shade,
+        Command::Unshade,
+        Command::PlaylistWindow,
+        Command::VisualizationWindow,
+        Command::EqualizerPanel,
+        Command::LibraryPanel,
+        Command::Repeat,
+        Command::Shuffle,
+        Command::StopAfterCurrent,
+        Command::ManualAdvance,
+        Command::AlwaysOnTop,
+        Command::TimeDisplay,
+        Command::Autoscroll,
+        Command::Volume(0),
+        Command::Volume(42),
+        Command::Volume(100),
+        Command::Balance(0),
+        Command::Balance(50),
+        Command::Balance(100),
+        Command::Seek(0),
+        Command::Seek(42),
+        Command::SeekBack,
+        Command::SeekForward,
+        Command::FadeOut(1),
+        Command::FadeOut(10),
+        Command::Visualizer(VisualizerMode::Spectrum),
+        Command::Visualizer(VisualizerMode::Scope),
+        Command::Visualizer(VisualizerMode::Off),
+        Command::PlayUrl("https://example.com/live.mp3?token=a&format=%20raw".to_string()),
+    ];
+    for command in commands {
+        assert_eq!(
+            parse_line(&command.line()),
+            Ok(command.clone()),
+            "{command:?}"
+        );
+    }
+}
+
+#[test]
+fn each_command_maps_to_its_player_message() {
+    assert!(matches!(Command::Play.message(), Message::Play));
+    assert!(matches!(Command::Pause.message(), Message::Pause));
+    assert!(matches!(Command::Stop.message(), Message::Stop));
+    assert!(matches!(
+        Command::FadeStop.message(),
+        Message::FadeOutAndStop
+    ));
+    assert!(matches!(Command::Quit.message(), Message::CloseWindow));
+    assert!(matches!(Command::Next.message(), Message::NextTrack));
+    assert!(matches!(
+        Command::Previous.message(),
+        Message::PreviousTrack
+    ));
+    assert!(matches!(Command::NextAlbum.message(), Message::NextAlbum));
+    assert!(matches!(
+        Command::PreviousAlbum.message(),
+        Message::PreviousAlbum
+    ));
+    assert!(matches!(Command::FirstTrack.message(), Message::FirstTrack));
+    assert!(matches!(Command::LastTrack.message(), Message::LastTrack));
+    assert!(matches!(
+        Command::Shade.message(),
+        Message::SetWindowShade(true)
+    ));
+    assert!(matches!(
+        Command::Unshade.message(),
+        Message::SetWindowShade(false)
+    ));
+    assert!(matches!(
+        Command::PlaylistWindow.message(),
+        Message::TogglePlaylistWindow
+    ));
+    assert!(matches!(
+        Command::VisualizationWindow.message(),
+        Message::ToggleVisualizationWindow
+    ));
+    assert!(matches!(
+        Command::EqualizerPanel.message(),
+        Message::ToggleEqualizerPanel
+    ));
+    assert!(matches!(
+        Command::LibraryPanel.message(),
+        Message::ToggleLibraryPanel
+    ));
+    assert!(matches!(Command::Repeat.message(), Message::ToggleRepeat));
+    assert!(matches!(Command::Shuffle.message(), Message::ToggleShuffle));
+    assert!(matches!(
+        Command::StopAfterCurrent.message(),
+        Message::ToggleStopAfterCurrent
+    ));
+    assert!(matches!(
+        Command::ManualAdvance.message(),
+        Message::ToggleManualAdvance
+    ));
+    assert!(matches!(
+        Command::AlwaysOnTop.message(),
+        Message::ToggleAlwaysOnTop
+    ));
+    assert!(matches!(
+        Command::TimeDisplay.message(),
+        Message::ToggleTimeDisplay
+    ));
+    assert!(matches!(
+        Command::Autoscroll.message(),
+        Message::ToggleAutoscroll
+    ));
+    match Command::Volume(25).message() {
+        Message::VolumeChange(volume) => assert_eq!(volume, 0.25),
+        other => panic!("volume mapped to {other:?}"),
+    }
+    for (level, expected) in [(0, -1.0), (50, 0.0), (100, 1.0)] {
+        match Command::Balance(level).message() {
+            Message::BalanceChange(balance) => assert_eq!(balance, expected),
+            other => panic!("balance mapped to {other:?}"),
+        }
+    }
+    match Command::Seek(42).message() {
+        Message::RemoteSeek(seconds) => assert_eq!(seconds, 42),
+        other => panic!("seek mapped to {other:?}"),
+    }
+    assert!(matches!(Command::SeekBack.message(), Message::SeekBackward));
+    assert!(matches!(
+        Command::SeekForward.message(),
+        Message::SeekForward
+    ));
+    match Command::FadeOut(3).message() {
+        Message::RemoteFadeOut(seconds) => assert_eq!(seconds, 3),
+        other => panic!("fade-out mapped to {other:?}"),
+    }
+    for mode in [
+        VisualizerMode::Spectrum,
+        VisualizerMode::Scope,
+        VisualizerMode::Off,
+    ] {
+        assert!(
+            matches!(Command::Visualizer(mode).message(), Message::SetVisualizerMode(selected) if selected == mode),
+            "{mode:?}"
+        );
+    }
+    let url = "https://example.com/live.mp3".to_string();
+    match Command::PlayUrl(url.clone()).message() {
+        Message::PlayUrlRemote(selected) => assert_eq!(selected, url),
+        other => panic!("play-url mapped to {other:?}"),
+    }
+}
+
+#[test]
+fn a_trailing_newline_and_surrounding_whitespace_are_ignored() {
+    assert_eq!(parse_line("  next\r\n"), Ok(Command::Next));
+    assert_eq!(parse_line("volume\t55\n"), Ok(Command::Volume(55)));
+}
+
+// `play-url` takes the whole remainder as the URL, trimmed, so a URL that
+// carries spaces, a query's `?`/`&`, or a percent escape round-trips
+// intact; a bare or blank one is refused rather than playing an empty box.
+#[test]
+fn a_play_url_line_without_a_url_is_refused() {
+    for line in ["play-url", "play-url   ", "play-url\t\r\n"] {
+        assert_eq!(
+            parse_line(line),
+            Err("play-url needs a URL".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  play-url  https://example.com/a b?x=1&y=%20 \n"),
+        Ok(Command::PlayUrl(
+            "https://example.com/a b?x=1&y=%20".to_string()
+        ))
+    );
+    assert_eq!(
+        parse_line("play-urlx"),
+        Err("unknown command \"play-urlx\"".to_string())
+    );
+}
+
+// A URL with a control character is refused at the listener too, not just
+// by the CLI client: the socket is reachable by any local process, and the
+// acceptance reply echoes the URL. The line carries one command and the URL
+// is taken whole, so a control character inside it (rather than in the
+// surrounding whitespace `trim` removes) would reach the UI raw; a newline
+// would split the line. Leading and trailing whitespace is still trimmed
+// from an ordinary URL.
+#[test]
+fn a_play_url_with_an_embedded_control_character_is_refused() {
+    for line in [
+        "play-url https://example.com/a\tb",
+        "play-url https://example.com/a\rb",
+        "play-url https://example.com/a\u{7f}b",
+        "play-url https://example.com/a\0b",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("play-url takes a URL with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("play-url\thttps://example.com/a b\r\n"),
+        Ok(Command::PlayUrl("https://example.com/a b".to_string()))
+    );
+}
+// The listener's read is bounded by the command cap: a line one byte over
+// it is refused before parsing, and one that fits at the new, larger cap is
+// accepted, so the cap raised for `play-url` still bounds the read.
+#[cfg(unix)]
+#[test]
+fn a_command_line_over_the_cap_is_refused() {
+    use std::io::{Read, Write};
+    use std::os::unix::net::UnixStream;
+    use std::time::Duration;
+
+    let path = test_socket_path();
+    let receiver = spawn_listener(&path).expect("the test listener should start");
+
+    let mut stream = UnixStream::connect(&path).expect("the listener should be reachable");
+    // Exactly one byte over the cap with no newline: the listener consumes
+    // all of it, refuses it, and closes with nothing unread, so the reply
+    // is not discarded by a connection reset.
+    let over_cap = "x".repeat(MAX_COMMAND_BYTES + 1);
+    stream
+        .write_all(over_cap.as_bytes())
+        .expect("the command line should be written");
+    let mut reply = String::new();
+    stream
+        .read_to_string(&mut reply)
+        .expect("the listener should reply");
+    assert_eq!(reply, "error: the command line is too long\n");
+    assert!(
+        receiver.recv_timeout(Duration::from_millis(200)).is_err(),
+        "a refused line must not deliver a message"
+    );
+
+    let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
+}
+
+// A URL longer than the old 64-byte cap but inside the new cap round-trips
+// through the real listener: the command reaches the UI with its URL
+// intact, and the client accepts the `ok` reply that echoes the whole line
+// because the reply cap fits it.
+#[cfg(unix)]
+#[test]
+fn a_long_play_url_round_trips_through_the_listener() {
+    use std::time::Duration;
+
+    let path = test_socket_path();
+    let receiver = spawn_listener(&path).expect("the test listener should start");
+    let url = format!("https://example.com/live.mp3?q={}", "x".repeat(100));
+    assert!(url.len() > 64 && url.len() < MAX_COMMAND_BYTES);
+
+    send(&path, Command::PlayUrl(url.clone())).expect("the listener should accept the URL");
+    match receiver.recv_timeout(Duration::from_millis(200)) {
+        Ok(Message::PlayUrlRemote(selected)) => assert_eq!(selected, url),
+        other => panic!("expected the URL message, got {other:?}"),
+    }
+
+    let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
+}
+
+// A quit is acknowledged before its close message is queued: `send`
+// returning Ok proves the listener wrote `ok quit`, and the message then
+// reaches the UI through the same `Message::CloseWindow` the title bar's
+// `✕` publishes.
+#[cfg(unix)]
+#[test]
+fn a_quit_command_is_acknowledged_and_reaches_the_player() {
+    use std::time::Duration;
+
+    let path = test_socket_path();
+    let receiver = spawn_listener(&path).expect("the test listener should start");
+
+    send(&path, Command::Quit).expect("the listener should accept quit");
+    match receiver.recv_timeout(Duration::from_millis(200)) {
+        Ok(Message::CloseWindow) => {}
+        other => panic!("expected the close message, got {other:?}"),
+    }
+
+    let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
+}
+
+#[test]
+fn an_out_of_range_or_malformed_volume_is_refused() {
+    for line in [
+        "volume",
+        "volume 101",
+        "volume 255",
+        "volume -1",
+        "volume loud",
+        "volume 12.5",
+        "volume 50 60",
+    ] {
+        assert!(parse_line(line).is_err(), "{line:?}");
+    }
+}
+
+#[test]
+fn a_malformed_balance_is_refused() {
+    for line in [
+        "balance",
+        "balance 101",
+        "balance 255",
+        "balance -1",
+        "balance centered",
+        "balance 12.5",
+        "balance 50 60",
+    ] {
+        assert!(parse_line(line).is_err(), "{line:?}");
+    }
+}
+
+#[test]
+fn a_malformed_seek_is_refused() {
+    for line in ["seek", "seek -1", "seek 1.5", "seek 42 43", "seek soon"] {
+        assert!(parse_line(line).is_err(), "{line:?}");
+    }
+}
+
+#[test]
+fn a_malformed_fade_out_is_refused() {
+    for line in [
+        "fade-out",
+        "fade-out 0",
+        "fade-out 11",
+        "fade-out 1.5",
+        "fade-out soon",
+        "fade-out 3 4",
+    ] {
+        assert!(parse_line(line).is_err(), "{line:?}");
+    }
+}
+
+#[test]
+fn a_visualizer_mode_is_one_of_the_three_saved_words() {
+    for (word, mode) in [
+        ("spectrum", VisualizerMode::Spectrum),
+        ("scope", VisualizerMode::Scope),
+        ("off", VisualizerMode::Off),
+    ] {
+        assert_eq!(
+            parse_line(&format!("visualizer {word}")),
+            Ok(Command::Visualizer(mode)),
+            "{word}"
+        );
+    }
+    for line in [
+        "visualizer",
+        "visualizer loud",
+        "visualizer Scope",
+        "visualizer scope extra",
+    ] {
+        assert!(parse_line(line).is_err(), "{line:?}");
+    }
+}
+
+#[test]
+fn an_unknown_or_malformed_line_is_refused() {
+    for line in [
+        "",
+        "  ",
+        "PLAY",
+        "play now",
+        "nextt",
+        "shade on",
+        "quit now",
+        "stop-after-current on",
+        "fade-stop on",
+        "manual-advance now",
+        "equalizer on",
+        "library on",
+        "time-display remaining",
+        "autoscroll on",
+        "seek-back now",
+        "seek-forward 5",
+        "first-track now",
+        "last-track now",
+    ] {
+        assert!(parse_line(line).is_err(), "{line:?}");
+    }
+}
+
+#[test]
+fn an_accepted_reply_is_not_a_refusal() {
+    assert_eq!(refusal("ok next\n", &Command::Next), None);
+    assert_eq!(refusal("ok fade-stop\n", &Command::FadeStop), None);
+    assert_eq!(refusal("  ok volume 25\r\n", &Command::Volume(25)), None);
+    assert_eq!(refusal("ok balance 50\n", &Command::Balance(50)), None);
+    assert_eq!(
+        refusal("ok stop-after-current\n", &Command::StopAfterCurrent),
+        None
+    );
+    assert_eq!(
+        refusal("ok manual-advance\n", &Command::ManualAdvance),
+        None
+    );
+    assert_eq!(refusal("ok time-display\n", &Command::TimeDisplay), None);
+    assert_eq!(refusal("ok autoscroll\n", &Command::Autoscroll), None);
+    assert_eq!(refusal("ok first-track\n", &Command::FirstTrack), None);
+    assert_eq!(refusal("ok last-track\n", &Command::LastTrack), None);
+    assert_eq!(refusal("ok seek 42\n", &Command::Seek(42)), None);
+    assert_eq!(refusal("ok seek-back\n", &Command::SeekBack), None);
+    assert_eq!(refusal("ok seek-forward\n", &Command::SeekForward), None);
+    assert_eq!(refusal("ok fade-out 3\n", &Command::FadeOut(3)), None);
+    assert_eq!(
+        refusal(
+            "ok visualizer scope\n",
+            &Command::Visualizer(VisualizerMode::Scope)
+        ),
+        None
+    );
+    assert_eq!(
+        refusal(
+            "ok play-url https://example.com/live?x=1\n",
+            &Command::PlayUrl("https://example.com/live?x=1".to_string())
+        ),
+        None
+    );
+}
+
+#[test]
+fn a_reply_other_than_acceptance_is_reported_as_refused() {
+    assert_eq!(
+        refusal("error: unknown command \"dance\"\n", &Command::Play),
+        Some("unknown command \"dance\"".to_string())
+    );
+    assert_eq!(
+        refusal("", &Command::Play),
+        Some("the player closed the connection without a reply".to_string())
+    );
+    let unexpected = refusal("hello\n", &Command::Play).expect("hello is not an acceptance");
+    assert!(unexpected.contains("\"hello\""), "{unexpected}");
+}
+
+#[test]
+fn a_refusal_reason_escapes_terminal_controls() {
+    // The reply comes from whatever owns the socket, which may not be this
+    // program's listener. A control or direction-override character in it
+    // must read as text instead of reaching the terminal raw.
+    let reason = refusal("error: \u{1b}[2Jowned \u{202e}txet\n", &Command::Play)
+        .expect("an error reply is not an acceptance");
+    assert!(!reason.contains('\u{1b}'), "{reason:?}");
+    assert!(!reason.contains('\u{202e}'), "{reason:?}");
+    assert!(reason.contains("\\u{1b}"), "{reason:?}");
+    assert!(reason.contains("owned"), "{reason:?}");
+}
+
+#[test]
+fn a_refusal_report_does_not_claim_no_player_answered() {
+    let path = Path::new("/run/user/1000/nostalgia.sock");
+    let report =
+        SendFailure::Refused("the player is not accepting commands".to_string()).report(path);
+    assert!(report.contains("did not accept the command"), "{report}");
+    assert!(
+        report.contains(path.to_str().expect("a UTF-8 path")),
+        "{report}"
+    );
+    assert!(!report.contains("no running player"), "{report}");
+}
+
+#[test]
+fn an_unreachable_report_names_the_socket_and_the_io_error() {
+    let path = Path::new("/run/user/1000/nostalgia.sock");
+    let report = SendFailure::Unreachable(std::io::Error::new(
+        std::io::ErrorKind::ConnectionRefused,
+        "connection refused",
+    ))
+    .report(path);
+    assert!(report.contains("no running player answered"), "{report}");
+    assert!(
+        report.contains(path.to_str().expect("a UTF-8 path")),
+        "{report}"
+    );
+    assert!(report.contains("connection refused"), "{report}");
+}
+
+#[test]
+fn the_unresolved_socket_path_report_names_the_variables_that_resolve_one() {
+    let report = unresolved_socket_path_report();
+    assert!(
+        report.contains("no remote-control socket path could be resolved"),
+        "{report}"
+    );
+    for variable in [
+        "XDG_RUNTIME_DIR",
+        "NOSTALGIA_SETTINGS_PATH",
+        "XDG_CONFIG_HOME",
+        "HOME",
+    ] {
+        assert!(report.contains(variable), "{report}");
+    }
+    assert!(!report.contains("no running player"), "{report}");
+}
+
+#[test]
+fn the_listener_unresolved_socket_path_report_names_the_same_variables() {
+    let report = listener_unresolved_socket_path_report();
+    assert!(report.starts_with("remote control is off:"), "{report}");
+    assert!(report.contains("then restart"), "{report}");
+    for variable in [
+        "XDG_RUNTIME_DIR",
+        "NOSTALGIA_SETTINGS_PATH",
+        "XDG_CONFIG_HOME",
+        "HOME",
+    ] {
+        assert!(report.contains(variable), "{report}");
+    }
+    assert!(!report.contains("no player is reachable"), "{report}");
+    assert!(!report.contains("no running player"), "{report}");
+}
+
+#[test]
+fn the_runtime_directory_wins_when_it_is_absolute() {
+    let path = socket_path(
+        Some(OsString::from("/run/user/1000")),
+        Some(Path::new("/home/user/.config/nostalgia/settings.ini")),
+    );
+    assert_eq!(path, Some(PathBuf::from("/run/user/1000/nostalgia.sock")));
+}
+
+#[test]
+fn a_relative_or_empty_runtime_directory_falls_back_to_the_settings_file() {
+    let settings = Path::new("/home/user/.config/nostalgia/settings.ini");
+    assert_eq!(
+        socket_path(Some(OsString::from("run/user/1000")), Some(settings)),
+        Some(PathBuf::from("/home/user/.config/nostalgia/nostalgia.sock"))
+    );
+    assert_eq!(
+        socket_path(Some(OsString::new()), Some(settings)),
+        Some(PathBuf::from("/home/user/.config/nostalgia/nostalgia.sock"))
+    );
+}
+
+#[test]
+fn no_runtime_directory_and_no_settings_path_resolve_no_socket() {
+    assert_eq!(socket_path(None, None), None);
+    assert_eq!(socket_path(None, Some(Path::new("settings.ini"))), None);
+}
+
+// The listener can create the settings directory before the first save
+// when the socket falls back beside the settings file. Under a permissive
+// umask `create_dir_all` would leave it group-writable, and the later save
+// then refuses to write a token-bearing file into it; the listener must
+// build the tree owner-only like the save and the browse cache do.
+#[cfg(unix)]
+#[test]
+fn a_listener_created_socket_directory_is_owner_only() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let path = test_socket_path();
+    let parent = path.parent().expect("the test path has a directory");
+    let receiver = spawn_listener(&path).expect("the test listener should start");
+    let mode = std::fs::metadata(parent)
+        .expect("the socket directory should exist")
+        .permissions()
+        .mode()
+        & 0o777;
+    assert_eq!(mode, 0o700, "the socket directory must be owner-only");
+
+    let _ = std::fs::remove_dir_all(parent);
+    drop(receiver);
+}
+
+/// A fresh test directory named for this process and a counter, so
+/// concurrent test runs on the shared host cannot collide on a socket path.
+#[cfg(unix)]
+fn test_socket_path() -> PathBuf {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let unique = NEXT.fetch_add(1, Ordering::Relaxed);
+    std::env::temp_dir()
+        .join(format!(
+            "nostalgia-ipc-test-{}-{unique}",
+            std::process::id()
+        ))
+        .join(SOCKET_FILE_NAME)
+}
+
+#[cfg(unix)]
+#[test]
+fn a_socket_round_trip_delivers_the_mapped_message() {
+    use std::time::Duration;
+
+    let path = test_socket_path();
+    let receiver = spawn_listener(&path).expect("the test listener should start");
+
+    send(&path, Command::Next).expect("the listener should accept next");
+    let message = receiver
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the listener should deliver a message");
+    assert!(matches!(message, Message::NextTrack));
+
+    let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
+}
+
+#[cfg(unix)]
+#[test]
+fn an_accept_failure_reports_once_per_streak_and_pauses_before_retrying() {
+    use std::os::unix::net::UnixStream;
+
+    use crate::ipc::unix::serve_connections;
+
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let (server, mut client) = UnixStream::pair().expect("the test streams should pair");
+    std::io::Write::write_all(&mut client, b"next\n").expect("the command line should be written");
+    let connections = vec![
+        Err(io::Error::from(io::ErrorKind::Other)),
+        Err(io::Error::from(io::ErrorKind::Interrupted)),
+        Err(io::Error::from(io::ErrorKind::Other)),
+        Ok(server),
+        Err(io::Error::from(io::ErrorKind::Other)),
+    ];
+    let mut reports = 0;
+    let mut pauses = 0;
+    serve_connections(connections, &sender, |_| reports += 1, || pauses += 1);
+    assert!(matches!(receiver.try_recv(), Ok(Message::NextTrack)));
+    // Two failure streaks, separated by the accepted connection: the
+    // second error before it and the interrupted call between them are
+    // one report, and the error after it starts a new streak.
+    assert_eq!(reports, 2);
+    // Every failure, interrupted or not, pauses before the next accept,
+    // so no accept-error path can spin the listener thread.
+    assert_eq!(pauses, 4);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_slow_client_is_bounded_by_one_deadline_for_the_whole_line() {
+    use std::os::unix::net::UnixStream;
+    use std::time::{Duration, Instant};
+
+    use crate::ipc::unix::read_line_within;
+
+    let (server, mut client) = UnixStream::pair().expect("the test streams should pair");
+    // One byte every 20ms with no newline: each read completes well inside
+    // the 100ms deadline, so a per-read timeout would keep resetting and
+    // eventually accept the 10-byte line. Only a single deadline for the
+    // whole line bounds this client.
+    let writer = std::thread::spawn(move || {
+        for _ in 0..10 {
+            if std::io::Write::write_all(&mut client, b"x").is_err() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    });
+
+    let started = Instant::now();
+    let error = read_line_within(&server, Duration::from_millis(100))
+        .expect_err("a client that never finishes its line must time out");
+    assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "the whole line must be bounded by its deadline, not by each read"
+    );
+    writer.join().expect("the slow writer should finish");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_garbled_line_gets_an_error_reply_and_delivers_nothing() {
+    use std::io::{Read, Write};
+    use std::os::unix::net::UnixStream;
+    use std::time::Duration;
+
+    let path = test_socket_path();
+    let receiver = spawn_listener(&path).expect("the test listener should start");
+
+    let mut stream = UnixStream::connect(&path).expect("the listener should be reachable");
+    stream
+        .write_all(b"dance\n")
+        .expect("the command line should be written");
+    let mut reply = String::new();
+    stream
+        .read_to_string(&mut reply)
+        .expect("the listener should reply");
+    assert!(reply.starts_with("error:"), "{reply:?}");
+    assert!(
+        receiver.recv_timeout(Duration::from_millis(200)).is_err(),
+        "a refused line must not deliver a message"
+    );
+
+    let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_refusal_from_a_running_player_is_not_reported_as_no_player() {
+    let path = test_socket_path();
+    let receiver = spawn_listener(&path).expect("the test listener should start");
+    // Dropping the channel leaves the listener running with nowhere to
+    // deliver the command, so its next reply is a refusal.
+    drop(receiver);
+
+    let failure = send(&path, Command::Play).expect_err("the listener should refuse");
+    match &failure {
+        SendFailure::Refused(reason) => {
+            assert!(reason.contains("not accepting commands"), "{reason}");
+        }
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+    assert!(!failure.report(&path).contains("no running player"));
+
+    let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
+}
+
+#[cfg(unix)]
+#[test]
+fn sending_with_no_listener_is_an_error() {
+    let path = test_socket_path();
+    let failure = send(&path, Command::Play).expect_err("no listener should fail");
+    assert!(matches!(failure, SendFailure::Unreachable(_)));
+}

@@ -1,0 +1,350 @@
+//! The remote-control wire protocol: the command vocabulary, the canonical
+//! line each command sends, and the parser that turns a line back into a
+//! command.
+
+use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS, VisualizerMode};
+use crate::ui::Message;
+/// The longest command line the listener accepts, in bytes. A local client is
+/// still an untrusted input: without a cap, one connection could make the
+/// player buffer without bound before the line ended. The cap leaves room for
+/// a `play-url` line, which carries a whole URL after its name.
+pub(crate) const MAX_COMMAND_BYTES: usize = 4096;
+
+/// The longest reply the client reads, in bytes. An acceptance echoes the
+/// whole command line (`ok <command>`), so the cap is the command cap plus the
+/// `ok ` prefix and newline; a server that never closes the connection still
+/// cannot make the client wait on an unbounded read.
+pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
+
+/// One remote-control command a second invocation can send to a running
+/// player. The set mirrors the transport and window controls Winamp 2.x's
+/// `/PLAY`, `/NEXT`, … switches drive; the two window commands toggle their
+/// separate window open or closed, the equalizer and library panel commands
+/// toggle their docked main-window sections, and the repeat, shuffle,
+/// stop-after-current, manual-advance, always-on-top, time-display, and
+/// autoscroll commands toggle their flags, the fade-stop command runs the
+/// player's graceful fade-out and stop, the fade-out command stores a chosen
+/// fade length and then runs that same stop, and the seek-back and seek-forward
+/// commands step the preview by the arrows' five seconds, exactly as the local
+/// controls do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Command {
+    /// Start or resume playback.
+    Play,
+    /// Pause a playing preview (or resume a paused one).
+    Pause,
+    /// Stop playback.
+    Stop,
+    /// Fade the playing preview out over the saved fade length and then stop,
+    /// like Shift+V, a Shift-held Stop click, and the OPTIONS
+    /// `Stop with fadeout` row.
+    FadeStop,
+    /// Exit the running player, through the same path as the title bar's
+    /// close button.
+    Quit,
+    /// Step to the next track in the showing list.
+    Next,
+    /// Step to the previous track (or restart it, like the Previous button).
+    Previous,
+    /// Step to the first track of the next album in the showing list.
+    NextAlbum,
+    /// Step to the first track of the previous album in the showing list.
+    PreviousAlbum,
+    /// Step to the first track of the showing list, like Ctrl+Z and the
+    /// OPTIONS `Start of list` row.
+    FirstTrack,
+    /// Step to the last track of the showing list, like Ctrl+B and the
+    /// OPTIONS `End of list` row.
+    LastTrack,
+    /// Roll the window up into shade mode.
+    Shade,
+    /// Restore a shaded window.
+    Unshade,
+    /// Toggle the separate playlist editor window open or closed.
+    PlaylistWindow,
+    /// Toggle the separate visualization window open or closed.
+    VisualizationWindow,
+    /// Show or hide the docked equalizer section, like the `EQ` button, the
+    /// `E` key, Alt+G, and the OPTIONS row.
+    EqualizerPanel,
+    /// Show or hide the docked library section, like the OPTIONS row.
+    LibraryPanel,
+    /// Toggle the Repeat flag, like the transport button and its key.
+    Repeat,
+    /// Toggle the Shuffle flag, like the transport button and its key.
+    Shuffle,
+    /// Arm or disarm "Stop after current", like Ctrl+V and its OPTIONS row.
+    StopAfterCurrent,
+    /// Toggle the Manual playlist advance flag, like its OPTIONS row.
+    ManualAdvance,
+    /// Toggle whether the window stays above other windows.
+    AlwaysOnTop,
+    /// Toggle the large readout between elapsed and remaining time, like
+    /// clicking it or pressing Ctrl+T.
+    TimeDisplay,
+    /// Toggle whether the Now Playing title scrolls on its own, like the
+    /// OPTIONS menu's Autoscroll song name row.
+    Autoscroll,
+    /// Set the volume, as a percentage from 0 (silent) to 100 (full).
+    Volume(u8),
+    /// Set the balance, as a percentage from 0 (hard left) through 50 (center)
+    /// to 100 (hard right).
+    Balance(u8),
+    /// Seek the loaded preview to a whole number of seconds from its start.
+    Seek(u64),
+    /// Seek the loaded preview five seconds back, like the Left arrow, keypad
+    /// 7, and the OPTIONS `Back 5 seconds` row.
+    SeekBack,
+    /// Seek the loaded preview five seconds forward, like the Right arrow,
+    /// keypad 9, and the OPTIONS `Fwd 5 seconds` row.
+    SeekForward,
+    /// Store a fade length from 1 to 10 seconds and then fade the playing
+    /// preview out over it and stop, like Shift+V.
+    FadeOut(u8),
+    /// Select the LCD visualizer's drawing: the spectrum's bars, the
+    /// oscilloscope, or hidden.
+    Visualizer(VisualizerMode),
+    /// Open the Play URL panel seeded with a URL and play it through the same
+    /// `AppleMusicService::play_url` path the panel's `Save` uses.
+    PlayUrl(String),
+}
+
+impl Command {
+    /// The canonical wire line for this command: the listener parses exactly
+    /// this spelling (such as `first-track` or `last-track`), so a client never
+    /// sends a form the listener would reject.
+    #[must_use]
+    pub fn line(&self) -> String {
+        match self {
+            Self::Play => "play".to_string(),
+            Self::Pause => "pause".to_string(),
+            Self::Stop => "stop".to_string(),
+            Self::FadeStop => "fade-stop".to_string(),
+            Self::Quit => "quit".to_string(),
+            Self::Next => "next".to_string(),
+            Self::Previous => "prev".to_string(),
+            Self::NextAlbum => "next-album".to_string(),
+            Self::PreviousAlbum => "prev-album".to_string(),
+            Self::FirstTrack => "first-track".to_string(),
+            Self::LastTrack => "last-track".to_string(),
+            Self::Shade => "shade".to_string(),
+            Self::Unshade => "unshade".to_string(),
+            Self::PlaylistWindow => "playlist-window".to_string(),
+            Self::VisualizationWindow => "visualization-window".to_string(),
+            Self::EqualizerPanel => "equalizer".to_string(),
+            Self::LibraryPanel => "library".to_string(),
+            Self::Repeat => "repeat".to_string(),
+            Self::Shuffle => "shuffle".to_string(),
+            Self::StopAfterCurrent => "stop-after-current".to_string(),
+            Self::ManualAdvance => "manual-advance".to_string(),
+            Self::AlwaysOnTop => "always-on-top".to_string(),
+            Self::TimeDisplay => "time-display".to_string(),
+            Self::Autoscroll => "autoscroll".to_string(),
+            Self::Volume(level) => format!("volume {level}"),
+            Self::Balance(level) => format!("balance {level}"),
+            Self::Seek(seconds) => format!("seek {seconds}"),
+            Self::SeekBack => "seek-back".to_string(),
+            Self::SeekForward => "seek-forward".to_string(),
+            Self::FadeOut(seconds) => format!("fade-out {seconds}"),
+            Self::Visualizer(mode) => format!("visualizer {}", mode.key()),
+            Self::PlayUrl(url) => format!("play-url {url}"),
+        }
+    }
+
+    /// The [`Message`] this command delivers to the running player. The
+    /// transport, window, panel, fade, and edge-jump messages are the same ones
+    /// the on-screen controls and keyboard send, so a remote command cannot drift
+    /// from local behavior.
+    #[must_use]
+    pub(crate) fn message(&self) -> Message {
+        match self {
+            Self::Play => Message::Play,
+            Self::Pause => Message::Pause,
+            Self::Stop => Message::Stop,
+            Self::FadeStop => Message::FadeOutAndStop,
+            // Quit is the title bar's close button: the same `Message::CloseWindow`
+            // the `✕` publishes, so a remote quit exits through one path.
+            Self::Quit => Message::CloseWindow,
+            Self::Next => Message::NextTrack,
+            Self::Previous => Message::PreviousTrack,
+            Self::NextAlbum => Message::NextAlbum,
+            Self::PreviousAlbum => Message::PreviousAlbum,
+            Self::FirstTrack => Message::FirstTrack,
+            Self::LastTrack => Message::LastTrack,
+            Self::Shade => Message::SetWindowShade(true),
+            Self::Unshade => Message::SetWindowShade(false),
+            Self::PlaylistWindow => Message::TogglePlaylistWindow,
+            Self::VisualizationWindow => Message::ToggleVisualizationWindow,
+            Self::EqualizerPanel => Message::ToggleEqualizerPanel,
+            Self::LibraryPanel => Message::ToggleLibraryPanel,
+            Self::Repeat => Message::ToggleRepeat,
+            Self::Shuffle => Message::ToggleShuffle,
+            Self::StopAfterCurrent => Message::ToggleStopAfterCurrent,
+            Self::ManualAdvance => Message::ToggleManualAdvance,
+            Self::AlwaysOnTop => Message::ToggleAlwaysOnTop,
+            Self::TimeDisplay => Message::ToggleTimeDisplay,
+            Self::Autoscroll => Message::ToggleAutoscroll,
+            // The player's volume is a 0.0–1.0 fraction; the wire uses the
+            // same 0–100 percentage the slider shows.
+            Self::Volume(level) => Message::VolumeChange(f32::from(*level) / 100.0),
+            // The player's balance is a -1.0 (left) to 1.0 (right) fraction;
+            // the wire uses 0–100 with 50 as the center the slider snaps to.
+            Self::Balance(level) => Message::BalanceChange(f32::from(*level) / 50.0 - 1.0),
+            Self::Seek(seconds) => Message::RemoteSeek(*seconds),
+            Self::SeekBack => Message::SeekBackward,
+            Self::SeekForward => Message::SeekForward,
+            Self::FadeOut(seconds) => Message::RemoteFadeOut(*seconds),
+            Self::Visualizer(mode) => Message::SetVisualizerMode(*mode),
+            Self::PlayUrl(url) => Message::PlayUrlRemote(url.clone()),
+        }
+    }
+}
+
+/// Parses one socket line into a [`Command`].
+///
+/// The grammar is one command per line: a lower-case command name, for
+/// [`Command::Volume`] and [`Command::Balance`] one whole-number level from 0
+/// to 100, for [`Command::Seek`] one non-negative whole number of seconds, for
+/// [`Command::FadeOut`] one whole number of seconds from
+/// [`MIN_FADE_OUT_SECS`] to [`MAX_FADE_OUT_SECS`], for
+/// [`Command::Visualizer`] one of the three mode words, and for
+/// [`Command::PlayUrl`] the whole remainder of the line after the name,
+/// trimmed, so a URL's own spaces and punctuation survive. The panel commands
+/// [`Command::EqualizerPanel`], [`Command::LibraryPanel`], [`Command::FadeStop`],
+/// [`Command::FirstTrack`], [`Command::LastTrack`], and the relative seeks
+/// [`Command::SeekBack`] and [`Command::SeekForward`], take no argument, like
+/// the other toggles. Surrounding
+/// whitespace (including the client's trailing newline) is ignored, but a
+/// missing or extra argument is refused rather than guessed at, so a garbled
+/// line cannot act as a different command.
+///
+/// # Errors
+///
+/// Returns the reason the line is not a command, ready to send back to the
+/// client: an empty line, an unknown command name, a `play-url` with no URL or
+/// a URL containing a control character, a volume or balance level that is not
+/// a whole number from 0 to 100, a seek position that is not a non-negative
+/// whole number of seconds, a fade-out length that is not a whole number from
+/// 1 to 10 seconds, a visualizer mode that is not one of the three accepted
+/// words, or an argument after a command that takes none.
+pub fn parse_line(line: &str) -> Result<Command, String> {
+    let trimmed = line.trim();
+    // A URL carries its own punctuation and may contain spaces, so `play-url`
+    // takes the whole remainder rather than the next whitespace-delimited
+    // word. Any other name still falls through to the one-word grammar below.
+    if trimmed == "play-url" {
+        return Err("play-url needs a URL".to_string());
+    }
+    if let Some(rest) = trimmed.strip_prefix("play-url")
+        && rest.starts_with(char::is_whitespace)
+    {
+        let url = rest.trim();
+        // The line carries one command, and the URL is taken whole, so a
+        // control character inside it (after the surrounding whitespace is
+        // trimmed) cannot ride the protocol: a newline would split the line,
+        // and any other control would reach the UI and the reply echo raw.
+        if url.chars().any(char::is_control) {
+            return Err("play-url takes a URL with no control characters".to_string());
+        }
+        return Ok(Command::PlayUrl(url.to_string()));
+    }
+    let mut parts = line.split_whitespace();
+    let Some(name) = parts.next() else {
+        return Err("empty command".to_string());
+    };
+    let command = match name {
+        "play" => Command::Play,
+        "pause" => Command::Pause,
+        "stop" => Command::Stop,
+        "fade-stop" => Command::FadeStop,
+        "quit" => Command::Quit,
+        "next" => Command::Next,
+        "prev" => Command::Previous,
+        "next-album" => Command::NextAlbum,
+        "prev-album" => Command::PreviousAlbum,
+        "first-track" => Command::FirstTrack,
+        "last-track" => Command::LastTrack,
+        "shade" => Command::Shade,
+        "unshade" => Command::Unshade,
+        "playlist-window" => Command::PlaylistWindow,
+        "visualization-window" => Command::VisualizationWindow,
+        "equalizer" => Command::EqualizerPanel,
+        "library" => Command::LibraryPanel,
+        "repeat" => Command::Repeat,
+        "shuffle" => Command::Shuffle,
+        "stop-after-current" => Command::StopAfterCurrent,
+        "manual-advance" => Command::ManualAdvance,
+        "always-on-top" => Command::AlwaysOnTop,
+        "time-display" => Command::TimeDisplay,
+        "autoscroll" => Command::Autoscroll,
+        "volume" => {
+            let Some(value) = parts.next() else {
+                return Err("volume needs a level from 0 to 100".to_string());
+            };
+            let level: u8 = value.parse().map_err(|_| {
+                format!("volume level {value:?} is not a whole number from 0 to 100")
+            })?;
+            if level > 100 {
+                return Err(format!(
+                    "volume level {value:?} is above 100; the volume range is 0 to 100"
+                ));
+            }
+            Command::Volume(level)
+        }
+        "balance" => {
+            let Some(value) = parts.next() else {
+                return Err("balance needs a level from 0 to 100".to_string());
+            };
+            let level: u8 = value.parse().map_err(|_| {
+                format!("balance level {value:?} is not a whole number from 0 to 100")
+            })?;
+            if level > 100 {
+                return Err(format!(
+                    "balance level {value:?} is above 100; the balance range is 0 to 100"
+                ));
+            }
+            Command::Balance(level)
+        }
+        "seek" => {
+            let Some(value) = parts.next() else {
+                return Err("seek needs a position in whole seconds".to_string());
+            };
+            let seconds: u64 = value.parse().map_err(|_| {
+                format!("seek position {value:?} is not a non-negative whole number of seconds")
+            })?;
+            Command::Seek(seconds)
+        }
+        "seek-back" => Command::SeekBack,
+        "seek-forward" => Command::SeekForward,
+        "fade-out" => {
+            let Some(value) = parts.next() else {
+                return Err("fade-out needs a length from 1 to 10 seconds".to_string());
+            };
+            let seconds: u8 = value.parse().map_err(|_| {
+                format!("fade-out length {value:?} is not a whole number from 1 to 10 seconds")
+            })?;
+            if !(MIN_FADE_OUT_SECS..=MAX_FADE_OUT_SECS).contains(&seconds) {
+                return Err(format!(
+                    "fade-out length {value:?} is not a whole number from 1 to 10 seconds"
+                ));
+            }
+            Command::FadeOut(seconds)
+        }
+        "visualizer" => {
+            let Some(value) = parts.next() else {
+                return Err("visualizer needs one of spectrum, scope, or off".to_string());
+            };
+            let Some(mode) = VisualizerMode::from_key(value) else {
+                return Err(format!(
+                    "visualizer mode {value:?} is not one of spectrum, scope, or off"
+                ));
+            };
+            Command::Visualizer(mode)
+        }
+        other => return Err(format!("unknown command {other:?}")),
+    };
+    if let Some(extra) = parts.next() {
+        return Err(format!("unexpected argument {extra:?} after {name:?}"));
+    }
+    Ok(command)
+}

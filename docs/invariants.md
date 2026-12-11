@@ -2008,9 +2008,9 @@ boot fetch's cache write can land before the first save
 `src/settings/cache.rs`). The remote-control listener builds its fallback socket
 directory the same way: when the socket sits beside the settings file, the listener can start
 before the first save, so an umask-default directory it created would leave the later
-save's owner-only guard refusing to write (`src/ipc.rs`'s `bind` calls the same
+save's owner-only guard refusing to write (`src/ipc/unix.rs`'s `bind` calls the same
 `create_owner_only_dir`; test `a_listener_created_socket_directory_is_owner_only` in
-`src/ipc.rs`). An existing directory's mode is left untouched, but a
+`src/ipc/tests.rs`). An existing directory's mode is left untouched, but a
 save whose parent directory is writable by group or other accounts is refused
 before anything is staged and prints one stderr line naming the directory, why
 it stopped, and the `chmod 700` recovery: such a directory lets another account
@@ -2306,7 +2306,7 @@ arm those controls press.
 - `file_store_saves_and_loads_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store/tests.rs`)
 - `file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged` (in `src/settings/file_store/tests.rs`)
 - `file_store_refuses_a_group_writable_settings_directory` (in `src/settings/file_store/tests.rs`)
-- `a_listener_created_socket_directory_is_owner_only` (in `src/ipc.rs`)
+- `a_listener_created_socket_directory_is_owner_only` (in `src/ipc/tests.rs`)
 - `file_store_still_saves_through_a_symlink_its_owner_created` (in `src/settings/file_store/tests.rs`)
 - `a_settings_symlink_is_foreign_only_when_another_account_owns_it` (in `src/settings/file_store/tests.rs`)
 - `file_store_sweeps_a_stale_temp_file_left_by_a_killed_save` (in `src/settings/file_store/tests.rs`)
@@ -4310,7 +4310,8 @@ CLI flags.
 
 **Enforced by.** `cli::parse` and `main` (`src/cli.rs`, `src/main.rs`), and `ipc::send`,
 `ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
-`ipc::listener_unresolved_socket_path_report` for remote-control failures (`src/ipc.rs`).
+`ipc::listener_unresolved_socket_path_report` for remote-control failures (`src/ipc/client.rs`,
+`src/ipc/socket_path.rs`, and `src/ipc/unix.rs`).
 
 **Pinned by.**
 
@@ -4330,10 +4331,10 @@ CLI flags.
 - `quit_flag_parses_to_the_quit_command` (in `src/cli.rs`)
 - `balance_takes_a_whole_number_from_zero_to_one_hundred` (in `src/cli.rs`)
 - `balance_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
-- `a_malformed_balance_is_refused` (in `src/ipc.rs`)
+- `a_malformed_balance_is_refused` (in `src/ipc/tests.rs`)
 - `seek_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
-- `every_command_parses_back_from_its_wire_line` (in `src/ipc.rs`)
-- `each_command_maps_to_its_player_message` (in `src/ipc.rs`)
+- `every_command_parses_back_from_its_wire_line` (in `src/ipc/tests.rs`)
+- `each_command_maps_to_its_player_message` (in `src/ipc/tests.rs`)
 - `remote_window_commands_toggle_the_separate_windows` (in `src/ui/tests/window_tests.rs`)
 - `remote_repeat_command_flips_the_repeat_flag` (in `src/ui/tests/transport_tests.rs`)
 - `remote_shuffle_command_flips_the_shuffle_flag` (in `src/ui/tests/transport_tests.rs`)
@@ -4345,34 +4346,34 @@ CLI flags.
 - `remote_seek_steps_seek_like_the_arrows` (in `src/ui/tests/transport_tests.rs`)
 - `remote_first_and_last_track_jump_like_ctrl_z_and_ctrl_b` (in `src/ui/tests/stepping_tests.rs`)
 - `remote_always_on_top_command_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/window_tests.rs`)
-- `a_malformed_seek_is_refused` (in `src/ipc.rs`)
+- `a_malformed_seek_is_refused` (in `src/ipc/tests.rs`)
 - `visualizer_takes_one_of_the_three_saved_mode_words` (in `src/cli.rs`)
 - `visualizer_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
-- `a_visualizer_mode_is_one_of_the_three_saved_words` (in `src/ipc.rs`)
+- `a_visualizer_mode_is_one_of_the_three_saved_words` (in `src/ipc/tests.rs`)
 - `set_visualizer_mode_selects_each_drawing_and_keeps_the_spectrum` (in `src/ui/tests/panels_tests.rs`)
 - `remote_seek_seeks_a_loaded_preview_once` (in `src/ui/tests/seek_preview_tests.rs`)
 - `remote_seek_without_a_loaded_preview_does_nothing` (in `src/ui/tests/seek_preview_tests.rs`)
 - `remote_seek_during_a_transport_transition_does_nothing` (in `src/ui/tests/seek_preview_tests.rs`)
-- `an_accepted_reply_is_not_a_refusal` (in `src/ipc.rs`)
-- `a_reply_other_than_acceptance_is_reported_as_refused` (in `src/ipc.rs`)
-- `a_refusal_reason_escapes_terminal_controls` (in `src/ipc.rs`)
-- `a_refusal_report_does_not_claim_no_player_answered` (in `src/ipc.rs`)
-- `an_unreachable_report_names_the_socket_and_the_io_error` (in `src/ipc.rs`)
-- `a_refusal_from_a_running_player_is_not_reported_as_no_player` (in `src/ipc.rs`)
-- `sending_with_no_listener_is_an_error` (in `src/ipc.rs`)
-- `the_unresolved_socket_path_report_names_the_variables_that_resolve_one` (in `src/ipc.rs`)
-- `the_listener_unresolved_socket_path_report_names_the_same_variables` (in `src/ipc.rs`)
-- `an_accept_failure_reports_once_per_streak_and_pauses_before_retrying` (in `src/ipc.rs`)
-- `a_slow_client_is_bounded_by_one_deadline_for_the_whole_line` (in `src/ipc.rs`)
+- `an_accepted_reply_is_not_a_refusal` (in `src/ipc/tests.rs`)
+- `a_reply_other_than_acceptance_is_reported_as_refused` (in `src/ipc/tests.rs`)
+- `a_refusal_reason_escapes_terminal_controls` (in `src/ipc/tests.rs`)
+- `a_refusal_report_does_not_claim_no_player_answered` (in `src/ipc/tests.rs`)
+- `an_unreachable_report_names_the_socket_and_the_io_error` (in `src/ipc/tests.rs`)
+- `a_refusal_from_a_running_player_is_not_reported_as_no_player` (in `src/ipc/tests.rs`)
+- `sending_with_no_listener_is_an_error` (in `src/ipc/tests.rs`)
+- `the_unresolved_socket_path_report_names_the_variables_that_resolve_one` (in `src/ipc/tests.rs`)
+- `the_listener_unresolved_socket_path_report_names_the_same_variables` (in `src/ipc/tests.rs`)
+- `an_accept_failure_reports_once_per_streak_and_pauses_before_retrying` (in `src/ipc/tests.rs`)
+- `a_slow_client_is_bounded_by_one_deadline_for_the_whole_line` (in `src/ipc/tests.rs`)
 - `play_url_takes_one_non_empty_url` (in `src/cli.rs`)
 - `play_url_trims_surrounding_whitespace_from_the_url` (in `src/cli.rs`)
 - `play_url_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
-- `a_play_url_line_without_a_url_is_refused` (in `src/ipc.rs`)
+- `a_play_url_line_without_a_url_is_refused` (in `src/ipc/tests.rs`)
 - `play_url_refuses_control_characters_inside_the_url` (in `src/cli.rs`)
-- `a_play_url_with_an_embedded_control_character_is_refused` (in `src/ipc.rs`)
-- `a_command_line_over_the_cap_is_refused` (in `src/ipc.rs`)
-- `a_long_play_url_round_trips_through_the_listener` (in `src/ipc.rs`)
-- `a_quit_command_is_acknowledged_and_reaches_the_player` (in `src/ipc.rs`)
+- `a_play_url_with_an_embedded_control_character_is_refused` (in `src/ipc/tests.rs`)
+- `a_command_line_over_the_cap_is_refused` (in `src/ipc/tests.rs`)
+- `a_long_play_url_round_trips_through_the_listener` (in `src/ipc/tests.rs`)
+- `a_quit_command_is_acknowledged_and_reaches_the_player` (in `src/ipc/tests.rs`)
 - `remote_play_url_opens_the_panel_and_plays_it` (in `src/ui/tests/play_url_tests.rs`)
 - `remote_play_url_with_an_invalid_scheme_keeps_the_panel_open_with_the_report` (in `src/ui/tests/play_url_tests.rs`)
 

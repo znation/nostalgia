@@ -1,0 +1,80 @@
+//! The client side of a remote-control failure: why one command could not be
+//! delivered, and how that reason is reported and escaped for the terminal.
+
+use std::io;
+use std::path::Path;
+
+use super::protocol::Command;
+
+/// Why [`crate::ipc::send`] could not deliver one command to the running player.
+///
+/// The two problems need different error lines: a player that is not there
+/// and a player that answered but refused the command are not the same, and
+/// reporting the second as the first sends the reader looking for a process
+/// that is already running.
+#[derive(Debug)]
+pub(crate) enum SendFailure {
+    /// No player answered at the socket: the connect, write, or read failed.
+    Unreachable(io::Error),
+    /// A player answered, but did not accept the command; this is its reason.
+    Refused(String),
+}
+
+impl SendFailure {
+    /// The one error line `main` prints for this failure, naming the socket
+    /// path and which of the two problems it was.
+    pub(crate) fn report(&self, path: &Path) -> String {
+        match self {
+            Self::Unreachable(error) => format!(
+                "nostalgia: no running player answered at {}: {error}",
+                path.display()
+            ),
+            Self::Refused(reason) => format!(
+                "nostalgia: the player at {} did not accept the command: {reason}",
+                path.display()
+            ),
+        }
+    }
+}
+
+/// Classifies the listener's reply to `command`: `None` when it accepted the
+/// command, or the reason to carry in [`SendFailure::Refused`].
+///
+/// The listener prefixes its reasons with `error:`, which is protocol framing
+/// rather than part of the reason, so it is stripped for the client's line.
+/// An empty reply means the connection closed before the listener answered;
+/// both the reason and any other reply are escaped because they came from
+/// whatever owns the socket, not necessarily from this program's listener.
+pub(crate) fn refusal(reply: &str, command: &Command) -> Option<String> {
+    let reply = reply.trim();
+    if reply == format!("ok {}", command.line()) {
+        return None;
+    }
+    if reply.is_empty() {
+        return Some("the player closed the connection without a reply".to_string());
+    }
+    match reply.strip_prefix("error:") {
+        Some(reason) if !reason.trim().is_empty() => Some(escaped_reply_reason(reason.trim())),
+        Some(_) => Some("the player sent an empty error reply".to_string()),
+        None => Some(format!("the player answered {reply:?}, not an acceptance")),
+    }
+}
+
+/// A socket reply's reason as the client prints it: every character that
+/// needs escaping (a control character, or a Unicode format character such as
+/// a direction override) is debug-escaped, so the socket's owner cannot drive
+/// the terminal that runs the command. Ordinary printable text, including the
+/// quotes this program's own listener puts around a Debug-formatted argument,
+/// is kept as-is so a normal refusal still reads naturally.
+fn escaped_reply_reason(reason: &str) -> String {
+    let mut escaped = String::with_capacity(reason.len());
+    for character in reason.chars() {
+        let debug = character.escape_debug().to_string();
+        if debug == character.to_string() || matches!(character, '"' | '\'' | '\\') {
+            escaped.push(character);
+        } else {
+            escaped.push_str(&debug);
+        }
+    }
+    escaped
+}
