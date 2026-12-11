@@ -268,6 +268,56 @@ fn saved_window_position_is_restored_on_boot() {
 }
 
 #[test]
+fn saved_visualization_window_position_is_adopted_at_boot() {
+    let (mut player, _state) = test_player();
+    let mut saved = Settings::default();
+    saved.set_visualization_window_position(Some((-5.0, 12.0)));
+
+    player.adopt_saved_settings(saved);
+    assert_eq!(player.visualization_window_position, Some((-5.0, 12.0)));
+
+    player.adopt_saved_settings(Settings::default());
+    assert_eq!(player.visualization_window_position, None);
+}
+
+#[test]
+fn window_moved_stores_the_visualization_position_independently() {
+    let (mut player, _state) = player_with_window_id();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    let main = player.window_id.expect("the player has a window id");
+    let playlist = iced::window::Id::unique();
+    player.playlist_window = Some(playlist);
+    player.playlist_window_visible = true;
+    let visualization = iced::window::Id::unique();
+    player.visualization_window = Some(visualization);
+
+    let _ = update(
+        &mut player,
+        Message::WindowMoved(main, iced::Point::new(300.0, 200.0)),
+    );
+    let _ = update(
+        &mut player,
+        Message::WindowMoved(playlist, iced::Point::new(10.0, 20.0)),
+    );
+    assert_eq!(player.visualization_window_position, None);
+
+    let _ = update(
+        &mut player,
+        Message::WindowMoved(visualization, iced::Point::new(40.0, 50.0)),
+    );
+    assert_eq!(player.window_position, Some((300.0, 200.0)));
+    assert_eq!(player.playlist_window_position, Some((10.0, 20.0)));
+    assert_eq!(player.visualization_window_position, Some((40.0, 50.0)));
+
+    let snapshots = store.snapshots();
+    let last = snapshots.last().expect("the moves save a snapshot");
+    assert_eq!(last.window_position(), Some((300.0, 200.0)));
+    assert_eq!(last.playlist_window_position(), Some((10.0, 20.0)));
+    assert_eq!(last.visualization_window_position(), Some((40.0, 50.0)));
+}
+
+#[test]
 fn saved_playlist_window_state_is_adopted_at_boot() {
     let (mut player, _state) = test_player();
     let mut saved = Settings::default();
@@ -281,6 +331,28 @@ fn saved_playlist_window_state_is_adopted_at_boot() {
     player.adopt_saved_settings(Settings::default());
     assert!(!player.playlist_window_visible);
     assert_eq!(player.playlist_window_position, None);
+}
+
+#[test]
+fn visualization_launch_position_clamps_the_saved_point_or_uses_the_default() {
+    use crate::ui::handlers::window::visualization_launch_position;
+
+    let iced::window::Position::SpecificWith(clamp) =
+        visualization_launch_position(Some((2000.0, 900.0)))
+    else {
+        panic!("a saved visualization point must use the clamping position");
+    };
+    assert_eq!(
+        clamp(
+            iced::Size::new(480.0, 270.0),
+            iced::Size::new(1280.0, 720.0)
+        ),
+        iced::Point::new(800.0, 450.0)
+    );
+    assert!(matches!(
+        visualization_launch_position(None),
+        iced::window::Position::Default
+    ));
 }
 
 #[test]

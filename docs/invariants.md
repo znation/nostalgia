@@ -1508,6 +1508,15 @@ options menu's `Visualization window: Shown/Hidden` row reads the id through
 and schedules nothing for a saved-closed window; because it runs before the first update, the
 restored id is in place before the first settings snapshot is written.
 
+The window's screen position is saved and restored the same way (see
+`## Settings persistence`): `Message::WindowMoved` stores a moved visualization window's point
+in `WinampPlayer::visualization_window_position` when the moved id is the visualization window's,
+so a move leaves the main and playlist positions alone and theirs leave it alone;
+`toggle_visualization_window` and `restore_visualization_window` open through
+`visualization_window_settings(visualization_launch_position(position))`, whose saved point is
+clamped inside the monitor the window opens on by `clamp_into_monitor`, so closing and reopening
+during the run uses the last reported position instead of the window system's default.
+
 The window's 480×258 field below the 12 px title band draws the same stored spectrum as the
 LCD, sharing one poll rather than running a second analyzer: `views::view_visualization_field`
 builds one bottom-aligned column per analyzer bin across the 480 px field, each
@@ -1533,8 +1542,10 @@ The LCD row keeps its own 24 px geometry:
 **Enforced by.** `handlers::window::{visualization_window_settings,
 toggle_visualization_window, visualization_window_opened, visualization_window_dragged,
 close_visualization_window, toggle_visualization_fullscreen, exit_visualization_fullscreen,
-restore_visualization_window, window_closed, window_close_requested, window_title}`;
-`listeners::visualization_escape_message`; `WinampPlayer::visualization_window` and
+restore_visualization_window, visualization_launch_position, window_closed,
+window_close_requested, window_title}`;
+`listeners::visualization_escape_message`; `WinampPlayer::visualization_window`,
+`WinampPlayer::visualization_window_position`, and
 `WinampPlayer::visualization_fullscreen`; `screen::view_for` and
 `screen::visualization::view_visualization`; `views::view_visualization_title_bar` and
 `views::view_visualization_field`; `views::now_playing::visualizer::{bar_heights_for,
@@ -1559,6 +1570,9 @@ scope_column_for, peak_marker_color}`;
 - `opening_and_closing_the_visualization_window_reaches_the_saved_snapshot` (in `src/ui/tests/visualization_window_tests.rs`)
 - `the_saved_visualization_state_ignores_the_playlist_window` (in `src/ui/tests/visualization_window_tests.rs`)
 - `restore_visualization_window_opens_only_when_saved_visible` (in `src/ui/tests/visualization_window_tests.rs`)
+- `saved_visualization_window_position_is_adopted_at_boot` (in `src/ui/tests/window_tests.rs`)
+- `window_moved_stores_the_visualization_position_independently` (in `src/ui/tests/window_tests.rs`)
+- `visualization_launch_position_clamps_the_saved_point_or_uses_the_default` (in `src/ui/tests/window_tests.rs`)
 - `double_clicking_the_visualization_field_toggles_fullscreen` (in `src/ui/tests/visualization_window_tests.rs`)
 - `double_click_toggles_between_fullscreen_and_windowed_modes` (in `src/ui/tests/visualization_window_tests.rs`)
 - `fullscreen_without_an_open_window_only_flips_the_flag` (in `src/ui/tests/visualization_window_tests.rs`)
@@ -1566,6 +1580,7 @@ scope_column_for, peak_marker_color}`;
 - `every_visualization_close_path_clears_fullscreen` (in `src/ui/tests/visualization_window_tests.rs`)
 - `the_visualization_escape_listener_runs_only_while_fullscreen` (in `src/ui/tests/subscriptions_tests.rs`)
 - `visualization_window_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
+- `visualization_window_position_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `view_visualization_field_spans_the_window_with_one_column_per_bin` (in `src/ui/views/tests/visualization.rs`)
 - `view_visualization_field_spectrum_draws_a_ramp_bar_per_column` (in `src/ui/views/tests/visualization.rs`)
 - `view_visualization_field_draws_a_gray_peak_marker_above_a_fallen_bar` (in `src/ui/views/tests/visualization.rs`)
@@ -1838,24 +1853,30 @@ or malformed `visualizer_mode` line falls back to the spectrum (an unknown word 
 file written before the three-state mode still parses its legacy `visualizer_visible=true|false`
 line as spectrum or hidden), a missing or malformed `autoscroll`, `eq_panel_visible`,
 `library_panel_visible`, or `playlist_window_visible` line falls back to shown, autoscrolling, or
-closed respectively. The main window's screen position (`WinampPlayer::window_position`) and the
-playlist editor window's (`WinampPlayer::playlist_window_position`) are UI-owned values restored
+closed respectively. The main window's screen position (`WinampPlayer::window_position`), the
+playlist editor window's (`WinampPlayer::playlist_window_position`), and the visualization
+window's (`WinampPlayer::visualization_window_position`) are UI-owned values restored
 by `adopt_saved_settings`: `Message::WindowMoved`, fed by `window_moved_message` from iced's
-`Moved` window event, stores the main position when the moved window is the main window's id and
-the playlist position when it is the playlist window's id, so a move of either window leaves the
-other's saved point alone. The update loop saves them as `window_position=<x>,<y>` and
-`playlist_window_position=<x>,<y>`, each line written only once that window's position is known. A
-missing line, or one that is not two finite numbers (`abc`, `10`, `NaN,5`, `inf,5`), leaves that
-position unset and the window opens where the window system puts it; a set value is passed through
-`launch_position` for the main window or `playlist_launch_position` for the playlist window as
+`Moved` window event, stores the main position when the moved window is the main window's id, the
+playlist position when it is the playlist window's id, and the visualization position when it is
+the visualization window's id, so a move of any window leaves the other two saved points alone.
+The update loop saves them as `window_position=<x>,<y>`, `playlist_window_position=<x>,<y>`, and
+`visualization_window_position=<x>,<y>`, each line written only once that window's position is
+known. A missing line, or one that is not two finite numbers (`abc`, `10`, `NaN,5`, `inf,5`),
+leaves that position unset and the window opens where the window system puts it; a set value is
+passed through `launch_position` for the main window, `playlist_launch_position` for the playlist
+window, or `visualization_launch_position` for the visualization window as
 `Position::SpecificWith`, whose callback `clamp_into_monitor` clamps the point inside the monitor
 the window opens on at open time (each axis independently: beyond an edge snaps to monitor extent
 minus window extent, below zero snaps to zero, a monitor smaller than the window pins the axis at
 zero; the monitor's own origin is not queried). At boot `init_ui` batches
-`handlers::window::restore_playlist_window` with the other boot tasks; when the restored
-`playlist_window_visible` flag holds it opens the playlist window at
-`playlist_launch_position(playlist_window_position)`, and otherwise leaves it closed. Wayland
-reports no moves, so neither line is written there. The classic `A` key and Winamp's Ctrl+A reach
+`handlers::window::restore_playlist_window` and
+`handlers::window::restore_visualization_window` with the other boot tasks; when the restored
+`playlist_window_visible` flag holds the first opens the playlist window at
+`playlist_launch_position(playlist_window_position)`, and otherwise leaves it closed, and when the
+restored `visualization_window_visible` flag holds the second opens the visualization window at
+`visualization_launch_position(visualization_window_position)`, and otherwise leaves it closed.
+Wayland reports no moves, so none of these position lines is written there. The classic `A` key and Winamp's Ctrl+A reach
 the same `Message::ToggleAlwaysOnTop` arm through `shortcuts::message_for`, so they flip the flag
 and schedule the same window-level call as the on-screen A controls. The saved always-on-top level
 waits for the window id every other window action uses: `window_id_resolved` stores the id, then
@@ -1885,13 +1906,16 @@ store to `WinampPlayer` and restores the snapshot through
 `WinampPlayer::adopt_saved_settings`, which restores `time_display`, the visualizer mode
 (`visualizer_visible` and `visualizer_scope`), `marquee_autoscroll`, `eq_panel_visible`,
 `library_panel_visible`, `playlist_window_visible`, `always_on_top`, `shaded`,
-`window_position`, and `playlist_window_position` and records the snapshot; `update` calls
+`window_position`, `playlist_window_position`, and `visualization_window_position` and records
+the snapshot; `update` calls
 `WinampPlayer::persist_settings_if_changed` once after every message, and that method copies
 the player-owned values into `Settings::from_state`, then compares that snapshot against the
 last one before calling `settings::seam::SettingsWriter::save`. It also copies
-`WinampPlayer::visualization_window.is_some()` onto the snapshot as
-`visualization_window_visible`, and `init_ui`'s boot closure restores the loaded value through
-`handlers::window::restore_visualization_window` before the first update. The autoscroll choice pinning lives
+`WinampPlayer::visualization_window.is_some()` and
+`WinampPlayer::visualization_window_position` onto the snapshot as
+`visualization_window_visible` and `visualization_window_position`, and `init_ui`'s boot closure
+restores the loaded values through `handlers::window::restore_visualization_window` before the
+first update. The autoscroll choice pinning lives
 in `saved_autoscroll_choice_is_restored_on_boot` (`src/ui/tests/toggle_persist_tests.rs`) and
 `toggle_autoscroll_reaches_the_saved_snapshot` (`src/ui/tests/toggle_persist_tests.rs`) and
 `autoscroll_round_trips_and_ignores_malformed_values` (`src/settings/tests.rs`). Production wraps the store
@@ -1962,9 +1986,12 @@ arm those controls press.
 - `visualizer_mode_round_trips_and_reads_the_legacy_boolean` (in `src/settings/tests.rs`)
 - `panel_visibility_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `visualization_window_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
+- `visualization_window_position_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `opening_and_closing_the_visualization_window_reaches_the_saved_snapshot` (in `src/ui/tests/visualization_window_tests.rs`)
 - `the_saved_visualization_state_ignores_the_playlist_window` (in `src/ui/tests/visualization_window_tests.rs`)
 - `restore_visualization_window_opens_only_when_saved_visible` (in `src/ui/tests/visualization_window_tests.rs`)
+- `saved_visualization_window_position_is_adopted_at_boot` (in `src/ui/tests/window_tests.rs`)
+- `window_moved_stores_the_visualization_position_independently` (in `src/ui/tests/window_tests.rs`)
 - `always_on_top_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `shade_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `from_text_ignores_malformed_and_unknown_lines` (in `src/settings/tests.rs`)

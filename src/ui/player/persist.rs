@@ -74,6 +74,7 @@ impl WinampPlayer {
         snapshot.set_shaded(self.shaded);
         snapshot.set_window_position(self.window_position);
         snapshot.set_playlist_window_position(self.playlist_window_position);
+        snapshot.set_visualization_window_position(self.visualization_window_position);
         let token = self.apple_music_service.session_user_token().or_else(|| {
             self.saved_settings
                 .music_kit_user_token()
@@ -206,6 +207,7 @@ impl WinampPlayer {
         self.shaded = saved.shaded();
         self.window_position = saved.window_position();
         self.playlist_window_position = saved.playlist_window_position();
+        self.visualization_window_position = saved.visualization_window_position();
         self.title_format = saved.title_format().map(str::to_string);
         self.keymap = saved.keymap().clone();
         self.fade_out_secs = saved.fade_out_secs();

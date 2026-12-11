@@ -135,6 +135,11 @@ pub struct Settings {
     /// and restores it from the loaded snapshot at boot, like
     /// [`Self::window_position`] for the main window.
     playlist_window_position: Option<(f32, f32)>,
+    /// The visualization window's last reported screen position, if one was
+    /// saved. The player owns this value, so it reads it back when saving
+    /// and restores it from the loaded snapshot at boot, like
+    /// [`Self::playlist_window_position`] for the playlist editor window.
+    visualization_window_position: Option<(f32, f32)>,
     library_view: LibraryView,
     /// The resume position, in whole seconds, the current track reached,
     /// keyed by song id — the state's [`AppState::resume_positions`] carried
@@ -224,6 +229,7 @@ impl Default for Settings {
             shade: false,
             window_position: None,
             playlist_window_position: None,
+            visualization_window_position: None,
             library_view: LibraryView::Artists,
             resume_positions: BTreeMap::new(),
             notes: BTreeMap::new(),
@@ -273,6 +279,7 @@ impl Settings {
             shade: false,
             window_position: None,
             playlist_window_position: None,
+            visualization_window_position: None,
             library_view: LibraryView::Artists,
             resume_positions: state.resume_positions.clone(),
             notes: state.notes.clone(),
@@ -454,6 +461,22 @@ impl Settings {
     /// leaves the UI-owned value alone.
     pub fn set_playlist_window_position(&mut self, position: Option<(f32, f32)>) {
         self.playlist_window_position = position;
+    }
+
+    /// The visualization window's saved screen position, if a move has
+    /// reported one. It is independent of the main and playlist windows'
+    /// points: `persist_settings_if_changed` writes it and
+    /// `adopt_saved_settings` restores it at boot.
+    #[must_use]
+    pub fn visualization_window_position(&self) -> Option<(f32, f32)> {
+        self.visualization_window_position
+    }
+
+    /// Set the visualization window's saved screen position on a fresh
+    /// snapshot. The value is UI-owned, so `apply_to` leaves it alone and the
+    /// window keeps it current through `Message::WindowMoved`.
+    pub fn set_visualization_window_position(&mut self, position: Option<(f32, f32)>) {
+        self.visualization_window_position = position;
     }
 
     /// The saved `MusicKit` sign-in's user token, if the settings file carries
@@ -683,6 +706,7 @@ impl Settings {
             shade,
             window_position,
             playlist_window_position,
+            visualization_window_position,
             library_view,
             resume_positions,
             notes,
@@ -715,6 +739,7 @@ impl Settings {
             && *shade == other.shade
             && *window_position == other.window_position
             && *playlist_window_position == other.playlist_window_position
+            && *visualization_window_position == other.visualization_window_position
             && *library_view == other.library_view
             && *resume_positions == other.resume_positions
             && *notes == other.notes

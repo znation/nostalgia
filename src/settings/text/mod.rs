@@ -273,6 +273,16 @@ impl Settings {
                         key,
                     ),
                 ),
+                // A malformed pair leaves the visualization position unset.
+                "visualization_window_position" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(
+                        parse_window_position(&mut settings.visualization_window_position, value),
+                        number,
+                        key,
+                    ),
+                ),
                 // A whole number outside 1..=10 leaves the default fade
                 // length, like any other malformed value.
                 "fade_out_secs" => record_report(

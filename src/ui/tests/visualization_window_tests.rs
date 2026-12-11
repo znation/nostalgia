@@ -4,7 +4,7 @@ use super::*;
 fn visualization_window_settings_are_undecorated_and_fixed_size() {
     use crate::ui::handlers::window::visualization_window_settings;
 
-    let settings = visualization_window_settings();
+    let settings = visualization_window_settings(iced::window::Position::Default);
     assert_eq!(settings.size, iced::Size::new(480.0, 270.0));
     assert!(!settings.decorations);
     assert!(!settings.resizable);
@@ -194,6 +194,10 @@ fn restore_visualization_window_opens_only_when_saved_visible() {
     use crate::ui::handlers::window::restore_visualization_window;
 
     let (mut player, _state) = test_player();
+    let mut saved = Settings::default();
+    saved.set_visualization_window_position(Some((16.0, 24.0)));
+    player.adopt_saved_settings(saved);
+
     assert_no_task(restore_visualization_window(&mut player, false));
     assert_eq!(player.visualization_window, None);
 
@@ -205,6 +209,11 @@ fn restore_visualization_window_opens_only_when_saved_visible() {
     assert!(
         player.visualization_window.is_some(),
         "the id must be stored before the open task lands"
+    );
+    assert_eq!(
+        player.visualization_window_position,
+        Some((16.0, 24.0)),
+        "the restored window must keep the saved launch point"
     );
 }
 

@@ -75,8 +75,9 @@ pub(in crate::ui) struct WinampPlayer {
     /// closed. `Message::ToggleVisualizationWindow` opens one with
     /// `iced::window::open` and stores the returned id;
     /// `Message::WindowClosed` clears it when the window manager closes the
-    /// window. Its open state is saved with the settings and restored at boot
-    /// so a relaunch reopens the window.
+    /// window. Its open state and screen position are saved with the settings
+    /// and restored at boot, so a relaunch reopens the window where it was
+    /// left.
     pub(in crate::ui) visualization_window: Option<iced::window::Id>,
     /// Whether the visualization window is in fullscreen mode. A double click
     /// on the field flips it and asks the window system to follow; Escape and
@@ -96,6 +97,11 @@ pub(in crate::ui) struct WinampPlayer {
     /// window system, saved and restored independently of the main window's
     /// position. `None` until a move event arrives (none do on Wayland).
     pub(in crate::ui) playlist_window_position: Option<(f32, f32)>,
+    /// The visualization window's last screen position reported by the window
+    /// system, saved and restored independently of the main and playlist
+    /// windows' positions. `None` until a move event arrives (none do on
+    /// Wayland).
+    pub(in crate::ui) visualization_window_position: Option<(f32, f32)>,
     /// Whether Control is held, tracked from modifier events so a click on Previous or Next can
     /// jump to the list's edge instead of stepping. Not saved in settings.
     pub(in crate::ui) control_held: bool,
@@ -681,6 +687,7 @@ impl WinampPlayer {
             shaded: false,
             window_position: None,
             playlist_window_position: None,
+            visualization_window_position: None,
             remote_commands: None,
             control_held: false,
             shift_held: false,

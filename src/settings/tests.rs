@@ -41,6 +41,7 @@ fn to_text_round_trips_every_field() {
     settings.set_shaded(true);
     settings.set_window_position(Some((120.0, -40.5)));
     settings.set_playlist_window_position(Some((300.0, 40.0)));
+    settings.set_visualization_window_position(Some((-30.0, 80.0)));
     settings.set_title_format(Some("%n%a - %t".to_string()));
     settings.set_skin(Some("/packs/classic.wsz".to_string()));
     settings.set_music_kit_user_token(Some("a.b.c".to_string()));
@@ -60,6 +61,10 @@ fn to_text_round_trips_every_field() {
         Some((300.0, 40.0))
     );
     assert!(Settings::from_text(&settings.to_text()).visualization_window_visible());
+    assert_eq!(
+        Settings::from_text(&settings.to_text()).visualization_window_position(),
+        Some((-30.0, 80.0))
+    );
     assert!(Settings::from_text(&settings.to_text()).always_on_top());
     assert!(Settings::from_text(&settings.to_text()).shaded());
 
@@ -208,6 +213,44 @@ fn visualization_window_round_trips_and_ignores_malformed_values() {
         "{:?}",
         reports[0]
     );
+}
+
+// The visualization window's position is persisted beside its open flag and
+// the other windows' positions, with the same conditional `x,y` pair syntax and
+// malformed-value fallback.
+#[test]
+fn visualization_window_position_round_trips_and_ignores_malformed_values() {
+    let mut settings = Settings::default();
+    assert_eq!(settings.visualization_window_position(), None);
+    assert!(!settings.to_text().contains("visualization_window_position"));
+
+    settings.set_visualization_window_position(Some((-30.0, 80.5)));
+    let written = settings.to_text();
+    assert!(written.contains("visualization_window_position=-30,80.5"));
+    assert_eq!(
+        Settings::from_text(&written).visualization_window_position(),
+        Some((-30.0, 80.5))
+    );
+
+    let (malformed, reports) =
+        Settings::from_text_with_reports("visualization_window_position=abc\n");
+    assert_eq!(malformed.visualization_window_position(), None);
+    assert_eq!(reports.len(), 1);
+    assert!(reports[0].contains("line 1"), "{:?}", reports[0]);
+    assert!(
+        reports[0].contains("'visualization_window_position' value cannot be used"),
+        "{:?}",
+        reports[0]
+    );
+
+    for bad in ["10", "NaN,5", "inf,5", "5,-inf", "1,2,3"] {
+        assert_eq!(
+            Settings::from_text(&format!("visualization_window_position={bad}\n"))
+                .visualization_window_position(),
+            None,
+            "{bad:?} must leave the visualization position unset"
+        );
+    }
 }
 
 #[test]
@@ -1341,6 +1384,10 @@ fn scalars_match_reports_a_changed_scalar() {
     let mut visualization = Settings::default();
     visualization.set_visualization_window_visible(true);
     assert!(!base.scalars_match(&visualization));
+
+    let mut visualization_moved = Settings::default();
+    visualization_moved.set_visualization_window_position(Some((7.0, 8.0)));
+    assert!(!base.scalars_match(&visualization_moved));
 
     let mut view = Settings::default();
     view.set_library_view(LibraryView::Playlists);

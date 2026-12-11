@@ -40,11 +40,11 @@ pub(in crate::ui) fn window_title(player: &WinampPlayer, window: iced::window::I
     }
 }
 
-/// The window system moved a window: remember the main window's or the
-/// playlist editor window's screen position, each in its own field, so the
-/// update loop's settings comparison saves it without disturbing the other
-/// window's saved point. The drag's burst of moves collapses in the background
-/// writer.
+/// The window system moved a window: remember the main window's, the
+/// playlist editor window's, or the visualization window's screen position,
+/// each in its own field, so the update loop's settings comparison saves it
+/// without disturbing the other windows' saved points. The drag's burst of
+/// moves collapses in the background writer.
 pub(in crate::ui) fn window_moved(
     player: &mut WinampPlayer,
     id: iced::window::Id,
@@ -54,6 +54,8 @@ pub(in crate::ui) fn window_moved(
         player.window_position = Some((point.x, point.y));
     } else if player.playlist_window == Some(id) {
         player.playlist_window_position = Some((point.x, point.y));
+    } else if player.visualization_window == Some(id) {
+        player.visualization_window_position = Some((point.x, point.y));
     }
     Task::none()
 }
@@ -116,13 +118,16 @@ pub(in crate::ui) fn toggle_playlist_window(player: &mut WinampPlayer) -> Task<M
 }
 
 /// The visualization window's settings: an undecorated, unresizable 480×270
-/// window titled by [`window_title`]. A window-manager close is forwarded to
-/// `Message::WindowCloseRequested` (`exit_on_close_request: false`), whose
-/// handler clears the stored id before asking the window system to close it;
-/// the resulting `Message::WindowClosed` then confirms it.
-pub(in crate::ui) fn visualization_window_settings() -> iced::window::Settings {
+/// window titled by [`window_title`], at `position`. A window-manager close is
+/// forwarded to `Message::WindowCloseRequested` (`exit_on_close_request:
+/// false`), whose handler clears the stored id before asking the window system
+/// to close it; the resulting `Message::WindowClosed` then confirms it.
+pub(in crate::ui) fn visualization_window_settings(
+    position: iced::window::Position,
+) -> iced::window::Settings {
     iced::window::Settings {
         size: iced::Size::new(480.0, 270.0),
+        position,
         decorations: false,
         resizable: false,
         // The default would close the window without a message, so the close
@@ -144,7 +149,9 @@ pub(in crate::ui) fn toggle_visualization_window(player: &mut WinampPlayer) -> T
         return iced::window::close(id);
     }
     player.visualization_fullscreen = false;
-    let (id, open) = iced::window::open(visualization_window_settings());
+    let (id, open) = iced::window::open(visualization_window_settings(
+        visualization_launch_position(player.visualization_window_position),
+    ));
     player.visualization_window = Some(id);
     open.map(Message::VisualizationWindowOpened)
 }
@@ -215,11 +222,12 @@ pub(in crate::ui) fn exit_visualization_fullscreen(player: &mut WinampPlayer) ->
 }
 
 /// Restore the visualization window's saved open state at boot: when
-/// `visible` is true, open it through [`visualization_window_settings`], store
-/// the id the open request returns at once, and map the open's task so
-/// `Message::VisualizationWindowOpened` confirms it. A saved-closed window
-/// schedules nothing. The boot closure calls this before the first update, so
-/// the restored id is in place before the first settings snapshot is written.
+/// `visible` is true, open it through [`visualization_window_settings`] at the
+/// player's saved position, store the id the open request returns at once, and
+/// map the open's task so `Message::VisualizationWindowOpened` confirms it. A
+/// saved-closed window schedules nothing. The boot closure calls this before
+/// the first update, so the restored id is in place before the first settings
+/// snapshot is written.
 pub(in crate::ui) fn restore_visualization_window(
     player: &mut WinampPlayer,
     visible: bool,
@@ -227,7 +235,9 @@ pub(in crate::ui) fn restore_visualization_window(
     if !visible {
         return Task::none();
     }
-    let (id, open) = iced::window::open(visualization_window_settings());
+    let (id, open) = iced::window::open(visualization_window_settings(
+        visualization_launch_position(player.visualization_window_position),
+    ));
     player.visualization_window = Some(id);
     open.map(Message::VisualizationWindowOpened)
 }
@@ -323,6 +333,41 @@ pub(in crate::ui) fn playlist_launch_position(saved: Option<(f32, f32)>) -> iced
             *slot = Some((x, y));
         }
         iced::window::Position::SpecificWith(clamped_playlist_position)
+    } else {
+        iced::window::Position::Default
+    }
+}
+
+/// The visualization window's launch position, stashed where its plain `fn`
+/// pointer can reach it (a `fn` cannot close over the saved point). The
+/// visualization window can open again after a move, so
+/// `visualization_launch_position` replaces the slot each time; a poisoned
+/// lock falls back to the origin.
+static VISUALIZATION_LAUNCH_POSITION: std::sync::Mutex<Option<(f32, f32)>> =
+    std::sync::Mutex::new(None);
+
+fn clamped_visualization_position(window: iced::Size, monitor: iced::Size) -> iced::Point {
+    let (x, y) = VISUALIZATION_LAUNCH_POSITION
+        .lock()
+        .ok()
+        .and_then(|saved| *saved)
+        .unwrap_or((0.0, 0.0));
+    clamp_into_monitor(iced::Point::new(x, y), window, monitor)
+}
+
+/// Where the visualization window opens: its saved screen position, or the
+/// window system's choice when none was saved. The saved point is clamped
+/// inside the monitor the window opens on at creation time — see
+/// [`clamp_into_monitor`] — so a point saved for a monitor that is no longer
+/// there reopens on screen.
+pub(in crate::ui) fn visualization_launch_position(
+    saved: Option<(f32, f32)>,
+) -> iced::window::Position {
+    if let Some((x, y)) = saved {
+        if let Ok(mut slot) = VISUALIZATION_LAUNCH_POSITION.lock() {
+            *slot = Some((x, y));
+        }
+        iced::window::Position::SpecificWith(clamped_visualization_position)
     } else {
         iced::window::Position::Default
     }
