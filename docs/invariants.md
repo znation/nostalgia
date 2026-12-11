@@ -1362,6 +1362,7 @@ tiny-skia renderer.
 - `alt_e_in_shade_mode_still_toggles_the_playlist_window` (in `src/ui/tests/shortcuts_tests.rs`)
 - `alt_g_toggles_the_equalizer_panel` (in `src/ui/tests/shortcuts_tests.rs`)
 - `toggle_playlist_window_opens_then_closes` (in `src/ui/tests/window_tests.rs`)
+- `toggle_playlist_window_reopens_before_the_close_confirmation` (in `src/ui/tests/window_tests.rs`)
 - `playlist_window_settings_are_undecorated_and_fixed_size` (in `src/ui/tests/window_tests.rs`)
 - `the_playlist_window_is_titled_for_its_id_only` (in `src/ui/tests/window_tests.rs`)
 - `view_for_routes_the_playlist_window_to_its_own_tree` (in `src/ui/tests/window_tests.rs`)
@@ -1419,9 +1420,11 @@ docked library, from the same `WinampPlayer` state:
   `✕` button publishes `Message::ClosePlaylistWindow`, which clears the PL button's pressed
   state and then asks the window system to close that window. `Message::WindowClosed` then
   clears the stored id, exactly as the window manager's close does; clearing the flag in the
-  close message keeps that message's save point from recording the window as open.
-  `window_opened` accepts only the id the open request stored, so a stale confirmation from an
-  earlier open cannot replace a newer id after a close and reopen.
+  close message keeps that message's save point from recording the window as open. While that
+  confirmation is outstanding the id stays stored but the pressed state is clear, so a press on
+  the PL button, Alt+E, or the OPTIONS row reopens a fresh window rather than closing the
+  already-closing one. `window_opened` accepts only the id the open request stored, so a stale
+  confirmation from an earlier open cannot replace a newer id after a close and reopen.
 - The window rolls up to the base skin's 14px strip. Its title bar's `□` button and a double-click
   on its drag band publish `Message::TogglePlaylistWindowShade`, as do the strip's own `□` and
   double-click; `handlers::window::toggle_playlist_window_shade` flips

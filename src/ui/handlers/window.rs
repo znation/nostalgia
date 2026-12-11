@@ -106,9 +106,14 @@ pub(in crate::ui) fn restore_playlist_window(player: &mut WinampPlayer) -> Task<
 /// `iced::window::open` returns at once, so a second press can close it before
 /// the open task lands. Closing clears the pressed state at once and asks the
 /// window system to close the window; `Message::WindowClosed` then clears the
-/// stored id.
+/// stored id. A press while that close is still confirming (the id is stored
+/// but the pressed state is clear) opens a fresh window instead of closing the
+/// already-closing id again, so the toggle works in both directions without
+/// waiting for the window system.
 pub(in crate::ui) fn toggle_playlist_window(player: &mut WinampPlayer) -> Task<Message> {
-    if let Some(id) = player.playlist_window {
+    if player.playlist_window_visible
+        && let Some(id) = player.playlist_window
+    {
         player.playlist_window_visible = false;
         return iced::window::close(id);
     }

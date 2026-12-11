@@ -125,6 +125,47 @@ fn toggle_playlist_window_opens_then_closes() {
     assert!(!player.playlist_window_visible);
 }
 
+// Closing asks the window system to close the stored id and keeps that id
+// until `WindowClosed` confirms it. A press in that interval must reopen the
+// editor rather than close the already-closing id again: the PL button, Alt+E
+// and the OPTIONS row are toggles in both directions.
+#[test]
+fn toggle_playlist_window_reopens_before_the_close_confirmation() {
+    let (mut player, _state) = test_player();
+
+    assert_message_schedules_work(&mut player, Message::TogglePlaylistWindow);
+    let first = player
+        .playlist_window
+        .expect("opening must store the window id at once");
+    assert!(player.playlist_window_visible);
+
+    assert_message_schedules_work(&mut player, Message::TogglePlaylistWindow);
+    assert!(!player.playlist_window_visible);
+    assert_eq!(
+        player.playlist_window,
+        Some(first),
+        "the closed id stays stored until WindowClosed confirms the close"
+    );
+
+    assert_message_schedules_work(&mut player, Message::TogglePlaylistWindow);
+    assert!(
+        player.playlist_window_visible,
+        "a press while the close is in flight must reopen the window"
+    );
+    let reopened = player
+        .playlist_window
+        .expect("reopening must store the new window id at once");
+    assert_ne!(reopened, first);
+
+    assert_message_schedules_no_work(&mut player, Message::WindowClosed(first));
+    assert_eq!(
+        player.playlist_window,
+        Some(reopened),
+        "the earlier close's confirmation must not clear the reopened id"
+    );
+    assert!(player.playlist_window_visible);
+}
+
 #[test]
 fn window_opened_ignores_a_stale_playlist_id() {
     let (mut player, _state) = test_player();

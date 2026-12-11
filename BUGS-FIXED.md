@@ -5,6 +5,28 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Playlist editor window: a press while its close is confirming closes again instead of reopening (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** Pressing `PL`, Alt+E, or the OPTIONS `Playlist window` row to close the playlist
+editor and pressing it again before the window system confirmed the close left the window
+closed: the second press asked the window system to close the same already-closing id instead
+of opening a new window. The visualization toggle has no such stuck interval because it clears
+its id at once.
+
+**Repro.** `toggle_playlist_window_reopens_before_the_close_confirmation` (in
+`src/ui/tests/window_tests.rs`): open, close (the id stays stored until `WindowClosed`), then
+toggle again. Before the fix the pressed state stayed false; after it a fresh id is stored and
+the earlier `WindowClosed` for the old id leaves that id alone.
+
+**Cause.** `handlers::window::toggle_playlist_window` treated any stored id as an open window.
+The close arm deliberately keeps the id until `WindowClosed` confirms it, so that arm caught
+the next press and closed again. It now closes only while `playlist_window_visible` holds and
+otherwise falls through to the open arm.
+
+**Validation gap:** none — a handler-level test drove the toggle through the close-confirmation
+interval and reproduced the stuck state deterministically; nothing beyond the existing test
+harness was needed.
+
 ### A fullscreen visualization move overwrites the remembered windowed position (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** Close the visualization window while it is fullscreen, then reopen it in the same run
