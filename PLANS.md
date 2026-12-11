@@ -202,6 +202,149 @@ opens a panel, restores a shaded window, changes playback, or is saved.
   saved setting, and `docs/usage.md`, `--help`, and `README.md` name both flags; `make check`
   passes.
 
+### Rename a saved song list from the Playlists view's context menu (planned 2026-12-11 by the plan role)
+
+**Goal.** A saved song list can be opened, sorted, reloaded, and deleted from the Playlists view,
+but its name cannot be changed there: the only rename route is to save the showing songs again
+under the new name, which leaves the old list behind, and the Save list panel saves ids, never
+names. Add a `Rename list` row to the Playlists view's right-click context menu when the
+right-pressed row is a saved song list's sentinel row, opening the existing naming-panel chrome
+headed `RENAME LIST` with the box prefilled (and selected) with that list's stored name.
+Submitting renames the local saved list in place — same stored position, same song ids — and
+updates its showing Playlists row immediately. A library playlist row (an Apple Music playlist
+whose id is not `SAVED_PLAYLIST_ROW_ID`) is not a saved list and must not offer the row.
+Renaming is local: it sends nothing to Apple Music, so a playlist previously mirrored to the
+library keeps its old name there.
+
+**Approach.**
+
+- `src/ui/message/context.rs`: add `RenameList` to `BrowseContextAction`, documented as renaming
+the saved song list the menu was opened on; no payload.
+- `src/ui/handlers/browse/context.rs`: `context_rows_for` already receives
+  `saved_playlist_selected`; for `CurrentView::Playlists` with it true, insert
+  `("Rename list", BrowseContextAction::RenameList)` before `Delete list`, so the row order is
+  `Open, Rename list, Delete list, Sort, Reload`; every other view and the false case keep today's
+  list. Map `RenameList` to `Message::RenameSelectedSavedList` in `browse_context_action`, and
+  update the function's doc comment to name both saved-list rows and their guard.
+- `src/ui/message.rs`: add `RenameSelectedSavedList` beside `DeleteSelectedSavedList` (the
+  Playlists context menu's `Rename list` row: acts only on a selected saved-list sentinel row and
+  opens the naming panel in rename mode), and `RenameListSubmitted` beside `SaveListSubmitted`
+  (Enter or the panel's `Save` button, renaming the target in place). Route both in
+  `src/ui/mod.rs` beside `DeleteSelectedSavedList` and `SaveListSubmitted`.
+- `src/ui/player.rs`: add `pub(in crate::ui) rename_list_target: Option<String>` beside
+  `save_list_open`, documented as the stored name of the saved list the naming panel is renaming,
+  or `None` while it saves a new list; both modes share `save_list_open`, `save_list_name`, and
+  `save_list_note`, so only one naming panel exists at a time. Initialize it `None` in the
+  constructor, and clear it in `close_transient_panels` and in `toggle_save_list`'s close branch
+  (its open branch leaves `None`, so the browse button always opens save mode).
+  `transient_panel_open` needs no change: it reads `save_list_open`.
+- `src/ui/views/save_list.rs`: add a second `NamingPanel` (`heading: "RENAME LIST"`,
+  `placeholder: "New name"`, the same `SAVE_LIST_INPUT_ID`,
+  `on_input: Message::SaveListNameChanged`, `submit: Message::RenameListSubmitted`,
+  `delete: None`, `close: Message::ToggleSaveList`) and
+  `pub fn view_rename_list_overlay<'a>(base, name, note)` beside `view_save_list_overlay`; add
+  the duplicate-name note constant `SAVE_LIST_TAKEN_NAME_NOTE = "A list has that name"`. Export
+  the view and constant from `src/ui/views/mod.rs`, and update the module docs that count the
+  naming panels (`src/ui/views/mod.rs`, `src/ui/views/modal.rs`) for the fifth one.
+- `src/ui/screen/overlay.rs`: in the `save_list_open` branch, draw the rename overlay when
+  `player.rename_list_target.is_some()`, else the save overlay.
+- `src/ui/handlers/save_list.rs`: add
+  `pub(in crate::ui) fn rename_list_selected(player: &mut WinampPlayer) -> Task<Message>`: a no-op
+  unless the Playlists view shows, a row is selected, that row's id is `SAVED_PLAYLIST_ROW_ID`,
+  and `saved_playlist_index` finds its name; then `player.close_transient_panels()`, set
+  `save_list_open = true`, `save_list_name = row.name.clone()`, `save_list_note = None`,
+  `rename_list_target = Some(row.name.clone())`, and focus/select-all `SAVE_LIST_INPUT_ID`
+  exactly as `toggle_save_list` does. Add
+  `pub(in crate::ui) fn rename_list_submitted(player: &mut WinampPlayer) -> Task<Message>`: a
+  no-op unless the panel is open with a `Some` target; trim the box and apply the save flow's
+  refusals (empty → `SAVE_LIST_EMPTY_NAME_NOTE`, `:` → `SAVE_LIST_COLON_NAME_NOTE`, `\n`/`\r` →
+  `SAVE_LIST_LINE_BREAK_NAME_NOTE`, each keeping the panel open and changing nothing); find the
+  target by case-insensitive stored name (a stale target closes the panel and clears it, changing
+  nothing); if the new name case-insensitively matches a *different* saved list, show
+  `SAVE_LIST_TAKEN_NAME_NOTE` and change nothing; otherwise set the target entry's `name` in
+  place, keeping its `song_ids` and position, update the showing Playlists row whose id is
+  `SAVED_PLAYLIST_ROW_ID` and whose name matches the old target (leaving the library's rows
+  alone), then close the panel and clear the target. Return `Task::none()`: the shared persist
+  sweep stores the renamed `saved_playlists`, and no Apple Music request or fetch is scheduled.
+  Extend the module doc comment to name rename mode beside save and delete.
+- Tests:
+  - `src/ui/tests/save_list_tests.rs`: add
+    `rename_list_selected_prefills_the_panel_with_the_rows_name` (with `player_showing_playlists`,
+    select the sentinel row, dispatch the message, and assert the panel is open with the stored
+    name in the box, the target set, and no note; a library playlist row, no selection, or
+    another view changes nothing) and
+    `rename_list_submitted_renames_in_place_keeping_ids_and_order` (two saved lists plus one
+    library playlist; rename one and assert its name, its unchanged ids, its stored position, the
+    showing sentinel row's new name, the library row untouched, the panel closed, and the target
+    cleared). Add
+    `rename_list_submitted_changes_only_its_own_name_case`,
+    `rename_list_submitted_refuses_blank_colon_line_break_and_taken_names`,
+    `rename_list_submitted_is_a_noop_with_the_panel_closed_or_a_stale_target`, and
+    `closing_or_reopening_the_naming_panel_drops_the_rename_mode` (closing the rename panel
+    clears the target; a later browse-button save opens `SAVE LIST` with an empty box).
+  - `src/ui/tests/browse_context_tests.rs`: extend
+    `context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist` to expect
+    `Open, Rename list, Delete list, Sort, Reload` for a saved selection and no `Rename list`
+    otherwise; add `a_rename_list_row_opens_the_prefilled_naming_panel_and_closes_the_menu`
+    (through `run_context_action`, expecting `RenameSelectedSavedList`) and
+    `a_rename_list_row_changes_nothing_for_a_library_row_or_no_selection`.
+  - `src/ui/views/tests/browse_context.rs`: expect
+    `["Open", "Rename list", "Delete list", "Sort", "Reload"]` for a saved selection and
+    assert `Rename list` is drawn once, while the unsaved case draws neither saved-list row.
+  - `src/ui/tests/overlay_tests.rs`: add
+    `the_root_view_draws_the_rename_panel_for_a_rename_target` (set `save_list_open` and a
+    target; the texts contain `RENAME LIST` and not `SAVE LIST`).
+- `docs/usage.md`: in the Playlists view paragraph, say a saved list's row also offers
+  `Rename list` in its right-click menu, which opens a panel prefilled with its name and renames
+  it in place; in the context-menu paragraph, add `Rename list` beside `Delete list` with the
+  same saved-sentinel guard; in the Save list panel paragraph, describe the shared naming chrome
+  and that a rename keeps the ids and position, sends nothing to Apple Music, and leaves a
+  previously mirrored playlist's remote name alone.
+- `docs/invariants.md`: in `## Saved playlists`, add a bullet for
+  `rename_list_selected`/`rename_list_submitted` (guard, prefilled box, refusals including the
+  taken name, in-place rename keeping ids and stored order, the showing row updated, no work
+  scheduled, no Apple Music request, persisted by the shared sweep) and extend `**Enforced by.**`
+  and `**Pinned by.**` with the new symbols and test names; in `## Browse row context menu`, record
+  the new conditional row beside `Delete list` and its re-dispatched message, and add the new
+  test names to `**Pinned by.**`.
+- The visible change is one row in an existing modal plus the existing naming-panel chrome: compare
+  the widened Playlists menu and the `RENAME LIST` panel against
+  `winamp-screenshots/winamp-2.95-stack.png` for palette, bevels, and layout; no new styling is
+  introduced.
+
+**Files touched.** `src/ui/message/context.rs`, `src/ui/message.rs`, `src/ui/mod.rs`,
+`src/ui/player.rs`, `src/ui/handlers/browse/context.rs`, `src/ui/handlers/save_list.rs`,
+`src/ui/views/save_list.rs`, `src/ui/views/mod.rs`, `src/ui/views/modal.rs`,
+`src/ui/screen/overlay.rs`, `src/ui/tests/browse_context_tests.rs`,
+`src/ui/tests/save_list_tests.rs`, `src/ui/tests/overlay_tests.rs`,
+`src/ui/views/tests/browse_context.rs`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- Right-pressing a saved-list row in the Playlists view opens the context menu with `Open`,
+  `Rename list`, `Delete list`, `Sort`, `Reload`, and `Close`. Choosing `Rename list` closes the
+  menu and opens a `RENAME LIST` panel whose box holds that list's exact stored name, selected so
+  typing replaces it. Right-pressing a library playlist row, or any non-Playlists row, draws no
+  `Rename list` row, and dispatching the message then changes nothing.
+- Typing a new name and pressing Enter or `Save` renames exactly that saved list: the Playlists
+  row shows the new name immediately, the list keeps its position among the saved lists and its
+  song ids (opening it after the rename still shows the same songs), the settings file's
+  `user_playlist=` line carries the new name in the same order after the next persist and no line
+  carries the old name, and the panel closes with no note. No Apple Music request or browse fetch
+  is scheduled, and playback, the showing songs, the current view, and every other saved list are
+  untouched.
+- A blank name shows `Type a name`, a name containing `:` shows `Use it without a colon`, a name
+  carrying a line break shows `Use one line`, and a name case-insensitively matching a different
+  saved list shows `A list has that name`; each keeps the panel open and changes neither
+  `saved_playlists` nor the Playlists rows. Renaming a list to its own name in different casing is
+  accepted and stores the new casing without creating a second entry.
+- Dispatching `RenameSelectedSavedList` with no selection, a library row, another view, or a
+  stale row is a no-op; submitting with the panel closed or a target whose list has disappeared
+  changes nothing. Closing the rename panel, opening any other panel, or opening the Save list
+  panel clears the rename mode, so a later save always draws `SAVE LIST` with an empty box.
+- `docs/usage.md` and `docs/invariants.md` carry the new row, panel, and local-only rule, and
+  `make check` passes.
+
 ## Done
 
 ### Share one song-grouping module between the Genres and Years lists (planned 2026-10-29 by the plan role) — done 2026-12-11 by the feature role
