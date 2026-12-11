@@ -388,12 +388,18 @@ fn settings_write_report(path: &Path, error: &std::io::Error) -> String {
 /// a sibling at the save's temp name and read the staged token through it —
 /// the same exposure the settings file's own `0600` staging closed.
 ///
+/// The save, the browse cache, and the remote-control listener all build a
+/// missing settings tree through this function: the listener can start before
+/// the first save when the socket falls back beside the settings file, so a
+/// directory it created at the umask default would leave the later save's
+/// owner-only guard refusing to write.
+///
 /// # Errors
 ///
 /// Returns the error creating the tree failed with, reported by the
 /// [`SettingsWriter for FileStore`] save like `create_dir_all`'s was.
 #[cfg(unix)]
-pub(super) fn create_owner_only_dir(directory: &Path) -> io::Result<()> {
+pub(crate) fn create_owner_only_dir(directory: &Path) -> io::Result<()> {
     use std::os::unix::fs::DirBuilderExt;
 
     let mut builder = std::fs::DirBuilder::new();
@@ -405,7 +411,7 @@ pub(super) fn create_owner_only_dir(directory: &Path) -> io::Result<()> {
 /// Directory permission bits do not apply on non-Unix platforms, so the tree
 /// is created the default-way like `create_dir_all` built it.
 #[cfg(not(unix))]
-pub(super) fn create_owner_only_dir(directory: &Path) -> io::Result<()> {
+pub(crate) fn create_owner_only_dir(directory: &Path) -> io::Result<()> {
     std::fs::DirBuilder::new().recursive(true).create(directory)
 }
 

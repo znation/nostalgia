@@ -506,7 +506,13 @@ mod unix {
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
         {
-            std::fs::create_dir_all(parent)?;
+            // The fallback socket sits beside the settings file, so the
+            // listener may create the settings tree before the first save
+            // does. Build it owner-only like the save and the browse cache:
+            // the default umask can make a new directory group-writable, and
+            // the save deliberately leaves an existing directory's mode alone
+            // before refusing to write a token-bearing file into it.
+            crate::settings::file_store::create_owner_only_dir(parent)?;
         }
         let listener = match UnixListener::bind(path) {
             Ok(listener) => listener,
@@ -1223,6 +1229,30 @@ mod tests {
     fn no_runtime_directory_and_no_settings_path_resolve_no_socket() {
         assert_eq!(socket_path(None, None), None);
         assert_eq!(socket_path(None, Some(Path::new("settings.ini"))), None);
+    }
+
+    // The listener can create the settings directory before the first save
+    // when the socket falls back beside the settings file. Under a permissive
+    // umask `create_dir_all` would leave it group-writable, and the later save
+    // then refuses to write a token-bearing file into it; the listener must
+    // build the tree owner-only like the save and the browse cache do.
+    #[cfg(unix)]
+    #[test]
+    fn a_listener_created_socket_directory_is_owner_only() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let path = test_socket_path();
+        let parent = path.parent().expect("the test path has a directory");
+        let receiver = spawn_listener(&path).expect("the test listener should start");
+        let mode = std::fs::metadata(parent)
+            .expect("the socket directory should exist")
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o700, "the socket directory must be owner-only");
+
+        let _ = std::fs::remove_dir_all(parent);
+        drop(receiver);
     }
 
     /// A fresh test directory named for this process and a counter, so

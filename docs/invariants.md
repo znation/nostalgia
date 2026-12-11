@@ -1948,7 +1948,12 @@ boot fetch's cache write can land before the first save
 (`src/settings/cache.rs`'s `write_cache` calls the same
 `create_owner_only_dir`; test
 `a_first_launch_cache_write_creates_the_settings_tree_owner_only` in
-`src/settings/cache.rs`). An existing directory's mode is left untouched, but a
+`src/settings/cache.rs`). The remote-control listener builds its fallback socket
+directory the same way: when the socket sits beside the settings file, the listener can start
+before the first save, so an umask-default directory it created would leave the later
+save's owner-only guard refusing to write (`src/ipc.rs`'s `bind` calls the same
+`create_owner_only_dir`; test `a_listener_created_socket_directory_is_owner_only` in
+`src/ipc.rs`). An existing directory's mode is left untouched, but a
 save whose parent directory is writable by group or other accounts is refused
 before anything is staged and prints one stderr line naming the directory, why
 it stopped, and the `chmod 700` recovery: such a directory lets another account
@@ -2241,6 +2246,7 @@ arm those controls press.
 - `file_store_saves_and_loads_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store/tests.rs`)
 - `file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged` (in `src/settings/file_store/tests.rs`)
 - `file_store_refuses_a_group_writable_settings_directory` (in `src/settings/file_store/tests.rs`)
+- `a_listener_created_socket_directory_is_owner_only` (in `src/ipc.rs`)
 - `file_store_still_saves_through_a_symlink_its_owner_created` (in `src/settings/file_store/tests.rs`)
 - `a_settings_symlink_is_foreign_only_when_another_account_owns_it` (in `src/settings/file_store/tests.rs`)
 - `file_store_sweeps_a_stale_temp_file_left_by_a_killed_save` (in `src/settings/file_store/tests.rs`)
@@ -2352,7 +2358,10 @@ line when the box is empty. On 2026-12-11 the formatter gained `%b`, `%y`, and `
 current track's album, release year, and genre, so the same format can name all three in both
 surfaces. On
 2026-12-11 the keyboard overrides joined the file as `key-<action>=<keysym>` rows, the
-keyboard overrides; they likewise have no menu editor.
+keyboard overrides; they likewise have no menu editor. On 2026-12-11 the remote-control
+listener's fallback socket directory began using the settings save's owner-only tree build,
+because under a permissive umask a directory the listener created before the first save was
+group-writable and the save then refused to write the token-bearing file.
 
 ## Equalizer band tint
 
