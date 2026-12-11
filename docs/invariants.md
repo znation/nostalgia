@@ -1912,7 +1912,8 @@ by `adopt_saved_settings`: `Message::WindowMoved`, fed by `window_moved_message`
 `Moved` window event, stores the main position when the moved window is the main window's id, the
 playlist position when it is the playlist window's id, and the visualization position when it is
 the visualization window's id and that window is not fullscreen (a fullscreen placement report is
-not a windowed move), so a move of any window leaves the other two saved points alone.
+not a windowed move), unless iced reports that window minimized (a parked minimized window is not
+a placement the user chose), so a move of any window leaves the other two saved points alone.
 The update loop saves them as `window_position=<x>,<y>`, `playlist_window_position=<x>,<y>`, and
 `visualization_window_position=<x>,<y>`, each line written only once that window's position is
 known. A missing line, or one that is not two finite numbers (`abc`, `10`, `NaN,5`, `inf,5`),
@@ -2025,6 +2026,8 @@ arm those controls press.
 - `window_position_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `playlist_window_state_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `window_moved_reaches_the_saved_snapshot` (in `src/ui/tests/window_tests.rs`)
+- `a_minimized_window_move_is_not_saved` (in `src/ui/tests/settings_tests.rs`)
+- `a_resolved_window_id_checks_for_minimized_before_recording_a_move` (in `src/ui/tests/settings_tests.rs`)
 - `window_moved_stores_the_playlist_and_main_positions_independently` (in `src/ui/tests/window_tests.rs`)
 - `saved_playlist_window_state_is_adopted_at_boot` (in `src/ui/tests/window_tests.rs`)
 - `playlist_window_restore_opens_only_when_the_saved_flag_holds` (in `src/ui/tests/window_tests.rs`)

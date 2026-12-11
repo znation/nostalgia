@@ -497,6 +497,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::SetWindowShade(shaded) => handlers::window::set_window_shade(player, shaded),
         Message::WindowShadeMeasured(size) => handlers::window::window_shade_measured(player, size),
         Message::WindowMoved(id, point) => handlers::window::window_moved(player, id, point),
+        Message::WindowMoveChecked(id, point, minimized) => {
+            handlers::window::window_move_checked(player, id, point, minimized)
+        }
         Message::ToggleAbout => handlers::window::toggle_about(player),
         Message::ToggleOptions => handlers::window::toggle_options(player),
         Message::OptionsSelectionUp => handlers::window::options_selection_up(player),

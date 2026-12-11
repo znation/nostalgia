@@ -1,8 +1,8 @@
 //! The iced subscriptions the UI runs, and the event filters behind them.
 //!
-//! [`subscriptions`] builds the active set from the player's state: the always-on keyboard and
-//! mixer listeners, the Escape listener while a transient panel is open, and the marquee,
-//! playback-position, and spectrum timers while each has something to refresh. Each timer lives in
+//! [`subscriptions`] builds the active set from the player's state: the always-on keyboard,
+//! mixer, and window-move listeners, the Escape listener while a transient panel is open, and the
+//! marquee, playback-position, and spectrum timers while each has something to refresh. Each timer lives in
 //! its own module — [`marquee`], [`position`], and [`spectrum`] — fed from the shared std-thread
 //! tick source in [`ticks`], because iced's timed subscription is gated behind backend
 //! features the app does not enable; each only schedules the actual backend query from its `update`
@@ -131,10 +131,10 @@ fn route_key(
     .then_some(message)
 }
 
-/// The subscriptions the UI runs: the keyboard listener, plus the marquee timer while the Now
-/// Playing line is too long to fit the LCD's character budget or while a volume flash shows, plus
-/// the position poll while there is a position to refresh, plus the spectrum poll while playback is
-/// running.
+/// The subscriptions the UI runs: the keyboard listener and the always-on window-move listener,
+/// plus the marquee timer while the Now Playing line is too long to fit the LCD's character
+/// budget or while a volume flash shows, plus the position poll while there is a position to
+/// refresh, plus the spectrum poll while playback is running.
 ///
 /// The marquee timer exists to advance the Now Playing title window, and the
 /// view ignores that window while the line fits — so ticking for a fitting line
@@ -169,7 +169,14 @@ fn route_key(
 /// reason as the panel Escape listener.
 ///
 /// The title-drag listener joins only while a hand-scroll drag of the LCD title is active, so
-/// cursor moves rebuild the screen only then. The window close-request listener is always on:
+/// cursor moves rebuild the screen only then.
+///
+/// The window-move listener is always on: it maps iced's `Moved` window event to
+/// `Message::WindowMoved`, so a move stores the window's screen position for the next launch
+/// after the minimized check drops a parked window's placement. A move that leaves the stored
+/// position unchanged writes nothing.
+///
+/// The window close-request listener is always on:
 /// it turns the window manager's request into `Message::WindowCloseRequested`, which exits the
 /// daemon for the main window and closes the playlist editor for its own. The close-event feed
 /// is always on too, so the playlist editor's window-manager close reaches `Message::WindowClosed`

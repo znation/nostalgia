@@ -25,7 +25,7 @@ fn window_moved_reaches_the_saved_snapshot() {
 
     let _ = update(
         &mut player,
-        Message::WindowMoved(main, iced::Point::new(300.0, 200.0)),
+        Message::WindowMoveChecked(main, iced::Point::new(300.0, 200.0), Some(false)),
     );
     let snapshots = store.snapshots();
     assert_eq!(snapshots.len(), 1);
@@ -33,7 +33,7 @@ fn window_moved_reaches_the_saved_snapshot() {
 
     let _ = update(
         &mut player,
-        Message::WindowMoved(main, iced::Point::new(300.0, 200.0)),
+        Message::WindowMoveChecked(main, iced::Point::new(300.0, 200.0), Some(false)),
     );
     assert_eq!(store.snapshots().len(), 1);
 }
@@ -52,14 +52,14 @@ fn window_moved_stores_the_playlist_and_main_positions_independently() {
 
     let _ = update(
         &mut player,
-        Message::WindowMoved(main, iced::Point::new(300.0, 200.0)),
+        Message::WindowMoveChecked(main, iced::Point::new(300.0, 200.0), Some(false)),
     );
     assert_eq!(player.window_position, Some((300.0, 200.0)));
     assert_eq!(player.playlist_window_position, None);
 
     let _ = update(
         &mut player,
-        Message::WindowMoved(playlist, iced::Point::new(10.0, 20.0)),
+        Message::WindowMoveChecked(playlist, iced::Point::new(10.0, 20.0), Some(false)),
     );
     assert_eq!(player.window_position, Some((300.0, 200.0)));
     assert_eq!(player.playlist_window_position, Some((10.0, 20.0)));
@@ -382,17 +382,17 @@ fn window_moved_stores_the_visualization_position_independently() {
 
     let _ = update(
         &mut player,
-        Message::WindowMoved(main, iced::Point::new(300.0, 200.0)),
+        Message::WindowMoveChecked(main, iced::Point::new(300.0, 200.0), Some(false)),
     );
     let _ = update(
         &mut player,
-        Message::WindowMoved(playlist, iced::Point::new(10.0, 20.0)),
+        Message::WindowMoveChecked(playlist, iced::Point::new(10.0, 20.0), Some(false)),
     );
     assert_eq!(player.visualization_window_position, None);
 
     let _ = update(
         &mut player,
-        Message::WindowMoved(visualization, iced::Point::new(40.0, 50.0)),
+        Message::WindowMoveChecked(visualization, iced::Point::new(40.0, 50.0), Some(false)),
     );
     assert_eq!(player.window_position, Some((300.0, 200.0)));
     assert_eq!(player.playlist_window_position, Some((10.0, 20.0)));
@@ -420,7 +420,7 @@ fn a_fullscreen_visualization_move_keeps_the_windowed_saved_position() {
 
     let _ = update(
         &mut player,
-        Message::WindowMoved(visualization, iced::Point::new(40.0, 50.0)),
+        Message::WindowMoveChecked(visualization, iced::Point::new(40.0, 50.0), Some(false)),
     );
     assert_eq!(player.visualization_window_position, Some((40.0, 50.0)));
     let windowed_snapshots = store.snapshots().len();
@@ -428,7 +428,7 @@ fn a_fullscreen_visualization_move_keeps_the_windowed_saved_position() {
     player.visualization_fullscreen = true;
     let _ = update(
         &mut player,
-        Message::WindowMoved(visualization, iced::Point::new(0.0, 0.0)),
+        Message::WindowMoveChecked(visualization, iced::Point::new(0.0, 0.0), Some(false)),
     );
     assert_eq!(
         player.visualization_window_position,
@@ -444,7 +444,7 @@ fn a_fullscreen_visualization_move_keeps_the_windowed_saved_position() {
     player.visualization_fullscreen = false;
     let _ = update(
         &mut player,
-        Message::WindowMoved(visualization, iced::Point::new(12.0, 34.0)),
+        Message::WindowMoveChecked(visualization, iced::Point::new(12.0, 34.0), Some(false)),
     );
     assert_eq!(player.visualization_window_position, Some((12.0, 34.0)));
 }

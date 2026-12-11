@@ -47,13 +47,33 @@ pub(in crate::ui) fn window_title(player: &WinampPlayer, window: iced::window::I
 /// reported while that window is fullscreen is ignored: some window systems
 /// report the fullscreen placement as a move, and saving it would replace the
 /// windowed spot with the screen origin, so closing the fullscreen window
-/// would reopen it there instead of where it sat. The drag's burst of moves
-/// collapses in the background writer.
+/// would reopen it there instead of where it sat. A move is also held for the
+/// minimized check in [`window_move_checked`]: some window systems park a
+/// minimized window far off-screen, and saving that point would reopen the
+/// next launch where nothing can be seen. The drag's burst of moves collapses
+/// in the background writer.
 pub(in crate::ui) fn window_moved(
-    player: &mut WinampPlayer,
+    _player: &mut WinampPlayer,
     id: iced::window::Id,
     point: iced::Point,
 ) -> Task<Message> {
+    iced::window::is_minimized(id)
+        .map(move |minimized| Message::WindowMoveChecked(id, point, minimized))
+}
+
+/// The minimized check from [`window_moved`] answered: record the move unless
+/// iced reports the window minimized, since a parked window's position is not
+/// a placement the user chose. The moved window's id selects which saved
+/// position it updates, and a fullscreen visualization move is ignored too.
+pub(in crate::ui) fn window_move_checked(
+    player: &mut WinampPlayer,
+    id: iced::window::Id,
+    point: iced::Point,
+    minimized: Option<bool>,
+) -> Task<Message> {
+    if minimized == Some(true) {
+        return Task::none();
+    }
     if player.window_id == Some(id) {
         player.window_position = Some((point.x, point.y));
     } else if player.playlist_window == Some(id) {

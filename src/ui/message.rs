@@ -842,8 +842,11 @@ pub(crate) enum Message {
     // unless a newer toggle already left shade mode or captured the size.
     WindowShadeMeasured(iced::Size),
     // The window system reported a window's new screen position; the arm
-    // stores it for the main window only, so the settings save it for the next
-    // launch. A playlist-window move arrives here too and is ignored until the
-    // window's position is persisted.
+    // checks whether that window is minimized before storing the point, so a
+    // parked window is not saved as the next launch's placement. The id names
+    // the main, playlist, or visualization window whose position it updates.
     WindowMoved(iced::window::Id, iced::Point),
+    // The minimized check for a reported move came back: whether the window is
+    // minimized, so the arm can drop a parked position instead of saving it.
+    WindowMoveChecked(iced::window::Id, iced::Point, Option<bool>),
 }
