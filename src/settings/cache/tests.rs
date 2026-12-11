@@ -1,6 +1,6 @@
 use super::reports::{
-    cache_lock_failure_report, cache_serialize_failure_report, cache_write_failure_report,
-    foreign_cache_symlink_report, unsafe_cache_dir_report,
+    cache_lock_failure_report, cache_oversized_write_report, cache_serialize_failure_report,
+    cache_write_failure_report, foreign_cache_symlink_report, unsafe_cache_dir_report,
 };
 use super::*;
 use crate::library::{Album, Artist, Song};
@@ -87,6 +87,45 @@ fn the_cache_file_sits_beside_the_settings_file_and_carries_every_level() {
             LEVEL_ARTISTS
         ),
     );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// The reader refuses a file over `MAX_CACHE_BYTES`, so a write must not
+// publish one: the previous file would become unreadable and another
+// process's next write would see an empty snapshot and drop the levels it
+// already held. The cap is injected small so the same check runs without a
+// 16 MiB fixture.
+#[test]
+fn a_write_over_the_read_cap_is_refused_and_keeps_the_previous_file() {
+    let root = scratch_dir("write-cap");
+    let path = root.join(CACHE_FILE_NAME);
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    cache.write_level(LEVEL_ARTISTS, &artists());
+    let before = std::fs::read_to_string(&path).unwrap();
+
+    cache.write_level_within(LEVEL_SONGS, &songs(), 16, || {});
+
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        before,
+        "the refused write must leave the previous cache file intact"
+    );
+    let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists kept");
+    assert_eq!(read, vec![uncached_artist_count()]);
+    assert_eq!(
+        cache.read_level::<Song>(LEVEL_SONGS),
+        None,
+        "the refused level must not be in the snapshot"
+    );
+
+    // A later ordinary write still succeeds and does not splice in the
+    // refused oversized text from the in-memory snapshot.
+    let mut album = sample_album();
+    album.title = "Second".to_string();
+    cache.write_level(LEVEL_ALBUMS, &[album]);
+    let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists kept");
+    assert_eq!(read, vec![uncached_artist_count()]);
+    assert_eq!(cache.read_level::<Song>(LEVEL_SONGS), None);
     std::fs::remove_dir_all(&root).unwrap();
 }
 
@@ -467,6 +506,25 @@ fn cache_write_failure_report_names_the_level_the_error_and_the_loss() {
     assert!(report.contains("no space left on device"), "{report}");
     assert!(report.contains("may show older rows"), "{report}");
     assert!(report.contains("writable"), "{report}");
+}
+
+#[test]
+fn cache_oversized_write_report_names_the_size_the_cap_and_the_loss() {
+    let report = cache_oversized_write_report(
+        Path::new("/cfg/nostalgia/browse-cache.json"),
+        LEVEL_SONGS,
+        20_000_000,
+        MAX_CACHE_BYTES,
+    );
+    assert!(
+        report.contains("/cfg/nostalgia/browse-cache.json"),
+        "{report}"
+    );
+    assert!(report.contains(LEVEL_SONGS), "{report}");
+    assert!(report.contains("20000000 bytes"), "{report}");
+    assert!(report.contains(&MAX_CACHE_BYTES.to_string()), "{report}");
+    assert!(report.contains("were not cached"), "{report}");
+    assert!(report.contains("may show older rows"), "{report}");
 }
 
 #[test]

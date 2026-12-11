@@ -43,6 +43,25 @@ pub(super) fn cache_write_failure_report(path: &Path, level: &str, error: &io::E
     )
 }
 
+/// The diagnostic for a cache update whose merged text would exceed the read
+/// cap: names the file, the level whose rows were being written, the size it
+/// would have reached, the cap, and what the skip costs. Publishing a file
+/// over the cap would make every level unreadable, so the previous file is
+/// left in place instead; the report says which level was not cached.
+pub(super) fn cache_oversized_write_report(
+    path: &Path,
+    level: &str,
+    size: usize,
+    cap: u64,
+) -> String {
+    format!(
+        "could not update the offline browse cache at {}: the merged file would be {size} bytes, \
+         over the {cap}-byte read cap; the {level} rows were not cached, so a later failed fetch \
+         of that level may show older rows",
+        path.display()
+    )
+}
+
 /// The diagnostic for a cache read or update refused because the settings
 /// directory is writable by group or other accounts: names the directory, why
 /// the read or update stopped, and the mode fix, so a cache that stops being

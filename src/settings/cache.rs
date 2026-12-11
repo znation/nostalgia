@@ -25,7 +25,8 @@ mod safety;
 
 use lock::CacheLock;
 use reports::{
-    cache_lock_failure_report, cache_serialize_failure_report, cache_write_failure_report,
+    cache_lock_failure_report, cache_oversized_write_report, cache_serialize_failure_report,
+    cache_write_failure_report,
 };
 use safety::{cache_location_is_safe, prepare_cache_write};
 
@@ -188,6 +189,19 @@ impl BrowseCache {
         rows: &[T],
         after_snapshot: impl FnOnce(),
     ) {
+        self.write_level_within(level, rows, MAX_CACHE_BYTES, after_snapshot);
+    }
+
+    /// [`Self::write_level_with`] with the write's size cap injected, so a
+    /// test can drive the oversized-write refusal without building a 16 MiB
+    /// level. Production passes [`MAX_CACHE_BYTES`].
+    fn write_level_within<T: Serialize>(
+        &self,
+        level: &str,
+        rows: &[T],
+        cap: u64,
+        after_snapshot: impl FnOnce(),
+    ) {
         let Some(path) = &self.path else { return };
         let rows = match serde_json::to_string(rows) {
             Ok(rows) => rows,
@@ -216,8 +230,28 @@ impl BrowseCache {
             return;
         };
         after_snapshot();
-        levels.texts.insert(level.to_string(), rows);
+        let previous = levels.texts.insert(level.to_string(), rows);
         let text = levels_text(&levels.texts);
+        // The reader refuses a file over `MAX_CACHE_BYTES`, so publishing one
+        // would make every level unreadable; the next process to write would
+        // also see an empty snapshot and drop the other levels. Refuse the
+        // update and put the earlier rows back instead, leaving both the file
+        // and the snapshot as they were.
+        if u64::try_from(text.len()).unwrap_or(u64::MAX) > cap {
+            match previous {
+                Some(previous) => {
+                    levels.texts.insert(level.to_string(), previous);
+                }
+                None => {
+                    levels.texts.remove(level);
+                }
+            }
+            eprintln!(
+                "{}",
+                cache_oversized_write_report(path, level, text.len(), cap)
+            );
+            return;
+        }
         if let Err(error) = write_atomically(path, &text) {
             eprintln!("{}", cache_write_failure_report(path, level, &error));
         }

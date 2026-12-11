@@ -405,9 +405,13 @@ settings directory owned by another account or writable by group or other accoun
 and so is a `browse-cache.json` symlink owned by an account other than this process's effective
 user, each with a cache-specific stderr report
 that leaves the link's target untouched; a link the owner created in a private directory is
-still followed. A write that fails for another reason is reported with the level
-whose rows were being written, the OS error, and the consequence — that level may keep its older
-cached rows — so a cache that stops refreshing is diagnosable. Both cache reads — `read_level`,
+still followed. A write that would publish a merged file larger than the same 16 MiB read cap is refused
+before the write: the previously cached text for that level is put back in the in-memory
+snapshot, the file is left untouched, and the skip is reported with the level, the size it would
+have reached, and the cap, so the cache never publishes a file its own reader would refuse and no
+later write splices that unreadable level in. A write that fails for another reason is reported
+with the level whose rows were being written, the OS error, and the consequence — that level may
+keep its older cached rows — so a cache that stops refreshing is diagnosable. Both cache reads — `read_level`,
 and each read `write_level` does to load or reload the file's existing levels — apply those
 guards and go through one bounded regular-file reader: the file is opened nonblocking and
 must be a regular file on the opened handle, and both its reported and actual lengths are capped
@@ -428,8 +432,8 @@ the owner-only tree build and the directory-privacy and foreign-symlink refusals
 `src/settings/cache/safety.rs`, which call `FileStore`'s `create_owner_only_dir`,
 `settings_directory_is_private`, and `settings_symlink_is_foreign` and report through
 `unsafe_cache_dir_report` and `foreign_cache_symlink_report` in `src/settings/cache/reports.rs`,
-along with a generic write failure by `cache_write_failure_report` and a lock failure by
-`cache_lock_failure_report`; and the advisory lock by `CacheLock::acquire` in
+along with a generic write failure by `cache_write_failure_report`, an oversized write by
+`cache_oversized_write_report`, and a lock failure by `cache_lock_failure_report`; and the advisory lock by `CacheLock::acquire` in
 `src/settings/cache/lock.rs`) and `FileStore::cache_path` in
 `src/settings/file_store.rs` (the path derivation). The `*Loaded` handlers in
 `src/ui/handlers/browse/fetch.rs` call `BrowseCache::write_level` after storing; the
@@ -451,6 +455,8 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_written_level_reads_back_through_the_same_key` (in `src/settings/cache/tests.rs`)
 - `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write` (in `src/settings/cache/tests.rs`)
 - `read_level_refuses_a_cache_file_larger_than_the_cap` (in `src/settings/cache/tests.rs`)
+- `a_write_over_the_read_cap_is_refused_and_keeps_the_previous_file` (in `src/settings/cache/tests.rs`)
+- `cache_oversized_write_report_names_the_size_the_cap_and_the_loss` (in `src/settings/cache/tests.rs`)
 - `read_level_refuses_a_non_regular_cache_file_without_blocking` (in `src/settings/cache/tests.rs`)
 - `a_first_launch_cache_write_creates_the_settings_tree_owner_only` (in `src/settings/cache/tests.rs`)
 - `a_group_writable_settings_directory_refuses_a_planted_cache_symlink` (in `src/settings/cache/tests.rs`)
