@@ -4234,7 +4234,13 @@ wire line, and maps to `Message::ToggleTimeDisplay` and `Message::ToggleAutoscro
 toggle runs the same handler as the local control and persists through the existing settings
 snapshot as `time_display=remaining|elapsed` and `autoscroll=true|false`; neither carries the panel
 toggles' shade guard, so both work while the window is rolled up, and an argument after either is
-refused by the same extra-argument check. The `quit` command takes no argument, parses back
+refused by the same extra-argument check. The `fade-stop` command takes no argument, parses back
+from its wire line `fade-stop`, and maps to `Message::FadeOutAndStop` — the same message Shift+V,
+a Shift-held Stop click, and the OPTIONS `Stop with fadeout` row publish — so a remote fade runs
+the local handler: it fades the playing preview over the saved fade length and then stops,
+restores and leaves the saved volume alone, acts as Stop while paused or stopped, and does not
+restart a countdown already under way. An argument after it is refused by the same extra-argument
+check. The `quit` command takes no argument, parses back
 from its wire line `quit`, and maps to `Message::CloseWindow` — the same message the title bar's
 `✕` publishes — so a remote quit exits through the existing close path. Its `ok quit` reply is
 written before `Message::CloseWindow` is queued, so a client never reports a refusal for a player
@@ -4317,6 +4323,8 @@ CLI flags.
 - `remote_stop_after_current_command_flips_the_flag` (in `src/ui/tests/transport_tests.rs`)
 - `remote_manual_advance_command_flips_the_shared_flag` (in `src/ui/tests/transport_tests.rs`)
 - `remote_display_toggles_flip_the_readout_and_autoscroll` (in `src/ui/tests/panels_tests.rs`)
+- `remote_fade_stop_starts_the_fade_like_shift_v` (in `src/ui/tests/fade_tests.rs`)
+- `remote_fade_stop_on_a_stopped_player_acts_as_stop` (in `src/ui/tests/fade_tests.rs`)
 - `remote_always_on_top_command_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/window_tests.rs`)
 - `a_malformed_seek_is_refused` (in `src/ipc.rs`)
 - `visualizer_takes_one_of_the_three_saved_mode_words` (in `src/cli.rs`)
@@ -4369,7 +4377,9 @@ the listener always queued a command before writing its acceptance. Until 2026-1
 accepted a `play-url` whose URL carried a control character even though the client refused one;
 both now refuse it, so the URL cannot split the one-command line or ride the reply echo raw. The
 remote `time-display` and `autoscroll` toggles were added 2026-12-11: before them the readout mode
-and the title's autoscroll had no remote publisher.
+and the title's autoscroll had no remote publisher. The remote `fade-stop` command was added
+2026-12-11: before that a script could stop abruptly but had no way to run the player's graceful
+fade-out.
 
 ## Usage documentation
 

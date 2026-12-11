@@ -41,7 +41,8 @@ const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// separate window open or closed, the equalizer and library panel commands
 /// toggle their docked main-window sections, and the repeat, shuffle,
 /// stop-after-current, manual-advance, always-on-top, time-display, and
-/// autoscroll commands toggle their flags, exactly as the local controls do.
+/// autoscroll commands toggle their flags, and the fade-stop command runs the
+/// player's graceful fade-out and stop, exactly as the local controls do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// Start or resume playback.
@@ -50,6 +51,10 @@ pub enum Command {
     Pause,
     /// Stop playback.
     Stop,
+    /// Fade the playing preview out over the saved fade length and then stop,
+    /// like Shift+V, a Shift-held Stop click, and the OPTIONS
+    /// `Stop with fadeout` row.
+    FadeStop,
     /// Exit the running player, through the same path as the title bar's
     /// close button.
     Quit,
@@ -114,6 +119,7 @@ impl Command {
             Self::Play => "play".to_string(),
             Self::Pause => "pause".to_string(),
             Self::Stop => "stop".to_string(),
+            Self::FadeStop => "fade-stop".to_string(),
             Self::Quit => "quit".to_string(),
             Self::Next => "next".to_string(),
             Self::Previous => "prev".to_string(),
@@ -150,6 +156,7 @@ impl Command {
             Self::Play => Message::Play,
             Self::Pause => Message::Pause,
             Self::Stop => Message::Stop,
+            Self::FadeStop => Message::FadeOutAndStop,
             // Quit is the title bar's close button: the same `Message::CloseWindow`
             // the `✕` publishes, so a remote quit exits through one path.
             Self::Quit => Message::CloseWindow,
@@ -191,8 +198,8 @@ impl Command {
 /// [`Command::Visualizer`] one of the three mode words, and for
 /// [`Command::PlayUrl`] the whole remainder of the line after the name,
 /// trimmed, so a URL's own spaces and punctuation survive. The panel commands
-/// [`Command::EqualizerPanel`] and [`Command::LibraryPanel`] take no argument,
-/// like the other toggles. Surrounding
+/// [`Command::EqualizerPanel`], [`Command::LibraryPanel`], and
+/// [`Command::FadeStop`] take no argument, like the other toggles. Surrounding
 /// whitespace (including the client's trailing newline) is ignored, but a
 /// missing or extra argument is refused rather than guessed at, so a garbled
 /// line cannot act as a different command.
@@ -234,6 +241,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "play" => Command::Play,
         "pause" => Command::Pause,
         "stop" => Command::Stop,
+        "fade-stop" => Command::FadeStop,
         "quit" => Command::Quit,
         "next" => Command::Next,
         "prev" => Command::Previous,
@@ -785,6 +793,7 @@ mod tests {
             Command::Play,
             Command::Pause,
             Command::Stop,
+            Command::FadeStop,
             Command::Quit,
             Command::Next,
             Command::Previous,
@@ -830,6 +839,10 @@ mod tests {
         assert!(matches!(Command::Play.message(), Message::Play));
         assert!(matches!(Command::Pause.message(), Message::Pause));
         assert!(matches!(Command::Stop.message(), Message::Stop));
+        assert!(matches!(
+            Command::FadeStop.message(),
+            Message::FadeOutAndStop
+        ));
         assert!(matches!(Command::Quit.message(), Message::CloseWindow));
         assert!(matches!(Command::Next.message(), Message::NextTrack));
         assert!(matches!(
@@ -1123,6 +1136,7 @@ mod tests {
             "shade on",
             "quit now",
             "stop-after-current on",
+            "fade-stop on",
             "manual-advance now",
             "equalizer on",
             "library on",
@@ -1136,6 +1150,7 @@ mod tests {
     #[test]
     fn an_accepted_reply_is_not_a_refusal() {
         assert_eq!(refusal("ok next\n", &Command::Next), None);
+        assert_eq!(refusal("ok fade-stop\n", &Command::FadeStop), None);
         assert_eq!(refusal("  ok volume 25\r\n", &Command::Volume(25)), None);
         assert_eq!(refusal("ok balance 50\n", &Command::Balance(50)), None);
         assert_eq!(

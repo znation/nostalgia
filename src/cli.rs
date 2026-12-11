@@ -67,7 +67,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
   -V, --version  Print the version and exit
 
 Remote control (sent to the running player):
-  --play, --pause, --stop, --quit
+  --play, --pause, --stop, --fade-stop, --quit
   --next, --prev, --next-album, --prev-album
   --shade, --unshade
   --playlist-window, --visualization-window
@@ -102,6 +102,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--play" => CliAction::Remote(Command::Play),
         "--pause" => CliAction::Remote(Command::Pause),
         "--stop" => CliAction::Remote(Command::Stop),
+        "--fade-stop" => CliAction::Remote(Command::FadeStop),
         "--quit" => CliAction::Remote(Command::Quit),
         "--next" => CliAction::Remote(Command::Next),
         "--prev" => CliAction::Remote(Command::Previous),
@@ -424,6 +425,7 @@ mod tests {
         assert_eq!(run(&["--play"]), CliAction::Remote(Command::Play));
         assert_eq!(run(&["--pause"]), CliAction::Remote(Command::Pause));
         assert_eq!(run(&["--stop"]), CliAction::Remote(Command::Stop));
+        assert_eq!(run(&["--fade-stop"]), CliAction::Remote(Command::FadeStop));
         assert_eq!(run(&["--next"]), CliAction::Remote(Command::Next));
         assert_eq!(run(&["--prev"]), CliAction::Remote(Command::Previous));
         assert_eq!(
@@ -682,6 +684,13 @@ mod tests {
             }
         );
         assert_eq!(
+            run(&["--fade-stop", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--fade-stop".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
             run(&["--equalizer", "on"]),
             CliAction::ExtraArgument {
                 flag: "--equalizer".into(),
@@ -779,6 +788,7 @@ mod tests {
             "--play",
             "--pause",
             "--stop",
+            "--fade-stop",
             "--quit",
             "--next-album",
             "--next",

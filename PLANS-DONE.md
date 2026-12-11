@@ -5,6 +5,67 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Remote control: fade the playing song out and stop with `--fade-stop` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** The remote control can start, pause, stop, seek, and adjust the volume, but it cannot
+run the player's graceful stop: Shift+V, a Shift-held Stop click, and the OPTIONS `Stop with
+fadeout` row all publish `Message::FadeOutAndStop`, fading the playing preview down over the
+saved `fade_out_secs` and then stopping. Add `--fade-stop`, a no-argument command over the local
+socket mapping to that existing message, so a script can fade the player out and stop it exactly
+as the keyboard does. While paused or stopped it acts as a plain Stop, like the local control; it
+is not saved and it never changes the saved volume.
+
+**Approach.**
+
+- `src/ipc.rs`: add `Command::FadeStop` beside `Command::Stop`; `line()` returns `"fade-stop"`;
+  `message()` returns the existing `Message::FadeOutAndStop`; `parse_line` gets a one-word
+  `"fade-stop"` arm (the existing trailing extra-argument check refuses an argument after it).
+  Update the enum, `line`, `message`, and `parse_line` doc comments to name the command.
+- No message, handler, settings, or persistence change: `src/ui/handlers/playback/fade.rs`
+  already owns the fade ticks, the `fade_out_total = fade_out_secs * 4` countdown, the volume
+  restore, and the paused-or-stopped-acts-as-Stop behavior.
+- `src/cli.rs`: map `--fade-stop` to `Command::FadeStop` in `parse`, beside `--stop`; add it to
+  `HELP_TEXT`'s remote-control block beside `--stop`.
+- Tests: `src/ipc.rs` adds `Command::FadeStop` to
+  `every_command_parses_back_from_its_wire_line` and `each_command_maps_to_its_player_message`,
+  adds `"fade-stop on"` to `an_unknown_or_malformed_line_is_refused`, and adds
+  `"ok fade-stop\n"` to `an_accepted_reply_is_not_a_refusal`. `src/cli.rs` adds `--fade-stop` to
+  `remote_flags_parse_to_their_commands`, to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized` (`["--fade-stop", "now"]`),
+  and to `help_text_names_every_flag_and_variable`. `src/repo_hygiene.rs` adds `--fade-stop` to
+  `the_readme_documents_the_cli_flags`'s flag list. `src/ui/tests/fade_tests.rs` adds
+  `remote_fade_stop_starts_the_fade_like_shift_v`: dispatch `Command::FadeStop.message()` for a
+  playing player with a known saved `fade_out_secs`, assert the same `fade_out_total` and
+  `fade_out_ticks` and the same volume stepping a `Message::FadeOutAndStop` produces, and assert
+  a second remote press does not restart the countdown; add that on a stopped player it schedules
+  no fade and leaves `fade_out_ticks` at zero.
+- `docs/usage.md` `## Remote control`: add `--fade-stop` to the command list and say it fades the
+  playing song out over the saved fade length and then stops, exactly like Shift+V, a Shift-held
+  Stop click, and the OPTIONS `Stop with fadeout` row; while paused or stopped it acts as Stop;
+  it takes no value, refuses one in the existing usage-error style, leaves the saved volume
+  unchanged, and is not saved as a setting.
+- `docs/invariants.md` `## Command line`: record that `fade-stop` takes no argument, parses back
+  from its wire line, and maps to the shared `Message::FadeOutAndStop`, so a remote fade runs the
+  local handler and leaves the saved volume alone; add the new test names to `Pinned by`.
+  `README.md`'s Usage remote-flag list gets `--fade-stop`.
+
+**Files touched.** `src/ipc.rs`, `src/cli.rs`, `src/repo_hygiene.rs`,
+`src/ui/tests/fade_tests.rs`, `docs/usage.md`, `docs/invariants.md`, `README.md`.
+
+**Acceptance criteria.**
+
+- With a playing preview and the default two-second fade, `nostalgia --fade-stop` exits 0 and the
+  player's volume steps down over eight 250 ms ticks and then stops; the settings file's saved
+  volume line is unchanged, and the readout returns to the stopped display.
+- A second `--fade-stop` during the fade does not restart the countdown; Play mid-fade restores
+  the volume and cancels the rest, like Shift+V.
+- With the player paused or stopped, `--fade-stop` exits 0 and acts as Stop, scheduling no fade
+  ticks.
+- An argument after the flag prints the usual two-line usage error and exits 2 without contacting
+  the player; the wire line `fade-stop on` is refused by the listener with the unexpected-argument
+  error.
+- `make check` passes.
+
 ### Keyboard: show and hide the docked library panel with `L` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** The docked library panel's only route today is the OPTIONS menu's `Library: Shown/Hidden`

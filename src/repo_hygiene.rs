@@ -77,6 +77,7 @@ mod tests {
             "--play",
             "--pause",
             "--stop",
+            "--fade-stop",
             "--quit",
             "--next",
             "--prev",

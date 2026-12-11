@@ -166,6 +166,58 @@ fn a_full_fade_leaves_the_saved_settings_volume_alone() {
     assert_eq!(Settings::from_state(&state.blocking_lock()), before);
 }
 
+// The remote `--fade-stop` publishes the same `Message::FadeOutAndStop` as
+// Shift+V, so it steps the saved volume down over the saved fade length and
+// stops, and a second press does not restart a countdown already under way.
+#[test]
+fn remote_fade_stop_starts_the_fade_like_shift_v() {
+    use crate::ipc::Command;
+
+    let (recording, mut player, state) = playing_with_recording();
+    let saved = state.blocking_lock().volume();
+
+    let _ = update(&mut player, Command::FadeStop.message());
+    assert_eq!(player.fade_out_secs, crate::settings::DEFAULT_FADE_OUT_SECS);
+    assert_eq!(player.fade_out_total, 8);
+    assert_eq!(player.fade_out_ticks, player.fade_out_total);
+    assert!(recording.calls().is_empty());
+
+    for _ in 0..7 {
+        let _ = tick(&mut player);
+    }
+    let steps = volumes(&recording);
+    assert_eq!(steps.len(), 7);
+    for (index, step) in steps.iter().enumerate() {
+        let expected = saved * (7 - index) as f32 / 8.0;
+        assert!((step - expected).abs() < 1e-6, "{step} vs {expected}");
+    }
+
+    let _ = update(&mut player, Command::FadeStop.message());
+    assert_eq!(player.fade_out_ticks, 1);
+    let task = tick(&mut player);
+    futures::executor::block_on(assert_transport_settled(task, "fade stop"));
+    let calls = recording.calls();
+    assert_eq!(calls[7], AudioCall::Stop);
+    assert_eq!(calls[8], AudioCall::SetVolume(saved));
+    assert_eq!(calls.len(), 9);
+    assert!(!state.blocking_lock().is_playing);
+}
+
+// With nothing playing, the remote fade acts as a plain Stop and schedules no
+// countdown, exactly like the local control.
+#[test]
+fn remote_fade_stop_on_a_stopped_player_acts_as_stop() {
+    use crate::ipc::Command;
+
+    let (recording, mut player, state) = playing_with_recording();
+    state.blocking_lock().is_playing = false;
+
+    let task = update(&mut player, Command::FadeStop.message());
+    futures::executor::block_on(assert_transport_settled(task, "stop"));
+    assert_eq!(player.fade_out_ticks, 0);
+    assert_eq!(recording.calls(), vec![AudioCall::Stop]);
+}
+
 fn hold_shift(player: &mut WinampPlayer, shift: bool) {
     let _ = update(
         player,

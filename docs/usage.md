@@ -649,7 +649,7 @@ reachable and names the variables to set instead of claiming no player is runnin
 be running with an environment this shell does not share — and exits with status 1.
 
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
-`--next`, `--prev`, `--next-album`, `--prev-album`, `--shade`, `--unshade`,
+`--fade-stop`, `--next`, `--prev`, `--next-album`, `--prev-album`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
@@ -664,7 +664,11 @@ refusal instead, so a running player is never reported as absent; either failure
 status 1. The commands behave
 exactly like their local controls: `play` and `pause` are the transport's explicit Play and
 Pause, `prev` follows the Previous button's three-second restart rule, `next-album`/`prev-album`
-step to the first song of the next/previous album in the showing list, `shade`/`unshade` do
+step to the first song of the next/previous album in the showing list, `fade-stop` runs the
+player's graceful stop — while a preview plays it fades the volume down over the saved fade-out
+length and then stops, exactly like Shift+V, a Shift-held Stop click, and the OPTIONS
+`Stop with fadeout` row, and while paused or stopped it acts as a plain Stop. It takes no value,
+never changes the saved volume, and is not saved as a setting. `shade`/`unshade` do
 nothing when the window is already in that mode, `playlist-window` and `visualization-window`
 toggle their window exactly like the `PL` button and `Playlist window` row and the
 `Visualization window` row — opening at the remembered position or closing the open window —
@@ -696,7 +700,7 @@ closes the panel with an empty box while a refusal (a non-`https` URL, an intern
 leaves it open with the same inline report a typed URL gets; the command still exits 0 because the player
 accepted it before the play resolved. `playlist-window`, `visualization-window`, `equalizer`,
 `library`, `repeat`, `shuffle`, `always-on-top`, `time-display`, `autoscroll`,
-`stop-after-current`, and `manual-advance` take no argument and refuse
+`stop-after-current`, `manual-advance`, and `fade-stop` take no argument and refuse
 one in the same usage-error style as a
 malformed `volume` level. A seek past
 the preview's length clamps to its end,
