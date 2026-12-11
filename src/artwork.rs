@@ -7,12 +7,16 @@
 //! broken server cannot make the app buffer an unbounded image. The cache is
 //! keyed by URL: an artwork URL Apple supplied for one track is also the URL
 //! for every other track on that album, so reopening the panel is a cache hit.
-//! A failed fetch is cached as a miss too, so a dead URL is not retried on
-//! every open. The cache is bounded to [`MAX_ARTWORK_ENTRIES`] covers, oldest
-//! first out, so browsing many albums does not retain every image for the
-//! life of the process.
+//! A permanent failure (an unsafe URL, a 4xx other than a throttled request,
+//! or an oversized body) is cached as a miss so a dead URL is not retried on
+//! every open. A transient failure (a timeout, a reset connection, a 5xx, or a
+//! worker that could not start) is not cached, so reopening the panel fetches
+//! the cover again instead of hiding it for the rest of the session. The cache
+//! is bounded to [`MAX_ARTWORK_ENTRIES`] covers, oldest first out, so browsing
+//! many albums does not retain every image for the life of the process.
 
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::fmt;
 use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
@@ -54,9 +58,52 @@ struct CacheState {
     order: VecDeque<String>,
 }
 
+/// Why an artwork fetch failed, and whether a later panel open may try again.
+///
+/// A transient failure says nothing about the URL itself, so caching it as a
+/// miss would suppress the cover for the rest of the session after one network
+/// blip. Only a permanent failure is remembered as a cache miss.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ArtworkFailure {
+    message: String,
+    retryable: bool,
+}
+
+impl ArtworkFailure {
+    /// A failure another open may retry: a network error, timeout, server
+    /// error, or a worker that could not run.
+    pub(crate) fn transient(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            retryable: true,
+        }
+    }
+
+    /// A failure another open cannot fix: a refused URL, a non-retryable
+    /// status, or an oversized body.
+    pub(crate) fn permanent(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            retryable: false,
+        }
+    }
+
+    /// Whether the panel may fetch this URL again on its next open.
+    pub(crate) fn is_retryable(&self) -> bool {
+        self.retryable
+    }
+}
+
+impl fmt::Display for ArtworkFailure {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+
 /// The process-wide cache of fetched artworks, plus the failed URLs that must
-/// not be retried. `None` records a URL whose fetch failed or whose body was
-/// not a usable image; `Some` holds the encoded bytes the panel draws.
+/// not be retried. `None` records a URL whose fetch failed permanently or
+/// whose body was not a usable image; `Some` holds the encoded bytes the panel
+/// draws.
 #[derive(Default)]
 pub(crate) struct ArtworkCache {
     state: Mutex<CacheState>,
@@ -93,10 +140,16 @@ impl ArtworkCache {
         self.pending_lock().insert(url.to_string())
     }
 
-    /// Records `handle` (or a failure, as `None`) for `url` and releases any
-    /// in-flight claim on it.
+    /// Releases an in-flight claim on `url` without recording anything, so a
+    /// transient failure leaves the URL fetchable on the panel's next open.
+    pub(crate) fn release(&self, url: &str) {
+        self.pending_lock().remove(url);
+    }
+
+    /// Records `handle` (or a permanent failure, as `None`) for `url` and
+    /// releases any in-flight claim on it.
     pub(crate) fn record(&self, url: String, handle: Option<Handle>) {
-        self.pending_lock().remove(&url);
+        self.release(&url);
         let mut state = self.lock();
         if state.entries.insert(url.clone(), handle).is_none() {
             state.order.push_back(url);
@@ -127,19 +180,22 @@ impl ArtworkCache {
 ///
 /// A thread the OS refuses to start, a thread that ends without a result, a
 /// non-success HTTP status, or a body over [`MAX_ARTWORK_BYTES`] is reported as
-/// a string the caller caches as a miss and does not show to the user: cover
-/// art is supplementary, so a failed fetch leaves the panel's text unchanged.
-pub(crate) async fn load(url: String) -> Result<Handle, String> {
+/// a failure the caller either caches as a miss (permanent) or releases for a
+/// later retry (transient); neither is shown to the user: cover art is
+/// supplementary, so a failed fetch leaves the panel's text unchanged.
+pub(crate) async fn load(url: String) -> Result<Handle, ArtworkFailure> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
     std::thread::Builder::new()
         .name(ARTWORK_THREAD_NAME.to_string())
         .spawn(move || {
             let _ = sender.send(fetch(&url));
         })
-        .map_err(|error| format!("could not start the artwork thread: {error}"))?;
-    receiver
-        .await
-        .map_err(|_| "the artwork thread ended without a result".to_string())?
+        .map_err(|error| {
+            ArtworkFailure::transient(format!("could not start the artwork thread: {error}"))
+        })?;
+    receiver.await.map_err(|_| {
+        ArtworkFailure::transient("the artwork thread ended without a result".to_string())
+    })?
 }
 
 /// The blocking body of [`load`]: one bounded GET turned into an image handle.
@@ -150,21 +206,39 @@ pub(crate) async fn load(url: String) -> Result<Handle, String> {
 /// request, and [`agent`]'s resolver refuses a hostname that resolves to an
 /// internal address. A refused URL is reported like any other failed fetch,
 /// which the panel caches as a miss and never shows.
-fn fetch(url: &str) -> Result<Handle, String> {
+fn fetch(url: &str) -> Result<Handle, ArtworkFailure> {
     if let Some(problem) = artwork_url_problem(url) {
-        return Err(format!("artwork URL {problem}"));
+        return Err(ArtworkFailure::permanent(format!("artwork URL {problem}")));
     }
     let mut response = agent()
         .get(url)
         .call()
-        .map_err(|error| format!("artwork request failed: {error}"))?;
+        .map_err(|error| ArtworkFailure::transient(format!("artwork request failed: {error}")))?;
     let status = response.status();
     if !status.is_success() {
-        return Err(format!("artwork request returned HTTP {status}"));
+        let message = format!("artwork request returned HTTP {status}");
+        return Err(if retryable_http_status(status.as_u16()) {
+            ArtworkFailure::transient(message)
+        } else {
+            ArtworkFailure::permanent(message)
+        });
     }
-    let bytes = read_capped_body(response.body_mut(), MAX_ARTWORK_BYTES, false)
-        .map_err(|error| format!("artwork body could not be read: {error}"))?;
+    let bytes =
+        read_capped_body(response.body_mut(), MAX_ARTWORK_BYTES, false).map_err(|error| {
+            let message = format!("artwork body could not be read: {error}");
+            match error {
+                crate::http::CappedBodyReadError::TooLong => ArtworkFailure::permanent(message),
+                crate::http::CappedBodyReadError::Io(_) => ArtworkFailure::transient(message),
+            }
+        })?;
     Ok(Handle::from_bytes(bytes))
+}
+
+/// Whether an HTTP status is worth another open: a timeout, a throttled
+/// request, or a server-side failure may clear, while another 4xx (a missing
+/// asset, a refused request) will not.
+fn retryable_http_status(status: u16) -> bool {
+    status == 408 || status == 429 || (500..=599).contains(&status)
 }
 
 /// The agent shared by every artwork fetch, bounded by [`ARTWORK_TIMEOUT`].
@@ -233,6 +307,33 @@ mod tests {
     }
 
     #[test]
+    fn only_a_server_error_timeout_or_throttled_status_is_retryable() {
+        for status in [408, 429, 500, 503, 599] {
+            assert!(retryable_http_status(status), "HTTP {status} should retry");
+        }
+        for status in [400, 401, 403, 404, 410, 418, 499] {
+            assert!(
+                !retryable_http_status(status),
+                "HTTP {status} should be cached as a permanent miss"
+            );
+        }
+    }
+
+    #[test]
+    fn a_transient_failure_can_be_claimed_again_while_a_permanent_one_stays_known() {
+        let cache = ArtworkCache::new();
+        let url = "https://example.test/art.jpg";
+        assert!(cache.begin(url));
+        cache.release(url);
+        assert!(!cache.contains(url));
+        assert!(cache.begin(url), "a released claim must be available again");
+
+        cache.record(url.to_string(), None);
+        assert!(cache.contains(url));
+        assert!(!cache.begin(url), "a permanent miss must not be retried");
+    }
+
+    #[test]
     fn cache_remembers_a_failed_url_without_returning_a_handle() {
         let cache = ArtworkCache::new();
         cache.record("https://example.test/missing.jpg".to_string(), None);
@@ -270,8 +371,12 @@ mod tests {
                 panic!("fetch({url:?}) must refuse the URL");
             };
             assert!(
-                error.contains(problem),
+                error.to_string().contains(problem),
                 "fetch({url:?}) returned {error:?}, which does not name {problem:?}"
+            );
+            assert!(
+                !error.is_retryable(),
+                "a refused URL must be cached as a permanent miss, not retried"
             );
         }
     }

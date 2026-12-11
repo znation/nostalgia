@@ -546,3 +546,41 @@ fn closing_the_note_edit_box_returns_to_the_file_info_panel() {
         "the closed box must not draw: {texts:?}"
     );
 }
+
+// A network blip while the cover is being fetched must not suppress it for the
+// rest of the session. A transient failure releases the in-flight claim without
+// recording a cache miss, so the panel's next open can fetch the URL again; a
+// permanent failure still records the miss and stays unretried, as before.
+#[test]
+fn a_transient_artwork_failure_is_retried_on_a_reopen_and_a_permanent_one_is_not() {
+    let (mut player, _state) = test_player();
+    let url = "https://example.test/art.jpg";
+
+    let _ = handlers::file_info::artwork_loaded(
+        &mut player,
+        url.to_string(),
+        Err(crate::artwork::ArtworkFailure::transient("timed out")),
+    );
+    assert!(
+        !player.artwork.contains(url),
+        "a transient failure must not be cached as a miss"
+    );
+    assert!(
+        player.artwork.begin(url),
+        "a reopened panel must be able to claim the URL again"
+    );
+
+    let _ = handlers::file_info::artwork_loaded(
+        &mut player,
+        url.to_string(),
+        Err(crate::artwork::ArtworkFailure::permanent("HTTP 404")),
+    );
+    assert!(
+        player.artwork.contains(url),
+        "a permanent failure must be remembered"
+    );
+    assert!(
+        !player.artwork.begin(url),
+        "a dead URL must not be fetched again"
+    );
+}

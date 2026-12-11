@@ -645,12 +645,14 @@ pub(crate) enum Message {
     // The flag is not persisted.
     ToggleFileInfo,
     // One settled cover-art fetch for `url`: `Ok` stores the image handle for
-    // the File info panel to draw, while `Err` is recorded as a miss so the
-    // dead URL is not fetched again. A settled fetch for a panel the user has
-    // closed is still cached; it changes no playback or panel state.
+    // the File info panel to draw. A permanent `Err` is recorded as a miss so
+    // the dead URL is not fetched again; a transient one only releases the
+    // claim, so the next open retries it. A settled fetch for a panel the user
+    // has closed still settles the cache; it changes no playback or panel
+    // state.
     ArtworkLoaded {
         url: String,
-        result: Result<iced::widget::image::Handle, String>,
+        result: Result<iced::widget::image::Handle, crate::artwork::ArtworkFailure>,
     },
     // The File info panel's `Edit note` button: flips the transient Edit note
     // naming panel over the File info panel, prefilled with the named track's

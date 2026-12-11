@@ -85,8 +85,10 @@ pub(in crate::ui) fn save_note(
 
 /// Starts the File info panel's cover-art fetch when the panel's track names
 /// an artwork URL the cache has not looked up yet. An absent URL or an
-/// already-cached one — including a remembered failure — schedules nothing, so
-/// reopening the panel is cheap and a dead URL is not retried.
+/// already-cached one — including a remembered permanent failure — schedules
+/// nothing, so reopening the panel is cheap and a dead URL is not retried. A
+/// transient failure releases the claim instead of recording a miss, so the
+/// next open retries it.
 pub(in crate::ui) fn request_artwork(player: &mut WinampPlayer) -> Task<Message> {
     let Some(url) = player.file_info_artwork_url() else {
         return Task::none();
@@ -100,14 +102,20 @@ pub(in crate::ui) fn request_artwork(player: &mut WinampPlayer) -> Task<Message>
     })
 }
 
-/// One settled cover-art fetch: record the handle, or the failure as a cache
-/// miss, so the open panel draws again with the image when it arrived and
-/// stays text-only when it did not.
+/// One settled cover-art fetch: record the handle, or a permanent failure as a
+/// cache miss, so the open panel draws again with the image when it arrived and
+/// stays text-only when it did not. A transient failure only releases the
+/// claim, so a network blip does not suppress the cover for the rest of the
+/// session; the panel's next open fetches it again.
 pub(in crate::ui) fn artwork_loaded(
     player: &mut WinampPlayer,
     url: String,
-    result: Result<iced::widget::image::Handle, String>,
+    result: Result<iced::widget::image::Handle, crate::artwork::ArtworkFailure>,
 ) -> Task<Message> {
-    player.artwork.record(url, result.ok());
+    match result {
+        Ok(handle) => player.artwork.record(url, Some(handle)),
+        Err(failure) if failure.is_retryable() => player.artwork.release(&url),
+        Err(_) => player.artwork.record(url, None),
+    }
     Task::none()
 }

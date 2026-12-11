@@ -3118,15 +3118,18 @@ The Play URL row's keyboard route through `options_activate` fixed 2026-12-11 by
   Opening while `shaded` holds first calls `toggle_window_shade`; the returned task batches that
   with `handlers::file_info::request_artwork`, which starts one fetch for the resolved track's
   `KnownTrack::artwork_url` unless the URL is already in `WinampPlayer::artwork` (a cached
-  success or a cached failure). The fetch runs on the `nostalgia-artwork` thread and reports
-  `Message::ArtworkLoaded { url, result }`; `handlers::file_info::artwork_loaded` records the
-  handle, or a failure as a cache miss, keyed by URL. An artwork URL is untrusted API input at a
+  success or a remembered permanent failure). The fetch runs on the `nostalgia-artwork` thread
+  and reports `Message::ArtworkLoaded { url, result }`; `handlers::file_info::artwork_loaded`
+  records the handle, or a permanent failure as a cache miss, keyed by URL. A transient failure
+  (a timeout, a reset connection, a 5xx, 408, 429, an unreadable body, or a worker that could not
+  start) only releases the in-flight claim without recording a miss, so the panel's next open
+  retries it instead of hiding the cover for the rest of the session. An artwork URL is untrusted API input at a
   network sink: `artwork::fetch` refuses it through `apple_music::artwork_url_problem` — the
   preview URL rule (absolute `https`, no local/private/internal/legacy-numeric host) — before
   any request, and the artwork agent carries `ARTWORK_TIMEOUT`, follows no redirect, disables
   the proxy, and resolves through `PublicAddressResolver`, so a hostname that resolves to an
   internal address is refused before the connection. A panel reopened while a fetch is in flight
-  schedules no second fetch, and a dead URL is not retried. The cache retains at most
+  schedules no second fetch, and a permanently failed URL is not retried. The cache retains at most
   `artwork::MAX_ARTWORK_ENTRIES` (32) entries, evicting the oldest recorded URL first, so a long
   session that opens File info for many albums cannot keep every downloaded cover in memory.
 - A plain or Shift-held Escape press also closes it (see `## Transient panel dismissal`).
@@ -3200,7 +3203,8 @@ The Play URL row's keyboard route through `options_activate` fixed 2026-12-11 by
 `views::modal::modal_overlay`, `views::modal::view_naming_panel`,
 `views::now_playing::format_playback_prefix`, `views::now_playing::channel_mode_label`,
 `handlers::file_info::{request_artwork, artwork_loaded, toggle_note_edit, note_edit_changed,
-note_edit_submitted, save_note}`, `artwork::{ArtworkCache, load}`, `library::Song::artwork_url`,
+note_edit_submitted, save_note}`, `artwork::{ArtworkCache, ArtworkFailure, load}`,
+`library::Song::artwork_url`,
 `library::Album::artwork_url`, and the overlay branch of `ui::screen::view`.
 
 **Pinned by.**
@@ -3216,6 +3220,9 @@ note_edit_submitted, save_note}`, `artwork::{ArtworkCache, load}`, `library::Son
 - `fetch_refuses_an_unsafe_artwork_url_before_any_request` (in `src/artwork.rs`)
 - `the_artwork_agent_refuses_a_hostname_that_resolves_to_loopback` (in `src/artwork.rs`)
 - `the_cache_keeps_at_most_the_cap_and_evicts_the_oldest` (in `src/artwork.rs`)
+- `only_a_server_error_timeout_or_throttled_status_is_retryable` (in `src/artwork.rs`)
+- `a_transient_failure_can_be_claimed_again_while_a_permanent_one_stays_known` (in `src/artwork.rs`)
+- `a_transient_artwork_failure_is_retried_on_a_reopen_and_a_permanent_one_is_not` (in `src/ui/tests/file_info_tests.rs`)
 - `songs_from_album_maps_the_artwork_url_at_the_fixed_panel_size` (in `src/apple_music/rest/tests/song_attributes.rs`)
 - `songs_from_album_maps_no_artwork_when_absent_or_blank` (in `src/apple_music/rest/tests/song_attributes.rs`)
 - `songs_from_album_keeps_an_artwork_url_without_the_size_template` (in `src/apple_music/rest/tests/song_attributes.rs`)
