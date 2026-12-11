@@ -243,24 +243,24 @@ fn marquee_tick_advances_the_offset() {
 // included while it shows, so the marquee timer must not run for a line that
 // fits the LCD whole with no flash: it would rebuild the UI four times a second
 // to redraw a bar that cannot change. The keyboard and window-move listeners and
-// the close-request feed always run, so the subscription set is five listeners
+// the close-request and close-event feeds always run, so the subscription set is six listeners
 // until the LCD needs a tick.
 #[test]
 fn the_marquee_timer_runs_only_while_the_lcd_needs_a_tick() {
-    assert_eq!(subscription_count(Active::default()), 5);
+    assert_eq!(subscription_count(Active::default()), 6);
     assert_eq!(
         subscription_count(Active {
             marquee: true,
             ..Active::default()
         }),
-        6
+        7
     );
     assert_eq!(
         subscription_count(Active {
             mixer_readout: true,
             ..Active::default()
         }),
-        6
+        7
     );
 }
 
@@ -272,13 +272,13 @@ fn the_marquee_timer_runs_only_while_the_lcd_needs_a_tick() {
 // outside a panel rebuilds no screen.
 #[test]
 fn the_escape_listener_runs_only_while_a_transient_panel_is_open() {
-    assert_eq!(subscription_count(Active::default()), 5);
+    assert_eq!(subscription_count(Active::default()), 6);
     assert_eq!(
         subscription_count(Active {
             panel: true,
             ..Active::default()
         }),
-        6
+        7
     );
 }
 
@@ -360,7 +360,7 @@ fn escape_key_message_maps_escape_but_not_its_chords_or_other_keys() {
 
 #[test]
 fn the_mixer_nudge_listener_is_always_subscribed() {
-    assert_eq!(subscription_count(Active::default()), 5);
+    assert_eq!(subscription_count(Active::default()), 6);
     assert_eq!(
         subscription_count(Active {
             marquee: true,
@@ -368,14 +368,14 @@ fn the_mixer_nudge_listener_is_always_subscribed() {
             spectrum: true,
             ..Active::default()
         }),
-        8
+        9
     );
     assert_eq!(
         subscription_count(Active {
             mixer_readout: true,
             ..Active::default()
         }),
-        6
+        7
     );
 }
 
@@ -392,7 +392,7 @@ fn the_position_timer_runs_only_while_there_is_a_position_to_refresh() {
             position: true,
             ..Active::default()
         }),
-        6
+        7
     );
     assert_eq!(
         subscription_count(Active {
@@ -400,7 +400,7 @@ fn the_position_timer_runs_only_while_there_is_a_position_to_refresh() {
             position: true,
             ..Active::default()
         }),
-        7
+        8
     );
 
     let (mut player, state) = test_player();
@@ -423,13 +423,13 @@ fn the_position_timer_runs_only_while_there_is_a_position_to_refresh() {
 // already stored.
 #[test]
 fn the_spectrum_timer_runs_only_while_playback_runs() {
-    assert_eq!(subscription_count(Active::default()), 5);
+    assert_eq!(subscription_count(Active::default()), 6);
     assert_eq!(
         subscription_count(Active {
             spectrum: true,
             ..Active::default()
         }),
-        6
+        7
     );
     assert_eq!(
         subscription_count(Active {
@@ -438,7 +438,7 @@ fn the_spectrum_timer_runs_only_while_playback_runs() {
             spectrum: true,
             ..Active::default()
         }),
-        8
+        9
     );
 
     let (player, state) = test_player();
@@ -630,13 +630,13 @@ fn spectrum_tick_stream_emits_spectrum_ticks() {
 #[test]
 fn title_drag_listener_is_subscribed_only_while_dragging_and_maps_pointer_events() {
     use iced::{Event, event::Status, keyboard, mouse, window};
-    assert_eq!(subscription_count(Active::default()), 5);
+    assert_eq!(subscription_count(Active::default()), 6);
     assert_eq!(
         subscription_count(Active {
             drag: true,
             ..Active::default()
         }),
-        6
+        7
     );
     let map = |event| title_drag_message(event, Status::Captured, window::Id::unique());
     assert!(matches!(

@@ -362,28 +362,32 @@ fn alt_key_message(code: iced::keyboard::key::Code) -> Message {
 }
 
 #[test]
-fn alt_e_toggles_the_library_panel_and_back() {
+fn alt_e_toggles_the_playlist_window_and_back() {
     let (mut player, _state) = test_player();
-    assert!(player.library_panel_visible);
+    assert!(!player.playlist_window_visible);
 
-    for expected in [false, true] {
-        let message = alt_key_message(iced::keyboard::key::Code::KeyE);
-        assert!(matches!(message, Message::ToggleLibraryPanel));
-        assert_message_schedules_no_work(&mut player, message);
-        assert_eq!(player.library_panel_visible, expected);
-    }
+    let message = alt_key_message(iced::keyboard::key::Code::KeyE);
+    assert!(matches!(message, Message::TogglePlaylistWindow));
+    assert_message_schedules_work(&mut player, message);
+    assert!(player.playlist_window_visible);
+    assert!(player.playlist_window.is_some());
+
+    let message = alt_key_message(iced::keyboard::key::Code::KeyE);
+    assert!(matches!(message, Message::TogglePlaylistWindow));
+    assert_message_schedules_work(&mut player, message);
+    assert!(!player.playlist_window_visible);
 }
 
 #[test]
-fn alt_e_in_shade_mode_leaves_the_library_panel_alone() {
+fn alt_e_in_shade_mode_still_toggles_the_playlist_window() {
     let (mut player, _state) = test_player();
     player.shaded = true;
-    assert!(player.library_panel_visible);
+    assert!(!player.playlist_window_visible);
 
     let message = alt_key_message(iced::keyboard::key::Code::KeyE);
-    assert!(matches!(message, Message::ToggleLibraryPanel));
-    assert_message_schedules_no_work(&mut player, message);
-    assert!(player.library_panel_visible);
+    assert!(matches!(message, Message::TogglePlaylistWindow));
+    assert_message_schedules_work(&mut player, message);
+    assert!(player.playlist_window_visible);
 }
 
 #[test]

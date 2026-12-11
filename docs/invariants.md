@@ -1225,16 +1225,24 @@ refresh does not re-join and reformat every row.
   browse list up into the freed height without resizing the window, and leaves the equalizer's
   on/off state, preamp, band gains, preset, and audio forwarding untouched.
 - The main transport row's fixed-width `PL` toggle follows `EQ` directly in every playback state
-  and is sunken while the library section is shown, ordinary chrome while it is hidden. The root
-  `view` draws the whole normal-mode library column — the `NOSTALGIA LIBRARY` band, the
+  and is sunken while the playlist editor window is open. Pressing it
+  (`Message::TogglePlaylistWindow`) opens that separate, undecorated 550×320 window when none is
+  open and closes the open one on a second press; Alt+E publishes the same message by physical
+  key, its other modifier chords stay unbound, and shade mode changes nothing because the toggle
+  never reads `WinampPlayer::shaded`. The daemon draws `screen::playlist::view_playlist` — the
+  `NOSTALGIA PLAYLIST` band over an empty panel for now — for the id in
+  `WinampPlayer::playlist_window`, and the main tree for every other id; the window's iced title
+  is `NOSTALGIA PLAYLIST` for that id and `WinampPlayer::window_title` otherwise. Closing the
+  playlist window through the window manager (`Message::WindowClosed`) clears the id and the
+  pressed state without ending the daemon, while the main window's close request still exits.
+- The main window's docked library section is independent of the playlist window: the options
+  menu's `Library: Shown/Hidden` row keeps `Message::ToggleLibraryPanel`, and the root `view`
+  draws the whole normal-mode library column — the `NOSTALGIA LIBRARY` band, the
   Back/Retry/Open/Top/Sort/Reload and flat-list buttons, the search row, the browse list, and
   the library footer — exactly when `WinampPlayer::library_panel_visible` holds. The library
   section is open on a first launch, the flag is saved per `## Settings persistence`, and hiding it
   keeps the title bar, Now Playing bar, seek bar, transport row, and equalizer section drawn without
-  changing any playback, equalizer, browse, search, selection, or window-size state. Alt+E
-  dispatches `Message::ToggleLibraryPanel` by physical key, its other modifier chords stay unbound,
-  and shade mode changes nothing because the toggle leaves `library_panel_visible` alone while
-  `WinampPlayer::shaded` holds.
+  changing any playback, equalizer, browse, search, selection, or window-size state.
 - The main transport row's fixed-width options button (`≡`, the glyph part 2/4 of the
   pixel-font split swapped the lightning `⚡` in for so the shape face draws it crisp)
   follows `PL`, separated by the row's
@@ -1276,13 +1284,15 @@ built by `repeat_toggle`/`shuffle_toggle` through the transport module's own `le
 (`src/ui/views/transport.rs`), whose `led_square` fills the marker square from `theme::led_on()`/
 `theme::led_off()` (`src/ui/theme.rs`), and
 `iced::widget::Tooltip`s; `views::transport::eq_panel_toggle` and
-`views::transport::library_panel_toggle` spec the EQ and PL toggles, which
+`views::transport::playlist_window_toggle` spec the EQ and PL toggles, which
 `views::transport::panel_toggle_button` builds and `style::toggle_button_style`
 in `src/ui/style.rs` sinks while its panel is shown,
-`handlers::window::toggle_equalizer_panel` and `handlers::window::toggle_library_panel` flip the
-layout flags; `shortcuts::shortcut` in
+`handlers::window::toggle_equalizer_panel`, `handlers::window::toggle_library_panel`, and
+`handlers::window::toggle_playlist_window` flip the layout and window state; `shortcuts::shortcut` in
 `src/ui/shortcuts.rs` maps plain and Shift-held E to that same message; `view` pushes the
-equalizer section only while that flag holds; `views::mini_transport::mini_transport_controls`
+equalizer section only while that flag holds; `screen::view_for` in `src/ui/screen/mod.rs`
+routes the playlist editor's id to `screen::playlist::view_playlist` and every other id to
+`view`; `views::mini_transport::mini_transport_controls`
 projects the same glyph spec for the shade strip and the library footer.
 `views::equalizer::eq_toggle` (through `toggle_button`) and `views::equalizer::auto_toggle`
 (through `fixed_width_toggle_button`) sink the header's EQ and AUTO toggles while on;
@@ -1323,9 +1333,13 @@ tiny-skia renderer.
 - `toggle_library_panel_hides_and_restores_the_library_section` (in `src/ui/tests/panels_tests.rs`)
 - `e_toggles_the_equalizer_panel_from_the_keyboard` (in `src/ui/tests/shortcuts_tests.rs`)
 - `e_in_shade_mode_leaves_the_equalizer_panel_alone` (in `src/ui/tests/shortcuts_tests.rs`)
-- `alt_e_toggles_the_library_panel_and_back` (in `src/ui/tests/shortcuts_tests.rs`)
-- `alt_e_in_shade_mode_leaves_the_library_panel_alone` (in `src/ui/tests/shortcuts_tests.rs`)
+- `alt_e_toggles_the_playlist_window_and_back` (in `src/ui/tests/shortcuts_tests.rs`)
+- `alt_e_in_shade_mode_still_toggles_the_playlist_window` (in `src/ui/tests/shortcuts_tests.rs`)
 - `alt_g_toggles_the_equalizer_panel` (in `src/ui/tests/shortcuts_tests.rs`)
+- `toggle_playlist_window_opens_then_closes` (in `src/ui/tests/window_tests.rs`)
+- `playlist_window_settings_are_undecorated_and_fixed_size` (in `src/ui/tests/window_tests.rs`)
+- `the_playlist_window_is_titled_for_its_id_only` (in `src/ui/tests/window_tests.rs`)
+- `view_for_routes_the_playlist_window_to_its_own_tree` (in `src/ui/tests/window_tests.rs`)
 - `shaded_root_view_draws_no_section_title_bands` (in `src/ui/tests/shade_tests.rs`)
 - `title_band_centers_its_label_at_the_title_bar_height` (in `src/ui/views/tests/chrome.rs`)
 - `title_bar_centers_its_name_between_its_edge_controls` (in `src/ui/views/tests/chrome.rs`)
@@ -1334,7 +1348,7 @@ tiny-skia renderer.
 - `transport_buttons_keep_their_measured_face_widths` (in `src/ui/views/tests/transport.rs`)
 - `shuffle_led_toggle_label_fits_its_pinned_face` (in `src/ui/views/tests/transport.rs`)
 - `eq_panel_toggle_targets_the_visibility_flag` (in `src/ui/views/tests/transport.rs`)
-- `library_panel_toggle_targets_the_visibility_flag` (in `src/ui/views/tests/transport.rs`)
+- `playlist_window_toggle_targets_the_playlist_window` (in `src/ui/views/tests/transport.rs`)
 - `main_transport_and_shade_strip_share_glyphs_order_and_widths` (in `src/ui/views/tests/shade.rs`)
 - `equalizer_preamp_and_db_scale_sit_left_of_the_band_sliders` (in `src/ui/views/tests/equalizer.rs`)
 - `equalizer_pick_list_shows_custom_for_a_hand_tuned_curve` (in `src/ui/views/tests/equalizer.rs`)
@@ -1582,8 +1596,10 @@ file written before the three-state mode still parses its legacy `visualizer_vis
 line as spectrum or hidden), a missing or malformed `autoscroll`, `eq_panel_visible`, or
 `library_panel_visible` line falls back to shown or autoscrolling respectively. The window's screen position is the eighth UI-owned value
 (`WinampPlayer::window_position`, restored by `adopt_saved_settings`): `Message::WindowMoved`,
-fed by `window_moved_message` from iced's `Moved` window event, stores it and the update loop saves
-it as `window_position=<x>,<y>`, a line written only once a position is known. A missing line, or one
+fed by `window_moved_message` from iced's `Moved` window event, stores it when the moved window is
+the main window's id and the update loop saves it as `window_position=<x>,<y>`, a line written
+only once a position is known; a playlist-window move is ignored here, since that window's position
+is not persisted yet. A missing line, or one
 that is not two finite numbers (`abc`, `10`, `NaN,5`, `inf,5`), leaves it unset and the window opens
 where the window system puts it; a set value is passed through `launch_position` as
 `Position::SpecificWith`, whose callback `clamp_into_monitor` clamps the point inside the monitor

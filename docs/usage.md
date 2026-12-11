@@ -87,10 +87,14 @@ shows that group's playing time before the total, `2 genres - 3:30/7:10`), and p
 count beneath theirs. An `EQ` button beside the balance slider shows and
 hides the equalizer panel, which is open on a first launch and then reopens as last left;
 hiding it gives its height to the browse list without changing EQ processing. A `PL` button
-directly beside `EQ` shows and hides the whole library section — its `NOSTALGIA LIBRARY` band,
-browse controls, search box, list, and footer — while the title bar, Now Playing bar, seek bar,
-transport row, and equalizer stay drawn; the library is open on a first
-launch and then reopens as last left, the toggle changes no playback,
+directly beside `EQ` opens and closes the separate playlist editor window — an undecorated
+550×320 window titled `NOSTALGIA PLAYLIST` — without disturbing the main window or its
+docked library; pressing `PL` again, or closing the playlist window, closes it and raises the
+button. The main window's docked library section is controlled by the options menu's
+`Library: Shown/Hidden` row, which shows and hides the `NOSTALGIA LIBRARY` band, browse
+controls, search box, list, and footer while the title bar, Now Playing bar, seek bar,
+transport row, and equalizer stay drawn; the docked library is open on a first
+launch and then reopens as last left, that toggle changes no playback,
 equalizer, browse, or search state, and it does not resize the window. A
 compact transport strip sits beneath the browse list with Previous, Play, Pause, Stop, Next,
 an elapsed-over-total time readout, and a volume slider. Play starts or resumes and Pause pauses
@@ -311,8 +315,8 @@ options-menu row (`Stop after current: On/Off`), R toggles Repeat and S toggles 
 always-on-top and T (or Ctrl+T) switches the large readout between elapsed and remaining time (the
 same actions as the on-screen A
 controls and a readout click), E shows or hides the equalizer panel exactly like the `EQ` button
-beside the balance slider (Alt+E shows or hides the library section exactly like the `PL` button,
-and Alt+G the equalizer panel like `EQ`, as Winamp's Alt+E and Alt+G toggle its playlist editor and
+beside the balance slider (Alt+E opens or closes the playlist editor window exactly like the `PL`
+button, and Alt+G the equalizer panel like `EQ`, as Winamp's Alt+E and Alt+G toggle its playlist editor and
 equalizer), and the up/down arrows nudge the volume while the left/right arrows
 seek five seconds back or forward. Ctrl+Up and Ctrl+Down step the browse selection bar one row up or down
 over the showing list, Winamp's playlist editor's selection keys, scrolling the list only as far as needed

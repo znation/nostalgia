@@ -697,7 +697,7 @@ fn message_for_maps_alt_e_and_alt_g_to_the_panel_toggles() {
         );
         assert!(matches!(
             message_for(event),
-            Some(Message::ToggleLibraryPanel)
+            Some(Message::TogglePlaylistWindow)
         ));
     }
     for logical in ["g", "\u{a9}"] {

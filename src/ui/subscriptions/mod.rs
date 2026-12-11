@@ -167,7 +167,9 @@ fn route_key(
 /// The title-drag listener joins only while a hand-scroll drag of the LCD title is active, so
 /// cursor moves rebuild the screen only then. The window close-request listener is always on:
 /// it turns the window manager's request into `Message::WindowCloseRequested`, which exits the
-/// daemon (the main window's settings forward the request instead of closing on their own).
+/// daemon for the main window and closes the playlist editor for its own. The close-event feed
+/// is always on too, so the playlist editor's window-manager close reaches `Message::WindowClosed`
+/// and clears the PL pressed state.
 ///
 /// The remote-control listener joins when the socket listener started; it is
 /// always on otherwise a second invocation could connect to a player that
@@ -198,6 +200,7 @@ pub(super) fn subscriptions(
         iced::event::listen_with(modifiers_message),
         iced::event::listen_with(window_moved_message),
         iced::window::close_requests().map(Message::WindowCloseRequested),
+        iced::window::close_events().map(Message::WindowClosed),
     ];
     if mixer_readout_showing {
         subscriptions.push(iced::event::listen_with(mixer_wheel_message));

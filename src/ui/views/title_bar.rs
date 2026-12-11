@@ -116,9 +116,9 @@ fn title_band_content(label: &'static str) -> Row<'static, Message> {
 /// carrying the white `label` centered between two gold tapes at
 /// [`TITLE_BAR_HEIGHT`].
 ///
-/// It deliberately has no buttons: this app is one real window whose controls
-/// live in the app bar, so a second set here would be clickable-looking dead
-/// chrome. It emits no messages and paints [`style::title_bar_style`].
+/// It deliberately has no buttons: the main window's controls live in the app
+/// bar, so a second set here would be clickable-looking dead chrome. It emits
+/// no messages and paints [`style::title_bar_style`].
 pub fn view_title_band(label: &'static str) -> Element<'static, Message> {
     bevel::raised_panel(
         Container::new(title_band_content(label))

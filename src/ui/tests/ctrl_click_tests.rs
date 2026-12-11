@@ -125,7 +125,7 @@ fn window_moved_message_maps_only_move_events() {
             Status::Ignored,
             id
         ),
-        Some(Message::WindowMoved(moved)) if moved == point
+        Some(Message::WindowMoved(moved_id, moved)) if moved_id == id && moved == point
     ));
     assert!(
         window_moved_message(

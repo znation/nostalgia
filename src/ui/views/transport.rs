@@ -189,18 +189,18 @@ pub(super) fn eq_panel_toggle() -> (&'static str, f32, Message) {
     ("EQ", EQ_PANEL_BUTTON_WIDTH, Message::ToggleEqualizerPanel)
 }
 
-/// The library-section toggle's fixed width, in pixels: enough for its `PL` label, pinned so the
-/// section's visibility cannot reflow the row.
-pub(super) const LIBRARY_PANEL_BUTTON_WIDTH: f32 = 30.0;
+/// The playlist-window toggle's fixed width, in pixels: enough for its `PL` label, pinned so the
+/// window's open state cannot reflow the row.
+pub(super) const PLAYLIST_WINDOW_BUTTON_WIDTH: f32 = 30.0;
 
-/// The player row's PL toggle spec: `(label, fixed width, message)`. Pressing it shows or hides the
-/// normal-mode library section without changing any playback, equalizer, browse, search, or
-/// selection state.
-pub(super) fn library_panel_toggle() -> (&'static str, f32, Message) {
+/// The player row's PL toggle spec: `(label, fixed width, message)`. Pressing it opens or closes
+/// the separate playlist editor window; it no longer changes the docked library section, which
+/// the options menu's `Library: Shown/Hidden` row controls.
+pub(super) fn playlist_window_toggle() -> (&'static str, f32, Message) {
     (
         "PL",
-        LIBRARY_PANEL_BUTTON_WIDTH,
-        Message::ToggleLibraryPanel,
+        PLAYLIST_WINDOW_BUTTON_WIDTH,
+        Message::TogglePlaylistWindow,
     )
 }
 
@@ -250,7 +250,8 @@ pub(crate) const BALANCE_SLIDER_ID: &str = "transport-balance";
 /// toggled by pressing it: pressing a toggle swaps the lit and dark LED square, not the label or
 /// the chrome. The five glyph buttons carry word tooltips. `eq_panel_visible` sinks the EQ button
 /// while the equalizer section is drawn and leaves its chrome raised while the section is hidden;
-/// `library_panel_visible` does the same for the PL button and the library section. The options
+/// `playlist_window_visible` does the same for the PL button while the playlist editor window is
+/// open. The options
 /// button publishes [`Message::ToggleOptions`] and is separated from PL by the row's usual gap.
 pub fn view_transport_controls(
     volume: f32,
@@ -258,7 +259,7 @@ pub fn view_transport_controls(
     repeat: bool,
     shuffle: bool,
     eq_panel_visible: bool,
-    library_panel_visible: bool,
+    playlist_window_visible: bool,
 ) -> Element<'static, Message> {
     let mut row = Row::new();
     for button in transport_buttons(repeat, shuffle) {
@@ -293,8 +294,8 @@ pub fn view_transport_controls(
         .push(spacer(20.0))
         .push(panel_toggle_button(eq_panel_toggle(), eq_panel_visible))
         .push(panel_toggle_button(
-            library_panel_toggle(),
-            library_panel_visible,
+            playlist_window_toggle(),
+            playlist_window_visible,
         ))
         .push(spacer(20.0))
         .push(options_button());

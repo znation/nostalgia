@@ -13,6 +13,7 @@ mod normal;
 mod options_shortcut;
 mod overlay;
 mod player_panels;
+mod playlist;
 mod shade;
 
 /// Assembles the app screen: the title bar, Now Playing bar, seek strip,
@@ -21,7 +22,9 @@ mod shade;
 /// the shared playback, volume, Repeat, Shuffle, and EQ state — above, while
 /// [`WinampPlayer::library_panel_visible`] holds, the current browse list and
 /// the compact library transport footer beneath it. The transport row's `EQ`
-/// and `PL` buttons toggle the two sections independently. Hiding the
+/// and `PL` buttons toggle the equalizer section and open or close the separate
+/// playlist editor window independently, while the options menu's
+/// `Library: Shown/Hidden` row toggles the docked library section. Hiding the
 /// equalizer section or the library section moves the rest up into the freed
 /// height; nothing resizes the window. When the window is shaded,
 /// the tree is the title bar's single 14px shade bar — its own chrome with
@@ -54,6 +57,21 @@ pub(in crate::ui) fn view(player: &WinampPlayer) -> Element<'_, Message> {
             })
             .into(),
     ))
+}
+
+/// The per-window tree: the playlist editor window (the id stored in
+/// [`WinampPlayer::playlist_window`]) draws [`playlist::view_playlist`], and
+/// every other id — including the main window — draws [`view`]. The daemon's
+/// view function calls this for every window it owns.
+pub(in crate::ui) fn view_for(
+    player: &WinampPlayer,
+    window: iced::window::Id,
+) -> Element<'_, Message> {
+    if player.playlist_window == Some(window) {
+        playlist::view_playlist(player)
+    } else {
+        view(player)
+    }
 }
 
 /// A 1px square ring in `color`: the outer edge of the base skin's two-part

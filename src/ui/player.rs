@@ -56,6 +56,16 @@ pub(in crate::ui) struct WinampPlayer {
     /// `None` (before the task resolves, or if it fails) makes their window
     /// calls no-ops.
     pub(in crate::ui) window_id: Option<iced::window::Id>,
+    /// The playlist editor window's id while it is open, `None` while it is
+    /// closed. `Message::TogglePlaylistWindow` opens one with
+    /// `iced::window::open` and stores the returned id; `Message::WindowClosed`
+    /// clears it when the window manager closes the window.
+    pub(in crate::ui) playlist_window: Option<iced::window::Id>,
+    /// Whether the playlist editor window is open. The PL button is sunken
+    /// while it holds and a second press closes the window. The flag is layout
+    /// state only, set and cleared with [`Self::playlist_window`]; it is not
+    /// persisted yet, so a relaunch starts with no playlist window.
+    pub(in crate::ui) playlist_window_visible: bool,
     /// Whether the window is rolled up into shade mode: `view` then renders
     /// only the title bar's single 14px shade bar, and the window is resized
     /// to [`views::SHADED_HEIGHT`]. The choice is saved and restored by
@@ -629,6 +639,8 @@ impl WinampPlayer {
             state,
             apple_music_service: service,
             window_id: None,
+            playlist_window: None,
+            playlist_window_visible: false,
             shaded: false,
             window_position: None,
             remote_commands: None,

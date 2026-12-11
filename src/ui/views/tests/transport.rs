@@ -76,14 +76,14 @@ fn transport_controls_construct_for_volume_endpoints_and_repeat_states() {
             for repeat in [false, true] {
                 for shuffle in [false, true] {
                     for eq_panel_visible in [false, true] {
-                        for library_panel_visible in [false, true] {
+                        for playlist_window_visible in [false, true] {
                             let _controls = view_transport_controls(
                                 volume,
                                 balance,
                                 repeat,
                                 shuffle,
                                 eq_panel_visible,
-                                library_panel_visible,
+                                playlist_window_visible,
                             );
                         }
                     }
@@ -107,15 +107,15 @@ fn eq_panel_toggle_targets_the_visibility_flag() {
 }
 
 #[test]
-fn library_panel_toggle_targets_the_visibility_flag() {
-    let (label, width, message) = library_panel_toggle();
+fn playlist_window_toggle_targets_the_playlist_window() {
+    let (label, width, message) = playlist_window_toggle();
 
     assert_eq!(label, "PL");
-    assert_eq!(width, LIBRARY_PANEL_BUTTON_WIDTH);
+    assert_eq!(width, PLAYLIST_WINDOW_BUTTON_WIDTH);
     assert_eq!(width, 30.0);
     assert!(
-        matches!(message, Message::ToggleLibraryPanel),
-        "the PL button must toggle the library section, not any playback or browse state"
+        matches!(message, Message::TogglePlaylistWindow),
+        "the PL button must open or close the playlist window, not toggle the docked library section"
     );
 }
 

@@ -85,15 +85,18 @@ pub(in crate::ui) fn modifiers_message(
     }
 }
 
-/// Always subscribed: reports where the window system moved the window, so the
-/// settings can save its screen position. Every other event sends nothing.
+/// Always subscribed: reports which window the window system moved and where,
+/// so the main window's screen position can be saved. Every other event sends
+/// nothing.
 pub(in crate::ui) fn window_moved_message(
     event: iced::Event,
     _status: iced::event::Status,
-    _window: iced::window::Id,
+    window: iced::window::Id,
 ) -> Option<Message> {
     match event {
-        iced::Event::Window(iced::window::Event::Moved(point)) => Some(Message::WindowMoved(point)),
+        iced::Event::Window(iced::window::Event::Moved(point)) => {
+            Some(Message::WindowMoved(window, point))
+        }
         _ => None,
     }
 }

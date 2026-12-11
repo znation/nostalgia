@@ -368,8 +368,8 @@ fn file_info_shortcut(
     .then_some(Message::ToggleFileInfo)
 }
 
-/// Winamp's Alt+E and Alt+G, showing or hiding the library section (its
-/// playlist editor) and the equalizer panel. The keys are matched by physical
+/// Winamp's Alt+E and Alt+G, opening or closing the playlist editor window and
+/// showing or hiding the equalizer panel. The keys are matched by physical
 /// position, not logical character, because on macOS Alt+E and Alt+G produce
 /// other characters (a dead key, `©`). Alt must be held with Control, Shift,
 /// and Logo released.
@@ -378,7 +378,7 @@ fn panel_shortcut(physical_key: &key::Physical, modifiers: Modifiers) -> Option<
         return None;
     }
     match physical_key {
-        key::Physical::Code(key::Code::KeyE) => Some(Message::ToggleLibraryPanel),
+        key::Physical::Code(key::Code::KeyE) => Some(Message::TogglePlaylistWindow),
         key::Physical::Code(key::Code::KeyG) => Some(Message::ToggleEqualizerPanel),
         _ => None,
     }

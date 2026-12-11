@@ -119,7 +119,7 @@ pub(super) fn view_player_panels(
             repeat,
             shuffle,
             player.eq_panel_visible,
-            player.library_panel_visible,
+            player.playlist_window_visible,
         ));
     // The EQ button on the transport row is layout-only: it shows or hides this
     // band and panel, while the shared EQ state keeps driving the audio. The

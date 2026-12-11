@@ -40,6 +40,7 @@ mod years;
 pub(crate) use message::Message;
 pub(in crate::ui) use message::{OptionsChoice, OptionsRow};
 pub(in crate::ui) use player::{CurrentView, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
+#[cfg(test)]
 pub(in crate::ui) use screen::view;
 
 use subscriptions::subscriptions;
@@ -75,7 +76,7 @@ pub fn init_ui(
 ) -> iced::Result {
     // The daemon opens no window itself, so the main window's settings move
     // here into boot. `exit_on_close_request` stays off: the daemon would keep
-    // running after its only window closed, so `close_requests` forwards the
+    // running after the main window closed, so `close_requests` forwards the
     // window manager's request to the update loop, which exits the process.
     let main_window = iced::window::Settings {
         decorations: false,
@@ -99,7 +100,7 @@ pub fn init_ui(
         update,
         view_for_window,
     )
-    .title(|player: &WinampPlayer, _window: iced::window::Id| player.window_title())
+    .title(handlers::window::window_title)
     .theme(|_: &WinampPlayer, _window: iced::window::Id| theme::winamp_theme())
     // The vendored pixel faces the chrome's text will render in: the bytes
     // load at startup, so `Font::with_name` addresses them app-wide. The
@@ -131,11 +132,11 @@ pub fn init_ui(
     .run()
 }
 
-/// The daemon view: the same single-window screen every window id draws for
-/// now. A named function, not a closure, so iced's `for<'a>` view bound holds
-/// for every borrow of the player.
-fn view_for_window(player: &WinampPlayer, _window: iced::window::Id) -> iced::Element<'_, Message> {
-    view(player)
+/// The daemon view: each window id draws its own tree. A named function, not a
+/// closure, so iced's `for<'a>` view bound holds for every borrow of the
+/// player.
+fn view_for_window(player: &WinampPlayer, window: iced::window::Id) -> iced::Element<'_, Message> {
+    screen::view_for(player, window)
 }
 
 fn boot(
@@ -227,6 +228,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::SeekForward => handlers::mixer::seek_forward(player),
         Message::ToggleEqualizerPanel => handlers::window::toggle_equalizer_panel(player),
         Message::ToggleLibraryPanel => handlers::window::toggle_library_panel(player),
+        Message::TogglePlaylistWindow => handlers::window::toggle_playlist_window(player),
         Message::ToggleEqualizer => handlers::mixer::toggle_equalizer(player),
         Message::ToggleEqAuto => handlers::mixer::toggle_eq_auto(player),
         Message::EqPreampChange(gain) => handlers::mixer::eq_preamp_change(player, gain),
@@ -444,6 +446,8 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             handlers::playback::resolve::replay_resolved(player, &track_id, song)
         }
         Message::WindowIdResolved(id) => handlers::window::window_id_resolved(player, id),
+        Message::WindowOpened(id) => handlers::window::window_opened(player, id),
+        Message::WindowClosed(id) => handlers::window::window_closed(player, id),
         Message::WindowDragged => handlers::window::window_dragged(player),
         Message::MinimizeWindow => handlers::window::minimize_window(player),
         Message::CloseWindow => handlers::window::close_window(player),
@@ -451,7 +455,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::ToggleWindowShade => handlers::window::toggle_window_shade(player),
         Message::SetWindowShade(shaded) => handlers::window::set_window_shade(player, shaded),
         Message::WindowShadeMeasured(size) => handlers::window::window_shade_measured(player, size),
-        Message::WindowMoved(point) => handlers::window::window_moved(player, point),
+        Message::WindowMoved(id, point) => handlers::window::window_moved(player, id, point),
         Message::ToggleAbout => handlers::window::toggle_about(player),
         Message::ToggleOptions => handlers::window::toggle_options(player),
         Message::OptionsSelectionUp => handlers::window::options_selection_up(player),

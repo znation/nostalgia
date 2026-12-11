@@ -18,13 +18,14 @@ fn window_id_resolved_applies_a_saved_always_on_top_level() {
 
 #[test]
 fn window_moved_reaches_the_saved_snapshot() {
-    let (mut player, _state) = test_player();
+    let (mut player, _state) = player_with_window_id();
     let store = MemorySettingsStore::default();
     player.settings_store = Some(Box::new(store.clone()));
+    let main = player.window_id.expect("the player has a window id");
 
     let _ = update(
         &mut player,
-        Message::WindowMoved(iced::Point::new(300.0, 200.0)),
+        Message::WindowMoved(main, iced::Point::new(300.0, 200.0)),
     );
     let snapshots = store.snapshots();
     assert_eq!(snapshots.len(), 1);
@@ -32,9 +33,154 @@ fn window_moved_reaches_the_saved_snapshot() {
 
     let _ = update(
         &mut player,
-        Message::WindowMoved(iced::Point::new(300.0, 200.0)),
+        Message::WindowMoved(main, iced::Point::new(300.0, 200.0)),
     );
     assert_eq!(store.snapshots().len(), 1);
+}
+
+// Part 2 opens the playlist window without persisting its position: a move of
+// that window must not overwrite the main window's saved point.
+#[test]
+fn window_moved_ignores_a_playlist_window_position() {
+    let (mut player, _state) = player_with_window_id();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    let main = player.window_id.expect("the player has a window id");
+    let playlist = iced::window::Id::unique();
+    player.playlist_window = Some(playlist);
+    player.playlist_window_visible = true;
+
+    let _ = update(
+        &mut player,
+        Message::WindowMoved(main, iced::Point::new(300.0, 200.0)),
+    );
+    let _ = update(
+        &mut player,
+        Message::WindowMoved(playlist, iced::Point::new(10.0, 20.0)),
+    );
+
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(snapshots[0].window_position(), Some((300.0, 200.0)));
+    assert_eq!(player.window_position, Some((300.0, 200.0)));
+}
+
+#[test]
+fn playlist_window_settings_are_undecorated_and_fixed_size() {
+    use crate::ui::handlers::window::playlist_window_settings;
+
+    let settings = playlist_window_settings();
+    assert_eq!(settings.size, iced::Size::new(550.0, 320.0));
+    assert!(!settings.decorations);
+    assert!(!settings.resizable);
+}
+
+#[test]
+fn toggle_playlist_window_opens_then_closes() {
+    let (mut player, _state) = test_player();
+
+    assert_message_schedules_work(&mut player, Message::TogglePlaylistWindow);
+    assert!(player.playlist_window_visible);
+    let id = player
+        .playlist_window
+        .expect("opening must store the window id at once");
+
+    assert_message_schedules_work(&mut player, Message::TogglePlaylistWindow);
+    assert!(!player.playlist_window_visible);
+
+    assert_message_schedules_no_work(&mut player, Message::WindowClosed(id));
+    assert_eq!(player.playlist_window, None);
+    assert!(!player.playlist_window_visible);
+}
+
+#[test]
+fn window_opened_confirms_the_playlist_id_only_while_open() {
+    let (mut player, _state) = test_player();
+    let stored = iced::window::Id::unique();
+    player.playlist_window = Some(stored);
+    player.playlist_window_visible = true;
+    let opened = iced::window::Id::unique();
+
+    assert_message_schedules_no_work(&mut player, Message::WindowOpened(opened));
+    assert_eq!(player.playlist_window, Some(opened));
+
+    player.playlist_window_visible = false;
+    assert_message_schedules_no_work(&mut player, Message::WindowOpened(stored));
+    assert_eq!(player.playlist_window, Some(opened));
+}
+
+#[test]
+fn window_closed_ignores_a_foreign_id() {
+    let (mut player, _state) = test_player();
+    let id = iced::window::Id::unique();
+    player.playlist_window = Some(id);
+    player.playlist_window_visible = true;
+
+    assert_message_schedules_no_work(
+        &mut player,
+        Message::WindowClosed(iced::window::Id::unique()),
+    );
+    assert_eq!(player.playlist_window, Some(id));
+    assert!(player.playlist_window_visible);
+}
+
+#[test]
+fn a_close_request_for_the_playlist_window_closes_only_it() {
+    let (mut player, _state) = player_with_window_id();
+    let playlist = iced::window::Id::unique();
+    player.playlist_window = Some(playlist);
+    player.playlist_window_visible = true;
+
+    assert_message_schedules_work(&mut player, Message::WindowCloseRequested(playlist));
+    assert!(!player.playlist_window_visible);
+}
+
+#[test]
+fn the_playlist_window_is_titled_for_its_id_only() {
+    use crate::ui::handlers::window::{PLAYLIST_WINDOW_TITLE, window_title};
+
+    let (mut player, _state) = test_player();
+    let playlist = iced::window::Id::unique();
+    let main = iced::window::Id::unique();
+    player.playlist_window = Some(playlist);
+    player.window_id = Some(main);
+
+    assert_eq!(window_title(&player, playlist), PLAYLIST_WINDOW_TITLE);
+    assert_eq!(window_title(&player, main), player.window_title());
+}
+
+#[test]
+fn view_for_routes_the_playlist_window_to_its_own_tree() {
+    let (mut player, _state) = test_player();
+    let playlist = iced::window::Id::unique();
+    let main = iced::window::Id::unique();
+    player.playlist_window = Some(playlist);
+    player.window_id = Some(main);
+    let renderer = layout_capture::headless_renderer();
+
+    let mut playlist_view = screen::view_for(&player, playlist);
+    let captured = layout_capture::capture_text(&mut playlist_view, &renderer);
+    let playlist_text: Vec<&str> = captured.texts().collect();
+    assert!(
+        playlist_text.contains(&"NOSTALGIA PLAYLIST"),
+        "the playlist window must draw its own title band: {playlist_text:?}"
+    );
+    assert!(
+        !playlist_text.contains(&"NOSTALGIA LIBRARY"),
+        "the playlist window must not draw the main tree: {playlist_text:?}"
+    );
+
+    let mut main_view = screen::view_for(&player, main);
+    let captured = layout_capture::capture_text(&mut main_view, &renderer);
+    let main_text: Vec<&str> = captured.texts().collect();
+    assert!(
+        main_text.contains(&"NOSTALGIA LIBRARY"),
+        "the main window must keep drawing the main tree: {main_text:?}"
+    );
+    assert!(
+        !main_text.contains(&"NOSTALGIA PLAYLIST"),
+        "the main window must not draw the playlist tree: {main_text:?}"
+    );
 }
 
 #[test]
@@ -191,8 +337,8 @@ fn a_close_request_for_the_main_window_exits() {
     assert_message_schedules_work(&mut player, Message::WindowCloseRequested(main));
 }
 
-// Part 2 will route other windows' close requests; until then only the main
-// window's request exits, so a foreign id cannot end the process.
+// Part 2 routes a playlist window's close request to that window; a foreign id
+// still cannot end the process.
 #[test]
 fn a_close_request_for_another_window_is_a_noop() {
     let (mut player, _state) = player_with_window_id();

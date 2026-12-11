@@ -174,6 +174,11 @@ pub(crate) enum Message {
     // It flips only the panel-visibility flag, changes no playback, equalizer,
     // browse, search, or selection state, and schedules no work.
     ToggleLibraryPanel,
+    // The player row's PL button: opens the separate playlist editor window
+    // when none is open, and closes the open one on a second press. It flips
+    // `playlist_window_visible` so the button's sunken state follows the
+    // window; the docked library section stays on `ToggleLibraryPanel`.
+    TogglePlaylistWindow,
     ToggleEqualizer,
     // The equalizer panel's AUTO button: flips whether a track selection
     // applies a preset matched to its genre. It changes no curve, preset, or
@@ -533,6 +538,15 @@ pub(crate) enum Message {
     // minimize, close, shade, and always-on-top — need it; until it lands (or
     // if the open fails) their window calls are no-ops.
     WindowIdResolved(Option<iced::window::Id>),
+    // The playlist editor window's `iced::window::open` task resolved. The
+    // handler already stored the id when it requested the open, so this only
+    // confirms it; a window closed before the task lands leaves the state
+    // alone.
+    WindowOpened(iced::window::Id),
+    // The window system closed a window. The playlist editor's arm clears its
+    // id and `playlist_window_visible`, so the PL button stops looking pressed;
+    // the main window's close request exits the daemon instead.
+    WindowClosed(iced::window::Id),
     WindowDragged,
     MinimizeWindow,
     CloseWindow,
@@ -756,7 +770,9 @@ pub(crate) enum Message {
     // arm stores it and resizes the window down to the title-bar strip,
     // unless a newer toggle already left shade mode or captured the size.
     WindowShadeMeasured(iced::Size),
-    // The window system reported the window's new screen position; the arm
-    // stores it so the settings save it for the next launch.
-    WindowMoved(iced::Point),
+    // The window system reported a window's new screen position; the arm
+    // stores it for the main window only, so the settings save it for the next
+    // launch. A playlist-window move arrives here too and is ignored until the
+    // window's position is persisted.
+    WindowMoved(iced::window::Id, iced::Point),
 }

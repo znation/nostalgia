@@ -5,6 +5,74 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Playlist editor window, part 2/4: the independent window (requires part 1/4 landed) (planned 2026-12-11 by the plan role; split 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
+
+**Why:** `PL` currently toggles the docked library instead of opening the
+separate playlist editor surface the reference shows. Part 1's daemon shell
+makes a per-window `view` and `iced::window::{open, close}` usable, so this
+part opens, routes, and closes the second window; part 3 fills it with the
+browse list, and part 4 remembers it. It also supplies the multi-window
+plumbing the Visualization window plan builds on.
+
+**Approach:**
+
+- `WinampPlayer`: add `playlist_window: Option<iced::window::Id>` and
+  `playlist_window_visible: bool` (default `false`), with doc comments.
+- Messages (`src/ui/message.rs` + `update`): `TogglePlaylistWindow`,
+  `WindowOpened(iced::window::Id)`, `WindowClosed(iced::window::Id)`; change
+  `WindowMoved(iced::Point)` to `WindowMoved(iced::window::Id, iced::Point)`.
+- `handlers::window`: `toggle_playlist_window` closes the window through
+  `iced::window::close(id)` when `playlist_window` holds one (clear
+  `playlist_window_visible` at once), and otherwise calls
+  `iced::window::open(playlist_window_settings())`, stores the returned id
+  immediately, sets `playlist_window_visible = true`, and maps the open task
+  to `WindowOpened`. `playlist_window_settings()` returns
+  `window::Settings { size: Size::new(550.0, 320.0), decorations: false,
+  resizable: false, ..Default::default() }`. `window_opened` confirms the
+  stored id; `window_closed` clears that id and the flag when the closed
+  window is the playlist (a main-window close exits); `window_close_requested`
+  exits for the main id and closes the playlist for its id; `window_moved(player, id, point)`
+  stores `window_position` only when `id == window_id`.
+- `screen`: add `screen::view_for(player, window)`, which the daemon view
+  closure calls. It returns `screen::playlist::view_playlist(player)` when
+  `player.playlist_window == Some(window)` and `screen::view(player)`
+  otherwise. New `src/ui/screen/playlist.rs` holds a placeholder
+  `view_playlist`: `views::view_title_band("NOSTALGIA PLAYLIST")` over an empty
+  panel. Keep `screen::view` as the main tree so the existing view tests are
+  unchanged.
+- `src/ui/views/transport.rs`: the PL toggle publishes
+  `Message::TogglePlaylistWindow` and is built from
+  `playlist_window_visible` for its sunken state (rename the helper/parameter
+  from `library_panel_toggle`/`library_panel_visible`).
+  `src/ui/shortcuts.rs`: Alt+E maps to `TogglePlaylistWindow`. The Options
+  menu's `Library: Shown/Hidden` row keeps `Message::ToggleLibraryPanel` and
+  the docked panel.
+- `subscriptions`: add `iced::window::close_events()` → `Message::WindowClosed`,
+  and pass the window id through `window_moved_message`.
+- The `.title` closure names the playlist id `NOSTALGIA PLAYLIST` and the main
+  id `player.window_title()`.
+- `docs/usage.md`: the PL paragraph and the Alt+E sentence;
+  `docs/invariants.md` `## UI layout`'s PL bullet.
+
+**Files touched:** `src/ui/mod.rs`, `src/ui/message.rs`, `src/ui/player.rs`,
+`src/ui/handlers/window.rs`, `src/ui/screen/{mod,playlist}.rs`,
+`src/ui/subscriptions/{mod,listeners}.rs`, `src/ui/views/transport.rs`,
+`src/ui/shortcuts.rs`, `docs/usage.md`, `docs/invariants.md`, and the window,
+subscriptions, transport, and shortcut tests.
+
+**Acceptance:**
+
+- `PL` or Alt+E opens a second undecorated window titled `NOSTALGIA PLAYLIST`;
+  doing it again closes it and the PL button stops looking pressed.
+- The Options menu's `Library: Shown/Hidden` row still shows and hides the
+  docked library column in the main window, whether or not the playlist
+  window is open.
+- The main window's close button ends the process; closing the playlist window
+  through the window manager leaves the main window running and clears the PL
+  pressed state.
+- Moving the playlist window leaves the saved main-window position unchanged.
+- `make check` passes.
+
 ### Skins: load a .wsz skin pack, part 1/4: the pack loader (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing) — done 2026-12-11 by the feature role
 
 **Why:** skins are Winamp 2.x's defining feature and the one surface where
