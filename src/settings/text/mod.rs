@@ -222,6 +222,17 @@ impl Settings {
                         key,
                     ),
                 ),
+                // A malformed value leaves the default hidden visualization
+                // window.
+                "visualization_window_visible" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(
+                        parse_into(&mut settings.visualization_window_visible, value),
+                        number,
+                        key,
+                    ),
+                ),
                 // An empty or missing value leaves no token; any other text is
                 // the token verbatim (`split_once` stops at the first `=`).
                 // The shape check is `seed_session`'s job at boot, so the

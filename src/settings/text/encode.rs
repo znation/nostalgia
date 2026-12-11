@@ -154,6 +154,10 @@ impl Settings {
             "playlist_window_visible={}\n",
             self.playlist_window_visible
         ));
+        text.push_str(&format!(
+            "visualization_window_visible={}\n",
+            self.visualization_window_visible
+        ));
         text.push_str(&format!("always_on_top={}\n", self.always_on_top));
         text.push_str(&format!("shade={}\n", self.shade));
         if let Some((x, y)) = self.window_position {

@@ -74,18 +74,19 @@ pub struct SavedPlaylist {
 /// The persisted values the next launch restores: the mixer and equalizer
 /// subset of [`AppState`], the last-played track id, and the UI-owned readout
 /// mode, visualizer mode, marquee autoscroll, equalizer and library panel choices,
-/// always-on-top flag, shade mode, window screen position, top-level
-/// browse list, and the saved `MusicKit` sign-in's user token.
+/// always-on-top flag, shade mode, window screen position, visualization
+/// window open state, top-level browse list, and the saved `MusicKit`
+/// sign-in's user token.
 ///
 /// The fields are private; build a state-backed snapshot with [`Settings::from_state`] and restore
 /// it with [`Settings::apply_to`]. `time_display_remaining`, `visualizer_mode`, `autoscroll`,
-/// `eq_panel_visible`, `library_panel_visible`, `playlist_window_visible`, `always_on_top`,
-/// `shade`, `window_position`, `playlist_window_position`, `library_view`, and
-/// `music_kit_user_token`, like `eq_custom_presets`, `saved_playlists`, and
+/// `eq_panel_visible`, `library_panel_visible`, `playlist_window_visible`,
+/// `visualization_window_visible`, `always_on_top`, `shade`, `window_position`,
+/// `playlist_window_position`, `library_view`, and `music_kit_user_token`, like `eq_custom_presets`, `saved_playlists`, and
 /// `recently_played`, are not held in [`AppState`]: `from_state` leaves them at their defaults —
-/// the elapsed readout, the spectrum visualizer, the autoscrolling title, both panels and the
-/// playlist window closed, an unpinned, unshaded window with no known position, Artists, no
-/// token, and empty lists — and the
+/// the elapsed readout, the spectrum visualizer, the autoscrolling title, both panels shown, the
+/// playlist and visualization windows closed, an unpinned, unshaded window with no known
+/// position, Artists, no token, and empty lists — and the
 /// player overwrites them from its own values (the token through its
 /// [`crate::apple_music::AppleMusicService`]) before saving. `current_track` is the last-played
 /// track id, held in [`AppState`]: the snapshot carries it straight from the state, and `apply_to`
@@ -123,6 +124,11 @@ pub struct Settings {
     /// this value, so it reads it back when saving and restores it from the
     /// loaded snapshot at boot, reopening the window when it holds.
     playlist_window_visible: bool,
+    /// Whether the separate visualization window was open when the snapshot
+    /// was saved. The player owns this value: it copies its open-window
+    /// state onto the snapshot before saving, and the boot restore reopens
+    /// the window from the loaded snapshot.
+    visualization_window_visible: bool,
     always_on_top: bool,
     shade: bool,
     window_position: Option<(f32, f32)>,
@@ -212,6 +218,7 @@ impl Default for Settings {
             eq_panel_visible: true,
             library_panel_visible: true,
             playlist_window_visible: false,
+            visualization_window_visible: false,
             always_on_top: false,
             shade: false,
             window_position: None,
@@ -260,6 +267,7 @@ impl Settings {
             eq_panel_visible: true,
             library_panel_visible: true,
             playlist_window_visible: false,
+            visualization_window_visible: false,
             always_on_top: false,
             shade: false,
             window_position: None,
@@ -369,6 +377,21 @@ impl Settings {
     /// leaves the UI-owned flag alone.
     pub fn set_playlist_window_visible(&mut self, visible: bool) {
         self.playlist_window_visible = visible;
+    }
+
+    /// Whether the separate visualization window was open at the last save.
+    /// The player owns this value, so it reads it back when saving and the
+    /// boot restore reopens the window from the loaded snapshot.
+    #[must_use]
+    pub fn visualization_window_visible(&self) -> bool {
+        self.visualization_window_visible
+    }
+
+    /// Set whether the separate visualization window is open. The player
+    /// calls this on its fresh snapshot before saving; [`Self::apply_to`]
+    /// deliberately leaves the UI-owned flag alone.
+    pub fn set_visualization_window_visible(&mut self, visible: bool) {
+        self.visualization_window_visible = visible;
     }
 
     /// Whether the window is pinned above other windows. The player owns this
@@ -654,6 +677,7 @@ impl Settings {
             eq_panel_visible,
             library_panel_visible,
             playlist_window_visible,
+            visualization_window_visible,
             always_on_top,
             shade,
             window_position,
@@ -685,6 +709,7 @@ impl Settings {
             && *eq_panel_visible == other.eq_panel_visible
             && *library_panel_visible == other.library_panel_visible
             && *playlist_window_visible == other.playlist_window_visible
+            && *visualization_window_visible == other.visualization_window_visible
             && *always_on_top == other.always_on_top
             && *shade == other.shade
             && *window_position == other.window_position

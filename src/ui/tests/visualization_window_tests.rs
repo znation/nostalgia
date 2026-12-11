@@ -139,3 +139,60 @@ fn view_for_routes_the_visualization_window_to_its_own_tree() {
         "the main window must not draw the visualization tree: {main_text:?}"
     );
 }
+
+#[test]
+fn opening_and_closing_the_visualization_window_reaches_the_saved_snapshot() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let _ = update(&mut player, Message::ToggleVisualizationWindow);
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1);
+    assert!(snapshots[0].visualization_window_visible());
+
+    let _ = update(&mut player, Message::ToggleVisualizationWindow);
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 2);
+    assert!(!snapshots[1].visualization_window_visible());
+}
+
+#[test]
+fn the_saved_visualization_state_ignores_the_playlist_window() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let _ = update(&mut player, Message::TogglePlaylistWindow);
+    let _ = update(&mut player, Message::TogglePlaylistWindow);
+    let snapshots = store.snapshots();
+    assert!(
+        !snapshots.is_empty(),
+        "the playlist window's open state should still be saved"
+    );
+    assert!(
+        snapshots
+            .iter()
+            .all(|snapshot| !snapshot.visualization_window_visible()),
+        "the playlist window's open state must not change the visualization line"
+    );
+}
+
+#[test]
+fn restore_visualization_window_opens_only_when_saved_visible() {
+    use crate::ui::handlers::window::restore_visualization_window;
+
+    let (mut player, _state) = test_player();
+    assert_no_task(restore_visualization_window(&mut player, false));
+    assert_eq!(player.visualization_window, None);
+
+    let task = restore_visualization_window(&mut player, true);
+    assert!(
+        iced_runtime::task::into_stream(task).is_some(),
+        "a saved-open window must request the open"
+    );
+    assert!(
+        player.visualization_window.is_some(),
+        "the id must be stored before the open task lands"
+    );
+}

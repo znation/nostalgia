@@ -1460,11 +1460,18 @@ window's close request still exits. `screen::view_for` draws
 every other id, and `handlers::window::window_title` names that id `NOSTALGIA VISUALIZATION`. The
 options menu's `Visualization window: Shown/Hidden` row reads the id through
 `OptionsState::visualization_window_visible` and applies the same
-`Message::ToggleVisualizationWindow` toggle.
+`Message::ToggleVisualizationWindow` toggle. The window's open state is persisted (see
+`## Settings persistence`): the boot closure calls
+`handlers::window::restore_visualization_window` with the loaded
+`visualization_window_visible` value, which opens the window through
+`visualization_window_settings()` and stores the id at once only when the saved value is true,
+and schedules nothing for a saved-closed window; because it runs before the first update, the
+restored id is in place before the first settings snapshot is written.
 
 **Enforced by.** `handlers::window::{visualization_window_settings,
 toggle_visualization_window, visualization_window_opened, visualization_window_dragged,
-close_visualization_window, window_closed, window_close_requested, window_title}`;
+close_visualization_window, restore_visualization_window, window_closed, window_close_requested,
+window_title}`;
 `WinampPlayer::visualization_window`; `screen::view_for` and
 `screen::visualization::view_visualization`; `views::view_visualization_title_bar`;
 `OptionsChoice::VisualizationWindow`, `OptionsRow::VisualizationWindow`, and
@@ -1483,6 +1490,10 @@ messages.
 - `dragging_the_title_band_needs_an_open_visualization_window` (in `src/ui/tests/visualization_window_tests.rs`)
 - `the_visualization_window_is_titled_for_its_id_only` (in `src/ui/tests/visualization_window_tests.rs`)
 - `view_for_routes_the_visualization_window_to_its_own_tree` (in `src/ui/tests/visualization_window_tests.rs`)
+- `opening_and_closing_the_visualization_window_reaches_the_saved_snapshot` (in `src/ui/tests/visualization_window_tests.rs`)
+- `the_saved_visualization_state_ignores_the_playlist_window` (in `src/ui/tests/visualization_window_tests.rs`)
+- `restore_visualization_window_opens_only_when_saved_visible` (in `src/ui/tests/visualization_window_tests.rs`)
+- `visualization_window_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `options_visualization_window_row_opens_and_closes_the_window` (in `src/ui/tests/options_menu_tests.rs`)
 - `visualization_window_label_mirrors_the_window_state` (in `src/ui/views/options.rs`)
 - `options_rows_map_to_mouse_messages_in_draw_order` (in `src/ui/message/options/tests.rs`)
@@ -1556,7 +1567,7 @@ nothing.
 **Guarantee.** The values the user sets that outlive a track — volume, balance, Repeat, Shuffle, the
 equalizer's on/off state, AUTO choice, preamp, ten band gains, and selected preset, the large readout's
 elapsed/remaining choice, the visualizer's spectrum/scope/off mode, the equalizer and library panels'
-shown/hidden choices, the playlist window's open state, the LCD strip's always-on-top choice, the window's shade mode, the main and playlist windows' last screen positions, the last-played track, the current track's whole-second resume position, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
+shown/hidden choices, the playlist and visualization windows' open states, the LCD strip's always-on-top choice, the window's shade mode, the main and playlist windows' last screen positions, the last-played track, the current track's whole-second resume position, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
 loaded once before the first view is drawn and rewritten after any update that changes their snapshot, with the newest
 queued snapshot written once the worker is free: a burst of changes, such as a slider drag or key
 repeat, may collapse to its newest value instead of writing every intermediate one. An update that leaves the snapshot
@@ -1790,7 +1801,10 @@ store to `WinampPlayer` and restores the snapshot through
 `window_position`, and `playlist_window_position` and records the snapshot; `update` calls
 `WinampPlayer::persist_settings_if_changed` once after every message, and that method copies
 the player-owned values into `Settings::from_state`, then compares that snapshot against the
-last one before calling `settings::seam::SettingsWriter::save`. The autoscroll choice pinning lives
+last one before calling `settings::seam::SettingsWriter::save`. It also copies
+`WinampPlayer::visualization_window.is_some()` onto the snapshot as
+`visualization_window_visible`, and `init_ui`'s boot closure restores the loaded value through
+`handlers::window::restore_visualization_window` before the first update. The autoscroll choice pinning lives
 in `saved_autoscroll_choice_is_restored_on_boot` (`src/ui/tests/toggle_persist_tests.rs`) and
 `toggle_autoscroll_reaches_the_saved_snapshot` (`src/ui/tests/toggle_persist_tests.rs`) and
 `autoscroll_round_trips_and_ignores_malformed_values` (`src/settings/tests.rs`). Production wraps the store
@@ -1860,6 +1874,10 @@ arm those controls press.
 - `time_display_round_trips_both_words_and_ignores_unknown_values` (in `src/settings/tests.rs`)
 - `visualizer_mode_round_trips_and_reads_the_legacy_boolean` (in `src/settings/tests.rs`)
 - `panel_visibility_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
+- `visualization_window_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
+- `opening_and_closing_the_visualization_window_reaches_the_saved_snapshot` (in `src/ui/tests/visualization_window_tests.rs`)
+- `the_saved_visualization_state_ignores_the_playlist_window` (in `src/ui/tests/visualization_window_tests.rs`)
+- `restore_visualization_window_opens_only_when_saved_visible` (in `src/ui/tests/visualization_window_tests.rs`)
 - `always_on_top_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `shade_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `from_text_ignores_malformed_and_unknown_lines` (in `src/settings/tests.rs`)

@@ -19,9 +19,9 @@ impl WinampPlayer {
     /// without a save call in each handler; an unchanged snapshot writes
     /// nothing, which keeps timer and backend poll messages from touching the
     /// file. The snapshot also carries the player-owned readout mode,
-    /// visualizer choice, autoscroll choice, panel choices, playlist window
-    /// open state, always-on-top flag, shade mode, window position, and
-    /// playlist window position, and the saved `MusicKit`
+    /// visualizer choice, autoscroll choice, panel choices, the playlist and
+    /// visualization windows' open state, always-on-top flag, shade mode,
+    /// window position, playlist window position, and the saved `MusicKit`
     /// sign-in's user token — read from the
     /// service's session, so a browser sign-in's first persist after it lands
     /// records the token with no dedicated save call, while a no-session run
@@ -69,6 +69,7 @@ impl WinampPlayer {
         snapshot.set_eq_panel_visible(self.eq_panel_visible);
         snapshot.set_library_panel_visible(self.library_panel_visible);
         snapshot.set_playlist_window_visible(self.playlist_window_visible);
+        snapshot.set_visualization_window_visible(self.visualization_window.is_some());
         snapshot.set_always_on_top(self.always_on_top);
         snapshot.set_shaded(self.shaded);
         snapshot.set_window_position(self.window_position);

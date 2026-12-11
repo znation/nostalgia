@@ -36,6 +36,7 @@ fn to_text_round_trips_every_field() {
     settings.set_eq_panel_visible(false);
     settings.set_library_panel_visible(false);
     settings.set_playlist_window_visible(true);
+    settings.set_visualization_window_visible(true);
     settings.set_always_on_top(true);
     settings.set_shaded(true);
     settings.set_window_position(Some((120.0, -40.5)));
@@ -58,6 +59,7 @@ fn to_text_round_trips_every_field() {
         Settings::from_text(&settings.to_text()).playlist_window_position(),
         Some((300.0, 40.0))
     );
+    assert!(Settings::from_text(&settings.to_text()).visualization_window_visible());
     assert!(Settings::from_text(&settings.to_text()).always_on_top());
     assert!(Settings::from_text(&settings.to_text()).shaded());
 
@@ -177,6 +179,35 @@ fn panel_visibility_round_trips_and_ignores_malformed_values() {
         "an unknown value must fall back to shown"
     );
     assert!(unknown.library_panel_visible());
+}
+
+#[test]
+fn visualization_window_round_trips_and_ignores_malformed_values() {
+    let closed = Settings::default();
+    assert!(!closed.visualization_window_visible());
+    assert!(!Settings::from_text(&closed.to_text()).visualization_window_visible());
+
+    let mut open = closed.clone();
+    open.set_visualization_window_visible(true);
+    assert!(open.to_text().contains("visualization_window_visible=true"));
+    assert!(
+        Settings::from_text(&open.to_text()).visualization_window_visible(),
+        "an open visualization window must survive the round trip"
+    );
+
+    let (malformed, reports) =
+        Settings::from_text_with_reports("visualization_window_visible=maybe\n");
+    assert!(
+        !malformed.visualization_window_visible(),
+        "an unknown value must fall back to hidden"
+    );
+    assert_eq!(reports.len(), 1);
+    assert!(reports[0].contains("line 1"), "{:?}", reports[0]);
+    assert!(
+        reports[0].contains("'visualization_window_visible' value cannot be used"),
+        "{:?}",
+        reports[0]
+    );
 }
 
 #[test]
@@ -346,6 +377,7 @@ fn from_text_ignores_malformed_and_unknown_lines() {
                 autoscroll=maybe\n\
                 eq_panel_visible=maybe\n\
                 library_panel_visible=maybe\n\
+                visualization_window_visible=maybe\n\
                 always_on_top=yes\n\
                 shade=yes\n\
                 mystery=1\n";
@@ -1305,6 +1337,10 @@ fn scalars_match_reports_a_changed_scalar() {
     let mut playlist_moved = Settings::default();
     playlist_moved.set_playlist_window_position(Some((5.0, 6.0)));
     assert!(!base.scalars_match(&playlist_moved));
+
+    let mut visualization = Settings::default();
+    visualization.set_visualization_window_visible(true);
+    assert!(!base.scalars_match(&visualization));
 
     let mut view = Settings::default();
     view.set_library_view(LibraryView::Playlists);

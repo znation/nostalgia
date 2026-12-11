@@ -104,7 +104,17 @@ pub fn init_ui(
             player.adopt_saved_settings(saved.clone());
             let restore = handlers::browse::lists::restore_view(&mut player, saved.library_view());
             let playlist = handlers::window::restore_playlist_window(&mut player);
-            (player, Task::batch([task, restore, playlist]))
+            // The saved open state reopens the visualization window before the
+            // first update, so the restored id is in place before the first
+            // settings snapshot is written.
+            let visualization_restore = handlers::window::restore_visualization_window(
+                &mut player,
+                saved.visualization_window_visible(),
+            );
+            (
+                player,
+                Task::batch([task, restore, playlist, visualization_restore]),
+            )
         },
         update,
         view_for_window,

@@ -1,8 +1,8 @@
 //! The window message handlers: the app window's resolved id and the custom
 //! title bar's actions — drag, minimize, close, shade, always-on-top, and the
 //! About and Options panels — plus the equalizer and library panels' visibility
-//! and the separate playlist editor window's open, close, title, and position
-//! routing.
+//! and the separate playlist editor and visualization windows' open, close,
+//! title, and position routing.
 //!
 //! Native window actions use the resolved window id and are no-ops until it
 //! exists; `with_window_id` holds that guard. Panel visibility toggles update
@@ -162,6 +162,24 @@ pub(in crate::ui) fn close_visualization_window(player: &mut WinampPlayer) -> Ta
         Some(id) => iced::window::close(id),
         None => Task::none(),
     }
+}
+
+/// Restore the visualization window's saved open state at boot: when
+/// `visible` is true, open it through [`visualization_window_settings`], store
+/// the id the open request returns at once, and map the open's task so
+/// `Message::VisualizationWindowOpened` confirms it. A saved-closed window
+/// schedules nothing. The boot closure calls this before the first update, so
+/// the restored id is in place before the first settings snapshot is written.
+pub(in crate::ui) fn restore_visualization_window(
+    player: &mut WinampPlayer,
+    visible: bool,
+) -> Task<Message> {
+    if !visible {
+        return Task::none();
+    }
+    let (id, open) = iced::window::open(visualization_window_settings());
+    player.visualization_window = Some(id);
+    open.map(Message::VisualizationWindowOpened)
 }
 
 /// The playlist editor window's open task resolved: confirm the stored id. An
