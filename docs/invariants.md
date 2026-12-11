@@ -4095,7 +4095,13 @@ persists through the same path as the local control: the `R`/`S`/`A` keys and th
 `Shuffle`, and `Always on Top` OPTIONS rows for the first, second, and last; Ctrl+V and the
 `Stop after current` row for the one-shot; and the `Manual playlist advance` row for the saved
 manual-advance flag, which goes through the same handler that row calls. An argument after any of
-them is refused by the same extra-argument check. The `balance`
+them is refused by the same extra-argument check. The `quit` command takes no argument, parses back
+from its wire line `quit`, and maps to `Message::CloseWindow` — the same message the title bar's
+`✕` publishes — so a remote quit exits through the existing close path. Its `ok quit` reply is
+written before `Message::CloseWindow` is queued, so a client never reports a refusal for a player
+that is already exiting; every other command keeps the queued-then-reply order, so no reply accepts
+a command the UI will not receive. An argument after `quit` is refused by the same extra-argument
+check. The `balance`
 command takes one whole number from 0 to 100 (0 hard left, 50 center, 100 hard right), parses back
 from its wire line `balance <level>`, and maps to `Message::BalanceChange` with the level scaled as
 `f32::from(level) / 50.0 - 1.0`, the same message the balance slider sends, so a remote balance
@@ -4155,6 +4161,7 @@ CLI flags.
 - `unrecognized_text_escapes_control_and_format_characters` (in `src/cli.rs`)
 - `the_readme_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
 - `seek_takes_a_non_negative_whole_number_of_seconds` (in `src/cli.rs`)
+- `quit_flag_parses_to_the_quit_command` (in `src/cli.rs`)
 - `balance_takes_a_whole_number_from_zero_to_one_hundred` (in `src/cli.rs`)
 - `balance_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
 - `a_malformed_balance_is_refused` (in `src/ipc.rs`)
@@ -4192,6 +4199,7 @@ CLI flags.
 - `a_play_url_line_without_a_url_is_refused` (in `src/ipc.rs`)
 - `a_command_line_over_the_cap_is_refused` (in `src/ipc.rs`)
 - `a_long_play_url_round_trips_through_the_listener` (in `src/ipc.rs`)
+- `a_quit_command_is_acknowledged_and_reaches_the_player` (in `src/ipc.rs`)
 - `remote_play_url_opens_the_panel_and_plays_it` (in `src/ui/tests/play_url_tests.rs`)
 - `remote_play_url_with_an_invalid_scheme_keeps_the_panel_open_with_the_report` (in `src/ui/tests/play_url_tests.rs`)
 
@@ -4209,7 +4217,9 @@ Stop transition reached the preview being discarded and restored the cleared rea
 2026-12-11; it is now ignored while any transport transition is in flight. Until 2026-12-11 the
 remote-control listener retried every `accept` failure without a pause or a report, so a
 persistent failure spun its thread; it now pauses and reports once per streak, and the next
-accepted connection starts a fresh streak.
+accepted connection starts a fresh streak. A remote `quit` command and its reply-before-close
+ordering were added 2026-12-11: before that a script had no command to stop a running player, and
+the listener always queued a command before writing its acceptance.
 
 ## Usage documentation
 

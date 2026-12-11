@@ -51,9 +51,10 @@ pub(in crate::ui) fn minimize_window(player: &mut WinampPlayer) -> Task<Message>
     with_window_id(player, |id| iced::window::minimize(id, true))
 }
 
-/// The title bar's close button: exit the daemon. The close button ends the
-/// process rather than closing a window, because a daemon with no windows
-/// left would otherwise keep running; this part has only the main window.
+/// The title bar's close button or the remote-control `quit` command: exit
+/// the daemon. The close button ends the process rather than closing a window,
+/// because a daemon with no windows left would otherwise keep running; this
+/// part has only the main window.
 pub(in crate::ui) fn close_window(_player: &mut WinampPlayer) -> Task<Message> {
     iced::exit()
 }

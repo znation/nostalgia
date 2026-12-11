@@ -67,7 +67,7 @@ pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
   -V, --version  Print the version and exit
 
 Remote control (sent to the running player):
-  --play, --pause, --stop
+  --play, --pause, --stop, --quit
   --next, --prev, --next-album, --prev-album
   --shade, --unshade
   --playlist-window, --visualization-window
@@ -100,6 +100,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--play" => CliAction::Remote(Command::Play),
         "--pause" => CliAction::Remote(Command::Pause),
         "--stop" => CliAction::Remote(Command::Stop),
+        "--quit" => CliAction::Remote(Command::Quit),
         "--next" => CliAction::Remote(Command::Next),
         "--prev" => CliAction::Remote(Command::Previous),
         "--next-album" => CliAction::Remote(Command::NextAlbum),
@@ -454,6 +455,11 @@ mod tests {
     }
 
     #[test]
+    fn quit_flag_parses_to_the_quit_command() {
+        assert_eq!(run(&["--quit"]), CliAction::Remote(Command::Quit));
+    }
+
+    #[test]
     fn volume_takes_a_whole_number_from_zero_to_one_hundred() {
         assert_eq!(
             run(&["--volume", "0"]),
@@ -660,6 +666,13 @@ mod tests {
                 extra: "on".into(),
             }
         );
+        assert_eq!(
+            run(&["--quit", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--quit".into(),
+                extra: "now".into(),
+            }
+        );
     }
 
     #[test]
@@ -716,6 +729,7 @@ mod tests {
             "--play",
             "--pause",
             "--stop",
+            "--quit",
             "--next-album",
             "--next",
             "--prev",

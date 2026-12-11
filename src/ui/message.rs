@@ -629,6 +629,8 @@ pub(crate) enum Message {
     // fullscreen and restore the windowed mode.
     ExitVisualizationFullscreen,
     MinimizeWindow,
+    // The title bar's `✕` button or the remote-control `quit` command: exit
+    // the daemon through the same path (see `handlers::window::close_window`).
     CloseWindow,
     // The window manager asked to close a window. With `exit_on_close_request`
     // off, iced forwards the request instead of closing; the main window's

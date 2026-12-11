@@ -77,6 +77,7 @@ mod tests {
             "--play",
             "--pause",
             "--stop",
+            "--quit",
             "--next",
             "--prev",
             "--next-album",

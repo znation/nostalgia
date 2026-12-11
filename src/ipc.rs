@@ -49,6 +49,9 @@ pub enum Command {
     Pause,
     /// Stop playback.
     Stop,
+    /// Exit the running player, through the same path as the title bar's
+    /// close button.
+    Quit,
     /// Step to the next track in the showing list.
     Next,
     /// Step to the previous track (or restart it, like the Previous button).
@@ -99,6 +102,7 @@ impl Command {
             Self::Play => "play".to_string(),
             Self::Pause => "pause".to_string(),
             Self::Stop => "stop".to_string(),
+            Self::Quit => "quit".to_string(),
             Self::Next => "next".to_string(),
             Self::Previous => "prev".to_string(),
             Self::NextAlbum => "next-album".to_string(),
@@ -129,6 +133,9 @@ impl Command {
             Self::Play => Message::Play,
             Self::Pause => Message::Pause,
             Self::Stop => Message::Stop,
+            // Quit is the title bar's close button: the same `Message::CloseWindow`
+            // the `✕` publishes, so a remote quit exits through one path.
+            Self::Quit => Message::CloseWindow,
             Self::Next => Message::NextTrack,
             Self::Previous => Message::PreviousTrack,
             Self::NextAlbum => Message::NextAlbum,
@@ -196,6 +203,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "play" => Command::Play,
         "pause" => Command::Pause,
         "stop" => Command::Stop,
+        "quit" => Command::Quit,
         "next" => Command::Next,
         "prev" => Command::Previous,
         "next-album" => Command::NextAlbum,
@@ -539,8 +547,11 @@ mod unix {
             match connection {
                 Ok(stream) => {
                     reported = false;
-                    let reply = reply_for(&stream, sender);
+                    let (reply, after_reply) = reply_for(&stream, sender);
                     let _ = (&stream).write_all(reply.as_bytes());
+                    if let Some(message) = after_reply {
+                        let _ = sender.send(message);
+                    }
                 }
                 // A signal interrupted the call, not the listener, so it is
                 // not reported and does not start a failure streak. Every
@@ -561,19 +572,37 @@ mod unix {
         format!("remote control: accepting a command failed ({error}); retrying after a pause")
     }
 
-    /// The reply to one connection: `ok <command>` after the message is
-    /// queued, or `error: <reason>` when the line is refused or the UI has
+    /// The reply to one connection and, for `quit` alone, the message to
+    /// deliver after that reply is written: `ok <command>` after the message
+    /// is queued, or `error: <reason>` when the line is refused or the UI has
     /// gone away.
-    fn reply_for(stream: &UnixStream, sender: &Sender<Message>) -> String {
+    ///
+    /// Every command is queued before its acceptance is written, so a reply
+    /// never accepts a command the UI will not receive. `quit` is the
+    /// exception: its close message starts the player exiting, so its `ok` is
+    /// written first — a client must not report a refusal for a player that is
+    /// already going away. `serve_connections` writes the reply and then sends
+    /// the returned message, preserving the queued-then-reply order for every
+    /// other command.
+    fn reply_for(stream: &UnixStream, sender: &Sender<Message>) -> (String, Option<Message>) {
         match read_line(stream) {
             Ok(line) => match super::parse_line(&line) {
-                Ok(command) => match sender.send(command.message()) {
-                    Ok(()) => format!("ok {}\n", command.line()),
-                    Err(_) => "error: the player is not accepting commands\n".to_string(),
-                },
-                Err(error) => format!("error: {error}\n"),
+                Ok(command) => {
+                    let reply = format!("ok {}\n", command.line());
+                    if matches!(command, super::Command::Quit) {
+                        return (reply, Some(command.message()));
+                    }
+                    match sender.send(command.message()) {
+                        Ok(()) => (reply, None),
+                        Err(_) => (
+                            "error: the player is not accepting commands\n".to_string(),
+                            None,
+                        ),
+                    }
+                }
+                Err(error) => (format!("error: {error}\n"), None),
             },
-            Err(error) => format!("error: {error}\n"),
+            Err(error) => (format!("error: {error}\n"), None),
         }
     }
 
@@ -715,6 +744,7 @@ mod tests {
             Command::Play,
             Command::Pause,
             Command::Stop,
+            Command::Quit,
             Command::Next,
             Command::Previous,
             Command::NextAlbum,
@@ -755,6 +785,7 @@ mod tests {
         assert!(matches!(Command::Play.message(), Message::Play));
         assert!(matches!(Command::Pause.message(), Message::Pause));
         assert!(matches!(Command::Stop.message(), Message::Stop));
+        assert!(matches!(Command::Quit.message(), Message::CloseWindow));
         assert!(matches!(Command::Next.message(), Message::NextTrack));
         assert!(matches!(
             Command::Previous.message(),
@@ -913,6 +944,27 @@ mod tests {
         let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
     }
 
+    // A quit is acknowledged before its close message is queued: `send`
+    // returning Ok proves the listener wrote `ok quit`, and the message then
+    // reaches the UI through the same `Message::CloseWindow` the title bar's
+    // `✕` publishes.
+    #[cfg(unix)]
+    #[test]
+    fn a_quit_command_is_acknowledged_and_reaches_the_player() {
+        use std::time::Duration;
+
+        let path = test_socket_path();
+        let receiver = spawn_listener(&path).expect("the test listener should start");
+
+        send(&path, Command::Quit).expect("the listener should accept quit");
+        match receiver.recv_timeout(Duration::from_millis(200)) {
+            Ok(Message::CloseWindow) => {}
+            other => panic!("expected the close message, got {other:?}"),
+        }
+
+        let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
+    }
+
     #[test]
     fn an_out_of_range_or_malformed_volume_is_refused() {
         for line in [
@@ -982,6 +1034,7 @@ mod tests {
             "play now",
             "nextt",
             "shade on",
+            "quit now",
             "stop-after-current on",
             "manual-advance now",
         ] {

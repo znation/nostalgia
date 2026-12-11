@@ -639,7 +639,9 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--playlist-window`, `--visualization-window`, `--repeat`, `--shuffle`, `--always-on-top`,
 `--stop-after-current`, `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
 `--seek <seconds>`, `--visualizer <spectrum|scope|off>`, and `--play-url <url>` each
-send one command and exit with status 0. When no
+send one command and exit with status 0. `--quit` also takes no argument: it exits the
+running player through the title bar's `✕` close path, after the player's `ok quit` reply
+is written, so a script that started a player can stop it without a PID. When no
 player answers, the
 command's one error line names the socket and the connection failure and exits with status 1.
 When a player answers but refuses the command (or closes without a reply), the line names the
@@ -683,4 +685,6 @@ contacting the player. `--play-url` needs one non-blank URL with no control char
 or whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument, prints the same usage
 error and exits with status 2 without contacting the player; surrounding whitespace is trimmed, so
-a quoted URL with padding reaches the player as the URL itself.
+a quoted URL with padding reaches the player as the URL itself. `--quit` needs no value and follows
+the same no-argument rule as the toggle flags: a value after it prints the same usage error and
+exits with status 2 without contacting the player.
