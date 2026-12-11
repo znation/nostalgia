@@ -241,7 +241,8 @@ button, or a click on the backdrop outside the panel closes it, and opening it w
 rolled up restores the window first. The OPTIONS menu's `Play URL...` row (between `Jump to file`
 and `File info`) opens a transient `PLAY URL` panel that plays a URL the library does not name —
 an internet radio stream, say: type an `https://` URL and press Enter (or the panel's `Save`
-button) to play it directly through the audio backend, and a successful play closes the panel and
+button) to play it directly through the audio backend (a submit mid-fade ends the fade and
+restores the saved volume, like any other play), and a successful play closes the panel and
 clears the box (the Now Playing bar names the synthetic track `url:<url>`). A URL that answers
 with an open-ended mp3 stream — an internet radio stream — plays as it downloads, until the server
 closes it: the seek bar stays empty and the status row reports no length or format for it, since a

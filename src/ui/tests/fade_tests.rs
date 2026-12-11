@@ -101,6 +101,31 @@ fn play_mid_fade_restores_the_volume_and_cancels_the_rest() {
     assert_eq!(recording.calls().len(), before);
 }
 
+// A direct URL play is a play like any other: a Play URL submit mid-fade must
+// cancel the countdown and re-send the saved volume, so the URL sounds at the
+// saved level instead of being faded down and stopped by the in-flight fade.
+#[test]
+fn play_url_mid_fade_restores_the_volume_and_cancels_the_rest() {
+    let (recording, mut player, state) = playing_with_recording();
+    let saved = state.blocking_lock().volume();
+    let _ = update(&mut player, Message::FadeOutAndStop);
+    let _ = tick(&mut player);
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    let _ = update(
+        &mut player,
+        Message::PlayUrlChanged("https://example.com/live".to_string()),
+    );
+    let _ = update(&mut player, Message::PlayUrlSubmitted);
+    assert_eq!(player.fade_out_ticks, 0);
+    assert_eq!(volumes(&recording).last(), Some(&saved));
+
+    let before = recording.calls().len();
+    for _ in 0..8 {
+        let _ = tick(&mut player);
+    }
+    assert_eq!(recording.calls().len(), before);
+}
+
 #[test]
 fn a_track_selection_mid_fade_restores_the_volume() {
     let (recording, mut player, state) = playing_with_recording();

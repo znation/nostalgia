@@ -19,7 +19,9 @@ use crate::ui::views::PLAY_URL_EMPTY_NOTE;
 use crate::ui::views::PLAY_URL_INPUT_ID;
 use crate::ui::{Message, WinampPlayer};
 
-use super::playback::{begin_position_transition, end_position_transition, reset_position_readout};
+use super::playback::{
+    begin_position_transition, end_position_transition, fade, reset_position_readout,
+};
 use super::window::toggle_window_shade;
 
 /// The OPTIONS menu's `Play URL...` row: flip the Play URL panel. Opening
@@ -64,9 +66,11 @@ pub(in crate::ui) fn play_url_changed(player: &mut WinampPlayer, text: String) -
 /// panel.
 ///
 /// The play replaces the loaded preview exactly as a row selection does, so
-/// it takes the readout steps the selection's `begin_play` takes: reset the
-/// position readout (bumping its epoch, so in-flight replies the previous
-/// source issued cannot land) and hold the one-second poll for the play;
+/// it takes the steps the selection's `begin_play` takes: end a running
+/// fade-out and re-send the saved volume (a URL played mid-fade must not be
+/// faded down and stopped by the countdown), reset the position readout
+/// (bumping its epoch, so in-flight replies the previous source issued cannot
+/// land), and hold the one-second poll for the play;
 /// [`play_url_settled`] ends the hold either way, so a refusal's readout
 /// re-fills from whatever the backend still plays within a tick.
 pub(in crate::ui) fn play_url_submitted(player: &mut WinampPlayer) -> Task<Message> {
@@ -78,6 +82,10 @@ pub(in crate::ui) fn play_url_submitted(player: &mut WinampPlayer) -> Task<Messa
         player.play_url_note = Some(PLAY_URL_EMPTY_NOTE.to_string());
         return Task::none();
     }
+    // A URL play is a play like any selection: a fade-out still running must
+    // not keep lowering the volume and stop the new audio, so end it and
+    // restore the saved volume first.
+    fade::cancel_fade_out(player);
     reset_position_readout(player);
     begin_position_transition(player);
     let service = player.apple_music_service.clone();

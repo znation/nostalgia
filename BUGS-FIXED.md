@@ -5,6 +5,37 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Play URL does not cancel a running fade-out, so the new URL fades and stops (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom:** Starting a fade-out with Shift+V and then submitting a URL through
+OPTIONS → `Play URL...` leaves the fade running. The new URL plays at the saved
+volume only on its first tick, then each remaining `MarqueeTick` lowers the
+volume, and the final tick stops playback — the URL is silenced and stopped by
+the fade the user has already moved past.
+
+**Reproduce:** While a preview plays, fire `Message::FadeOutAndStop`, one
+`MarqueeTick` (leaving seven ticks on the countdown), then open `Play URL...`,
+type an `https://` URL, and submit it. Before the fix `fade_out_ticks` stayed
+at 7 and eight more ticks drove the countdown to its Stop; after the fix the
+submit leaves `fade_out_ticks` at 0 and the ticks make no backend calls.
+
+**Cause:** `handlers::play_url::play_url_submitted` took the position-readout
+steps a row selection takes but not its fade cancellation. Every other play
+entry point — Play, Pause, the Play/Pause toggle, and `begin_play`'s track
+selection — calls `fade::cancel_fade_out`, and the Fade-out stop invariant
+listed those but not a direct URL play.
+
+**Fix:** `play_url_submitted` calls `fade::cancel_fade_out` on a non-blank
+submit (after the blank-box refusal, so a blank Enter does not interrupt a
+fade), restoring the saved volume before the URL starts. Pinned by
+`play_url_mid_fade_restores_the_volume_and_cancels_the_rest` (in
+`src/ui/tests/fade_tests.rs`); the Fade-out stop and Play URL sections of
+`docs/invariants.md` record the guarantee.
+
+**Validation gap:** unclear-invariant — the fade guarantee named the other
+play paths but not a direct URL play, so the intended behavior had to be
+reconstructed and added to `docs/invariants.md` before it could be pinned.
+
 ### A direct URL play's natural end advances into the showing list's first song (found by the bugfix role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom:** Playing a finite URL through OPTIONS → `Play URL...` and letting it

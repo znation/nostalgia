@@ -3053,7 +3053,8 @@ library does not name, such as an internet radio stream:
   `Task::perform` mapped to `Message::PlayUrlSettled(Result<(), String>)` — the error's `Display`
   text — echoing a failure to stderr first through `loading::play_url_failure_report` (the same
   report shape the transport failures use).
-- A non-blank submit takes the readout steps a row selection takes before its play: it resets the
+- A non-blank submit takes the steps a row selection takes before its play: it ends a running
+  fade-out through `fade::cancel_fade_out` and re-sends the saved volume, then resets the
   position readout through `reset_position_readout` (bumping `position_epoch`, so in-flight poll
   replies the previous source issued cannot land, and clearing position, format, duration,
   spectrum, and seek preview) and begins a position transition (`pending_position_transitions`),
@@ -4224,8 +4225,8 @@ the next seven `MarqueeTick`s forwards a lower fraction (7/8 … 1/8) of the sav
 backend; the eighth stops like Stop and then restores the saved volume. The shared state's volume
 is never written, so the slider and the settings file keep the pre-fade level. While paused or
 stopped it acts as Stop, and a second press mid-fade does not restart the countdown. Play, Pause,
-the Play/Pause toggle, and a track selection mid-fade end the fade and re-send the saved volume;
-Stop mid-fade stops and then re-sends it. A Shift-held click on the Stop button
+the Play/Pause toggle, a track selection, and a direct URL play (`Message::PlayUrlSubmitted`)
+mid-fade end the fade and re-send the saved volume; Stop mid-fade stops and then re-sends it. A Shift-held click on the Stop button
 (`Message::StopButton`) does the same as Shift+V; without Shift it stops at once. The options
 menu's `Stop with fadeout` row (`OptionsChoice::FadeOutAndStop`, dispatched through
 `handlers::window::options_choice`) reuses the same `fade_out_and_stop` handler, so it closes the
@@ -4242,6 +4243,7 @@ menu and then fades while a preview plays or stops while paused or stopped.
 - `options_stop_with_fadeout_row_fades_or_stops_and_closes` (in `src/ui/tests/fade_tests.rs`)
 - `a_second_fade_press_does_not_restart_the_countdown` (in `src/ui/tests/fade_tests.rs`)
 - `play_mid_fade_restores_the_volume_and_cancels_the_rest` (in `src/ui/tests/fade_tests.rs`)
+- `play_url_mid_fade_restores_the_volume_and_cancels_the_rest` (in `src/ui/tests/fade_tests.rs`)
 - `a_track_selection_mid_fade_restores_the_volume` (in `src/ui/tests/fade_tests.rs`)
 - `stop_mid_fade_stops_and_then_restores_the_volume` (in `src/ui/tests/fade_tests.rs`)
 - `a_full_fade_leaves_the_saved_settings_volume_alone` (in `src/ui/tests/fade_tests.rs`)
