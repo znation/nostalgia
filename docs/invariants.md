@@ -4034,7 +4034,9 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 - Opening a saved list clears the songs buffer, issues a songs-request generation, resolves each
   id in saved order through `resolve_songs`, drops the ids the library no longer answers, and
   stores the songs through the group path under `SongsOrigin::UserPlaylist`, wrapped in
-  `BrowseReply` so a newer songs request supersedes the reply. The whole resolution is bounded by
+  `BrowseReply` so a newer songs request supersedes the reply. The list's name and that
+  generation are recorded as the pending resolution while it runs and cleared when its reply is
+  stored, so deleting the list can invalidate exactly that reply. The whole resolution is bounded by
   `SAVED_LIST_RESOLVE_TIMEOUT` (the browse fetches' `FETCH_TIMEOUT`): a resolution still running
   when the bound expires maps to `Message::SongsLoadFailed` carrying the fetch timeout's report
   naming the saved list, echoed to stderr, so the songs panel shows a failed list instead of

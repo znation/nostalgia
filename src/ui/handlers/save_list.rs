@@ -268,9 +268,9 @@ pub(in crate::ui) fn delete_list_submitted(player: &mut WinampPlayer) -> Task<Me
 /// to Songs and show the list whose row is gone; another saved list's pending
 /// resolution is left alone. Returns no task: no fetch, no Apple Music
 /// request, and no panel open. The shared persist sweep stores the shortened
-/// `user_playlist=` lines afterwards, exactly as [`delete_list_submitted`]
-/// does. The showing songs, playback, and every other saved list are
-/// untouched.
+/// `user_playlist=` lines afterwards, exactly as
+/// [`delete_list_submitted`] does. The showing songs, playback, and every
+/// other saved list are untouched.
 pub(in crate::ui) fn delete_selected_saved_list(player: &mut WinampPlayer) -> Task<Message> {
     if player.current_view != CurrentView::Playlists {
         return Task::none();
@@ -287,10 +287,14 @@ pub(in crate::ui) fn delete_selected_saved_list(player: &mut WinampPlayer) -> Ta
     // A resolution for this row may still be in flight after the user backed
     // out to Playlists. Its reply belongs to a saved list that is about to be
     // gone, so invalidate it and leave the hidden songs buffer empty; applying
-    // it would switch back to Songs and show the deleted list.
+    // it would switch back to Songs and show the deleted list. The generation
+    // check keeps a superseded resolution from being mistaken for this one.
     let cancel_resolution = player.songs.loading
         && player.songs_origin == SongsOrigin::UserPlaylist
-        && player.resolving_saved_list.as_deref() == Some(row.name.as_str());
+        && player
+            .resolving_saved_list
+            .as_ref()
+            .is_some_and(|(name, issued)| name == &row.name && player.songs.is_current(*issued));
     let Some(saved_index) = saved_playlist_index(player, &row.name) else {
         return Task::none();
     };
@@ -345,7 +349,7 @@ pub(in crate::ui) fn user_playlist_selected(
     player.songs.clear();
     let generation = player.songs.begin_fetch();
     player.songs_origin = SongsOrigin::UserPlaylist;
-    player.resolving_saved_list = Some(row_name.to_string());
+    player.resolving_saved_list = Some((row_name.to_string(), generation.issued()));
     switch_view(player, CurrentView::Songs);
     resolve_into(
         &service,

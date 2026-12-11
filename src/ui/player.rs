@@ -166,11 +166,13 @@ pub(in crate::ui) struct WinampPlayer {
     /// the view that rendered the pressed row, so Back always steps to the level the row came from.
     pub(in crate::ui) songs_origin: SongsOrigin,
     /// The saved song list whose ids the loading shared songs list is
-    /// resolving, when `songs_origin` is [`SongsOrigin::UserPlaylist`]. Set
-    /// when a sentinel row opens and cleared when the resolution lands, so a
-    /// deletion can invalidate the reply for exactly the list it removes
+    /// resolving, with the request generation that resolution was issued
+    /// under, when `songs_origin` is [`SongsOrigin::UserPlaylist`]. Set when a
+    /// sentinel row opens and cleared when the resolution lands, so a
+    /// deletion can invalidate exactly the reply for the list it removes
     /// instead of letting a late answer reopen a row that no longer exists.
-    pub(in crate::ui) resolving_saved_list: Option<String>,
+    /// The generation keeps a superseded resolution from matching.
+    pub(in crate::ui) resolving_saved_list: Option<(String, u64)>,
     /// The library search box's text, as typed. `Message::SearchChanged`
     /// stores each keystroke here and the search box renders it back; a submit
     /// trims it into the fetch's query.
