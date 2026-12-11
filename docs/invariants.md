@@ -2000,7 +2000,7 @@ staged file is created with the mode it will end up with, so the staged bytes ar
 beyond the mode the rename publishes them under; a failed
 write or rename removes the temp file, and a load sweeps temp files a killed save left behind once
 they are old enough not to belong to an in-flight save. A symlinked settings file in a private
-settings directory stays a link: the
+settings directory that its owner created stays a link: the
 save, the directory sync, and the stale-temp sweep all follow it to the file and directory it points
 at, so the link is never replaced; a dangling link or a missing file is used as the path given, and a brand-new file is created
 and published owner-only (`0o600` on Unix, whatever the umask): the settings file can carry
@@ -2052,6 +2052,16 @@ is still followed (`settings_symlink_is_foreign` and
 `a_settings_symlink_is_foreign_only_when_another_account_owns_it`,
 `file_store_still_saves_through_a_symlink_its_owner_created`, and
 `foreign_settings_symlink_report_names_the_link_and_the_recovery` in
+`src/settings/file_store/tests.rs`). The load applies the same two guards
+before it sweeps or reads: an existing settings file in a directory writable by
+group or other accounts, or behind a symlink another account owns, is not
+read and the stale-temp sweep does not run, so a planted file is never applied
+and a link cannot redirect a deletion into a directory of its owner's
+choosing; the launch uses defaults with one stderr line
+(`unsafe_settings_load_report` and `foreign_settings_load_report`), records the
+failed load so later saves keep refusing, and needs the same fix plus a
+restart (test
+`file_store_refuses_to_load_a_settings_file_in_a_group_writable_directory` in
 `src/settings/file_store/tests.rs`). The last-played track is a plain `apply_to` field,
 not one of the UI-owned values: the id is held in `AppState` (`current_track`), `from_state`
 carries it straight from the snapshot, and the boot `apply_to` restores the track stopped with a

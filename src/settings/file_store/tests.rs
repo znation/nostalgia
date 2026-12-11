@@ -867,7 +867,21 @@ fn file_store_saves_and_loads_a_bare_file_name_in_the_current_directory() {
 }
 
 fn temporary_root(label: &str) -> PathBuf {
-    std::env::temp_dir().join(temporary_name(label))
+    let root = std::env::temp_dir().join(temporary_name(label));
+    // A settings directory on this host's permissive umask can be
+    // group-writable, which the load refuses; scratch roots model the normal
+    // owner-only configuration directory.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+
+        let mut builder = std::fs::DirBuilder::new();
+        builder.mode(0o700);
+        builder.create(&root).unwrap();
+    }
+    #[cfg(not(unix))]
+    std::fs::create_dir_all(&root).unwrap();
+    root
 }
 
 /// Build a scratch name from the test label, process ID, and current timestamp.
@@ -1034,6 +1048,49 @@ fn file_store_refuses_a_group_writable_settings_directory() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// The load must not follow the same planted link the save refuses: reading it
+// would apply another account's settings, and the stale-temp sweep would
+// follow the link into a directory of its choosing and delete matching files
+// there. A refused load also leaves the values unknown, so a later save in a
+// now-private directory must not replace its target with defaults.
+#[cfg(unix)]
+#[test]
+fn file_store_refuses_to_load_a_settings_file_in_a_group_writable_directory() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let root = temporary_root("unsafe-load-dir");
+    let config = root.join("config");
+    let target_dir = root.join("target");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::create_dir_all(&target_dir).unwrap();
+    let mut permissions = std::fs::metadata(&config).unwrap().permissions();
+    permissions.set_mode(0o775);
+    std::fs::set_permissions(&config, permissions).unwrap();
+    let target = target_dir.join("settings.ini");
+    std::fs::write(&target, "volume=0.9\n").unwrap();
+    let stale = target_dir.join(".settings.ini.tmp-999-0");
+    std::fs::write(&stale, "volume=0.1\n").unwrap();
+    age_file(&stale, 1200);
+    let path = config.join("settings.ini");
+    symlink(&target, &path).unwrap();
+    let store = FileStore::at(path);
+
+    assert_eq!(store.load(), None);
+    assert!(
+        stale.exists(),
+        "a load must not sweep through a link in an unsafe directory"
+    );
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "volume=0.9\n");
+
+    let mut permissions = std::fs::metadata(&config).unwrap().permissions();
+    permissions.set_mode(0o700);
+    std::fs::set_permissions(&config, permissions).unwrap();
+    store.save(&varied_settings());
+    assert_eq!(std::fs::read_to_string(&target).unwrap(), "volume=0.9\n");
+
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // A link its owner created on purpose is still followed; only one another
 // account owns is refused. The `/proc/self/exe` pair models the planted link
 // on Linux: the link is root-owned while `/proc/self` resolves to this
@@ -1169,11 +1226,16 @@ fn file_store_sweeps_a_stale_temp_file_left_by_a_killed_save() {
 #[cfg(unix)]
 #[test]
 fn the_sweep_follows_a_symlink_to_the_targets_directory() {
+    use std::os::unix::fs::PermissionsExt;
+
     let root = temporary_root("symlink-sweep");
     let target_dir = root.join("dotfiles");
     let link_dir = root.join("config");
     std::fs::create_dir_all(&target_dir).unwrap();
     std::fs::create_dir_all(&link_dir).unwrap();
+    let mut permissions = std::fs::metadata(&link_dir).unwrap().permissions();
+    permissions.set_mode(0o700);
+    std::fs::set_permissions(&link_dir, permissions).unwrap();
     let target = target_dir.join("nostalgia.ini");
     std::fs::write(&target, "volume=0.25\n").unwrap();
     let link = link_dir.join("settings.ini");

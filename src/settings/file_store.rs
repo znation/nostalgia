@@ -166,6 +166,28 @@ impl FileStore {
     /// privileged test runner).
     fn load_with(&self, read: impl FnOnce(&Path) -> io::Result<Vec<u8>>) -> Option<Settings> {
         let path = self.path.as_ref()?;
+        // The save refuses the two shapes another account can plant in a
+        // settings directory it can write: a directory writable by group or
+        // other, and a symlink it owns. Reading through them would apply its
+        // chosen settings, and the sweep would follow the link to delete
+        // matching files in a directory of its choosing. A missing path is the
+        // normal first run, with nothing to check.
+        match std::fs::symlink_metadata(path) {
+            Ok(_) => {
+                if !self.settings_location_is_private(path) {
+                    self.read_failed.store(true, Ordering::Relaxed);
+                    return None;
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => {
+                if let Some(message) = read_failure_message(path, &error) {
+                    self.read_failed.store(true, Ordering::Relaxed);
+                    eprintln!("{message}");
+                }
+                return None;
+            }
+        }
         sweep_stale_temporaries(path);
         // Read bytes and decode lossily: one corrupt byte must spoil only its
         // own line, not make `read_to_string` reject the whole file and reset
@@ -193,6 +215,42 @@ impl FileStore {
                     eprintln!("{message}");
                 }
                 None
+            }
+        }
+    }
+
+    /// Whether `path` may be read: its directory is not writable by group or
+    /// other accounts and it is not a symlink another account owns. A refusal
+    /// is reported on stderr, so a launch running on defaults says why.
+    fn settings_location_is_private(&self, path: &Path) -> bool {
+        let parent = settings_parent(path);
+        let directory = parent.unwrap_or_else(|| Path::new("."));
+        if parent.is_some() {
+            match settings_directory_is_private(directory) {
+                Ok(true) => {}
+                Ok(false) => {
+                    eprintln!("{}", unsafe_settings_load_report(directory, path));
+                    return false;
+                }
+                Err(error) => {
+                    if let Some(message) = read_failure_message(path, &error) {
+                        eprintln!("{message}");
+                    }
+                    return false;
+                }
+            }
+        }
+        match settings_symlink_is_foreign(path, directory) {
+            Ok(false) => true,
+            Ok(true) => {
+                eprintln!("{}", foreign_settings_load_report(path));
+                false
+            }
+            Err(error) => {
+                if let Some(message) = read_failure_message(path, &error) {
+                    eprintln!("{message}");
+                }
+                false
             }
         }
     }
@@ -324,6 +382,35 @@ fn settings_dir_create_report(dir: &Path, error: &std::io::Error) -> String {
          permissions, or point NOSTALGIA_SETTINGS_PATH at a writable file path); restart after \
          fixing it",
         dir.display()
+    )
+}
+
+/// The diagnostic for a load refused because an existing settings file sits in
+/// a directory writable by group or other accounts: names the file and the
+/// directory, why the read stopped, and the recovery, so a launch running on
+/// defaults says what to change.
+#[must_use]
+fn unsafe_settings_load_report(directory: &Path, path: &Path) -> String {
+    format!(
+        "refusing to read the settings file {}: its directory {} is writable by group or other \
+         accounts, which could replace it with a file they control; using defaults instead (make \
+         that directory owner-only, for example chmod 700 {}, and restart to load settings again)",
+        path.display(),
+        directory.display(),
+        directory.display()
+    )
+}
+
+/// The diagnostic for a load refused because the settings path is a symlink
+/// some other account created: names the link, why the read stopped, and the
+/// recovery, so a planted link is never followed into a file it chose.
+#[must_use]
+fn foreign_settings_load_report(path: &Path) -> String {
+    format!(
+        "refusing to read the settings file {}: it is a symbolic link created by another account, \
+         which could redirect the read to a file that account controls; using defaults instead \
+         (remove that link and restart to load settings again)",
+        path.display()
     )
 }
 

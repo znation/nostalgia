@@ -617,7 +617,11 @@ line that names the file each time, so the unread values are not overwritten wit
 that is not a regular file (a FIFO or device, say) and a file larger than 1 MiB are treated as
 unreadable the same way, so a stray FIFO or device is not read; on Unix the open is nonblocking so
 a FIFO cannot wait for a writer. A larger file stops at the cap plus one detection byte instead of
-being loaded whole. Repair or remove that file and restart to save settings again. Each save
+being loaded whole. Repair or remove that file and restart to save settings again. A settings
+file in a directory writable by group or other accounts, or one that is a symlink another account
+owns, is not read at all — its values could be another account's — so the launch uses defaults,
+prints one line naming the reason, and refuses to save until that directory is owner-only (or the
+link removed) and the player restarted. Each save
 replaces the file atomically; a symlinked settings file in a private directory stays a link, with the write going to
 the file it points at, which is republished owner-only (any group or world access cleared).
 A save whose existing settings directory is writable by group or other accounts is refused,
