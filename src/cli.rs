@@ -90,6 +90,7 @@ Remote control (sent to the running player):
   --eq-processing, --eq-auto
   --options, --sort-menu
   --save-list, --save-preset
+  --remove-selected, --remove-all
   --file-info, --preferences
   --jump-time, --jump-file, --about
   --repeat, --shuffle, --always-on-top
@@ -147,6 +148,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--sort-menu" => CliAction::Remote(Command::SortMenu),
         "--save-list" => CliAction::Remote(Command::SaveList),
         "--save-preset" => CliAction::Remote(Command::SavePreset),
+        "--remove-selected" => CliAction::Remote(Command::RemoveSelected),
+        "--remove-all" => CliAction::Remote(Command::RemoveAll),
         "--file-info" => CliAction::Remote(Command::FileInfo),
         "--preferences" => CliAction::Remote(Command::Preferences),
         "--jump-time" => CliAction::Remote(Command::JumpTime),
@@ -576,6 +579,14 @@ mod tests {
         assert_eq!(
             run(&["--save-preset"]),
             CliAction::Remote(Command::SavePreset)
+        );
+        assert_eq!(
+            run(&["--remove-selected"]),
+            CliAction::Remote(Command::RemoveSelected)
+        );
+        assert_eq!(
+            run(&["--remove-all"]),
+            CliAction::Remote(Command::RemoveAll)
         );
         assert_eq!(run(&["--file-info"]), CliAction::Remote(Command::FileInfo));
         assert_eq!(
@@ -1011,6 +1022,20 @@ mod tests {
             run(&["--save-preset", "now"]),
             CliAction::ExtraArgument {
                 flag: "--save-preset".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--remove-selected", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--remove-selected".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--remove-all", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--remove-all".into(),
                 extra: "now".into(),
             }
         );

@@ -100,6 +100,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--shade`, `--unshade`, `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`,
 `--eq-processing`, `--eq-auto`,
 `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`, `--preferences`,
+`--remove-selected`, `--remove-all`,
 `--jump-time`, `--jump-file`, `--about`,
 `--repeat`, `--shuffle`, `--always-on-top`,
 `--time-display`, `--autoscroll`, `--stop-after-current`, `--manual-advance`, `--fade-stop`,

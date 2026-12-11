@@ -168,6 +168,8 @@ mod tests {
             "--sort-menu",
             "--save-list",
             "--save-preset",
+            "--remove-selected",
+            "--remove-all",
             "--file-info",
             "--preferences",
             "--jump-time",

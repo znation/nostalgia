@@ -782,7 +782,9 @@ empties the showing rows and leaves every saved list's ids intact.
 `browse::ordering::remove_selected` and
 `browse::ordering::remove_all` in `src/ui/handlers/browse/ordering.rs` (routed from
 `Message::RemoveSelectedBrowse` and `Message::RemoveAllBrowse` in the `update` dispatch table,
-guarding on `CurrentView::Songs`), the plain-Delete arm of `shortcut` in `src/ui/shortcuts.rs`
+guarding on `CurrentView::Songs`), the remote-control `remove-selected` and `remove-all` commands
+in `src/ipc/protocol.rs` (which dispatch the same two messages, so the guard and epoch bump are
+shared, not duplicated), the plain-Delete arm of `shortcut` in `src/ui/shortcuts.rs`
 (which withholds the mapping from any modifier chord, Shift included, unlike the other named-key
 bindings on that gate), and the Ctrl+Shift+Delete arm of the Control block in `shortcut` (which
 withholds the clear from every other modifier combination, Control without Shift included).
@@ -814,6 +816,10 @@ withholds the clear from every other modifier combination, Control without Shift
 - `deleting_the_last_song_removes_the_empty_saved_list_and_its_playlists_row` (in `src/ui/tests/removal_tests.rs`)
 - `clearing_a_saved_lists_songs_remains_one_shot` (in `src/ui/tests/removal_tests.rs`)
 - `deleting_a_row_outside_a_saved_list_leaves_saved_lists_untouched` (in `src/ui/tests/removal_tests.rs`)
+- `every_command_parses_back_from_its_wire_line` (in `src/ipc/tests.rs`)
+- `each_command_maps_to_its_player_message` (in `src/ipc/tests.rs`)
+- `an_unknown_or_malformed_line_is_refused` (in `src/ipc/tests.rs`)
+- `an_accepted_reply_is_not_a_refusal` (in `src/ipc/tests.rs`)
 
 ## Browse row context menu
 

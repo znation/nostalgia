@@ -24,8 +24,9 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// commands open their transient menus, the file-info and preferences
 /// commands toggle their transient panels, the jump-time, jump-file, and about
 /// commands toggle their transient panels, the save-list and save-preset
-/// commands toggle their naming panels, the search and catalog-search commands
-/// submit a browse query, and the repeat, shuffle,
+/// commands toggle their naming panels, the remove-selected and remove-all
+/// commands run the Delete and Ctrl+Shift+Delete row edits, the search and
+/// catalog-search commands submit a browse query, and the repeat, shuffle,
 /// stop-after-current, manual-advance, always-on-top, time-display, and
 /// autoscroll commands toggle their flags, the eq-processing and eq-auto
 /// commands toggle the equalizer's processing and AUTO flags, the fade-stop command runs the
@@ -150,6 +151,11 @@ pub enum Command {
     /// Toggle the Save preset naming panel, like the equalizer pick list's
     /// `Save preset…` row.
     SavePreset,
+    /// Remove the showing **Songs** list's selected row, like Delete and the
+    /// row context menu's `Remove`.
+    RemoveSelected,
+    /// Clear the showing **Songs** list, like Ctrl+Shift+Delete.
+    RemoveAll,
     /// Toggle the equalizer's on/off processing flag, like the equalizer
     /// panel's ON button.
     EqProcessing,
@@ -210,6 +216,8 @@ impl Command {
             Self::CatalogSearch(query) => format!("catalog-search {query}"),
             Self::SaveList => "save-list".to_string(),
             Self::SavePreset => "save-preset".to_string(),
+            Self::RemoveSelected => "remove-selected".to_string(),
+            Self::RemoveAll => "remove-all".to_string(),
             Self::EqProcessing => "eq-processing".to_string(),
             Self::EqAuto => "eq-auto".to_string(),
         }
@@ -273,6 +281,8 @@ impl Command {
             Self::CatalogSearch(query) => Message::CatalogSearchRemote(query.clone()),
             Self::SaveList => Message::ToggleSaveList,
             Self::SavePreset => Message::ToggleSavePreset,
+            Self::RemoveSelected => Message::RemoveSelectedBrowse,
+            Self::RemoveAll => Message::RemoveAllBrowse,
             Self::EqProcessing => Message::ToggleEqualizer,
             Self::EqAuto => Message::ToggleEqAuto,
         }
@@ -296,7 +306,8 @@ impl Command {
 /// panels [`Command::FileInfo`], [`Command::Preferences`], [`Command::JumpTime`],
 /// [`Command::JumpFile`], and [`Command::About`], [`Command::EqProcessing`],
 /// [`Command::EqAuto`], [`Command::FadeStop`],
-/// [`Command::FirstTrack`], [`Command::LastTrack`], the relative seeks
+/// [`Command::FirstTrack`], [`Command::LastTrack`],
+/// [`Command::RemoveSelected`] and [`Command::RemoveAll`], the relative seeks
 /// [`Command::SeekBack`] and [`Command::SeekForward`], and the ten-song jumps
 /// [`Command::BackTen`] and [`Command::ForwardTen`], take no argument, like
 /// the other toggles. Surrounding
@@ -394,6 +405,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "about" => Command::About,
         "save-list" => Command::SaveList,
         "save-preset" => Command::SavePreset,
+        "remove-selected" => Command::RemoveSelected,
+        "remove-all" => Command::RemoveAll,
         "repeat" => Command::Repeat,
         "shuffle" => Command::Shuffle,
         "stop-after-current" => Command::StopAfterCurrent,

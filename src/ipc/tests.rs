@@ -65,6 +65,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::CatalogSearch("catalog hit".to_string()),
         Command::SaveList,
         Command::SavePreset,
+        Command::RemoveSelected,
+        Command::RemoveAll,
         Command::EqProcessing,
         Command::EqAuto,
     ];
@@ -231,6 +233,14 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::SavePreset.message(),
         Message::ToggleSavePreset
+    ));
+    assert!(matches!(
+        Command::RemoveSelected.message(),
+        Message::RemoveSelectedBrowse
+    ));
+    assert!(matches!(
+        Command::RemoveAll.message(),
+        Message::RemoveAllBrowse
     ));
     assert!(matches!(
         Command::EqProcessing.message(),
@@ -514,6 +524,8 @@ fn an_unknown_or_malformed_line_is_refused() {
         "forward-10 3",
         "save-list now",
         "save-preset now",
+        "remove-selected now",
+        "remove-all now",
         "searchx",
         "catalog-searchx",
     ] {
@@ -550,6 +562,11 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok about\n", &Command::About), None);
     assert_eq!(refusal("ok save-list\n", &Command::SaveList), None);
     assert_eq!(refusal("ok save-preset\n", &Command::SavePreset), None);
+    assert_eq!(
+        refusal("ok remove-selected\n", &Command::RemoveSelected),
+        None
+    );
+    assert_eq!(refusal("ok remove-all\n", &Command::RemoveAll), None);
     assert_eq!(refusal("ok eq-processing\n", &Command::EqProcessing), None);
     assert_eq!(refusal("ok eq-auto\n", &Command::EqAuto), None);
     assert_eq!(
