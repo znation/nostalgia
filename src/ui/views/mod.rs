@@ -105,14 +105,12 @@ pub use preferences::{
 };
 pub use resize_grip::view_resize_grip;
 pub use save_list::{
-    SAVE_LIST_COLON_NAME_NOTE, SAVE_LIST_EMPTY_NAME_NOTE, SAVE_LIST_INPUT_ID,
-    SAVE_LIST_LINE_BREAK_NAME_NOTE, SAVE_LIST_NO_SUCH_NOTE, SAVE_LIST_SYNC_AUTH_NOTE,
+    SAVE_LIST_INPUT_ID, SAVE_LIST_NO_SUCH_NOTE, SAVE_LIST_SYNC_AUTH_NOTE,
     SAVE_LIST_SYNC_FAILED_NOTE, SAVE_LIST_SYNC_SAVING_NOTE, SAVE_LIST_SYNC_SUCCESS_NOTE,
     view_save_list_overlay,
 };
 pub use save_preset::{
-    BUILT_IN_NAME_NOTE, COLON_NAME_NOTE, EMPTY_NAME_NOTE, LINE_BREAK_NAME_NOTE,
-    NO_SUCH_PRESET_NOTE, SAVE_PRESET_INPUT_ID, view_save_preset_overlay,
+    BUILT_IN_NAME_NOTE, NO_SUCH_PRESET_NOTE, SAVE_PRESET_INPUT_ID, view_save_preset_overlay,
 };
 pub use seek_bar::view_seek_bar;
 pub use shade::view_shade_strip;

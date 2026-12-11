@@ -257,7 +257,11 @@ fn jump_time_element() -> Element<'static, Message> {
 
 fn save_preset_element() -> Element<'static, Message> {
     let base: Element<'_, Message> = fill_base();
-    super::super::view_save_preset_overlay(base, "Very Fuzzed", Some(super::super::EMPTY_NAME_NOTE))
+    super::super::view_save_preset_overlay(
+        base,
+        "Very Fuzzed",
+        Some(crate::ui::naming::EMPTY_NAME_NOTE),
+    )
 }
 
 fn save_list_element() -> Element<'static, Message> {
@@ -265,7 +269,7 @@ fn save_list_element() -> Element<'static, Message> {
     super::super::view_save_list_overlay(
         base,
         "Morning Drive",
-        Some(super::super::save_list::SAVE_LIST_EMPTY_NAME_NOTE),
+        Some(crate::ui::naming::EMPTY_NAME_NOTE),
     )
 }
 
@@ -833,7 +837,7 @@ fn save_preset_overlay_draws_its_heading_note_and_buttons() {
     let texts: Vec<&str> = capture.texts().collect();
     for expected in [
         "SAVE PRESET",
-        super::super::EMPTY_NAME_NOTE,
+        crate::ui::naming::EMPTY_NAME_NOTE,
         "Save",
         "Delete",
         "Close",
@@ -854,7 +858,7 @@ fn save_preset_overlay_without_a_note_draws_no_note() {
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
     let texts: Vec<&str> = capture.texts().collect();
     assert!(
-        !texts.contains(&super::super::EMPTY_NAME_NOTE),
+        !texts.contains(&crate::ui::naming::EMPTY_NAME_NOTE),
         "a fresh panel must not pre-draw the empty-name note: {texts:?}"
     );
 }

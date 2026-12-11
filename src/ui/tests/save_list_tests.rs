@@ -358,7 +358,7 @@ fn save_list_submitted_refuses_empty_colon_and_closed_panels() {
     assert!(player.save_list_open);
     assert_eq!(
         player.save_list_note,
-        Some(views::SAVE_LIST_EMPTY_NAME_NOTE)
+        Some(crate::ui::naming::EMPTY_NAME_NOTE)
     );
     assert!(player.saved_playlists.is_empty());
 
@@ -370,7 +370,7 @@ fn save_list_submitted_refuses_empty_colon_and_closed_panels() {
     assert!(player.save_list_open);
     assert_eq!(
         player.save_list_note,
-        Some(views::SAVE_LIST_COLON_NAME_NOTE)
+        Some(crate::ui::naming::COLON_NAME_NOTE)
     );
     assert!(player.saved_playlists.is_empty());
 
@@ -382,7 +382,7 @@ fn save_list_submitted_refuses_empty_colon_and_closed_panels() {
     assert!(player.save_list_open);
     assert_eq!(
         player.save_list_note,
-        Some(views::SAVE_LIST_LINE_BREAK_NAME_NOTE)
+        Some(crate::ui::naming::LINE_BREAK_NAME_NOTE)
     );
     assert!(player.saved_playlists.is_empty());
 
@@ -541,7 +541,7 @@ fn delete_list_submitted_refuses_blank_colon_line_break_and_unknown_names() {
     assert!(player.save_list_open);
     assert_eq!(
         player.save_list_note,
-        Some(views::SAVE_LIST_EMPTY_NAME_NOTE)
+        Some(crate::ui::naming::EMPTY_NAME_NOTE)
     );
     assert_eq!(player.saved_playlists.len(), 1);
 
@@ -553,7 +553,7 @@ fn delete_list_submitted_refuses_blank_colon_line_break_and_unknown_names() {
     assert!(player.save_list_open);
     assert_eq!(
         player.save_list_note,
-        Some(views::SAVE_LIST_COLON_NAME_NOTE)
+        Some(crate::ui::naming::COLON_NAME_NOTE)
     );
     assert_eq!(player.saved_playlists.len(), 1);
 
@@ -565,7 +565,7 @@ fn delete_list_submitted_refuses_blank_colon_line_break_and_unknown_names() {
     assert!(player.save_list_open);
     assert_eq!(
         player.save_list_note,
-        Some(views::SAVE_LIST_LINE_BREAK_NAME_NOTE)
+        Some(crate::ui::naming::LINE_BREAK_NAME_NOTE)
     );
     assert_eq!(player.saved_playlists.len(), 1);
 

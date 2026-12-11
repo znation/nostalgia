@@ -11,10 +11,8 @@
 use iced::Task;
 
 use crate::equalizer::CustomPreset;
-use crate::ui::views::{
-    BUILT_IN_NAME_NOTE, COLON_NAME_NOTE, EMPTY_NAME_NOTE, LINE_BREAK_NAME_NOTE,
-    NO_SUCH_PRESET_NOTE, SAVE_PRESET_INPUT_ID,
-};
+use crate::ui::naming;
+use crate::ui::views::{BUILT_IN_NAME_NOTE, NO_SUCH_PRESET_NOTE, SAVE_PRESET_INPUT_ID};
 use crate::ui::{Message, WinampPlayer};
 
 use super::window::toggle_window_shade;
@@ -77,24 +75,13 @@ pub(in crate::ui) fn save_preset_submitted(player: &mut WinampPlayer) -> Task<Me
     if !player.save_preset_open {
         return Task::none();
     }
-    let name = player.save_preset_name.trim();
-    if name.is_empty() {
-        player.save_preset_note = Some(EMPTY_NAME_NOTE);
-        return Task::none();
-    }
-    if name.contains(':') {
-        player.save_preset_note = Some(COLON_NAME_NOTE);
-        return Task::none();
-    }
-    // A `\n` or `\r` in the name would split the row's
-    // `eq_custom_preset=<name>:<curve>` line in two in the saved file and
-    // let the name's tail be read as settings lines of its own, so the
-    // save refuses it like a colon name (the file writer's flatten guard
-    // in `to_text` stays as defense in depth over this seam).
-    if name.contains(['\n', '\r']) {
-        player.save_preset_note = Some(LINE_BREAK_NAME_NOTE);
-        return Task::none();
-    }
+    let name = match naming::checked_name(&player.save_preset_name) {
+        Ok(name) => name,
+        Err(note) => {
+            player.save_preset_note = Some(note);
+            return Task::none();
+        }
+    };
     if crate::equalizer::PRESETS
         .iter()
         .any(|preset| preset.name.eq_ignore_ascii_case(name))
@@ -141,19 +128,13 @@ pub(in crate::ui) fn delete_preset_submitted(player: &mut WinampPlayer) -> Task<
     if !player.save_preset_open {
         return Task::none();
     }
-    let name = player.save_preset_name.trim();
-    if name.is_empty() {
-        player.save_preset_note = Some(EMPTY_NAME_NOTE);
-        return Task::none();
-    }
-    if name.contains(':') {
-        player.save_preset_note = Some(COLON_NAME_NOTE);
-        return Task::none();
-    }
-    if name.contains(['\n', '\r']) {
-        player.save_preset_note = Some(LINE_BREAK_NAME_NOTE);
-        return Task::none();
-    }
+    let name = match naming::checked_name(&player.save_preset_name) {
+        Ok(name) => name,
+        Err(note) => {
+            player.save_preset_note = Some(note);
+            return Task::none();
+        }
+    };
     if crate::equalizer::PRESETS
         .iter()
         .any(|preset| preset.name.eq_ignore_ascii_case(name))

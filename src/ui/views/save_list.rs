@@ -10,25 +10,6 @@ use super::modal::{NamingPanel, view_naming_panel};
 /// The Save list box's widget id, so the panel can focus it on opening.
 pub const SAVE_LIST_INPUT_ID: &str = "nostalgia-save-list";
 
-/// The panel's empty-name note — the same word the Save preset panel shows
-/// for a blank box — named `SAVE_LIST_EMPTY_NAME_NOTE` beside the preset
-/// panel's so the two panels' exports cannot collide.
-pub const SAVE_LIST_EMPTY_NAME_NOTE: &str = "Type a name";
-
-/// The panel's note for a name containing `:`: Enter refuses it
-/// (`Use it without a colon`) for the same reason the Save preset panel
-/// does — the settings file's `user_playlist=<name>:<ids>` line uses the
-/// colon as its separator.
-pub const SAVE_LIST_COLON_NAME_NOTE: &str = "Use it without a colon";
-
-/// The panel's note for a name carrying a line break: Enter refuses it
-/// (`Use one line`), because the settings file is line-based and a name
-/// a multi-line paste put in the box would split the saved list's
-/// `user_playlist=` row in two — the same refusal, and the same note word,
-/// the Save preset panel shows (its constant is named without the
-/// `SAVE_LIST_` prefix so the exports cannot collide).
-pub const SAVE_LIST_LINE_BREAK_NAME_NOTE: &str = "Use one line";
-
 /// The panel's note for a name no saved list matches: the `Delete` button
 /// keeps the panel open with this note and deletes nothing, like the Save
 /// preset panel's `No such preset` note.

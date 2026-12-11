@@ -26,6 +26,7 @@ mod handlers;
 pub(crate) mod layout_capture;
 mod loading;
 mod message;
+mod naming;
 mod player;
 mod screen;
 mod shortcuts;

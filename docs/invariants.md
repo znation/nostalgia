@@ -3833,7 +3833,8 @@ name:
 
 **Enforced by.** `equalizer::CustomPreset` and `equalizer::PresetChoice`,
 `handlers::mixer::eq_preset_selected`, `handlers::save_preset::{toggle_save_preset,
-save_preset_name_changed, save_preset_submitted, delete_preset_submitted}`, `WinampPlayer::{custom_eq_presets, close_transient_panels,
+save_preset_name_changed, save_preset_submitted, delete_preset_submitted}`,
+`naming::checked_name`, `WinampPlayer::{custom_eq_presets, close_transient_panels,
 transient_panel_open, persist_settings_if_changed, adopt_saved_settings}`, `Settings`'s
 `eq_custom_presets` field and `settings::text`'s `eq_custom_preset` line handling, and
 `views::save_preset::view_save_preset_overlay`.
@@ -4042,7 +4043,8 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   The panel is modal and its flag is never persisted.
 
 **Enforced by.** `Settings::saved_playlists` and `settings::text`'s `user_playlist` line
-handling (`parse_user_playlist`, capped by `parse_ids_capped`), `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
+handling (`parse_user_playlist`, capped by `parse_ids_capped`),
+`naming::checked_name`, `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
 sync_into, save_list_synced, sync_failure_report, delete_list_submitted,
 delete_selected_saved_list, saved_playlist_index, user_playlist_selected,
 user_playlist_loaded,

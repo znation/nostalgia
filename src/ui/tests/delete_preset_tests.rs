@@ -51,7 +51,10 @@ fn delete_preset_submitted_refuses_empty_builtin_colon_and_unknown_names() {
     let _ = update(&mut player, Message::SavePresetNameChanged(String::new()));
     let _ = update(&mut player, Message::DeletePresetSubmitted);
     assert!(player.save_preset_open);
-    assert_eq!(player.save_preset_note, Some(views::EMPTY_NAME_NOTE));
+    assert_eq!(
+        player.save_preset_note,
+        Some(crate::ui::naming::EMPTY_NAME_NOTE)
+    );
     assert_eq!(player.custom_eq_presets.len(), 1);
 
     let _ = update(
@@ -60,7 +63,10 @@ fn delete_preset_submitted_refuses_empty_builtin_colon_and_unknown_names() {
     );
     let _ = update(&mut player, Message::DeletePresetSubmitted);
     assert!(player.save_preset_open);
-    assert_eq!(player.save_preset_note, Some(views::COLON_NAME_NOTE));
+    assert_eq!(
+        player.save_preset_note,
+        Some(crate::ui::naming::COLON_NAME_NOTE)
+    );
     assert_eq!(player.custom_eq_presets.len(), 1);
 
     let _ = update(
@@ -69,7 +75,10 @@ fn delete_preset_submitted_refuses_empty_builtin_colon_and_unknown_names() {
     );
     let _ = update(&mut player, Message::DeletePresetSubmitted);
     assert!(player.save_preset_open);
-    assert_eq!(player.save_preset_note, Some(views::LINE_BREAK_NAME_NOTE));
+    assert_eq!(
+        player.save_preset_note,
+        Some(crate::ui::naming::LINE_BREAK_NAME_NOTE)
+    );
     assert_eq!(player.custom_eq_presets.len(), 1);
 
     let _ = update(

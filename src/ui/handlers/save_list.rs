@@ -22,9 +22,9 @@ use crate::settings::SavedPlaylist;
 use crate::timeout::with_timeout;
 use crate::ui::browse::BrowseList;
 use crate::ui::loading::{FETCH_TIMEOUT, RequestGeneration, fetch_timeout_report};
+use crate::ui::naming;
 use crate::ui::views::{
-    SAVE_LIST_COLON_NAME_NOTE, SAVE_LIST_EMPTY_NAME_NOTE, SAVE_LIST_INPUT_ID,
-    SAVE_LIST_LINE_BREAK_NAME_NOTE, SAVE_LIST_NO_SUCH_NOTE, SAVE_LIST_SYNC_AUTH_NOTE,
+    SAVE_LIST_INPUT_ID, SAVE_LIST_NO_SUCH_NOTE, SAVE_LIST_SYNC_AUTH_NOTE,
     SAVE_LIST_SYNC_FAILED_NOTE, SAVE_LIST_SYNC_SAVING_NOTE, SAVE_LIST_SYNC_SUCCESS_NOTE,
 };
 use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
@@ -130,24 +130,13 @@ pub(in crate::ui) fn save_list_submitted(player: &mut WinampPlayer) -> Task<Mess
     if !player.save_list_open {
         return Task::none();
     }
-    let name = player.save_list_name.trim();
-    if name.is_empty() {
-        player.save_list_note = Some(SAVE_LIST_EMPTY_NAME_NOTE);
-        return Task::none();
-    }
-    if name.contains(':') {
-        player.save_list_note = Some(SAVE_LIST_COLON_NAME_NOTE);
-        return Task::none();
-    }
-    // A `\n` or `\r` in the name would split the row's
-    // `user_playlist=<name>:<ids>` line in two in the saved file and let
-    // the name's tail be read as settings lines of its own, so the save
-    // refuses it like a colon name (the file writer's flatten guard in
-    // `settings::text` stays as defense in depth over this seam).
-    if name.contains(['\n', '\r']) {
-        player.save_list_note = Some(SAVE_LIST_LINE_BREAK_NAME_NOTE);
-        return Task::none();
-    }
+    let name = match naming::checked_name(&player.save_list_name) {
+        Ok(name) => name,
+        Err(note) => {
+            player.save_list_note = Some(note);
+            return Task::none();
+        }
+    };
     let Some(songs) = saveable_songs(player) else {
         return Task::none();
     };
@@ -247,22 +236,16 @@ pub(in crate::ui) fn delete_list_submitted(player: &mut WinampPlayer) -> Task<Me
     if !player.save_list_open {
         return Task::none();
     }
-    let name = player.save_list_name.trim();
-    if name.is_empty() {
-        player.save_list_note = Some(SAVE_LIST_EMPTY_NAME_NOTE);
-        return Task::none();
-    }
-    if name.contains(':') {
-        player.save_list_note = Some(SAVE_LIST_COLON_NAME_NOTE);
-        return Task::none();
-    }
-    // A `\n` or `\r` in the name can never match a saved list — the writer
-    // flattens line breaks to spaces — but the note mirrors the save flow's
-    // `Use one line` instead of misleadingly reading `No such playlist`.
-    if name.contains(['\n', '\r']) {
-        player.save_list_note = Some(SAVE_LIST_LINE_BREAK_NAME_NOTE);
-        return Task::none();
-    }
+    // A line break can never match a saved list — the writer flattens line
+    // breaks to spaces — but the shared refusal keeps the save flow's
+    // `Use one line` note instead of misleadingly reading `No such playlist`.
+    let name = match naming::checked_name(&player.save_list_name) {
+        Ok(name) => name,
+        Err(note) => {
+            player.save_list_note = Some(note);
+            return Task::none();
+        }
+    };
     if let Some(index) = saved_playlist_index(player, name) {
         player.saved_playlists.remove(index);
         player.save_list_open = false;
