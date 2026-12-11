@@ -132,7 +132,7 @@ list rows or order, selection, typed query, search-active flag, or playback stat
 focused box edits the query exactly as a click does. Plain F and the Alt+F and Logo+F chords stay
 unbound, and every other Control chord except the player's own (Ctrl+Z, Ctrl+B, Ctrl+R,
 Ctrl+Shift+R, Ctrl+P, Ctrl+J, Ctrl+W, Ctrl+A, Ctrl+T, Ctrl+V, Ctrl+Shift+Delete, Ctrl+Up,
-Ctrl+Down, and Ctrl+F1) remains the window manager's. Shade mode builds no search box, so Ctrl+F there is a
+Ctrl+Down, Ctrl+S, and Ctrl+F1) remains the window manager's. Shade mode builds no search box, so Ctrl+F there is a
 no-op.
 
 **Enforced by.** `views::browse::BROWSE_SEARCH_ID` in `src/ui/views/browse.rs`, passed as the `id`
@@ -921,7 +921,7 @@ extended with the Page Up and Page Down one-page scrolling.
 **Guarantee.** The settings file's `key-<action>=<keysym>` rows may move a configurable classic
 binding or, with an empty value, unbind it. The action names are the settings keymap's table
 (`previous`, `play`, `pause`, `stop`, `fade-out`, `next`, `repeat`, `shuffle`, `always-on-top`,
-`time-display`, `equalizer-panel`, `preferences`, `jump-file`, `play-url`, `visualization-window`, `open-selected`, `back`, `remove-selected`,
+`time-display`, `equalizer-panel`, `preferences`, `jump-file`, `play-url`, `save-list`, `visualization-window`, `open-selected`, `back`, `remove-selected`,
 `scroll-top`, `scroll-bottom`, `scroll-page-down`, `scroll-page-up`, `reload-library`,
 `volume-up`, `volume-down`, `seek-backward`, `seek-forward`, `search`, `first-track`,
 `last-track`, `reverse-browse`, `randomize-browse`, `window-shade`, `jump-time`,
@@ -3666,6 +3666,11 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   is empty, loading, or failed — no panel opens, nothing is persisted, and no fetch is
   disturbed. This covers All Songs and Recently Played: their buffers (`all_songs`,
   `recently_played`) are not the shared one, so the press saves nothing there either.
+- Ctrl+S (Control held, without Shift, Alt, or Logo) is the `Save list` button's keyboard
+  route: it publishes `Message::ToggleSaveList`, so it opens and closes the panel exactly
+  like the button (restoring a shaded window before it opens). Ctrl+Shift+S, Alt+S, Logo+S,
+  Ctrl+Alt+S, and Ctrl+Logo+S leave the panel untouched; plain S and Shift+S still toggle
+  Shuffle.
 - `save_list_submitted` refuses an empty name inline (`Type a name`, panel stays open) and a
   name containing `:` (`Use it without a colon`, the settings line's separator), always with no
   save; a keystroke in the box clears the note. A save under a name equal case-insensitively to
@@ -3722,6 +3727,10 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 `browse::BrowseReply`'s re-check for `Message::UserPlaylistLoaded`.
 
 **Pinned by.**
+- `ctrl_s_opens_and_closes_the_save_list_panel` (in `src/ui/tests/save_list_tests.rs`)
+- `ctrl_s_is_a_noop_without_a_saveable_songs_list` (in `src/ui/tests/save_list_tests.rs`)
+- `message_for_maps_ctrl_s_to_save_list` (in `src/ui/shortcuts/tests.rs`)
+- `a_saved_save_list_chord_replaces_ctrl_s` (in `src/ui/shortcuts/tests.rs`)
 - `a_hung_saved_list_resolution_reports_a_failed_songs_list` (in `src/ui/tests/save_list_tests.rs`)
 - `the_saved_list_resolution_shares_the_browse_fetch_bound` (in `src/ui/tests/save_list_tests.rs`)
 - `user_playlist_lines_round_trip_and_skip_the_malformed_ones` (in `src/settings/tests.rs`)

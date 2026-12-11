@@ -731,6 +731,41 @@ fn message_for_maps_ctrl_j_to_jump_time() {
 }
 
 #[test]
+fn a_saved_save_list_chord_replaces_ctrl_s() {
+    let mut keymap = Keymap::default();
+    assert!(keymap.set("save-list", "ctrl+shift+y"));
+    assert!(matches!(
+        message_for_with(
+            &keymap,
+            key_pressed(
+                Key::Character("y".into()),
+                Modifiers::CTRL | Modifiers::SHIFT
+            )
+        ),
+        Some(Message::ToggleSaveList)
+    ));
+    assert!(
+        message_for_with(
+            &keymap,
+            key_pressed(Key::Character("s".into()), Modifiers::CTRL)
+        )
+        .is_none(),
+        "Ctrl+S must stop answering after the move"
+    );
+
+    let mut unbound = Keymap::default();
+    assert!(unbound.set("save-list", ""));
+    assert!(
+        message_for_with(
+            &unbound,
+            key_pressed(Key::Character("s".into()), Modifiers::CTRL)
+        )
+        .is_none(),
+        "an empty value must unbind Ctrl+S"
+    );
+}
+
+#[test]
 fn message_for_maps_ctrl_p_to_preferences() {
     for character in ["p", "P"] {
         assert_maps!(
@@ -804,6 +839,27 @@ fn message_for_maps_ctrl_l_to_play_url() {
     ] {
         assert_unbound!(Key::Character("l".into()), modifiers);
     }
+}
+
+#[test]
+fn message_for_maps_ctrl_s_to_save_list() {
+    for character in ["s", "S"] {
+        assert_maps!(
+            Key::Character(character.into()),
+            Modifiers::CTRL => Message::ToggleSaveList
+        );
+    }
+    for modifiers in [
+        Modifiers::ALT,
+        Modifiers::LOGO,
+        Modifiers::CTRL | Modifiers::SHIFT,
+        Modifiers::CTRL | Modifiers::ALT,
+        Modifiers::CTRL | Modifiers::LOGO,
+    ] {
+        assert_unbound!(Key::Character("s".into()), modifiers);
+    }
+    assert_maps!(Key::Character("s".into()), Modifiers::NONE => Message::ToggleShuffle);
+    assert_maps!(Key::Character("s".into()), Modifiers::SHIFT => Message::ToggleShuffle);
 }
 
 #[test]

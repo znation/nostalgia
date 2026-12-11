@@ -211,6 +211,10 @@ pub(crate) const ACTIONS: &[ActionDef] = &[
         defaults: &[controlled(character('l'))],
     },
     ActionDef {
+        name: "save-list",
+        defaults: &[controlled(character('s'))],
+    },
+    ActionDef {
         name: "open-selected",
         defaults: &[chord(named("enter"))],
     },

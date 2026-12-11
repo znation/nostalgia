@@ -110,6 +110,65 @@ fn the_save_list_panel_opens_empty_and_closes_the_other_panels() {
     assert_eq!(player.save_list_name, "");
 }
 
+// Ctrl+S is the `Save list` button's keyboard route: the mapped press opens
+// the same empty naming panel, a second press closes it, and a shaded player
+// restores before opening.
+#[test]
+fn ctrl_s_opens_and_closes_the_save_list_panel() {
+    use iced::keyboard::{Event, Key, Modifiers, key};
+
+    let (mut player, _state) = player_showing_songs();
+    let ctrl_s = |modifiers| Event::KeyPressed {
+        key: Key::Character("s".into()),
+        modified_key: Key::Character("s".into()),
+        physical_key: key::Physical::Code(key::Code::KeyS),
+        location: iced::keyboard::Location::Standard,
+        modifiers,
+        text: None,
+        repeat: false,
+    };
+
+    let message = super::shortcuts::message_for(ctrl_s(Modifiers::CTRL))
+        .expect("Ctrl+S must map to a message");
+    let _ = update(&mut player, message);
+    assert!(player.save_list_open);
+    assert_eq!(player.save_list_name, "");
+
+    let message = super::shortcuts::message_for(ctrl_s(Modifiers::CTRL))
+        .expect("Ctrl+S must map to a message");
+    let _ = update(&mut player, message);
+    assert!(!player.save_list_open);
+
+    player.shaded = true;
+    let message = super::shortcuts::message_for(ctrl_s(Modifiers::CTRL))
+        .expect("Ctrl+S must map to a message");
+    assert_message_schedules_work(&mut player, message);
+    assert!(!player.shaded);
+    assert!(player.save_list_open);
+}
+
+// The mapped press keeps the toggle's no-op guard: with no saveable shared
+// Songs list it schedules no focus work and opens no panel.
+#[test]
+fn ctrl_s_is_a_noop_without_a_saveable_songs_list() {
+    use iced::keyboard::{Event, Key, Modifiers, key};
+
+    let (mut player, _state) = test_player();
+    let ctrl_s = Event::KeyPressed {
+        key: Key::Character("s".into()),
+        modified_key: Key::Character("s".into()),
+        physical_key: key::Physical::Code(key::Code::KeyS),
+        location: iced::keyboard::Location::Standard,
+        modifiers: Modifiers::CTRL,
+        text: None,
+        repeat: false,
+    };
+    let message = super::shortcuts::message_for(ctrl_s).expect("Ctrl+S must map to a message");
+
+    assert_message_schedules_no_work(&mut player, message);
+    assert!(!player.save_list_open);
+}
+
 // Enter saves the showing list's song ids, in showing order, under the
 // trimmed name and closes the panel. The showing list is untouched.
 #[test]

@@ -372,6 +372,8 @@ song. Ctrl+W rolls the window up into shade mode and back, like the title
 bar's shade button. Ctrl+P opens and closes the Preferences panel exactly like the OPTIONS
 menu's `Preferences...` row, restoring a shaded window first. Ctrl+L opens and closes the Play
 URL panel exactly like the OPTIONS menu's `Play URL...` row, restoring a shaded window first.
+Ctrl+S opens and closes the Save list naming panel exactly like the browse row's `Save list`
+button, restoring a shaded window first.
 Ctrl+Shift+E opens and closes the separate visualization window exactly like the OPTIONS menu's
 `Visualization window: Shown/Hidden` row. Delete removes the selected song row from the showing songs list, like
 Winamp's playlist editor's Remove selected: a no-op with no selection or on any list the shared
@@ -530,7 +532,7 @@ read. The classic keyboard table is editable
 through `key-<action>=<keysym>` lines in the same file (a hand-edit: there is no menu row for it):
 the action names follow the classic keys — `next`, `previous`, `play`, `pause`, `stop`, `fade-out`,
 `repeat`, `shuffle`, `always-on-top`, `time-display`, `equalizer-panel`, `preferences`, `jump-file`,
-`play-url`,
+`play-url`, `save-list`,
 `visualization-window`,
 `open-selected`, `back`, `remove-selected`, `scroll-top`, `scroll-bottom`, `scroll-page-down`,
 `scroll-page-up`, `reload-library`, `volume-up`, `volume-down`, `seek-backward`, `seek-forward`,
