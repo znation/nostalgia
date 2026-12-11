@@ -204,9 +204,22 @@ mod tests {
         round.record("song-1", &songs);
         round.record("song-1", &songs);
         assert_eq!(round.played.len(), 1);
+        // A completed round leaves `played` holding just the recorded id too,
+        // so `ends_round` is what separates this from completion.
+        assert!(!round.ends_round(Some("song-1")));
         assert_eq!(
             round.pick(&songs, Some("song-1"), 0).as_deref(),
             Some("song-2")
+        );
+        // A repeat never stands in for an unplayed song: two plays of song-1
+        // and two of song-2 still leave song-3 outstanding.
+        round.record("song-2", &songs);
+        round.record("song-2", &songs);
+        assert_eq!(round.played.len(), 2);
+        assert!(!round.ends_round(Some("song-2")));
+        assert_eq!(
+            round.pick(&songs, Some("song-2"), 0).as_deref(),
+            Some("song-3")
         );
     }
 
