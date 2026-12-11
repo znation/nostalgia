@@ -47,19 +47,31 @@ pub const JUMP_FILE_PAGE_ROWS: isize = 5;
 /// all read that cached result, so the rows shown and the row Enter plays
 /// cannot drift.
 pub(crate) fn jump_file_matches(titles: &[String], query: &str) -> Vec<usize> {
+    jump_file_matches_within(titles, query, 0..titles.len())
+}
+
+/// [`jump_file_matches`] restricted to `candidates`, the source indices a
+/// previous query already matched. Every title matching an extended query
+/// also matches the shorter query it extends, so typing on can check only the
+/// previous matches instead of rescanning the whole list.
+fn jump_file_matches_within(
+    titles: &[String],
+    query: &str,
+    candidates: impl IntoIterator<Item = usize>,
+) -> Vec<usize> {
     #[cfg(test)]
     FILTER_RUNS.with(|count| count.set(count.get() + 1));
 
     let query = query.to_lowercase();
     let words: Vec<&str> = query.split_whitespace().collect();
-    titles
-        .iter()
-        .enumerate()
-        .filter(|(_, title)| {
-            let title = title.to_lowercase();
+    candidates
+        .into_iter()
+        .filter(|&index| {
+            #[cfg(test)]
+            TITLE_CHECKS.with(|count| count.set(count.get() + 1));
+            let title = titles[index].to_lowercase();
             words.iter().all(|word| title.contains(word))
         })
-        .map(|(index, _)| index)
         .collect()
 }
 
@@ -69,12 +81,20 @@ pub(crate) fn jump_file_matches(titles: &[String], query: &str) -> Vec<usize> {
 #[cfg(test)]
 thread_local! {
     static FILTER_RUNS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static TITLE_CHECKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// How many title lists the current test thread has filtered. Test-only.
 #[cfg(test)]
 pub(crate) fn filter_run_count() -> usize {
     FILTER_RUNS.with(std::cell::Cell::get)
+}
+
+/// How many titles the current test thread's filters have checked, so a test
+/// can prove an extended query checks only the previous matches. Test-only.
+#[cfg(test)]
+pub(crate) fn title_check_count() -> usize {
+    TITLE_CHECKS.with(std::cell::Cell::get)
 }
 
 /// One Jump to File match list, kept in the player so the view, the highlight
@@ -86,35 +106,38 @@ pub(crate) fn filter_run_count() -> usize {
 /// epochs count per list and two lists can carry the same number;
 /// `title_count` stands in for the titles' revision when a list is emptied at
 /// an unchanged epoch (see `BrowseList::clear`/`fail`), the same gap
-/// [`MatchListKey`] covers for the built rows.
+/// [`MatchListKey`] covers for the built rows. A query that extends the cached
+/// one checks only the cached matches: every title matching the longer query
+/// also matches its prefix, so the dropped titles cannot match.
 #[derive(Default)]
 pub(crate) struct MatchCache {
     key: Option<MatchCacheKey>,
+    query: String,
     matches: Vec<usize>,
 }
 
-/// What a [`MatchCache`] result was filtered from: everything that changes
-/// the matching indices.
+/// What a [`MatchCache`] result was filtered from: the list revision. The
+/// query is kept separately in [`MatchCache`] because an extended query reuses
+/// the previous match list instead of invalidating it.
 struct MatchCacheKey {
     list: std::mem::Discriminant<CurrentView>,
     epoch: u64,
     title_count: usize,
-    query: String,
 }
 
 impl MatchCacheKey {
-    fn fits(&self, list: &CurrentView, epoch: u64, title_count: usize, query: &str) -> bool {
+    fn fits(&self, list: &CurrentView, epoch: u64, title_count: usize) -> bool {
         self.list == std::mem::discriminant(list)
             && self.epoch == epoch
             && self.title_count == title_count
-            && self.query == query
     }
 }
 
 impl MatchCache {
     /// Refreshes and returns the indices matching `query` over `titles`,
-    /// filtering only when `list`, `epoch`, the title count, or `query`
-    /// differs from the cached key.
+    /// filtering only when the list revision or `query` changed. A query that
+    /// starts with the cached one narrows the cached matches instead of
+    /// rescanning every title, so typing on stays cheap.
     pub(crate) fn matches(
         &mut self,
         list: &CurrentView,
@@ -122,18 +145,28 @@ impl MatchCache {
         epoch: u64,
         query: &str,
     ) -> &[usize] {
-        if !self
+        let same_revision = self
             .key
             .as_ref()
-            .is_some_and(|key| key.fits(list, epoch, titles.len(), query))
-        {
+            .is_some_and(|key| key.fits(list, epoch, titles.len()));
+        if !same_revision {
             self.matches = jump_file_matches(titles, query);
+            self.query.clear();
+            self.query.push_str(query);
             self.key = Some(MatchCacheKey {
                 list: std::mem::discriminant(list),
                 epoch,
                 title_count: titles.len(),
-                query: query.to_string(),
             });
+        } else if query != self.query {
+            let previous = std::mem::take(&mut self.matches);
+            self.matches = if query.starts_with(self.query.as_str()) {
+                jump_file_matches_within(titles, query, previous)
+            } else {
+                jump_file_matches(titles, query)
+            };
+            self.query.clear();
+            self.query.push_str(query);
         }
         &self.matches
     }
@@ -149,7 +182,7 @@ impl MatchCache {
     ) -> Option<&[usize]> {
         self.key
             .as_ref()
-            .filter(|key| key.fits(list, epoch, title_count, query))
+            .filter(|key| key.fits(list, epoch, title_count) && self.query == query)
             .map(|_| self.matches.as_slice())
     }
 }

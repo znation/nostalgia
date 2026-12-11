@@ -3,7 +3,7 @@
 
 use super::super::jump_file::{
     JUMP_FILE_LIST_HEIGHT, MatchCache, filter_run_count, jump_file_matches, match_list_build_count,
-    match_row_build_count,
+    match_row_build_count, title_check_count,
 };
 use super::super::{
     JUMP_FILE_LIST_PADDING, JUMP_FILE_PAGE_ROWS, JUMP_FILE_ROW_HEIGHT, JUMP_FILE_ROW_SPACING,
@@ -310,6 +310,46 @@ fn empty_and_no_match_lists_have_their_own_wording() {
 // A highlight move must reuse the player's filtered match list instead of
 // rescanning every title. The view is handed that cache when it is current
 // for this list revision and query, and filters itself when it is not.
+#[test]
+fn extending_a_query_filters_only_the_previous_matches() {
+    use crate::ui::CurrentView;
+
+    let titles: Vec<String> = ["Opening", "Middle", "Closing", "Ending"]
+        .iter()
+        .map(|title| title.to_string())
+        .collect();
+    let mut cache = MatchCache::default();
+    assert_eq!(
+        cache.matches(&CurrentView::Songs, &titles, 3, "ing"),
+        &[0, 2, 3],
+        "the first query matches the three titles containing ing"
+    );
+
+    let before = title_check_count();
+    assert_eq!(
+        cache.matches(&CurrentView::Songs, &titles, 3, "ing c"),
+        &[2],
+        "only Closing contains both ing and c"
+    );
+    assert_eq!(
+        title_check_count() - before,
+        3,
+        "an extended query checks only the three previous matches"
+    );
+
+    let before = title_check_count();
+    assert_eq!(
+        cache.matches(&CurrentView::Songs, &titles, 3, "ing"),
+        &[0, 2, 3],
+        "the shortened query matches the three titles containing ing"
+    );
+    assert_eq!(
+        title_check_count() - before,
+        4,
+        "a shortened query checks every title again"
+    );
+}
+
 #[test]
 fn a_current_match_cache_saves_the_view_from_filtering_again() {
     use crate::ui::CurrentView;

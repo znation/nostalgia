@@ -3781,7 +3781,9 @@ preview:
   (`views::jump_file::MatchCache`), keyed by the showing list, its epoch, its title count, and the
   query. The view (through `MatchCache::current`), the highlight moves, and the submit handler read
   that one cached result, so the rows drawn and the row Enter plays agree without a highlight move
-  rescanning the whole title list; a changed query, list epoch, or title count filters again.
+  rescanning the whole title list. A query that starts with the cached one — the user typing on —
+  checks only the cached matches, because every title matching the longer query also matches its
+  prefix; any other changed query, list epoch, or title count filters the whole list again.
 - `views::jump_file::jump_file_row_label` prefixes a row with `index + 1`, the source position the
   same 0-based index has in the showing list, followed by `". "` and the cached title. Filtering
   therefore keeps each match's original number instead of renumbering the shown rows.
@@ -3837,6 +3839,7 @@ jump-file branch of `ui::screen::view`.
 - `row_and_buttons_publish_their_messages` (in `src/ui/views/tests/jump_file.rs`)
 - `empty_and_no_match_lists_have_their_own_wording` (in `src/ui/views/tests/jump_file.rs`)
 - `the_match_list_reuses_its_rows_until_the_filter_or_highlight_changes` (in `src/ui/views/tests/jump_file.rs`)
+- `extending_a_query_filters_only_the_previous_matches` (in `src/ui/views/tests/jump_file.rs`)
 - `a_moved_highlight_rebuilds_only_the_rows_whose_highlight_changed` (in `src/ui/views/tests/jump_file.rs`)
 - `message_for_maps_j_to_jump_file` (in `src/ui/shortcuts/tests.rs`)
 - `message_for_maps_ctrl_j_to_jump_time` (in `src/ui/shortcuts/tests.rs`)
