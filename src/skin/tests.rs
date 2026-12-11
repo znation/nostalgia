@@ -229,6 +229,32 @@ fn rejects_an_entry_over_the_size_cap_naming_it() {
     assert!(message.contains("size"), "{message}");
 }
 
+// The pack cap totals every entry's declared size, not just each entry's
+// own. A pack of individually legal entries that add past the total cap
+// must be refused before any of them is read or decoded.
+#[test]
+fn rejects_a_pack_whose_entries_add_up_over_the_total_size_cap() {
+    let chunk = vec![0u8; MAX_ENTRY_BYTES as usize];
+    let names: Vec<String> = (0..=MAX_TOTAL_BYTES / MAX_ENTRY_BYTES)
+        .map(|i| format!("{i}.bin"))
+        .collect();
+    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    for name in &names {
+        writer.start_file(name, options).unwrap();
+        writer.write_all(&chunk).unwrap();
+    }
+    let pack = writer.finish().unwrap().into_inner();
+    let error = Skin::load(&pack).unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("pack's declared size"), "{message}");
+    assert!(
+        message.contains(names.last().unwrap().as_str()),
+        "{message}"
+    );
+}
+
 fn temp_path(label: &str) -> std::path::PathBuf {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
