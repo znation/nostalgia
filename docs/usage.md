@@ -624,8 +624,8 @@ be running with an environment this shell does not share — and exits with stat
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
 `--next`, `--prev`, `--next-album`, `--prev-album`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--repeat`, `--shuffle`, `--always-on-top`,
-`--stop-after-current`, `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`, and
-`--seek <seconds>` each
+`--stop-after-current`, `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
+`--seek <seconds>`, and `--visualizer <spectrum|scope|off>` each
 send one command and exit with status 0. When no
 player answers, the
 command's one error line names the socket and the connection failure and exits with status 1.
@@ -645,8 +645,11 @@ flag exactly like Ctrl+V and its OPTIONS row (the one-shot is not saved), `manua
 the OPTIONS row's Manual playlist advance flag and is saved like Repeat and Shuffle, `volume` sets
 the same 0–100 level the
 slider shows, `balance` sets the same balance the slider shows with 0 hard
-left, 50 center, and 100 hard right, and `seek` moves the loaded preview to that many whole seconds from its start
-exactly as releasing the seek bar does. `playlist-window`, `visualization-window`, `repeat`,
+left, 50 center, and 100 hard right, `seek` moves the loaded preview to that many whole seconds from its start
+exactly as releasing the seek bar does, and `visualizer` selects the LCD's drawing exactly like clicking
+the visualizer row through its modes: `spectrum` for the analyzer bars, `scope` for the oscilloscope,
+and `off` for a hidden row that keeps the stored spectrum and its poll running. The choice is saved as
+the same `visualizer_mode=` value the row's click writes, so the next launch reopens on it. `playlist-window`, `visualization-window`, `repeat`,
 `shuffle`, `always-on-top`, `stop-after-current`, and `manual-advance` take no argument and refuse
 one in the same usage-error style as a
 malformed `volume` level. A seek past
@@ -656,3 +659,6 @@ Play, Pause, Stop, track selection, or URL play) is still reaching the backend i
 cannot revive a readout the Stop just cleared. `--seek` needs one non-negative whole number of
 seconds: a missing value, a clock-style `1:35`, a negative number, or a value followed by an
 extra argument prints a usage error and exits with status 2 without contacting the player.
+`--visualizer` needs exactly one of `spectrum`, `scope`, or `off`: a missing or unknown word, or a
+word followed by an extra argument, prints the same usage error and exits with status 2 without
+contacting the player.

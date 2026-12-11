@@ -9,6 +9,7 @@
 use std::ffi::OsString;
 
 use crate::ipc::Command;
+use crate::settings::VisualizerMode;
 
 /// What the process should do for its command-line arguments.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,6 +35,10 @@ pub enum CliAction {
     /// whole number of seconds. `value` is the argument as typed, lossily
     /// rendered, or `None` when the flag ended the line.
     SeekArgument(Option<String>),
+    /// `--visualizer` without a mode, or with one that is not one of the three
+    /// accepted words. `value` is the argument as typed, lossily rendered, or
+    /// `None` when the flag ended the line.
+    VisualizerArgument(Option<String>),
     /// An argument that is not a recognized flag.
     Unrecognized(String),
     /// A recognized flag followed by another argument, which this program
@@ -67,6 +72,7 @@ Remote control (sent to the running player):
   --volume <0-100>
   --balance <0-100>
   --seek <seconds>
+  --visualizer <spectrum|scope|off>
 
 Environment:
   APPLE_MUSIC_DEVELOPER_TOKEN  Starts MusicKit sign-in when set
@@ -105,6 +111,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--volume" => return volume_action(&first, args),
         "--balance" => return balance_action(&first, args),
         "--seek" => return seek_action(&first, args),
+        "--visualizer" => return visualizer_action(&first, args),
         _ => return CliAction::Unrecognized(first),
     };
     // A recognized flag takes the rest of the line with it. Naming the second
@@ -189,6 +196,27 @@ fn seek_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliActio
     }
 }
 
+/// Parses `--visualizer` and the argument after it: one of the three saved
+/// mode words is a [`CliAction::Remote`] visualizer command, a missing or
+/// unusable word is [`CliAction::VisualizerArgument`], and an argument after
+/// the word is the same extra-argument error every other flag reports.
+fn visualizer_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::VisualizerArgument(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let Some(mode) = VisualizerMode::from_key(&value) else {
+        return CliAction::VisualizerArgument(Some(value));
+    };
+    match args.next() {
+        Some(extra) => CliAction::ExtraArgument {
+            flag: flag.to_string(),
+            extra: extra.to_string_lossy().into_owned(),
+        },
+        None => CliAction::Remote(Command::Visualizer(mode)),
+    }
+}
+
 /// The two-line error printed for an unrecognized argument.
 ///
 /// The argument is the process's own command line, echoed to the terminal
@@ -246,6 +274,17 @@ pub fn seek_argument_text(value: &Option<String>) -> String {
         None => error_text("--seek needs a non-negative whole number of seconds"),
         Some(value) => error_text(&format!(
             "--seek takes a non-negative whole number of seconds, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--visualizer` without a usable mode, with
+/// its typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn visualizer_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--visualizer needs one of spectrum, scope, or off"),
+        Some(value) => error_text(&format!(
+            "--visualizer takes spectrum, scope, or off, not {value:?}"
         )),
     }
 }
@@ -431,6 +470,30 @@ mod tests {
     }
 
     #[test]
+    fn visualizer_takes_one_of_the_three_saved_mode_words() {
+        assert_eq!(
+            run(&["--visualizer", "spectrum"]),
+            CliAction::Remote(Command::Visualizer(VisualizerMode::Spectrum))
+        );
+        assert_eq!(
+            run(&["--visualizer", "scope"]),
+            CliAction::Remote(Command::Visualizer(VisualizerMode::Scope))
+        );
+        assert_eq!(
+            run(&["--visualizer", "off"]),
+            CliAction::Remote(Command::Visualizer(VisualizerMode::Off))
+        );
+        for value in ["loud", "Spectrum", "spectrum,scope", ""] {
+            assert_eq!(
+                run(&["--visualizer", value]),
+                CliAction::VisualizerArgument(Some(value.to_string())),
+                "{value:?}"
+            );
+        }
+        assert_eq!(run(&["--visualizer"]), CliAction::VisualizerArgument(None));
+    }
+
+    #[test]
     fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         assert_eq!(
             run(&["--next", "now"]),
@@ -451,6 +514,13 @@ mod tests {
             CliAction::ExtraArgument {
                 flag: "--seek".into(),
                 extra: "43".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--visualizer", "scope", "extra"]),
+            CliAction::ExtraArgument {
+                flag: "--visualizer".into(),
+                extra: "extra".into(),
             }
         );
         assert_eq!(
@@ -510,6 +580,17 @@ mod tests {
     }
 
     #[test]
+    fn visualizer_argument_text_names_the_rule_and_the_typed_value() {
+        let missing = visualizer_argument_text(&None);
+        assert!(missing.contains("--visualizer"));
+        assert!(missing.contains("spectrum, scope, or off"), "{missing}");
+        let refused = visualizer_argument_text(&Some("loud".to_string()));
+        assert!(refused.contains("\"loud\""), "{refused}");
+        assert!(refused.contains("spectrum, scope, or off"), "{refused}");
+        assert_eq!(refused.lines().count(), 2);
+    }
+
+    #[test]
     fn help_text_names_every_flag_and_variable() {
         for needle in [
             "--help",
@@ -535,6 +616,7 @@ mod tests {
             "--volume",
             "--balance",
             "--seek",
+            "--visualizer",
             "APPLE_MUSIC_DEVELOPER_TOKEN",
             "NOSTALGIA_SETTINGS_PATH",
         ] {

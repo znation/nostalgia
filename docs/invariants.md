@@ -2243,6 +2243,7 @@ arm those controls press.
 - `toggle_visualizer_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `saved_visualizer_visibility_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `cycled_visualizer_mode_reaches_the_saved_snapshot_and_restores` (in `src/ui/tests/toggle_persist_tests.rs`)
+- `remote_visualizer_mode_reaches_the_saved_snapshot_and_restores` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `toggle_panels_reach_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `saved_panel_visibility_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `shaded_eq_toggle_saves_nothing` (in `src/ui/tests/toggle_persist_tests.rs`)
@@ -4076,7 +4077,14 @@ command takes one whole number from 0 to 100 (0 hard left, 50 center, 100 hard r
 from its wire line `balance <level>`, and maps to `Message::BalanceChange` with the level scaled as
 `f32::from(level) / 50.0 - 1.0`, the same message the balance slider sends, so a remote balance
 reaches the backend and is saved through the local path; a missing, above-100, negative,
-fractional, or extra argument is refused like a malformed `volume` level. When a client cannot resolve a socket path at all,
+fractional, or extra argument is refused like a malformed `volume` level. The `visualizer`
+command takes exactly one of the three words the settings file stores — `spectrum`, `scope`, or
+`off` — through `VisualizerMode::from_key`, so the wire words cannot drift from the saved
+`visualizer_mode=` values. It parses back from its wire line `visualizer <word>` and maps to
+`Message::SetVisualizerMode`, which `handlers::playback::set_visualizer_mode` applies to the same
+two display flags the row's cycle writes through it, so `off` keeps the stored spectrum and its
+poll; a missing or unknown word, or an argument after it, is refused in the same one-line style
+as a malformed `volume` level. When a client cannot resolve a socket path at all,
 its one line reports that no player is reachable and names `XDG_RUNTIME_DIR`,
 `NOSTALGIA_SETTINGS_PATH`, `XDG_CONFIG_HOME`, and `HOME` as the variables that resolve one; it
 does not claim no player is running, since the player may be running with an environment this
@@ -4126,6 +4134,10 @@ CLI flags.
 - `remote_manual_advance_command_flips_the_shared_flag` (in `src/ui/tests/transport_tests.rs`)
 - `remote_always_on_top_command_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/window_tests.rs`)
 - `a_malformed_seek_is_refused` (in `src/ipc.rs`)
+- `visualizer_takes_one_of_the_three_saved_mode_words` (in `src/cli.rs`)
+- `visualizer_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
+- `a_visualizer_mode_is_one_of_the_three_saved_words` (in `src/ipc.rs`)
+- `set_visualizer_mode_selects_each_drawing_and_keeps_the_spectrum` (in `src/ui/tests/panels_tests.rs`)
 - `remote_seek_seeks_a_loaded_preview_once` (in `src/ui/tests/seek_preview_tests.rs`)
 - `remote_seek_without_a_loaded_preview_does_nothing` (in `src/ui/tests/seek_preview_tests.rs`)
 - `remote_seek_during_a_transport_transition_does_nothing` (in `src/ui/tests/seek_preview_tests.rs`)

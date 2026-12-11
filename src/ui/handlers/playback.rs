@@ -14,6 +14,7 @@ use std::sync::atomic::Ordering;
 use iced::Task;
 
 use crate::library::Song;
+use crate::settings::VisualizerMode;
 use crate::state::AppState;
 use crate::ui::loading::{
     PLAY_TIMEOUT, RequestGeneration, play_failure_report, play_into, transport_into,
@@ -196,15 +197,26 @@ pub(in crate::ui) fn toggle_visualizer(player: &mut WinampPlayer) -> Task<Messag
     Task::none()
 }
 
+/// Select the LCD's drawing exactly: the spectrum's bars, the oscilloscope,
+/// or hidden. It writes only the two display flags [`WinampPlayer::visualizer_mode`]
+/// reads and schedules no work, so the stored spectrum and its poll keep
+/// running while the visualizer is hidden.
+pub(in crate::ui) fn set_visualizer_mode(
+    player: &mut WinampPlayer,
+    mode: VisualizerMode,
+) -> Task<Message> {
+    player.visualizer_visible = mode.visible();
+    player.visualizer_scope = mode == VisualizerMode::Scope;
+    Task::none()
+}
+
 /// The visualizer row's click: advances the LCD's drawing through
 /// spectrum → oscilloscope → hidden and back to spectrum. It touches no
 /// playback state, clears no stored spectrum, and schedules no work, so the
 /// poll keeps updating the levels while the visualizer is hidden.
 pub(in crate::ui) fn cycle_visualizer(player: &mut WinampPlayer) -> Task<Message> {
     let next = player.visualizer_mode().next();
-    player.visualizer_visible = next.visible();
-    player.visualizer_scope = next == crate::settings::VisualizerMode::Scope;
-    Task::none()
+    set_visualizer_mode(player, next)
 }
 
 /// The OPTIONS menu's Autoscroll song name row: flips whether the Now Playing

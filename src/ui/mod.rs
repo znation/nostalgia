@@ -308,6 +308,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::ToggleTimeDisplay => handlers::playback::toggle_time_display(player),
         Message::ToggleVisualizer => handlers::playback::toggle_visualizer(player),
         Message::CycleVisualizerMode => handlers::playback::cycle_visualizer(player),
+        Message::SetVisualizerMode(mode) => handlers::playback::set_visualizer_mode(player, mode),
         Message::ToggleAutoscroll => handlers::playback::toggle_autoscroll(player),
         Message::TrackSelected { epoch, index } => {
             handlers::playback::track_selected(player, epoch, index)

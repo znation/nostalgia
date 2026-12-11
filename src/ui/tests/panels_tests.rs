@@ -437,3 +437,45 @@ fn cycle_visualizer_mode_walks_spectrum_scope_hidden() {
     assert_eq!(player.visualizer_mode(), VisualizerMode::Spectrum);
     assert_eq!(player.spectrum, Some(spectrum));
 }
+
+// The remote command selects each drawing exactly rather than cycling, sets
+// both display flags the mode reads, schedules no work, and keeps the stored
+// spectrum and its poll while hidden.
+#[test]
+fn set_visualizer_mode_selects_each_drawing_and_keeps_the_spectrum() {
+    let (mut player, state) = test_player();
+    state.blocking_lock().play();
+    let spectrum = recording_spectrum();
+    player.spectrum = Some(spectrum);
+    player.spectrum_peaks = Some(spectrum);
+
+    assert_message_schedules_no_work(
+        &mut player,
+        Message::SetVisualizerMode(VisualizerMode::Scope),
+    );
+    assert_eq!(player.visualizer_mode(), VisualizerMode::Scope);
+    assert!(player.visualizer_visible);
+    assert!(player.visualizer_scope);
+
+    assert_message_schedules_no_work(&mut player, Message::SetVisualizerMode(VisualizerMode::Off));
+    assert_eq!(player.visualizer_mode(), VisualizerMode::Off);
+    assert!(!player.visualizer_visible);
+    assert_eq!(
+        player.spectrum,
+        Some(spectrum),
+        "hiding must keep the stored spectrum"
+    );
+    assert!(
+        player.needs_spectrum_poll(),
+        "hiding must leave the spectrum poll running"
+    );
+
+    assert_message_schedules_no_work(
+        &mut player,
+        Message::SetVisualizerMode(VisualizerMode::Spectrum),
+    );
+    assert_eq!(player.visualizer_mode(), VisualizerMode::Spectrum);
+    assert!(player.visualizer_visible);
+    assert!(!player.visualizer_scope);
+    assert_eq!(player.spectrum, Some(spectrum));
+}

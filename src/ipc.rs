@@ -17,6 +17,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
 
+use crate::settings::VisualizerMode;
 use crate::ui::Message;
 
 /// The socket file's name inside the runtime (or settings) directory.
@@ -79,6 +80,9 @@ pub enum Command {
     Balance(u8),
     /// Seek the loaded preview to a whole number of seconds from its start.
     Seek(u64),
+    /// Select the LCD visualizer's drawing: the spectrum's bars, the
+    /// oscilloscope, or hidden.
+    Visualizer(VisualizerMode),
 }
 
 impl Command {
@@ -106,6 +110,7 @@ impl Command {
             Self::Volume(level) => format!("volume {level}"),
             Self::Balance(level) => format!("balance {level}"),
             Self::Seek(seconds) => format!("seek {seconds}"),
+            Self::Visualizer(mode) => format!("visualizer {}", mode.key()),
         }
     }
 
@@ -138,6 +143,7 @@ impl Command {
             // the wire uses 0–100 with 50 as the center the slider snaps to.
             Self::Balance(level) => Message::BalanceChange(f32::from(level) / 50.0 - 1.0),
             Self::Seek(seconds) => Message::RemoteSeek(seconds),
+            Self::Visualizer(mode) => Message::SetVisualizerMode(mode),
         }
     }
 }
@@ -146,7 +152,8 @@ impl Command {
 ///
 /// The grammar is one command per line: a lower-case command name, for
 /// [`Command::Volume`] and [`Command::Balance`] one whole-number level from 0
-/// to 100, and for [`Command::Seek`] one non-negative whole number of seconds. Surrounding
+/// to 100, for [`Command::Seek`] one non-negative whole number of seconds, and
+/// for [`Command::Visualizer`] one of the three mode words. Surrounding
 /// whitespace (including the client's trailing newline) is ignored, but a
 /// missing or extra argument is refused rather than guessed at, so a garbled
 /// line cannot act as a different command.
@@ -156,7 +163,8 @@ impl Command {
 /// Returns the reason the line is not a command, ready to send back to the
 /// client: an empty line, an unknown command name, a volume or balance level
 /// that is not a whole number from 0 to 100, a seek position that is not a non-negative
-/// whole number of seconds, or an argument after a command that takes none.
+/// whole number of seconds, a visualizer mode that is not one of the three
+/// accepted words, or an argument after a command that takes none.
 pub fn parse_line(line: &str) -> Result<Command, String> {
     let mut parts = line.split_whitespace();
     let Some(name) = parts.next() else {
@@ -215,6 +223,17 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
                 format!("seek position {value:?} is not a non-negative whole number of seconds")
             })?;
             Command::Seek(seconds)
+        }
+        "visualizer" => {
+            let Some(value) = parts.next() else {
+                return Err("visualizer needs one of spectrum, scope, or off".to_string());
+            };
+            let Some(mode) = VisualizerMode::from_key(value) else {
+                return Err(format!(
+                    "visualizer mode {value:?} is not one of spectrum, scope, or off"
+                ));
+            };
+            Command::Visualizer(mode)
         }
         other => return Err(format!("unknown command {other:?}")),
     };
@@ -695,6 +714,9 @@ mod tests {
             Command::Balance(100),
             Command::Seek(0),
             Command::Seek(42),
+            Command::Visualizer(VisualizerMode::Spectrum),
+            Command::Visualizer(VisualizerMode::Scope),
+            Command::Visualizer(VisualizerMode::Off),
         ];
         for command in commands {
             assert_eq!(parse_line(&command.line()), Ok(command), "{command:?}");
@@ -760,6 +782,16 @@ mod tests {
             Message::RemoteSeek(seconds) => assert_eq!(seconds, 42),
             other => panic!("seek mapped to {other:?}"),
         }
+        for mode in [
+            VisualizerMode::Spectrum,
+            VisualizerMode::Scope,
+            VisualizerMode::Off,
+        ] {
+            assert!(
+                matches!(Command::Visualizer(mode).message(), Message::SetVisualizerMode(selected) if selected == mode),
+                "{mode:?}"
+            );
+        }
     }
 
     #[test]
@@ -806,6 +838,29 @@ mod tests {
     }
 
     #[test]
+    fn a_visualizer_mode_is_one_of_the_three_saved_words() {
+        for (word, mode) in [
+            ("spectrum", VisualizerMode::Spectrum),
+            ("scope", VisualizerMode::Scope),
+            ("off", VisualizerMode::Off),
+        ] {
+            assert_eq!(
+                parse_line(&format!("visualizer {word}")),
+                Ok(Command::Visualizer(mode)),
+                "{word}"
+            );
+        }
+        for line in [
+            "visualizer",
+            "visualizer loud",
+            "visualizer Scope",
+            "visualizer scope extra",
+        ] {
+            assert!(parse_line(line).is_err(), "{line:?}");
+        }
+    }
+
+    #[test]
     fn an_unknown_or_malformed_line_is_refused() {
         for line in [
             "",
@@ -832,6 +887,13 @@ mod tests {
         );
         assert_eq!(refusal("ok manual-advance\n", Command::ManualAdvance), None);
         assert_eq!(refusal("ok seek 42\n", Command::Seek(42)), None);
+        assert_eq!(
+            refusal(
+                "ok visualizer scope\n",
+                Command::Visualizer(VisualizerMode::Scope)
+            ),
+            None
+        );
     }
 
     #[test]

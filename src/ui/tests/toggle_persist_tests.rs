@@ -138,6 +138,37 @@ fn cycled_visualizer_mode_reaches_the_saved_snapshot_and_restores() {
     assert_eq!(player.saved_settings, scoped);
 }
 
+// The remote command is not a toggle: each of the three words saves exactly
+// that mode (Off included), and a saved scope restores as the oscilloscope.
+#[test]
+fn remote_visualizer_mode_reaches_the_saved_snapshot_and_restores() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    for mode in [
+        VisualizerMode::Scope,
+        VisualizerMode::Off,
+        VisualizerMode::Spectrum,
+    ] {
+        let _ = update(&mut player, Message::SetVisualizerMode(mode));
+        assert_eq!(
+            store.snapshots().last().unwrap().visualizer_mode(),
+            mode,
+            "{mode:?}"
+        );
+    }
+    assert_eq!(store.snapshots().len(), 3);
+
+    let mut scoped = Settings::default();
+    scoped.set_visualizer_mode(VisualizerMode::Scope);
+    player.adopt_saved_settings(scoped.clone());
+    assert!(player.visualizer_visible);
+    assert!(player.visualizer_scope);
+    assert_eq!(player.visualizer_mode(), VisualizerMode::Scope);
+    assert_eq!(player.saved_settings, scoped);
+}
+
 #[test]
 fn toggle_panels_reach_the_saved_snapshot() {
     let (mut player, _state) = test_player();

@@ -93,6 +93,7 @@ mod tests {
             "--volume",
             "--balance",
             "--seek",
+            "--visualizer",
         ] {
             assert!(
                 readme.contains(flag),

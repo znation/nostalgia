@@ -8,6 +8,7 @@ use crate::audio::{PlaybackFormat, Spectrum};
 use crate::equalizer::PresetChoice;
 use crate::library::{Album, Artist, Playlist, Song};
 use crate::music_error::AppleMusicError;
+use crate::settings::VisualizerMode;
 use crate::ui::composers::Composer;
 use crate::ui::genres::Genre;
 use crate::ui::years::Year;
@@ -181,6 +182,11 @@ pub(crate) enum Message {
     // playback state, and schedules no work; the stored spectrum and its poll
     // keep running.
     CycleVisualizerMode,
+    // A remote-control command that selects the LCD's drawing exactly:
+    // spectrum, oscilloscope, or hidden. Like the row's cycle it changes only
+    // the display mode, changes no playback state, schedules no work, and
+    // leaves the stored spectrum and its poll running.
+    SetVisualizerMode(VisualizerMode),
     // The OPTIONS menu's Autoscroll song name row: stops or resumes the Now
     // Playing title's automatic scrolling. It flips only the marquee
     // autoscroll flag, changes no playback state, schedules no work, and
