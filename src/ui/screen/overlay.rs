@@ -46,12 +46,17 @@ pub(super) fn apply_overlays<'a>(
     base: Element<'a, Message>,
     player: &'a WinampPlayer,
 ) -> Element<'a, Message> {
-    if player.about_visible && !player.shaded {
-        views::view_about_overlay(base, player.apple_music_service.session().is_some())
-    } else if player.options_visible && !player.shaded {
-        views::view_options_overlay(base, options_state(player), player.options_selected)
-    } else if player.preferences_open && !player.shaded {
-        views::view_preferences_overlay(
+    if player.shaded {
+        return base;
+    }
+    if player.about_visible {
+        return views::view_about_overlay(base, player.apple_music_service.session().is_some());
+    }
+    if player.options_visible {
+        return views::view_options_overlay(base, options_state(player), player.options_selected);
+    }
+    if player.preferences_open {
+        return views::view_preferences_overlay(
             base,
             views::PreferencesState {
                 fade_text: &player.preferences_fade_text,
@@ -70,11 +75,13 @@ pub(super) fn apply_overlays<'a>(
                 sign_in_available: player.apple_music_service.has_retained_developer_token()
                     && !player.sign_in_pending,
             },
-        )
-    } else if player.note_edit_open && player.file_info_visible && !player.shaded {
-        views::view_note_edit_overlay(base, &player.note_edit_text)
-    } else if player.file_info_visible && !player.shaded {
-        match player.file_info_track() {
+        );
+    }
+    if player.note_edit_open && player.file_info_visible {
+        return views::view_note_edit_overlay(base, &player.note_edit_text);
+    }
+    if player.file_info_visible {
+        return match player.file_info_track() {
             Some((track, format)) => views::view_file_info_overlay(
                 base,
                 track,
@@ -83,9 +90,10 @@ pub(super) fn apply_overlays<'a>(
                 player.file_info_artwork(),
             ),
             None => base,
-        }
-    } else if player.jump_time_visible && !player.shaded {
-        match player.playback_duration {
+        };
+    }
+    if player.jump_time_visible {
+        return match player.playback_duration {
             Some(length) => views::view_jump_time_overlay(
                 base,
                 &player.jump_time_query,
@@ -93,19 +101,33 @@ pub(super) fn apply_overlays<'a>(
                 player.jump_time_note,
             ),
             None => base,
-        }
-    } else if player.save_list_open && !player.shaded {
-        views::view_save_list_overlay(base, &player.save_list_name, player.save_list_note)
-    } else if player.save_preset_open && !player.shaded {
-        views::view_save_preset_overlay(base, &player.save_preset_name, player.save_preset_note)
-    } else if player.play_url_open && !player.shaded {
-        views::view_play_url_overlay(base, &player.play_url_url, player.play_url_note.as_deref())
-    } else if player.sort_menu_open && !player.shaded {
-        views::view_sort_menu_overlay(base, &player.current_view)
-    } else if player.browse_context_open && !player.shaded {
-        views::view_browse_context_overlay(base, &player.current_view)
-    } else if player.jump_file_visible && !player.shaded {
-        match player.current_view {
+        };
+    }
+    if player.save_list_open {
+        return views::view_save_list_overlay(base, &player.save_list_name, player.save_list_note);
+    }
+    if player.save_preset_open {
+        return views::view_save_preset_overlay(
+            base,
+            &player.save_preset_name,
+            player.save_preset_note,
+        );
+    }
+    if player.play_url_open {
+        return views::view_play_url_overlay(
+            base,
+            &player.play_url_url,
+            player.play_url_note.as_deref(),
+        );
+    }
+    if player.sort_menu_open {
+        return views::view_sort_menu_overlay(base, &player.current_view);
+    }
+    if player.browse_context_open {
+        return views::view_browse_context_overlay(base, &player.current_view);
+    }
+    if player.jump_file_visible {
+        return match player.current_view {
             CurrentView::Songs => views::view_jump_file_overlay(
                 base,
                 &player.jump_file_query,
@@ -128,8 +150,7 @@ pub(super) fn apply_overlays<'a>(
                 player.jump_file_selected,
             ),
             _ => base,
-        }
-    } else {
-        base
+        };
     }
+    base
 }
