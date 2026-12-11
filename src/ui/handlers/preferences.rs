@@ -21,7 +21,8 @@ use crate::music_error::AppleMusicErrorKind;
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
 use crate::ui::views::{
     PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_FADE_INPUT_ID,
-    PREFERENCES_INVALID_NOTE, PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_RESTART_NOTE,
+    PREFERENCES_INVALID_NOTE, PREFERENCES_SIGNED_OUT_NOTE, PREFERENCES_SKIN_FAILURE_NOTE,
+    PREFERENCES_SKIN_RESTART_NOTE,
 };
 use crate::ui::{Message, WinampPlayer};
 
@@ -62,6 +63,23 @@ pub(in crate::ui) fn toggle_preferences(player: &mut WinampPlayer) -> Task<Messa
     } else {
         focus
     }
+}
+
+/// A press on the Preferences panel's `Sign out` row: clear the stored session
+/// and latch the sign-out for the save path, then reload the sample library.
+/// A no-op unless the panel is open and no `Sign in again` flow is pending —
+/// signing out mid-flow would race the fresh session the flow is about to
+/// store. The press touches no transport, volume, equalizer, or current-track
+/// state; switching the browse to Artists and refetching it replaces the
+/// signed-in rows with the sample library's.
+pub(in crate::ui) fn sign_out(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.preferences_open || player.sign_in_pending {
+        return Task::none();
+    }
+    player.apple_music_service.sign_out();
+    player.signed_out = true;
+    player.preferences_note = Some(PREFERENCES_SIGNED_OUT_NOTE.to_string());
+    super::browse::lists::reload_library(player)
 }
 
 /// A press on the Preferences device row: a named device forwards to the

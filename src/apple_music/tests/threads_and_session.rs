@@ -328,6 +328,33 @@ fn session_user_token_answers_the_stored_token() {
     );
 }
 
+// `sign_out` is the inverse of `store_session`: it empties both the session
+// and the saved token the save path reads, so the next settings snapshot
+// carries no bearer value.
+#[test]
+fn sign_out_clears_the_session_and_its_saved_token() {
+    let service = test_service();
+    service.seed_session("ey1.dev.ey", "ey1.user.ey").unwrap();
+
+    service.sign_out();
+
+    assert_eq!(service.session(), None);
+    assert_eq!(service.session_user_token(), None);
+}
+
+// Signing out before any session was stored is a no-op, and a later sign-in
+// still stores normally.
+#[test]
+fn sign_out_before_a_session_and_a_later_seed_still_works() {
+    let service = test_service();
+
+    service.sign_out();
+    assert_eq!(service.session(), None);
+
+    service.seed_session("ey1.dev.ey", "ey1.user.ey").unwrap();
+    assert_eq!(service.session_user_token().as_deref(), Some("ey1.user.ey"));
+}
+
 #[test]
 fn seed_session_wakes_a_wait_for_session_waiter() {
     use std::task::{Context, Poll};

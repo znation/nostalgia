@@ -405,6 +405,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::SignInAgainFinished(result) => {
             handlers::browse::sign_in::sign_in_again_finished(player, result)
         }
+        Message::SignOut => handlers::preferences::sign_out(player),
         Message::ResolveCurrentTrack => handlers::playback::resolve::resolve_current_track(player),
         Message::CurrentTrackResolved { id, song } => {
             handlers::playback::resolve::current_track_resolved(player, id, song)

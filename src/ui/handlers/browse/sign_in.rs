@@ -43,7 +43,12 @@ pub(in crate::ui) fn sign_in_again_finished(
 ) -> Task<Message> {
     player.sign_in_pending = false;
     match result {
-        Ok(()) => lists::session_ready(player),
+        Ok(()) => {
+            // A fresh session is always saved, even if this run signed out
+            // before re-authenticating.
+            player.signed_out = false;
+            lists::session_ready(player)
+        }
         Err(_) => Task::none(),
     }
 }

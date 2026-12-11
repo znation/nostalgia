@@ -30,7 +30,10 @@ impl WinampPlayer {
     /// cannot erase the saved line) and a seeded launch's snapshot equals the
     /// saved one and rewrites nothing — so
     /// a click on the LCD time, the strip's `V`, the LCD strip's `A`, or a shade
-    /// toggle saves exactly one new snapshot. Each save also carries the
+    /// toggle saves exactly one new snapshot. The one exception is a press on
+    /// the Preferences panel's `Sign out`: [`Self::signed_out`] makes the
+    /// snapshot carry no token, even over the adopted saved one, until a
+    /// finished `Sign in again` clears the latch. Each save also carries the
     /// current track's whole-second resume position (see the recording below),
     /// so the poll's per-second replies rewrite the line as the song plays.
     /// With no store attached (tests, and before `init_ui` attaches the
@@ -75,11 +78,15 @@ impl WinampPlayer {
         snapshot.set_window_position(self.window_position);
         snapshot.set_playlist_window_position(self.playlist_window_position);
         snapshot.set_visualization_window_position(self.visualization_window_position);
-        let token = self.apple_music_service.session_user_token().or_else(|| {
-            self.saved_settings
-                .music_kit_user_token()
-                .map(str::to_string)
-        });
+        let token = if self.signed_out {
+            None
+        } else {
+            self.apple_music_service.session_user_token().or_else(|| {
+                self.saved_settings
+                    .music_kit_user_token()
+                    .map(str::to_string)
+            })
+        };
         snapshot.set_music_kit_user_token(token);
         snapshot.set_library_view(self.library_view());
         snapshot.set_title_format(self.title_format.clone());

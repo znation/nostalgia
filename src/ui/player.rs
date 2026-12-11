@@ -337,6 +337,12 @@ pub(in crate::ui) struct WinampPlayer {
     /// `SignInAgain` press is a no-op — the browser flow must not run twice
     /// concurrently. Never persisted and false at launch.
     pub(in crate::ui) sign_in_pending: bool,
+    /// Whether the Preferences panel's `Sign out` row has cleared the saved
+    /// session this run. The save path reads it to write no
+    /// `music_kit_user_token=` line even while `saved_settings` still holds
+    /// the token the launch adopted; a finished `Sign in again` clears it so
+    /// a fresh session is always saved. False at launch and never persisted.
+    pub(in crate::ui) signed_out: bool,
     /// Whether the normal-mode `NOSTALGIA EQUALIZER` band and equalizer panel
     /// are drawn. `Message::ToggleEqualizerPanel` flips it; it is open on a
     /// first launch and is saved and restored by `persist_settings_if_changed`
@@ -730,6 +736,7 @@ impl WinampPlayer {
             audio_device: None,
             stop_after_current: false,
             sign_in_pending: false,
+            signed_out: false,
             eq_panel_visible: true,
             library_panel_visible: true,
             about_visible: false,

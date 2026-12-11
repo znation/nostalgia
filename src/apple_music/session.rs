@@ -6,7 +6,9 @@
 //! the flow after an auth rejection. Both session-arrival paths store through
 //! [`AppleMusicService::store_session`], the single insert site that wakes
 //! [`AppleMusicService::wait_for_session`], and [`AppleMusicService::session`]
-//! is the read the browse queries and save path use.
+//! is the read the browse queries and save path use. The Preferences panel's
+//! sign-out clears the session through [`AppleMusicService::sign_out`], the
+//! single clear site and the inverse of the insert site.
 
 use crate::music_kit_auth::MusicKitSession;
 use crate::music_kit_auth::{validate_developer_token, validate_user_token};
@@ -64,6 +66,21 @@ impl AppleMusicService {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         *stored = Some(session);
         self.session_ready.notify_one();
+    }
+
+    /// Clears the stored session — the Preferences panel's `Sign out`, the
+    /// inverse of [`Self::store_session`]: it takes the same session mutex
+    /// with the same poison handling and stores `None`, so every later
+    /// [`Self::session`] and [`Self::session_user_token`] read answers none
+    /// and the save path stops writing the saved token. It notifies nothing:
+    /// [`Self::wait_for_session`] waits for a session to arrive, and a waiter
+    /// outliving a sign-out has no library to load.
+    pub(crate) fn sign_out(&self) {
+        let mut stored = self
+            .session
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *stored = None;
     }
 
     /// Wraps a developer token and a saved user token into a

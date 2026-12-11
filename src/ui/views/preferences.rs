@@ -55,6 +55,12 @@ pub const PREFERENCES_DEVICE_FAILURE_NOTE: &str = "Could not list output devices
 pub const PREFERENCES_DEVICE_PENDING_NOTE: &str =
     "The output device change is pending; the audio backend has not answered yet";
 
+/// The saved-sign-in row's label and the panel's note after the row clears the
+/// session: the browse behind the panel has switched back to the sample
+/// library and the next save writes no `music_kit_user_token=` line.
+pub const PREFERENCES_SIGN_OUT_LABEL: &str = "Sign out";
+pub const PREFERENCES_SIGNED_OUT_NOTE: &str = "Signed out; using the sample library";
+
 /// A device button: the current name draws with the OPTIONS menu's row
 /// highlight, and a press publishes the name (empty for the host default).
 fn device_button<'a>(name: &'a str, selected: bool) -> Button<'a, Message> {
@@ -80,6 +86,8 @@ pub struct PreferencesState<'a> {
     pub devices: &'a [String],
     /// The saved output device the row highlights, or `None` for the default.
     pub audio_device: Option<&'a str>,
+    /// Whether a session is stored, so the panel offers its `Sign out` row.
+    pub signed_in: bool,
     /// A refused fade submit, failed enumeration, refused pick, or pending
     /// device switch, drawn beneath the device rows.
     pub note: Option<&'a str>,
@@ -100,8 +108,10 @@ pub struct PreferencesState<'a> {
 /// present; the device row lists `devices` (a `Default` button when the list
 /// is empty) with `audio_device` highlighted; and the `note` a refused fade
 /// submit, failed enumeration, refused pick, or pending device switch stored
-/// draws beneath the rows when present. No playback state is touched here; the
-/// handlers save the new settings and forward the pick.
+/// draws beneath the rows when present. When `signed_in` holds, a `Sign out`
+/// button draws after the device rows and publishes [`Message::SignOut`]. No
+/// playback state is touched here; the handlers save the new settings and
+/// forward the pick.
 pub fn view_preferences_overlay<'a>(
     base: Element<'a, Message>,
     state: PreferencesState<'a>,
@@ -148,6 +158,10 @@ pub fn view_preferences_overlay<'a>(
         }
     }
     content = content.push(device_rows);
+    if state.signed_in {
+        content = content
+            .push(Row::new().push(labeled_button(PREFERENCES_SIGN_OUT_LABEL, Message::SignOut)));
+    }
     if let Some(note) = state.note {
         content = content.push(Text::new(note).color(theme::text()));
     }

@@ -8,7 +8,7 @@ use super::window_tests::make_current_track_known;
 use crate::settings::{DEFAULT_FADE_OUT_SECS, MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
 use crate::ui::views::{
     PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_INVALID_NOTE,
-    PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_RESTART_NOTE,
+    PREFERENCES_SIGNED_OUT_NOTE, PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_RESTART_NOTE,
 };
 
 /// A player with the Preferences panel open over a recording backend, plus
@@ -634,4 +634,101 @@ fn a_refused_pick_or_saved_device_keeps_the_current_device() {
         vec![AudioCall::SetDevice("Headphones".to_string())],
         "adopting a saved device must send it once"
     );
+}
+
+// The Preferences panel's `Sign out` press clears the stored session and the
+// token the launch adopted, notes that the sample library is showing, switches
+// the browse to Artists, and leaves playback, volume, and the panel alone; the
+// next snapshot carries no `music_kit_user_token=` line.
+#[test]
+fn preferences_sign_out_clears_the_session_and_the_saved_token() {
+    let (mut player, state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player
+        .apple_music_service
+        .seed_session("ey1.dev.ey", "ey1.user.ey")
+        .unwrap();
+    player.adopt_saved_settings(Settings::from_text("music_kit_user_token=ey1.adopted.ey\n"));
+    let _ = update(&mut player, Message::TogglePreferences);
+    player.current_view = CurrentView::Albums;
+    let fade_before = player.fade_out_secs;
+    let volume_before = state.blocking_lock().volume();
+
+    let _ = update(&mut player, Message::SignOut);
+
+    assert!(player.apple_music_service.session().is_none());
+    assert!(
+        player.signed_out,
+        "the save path must latch that this run signed out"
+    );
+    assert!(
+        player.preferences_open,
+        "signing out must not close the panel"
+    );
+    assert_eq!(
+        player.preferences_note.as_deref(),
+        Some(PREFERENCES_SIGNED_OUT_NOTE)
+    );
+    assert_eq!(
+        player.current_view,
+        CurrentView::Artists,
+        "signing out must show the sample library's artists"
+    );
+    assert_eq!(player.fade_out_secs, fade_before);
+    assert_eq!(state.blocking_lock().volume(), volume_before);
+    let snapshot = store
+        .snapshots()
+        .last()
+        .cloned()
+        .expect("the press must save a snapshot");
+    assert_eq!(snapshot.music_kit_user_token(), None);
+    assert!(
+        !snapshot.to_text().contains("music_kit_user_token"),
+        "the saved file must carry no token line after a sign-out"
+    );
+}
+
+// A saved token this run adopted is kept on every save until the panel's
+// `Sign out` row is pressed.
+#[test]
+fn an_adopted_token_survives_saves_without_a_sign_out() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player.adopt_saved_settings(Settings::from_text("music_kit_user_token=ey1.adopted.ey\n"));
+
+    let _ = update(&mut player, Message::ToggleTimeDisplay);
+
+    assert_eq!(
+        store.snapshots().last().unwrap().music_kit_user_token(),
+        Some("ey1.adopted.ey")
+    );
+}
+
+// `SignOut` changes nothing while the panel is closed or a `Sign in again`
+// flow is pending.
+#[test]
+fn sign_out_with_the_panel_closed_or_a_sign_in_pending_is_a_noop() {
+    let (mut player, _state) = test_player();
+    player
+        .apple_music_service
+        .seed_session("ey1.dev.ey", "ey1.user.ey")
+        .unwrap();
+    player.current_view = CurrentView::Albums;
+
+    let _ = update(&mut player, Message::SignOut);
+    assert!(player.apple_music_service.session().is_some());
+    assert!(!player.signed_out);
+    assert_eq!(player.preferences_note, None);
+    assert_eq!(player.current_view, CurrentView::Albums);
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    player.sign_in_pending = true;
+    let task = update(&mut player, Message::SignOut);
+    assert_eq!(task.units(), 0, "a pending sign-in must schedule nothing");
+    assert!(player.apple_music_service.session().is_some());
+    assert!(!player.signed_out);
+    assert_eq!(player.preferences_note, None);
+    assert_eq!(player.current_view, CurrentView::Albums);
 }

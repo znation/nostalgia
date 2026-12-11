@@ -284,6 +284,7 @@ fn preferences_element() -> Element<'static, Message> {
             skin_text: "",
             devices: &[],
             audio_device: None,
+            signed_in: false,
             note: None,
             skin_note: None,
         },
@@ -483,6 +484,7 @@ fn preferences_overlay_draws_device_names_and_publishes_a_pick() {
             skin_text: "",
             devices: &devices,
             audio_device: Some("Headphones"),
+            signed_in: false,
             note: None,
             skin_note: None,
         },
@@ -521,6 +523,7 @@ fn preferences_overlay_draws_the_skin_row_and_its_note() {
             skin_text: "/packs/classic.wsz",
             devices: &[],
             audio_device: None,
+            signed_in: false,
             note: None,
             skin_note: Some(super::super::preferences::PREFERENCES_SKIN_RESTART_NOTE),
         },
@@ -538,6 +541,53 @@ fn preferences_overlay_draws_the_skin_row_and_its_note() {
     }
 }
 
+// The `Sign out` row draws only with a session stored, and a press publishes
+// the sign-out message.
+#[test]
+fn preferences_overlay_draws_sign_out_only_when_signed_in() {
+    fn element(signed_in: bool) -> Element<'static, Message> {
+        let base: Element<'_, Message> = fill_base();
+        super::super::view_preferences_overlay(
+            base,
+            super::super::PreferencesState {
+                fade_text: "2",
+                title_text: "%a - %t",
+                skin_text: "",
+                devices: &[],
+                audio_device: None,
+                signed_in,
+                note: None,
+                skin_note: None,
+            },
+        )
+    }
+
+    let mut signed_in = element(true);
+    let mut renderer = layout_capture::headless_renderer();
+    let capture = layout_capture::capture_text(&mut signed_in, &renderer);
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.contains(&super::super::preferences::PREFERENCES_SIGN_OUT_LABEL),
+        "a stored session must draw the sign-out row: {texts:?}"
+    );
+    let bounds = capture.find(super::super::preferences::PREFERENCES_SIGN_OUT_LABEL);
+    let point = iced::Point::new(bounds.center_x(), bounds.center_y());
+    let messages = layout_capture::click_at(signed_in, &mut renderer, point);
+    assert!(
+        matches!(messages.as_slice(), [Message::SignOut]),
+        "the sign-out row must publish SignOut: {messages:?}"
+    );
+
+    let mut signed_out = element(false);
+    let capture =
+        layout_capture::capture_text(&mut signed_out, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        !texts.contains(&super::super::preferences::PREFERENCES_SIGN_OUT_LABEL),
+        "no stored session must omit the sign-out row: {texts:?}"
+    );
+}
+
 // A refused submit's inline note draws beneath the box; `Close` and the
 // backdrop each publish the panel's own toggle.
 #[test]
@@ -551,6 +601,7 @@ fn preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop() 
             skin_text: "",
             devices: &[],
             audio_device: None,
+            signed_in: false,
             note: Some(super::super::preferences::PREFERENCES_INVALID_NOTE),
             skin_note: None,
         },

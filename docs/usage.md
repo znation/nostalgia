@@ -296,7 +296,12 @@ and selecting it returns to the default device). A refused name keeps the curren
 draws the backend's error as the row's note, and leaves the saved pick unchanged. A switch the
 backend cannot answer within its bound — typically a pick queued behind a preview still loading —
 saves the pick and notes `The output device change is pending; the audio backend has not answered
-yet`; the worker applies the queued command when it reaches it. A saved device
+yet`; the worker applies the queued command when it reaches it. When a MusicKit session is
+stored, a `Sign out` button draws after the device rows: pressing it clears the stored session
+and the saved `music_kit_user_token=` line (even one this launch reused), shows
+`Signed out; using the sample library`, and switches the browse behind the panel to the sample
+library's artists while leaving the panel open and playback, volume, equalizer, and the current
+preview untouched. Signed out, the row is not drawn; signing in again saves a fresh token. A saved device
 is restored on the next launch; a saved name the backend refuses at launch is logged with its
 error and stays in the settings file. `Close`, a click on the backdrop, or Escape closes the
 panel without saving, and opening any other panel closes it too. The LCD's `O` letter, Alt+O, the options button at the
@@ -428,7 +433,7 @@ variable reuses that sign-in — no browser, no sign-in page, and the first libr
 the signed-in one. A blank, malformed, or stale saved token (one Apple Music has stopped
 answering) is ignored or fails over exactly like the unset case: the sign-in page opens again on a
 stale or malformed one, and the saved line is left alone until a fresh browser sign-in overwrites
-it. When the saved line is the one at fault the launch says so on stdout — `Apple Music could not
+it or the Preferences panel's `Sign out` row clears it. When the saved line is the one at fault the launch says so on stdout — `Apple Music could not
 reuse the saved sign-in: the user token must be a three-segment base64url JWT, but ...; the sign-in
 page will open again` — so a relaunch that suddenly shows the sign-in page again names the
 `music_kit_user_token=` line instead of looking like a first run (a token Apple Music merely
@@ -445,8 +450,10 @@ query (Apple Music answering HTTP 429 after too
 many requests from your token — its report names the wait, `Apple Music is rate-limiting these
 requests — wait a bit, then use the panel's Retry button`, and echoes `Retry-After` when the
 reply carries one) stays signed in and only needs the browse panel's Retry button once the
-wait is over. a user who wants a fresh flow
-anyway deletes the `music_kit_user_token=` line (with the variable still set) and relaunches. The
+wait is over. A user who wants a fresh flow
+anyway presses the Preferences panel's `Sign out` row — the only control that clears the saved
+line, on the next settings save — or, without the row, deletes the `music_kit_user_token=` line
+(with the variable still set) and relaunches. The
 token is stored unencrypted in the settings file like the rest of its content
 (the settings file is published readable only by its owner, `0600` on Unix,
 whether it is brand new or an older file that was group- or world-readable, so

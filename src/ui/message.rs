@@ -445,6 +445,11 @@ pub(crate) enum Message {
     // the flow failed, which the service already reported. Either way the
     // pending flag clears so the button can be pressed again.
     SignInAgainFinished(Result<(), AppleMusicError>),
+    // The Preferences panel's `Sign out` row was pressed: clear the stored
+    // session and the saved token, then switch the browse to the sample
+    // library. No-op while the panel is closed or a sign-in is pending —
+    // see the handler.
+    SignOut,
     // Zips the restored last-played track's id into its title: what does the
     // id the boot `apply_to` restored name? The handler issues the service's
     // read-only `resolve_song`; the reply records the known-track entry.
