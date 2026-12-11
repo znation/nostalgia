@@ -29,7 +29,9 @@ pub(in crate::ui) const HEADING: &str = "BROWSE";
 /// the caller computes it, so a library playlist row draws no such row.
 /// `saved_lists_exist` draws the song levels' `Add to list` row after
 /// `Save list`; with no saved lists the row is absent, so the menu never
-/// draws an append with nowhere to go. Like
+/// draws an append with nowhere to go. `queued_here` labels the song levels'
+/// `Play next` row `Cancel play next` when the selected row is already
+/// queued, so the same row toggles the queue off. Like
 /// the Sort panel the menu maps `base` to [`Message::Ignored`], so a covered
 /// control cannot act behind it.
 pub fn view_browse_context_overlay<'a>(
@@ -37,6 +39,7 @@ pub fn view_browse_context_overlay<'a>(
     view: &CurrentView,
     saved_playlist_selected: bool,
     saved_lists_exist: bool,
+    queued_here: bool,
 ) -> Element<'a, Message> {
     // The menu keeps the Sort panel's tighter 8-px row spacing rather than the
     // naming panels' 10-px body, so it starts from a bare Column and shares
@@ -49,6 +52,7 @@ pub fn view_browse_context_overlay<'a>(
         view,
         saved_playlist_selected,
         saved_lists_exist,
+        queued_here,
     ) {
         content = content.push(labeled_button(label, Message::BrowseContextAction(action)));
     }

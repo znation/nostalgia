@@ -200,7 +200,7 @@ fn the_close_row_and_escape_close_the_menu_without_running_an_action() {
 #[test]
 fn context_rows_for_lists_each_levels_actions() {
     let actions = |view: &CurrentView, saved_playlist_selected: bool| -> Vec<BrowseContextAction> {
-        handlers::browse::context::context_rows_for(view, saved_playlist_selected, false)
+        handlers::browse::context::context_rows_for(view, saved_playlist_selected, false, false)
             .into_iter()
             .map(|row| row.action)
             .collect()
@@ -210,6 +210,7 @@ fn context_rows_for_lists_each_levels_actions() {
         [
             BrowseContextAction::Open,
             BrowseContextAction::FileInfo,
+            BrowseContextAction::PlayNext,
             BrowseContextAction::Remove,
             BrowseContextAction::Clear,
             BrowseContextAction::SaveList,
@@ -228,6 +229,7 @@ fn context_rows_for_lists_each_levels_actions() {
             [
                 BrowseContextAction::Open,
                 BrowseContextAction::FileInfo,
+                BrowseContextAction::PlayNext,
                 BrowseContextAction::SaveList,
                 BrowseContextAction::Sort,
                 BrowseContextAction::Reload,
@@ -239,7 +241,7 @@ fn context_rows_for_lists_each_levels_actions() {
     // one saved list exists; with none there is nowhere to append, so it is
     // absent, and no other level ever draws it.
     let actions_with_lists = |view: &CurrentView, saved: bool| -> Vec<BrowseContextAction> {
-        handlers::browse::context::context_rows_for(view, saved, true)
+        handlers::browse::context::context_rows_for(view, saved, true, false)
             .into_iter()
             .map(|row| row.action)
             .collect()
@@ -345,7 +347,7 @@ fn context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist() {
     // The Playlists level's saved-list sentinel rows are the only place the
     // menu offers a rename and a deletion: both rows sit between Open and Sort.
     let actions = |view: &CurrentView, saved: bool| -> Vec<BrowseContextAction> {
-        handlers::browse::context::context_rows_for(view, saved, false)
+        handlers::browse::context::context_rows_for(view, saved, false, false)
             .into_iter()
             .map(|row| row.action)
             .collect()

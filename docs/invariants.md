@@ -839,7 +839,10 @@ something for the showing level. `Open`, `Sort`, and `Reload` appear on every le
 appears on the three song levels — `CurrentView::Songs`, `CurrentView::AllSongs`, and
 `CurrentView::RecentlyPlayed`, the same levels `WinampPlayer::file_info_track` resolves a selected
 song from — and maps to the Alt+3 toggle `Message::ToggleFileInfo`, so it opens the panel for the
-row the menu was opened on and leaves playback unchanged. `Remove` and `Clear` appear only on the
+row the menu was opened on and leaves playback unchanged. On those same three song levels `Play
+next` follows `File info`; it queues the selected row for the next forward step and is labelled
+`Cancel play next` when that row is already queued (see [Play next queue](#play-next-queue)). Note that
+`Remove` and `Clear` appear only on the
 shared **Songs** buffer, the same `CurrentView::Songs` restriction
 `handlers::browse::ordering::remove_selected` and `remove_all` put on the browse button row's own
 buttons. `Save list` follows `save_list::can_save_showing_list` and so appears on all three song
@@ -911,6 +914,52 @@ row's handler; `WinampPlayer::browse_context_open` is the flag
 - `a_right_press_on_a_failed_or_empty_list_opens_no_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `context_menu_draws_the_heading_and_the_levels_rows` (in `src/ui/views/tests/browse_context.rs`)
 - `context_rows_publish_their_action_and_close_from_close_and_backdrop` (in `src/ui/views/tests/browse_context.rs`)
+- `play_next_draws_after_file_info_on_song_levels_and_flips_to_cancel` (in `src/ui/views/tests/browse_context.rs`)
+
+## Play next queue
+
+**Guarantee.** The browse context menu's `Play next` row on the three song levels — `Songs`, `All
+Songs`, and `Recently Played` — queues exactly one row to play on the next forward step. Choosing
+the row changes no selection, view, playback, or setting; choosing it again on the same row clears
+the queue. The pending queue is `WinampPlayer::play_next: Option<PlayNext>`, binding the showing
+view, that song list's epoch, the row index, and the row's `Song::id`.
+`handlers::browse::context::play_next_matches_selection` reports whether all four still name the
+selected row, which the menu uses to label the row `Cancel play next`.
+`handlers::playback::stepping::take_play_next` consumes the queue and returns its `(epoch, index)`
+only while the view matches, the epoch matches the showing list, and the row at that index still
+carries the stored id; otherwise it drops the queue and returns `None`. `step_track` calls it on a
+forward step after the Previous restart branch and before the Shuffle/Repeat arithmetic, so the
+queued row wins over Shuffle, Repeat, and the list's end; Previous never calls it.
+`handlers::playback::preview::playback_finished` calls it after the Stop after current and Manual
+advance early stops and before the Shuffle-round-end and `url:` stops, so a natural end selects the
+queued row, while those two settings still stop and leave it queued for a later Next. The queue is
+layout-only and never persisted, so a relaunch has none; a view change, list epoch change, or
+changed row id drops it unplayed and the ordinary arithmetic runs.
+
+**Enforced by.** `WinampPlayer::play_next` and the `PlayNext` binding live in `player`;
+`handlers::browse::context::{play_next_matches_selection, play_next_selected}` capture and toggle
+the queue; `views::browse_context::view_browse_context_overlay` receives the match flag from
+`screen::overlay::apply_overlays` and draws the label through `context_rows_for`;
+`handlers::playback::stepping::take_play_next` is the consume-and-drop guard `step_track` and
+`handlers::playback::preview::playback_finished` call.
+
+**Pinned by.**
+- `play_next_draws_after_file_info_on_song_levels_and_flips_to_cancel` (in `src/ui/views/tests/browse_context.rs`)
+- `choosing_play_next_changes_nothing_until_the_next_forward_step` (in `src/ui/tests/play_next_tests.rs`)
+- `a_queued_last_row_wins_next_over_repeat_off_and_shuffle` (in `src/ui/tests/play_next_tests.rs`)
+- `a_queued_row_on_a_flat_song_list_plays_that_lists_row` (in `src/ui/tests/play_next_tests.rs`)
+- `the_step_after_a_queued_row_follows_the_normal_rule` (in `src/ui/tests/play_next_tests.rs`)
+- `a_finished_preview_selects_the_queued_row` (in `src/ui/tests/play_next_tests.rs`)
+- `reopening_the_menu_on_the_queued_row_cancels_it` (in `src/ui/tests/play_next_tests.rs`)
+- `queueing_another_row_replaces_the_pending_one` (in `src/ui/tests/play_next_tests.rs`)
+- `a_view_change_discards_the_queue_unplayed` (in `src/ui/tests/play_next_tests.rs`)
+- `a_reload_epoch_change_discards_the_queue_unplayed` (in `src/ui/tests/play_next_tests.rs`)
+- `a_changed_row_id_discards_the_queue_unplayed` (in `src/ui/tests/play_next_tests.rs`)
+- `stop_after_current_stops_a_natural_end_and_keeps_the_queue_for_next` (in `src/ui/tests/play_next_tests.rs`)
+- `manual_advance_stops_a_natural_end_and_keeps_the_queue_for_next` (in `src/ui/tests/play_next_tests.rs`)
+- `previous_never_consumes_the_queue` (in `src/ui/tests/play_next_tests.rs`)
+- `a_fresh_player_has_no_pending_row` (in `src/ui/tests/play_next_tests.rs`)
+- `play_next_is_a_noop_without_a_selected_row_or_on_another_level` (in `src/ui/tests/play_next_tests.rs`)
 
 ## Browse playing-row visibility
 

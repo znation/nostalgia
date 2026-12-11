@@ -16,6 +16,11 @@ pub(crate) enum BrowseContextAction {
     /// Open the File info panel for the row the menu was opened on: the same
     /// toggle Alt+3 and the LCD strip's `I` run.
     FileInfo,
+    /// Queue the row the menu was opened on to play on the next forward step,
+    /// or clear the queue when that row is already queued: publishes
+    /// [`super::Message::PlayNextSelected`]. Only drawn on the three song
+    /// levels, where a row names a `Song::id` a step can select.
+    PlayNext,
     /// Remove the selected row from the showing songs list — the browse view's
     /// `Remove` button.
     Remove,

@@ -491,6 +491,14 @@ pub(in crate::ui) struct WinampPlayer {
     /// [`Self::sort_menu_open`], [`Self::jump_file_visible`], and
     /// [`Self::play_url_open`] holds.
     pub(in crate::ui) browse_context_open: bool,
+    /// The one row queued by the browse context menu's `Play next` row, or
+    /// `None` when no row is queued. It binds the row to the song list
+    /// revision that queued it — its view, that list's epoch, the row's
+    /// index, and its song id — so a later step plays it only while all four
+    /// still name the same row, and drops it otherwise. The next forward step
+    /// consumes it; Previous never does. Layout-only and deliberately not
+    /// persisted, so a relaunch has no pending row.
+    pub(in crate::ui) play_next: Option<PlayNext>,
     /// The equalizer curves saved through the Save preset panel, in saved
     /// order. `SavePresetSubmitted` pushes one (replacing an existing save of
     /// the same name); the settings file carries them through the snapshot's
@@ -719,10 +727,27 @@ pub(in crate::ui) struct WinampPlayer {
     pub(in crate::ui) saved_settings: Settings,
 }
 
+/// A song row queued to play next from the browse context menu's `Play next`
+/// row. The view, epoch, index, and song id together identify the exact row
+/// the user queued, so the queue survives a step only while that row still
+/// exists unchanged; [`WinampPlayer::play_next`] is the pending queue.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::ui) struct PlayNext {
+    /// The browse view the queued row belongs to.
+    pub(in crate::ui) view: CurrentView,
+    /// The epoch of that view's song list when the row was queued.
+    pub(in crate::ui) epoch: u64,
+    /// The row's index in that list.
+    pub(in crate::ui) index: usize,
+    /// The queued row's song id, so an index that now names another song is
+    /// not mistaken for the queued one.
+    pub(in crate::ui) song_id: String,
+}
+
 /// Which browse screen is showing. Payload-free: the albums and songs the
 /// view renders come from the loaded `albums`/`songs` lists, so carrying
 /// the selected ids here would only duplicate state that nothing reads.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::ui) enum CurrentView {
     Artists,
     Albums,
@@ -857,6 +882,7 @@ impl WinampPlayer {
             save_preset_note: None,
             sort_menu_open: false,
             browse_context_open: false,
+            play_next: None,
             custom_eq_presets: Vec::new(),
             applied_custom_preset: None,
             rename_preset_target: None,

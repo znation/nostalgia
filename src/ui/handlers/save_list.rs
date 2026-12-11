@@ -120,7 +120,7 @@ pub(in crate::ui) fn toggle_save_list(player: &mut WinampPlayer) -> Task<Message
 /// `CurrentView::AllSongs`, and the flat recently-played list under
 /// `CurrentView::RecentlyPlayed`. Every other browse level is `None` — the
 /// button saves what song rows show, and only these three views draw songs.
-fn saveable_songs(player: &WinampPlayer) -> Option<&BrowseList<Song>> {
+pub(in crate::ui) fn saveable_songs(player: &WinampPlayer) -> Option<&BrowseList<Song>> {
     match player.current_view {
         CurrentView::Songs => Some(&player.songs),
         CurrentView::AllSongs => Some(&player.all_songs),

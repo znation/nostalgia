@@ -61,6 +61,29 @@ pub(super) fn forward_track_id(
     }
 }
 
+/// Take the pending `Play next` queue and return the row it queues as
+/// `(epoch, index)`, but only while that row still exists unchanged: the
+/// queued view is the showing view, its epoch is that list's current epoch,
+/// and the song at its index still carries the queued id. Otherwise the
+/// pending queue is dropped and `None` is returned, so a stale queue never
+/// plays and never reports an error. The forward step and the natural
+/// preview end call it before the Shuffle/Repeat arithmetic; Previous never
+/// does.
+pub(super) fn take_play_next(player: &mut WinampPlayer) -> Option<(u64, usize)> {
+    let pending = player.play_next.take()?;
+    if pending.view != player.current_view {
+        return None;
+    }
+    let (items, epoch) = showing_songs(player);
+    if epoch != pending.epoch {
+        return None;
+    }
+    items
+        .get(pending.index)
+        .is_some_and(|song| song.id == pending.song_id)
+        .then_some((epoch, pending.index))
+}
+
 /// The task the Next/Previous buttons schedule: step the current track
 /// through the list the current view shows — `all_songs` for the flat All
 /// Songs view, `recently_played` for the flat Recently Played view, the
@@ -110,6 +133,13 @@ pub(in crate::ui) fn step_track(player: &mut WinampPlayer, forward: bool) -> Tas
             }
         }
         return Task::none();
+    }
+
+    // A queued row wins the next forward step: consume it before the
+    // Shuffle/Repeat arithmetic, so it plays even at the list's end, under
+    // Shuffle, and with Repeat off. Previous never consumes it.
+    if forward && let Some((epoch, index)) = take_play_next(player) {
+        return super::select_landed_track(player, epoch, index);
     }
 
     // The stepped song is computed under the state lock, borrowing the

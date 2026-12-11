@@ -14,6 +14,7 @@ fn context_element(
         view,
         saved_playlist_selected,
         saved_lists_exist,
+        false,
     )
 }
 
@@ -24,7 +25,7 @@ fn expected_labels(
     saved_playlist_selected: bool,
     saved_lists_exist: bool,
 ) -> Vec<&'static str> {
-    context_rows_for(view, saved_playlist_selected, saved_lists_exist)
+    context_rows_for(view, saved_playlist_selected, saved_lists_exist, false)
         .into_iter()
         .map(|row| row.label)
         .collect()
@@ -64,7 +65,7 @@ fn context_menu_draws_the_heading_and_the_levels_rows() {
     }
     // The songs level is the only one offering the list edits, so the levels'
     // row lists differ and the menu is not one fixed list.
-    assert_eq!(expected_labels(&CurrentView::Songs, false, false).len(), 7);
+    assert_eq!(expected_labels(&CurrentView::Songs, false, false).len(), 8);
     assert_eq!(
         expected_labels(&CurrentView::Artists, false, false).len(),
         3
@@ -75,11 +76,11 @@ fn context_menu_draws_the_heading_and_the_levels_rows() {
     // there either.
     assert_eq!(
         expected_labels(&CurrentView::AllSongs, false, false).len(),
-        5
+        6
     );
     assert_eq!(
         expected_labels(&CurrentView::RecentlyPlayed, false, false).len(),
-        5
+        6
     );
 }
 
@@ -127,7 +128,7 @@ fn a_selected_saved_playlist_draws_one_delete_list_row() {
 #[test]
 fn context_rows_publish_their_action_and_close_from_close_and_backdrop() {
     let mut renderer = layout_capture::headless_renderer();
-    for row in context_rows_for(&CurrentView::Songs, false, false) {
+    for row in context_rows_for(&CurrentView::Songs, false, false, false) {
         let mut element = context_element(&CurrentView::Songs, false, false);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let point = capture.find(row.label);
@@ -236,6 +237,68 @@ fn add_to_list_draws_after_save_list_only_when_saved_lists_exist() {
         assert!(
             !capture.texts().any(|text| text == "Add to list"),
             "{view:?} must draw no Add to list row"
+        );
+    }
+}
+
+#[test]
+fn play_next_draws_after_file_info_on_song_levels_and_flips_to_cancel() {
+    let renderer = layout_capture::headless_renderer();
+    for view in [
+        CurrentView::Songs,
+        CurrentView::AllSongs,
+        CurrentView::RecentlyPlayed,
+    ] {
+        let labels = expected_labels(&view, false, false);
+        let file_info = labels
+            .iter()
+            .position(|label| *label == "File info")
+            .unwrap_or_else(|| panic!("{view:?} must draw File info"));
+        assert_eq!(
+            labels.get(file_info + 1),
+            Some(&"Play next"),
+            "{view:?} must draw Play next directly after File info: {labels:?}"
+        );
+        let mut element =
+            super::super::view_browse_context_overlay(fill_base(), &view, false, false, true);
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        let texts: Vec<&str> = capture.texts().collect();
+        assert_eq!(
+            texts
+                .iter()
+                .filter(|text| **text == "Cancel play next")
+                .count(),
+            1,
+            "a queued row must draw Cancel play next exactly once on {view:?}: {texts:?}"
+        );
+        assert!(
+            !texts.contains(&"Play next"),
+            "{view:?} must not also draw Play next beside Cancel play next: {texts:?}"
+        );
+    }
+
+    // Every other level draws neither row, queued or not.
+    for view in [
+        CurrentView::Artists,
+        CurrentView::Albums,
+        CurrentView::AllAlbums,
+        CurrentView::RecentlyAdded,
+        CurrentView::Playlists,
+        CurrentView::Genres,
+        CurrentView::Years,
+        CurrentView::Composers,
+    ] {
+        let labels = expected_labels(&view, false, false);
+        assert!(
+            !labels.contains(&"Play next"),
+            "{view:?} must draw no Play next row: {labels:?}"
+        );
+        let mut element =
+            super::super::view_browse_context_overlay(fill_base(), &view, false, false, true);
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        assert!(
+            !capture.texts().any(|text| text == "Cancel play next"),
+            "{view:?} must draw no Cancel play next row"
         );
     }
 }

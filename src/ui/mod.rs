@@ -40,7 +40,9 @@ mod years;
 
 pub(crate) use message::Message;
 pub(crate) use message::{OptionsChoice, OptionsRow, ReplayLookup};
-pub(in crate::ui) use player::{CurrentView, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
+pub(in crate::ui) use player::{
+    CurrentView, PlayNext, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer,
+};
 #[cfg(test)]
 pub(in crate::ui) use screen::view;
 
@@ -334,6 +336,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::BrowseContextAction(action) => {
             handlers::browse::context::browse_context_action(player, action)
         }
+        Message::PlayNextSelected => handlers::browse::context::play_next_selected(player),
         Message::CloseBrowseContext => handlers::browse::context::close_browse_context(player),
         Message::ArtistSelected { epoch, index } => {
             handlers::browse::selection::artist_selected(player, epoch, index)

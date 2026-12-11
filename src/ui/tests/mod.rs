@@ -53,6 +53,7 @@ mod move_selection_tests;
 mod options_menu_tests;
 mod overlay_tests;
 mod panels_tests;
+mod play_next_tests;
 mod play_url_tests;
 mod playlist_window_tests;
 mod position_poll_tests;

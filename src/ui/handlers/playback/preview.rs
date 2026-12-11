@@ -184,7 +184,7 @@ pub(in crate::ui) fn playback_finished(
     if !finished || !reply_is_current(player, epoch) {
         return Task::none();
     }
-    let (stepped, list_epoch) = {
+    {
         let mut state = player.state.blocking_lock();
         if !state.is_playing {
             return Task::none();
@@ -207,6 +207,17 @@ pub(in crate::ui) fn playback_finished(
             drop(state);
             return stop(player);
         }
+    };
+    // A queued row wins a natural end before the Shuffle round's end, the
+    // `url:` stop, and the Shuffle/Repeat arithmetic, exactly as it wins the
+    // Next button. The queue is consumed even when stale, so a row that no
+    // longer matches falls through to the existing arithmetic.
+    if let Some((epoch, index)) = super::stepping::take_play_next(player) {
+        player.playback_position = None;
+        return super::select_landed_track(player, epoch, index);
+    }
+    let (stepped, list_epoch) = {
+        let state = player.state.blocking_lock();
         if state.shuffle
             && !state.repeat
             && player

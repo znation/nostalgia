@@ -10,9 +10,10 @@
 use iced::Task;
 
 use crate::ui::message::{BrowseContextAction, BrowseContextRow};
-use crate::ui::{CurrentView, Message, WinampPlayer};
+use crate::ui::{CurrentView, Message, PlayNext, WinampPlayer};
 
 use super::showing_list;
+use crate::ui::handlers::save_list::saveable_songs;
 
 /// Whether the showing level's rows are songs: the three lists
 /// `WinampPlayer::file_info_track` resolves a selected song from.
@@ -34,7 +35,9 @@ fn rows_are_songs(view: &CurrentView) -> bool {
 /// row is never drawn where its message would be a no-op. When `saved_lists_exist`
 /// says at least one saved list exists, `Add to list` follows it on those same
 /// song levels; with no saved list the append has nowhere to go, so the row is
-/// absent. The Playlists
+/// absent. On those same song levels `Play next` follows `File info`, labelled
+/// `Cancel play next` when `queued_here` says the selected row is already the
+/// pending queue's row, so that row toggles the queue off. The Playlists
 /// level, when `saved_playlist_selected` says the menu was opened on a saved
 /// list's sentinel row, adds `Rename list` and `Delete list` between `Open`
 /// and `Sort`; a library playlist row never draws either, because the library
@@ -44,6 +47,7 @@ pub(in crate::ui) fn context_rows_for(
     view: &CurrentView,
     saved_playlist_selected: bool,
     saved_lists_exist: bool,
+    queued_here: bool,
 ) -> Vec<BrowseContextRow> {
     let songs_level = matches!(view, CurrentView::Songs);
     let mut rows = vec![BrowseContextRow {
@@ -54,6 +58,14 @@ pub(in crate::ui) fn context_rows_for(
         rows.push(BrowseContextRow {
             label: "File info",
             action: BrowseContextAction::FileInfo,
+        });
+        rows.push(BrowseContextRow {
+            label: if queued_here {
+                "Cancel play next"
+            } else {
+                "Play next"
+            },
+            action: BrowseContextAction::PlayNext,
         });
     }
     if songs_level {
@@ -140,6 +152,7 @@ pub(in crate::ui) fn browse_context_action(
     let message = match action {
         BrowseContextAction::Open => Message::OpenSelected,
         BrowseContextAction::FileInfo => Message::ToggleFileInfo,
+        BrowseContextAction::PlayNext => Message::PlayNextSelected,
         BrowseContextAction::Remove => Message::RemoveSelectedBrowse,
         BrowseContextAction::Clear => Message::RemoveAllBrowse,
         BrowseContextAction::RenameList => Message::RenameSelectedSavedList,
@@ -150,4 +163,59 @@ pub(in crate::ui) fn browse_context_action(
         BrowseContextAction::Reload => Message::ReloadLibrary,
     };
     Task::done(message)
+}
+
+/// Whether the pending `Play next` queue names the selected row of the showing
+/// song list: the pending's view is the showing view, its epoch is that list's
+/// current epoch, its index is the selected index, and that index still
+/// carries the queued song id. The menu uses this to label the queued row
+/// `Cancel play next`; a view, list revision, selection, or row change makes
+/// it false. False with no pending queue or off the three song views.
+pub(in crate::ui) fn play_next_matches_selection(player: &WinampPlayer) -> bool {
+    let Some(pending) = player.play_next.as_ref() else {
+        return false;
+    };
+    let Some(songs) = saveable_songs(player) else {
+        return false;
+    };
+    pending.view == player.current_view
+        && pending.epoch == songs.epoch
+        && songs.selected() == Some(pending.index)
+        && songs
+            .items
+            .get(pending.index)
+            .is_some_and(|song| song.id == pending.song_id)
+}
+
+/// The browse context menu's `Play next` row: queue the selected row of the
+/// showing song list, or clear the queue when that same row is already
+/// queued. The captured view, epoch, index, and song id bind the queue to the
+/// row that asked for it, so a later step plays it only while all four still
+/// match. A no-op off `Songs`, `All Songs`, and `Recently Played` and with no
+/// selected row. It changes no selection, view, playback, or setting, and
+/// schedules no task: the queue is layout-only and not persisted.
+pub(in crate::ui) fn play_next_selected(player: &mut WinampPlayer) -> Task<Message> {
+    let queued = {
+        let Some(songs) = saveable_songs(player) else {
+            return Task::none();
+        };
+        let Some(index) = songs.selected() else {
+            return Task::none();
+        };
+        let Some(song) = songs.items.get(index) else {
+            return Task::none();
+        };
+        PlayNext {
+            view: player.current_view,
+            epoch: songs.epoch,
+            index,
+            song_id: song.id.clone(),
+        }
+    };
+    if play_next_matches_selection(player) {
+        player.play_next = None;
+    } else {
+        player.play_next = Some(queued);
+    }
+    Task::none()
 }

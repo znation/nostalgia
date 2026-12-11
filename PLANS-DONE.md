@@ -5,6 +5,105 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Play a chosen song next from the browse context menu (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** The three song lists' right-click menu can open File info, save the list, and append to a
+saved list, but it cannot say "play this one next": the Next button and key and the end-of-preview
+advance always follow the list's Shuffle/Repeat arithmetic. Add a `Play next` row to the song
+lists' context menu (`Songs`, `All Songs`, `Recently Played`) that queues exactly one song, and
+make the next forward step play that row instead of the arithmetic's choice. Opening the menu
+again on the queued row labels the row `Cancel play next`; choosing it clears the queue. The
+queue belongs to the list revision that queued it, is never persisted, and is discarded unplayed
+once that list or the queued row no longer matches.
+
+**Approach.**
+
+- `src/ui/player.rs`: add a crate-visible `struct PlayNext { view: CurrentView, epoch: u64,
+  index: usize, song_id: String }` and a `play_next: Option<PlayNext>` field on `WinampPlayer`,
+  initialized `None` in the constructor beside `browse_context_open` and left out of settings
+  (nothing is saved or restored).
+- `src/ui/message/context.rs`: add `BrowseContextAction::PlayNext`, documented as the song levels'
+  one-row queue toggle. `src/ui/message.rs`: add `Message::PlayNextSelected` beside
+  `AddToListSelected` and route it in `src/ui/mod.rs` beside the other `handlers::browse::context`
+  arms.
+- `src/ui/handlers/save_list.rs`: widen `saveable_songs` to `pub(in crate::ui)` so the context
+  handler and the overlay reuse the one definition of the three song views instead of repeating
+  the match.
+- `src/ui/handlers/browse/context.rs`: `context_rows_for` gains a `queued_here: bool` parameter
+  and inserts the row immediately after `File info` on the song levels, labelled `Play next`
+  (`queued_here` false) or `Cancel play next` (true). Dispatch `BrowseContextAction::PlayNext` to
+  `Message::PlayNextSelected`. Add `play_next_matches_selection(player) -> bool` (the pending's
+  view, the showing list's epoch, the selected index, and that index's song id all match) and
+  `play_next_selected(player)`: when `play_next_matches_selection` holds, clear `play_next`;
+  otherwise capture the selected row's view, epoch, index, and id into `play_next`. Both are
+  no-ops when the showing view is not one of the three song views or no row is selected. Choosing
+  the row changes no selection, view, playback, or settings.
+- `src/ui/screen/overlay.rs`: pass
+  `handlers::browse::context::play_next_matches_selection(player)` as the new argument;
+  `src/ui/views/browse_context.rs` threads it to `context_rows_for` (and its test helper follows).
+- `src/ui/handlers/playback/stepping.rs`: add `take_play_next(player) -> Option<(u64, usize)>`: take
+  the pending queue, and return its `(epoch, index)` only when its view equals
+  `current_view`, its epoch equals that showing list's epoch, and the song at `index` still has the
+  stored id; otherwise return `None`, so the stale pending is dropped. In `step_track`, after the
+  Previous restart branch and only when `forward`, call it and, on `Some`, return
+  `super::select_landed_track(player, epoch, index)` before the state lock and the Shuffle/Repeat
+  arithmetic. Previous never consumes it.
+- `src/ui/handlers/playback/preview.rs` `playback_finished`: after the `stop_after_current` and
+  `manual_advance` early stops and before the Shuffle-round-end and `url:` checks, drop the state
+  lock and call `take_play_next`; on `Some`, set `player.playback_position = None` and return
+  `super::select_landed_track` exactly as the normal advance path does. A stale queue falls
+  through to the existing arithmetic. This makes the queued row win over Shuffle, Repeat, the
+  shuffle round's end, and the end of the list, while those two explicit stop settings still stop
+  a natural end and leave the pending for a later Next.
+- Tests: add `src/ui/tests/play_next_tests.rs` (register it in `src/ui/tests/mod.rs`) using the
+  suite's `update`/`assert_track_selected`/`assert_no_task` helpers and `preview_end_tests.rs`'s
+  finished-preview setup. Cover: the row appears only on the three song views; choosing it plays
+  nothing and the next `Message::NextTrack` selects the queued index even on the last row with
+  Repeat off and Shuffle on; the following Next steps normally; a finished preview selects it;
+  reopening the menu on it labels the row `Cancel play next` and choosing that row clears it so
+  the next step is normal; queueing another row replaces it; a view change and a changed epoch
+  discard it unplayed; Stop after current and Manual advance still stop a natural end and leave it
+  for the next Next; Previous ignores it and it is absent after `test_player`. Extend
+  `src/ui/views/tests/browse_context.rs` for the four-argument helper and the two labels.
+- `docs/usage.md`: in the browse context-menu paragraph, add `Play next` to the song levels' rows
+  (why only those levels offer it), the `Cancel play next` label, what the next forward step then
+  plays, its precedence over Shuffle/Repeat/the list's end, that the two stop settings still stop
+  a natural end, and that a view/list change drops it. `docs/invariants.md`: extend `## Browse row
+  context menu` with the row and add a `## Play next queue` section recording the view/epoch/index/
+  id binding, the consume-before-arithmetic rule, the stale drop, and that it is not persisted,
+  with the new test names under `Pinned by`.
+
+**Files touched.** `src/ui/player.rs`, `src/ui/message.rs`, `src/ui/message/context.rs`,
+`src/ui/mod.rs`, `src/ui/handlers/save_list.rs`, `src/ui/handlers/browse/context.rs`,
+`src/ui/handlers/playback/stepping.rs`, `src/ui/handlers/playback/preview.rs`,
+`src/ui/screen/overlay.rs`, `src/ui/views/browse_context.rs`, `src/ui/tests/mod.rs`,
+`src/ui/tests/play_next_tests.rs`, `src/ui/views/tests/browse_context.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- Right-pressing a row on `Songs`, `All Songs`, or `Recently Played` draws `Play next` immediately
+  after `File info`; `Artists`, `Albums`, `All Albums`, `Playlists`, `Genres`, `Years`,
+  `Composers`, and `Recently Added` draw no such row. Choosing it closes the menu and leaves the
+  view, selected row, current track, playback, and saved settings byte-for-byte unchanged.
+- With no pending queue, choosing `Play next` on row 2 and then pressing Next selects and plays row
+  2 instead of the row after the current track — also when row 2 is the list's last row with
+  Repeat off, and when Shuffle would have picked another song. The following Next follows the
+  ordinary Shuffle/Repeat rule (with Shuffle off, the row after row 2), and a preview that
+  finishes on its own likewise selects row 2.
+- Reopening the menu on the queued row draws `Cancel play next`; choosing it clears the queue and
+  the next Next selects the normal successor, with nothing else changed. Choosing `Play next` on a
+  different row replaces the pending one, so only the later row plays next.
+- After the queued song's view changes (for example Artists), after a reload, sort, reverse, or
+  delete changes that list's epoch, or after the row at the queued index no longer carries the
+  queued id, the next forward step follows the normal Shuffle/Repeat arithmetic and never plays
+  the stale row or reports an error.
+- With Stop after current armed or Manual playlist advance on, a finished preview still stops and
+  the pending row stays queued; a later Next plays it. Previous always follows its normal rule and
+  never consumes the queue. A relaunch has no pending row.
+- `docs/usage.md` and `docs/invariants.md` describe the row, its labels, and the drop/stop rules,
+  and `make check` passes.
+
 ### Re-list the output devices from the Preferences panel with a `Refresh` button (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** The Preferences panel fills its `Output device:` row only while it opens, so a device

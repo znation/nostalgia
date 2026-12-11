@@ -151,6 +151,7 @@ pub(super) fn apply_overlays<'a>(
             &player.current_view,
             saved_playlist_selected,
             !player.saved_playlists.is_empty(),
+            crate::ui::handlers::browse::context::play_next_matches_selection(player),
         );
     }
     if player.jump_file_visible {

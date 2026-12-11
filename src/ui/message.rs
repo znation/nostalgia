@@ -785,6 +785,15 @@ pub(crate) enum Message {
     // a no-op off those three views or with no selected row. The panel and its
     // target are layout-only and not persisted.
     AddToListSelected,
+    // The browse context menu's `Play next` row: queue the selected song row
+    // on `Songs`, `All Songs`, or `Recently Played` to play on the next
+    // forward step, or clear the queue when that same row is already queued.
+    // It captures the row's view, list epoch, index, and song id so a later
+    // step plays it only while the row still exists unchanged, and is a no-op
+    // off those three views or with no selected row. Choosing it changes no
+    // selection, view, playback, or setting; the queue is layout-only and
+    // not persisted.
+    PlayNextSelected,
     // A keystroke in the `ADD TO LIST` box: stores the typed name and clears
     // the panel's inline note.
     AddToListNameChanged(String),
