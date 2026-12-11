@@ -105,7 +105,11 @@ pub(super) fn apply_overlays<'a>(
         };
     }
     if player.save_list_open {
-        return views::view_save_list_overlay(base, &player.save_list_name, player.save_list_note);
+        return if player.rename_list_target.is_some() {
+            views::view_rename_list_overlay(base, &player.save_list_name, player.save_list_note)
+        } else {
+            views::view_save_list_overlay(base, &player.save_list_name, player.save_list_note)
+        };
     }
     if player.save_preset_open {
         return views::view_save_preset_overlay(

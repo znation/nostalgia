@@ -68,11 +68,19 @@ fn context_menu_draws_the_heading_and_the_levels_rows() {
 fn a_selected_saved_playlist_draws_one_delete_list_row() {
     let renderer = layout_capture::headless_renderer();
     let labels = expected_labels(&CurrentView::Playlists, true);
-    assert_eq!(labels, ["Open", "Delete list", "Sort", "Reload"]);
+    assert_eq!(
+        labels,
+        ["Open", "Rename list", "Delete list", "Sort", "Reload"]
+    );
 
     let mut element = context_element(&CurrentView::Playlists, true);
     let capture = layout_capture::capture_text(&mut element, &renderer);
     let texts: Vec<&str> = capture.texts().collect();
+    assert_eq!(
+        texts.iter().filter(|text| **text == "Rename list").count(),
+        1,
+        "the saved-list menu must draw Rename list exactly once: {texts:?}"
+    );
     assert_eq!(
         texts.iter().filter(|text| **text == "Delete list").count(),
         1,
@@ -84,9 +92,13 @@ fn a_selected_saved_playlist_draws_one_delete_list_row() {
         "a saved-list menu must draw only its action rows and Close: {texts:?}"
     );
 
-    // The unsaved case keeps the menu it had: no Delete list row.
+    // The unsaved case keeps the menu it had: neither saved-list row.
     let mut element = context_element(&CurrentView::Playlists, false);
     let capture = layout_capture::capture_text(&mut element, &renderer);
+    assert!(
+        !capture.texts().any(|text| text == "Rename list"),
+        "a library playlist row must draw no Rename list row"
+    );
     assert!(
         !capture.texts().any(|text| text == "Delete list"),
         "a library playlist row must draw no Delete list row"

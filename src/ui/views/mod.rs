@@ -15,8 +15,8 @@
 //! title bar's smaller text sizes), `now_playing` (the LCD well, title row, indicator strip, status
 //! row, and visualizer row, with its pure label, time, and marquee resolution in
 //! `now_playing::text`), `seek_bar`, `transport`, `equalizer`, and `modal` (the shared modal
-//! overlay the transient panels stack through, plus the naming panel the two Save panels,
-//! Play URL, and the Edit note box share),
+//! overlay the transient panels stack through, plus the naming panel the Save list, Rename
+//! list, Save preset, Play URL, and Edit note panels share),
 //! `file_info`, `jump_time`, `jump_file`, `save_list`, `save_preset`, `play_url`,
 //! `preferences`, `playlist` (the playlist editor window's title bar and shade strip), and
 //! `visualization` (the visualization window's field and title bar) — while the chrome
@@ -107,7 +107,7 @@ pub use resize_grip::view_resize_grip;
 pub use save_list::{
     SAVE_LIST_INPUT_ID, SAVE_LIST_NO_SUCH_NOTE, SAVE_LIST_SYNC_AUTH_NOTE,
     SAVE_LIST_SYNC_FAILED_NOTE, SAVE_LIST_SYNC_SAVING_NOTE, SAVE_LIST_SYNC_SUCCESS_NOTE,
-    view_save_list_overlay,
+    SAVE_LIST_TAKEN_NAME_NOTE, view_rename_list_overlay, view_save_list_overlay,
 };
 pub use save_preset::{
     BUILT_IN_NAME_NOTE, NO_SUCH_PRESET_NOTE, SAVE_PRESET_INPUT_ID, view_save_preset_overlay,

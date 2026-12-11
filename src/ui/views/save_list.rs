@@ -1,5 +1,6 @@
-//! The transient Save list panel: a modal overlay over the normal-mode
-//! screen with a name box that saves the showing song list's ids.
+//! The transient Save list and Rename list panels: modal overlays over the
+//! normal-mode screen with a name box that saves the showing song list's ids
+//! or renames an existing saved list.
 
 use iced::Element;
 
@@ -14,6 +15,11 @@ pub const SAVE_LIST_INPUT_ID: &str = "nostalgia-save-list";
 /// keeps the panel open with this note and deletes nothing, like the Save
 /// preset panel's `No such preset` note.
 pub const SAVE_LIST_NO_SUCH_NOTE: &str = "No such playlist";
+
+/// The rename panel's note for a new name that case-insensitively matches a
+/// different saved list: the rename keeps the panel open and changes nothing,
+/// so two lists never share a name.
+pub const SAVE_LIST_TAKEN_NAME_NOTE: &str = "A list has that name";
 
 /// The panel's note while the signed-in save's Apple Music create request
 /// runs: the local save has already committed, so this line only reports
@@ -50,6 +56,19 @@ const NAMING: NamingPanel = NamingPanel {
     close: Message::ToggleSaveList,
 };
 
+/// The rename mode's wording and messages over the same shared panel. It
+/// draws one `Save` button and no `Delete`, and closes through the same
+/// [`Message::ToggleSaveList`] that also drops rename mode.
+const RENAME_NAMING: NamingPanel = NamingPanel {
+    heading: "RENAME LIST",
+    placeholder: "New name",
+    input_id: SAVE_LIST_INPUT_ID,
+    on_input: Message::SaveListNameChanged,
+    submit: Message::RenameListSubmitted,
+    delete: None,
+    close: Message::ToggleSaveList,
+};
+
 /// Stacks the transient Save list panel over `base`.
 ///
 /// The panel is modal (see [`view_naming_panel`] and the
@@ -65,4 +84,17 @@ pub fn view_save_list_overlay<'a>(
     note: Option<&'static str>,
 ) -> Element<'a, Message> {
     view_naming_panel(NAMING, base, name, note)
+}
+
+/// Stacks the transient Rename list panel over `base`, in the same chrome as
+/// the Save list panel but headed `RENAME LIST`. `Save` and Enter in the box
+/// publish [`Message::RenameListSubmitted`]; `Close` and the backdrop publish
+/// [`Message::ToggleSaveList`], which drops rename mode. The box shows the
+/// prefilled `name` and the inline `note` a refused rename stored.
+pub fn view_rename_list_overlay<'a>(
+    base: Element<'a, Message>,
+    name: &'a str,
+    note: Option<&'static str>,
+) -> Element<'a, Message> {
+    view_naming_panel(RENAME_NAMING, base, name, note)
 }

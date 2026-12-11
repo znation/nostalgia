@@ -262,7 +262,7 @@ fn context_rows_for_lists_each_levels_actions() {
 #[test]
 fn context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist() {
     // The Playlists level's saved-list sentinel rows are the only place the
-    // menu offers a deletion: `Delete list` sits between Open and Sort.
+    // menu offers a rename and a deletion: both rows sit between Open and Sort.
     let actions = |view: &CurrentView, saved: bool| -> Vec<BrowseContextAction> {
         handlers::browse::context::context_rows_for(view, saved)
             .into_iter()
@@ -273,6 +273,7 @@ fn context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist() {
         actions(&CurrentView::Playlists, true),
         [
             BrowseContextAction::Open,
+            BrowseContextAction::RenameList,
             BrowseContextAction::DeleteList,
             BrowseContextAction::Sort,
             BrowseContextAction::Reload,
@@ -301,7 +302,9 @@ fn context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist() {
         CurrentView::Years,
         CurrentView::Composers,
     ] {
-        assert!(!actions(&view, true).contains(&BrowseContextAction::DeleteList));
+        let rows = actions(&view, true);
+        assert!(!rows.contains(&BrowseContextAction::RenameList), "{view:?}");
+        assert!(!rows.contains(&BrowseContextAction::DeleteList), "{view:?}");
     }
 }
 
@@ -593,6 +596,69 @@ fn a_delete_list_row_changes_nothing_for_a_library_row_or_no_selection() {
     player.current_view = CurrentView::Songs;
     let task = update(&mut player, Message::DeleteSelectedSavedList);
     assert_no_task(task);
+    assert_eq!(player.saved_playlists.len(), 1);
+    assert_eq!(player.playlists.items, rows);
+}
+
+#[test]
+fn a_rename_list_row_opens_the_prefilled_naming_panel_and_closes_the_menu() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-1".to_string()],
+    }];
+    player.current_view = CurrentView::Playlists;
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    // The fetched library playlist is row 0 and the saved sentinel row 1.
+    let epoch = player.playlists.epoch;
+    let _ = right_press(&mut player, epoch, 1);
+    assert!(player.browse_context_open);
+
+    let _task = run_context_action(
+        &mut player,
+        BrowseContextAction::RenameList,
+        "RenameSelectedSavedList",
+    );
+
+    assert!(!player.browse_context_open);
+    assert!(player.save_list_open);
+    assert_eq!(player.save_list_name, "Morning Drive");
+    assert_eq!(player.rename_list_target, Some("Morning Drive".to_string()));
+    assert_eq!(player.save_list_note, None);
+}
+
+#[test]
+fn a_rename_list_row_changes_nothing_for_a_library_row_or_no_selection() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-1".to_string()],
+    }];
+    player.current_view = CurrentView::Playlists;
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    let rows = player.playlists.items.clone();
+
+    // No selection.
+    let task = update(&mut player, Message::RenameSelectedSavedList);
+    assert_no_task(task);
+    assert!(!player.save_list_open);
+    assert_eq!(player.rename_list_target, None);
+    assert_eq!(player.saved_playlists.len(), 1);
+    assert_eq!(player.playlists.items, rows);
+
+    // A library playlist row selected: the library is read-only.
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    let task = update(&mut player, Message::RenameSelectedSavedList);
+    assert_no_task(task);
+    assert!(!player.save_list_open);
+    assert_eq!(player.rename_list_target, None);
     assert_eq!(player.saved_playlists.len(), 1);
     assert_eq!(player.playlists.items, rows);
 }

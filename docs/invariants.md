@@ -808,10 +808,14 @@ row the menu was opened on and leaves playback unchanged. `Remove` and `Clear` a
 shared **Songs** buffer, the same `CurrentView::Songs` restriction
 `handlers::browse::ordering::remove_selected` and `remove_all` put on the browse button row's own
 buttons. `Save list` follows `save_list::can_save_showing_list` and so appears on all three song
-levels. `Delete list`
-appears only on the Playlists level when the right-pressed row is a saved list's sentinel
+levels. `Rename list` and `Delete list`
+appear only on the Playlists level when the right-pressed row is a saved list's sentinel
 (`row.id == SAVED_PLAYLIST_ROW_ID`); a library playlist row and every other level draw no such row.
-It maps to `Message::DeleteSelectedSavedList`, whose handler re-checks the Playlists view, the
+`Rename list` maps to `Message::RenameSelectedSavedList`, which opens the naming panel in rename
+mode prefilled with that list's stored name; its handler re-checks the Playlists view, the selected
+row, its sentinel id, and that a saved list still carries the row's name, so a stale row or another
+view changes nothing. `Delete list`
+maps to `Message::DeleteSelectedSavedList`, whose handler re-checks the Playlists view, the
 selected row, its sentinel id, and that a saved list still carries the row's name, so a stale row
 or another view changes nothing. It removes exactly that saved list and its row through
 `BrowseList::remove_selected_row`, schedules no fetch or Apple Music request, and the shared
@@ -830,7 +834,8 @@ left press still reaches the `Button` and the area sees the right press. `handle
 holds the three arms (`browse_row_context`, `browse_context_action`, `close_browse_context`) and
 `context_rows_for`; `views::browse_context::view_browse_context_overlay` draws the panel through
 `views::modal::modal_overlay` and `panel_heading`; `handlers::save_list::delete_selected_saved_list`
-is the `Delete list` row's handler; `WinampPlayer::browse_context_open` is the flag
+is the `Delete list` row's handler and `handlers::save_list::rename_list_selected` is the
+`Rename list` row's handler; `WinampPlayer::browse_context_open` is the flag
 `screen::overlay::apply_overlays` reads (and skips while shaded), and `close_transient_panels` and
 `transient_panel_open` are its closer and its read side.
 
@@ -843,6 +848,8 @@ is the `Delete list` row's handler; `WinampPlayer::browse_context_open` is the f
 - `context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_delete_list_row_removes_the_selected_saved_playlist_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_delete_list_row_changes_nothing_for_a_library_row_or_no_selection` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_rename_list_row_opens_the_prefilled_naming_panel_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_rename_list_row_changes_nothing_for_a_library_row_or_no_selection` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_selected_saved_playlist_draws_one_delete_list_row` (in `src/ui/views/tests/browse_context.rs`)
 - `delete_selected_saved_list_removes_the_row_and_the_saved_entry` (in `src/ui/tests/save_list_tests.rs`)
 - `delete_selected_saved_list_is_a_noop_off_the_playlists_view_or_without_a_saved_selection` (in `src/ui/tests/save_list_tests.rs`)
@@ -4015,6 +4022,24 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   a different saved list's pending resolution is left alone. The showing songs, playback, the
   current view, the played history, the browse cache, every other saved list, and the library's
   playlists are untouched, and no Apple Music request is sent.
+- `rename_list_selected` (the Playlists context menu's `Rename list` row) opens the naming panel
+  in rename mode for the saved list the selected sentinel row names. It acts only while
+  `CurrentView::Playlists` shows, the selected row exists, its id is `SAVED_PLAYLIST_ROW_ID`, and
+  a saved list still carries the row's name; no selection, a library playlist row, or another
+  view changes nothing. Opening closes every other transient panel, seeds the box with the row's
+  exact stored name (selected so typing replaces it), records that name as
+  `WinampPlayer::rename_list_target`, and schedules only the focus/select work.
+- `rename_list_submitted` commits rename mode: it is a no-op with the panel closed or no target,
+  and refuses like the save flow — an empty name (`Type a name`), a name containing `:`
+  (`Use it without a colon`), and a line-break name (`Use one line`) each keep the panel open and
+  change nothing. A target whose saved list has disappeared closes the panel and changes nothing,
+  and a new name case-insensitively matching a *different* saved list shows `A list has that
+  name` and changes nothing. Otherwise the target entry takes the trimmed name in place, keeping
+  its song ids and stored position, and the showing Playlists sentinel row with the old name is
+  renamed while library rows are left alone; renaming to the target's own name in a new casing is
+  accepted. The panel then closes with the target cleared; no task is scheduled (no fetch, no
+  Apple Music request), so a previously mirrored playlist keeps its remote name, and the shared
+  persist sweep stores the renamed `user_playlist=` line.
 - The persisted form is a `user_playlist=<name>:<id>,<id,…` line per saved list; the file is
   line-based, so the writer flattens `\r`/`\n` to spaces in both a saved list's name and its
   song ids (the naming panel refuses a line-break name outright; the ids are copied verbatim
@@ -4048,7 +4073,8 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 handling (`parse_user_playlist`, capped by `parse_ids_capped`),
 `naming::checked_name`, `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
 sync_into, save_list_synced, sync_failure_report, delete_list_submitted,
-delete_selected_saved_list, saved_playlist_index, user_playlist_selected,
+delete_selected_saved_list, rename_list_selected, rename_list_submitted,
+saved_playlist_index, user_playlist_selected,
 user_playlist_loaded,
 resolve_into, SAVED_LIST_RESOLVE_TIMEOUT}`,
 `handlers::browse::{selection::{playlist_selected, show_group_songs},
@@ -4067,6 +4093,13 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `delete_selected_saved_list_is_a_noop_off_the_playlists_view_or_without_a_saved_selection` (in `src/ui/tests/save_list_tests.rs`)
 - `a_deleted_saved_lists_in_flight_resolution_does_not_reopen_it` (in `src/ui/tests/save_list_tests.rs`)
 - `deleting_another_saved_list_keeps_a_pending_resolution` (in `src/ui/tests/save_list_tests.rs`)
+- `rename_list_selected_prefills_the_panel_with_the_rows_name` (in `src/ui/tests/save_list_tests.rs`)
+- `rename_list_submitted_renames_in_place_keeping_ids_and_order` (in `src/ui/tests/save_list_tests.rs`)
+- `rename_list_submitted_changes_only_its_own_name_case` (in `src/ui/tests/save_list_tests.rs`)
+- `rename_list_submitted_refuses_blank_colon_line_break_and_taken_names` (in `src/ui/tests/save_list_tests.rs`)
+- `rename_list_submitted_is_a_noop_with_the_panel_closed_or_a_stale_target` (in `src/ui/tests/save_list_tests.rs`)
+- `closing_or_reopening_the_naming_panel_drops_the_rename_mode` (in `src/ui/tests/save_list_tests.rs`)
+- `the_root_view_draws_the_rename_panel_for_a_rename_target` (in `src/ui/tests/overlay_tests.rs`)
 - `context_rows_for_offers_delete_list_only_for_a_selected_saved_playlist` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_delete_list_row_removes_the_selected_saved_playlist_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_delete_list_row_changes_nothing_for_a_library_row_or_no_selection` (in `src/ui/tests/browse_context_tests.rs`)

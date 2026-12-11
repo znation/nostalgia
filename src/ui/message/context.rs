@@ -21,6 +21,11 @@ pub(crate) enum BrowseContextAction {
     Remove,
     /// Clear the showing songs list — its `Clear` button.
     Clear,
+    /// Rename the saved song list the menu was opened on: publishes
+    /// [`super::Message::RenameSelectedSavedList`], which opens the naming
+    /// panel prefilled with that list's stored name. Only drawn for a selected
+    /// saved-list sentinel row.
+    RenameList,
     /// Remove the saved song list the menu was opened on, and its Playlists
     /// row: publishes [`super::Message::DeleteSelectedSavedList`]. Only drawn
     /// for a selected saved-list sentinel row.

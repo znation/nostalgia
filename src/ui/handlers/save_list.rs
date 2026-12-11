@@ -1,8 +1,8 @@
 //! The `Save list` button's naming panel and the saved song lists' open path:
 //! saving the showing song list's ids under a name — the shared `Songs` list
-//! and the flat All Songs and Recently Played lists — deleting a list by name
-//! from that panel, deleting the selected list from the Playlists view's
-//! context menu, and resolving a saved list's ids back to songs when its
+//! and the flat All Songs and Recently Played lists — renaming or deleting a
+//! list from the Playlists view's context menu, deleting a list by name from
+//! the panel, and resolving a saved list's ids back to songs when its
 //! Playlists row opens.
 //!
 //! Saving mirrors the equalizer's Save preset panel (see [`super::save_preset`]),
@@ -26,6 +26,7 @@ use crate::ui::naming;
 use crate::ui::views::{
     SAVE_LIST_INPUT_ID, SAVE_LIST_NO_SUCH_NOTE, SAVE_LIST_SYNC_AUTH_NOTE,
     SAVE_LIST_SYNC_FAILED_NOTE, SAVE_LIST_SYNC_SAVING_NOTE, SAVE_LIST_SYNC_SUCCESS_NOTE,
+    SAVE_LIST_TAKEN_NAME_NOTE,
 };
 use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
 
@@ -51,6 +52,7 @@ fn saved_playlist_index(player: &WinampPlayer, name: &str) -> Option<usize> {
 pub(in crate::ui) fn toggle_save_list(player: &mut WinampPlayer) -> Task<Message> {
     if player.save_list_open {
         player.save_list_open = false;
+        player.rename_list_target = None;
         return Task::none();
     }
     if !can_save_showing_list(player) {
@@ -253,6 +255,107 @@ pub(in crate::ui) fn delete_list_submitted(player: &mut WinampPlayer) -> Task<Me
     } else {
         player.save_list_note = Some(SAVE_LIST_NO_SUCH_NOTE);
     }
+    Task::none()
+}
+
+/// The Playlists context menu's `Rename list` row: open the naming panel in
+/// rename mode for the saved song list the selected sentinel row names. A
+/// no-op unless the Playlists view is showing, a row is selected, that row is
+/// a saved list's sentinel, and a saved list still carries the row's name (a
+/// stale row changes nothing). Opening closes every other transient panel and
+/// seeds the box with the row's exact stored name, selected so typing replaces
+/// it, and records that name as the panel's rename target. Like the Save list
+/// button, a shaded window is restored first. Returns only the focus/select
+/// task: no fetch and no Apple Music request is scheduled.
+pub(in crate::ui) fn rename_list_selected(player: &mut WinampPlayer) -> Task<Message> {
+    if player.current_view != CurrentView::Playlists {
+        return Task::none();
+    }
+    let Some(index) = player.playlists.selected() else {
+        return Task::none();
+    };
+    let Some(row) = player.playlists.items.get(index) else {
+        return Task::none();
+    };
+    if row.id != SAVED_PLAYLIST_ROW_ID {
+        return Task::none();
+    }
+    let row_name = row.name.clone();
+    if saved_playlist_index(player, &row_name).is_none() {
+        return Task::none();
+    }
+    player.close_transient_panels();
+    player.save_list_open = true;
+    player.save_list_name = row_name.clone();
+    player.save_list_note = None;
+    player.rename_list_target = Some(row_name);
+    let focus = Task::batch([
+        iced::widget::operation::focus(SAVE_LIST_INPUT_ID),
+        iced::widget::operation::select_all(SAVE_LIST_INPUT_ID),
+    ]);
+    if player.shaded {
+        Task::batch([toggle_window_shade(player), focus])
+    } else {
+        focus
+    }
+}
+
+/// Rename mode's Enter or the panel's `Save` button: with the panel open on a
+/// rename target, rename that saved song list in place to the trimmed typed
+/// name. The refusals mirror [`save_list_submitted`]: an empty name shows
+/// `Type a name`, a name containing `:` shows `Use it without a colon`, and a
+/// name carrying a line break shows `Use one line`, each keeping the panel
+/// open and changing nothing. A target whose list has disappeared closes the
+/// panel and changes nothing. A new name case-insensitively matching a
+/// *different* saved list shows `A list has that name` and changes nothing;
+/// renaming to the target's own name in a new casing is accepted. On success
+/// the entry keeps its song ids and stored position, the showing Playlists
+/// sentinel row is renamed with it (library rows are left alone), and the
+/// panel closes with the target cleared. Returns no task: the shared persist
+/// sweep stores the renamed `saved_playlists`, and no Apple Music request or
+/// fetch is scheduled — a previously mirrored playlist keeps its remote name.
+pub(in crate::ui) fn rename_list_submitted(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.save_list_open {
+        return Task::none();
+    }
+    let Some(target) = player.rename_list_target.clone() else {
+        return Task::none();
+    };
+    let name = player.save_list_name.trim().to_string();
+    if name.is_empty() {
+        player.save_list_note = Some(SAVE_LIST_EMPTY_NAME_NOTE);
+        return Task::none();
+    }
+    if name.contains(':') {
+        player.save_list_note = Some(SAVE_LIST_COLON_NAME_NOTE);
+        return Task::none();
+    }
+    if name.contains(['\n', '\r']) {
+        player.save_list_note = Some(SAVE_LIST_LINE_BREAK_NAME_NOTE);
+        return Task::none();
+    }
+    let Some(target_index) = saved_playlist_index(player, &target) else {
+        player.save_list_open = false;
+        player.save_list_note = None;
+        player.rename_list_target = None;
+        return Task::none();
+    };
+    if saved_playlist_index(player, &name).is_some_and(|index| index != target_index) {
+        player.save_list_note = Some(SAVE_LIST_TAKEN_NAME_NOTE);
+        return Task::none();
+    }
+    player.saved_playlists[target_index].name = name.clone();
+    if let Some(row) = player
+        .playlists
+        .items
+        .iter_mut()
+        .find(|row| row.id == SAVED_PLAYLIST_ROW_ID && row.name.eq_ignore_ascii_case(&target))
+    {
+        row.name = name;
+    }
+    player.save_list_open = false;
+    player.save_list_note = None;
+    player.rename_list_target = None;
     Task::none()
 }
 

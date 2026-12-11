@@ -56,6 +56,19 @@ fn the_save_list_panel_wins_over_the_save_preset_panel() {
 }
 
 #[test]
+fn the_root_view_draws_the_rename_panel_for_a_rename_target() {
+    let (mut player, _state) = test_player();
+    player.save_list_open = true;
+    player.save_list_name = "Morning Drive".to_string();
+    player.rename_list_target = Some("Morning Drive".to_string());
+
+    let capture = captured_root_view_text_bounds(&player);
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(texts.contains(&"RENAME LIST"), "{texts:?}");
+    assert!(!texts.contains(&"SAVE LIST"), "{texts:?}");
+}
+
+#[test]
 fn the_root_view_draws_the_save_preset_panel_when_only_its_flag_is_set() {
     let (mut player, _state) = test_player();
     player.save_preset_open = true;

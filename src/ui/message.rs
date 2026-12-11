@@ -763,6 +763,12 @@ pub(crate) enum Message {
     // library. Saving the same name (any case) again replaces that list's
     // ids in place.
     SaveListSubmitted,
+    // Enter or the rename panel's `Save` button: renames the saved song list
+    // the panel was opened on to the trimmed typed name, keeping its song ids
+    // and stored position and updating its showing Playlists row. Refuses an
+    // empty, colon-bearing, line-break-bearing, or already-taken name inline.
+    // Sends nothing to Apple Music.
+    RenameListSubmitted,
     // The Save list panel's Apple Music sync settled: the create request for
     // `name` answered (or failed) after the local save already committed, so
     // this only updates the panel's note line — the saved list stays local
@@ -785,6 +791,13 @@ pub(crate) enum Message {
     // never removed. It schedules no work — the shared persist sweep stores
     // the shortened saved lists — and the flag is not persisted.
     DeleteSelectedSavedList,
+    // The Playlists context menu's `Rename list` row: opens the naming panel
+    // prefilled with the stored name of the saved list the selected sentinel
+    // row names. A no-op unless the Playlists view is showing, the selected
+    // row is a saved list's sentinel, and a saved list carries the row's name;
+    // a library playlist row is never renamed. The target is kept only while
+    // the panel is open.
+    RenameSelectedSavedList,
     // One resolved saved song list: the ids were resolved to songs through
     // `resolve_song` (ids the library no longer answers are already dropped)
     // and the songs are to be shown in the shared songs list under

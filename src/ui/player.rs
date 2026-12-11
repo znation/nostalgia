@@ -447,6 +447,14 @@ pub(in crate::ui) struct WinampPlayer {
     /// [`Self::save_preset_open`], [`Self::jump_file_visible`], and
     /// [`Self::play_url_open`] holds.
     pub(in crate::ui) save_list_open: bool,
+    /// The stored name of the saved list the open naming panel is renaming,
+    /// or `None` while that panel saves a new list. Rename mode shares
+    /// [`Self::save_list_open`], [`Self::save_list_name`], and
+    /// [`Self::save_list_note`] with save mode, so only one naming panel
+    /// exists at a time; [`Self::close_transient_panels`] and the Save list
+    /// button's close clear it, and opening the button always leaves it
+    /// `None` (save mode). Layout-only and not persisted.
+    pub(in crate::ui) rename_list_target: Option<String>,
     /// The save-list panel's typed name, cleared each time it opens.
     pub(in crate::ui) save_list_name: String,
     /// Whether the transient Save preset panel is drawn over the normal-mode
@@ -788,6 +796,7 @@ impl WinampPlayer {
             browse_context_open: false,
             custom_eq_presets: Vec::new(),
             save_list_open: false,
+            rename_list_target: None,
             save_list_name: String::new(),
             save_list_note: None,
             play_url_open: false,
@@ -844,6 +853,7 @@ impl WinampPlayer {
         self.jump_time_visible = false;
         self.save_preset_open = false;
         self.save_list_open = false;
+        self.rename_list_target = None;
         self.play_url_open = false;
         self.preferences_open = false;
         self.jump_file_visible = false;

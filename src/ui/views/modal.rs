@@ -38,10 +38,11 @@ pub(super) fn panel_heading(title: &str) -> Text<'_> {
 /// Starts the centered, tape-heading [`Column`] every modal panel opens with:
 /// rows spaced by [`PANEL_ROW_SPACING`], centered on the panel's axis, holding
 /// one [`panel_heading`]. Each panel pushes its own body onto what this
-/// returns; nine headings start their content here — About, File info, its
-/// Edit note box, Jump to time, Jump to File, the two Save naming panels, Play
-/// URL, and Preferences — while the Options menu, the Sort panel, and the
-/// browse context menu share [`panel_heading`] but not the spacing.
+/// returns; ten headings start their content here — About, File info, its
+/// Edit note box, Jump to time, Jump to File, the Save list, Rename list, and
+/// Save preset naming panels, Play URL, and Preferences — while the Options
+/// menu, the Sort panel, and the browse context menu share [`panel_heading`]
+/// but not the spacing.
 pub(super) fn panel_column(title: &str) -> Column<'_, Message> {
     Column::new()
         .spacing(PANEL_ROW_SPACING)
@@ -101,8 +102,9 @@ pub(super) fn modal_overlay<'a>(
 }
 
 /// What a naming panel draws: its own wording plus the messages its controls
-/// publish. Four panels pass one to [`view_naming_panel`]: the two Save
-/// panels, Play URL, and the File info panel's Edit note box.
+/// publish. Five panels pass one to [`view_naming_panel`]: the Save list,
+/// Rename list, and Save preset panels, Play URL, and the File info panel's
+/// Edit note box.
 pub(super) struct NamingPanel {
     /// The heading drawn above the box, e.g. `SAVE PRESET`.
     pub heading: &'static str,
@@ -127,7 +129,7 @@ pub(super) struct NamingPanel {
 /// heading, a name box holding `name`, the inline `note` (when present) a
 /// refused submit stored, and the `Save` / (`Delete`, when the panel carries
 /// one) / `Close` row, wrapped in [`modal_overlay`] closing with the panel's
-/// own `close`. None of the four naming panels draws any of this itself; each
+/// own `close`. None of the five naming panels draws any of this itself; each
 /// only names its wording and messages.
 pub(super) fn view_naming_panel<'a>(
     panel: NamingPanel,

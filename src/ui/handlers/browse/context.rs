@@ -33,10 +33,10 @@ fn rows_are_songs(view: &CurrentView) -> bool {
 /// (`save_list::can_save_showing_list`) on all three song levels, so a menu
 /// row is never drawn where its message would be a no-op. The Playlists
 /// level, when `saved_playlist_selected` says the menu was opened on a saved
-/// list's sentinel row, adds `Delete list` between `Open` and `Sort`; a
-/// library playlist row never draws it, because the library integration is
-/// read-only. Pure, and shared with the view, so the panel draws exactly the
-/// actions the handler runs for the showing level.
+/// list's sentinel row, adds `Rename list` and `Delete list` between `Open`
+/// and `Sort`; a library playlist row never draws either, because the library
+/// integration is read-only. Pure, and shared with the view, so the panel
+/// draws exactly the actions the handler runs for the showing level.
 pub(in crate::ui) fn context_rows_for(
     view: &CurrentView,
     saved_playlist_selected: bool,
@@ -68,10 +68,13 @@ pub(in crate::ui) fn context_rows_for(
         });
     }
     if matches!(view, CurrentView::Playlists) && saved_playlist_selected {
-        rows.push(BrowseContextRow {
-            label: "Delete list",
-            action: BrowseContextAction::DeleteList,
-        });
+        rows.extend(
+            [
+                ("Rename list", BrowseContextAction::RenameList),
+                ("Delete list", BrowseContextAction::DeleteList),
+            ]
+            .map(|(label, action)| BrowseContextRow { label, action }),
+        );
     }
     rows.push(BrowseContextRow {
         label: "Sort",
@@ -129,6 +132,7 @@ pub(in crate::ui) fn browse_context_action(
         BrowseContextAction::FileInfo => Message::ToggleFileInfo,
         BrowseContextAction::Remove => Message::RemoveSelectedBrowse,
         BrowseContextAction::Clear => Message::RemoveAllBrowse,
+        BrowseContextAction::RenameList => Message::RenameSelectedSavedList,
         BrowseContextAction::DeleteList => Message::DeleteSelectedSavedList,
         BrowseContextAction::Sort => Message::ToggleSortMenu,
         BrowseContextAction::SaveList => Message::ToggleSaveList,

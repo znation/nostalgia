@@ -162,8 +162,10 @@ second opens a flat list of every album, sorted by album title then artist ignor
 flat list of every playlist, whose rows open that playlist's songs (the song lists you saved with
 `Save list` list beneath them, each opening its saved songs, numbered from 1 and counted in the
 footer like any song list, and Back from them returns to Playlists; a saved list's row also offers
-`Delete list` in its right-click menu, while a library playlist row offers no deletion, and the
-Save list panel's `Delete` button is the by-name way to remove a saved list), the fourth lists the
+`Rename list` and `Delete list` in its right-click menu — `Rename list` opens a `RENAME LIST`
+panel holding that list's stored name, selected so typing replaces it, and renaming keeps the
+list's songs and stored position — while a library playlist row offers neither, and the Save list
+panel's `Delete` button is the by-name way to remove a saved list), the fourth lists the
 library's genres (described below), the fifth lists the library's release years (described below), the sixth lists the library's composers (described below), the seventh lists the library's
 recently added albums newest first (the sample library's albums in reverse order when
 signed out), whose rows open that album's songs, and the eighth lists the songs you played most recently
@@ -191,15 +193,17 @@ headings read `BROWSE`, and its rows are the browse button row's own actions. Ev
 `File info`, which opens the File info panel for the row you right-clicked — the same panel Alt+3
 toggles — and the other levels omit it. `Save list` appears on all three song lists (`Songs`,
 `All Songs`, and `Recently Played`), while `Remove` and `Clear` remain the shared `Songs` list's
-alone, and no other level draws them. The Playlists level also offers `Delete list` on a saved list's row —
-one of the saved lists below the library's playlists — and not on a library playlist row: choosing
-it closes the menu and removes exactly that saved list and its Playlists row, persists the
-shortened list, and sends nothing to Apple Music, and a row whose list is not saved locally is not
-offered it. Choosing a row closes the menu and does exactly what pressing that
+alone, and no other level draws them. The Playlists level also offers `Rename list` and `Delete
+list` on a saved list's row — one of the saved lists below the library's playlists — and not on a
+library playlist row: `Rename list` opens the naming panel prefilled with that list's stored name,
+while `Delete list` closes the menu and removes exactly that saved list and its Playlists row and
+persists the shortened list; neither sends anything to Apple Music, and a row whose list is not
+saved locally is offered neither. Choosing a row closes the menu and does exactly what pressing that
 button does — `Open` opens the row you right-clicked (playing the song on a song list, drilling in
 elsewhere), `File info` opens the File info panel for that row's song with playback unchanged,
 `Sort` opens the Sort panel over the same list without reordering anything, `Save list` opens the
-naming panel, `Delete list` removes that saved list and its row, `Reload`
+naming panel, `Rename list` opens that panel prefilled with the saved list's name, `Delete list`
+removes that saved list and its row, `Reload`
 refetches the library and returns to Artists — and each action keeps its own rules, so `Save list` over
 a loading list opens nothing. The right press itself plays and fetches nothing and changes no view: it
 selects the row and opens the menu, and a press rendered before the list was replaced selects nothing
@@ -279,6 +283,12 @@ playlist` note and removes nothing (with the panel staying open, like every othe
 deleting a list whose songs are showing
 changes nothing about the showing rows or playback — it touches only the saved list. The panel's
 backdrop, `Close` button, or Escape closes it without saving, and opening any other panel closes it too.
+The same naming chrome draws the `RENAME LIST` panel: choosing `Rename list` on a saved list's
+Playlists row prefills the box with that list's stored name (selected so typing replaces it), and
+`Save` or Enter renames it in place — its song ids and stored position stay, its Playlists row
+updates immediately, and a name another saved list already carries shows `A list has that name`
+and changes nothing. Renaming is local: it sends nothing to Apple Music, so a playlist previously
+mirrored to the library keeps its old name there, and the renamed list survives relaunches.
 The press saves the shared `Songs` list and the flat All Songs and Recently Played lists. It
 changes nothing on the other eight levels (Artists, Albums, All Albums, Recently Added,
 Playlists, Genres, Years, and Composers) or when the showing list is empty, loading, or failed —
