@@ -535,9 +535,9 @@ fn shortcut_ignores_chord_modifiers() {
         }
     }
     // The up and down arrows under Alt or Logo stay OS chord territory
-    // in `shortcut` (the Alt arrows map in `alt_arrow_shortcut`, pinned
-    // by its own test); their Ctrl chords are pinned by the
-    // selection-step test.
+    // in `shortcut` (the Alt arrows map in `move_row_shortcut`, pinned by
+    // `message_for_maps_alt_arrows_to_move_the_selected_row`); their Ctrl
+    // chords are pinned by the selection-step test.
     for modifiers in [Modifiers::ALT, Modifiers::LOGO] {
         for named in [key::Named::ArrowUp, key::Named::ArrowDown] {
             assert!(

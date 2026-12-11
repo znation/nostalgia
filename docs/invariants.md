@@ -130,8 +130,10 @@ restarting the app; F5 later became its keyboard route.
 focus to the `Search library` box without submitting a search. Focusing changes no browse view,
 list rows or order, selection, typed query, search-active flag, or playback state; typing into the
 focused box edits the query exactly as a click does. Plain F and the Alt+F and Logo+F chords stay
-unbound, and every other Control chord except the player's own (Ctrl+Z, Ctrl+B, Ctrl+R, Ctrl+W)
-remains the window manager's. Shade mode builds no search box, so Ctrl+F there is a no-op.
+unbound, and every other Control chord except the player's own (Ctrl+Z, Ctrl+B, Ctrl+R,
+Ctrl+Shift+R, Ctrl+J, Ctrl+W, Ctrl+A, Ctrl+T, Ctrl+V, Ctrl+Shift+Delete, Ctrl+Up, Ctrl+Down,
+and Ctrl+F1) remains the window manager's. Shade mode builds no search box, so Ctrl+F there is a
+no-op.
 
 **Enforced by.** `views::browse::BROWSE_SEARCH_ID` in `src/ui/views/browse.rs`, passed as the `id`
 argument of `views::chrome_text_input` (the shared text-input builder in `src/ui/views/mod.rs`,

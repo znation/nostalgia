@@ -4,8 +4,9 @@
 //! The player's keys are a player concern, so the key-to-message table lives
 //! here as pure functions, mirroring `views`, `transport`, and `loading`. They
 //! know the `Message` type and iced's key event, not `WinampPlayer` or the
-//! update loop, so `init_ui` installs [`message_for`] as the window
-//! subscription's mapper. Its unit tests live in the `tests` submodule.
+//! update loop, so the window's keyboard subscription routes events through
+//! [`message_for_with`] (and its Jump to File and Options variants) for the
+//! launch's saved keymap. Its unit tests live in the `tests` submodule.
 
 use iced::keyboard::{Event, Key, Location, Modifiers, key};
 
@@ -17,33 +18,32 @@ use crate::settings::keymap::{ACTIONS, ChordKey, KeyChord, Keymap};
 /// an unbound key, or a key pressed with a chord modifier. The bound keys
 /// include R for Repeat, S for Shuffle, A for always-on-top, T for the
 /// elapsed/remaining readout, E for the equalizer panel's show/hide, Enter to
-/// open the selected browse row,
-/// Backspace to step the browse list back one level, Delete to remove the
-/// showing songs list's selected row, Home and End to snap it
-/// to its first and last rows, Page Up and Page Down to scroll it one page at
-/// a time, F5 to refetch the library and return to the Artists list, Ctrl+F
-/// to focus the `Search library` box, Ctrl+Z and Ctrl+B to play the first and
-/// last song of the showing list, Ctrl+R to reverse the showing list,
-/// Ctrl+Shift+R to shuffle it, Ctrl+W to toggle window-shade mode, Ctrl+J to
-/// flip the Jump to time panel, Ctrl+A and Ctrl+T to repeat the classic
-/// always-on-top and elapsed/remaining toggles, Ctrl+F1 to open the About
-/// panel, plain J to flip the Jump to File panel,
-/// Ctrl+Shift+1 to sort it by title (see [`playlist_sort_shortcut`]), Alt+3
-/// to flip the File info panel
-/// (see [`file_info_shortcut`]), Alt+E and Alt+G to show or hide the library
-/// and equalizer panels (see [`panel_shortcut`]), Alt+O to open and close the
+/// open the selected browse row, Backspace to step the browse list back one
+/// level, Delete to remove the showing songs list's selected row, Home and End
+/// to snap it to its first and last rows, Page Up and Page Down to scroll it
+/// one page at a time, F5 to refetch the library and return to the Artists
+/// list, Ctrl+F to focus the `Search library` box, Ctrl+Z and Ctrl+B to play
+/// the first and last song of the showing list, Ctrl+R to reverse the showing
+/// list, Ctrl+Shift+R to shuffle it, Ctrl+W to toggle window-shade mode, Ctrl+J
+/// to flip the Jump to time panel, Ctrl+A and Ctrl+T to repeat the classic
+/// always-on-top and elapsed/remaining toggles, Ctrl+V to arm Stop after
+/// current, Ctrl+Shift+Delete to clear the showing songs list, Ctrl+Up and
+/// Ctrl+Down to step the browse selection bar, Ctrl+F1 to open the About panel,
+/// plain J to flip the Jump to File panel, Ctrl+Shift+1 to sort it by title
+/// (see [`playlist_sort_shortcut`]), Alt+3 to flip the File info panel (see
+/// [`file_info_shortcut`]), Alt+E and Alt+G to show or hide the library and
+/// equalizer panels (see [`panel_shortcut`]), Alt+O to open and close the
 /// options menu (see [`options_shortcut`]), and the system media keys
 /// (Play/Pause, Play, Pause, Stop, Next track, and Previous track) to their
 /// transport messages: Play, Pause, Stop, Next, and Previous match the
-/// on-screen controls and classic letters, while Play/Pause is its own toggle
-/// (the one Control chord Winamp-style play uses).
-/// `init_ui` installs this as the window subscription's mapper, so the
-/// key-to-message table lives here once and the subscription stays a plain
-/// `filter_map`. With `NumLock` on, the keypad digits 4, 5, 6, 7, 9, 8, and 2
-/// also drive the transport and volume (see [`numpad_shortcut`]), and Alt+Up
-/// and Alt+Down move the selected browse row one place while Shift+Alt+Up and
-/// Shift+Alt+Down take it to the list's start or end
-/// (see [`move_row_shortcut`]).
+/// on-screen controls and classic letters, while Play/Pause is its own toggle.
+/// The window subscription's normal mode routes events through
+/// [`message_for_with`], which consults this table for every action the user
+/// did not rebind, so the classic key-to-message table lives here once. With
+/// `NumLock` on, the keypad digits 4, 5, 6, 7, 9, 8, and 2 also drive the
+/// transport and volume (see [`numpad_shortcut`]), and Alt+Up and Alt+Down move
+/// the selected browse row one place while Shift+Alt+Up and Shift+Alt+Down take
+/// it to the list's start or end (see [`move_row_shortcut`]).
 pub(super) fn message_for(event: Event) -> Option<Message> {
     message_for_with(&Keymap::default(), event)
 }
@@ -86,8 +86,6 @@ fn classic_message_for(event: Event) -> Option<Message> {
     }
 }
 
-/// Options captures Up, Down, and Enter without Control, Alt, or Logo;
-/// other events retain their normal bindings.
 /// Test-only shorthand for the options mapper over the classic table; the
 /// subscription always passes the launch's adopted keymap to
 /// [`message_for_options_with`].
@@ -97,7 +95,9 @@ pub(super) fn message_for_options(event: Event) -> Option<Message> {
 }
 
 /// The options mapper with the launch's saved keyboard overrides applied to
-/// every event the menu does not capture itself.
+/// every event the menu does not capture itself: Up and Down move the menu's
+/// highlight and Enter activates the selected row, each without Control, Alt,
+/// or Logo; every other event keeps its normal binding under the saved keymap.
 pub(super) fn message_for_options_with(keymap: &Keymap, event: Event) -> Option<Message> {
     if let Event::KeyPressed {
         key: Key::Named(named),
@@ -128,18 +128,6 @@ fn options_shortcut(physical_key: &key::Physical, modifiers: Modifiers) -> Optio
     .then_some(Message::ToggleOptions)
 }
 
-/// The keyboard mapper used while the Jump to File panel is open: Up and Down
-/// move the panel's highlight instead of nudging the volume, and Page Up and
-/// Page Down move it one page instead of scrolling the browse list behind the
-/// panel. A key press with Control, Alt, and Logo released maps `ArrowUp`,
-/// `ArrowDown`, `PageUp`, and `PageDown` (Shift allowed, like the letter
-/// bindings) to [`Message::JumpFileSelectionUp`],
-/// [`Message::JumpFileSelectionDown`], [`Message::JumpFileSelectionPageUp`],
-/// and [`Message::JumpFileSelectionPageDown`]. Every other event falls through
-/// to [`message_for`], so J, Ctrl+J, and the rest keep their mappings; Home and
-/// End stay with the focused filter box. iced's `TextInput` leaves Up, Down,
-/// Page Up, and Page Down to the listener, so the filter box keeps focus while
-/// they move the highlight.
 /// Test-only shorthand for the Jump to File mapper over the classic table; the
 /// subscription always passes the launch's adopted keymap to
 /// [`message_for_jump_file_with`].
@@ -148,8 +136,18 @@ pub(super) fn message_for_jump_file(event: Event) -> Option<Message> {
     message_for_jump_file_with(&Keymap::default(), event)
 }
 
-/// The Jump to File mapper with the launch's saved keyboard overrides applied
-/// to every event the panel does not capture itself.
+/// The keyboard mapper used while the Jump to File panel is open: Up and Down
+/// move the panel's highlight instead of nudging the volume, and Page Up and
+/// Page Down move it one page instead of scrolling the browse list behind the
+/// panel. A key press with Control, Alt, and Logo released maps `ArrowUp`,
+/// `ArrowDown`, `PageUp`, and `PageDown` (Shift allowed, like the letter
+/// bindings) to [`Message::JumpFileSelectionUp`],
+/// [`Message::JumpFileSelectionDown`], [`Message::JumpFileSelectionPageUp`],
+/// and [`Message::JumpFileSelectionPageDown`]. Every other event falls through
+/// to [`message_for_with`] under the saved keymap, so J, Ctrl+J, and the rest
+/// keep their mappings; Home and End stay with the focused filter box. iced's
+/// `TextInput` leaves Up, Down, Page Up, and Page Down to the listener, so the
+/// filter box keeps focus while they move the highlight.
 pub(super) fn message_for_jump_file_with(keymap: &Keymap, event: Event) -> Option<Message> {
     match &event {
         Event::KeyPressed {
@@ -442,37 +440,33 @@ fn numpad_shortcut(key: &Key, location: Location, modifiers: Modifiers) -> Optio
 /// browse list back one level, Delete removes the showing songs list's
 /// selected row (plain only: Shift, like the chord modifiers, stays out so
 /// Delete cannot ride a chord the user meant for the window manager), Home and
-/// End
-/// snap it to its first and last rows, Page Up and Page Down scroll it one page
-/// at a time, F5 refetches the library and returns to the Artists list, Ctrl+F
-/// focuses
-/// the `Search library` box, the up/down arrows nudge
-/// the volume, the left/right arrows seek five seconds
-/// back or forward, and the system media keys (Play/Pause, Play, Pause, Stop,
-/// Next track, and Previous track) drive the transport. Apart from Ctrl+F,
-/// Ctrl+Z (play the first song), Ctrl+B (play the last song), and Ctrl+R
-/// (reverse the showing list), Ctrl+Shift+R (shuffle it), Ctrl+Shift+Delete (clear
-/// the showing songs list), Ctrl+J (flip the Jump to
+/// End snap it to its first and last rows, Page Up and Page Down scroll it one
+/// page at a time, F5 refetches the library and returns to the Artists list,
+/// Ctrl+F focuses the `Search library` box, the up/down arrows nudge the
+/// volume, the left/right arrows seek five seconds back or forward, and the
+/// system media keys (Play/Pause, Play, Pause, Stop, Next track, and Previous
+/// track) drive the transport.
+///
+/// Apart from Ctrl+F, Ctrl+Z (play the first song), Ctrl+B (play the last
+/// song), Ctrl+R (reverse the showing list), Ctrl+Shift+R (shuffle it),
+/// Ctrl+Shift+Delete (clear the showing songs list), Ctrl+J (flip the Jump to
 /// time panel), Ctrl+W (toggle window-shade mode), Ctrl+A and Ctrl+T (repeat
-/// the classic always-on-top and elapsed/remaining toggles), Ctrl+Up and
-/// Ctrl+Down (step the browse selection bar one row up or down over the
-/// showing list, like the playlist editor's selection keys), and Ctrl+F1 (open
-/// the About panel), a
-/// Control, Alt, or
-/// Logo chord is left to the OS and window manager, so those modifiers yield
-/// `None`; Shift is allowed, and the letter match ignores ASCII case, so
-/// Shift+Z steps back exactly like Z and Ctrl+Shift+F focuses the box too.
-/// Plain J opens the transient Jump to File panel.
-/// Alt+F and Logo+F stay unbound because they are chords for the window
-/// manager, not the player. Keypad digits are handled by [`numpad_shortcut`],
-/// so top-row digits stay unbound here (Ctrl+Shift+1 is handled by
-/// [`playlist_sort_shortcut`]).
+/// the classic always-on-top and elapsed/remaining toggles), Ctrl+V (arm Stop
+/// after current), Ctrl+Up and Ctrl+Down (step the browse selection bar one row
+/// up or down over the showing list, like the playlist editor's selection
+/// keys), and Ctrl+F1 (open the About panel), a Control, Alt, or Logo chord is
+/// left to the OS and window manager, so those modifiers yield `None`; Shift
+/// is allowed, and the letter match ignores ASCII case, so Shift+Z steps back
+/// exactly like Z and Ctrl+Shift+F focuses the box too. Plain J opens the
+/// transient Jump to File panel. Alt+F and Logo+F stay unbound because they are
+/// chords for the window manager, not the player. Keypad digits are handled by
+/// [`numpad_shortcut`], so top-row digits stay unbound here (Ctrl+Shift+1 is
+/// handled by [`playlist_sort_shortcut`]).
 fn shortcut(key: &Key, modifiers: Modifiers) -> Option<Message> {
-    // Ctrl+F is the one Control letter chord the player claims; Ctrl+Up and
-    // Ctrl+Down, matched below, are the Control arrow ones, and every other
-    // Control, Alt, or Logo chord is left to the OS and window manager. Alt
-    // or Logo held with the chord stays a window-manager chord, so only plain
-    // Control (plus optional Shift) reaches the search box.
+    // Ctrl+F focuses the search box; Alt or Logo held with the chord stays a
+    // window-manager chord, so only plain Control (plus optional Shift)
+    // reaches the box. The other Control chords — Ctrl+Up/Down below and the
+    // letter chords in the match after this — are claimed by their own arms.
     if modifiers.control()
         && !modifiers.alt()
         && !modifiers.logo()
