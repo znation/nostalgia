@@ -1,6 +1,6 @@
-//! The equalizer's signal processing: [`BandFilter`], one channel's ten
-//! peaking biquads plus the preamp. The band centers it reads live in the
-//! parent module's data model.
+//! The equalizer's signal processing: [`BandFilter`], one channel's packed
+//! non-zero peaking biquads plus the preamp. The band centers it reads live in
+//! the parent module's data model.
 
 use super::{BAND_COUNT, BAND_HZ};
 
@@ -8,8 +8,8 @@ use super::{BAND_COUNT, BAND_HZ};
 /// Winamp's ten-band equalizer uses.
 const BAND_Q: f32 = 1.41;
 
-/// One channel's ten-band equalizer: an RBJ peaking biquad per band plus the
-/// preamp gain, rebuilt whenever the curve changes.
+/// One channel's ten-band equalizer: an RBJ peaking biquad per non-zero band
+/// plus the preamp gain, rebuilt whenever the curve changes.
 ///
 /// The audio output keeps one filter per channel, so each channel's filter
 /// state stays independent. A disabled filter returns every sample unchanged;
@@ -18,7 +18,12 @@ pub struct BandFilter {
     sample_rate: u32,
     enabled: bool,
     preamp_gain: f32,
+    /// The active peaking sections, packed from index 0 in band order. Bands
+    /// whose gain is zero are transparent by construction, so they are left
+    /// out rather than spending a biquad pass on every sample.
     bands: [Biquad; BAND_COUNT],
+    /// How many entries of `bands` are active sections.
+    active_bands: usize,
 }
 
 impl BandFilter {
@@ -30,37 +35,43 @@ impl BandFilter {
             enabled: false,
             preamp_gain: 1.0,
             bands: [Biquad::flat(); BAND_COUNT],
+            active_bands: 0,
         };
         filter.set_curve(false, 0.0, &[0.0; BAND_COUNT]);
         filter
     }
 
-    /// Rebuilds every band's coefficients for `enabled`, the preamp gain in
-    /// decibels, and the ten band gains in decibels, then clears the filter
+    /// Rebuilds the active bands' coefficients for `enabled`, the preamp gain
+    /// in decibels, and the ten band gains in decibels, then clears the filter
     /// state so a changed curve starts from silence rather than carrying the
     /// old curve's ringing.
     ///
-    /// A band whose center is at or above the source's Nyquist frequency
-    /// (half its sample rate) is left as a pass-through: a peaking section
-    /// built above Nyquist has poles outside the unit circle and would blow
-    /// up the output. Sources below 32 kHz therefore lose the bands above
-    /// their usable range rather than becoming unstable.
+    /// A zero-gain band is a pass-through and is left out of the active chain,
+    /// so `process` skips it rather than running a biquad whose output would
+    /// only differ by floating-point rounding. A band whose center is at or
+    /// above the source's Nyquist frequency (half its sample rate) is likewise
+    /// left out: a peaking section built above Nyquist has poles outside the
+    /// unit circle and would blow up the output. Sources below 32 kHz
+    /// therefore lose the bands above their usable range rather than becoming
+    /// unstable.
     pub fn set_curve(&mut self, enabled: bool, preamp_db: f32, bands_db: &[f32; BAND_COUNT]) {
         self.enabled = enabled;
         self.preamp_gain = 10.0_f32.powf(preamp_db / 20.0);
         let rate = self.sample_rate as f32;
         let nyquist = rate / 2.0;
-        for (filter, (frequency, gain_db)) in self
-            .bands
-            .iter_mut()
-            .zip(BAND_HZ.iter().zip(bands_db.iter()))
-        {
-            *filter = if *frequency >= nyquist {
-                Biquad::flat()
-            } else {
-                Biquad::peaking(rate, *frequency, BAND_Q, *gain_db)
-            };
+        let mut active_bands = 0;
+        for (frequency, gain_db) in BAND_HZ.iter().zip(bands_db.iter()) {
+            // A zero-gain peaking section is a pass-through, and a band at or
+            // above Nyquist must be one; neither earns a per-sample filter
+            // pass. Packing the remaining sections keeps `process` walking
+            // only the bands that actually shape the sound.
+            if *frequency >= nyquist || *gain_db == 0.0 {
+                continue;
+            }
+            self.bands[active_bands] = Biquad::peaking(rate, *frequency, BAND_Q, *gain_db);
+            active_bands += 1;
         }
+        self.active_bands = active_bands;
     }
 
     /// Applies the preamp and every band filter to one sample. A disabled
@@ -70,8 +81,15 @@ impl BandFilter {
         if !self.enabled {
             return sample;
         }
-        let mut output = sample * self.preamp_gain;
-        for filter in &mut self.bands {
+        // A zero-dB preamp is a unity gain: skip the multiply as well as the
+        // zero-gain bands rather than paying per-sample arithmetic that cannot
+        // change the sample.
+        let mut output = if self.preamp_gain == 1.0 {
+            sample
+        } else {
+            sample * self.preamp_gain
+        };
+        for filter in &mut self.bands[..self.active_bands] {
             output = filter.process(output);
         }
         output
@@ -135,7 +153,38 @@ impl Biquad {
 
 #[cfg(test)]
 mod tests {
-    use super::{BAND_COUNT, BandFilter};
+    use super::{BAND_COUNT, BAND_Q, BandFilter, Biquad};
+    // Zero-gain bands and bands at or above Nyquist are pass-throughs, so the
+    // filter packs only the sections that shape the sound: a flat curve keeps
+    // no active section, and a mixed one keeps exactly its non-zero, in-band
+    // gains in band order. This is the per-sample work the audio thread skips,
+    // while the existing curve tests pin that the kept sections still shape
+    // their own frequencies.
+    #[test]
+    fn zero_gain_and_above_nyquist_bands_are_left_out_of_the_active_chain() {
+        let mut flat = BandFilter::new(44_100);
+        flat.set_curve(true, 0.0, &[0.0; BAND_COUNT]);
+        assert_eq!(flat.active_bands, 0);
+
+        let mut bands = [0.0; BAND_COUNT];
+        bands[1] = 5.0;
+        bands[3] = -5.0;
+        bands[5] = 0.0;
+        bands[9] = 8.0;
+        let mut mixed = BandFilter::new(22_050);
+        mixed.set_curve(true, 0.0, &bands);
+        // 12 and 16 kHz sit above this source's Nyquist, so only bands 1 and 3
+        // remain; band 5's zero gain was already skipped.
+        assert_eq!(mixed.active_bands, 2);
+        assert_eq!(
+            mixed.bands[0].b0,
+            Biquad::peaking(22_050.0, 170.0, BAND_Q, 5.0).b0
+        );
+        assert_eq!(
+            mixed.bands[1].b0,
+            Biquad::peaking(22_050.0, 600.0, BAND_Q, -5.0).b0
+        );
+    }
 
     #[test]
     fn band_filter_disabled_returns_samples_unchanged() {
