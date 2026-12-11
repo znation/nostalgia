@@ -1467,18 +1467,22 @@ docked library, from the same `WinampPlayer` state:
   keeps the shade flag: neither `toggle_playlist_window`, `restore_playlist_window`, nor a
   `WindowClosed` reset clears `playlist_window_shaded`, so closing a rolled-up window and
   reopening it brings back the strip, and the strip's `□` restores the full window.
-- The window's open state, position, and rolled-up state survive a relaunch: `playlist_window_visible`
+- The window's open state, position, size, and rolled-up state survive a relaunch: `playlist_window_visible`
   is saved as `playlist_window_visible=<bool>`, `playlist_window_shaded` as
-  `playlist_window_shaded=<bool>`, and `playlist_window_position` as
-  `playlist_window_position=<x>,<y>` (no line until a position is known). Opening, closing, or
+  `playlist_window_shaded=<bool>`, `playlist_window_position` as
+  `playlist_window_position=<x>,<y>` (no line until a position is known), and
+  `playlist_window_size` as `playlist_window_size=<w>,<h>` (no line until a resize leaves the size
+  different from the 550×320 default; a malformed, zero, or negative pair is reported and ignored).
+  Opening, closing, or
   shading the window keeps those flags in sync, and boot restores them through
   `adopt_saved_settings`, then `restore_playlist_window` reopens the window at
   `playlist_window_settings(playlist_launch_position, saved shade, playlist_window_size)`, whose
   position is clamped inside the monitor like the main window's and whose size is
-  `playlist_window_target_size`: the stored list size (never below 550×320) or its width at the
-  14px strip. The resized size itself survives a close and reopen in the same run because
-  `playlist_window_size` is player state, not yet a saved setting. A move of the playlist window stores only
+  `playlist_window_target_size`: the saved size (never below 550×320) or its width at the
+  14px strip. The resized size survives a relaunch through the saved `playlist_window_size=` line, as
+  well as a close and reopen in the same run. A move of the playlist window stores only
   `playlist_window_position`; a move of the main window stores only `window_position`.
+
   `playlist_window_settings` sets `exit_on_close_request: false`, so a window-manager close
   reaches `window_close_requested`, which clears the pressed state before the close task runs;
   the default would close directly and leave the close request's save point recording it open.
@@ -1522,6 +1526,9 @@ through `Message::TogglePlaylistWindow`.
 - `playlist_resize_grip_press_publishes_the_resize_drag` (in `src/ui/views/tests/playlist.rs`)
 - `playlist_window_settings_size_to_the_saved_window_while_the_visualization_stays_fixed` (in `src/ui/tests/window_tests.rs`)
 - `window_resized_stores_only_the_unshaded_playlist_size` (in `src/ui/tests/window_tests.rs`)
+- `saved_playlist_window_state_is_adopted_at_boot` (in `src/ui/tests/window_tests.rs`)
+- `a_playlist_window_resize_reaches_the_saved_snapshot_once` (in `src/ui/tests/toggle_persist_tests.rs`)
+- `playlist_window_size_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `playlist_window_resize_dragged_schedules_work_only_for_an_open_unshaded_id` (in `src/ui/tests/window_tests.rs`)
 - `playlist_window_view_draws_the_shared_browse_list_and_footer` (in `src/ui/tests/playlist_window_tests.rs`)
 - `shaded_playlist_window_draws_the_strip_and_no_browse_rows` (in `src/ui/tests/playlist_window_tests.rs`)

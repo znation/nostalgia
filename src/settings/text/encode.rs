@@ -170,6 +170,9 @@ impl Settings {
         if let Some((x, y)) = self.playlist_window_position {
             text.push_str(&format!("playlist_window_position={x},{y}\n"));
         }
+        if let Some((width, height)) = self.playlist_window_size {
+            text.push_str(&format!("playlist_window_size={width},{height}\n"));
+        }
         if let Some((x, y)) = self.visualization_window_position {
             text.push_str(&format!("visualization_window_position={x},{y}\n"));
         }

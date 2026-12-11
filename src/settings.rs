@@ -141,6 +141,11 @@ pub struct Settings {
     /// and restores it from the loaded snapshot at boot, like
     /// [`Self::window_position`] for the main window.
     playlist_window_position: Option<(f32, f32)>,
+    /// The playlist editor window's last reported unshaded size, if it differs
+    /// from the 550×320 default. The player owns this value, so it reads it
+    /// back when saving and restores it from the loaded snapshot at boot; the
+    /// target-size clamp keeps a saved size below the minimum on screen.
+    playlist_window_size: Option<(f32, f32)>,
     /// The visualization window's last reported screen position, if one was
     /// saved. The player owns this value, so it reads it back when saving
     /// and restores it from the loaded snapshot at boot, like
@@ -236,6 +241,7 @@ impl Default for Settings {
             shade: false,
             window_position: None,
             playlist_window_position: None,
+            playlist_window_size: None,
             visualization_window_position: None,
             library_view: LibraryView::Artists,
             resume_positions: BTreeMap::new(),
@@ -306,6 +312,7 @@ impl Settings {
             shade: false,
             window_position: None,
             playlist_window_position: None,
+            playlist_window_size: None,
             visualization_window_position: None,
             library_view: LibraryView::Artists,
             resume_positions,
@@ -503,6 +510,20 @@ impl Settings {
     /// leaves the UI-owned value alone.
     pub fn set_playlist_window_position(&mut self, position: Option<(f32, f32)>) {
         self.playlist_window_position = position;
+    }
+
+    /// The playlist editor window's saved unshaded size, if a resize left it
+    /// different from the default. The player owns this value, so it reads it
+    /// back when saving and restores it from the loaded snapshot at boot.
+    #[must_use]
+    pub fn playlist_window_size(&self) -> Option<(f32, f32)> {
+        self.playlist_window_size
+    }
+
+    /// Set the playlist editor window's saved size on a fresh snapshot. The
+    /// value is UI-owned, so `apply_to` leaves it alone.
+    pub fn set_playlist_window_size(&mut self, size: Option<(f32, f32)>) {
+        self.playlist_window_size = size;
     }
 
     /// The visualization window's saved screen position, if a move has
@@ -777,6 +798,7 @@ impl Settings {
             shade,
             window_position,
             playlist_window_position,
+            playlist_window_size,
             visualization_window_position,
             library_view,
             resume_positions,
@@ -811,6 +833,7 @@ impl Settings {
             && *shade == other.shade
             && *window_position == other.window_position
             && *playlist_window_position == other.playlist_window_position
+            && *playlist_window_size == other.playlist_window_size
             && *visualization_window_position == other.visualization_window_position
             && *library_view == other.library_view
             && (!compare_state_maps || *resume_positions == other.resume_positions)

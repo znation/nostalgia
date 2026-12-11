@@ -284,6 +284,17 @@ impl Settings {
                         key,
                     ),
                 ),
+                // A malformed pair, a zero, or a negative half leaves the
+                // saved playlist size unset.
+                "playlist_window_size" => record_report(
+                    &mut reports,
+                    &mut beyond_cap,
+                    unusable_value(
+                        parse_window_size(&mut settings.playlist_window_size, value),
+                        number,
+                        key,
+                    ),
+                ),
                 // A malformed pair leaves the visualization position unset.
                 "visualization_window_position" => record_report(
                     &mut reports,
@@ -454,6 +465,26 @@ fn parse_number_into(slot: &mut f32, value: &str) -> bool {
         && !parsed.is_nan()
     {
         *slot = parsed;
+        true
+    } else {
+        false
+    }
+}
+
+/// Assign a `width,height` pair to `slot` when both halves parse as positive
+/// finite numbers, leaving `slot` unchanged otherwise. Unlike a position, a
+/// size cannot be zero or negative.
+fn parse_window_size(slot: &mut Option<(f32, f32)>, value: &str) -> bool {
+    let Some((width, height)) = value.split_once(',') else {
+        return false;
+    };
+    if let (Ok(width), Ok(height)) = (width.trim().parse::<f32>(), height.trim().parse::<f32>())
+        && width.is_finite()
+        && height.is_finite()
+        && width > 0.0
+        && height > 0.0
+    {
+        *slot = Some((width, height));
         true
     } else {
         false

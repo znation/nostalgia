@@ -10,6 +10,7 @@ use crate::settings::Settings;
 use crate::settings::library_view::LibraryView;
 
 use super::{CurrentView, SongsOrigin, WinampPlayer};
+use crate::ui::handlers::window::PLAYLIST_WINDOW_SIZE;
 use crate::ui::views;
 
 impl WinampPlayer {
@@ -21,7 +22,7 @@ impl WinampPlayer {
     /// file. The snapshot also carries the player-owned readout mode,
     /// visualizer choice, autoscroll choice, panel choices, the playlist and
     /// visualization windows' open state, always-on-top flag, shade mode,
-    /// window position, playlist window position, and the saved `MusicKit`
+    /// window position, playlist window position and size, and the saved `MusicKit`
     /// sign-in's user token — read from the
     /// service's session, so a browser sign-in's first persist after it lands
     /// records the token with no dedicated save call, while a no-session run
@@ -127,6 +128,15 @@ impl WinampPlayer {
             snapshot.set_shaded(self.shaded);
             snapshot.set_window_position(self.window_position);
             snapshot.set_playlist_window_position(self.playlist_window_position);
+            // Only a resized window writes the line: an untouched playlist
+            // window keeps the default, so its absence in the file means
+            // 550×320.
+            if self.playlist_window_size != PLAYLIST_WINDOW_SIZE {
+                snapshot.set_playlist_window_size(Some((
+                    self.playlist_window_size.width,
+                    self.playlist_window_size.height,
+                )));
+            }
             snapshot.set_visualization_window_position(self.visualization_window_position);
             let token = if self.signed_out {
                 None
@@ -204,7 +214,7 @@ impl WinampPlayer {
     /// Adopt the snapshot `main` loaded before the first view: restore the
     /// player-owned readout mode, visualizer choice, autoscroll choice,
     /// panel choices, playlist window open state, always-on-top flag, shade
-    /// mode, window position, and playlist window position and remember the
+    /// mode, window position, playlist window position and size, and remember the
     /// snapshot so the update loop's first comparison does not re-save it. The
     /// state-backed values were already applied to `AppState` by `main`, so
     /// this touches only its own UI-owned values. The saved
@@ -230,6 +240,11 @@ impl WinampPlayer {
         self.shaded = saved.shaded();
         self.window_position = saved.window_position();
         self.playlist_window_position = saved.playlist_window_position();
+        self.playlist_window_size = saved
+            .playlist_window_size()
+            .map_or(PLAYLIST_WINDOW_SIZE, |(width, height)| {
+                iced::Size::new(width, height)
+            });
         self.visualization_window_position = saved.visualization_window_position();
         self.title_format = saved.title_format().map(str::to_string);
         self.keymap = saved.keymap().clone();

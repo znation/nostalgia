@@ -468,21 +468,39 @@ fn a_fullscreen_visualization_move_keeps_the_windowed_saved_position() {
 
 #[test]
 fn saved_playlist_window_state_is_adopted_at_boot() {
+    use crate::ui::handlers::window::{PLAYLIST_WINDOW_SIZE, playlist_window_settings};
+
     let (mut player, _state) = test_player();
     let mut saved = Settings::default();
     saved.set_playlist_window_visible(true);
     saved.set_playlist_window_shaded(true);
     saved.set_playlist_window_position(Some((10.0, -20.0)));
+    saved.set_playlist_window_size(Some((700.0, 420.0)));
 
     player.adopt_saved_settings(saved);
     assert!(player.playlist_window_visible);
     assert!(player.playlist_window_shaded);
     assert_eq!(player.playlist_window_position, Some((10.0, -20.0)));
+    assert_eq!(player.playlist_window_size, iced::Size::new(700.0, 420.0));
+    assert_eq!(
+        playlist_window_settings(
+            iced::window::Position::Default,
+            false,
+            player.playlist_window_size
+        )
+        .size,
+        iced::Size::new(700.0, 420.0),
+        "an unshaded open uses the adopted size"
+    );
 
     player.adopt_saved_settings(Settings::default());
     assert!(!player.playlist_window_visible);
     assert!(!player.playlist_window_shaded);
     assert_eq!(player.playlist_window_position, None);
+    assert_eq!(
+        player.playlist_window_size, PLAYLIST_WINDOW_SIZE,
+        "an absent saved size falls back to the default"
+    );
 }
 
 #[test]
