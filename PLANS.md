@@ -183,30 +183,243 @@ saves `window_position=` and the shade/panel flags.
   main window does not change `playlist_window_position=`.
 - `make check` passes.
 
-### Visualization window (planned 2026-12-04 by the plan role)
+### Visualization window, part 1/4: the window shell (requires Playlist editor window part 2/4 landed) (planned 2026-12-04 by the plan role; split 2026-12-11 by the plan role after a needs-review sizing)
 
-**Needs review 2026-12-11 by feature: too large for one run**
+**Why:** Winamp 2.x runs its visualization in a window of its own, while
+Nostalgia's only visualizer is the 24 px LCD row (`LCD_VISUALIZER_HEIGHT` in
+`src/ui/views/now_playing/visualizer.rs`), so the analyzer can never be taller
+than that row. The playlist-window plan's part 2/4 supplies the daemon's
+per-window routing (`screen::view_for`, the `WindowOpened`/`WindowClosed`
+messages, and the open/close idiom for a second window); this part adds the
+visualization window on that plumbing with a placeholder field, and part 2/4
+fills the field with the live analyzer and waveform.
 
-**Why:** Winamp 2.x runs its visualization in a separate window (fullscreen on
-double-click); Nostalgia's only visualizer is the 15 px LCD strip, so the
-analyzer can never be more than ten-ish rows tall. This plan builds directly on
-the multi-window plumbing of the playlist-window plan.
+**Approach:**
 
-**Approach:** Part 1: a third window id on `WinampPlayer`, opened from an
-OPTIONS row `Visualization`, sized 480×270, drawing the fine analyzer (from the
-analyzer plan) or the oscilloscope waveform (from that plan) scaled to the
-field, driven by the same spectrum poll subscription. Part 2: double-click
-toggles fullscreen through `iced::window::change_mode`
-(`Fullscreen { transparent: false }`); Escape leaves it. Part 3: persist
-`visualization_window=on|off`.
+- `WinampPlayer` (`src/ui/player.rs`): add
+  `visualization_window: Option<iced::window::Id>` with a doc comment,
+  defaulting to `None`.
+- `src/ui/message.rs` + `src/ui/mod.rs` update: add
+  `ToggleVisualizationWindow`, `VisualizationWindowOpened(iced::window::Id)`,
+  `VisualizationWindowDragged`, and `CloseVisualizationWindow`.
+- `src/ui/handlers/window.rs`: `toggle_visualization_window` closes the window
+  through `iced::window::close` when `visualization_window` holds an id
+  (clearing it at once), and otherwise opens `visualization_window_settings()`
+  (`iced::window::Settings { size: Size::new(480.0, 270.0),
+  decorations: false, resizable: false, ..Default::default() }`), stores the
+  id `iced::window::open` returns, and maps its task to
+  `VisualizationWindowOpened`. Add `visualization_window_opened`,
+  `visualization_window_dragged` (`iced::window::drag`), and
+  `close_visualization_window` (`iced::window::close`). Extend the
+  `window_closed`/`window_close_requested` handlers from playlist part 2/4 to
+  clear the visualization id when the event names it, keeping the main-window
+  exit and the playlist branch as they are.
+- `src/ui/screen/mod.rs`: add a `visualization` module and extend `view_for`
+  from playlist part 2/4 to return
+  `screen::visualization::view_visualization(player)` when
+  `player.visualization_window == Some(window)`.
+- New `src/ui/screen/visualization.rs`: `view_visualization` stacks
+  `views::view_visualization_title_bar()` over a black field that fills the
+  rest of the 480×270 body.
+- New `src/ui/views/visualization.rs`: `view_visualization_title_bar()` wraps
+  `title_bar::title_band_content("NOSTALGIA VISUALIZATION")` (made
+  `pub(super)`) in a raised band and a `MouseArea` publishing
+  `VisualizationWindowDragged`, with
+  `title_bar::title_bar_glyph_button("✕", Message::CloseVisualizationWindow)`
+  at the right; export it from `views/mod.rs`.
+- OPTIONS: `OptionsChoice::VisualizationWindow` (reusing
+  `Message::ToggleVisualizationWindow`) and `OptionsRow::VisualizationWindow`
+  in `src/ui/message/options.rs`, placed after `Visualizer`, with
+  `OptionsRow::ALL` grown to 25; `visualization_window_label(bool)` in
+  `src/ui/views/options.rs` reading `Visualization window: Shown`/`Hidden`;
+  `OptionsState` gains `visualization_window_visible`, filled in
+  `src/ui/screen/overlay.rs` from `player.visualization_window.is_some()`;
+  `handlers::window::options_choice` routes the new choice.
+- `src/ui/mod.rs` `.title` closure: name the visualization id
+  `NOSTALGIA VISUALIZATION`, leaving the playlist and main names as playlist
+  part 2/4 sets them.
+- `docs/usage.md`: the new OPTIONS row and the window's title bar and close
+  control. `docs/invariants.md`: add `## Visualization window` pinning open,
+  close, and the id routing.
 
-**Files touched:** `src/ui/mod.rs`, `src/ui/player.rs`, `src/ui/views/`
-(visualization view), `src/ui/message.rs`, `src/settings*`, tests.
+**Files touched:** `src/ui/player.rs`, `src/ui/message.rs`,
+`src/ui/message/options.rs` (+ its tests), `src/ui/handlers/window.rs`,
+`src/ui/screen/{mod,visualization}.rs`,
+`src/ui/views/{mod,visualization,options}.rs`, `src/ui/screen/overlay.rs`,
+`src/ui/mod.rs`,
+`src/ui/tests/{mod,visualization_window_tests,window_tests,options_menu_tests}.rs`,
+`src/ui/views/tests/options.rs`, `docs/usage.md`, `docs/invariants.md`.
 
-**Acceptance:** the OPTIONS row opens the window and its tree draws the
-analyzer columns scaled to 480×270; a double press publishes the fullscreen
-mode change; the spectrum poll runs only while the window is open;
-`make check` passes.
+**Acceptance:**
+
+- Choosing the OPTIONS menu's `Visualization window: Shown` row opens a second
+  undecorated 480×270 window titled `NOSTALGIA VISUALIZATION`; choosing it
+  again (or its `✕`) closes the window and the row reads `Hidden` again.
+- Closing the visualization window through the window manager leaves the main
+  window running; the main window's close button still ends the process.
+- Pressing and dragging the title band moves the visualization window without
+  changing the saved main-window position.
+- `make check` passes.
+
+### Visualization window, part 2/4: the analyzer and waveform (requires part 1/4 landed) (planned 2026-12-04 by the plan role; split 2026-12-11 by the plan role after a needs-review sizing)
+
+**Why:** part 1/4 opens a window with an empty black field. The window should
+show the same fine analyzer the LCD draws (78 `ANALYZER_BINS` columns) or the
+oscilloscope waveform at the window's own size, so the visualization can be
+larger than the 24 px LCD row. The drawing math in
+`src/ui/views/now_playing/visualizer.rs` is fixed to `LCD_VISUALIZER_HEIGHT`
+(24), so it needs a field-height parameter before the window can reuse it.
+
+**Approach:**
+
+- `src/ui/views/now_playing/visualizer.rs`: split the height-dependent pure
+  helpers into parameterized forms and keep the LCD's wrappers unchanged:
+  `bar_heights_for(levels, field_height)` (the body of
+  `visualizer_bar_heights`), `bar_segments_for(height, field_height)` (the 12
+  ramp colors divided into `field_height / 12` steps, which at 24 is exactly
+  the current 2 px step), and `scope_marker_top_for(sample, field_height)`
+  (the body of `scope_marker_top`); the existing `visualizer_bar_heights`,
+  `visualizer_bar_segments`, and `scope_marker_top` delegate with
+  `LCD_VISUALIZER_HEIGHT`. Generalize the peak helper to
+  `visualizer_peak_marker_bottom_for(height, peak_height, field_height,
+  marker_height)` with the LCD wrapper passing 24 and 1, and expose the peak
+  color to the views tree (`pub(in crate::ui::views)` or a
+  `peak_marker_color()` accessor).
+- New `src/ui/views/visualization.rs`: `view_visualization_field(spectrum,
+  peaks, mode)` builds one bottom-aligned column per analyzer bin across the
+  field (`VISUALIZATION_COLUMN_WIDTH = 480.0 / ANALYZER_BINS as f32`) in a
+  `VISUALIZATION_FIELD_HEIGHT`-tall field. In `VisualizerMode::Spectrum` each
+  column shades its `bar_segments_for` steps and draws the gray peak marker
+  from `visualizer_peak_marker_bottom_for`; in `VisualizerMode::Scope` each
+  column is a 1 px `theme::LCD_GREEN` marker at
+  `scope_marker_top_for(sample, VISUALIZATION_FIELD_HEIGHT)`; in
+  `VisualizerMode::Off` the field stays black at the same size. The field
+  keeps a black background and the LCD's ramp colors, matching the analyzer in
+  `winamp-screenshots/winamp-2.05-main.jpg` (no capture shows a separate
+  visualization window).
+- `src/ui/screen/visualization.rs`: replace the placeholder with
+  `views::view_visualization_field(player.spectrum, player.spectrum_peaks,
+  player.visualizer_mode())`, keeping the part 1/4 title bar.
+- `docs/usage.md`: what the window draws and how its mode follows the LCD's.
+  `docs/invariants.md`: extend `## Visualization window` with the drawing and
+  the shared-spectrum guarantee.
+
+**Files touched:** `src/ui/views/now_playing/visualizer.rs` (+ its tests),
+`src/ui/views/visualization.rs`, `src/ui/views/mod.rs`,
+`src/ui/screen/visualization.rs`,
+`src/ui/views/tests/{mod,visualizer,visualization}.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance:**
+
+- With a preview playing and the visualization window open in Spectrum mode,
+  the window draws `ANALYZER_BINS` columns spanning the field, each as tall as
+  its band's level times the field height, with the same green→yellow→orange
+  ramp and gray peak markers as the main window's analyzer.
+- Switching the LCD to Scope (its row's click) makes the visualization window
+  draw the waveform as one 1 px marker per column around the field's midline;
+  Off leaves the field black at the same size.
+- A missing spectrum draws the empty field at full size without moving the
+  title bar.
+- The LCD visualizer row keeps its 24 px geometry and its existing tests.
+- `make check` passes.
+
+### Visualization window, part 3/4: fullscreen (requires part 2/4 landed) (planned 2026-12-04 by the plan role; split 2026-12-11 by the plan role after a needs-review sizing)
+
+**Why:** Winamp 2.x's visualization goes fullscreen on a double click of the
+window and leaves fullscreen on Escape. In iced 0.14 the call is
+`iced::window::set_mode(id, iced::window::Mode::Fullscreen)` and `Mode::Windowed`
+(`iced_runtime-0.14.0/src/window.rs`), not the `change_mode` /
+`Fullscreen { transparent: false }` shape an earlier draft named.
+
+**Approach:**
+
+- `WinampPlayer`: add `visualization_fullscreen: bool` (default `false`).
+- Messages: `ToggleVisualizationFullscreen`, `ExitVisualizationFullscreen`.
+- `handlers::window`: `toggle_visualization_fullscreen` flips the flag and,
+  when `visualization_window` holds an id, returns `iced::window::set_mode(id,
+  if full { Mode::Fullscreen } else { Mode::Windowed })`; without an id it
+  only flips the flag, the same guard shape as the other window actions.
+  `exit_visualization_fullscreen` clears the flag and restores
+  `Mode::Windowed` when the window is open. `toggle_visualization_window`,
+  `close_visualization_window`, and `window_closed` reset the flag when the
+  window closes, so the next open starts windowed.
+- `src/ui/screen/visualization.rs`: wrap the field in a `MouseArea` whose
+  `on_double_click` publishes `ToggleVisualizationFullscreen`.
+- `src/ui/subscriptions/listeners.rs`: add `visualization_escape_message`, an
+  Escape-press filter (same modifier rule as `escape_key_message`) mapping to
+  `ExitVisualizationFullscreen`. `subscriptions` gains a
+  `visualization_fullscreen: bool` argument and pushes the listener only while
+  it holds, so Escape outside fullscreen rebuilds nothing; `src/ui/mod.rs`
+  passes `player.visualization_fullscreen`.
+- `docs/usage.md`: the double click and Escape. `docs/invariants.md`: extend
+  `## Visualization window`.
+
+**Files touched:** `src/ui/player.rs`, `src/ui/message.rs`,
+`src/ui/handlers/window.rs`, `src/ui/screen/visualization.rs`,
+`src/ui/subscriptions/{mod,listeners}.rs`, `src/ui/mod.rs`,
+`src/ui/tests/{visualization_window_tests,subscriptions_tests,window_tests}.rs`,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance:**
+
+- A double click in the visualization field switches the window to
+  `Mode::Fullscreen` and sets the stored flag; a second double click restores
+  `Mode::Windowed` and clears it.
+- Escape while fullscreen restores `Mode::Windowed` and clears the flag; while
+  the window is not fullscreen the Escape listener is not part of the
+  subscription batch.
+- Closing the window while fullscreen clears the flag, so the next open starts
+  windowed.
+- `make check` passes.
+
+### Visualization window, part 4/4: remembering the open state (requires part 1/4 landed) (planned 2026-12-04 by the plan role; split 2026-12-11 by the plan role after a needs-review sizing)
+
+**Why:** the main window already persists `window_position=` and
+`library_panel_visible=`, and the playlist series' part 4/4 plans its own
+window's persistence, but the visualization window forgets whether it was
+open. Winamp reopens it on the next launch when it was open.
+
+**Approach:**
+
+- `src/settings.rs`: add `visualization_window_visible: bool` (default
+  `false`) with `visualization_window_visible()` and
+  `set_visualization_window_visible`, added to the `Default` and `from_state`
+  literals; the derived `PartialEq` covers it. Update the struct's doc comment
+  that lists the player-owned flags.
+- `src/settings/text/{encode,mod}.rs`: write
+  `visualization_window_visible=<bool>` beside `library_panel_visible=` and
+  parse it with `parse_into`, reporting an unusable value like the
+  neighbouring keys.
+- `src/ui/player/persist.rs`: `persist_settings_if_changed` snapshots
+  `snapshot.set_visualization_window_visible(self.visualization_window.is_some())`.
+- `src/ui/mod.rs` init closure: after `adopt_saved_settings`, call
+  `handlers::window::restore_visualization_window(&mut player,
+  saved.visualization_window_visible())` and batch its task with the other
+  boot tasks. It opens the window through `visualization_window_settings()`
+  only when the saved value is true, stores the id, and returns `Task::none()`
+  otherwise; running before the first update keeps the restored id in place
+  before any settings snapshot is written.
+- `docs/usage.md`: add the window's open state to the persisted-settings
+  paragraph. `docs/invariants.md`: extend `## Settings persistence` and
+  `## Visualization window`.
+
+**Files touched:** `src/settings.rs`, `src/settings/text/{encode,mod}.rs`,
+`src/settings/tests.rs`, `src/ui/player/persist.rs`, `src/ui/mod.rs`,
+`src/ui/handlers/window.rs`,
+`src/ui/tests/{visualization_window_tests,window_tests}.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance:**
+
+- Opening or closing the visualization window writes
+  `visualization_window_visible=true`/`false`; the next launch opens it exactly
+  when the saved value is true.
+- A settings file with `visualization_window_visible=maybe` falls back to
+  `false` and reports the unusable value the way the neighbouring keys do.
+- The saved value changes only with the visualization window's own open or
+  close, not with the main window's or the playlist window's.
+- `make check` passes.
 
 ### Skins: load a .wsz skin pack, part 1/4: the pack loader (planned 2026-12-04 by the plan role; re-split 2026-12-11 by the plan role after a needs-review sizing)
 
