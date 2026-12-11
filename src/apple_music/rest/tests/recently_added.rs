@@ -82,8 +82,8 @@ fn get_recently_added_albums_rejects_a_nameless_library_album() {
     assert!(error.contains("album-7"), "{error}");
 }
 
-// A mixed-type page that holds a library album with a blank id fails the load, like the other
-// album collections, rather than yielding an album nothing can open.
+// A page that holds a library album with a blank id fails the load, like the other album
+// collections, rather than yielding an album nothing can open.
 #[test]
 fn get_recently_added_albums_rejects_a_blank_id_library_album() {
     let error = error_over(
