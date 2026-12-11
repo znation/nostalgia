@@ -130,10 +130,10 @@ pub(super) fn assert_loaded_stores_rows_with_song_count_labels(
 /// Asserts that a fully populated `view` renders a footer naming how many
 /// rows it shows and their total length — `footer`, such as "2 genres - 7:10"
 /// — captured by laying the root view out. Used by the three
-/// `*_view_footer_counts_*_and_totals_their_songs` tests. The other views'
-/// footers are pinned by `screen_tests` with different fixtures (Artists,
-/// Albums, Songs) or only through their empty wording (All Songs, All
-/// Albums, Playlists).
+/// `*_view_footer_counts_*_and_totals_their_songs` tests;
+/// `screen_tests::root_view_draws_the_current_browse_levels_own_rows` asserts
+/// the Artists, Albums, Songs, All Songs, Recently Played, All Albums, and
+/// Playlists footers with fixtures of its own.
 pub(super) fn assert_view_footer_counts_and_totals(
     player: &WinampPlayer,
     view: CurrentView,
