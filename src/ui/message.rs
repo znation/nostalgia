@@ -626,9 +626,9 @@ pub(crate) enum Message {
     OptionsChoice(OptionsChoice),
     // Alt+3 or the LCD strip's `I`: flips the transient File info panel for the
     // current track.
-    // Opening it needs a current track known to the player and closes About and
-    // Options; opening while shaded first restores the window. The flag is not
-    // persisted.
+    // Opening it needs a current track known to the player and closes every
+    // other transient panel; opening while shaded first restores the window.
+    // The flag is not persisted.
     ToggleFileInfo,
     // One settled cover-art fetch for `url`: `Ok` stores the image handle for
     // the File info panel to draw, while `Err` is recorded as a miss so the
@@ -661,7 +661,7 @@ pub(crate) enum Message {
         text: String,
     },
     // Ctrl+J: flips the transient Jump to time panel. Opening it needs a
-    // loaded preview with a known length, closes About, Options, and File info,
+    // loaded preview with a known length, closes every other transient panel,
     // and while shaded first restores the window. The flag is not persisted.
     ToggleJumpTime,
     // A keystroke in the Jump to time box: stores the typed text.
@@ -669,9 +669,9 @@ pub(crate) enum Message {
     // Enter or the `Jump` button: seeks to the typed time and closes the panel.
     JumpTimeSubmitted,
     // The preset pick list's `Save preset…` row: flips the transient Save
-    // preset panel. Opening it closes About, Options, File info, Jump to time,
-    // and Jump to File, and while shaded first restores the window, exactly
-    // like the other panel toggles. The flag is not persisted.
+    // preset panel. Opening it closes every other transient panel, and while
+    // shaded first restores the window, exactly like the other panel toggles.
+    // The flag is not persisted.
     ToggleSavePreset,
     // A keystroke in the Save preset box: stores the typed name and clears
     // the panel's inline note.
@@ -782,9 +782,8 @@ pub(crate) enum Message {
     // the reason as the row's note.
     PreferencesSkinSubmitted,
     // Plain J: flips the transient Jump to File panel. Opening needs a showing
-    // song list (Songs or All Songs), closes About, Options, File info, and Jump
-    // to time, and while shaded first restores the window. The flag is not
-    // persisted.
+    // song list (Songs or All Songs), closes every other transient panel, and
+    // while shaded first restores the window. The flag is not persisted.
     ToggleJumpFile,
     // A keystroke in the Jump to File box: stores the typed filter text.
     JumpFileChanged(String),
@@ -813,10 +812,10 @@ pub(crate) enum Message {
     },
     // A plain or Shift-held Escape press while a transient panel is open:
     // close the showing About, Options, File info (with its Edit note box),
-    // Jump to time, Save preset, Save list, Play URL, Sort, Jump to File, or
-    // browse context panel by clearing those eleven visibility flags and the
-    // Edit note box's text. No other state changes and no work is scheduled;
-    // with no panel open the arm is a no-op.
+    // Jump to time, Preferences, Save preset, Save list, Play URL, Sort, Jump to
+    // File, or browse context panel by clearing those twelve visibility flags
+    // and the Edit note box's text. No other state changes and no work is
+    // scheduled; with no panel open the arm is a no-op.
     EscapePressed,
     // The LCD strip's always-on-top toggle. The arm flips the flag and
     // schedules `iced::window::set_level` for the resolved window, which is a

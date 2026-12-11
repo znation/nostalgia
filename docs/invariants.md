@@ -1335,10 +1335,13 @@ and current-track id, and gates its Back, Retry, and flat-list buttons on `can_g
 `can_retry_artists`, and a `CurrentView::Artists` match. `views::view_title_band` and
 `views::title_bar::title_tape` in `src/ui/views/title_bar.rs` build the
 section bands and the app bar's tape/label row from `theme::title_tape()` and
-`theme::title_tape_shadow()`; the ten transient panels draw their own heading from the shared
-`views::modal::panel_heading` in that same tape gold, seven of them through the shared
-`views::modal::panel_column` (`views::options::view_options_overlay`, `views::view_sort_menu_overlay`,
-and `views::view_browse_context_overlay` share the heading but keep their own tighter row spacing). `view_player_panels` in `src/ui/screen/player_panels.rs` and `view_library` in
+`theme::title_tape_shadow()`; the twelve modal headings (the eleven transient panels plus File
+info's Edit note box) draw their own heading from the shared `views::modal::panel_heading` in that
+same tape gold, nine of them through the shared `views::modal::panel_column`; the Options menu
+(`views::options::view_options_overlay`), the Sort panel
+(`views::view_sort_menu_overlay`), and the browse context menu
+(`views::view_browse_context_overlay`) share the heading but keep their own tighter row spacing.
+`view_player_panels` in `src/ui/screen/player_panels.rs` and `view_library` in
 `src/ui/screen/library.rs` push their section bands into the normal-mode tree only. The harness records each drawn text fragment's absolute bounds with iced's headless
 tiny-skia renderer.
 
@@ -3086,9 +3089,9 @@ The Ctrl+P keyboard route for that row added 2026-12-11 by the feature role.
   String::new())` — an ephemeral entry never stored into `known_tracks` — and the current track
   falls back to `WinampPlayer::current_known_track`. The `playback_format` part, which renders
   the `Format:` line, is `Some` only under the current-track fallback. With neither source the
-  flag stays false. Opening clears `about_visible` and `options_visible`, and opening About or
-  Options
-  clears `file_info_visible`.
+  flag stays false. Opening closes every other transient panel through
+  `WinampPlayer::close_transient_panels`, and opening any other transient panel clears
+  `file_info_visible`.
   Opening while `shaded` holds first calls `toggle_window_shade`; the returned task batches that
   with `handlers::file_info::request_artwork`, which starts one fetch for the resolved track's
   `KnownTrack::artwork_url` unless the URL is already in `WinampPlayer::artwork` (a cached
@@ -3275,8 +3278,9 @@ preview:
 - `handlers::jump::toggle_jump_time` flips `WinampPlayer::jump_time_visible`. Opening needs
   `playback_duration` to be `Some`; without it the flag stays false. Opening sets the query to
   `format_minutes_seconds` of `playback_position` (cleared when that is `None`), focuses and selects
-  the box, and clears `about_visible`, `options_visible`, `file_info_visible`, and `jump_file_visible`, and opening
-  About, Options, File info, or Jump to File clears `jump_time_visible`. Opening while `shaded`
+  the box, and closes every other transient panel through
+  `WinampPlayer::close_transient_panels`; opening any other transient panel clears
+  `jump_time_visible`. Opening while `shaded`
   holds first calls `toggle_window_shade`. Stop and a new selection close it through
   `playback::reset_position_readout`, which clears the `playback_duration` the overlay needs to
   draw, so the flag never stays set on an undrawable panel.
@@ -3338,9 +3342,10 @@ preview:
   filters, and `Close` or the backdrop closes the panel.
 - `handlers::jump::song_list` names the cached titles and epoch of the showing list: the browsed
   Songs buffer, the flat All Songs buffer, or the flat Recently Played buffer, and no list on every other view. `toggle_jump_file`
-  opens only when that list exists; opening clears the query, closes About, Options, File info, and
-  Jump to time, and while `shaded` first calls `toggle_window_shade`. Opening any of those panels
-  closes Jump to File, and the flag is never persisted. Navigation that changes the showing view
+  opens only when that list exists; opening clears the query, closes every other transient panel
+  through `WinampPlayer::close_transient_panels`, and while `shaded` first calls
+  `toggle_window_shade`. Opening any other transient panel closes Jump to File, and the flag is
+  never persisted. Navigation that changes the showing view
   (Reload, Back, search, and the All Songs/All Albums/Playlists buttons) clears it, so a panel left
   open cannot reappear over a later song list. A plain or Shift-held Escape press also closes it (see
   `## Transient panel dismissal`).
@@ -3421,12 +3426,9 @@ name:
 
 - `handlers::mixer::eq_preset_selected` routes `PresetChoice::Save` to
   `handlers::save_preset::toggle_save_preset`, which flips `WinampPlayer::save_preset_open`.
-  Opening closes every other transient panel (`about_visible`, `options_visible`,
-  `file_info_visible`, `note_edit_open`, `jump_time_visible`, `save_list_open`,
-  `play_url_open`, `jump_file_visible`, `sort_menu_open`, and `browse_context_open`) through
-  `close_transient_panels`, focuses the name box, and while `shaded` holds first calls
-  `toggle_window_shade`. Opening any of those panels closes the Save preset panel, and the flag is
-  never persisted. A plain or Shift-held Escape press also closes it (see
+  Opening closes every other transient panel through `close_transient_panels`, focuses the name
+  box, and while `shaded` holds first calls `toggle_window_shade`. Opening any other transient
+  panel closes the Save preset panel, and the flag is never persisted. A plain or Shift-held Escape press also closes it (see
   `## Transient panel dismissal`). The built-in and custom picks apply curves instead and never
   open the panel.
 - `save_preset_submitted` (Enter or the panel's `Save` button) saves nothing and keeps the panel
@@ -3655,19 +3657,16 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 ## Transient panel dismissal
 
 **Guarantee.** A plain or Shift-held Escape press closes whichever transient panel is showing —
-About, Options, File info, Jump to time, Save preset, Save list, Play URL, Sort, Jump to File, or
-the browse
-context menu — including
-while its
-filter, name, or time box
-has focus. It changes only the eleven visibility flags, plus clearing the Edit note box's text;
+About, Options, File info, Jump to time, Preferences, Save preset, Save list, Play URL, Sort, Jump
+to File, or the browse context menu — including while its filter, name, or time box has focus. It
+changes only the twelve visibility flags, plus clearing the Edit note box's text;
 no query, selection, playback, transport,
 mixer, browse, or settings state changes, no work is scheduled, and nothing is persisted. Escape
 with Control, Alt, or Logo held, and Escape releases, map to nothing. With no panel open the
 listener is not subscribed, so Escape stays unbound there and a focused `Search library` box keeps
 it for clearing its own focus; `Message::EscapePressed` is still a no-op.
 
-- `WinampPlayer::transient_panel_open` is the read side of the eleven flags
+- `WinampPlayer::transient_panel_open` is the read side of the twelve flags
   `WinampPlayer::close_transient_panels` clears, so the subscription gate and the closer share one
   set.
 - `ui::subscriptions::escape_key_message` maps the press through `iced::event::listen_with`, ignoring the

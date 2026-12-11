@@ -74,10 +74,10 @@ fn close_jump_file(player: &mut WinampPlayer) {
 /// Ctrl+J: flip the transient Jump to time panel. Opening needs a loaded
 /// preview with a known length; without one the flag stays as it was. Opening
 /// fills the query with the current position (`M:SS`, or clears it when there is
-/// none), clears the note, closes About, Options, File info, and Jump to File, focuses and
-/// selects the time box, and while shaded first restores the window as `toggle_about`
-/// does. Closing only clears the flag. The flag is layout-only and not
-/// persisted.
+/// none), clears the note, closes every other transient panel, focuses and
+/// selects the time box, and while shaded first restores the window as
+/// `toggle_about` does. Closing only clears the flag. The flag is layout-only
+/// and not persisted.
 pub(in crate::ui) fn toggle_jump_time(player: &mut WinampPlayer) -> Task<Message> {
     if player.jump_time_visible {
         player.jump_time_visible = false;
@@ -144,9 +144,9 @@ pub(in crate::ui) fn jump_time_submitted(player: &mut WinampPlayer) -> Task<Mess
 
 /// Plain J: flip the transient Jump to File panel. Opening needs a showing song
 /// list ([`song_list`]); elsewhere the flag stays as it was. Opening clears the
-/// filter, closes About, Options, File info, and Jump to time, focuses the filter box,
-/// and while shaded first restores the window as `toggle_about` does. Closing
-/// only clears the flag. The flag is layout-only and not persisted.
+/// filter, closes every other transient panel, focuses the filter box, and
+/// while shaded first restores the window as `toggle_about` does. Closing only
+/// clears the flag. The flag is layout-only and not persisted.
 pub(in crate::ui) fn toggle_jump_file(player: &mut WinampPlayer) -> Task<Message> {
     if player.jump_file_visible {
         close_jump_file(player);

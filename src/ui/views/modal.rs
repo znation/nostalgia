@@ -38,7 +38,7 @@ pub(super) fn panel_heading(title: &str) -> Text<'_> {
 /// Starts the centered, tape-heading [`Column`] every modal panel opens with:
 /// rows spaced by [`PANEL_ROW_SPACING`], centered on the panel's axis, holding
 /// one [`panel_heading`]. Each panel pushes its own body onto what this
-/// returns; nine panels start their content here — About, File info and its
+/// returns; nine headings start their content here — About, File info, its
 /// Edit note box, Jump to time, Jump to File, the two Save naming panels, Play
 /// URL, and Preferences — while the Options menu, the Sort panel, and the
 /// browse context menu share [`panel_heading`] but not the spacing.
