@@ -909,3 +909,73 @@ fn sending_with_no_listener_is_an_error() {
     let failure = send(&path, Command::Play).expect_err("no listener should fail");
     assert!(matches!(failure, SendFailure::Unreachable(_)));
 }
+
+// Two launches starting while a dead player's socket is still on disk both
+// probe it as stale. Without serialization, the second removes the socket the
+// first has just bound, so the first player listens on an unlinked path and no
+// client can reach it. Both launches are driven to the replacement point; the
+// one that loses must report a live player, and the surviving path must still
+// accept a connection.
+#[cfg(unix)]
+#[test]
+fn two_launches_replacing_the_same_stale_socket_leave_one_live_listener() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::net::{UnixListener, UnixStream};
+    use std::sync::{Arc, Barrier};
+    use std::time::Duration;
+
+    let path = test_socket_path();
+    let parent = path.parent().expect("the test path has a directory");
+    std::fs::create_dir_all(parent).expect("the test directory should be created");
+    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))
+        .expect("the test directory should be owner-only");
+    let stale = UnixListener::bind(&path).expect("the stale socket should bind");
+    // Dropping the listener closes it but leaves the socket file behind, as a
+    // player that exited without cleaning up does.
+    drop(stale);
+
+    let replacement_point = Arc::new(Barrier::new(2));
+    let launch = |barrier: Arc<Barrier>, delay: Duration| {
+        let path = path.clone();
+        std::thread::spawn(move || {
+            crate::ipc::unix::bind_with_hook(&path, || {
+                barrier.wait();
+                // Let the other launch finish the old probe-remove-bind first,
+                // so the unlocked replacement removes its freshly bound socket
+                // every run instead of only when the scheduler interleaves them.
+                std::thread::sleep(delay);
+            })
+        })
+    };
+    let first = launch(Arc::clone(&replacement_point), Duration::ZERO);
+    let second = launch(replacement_point, Duration::from_millis(500));
+    let results = [
+        first.join().expect("the first launch should finish"),
+        second.join().expect("the second launch should finish"),
+    ];
+
+    let mut winners = Vec::new();
+    let mut failures = Vec::new();
+    for result in results {
+        match result {
+            Ok(listener) => winners.push(listener),
+            Err(error) => failures.push(error.to_string()),
+        }
+    }
+    assert_eq!(
+        winners.len(),
+        1,
+        "exactly one launch must keep a listening socket; losses: {failures:?}"
+    );
+    assert_eq!(failures.len(), 1, "one launch must lose: {failures:?}");
+    assert!(
+        failures[0].contains("another player is already listening at"),
+        "the losing launch must refuse because a live player owns the socket: {failures:?}"
+    );
+    assert!(
+        UnixStream::connect(&path).is_ok(),
+        "the socket path must reach the launch that kept its listener"
+    );
+    drop(winners.pop());
+    let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
+}

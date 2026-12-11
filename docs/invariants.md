@@ -2369,6 +2369,7 @@ arm those controls press.
 - `file_store_refuses_a_group_writable_settings_directory` (in `src/settings/file_store/tests.rs`)
 - `a_listener_created_socket_directory_is_owner_only` (in `src/ipc/tests.rs`)
 - `a_listener_refuses_a_socket_directory_other_accounts_can_write` (in `src/ipc/tests.rs`)
+- `two_launches_replacing_the_same_stale_socket_leave_one_live_listener` (in `src/ipc/tests.rs`)
 - `file_store_still_saves_through_a_symlink_its_owner_created` (in `src/settings/file_store/tests.rs`)
 - `a_settings_symlink_is_foreign_only_when_another_account_owns_it` (in `src/settings/file_store/tests.rs`)
 - `file_store_sweeps_a_stale_temp_file_left_by_a_killed_save` (in `src/settings/file_store/tests.rs`)
@@ -4478,7 +4479,13 @@ its one line reports that no player is reachable and names `XDG_RUNTIME_DIR`,
 does not claim no player is running, since the player may be running with an environment this
 process does not share. The listener's own start-up line says remote control is off for the run,
 names the same four variables, and asks for a restart so the player and a client resolve the same
-path. The listener does not busy-spin on an `accept` failure: every failure pauses before the
+path. Replacing a socket file left by a dead player is serialized through a sibling
+`nostalgia.sock.lock` file: a launch takes the lock, re-probes the path, and only then removes and
+rebinds, so two launches starting together cannot both remove the path and leave one player
+listening on an unlinked socket. If the lock cannot be taken within five seconds, the launch
+refuses to replace the file and reports it rather than stealing a possibly live socket, and a
+path that vanished after a crash during replacement is bound fresh. The listener does not
+busy-spin on an `accept` failure: every failure pauses before the
 next attempt, and a non-interrupted failure is reported once per failure streak, so a persistent
 failure (for example file-descriptor exhaustion) cannot pin a thread, while a later accepted
 connection starts a fresh streak. An interrupted call is not reported and does not start a
@@ -4593,7 +4600,9 @@ both now refuse it, so the URL cannot split the one-command line or ride the rep
 remote `time-display` and `autoscroll` toggles were added 2026-12-11: before them the readout mode
 and the title's autoscroll had no remote publisher. The remote `fade-stop` command was added
 2026-12-11: before that a script could stop abruptly but had no way to run the player's graceful
-fade-out.
+fade-out. Until 2026-12-11 replacing a socket left by a dead player was an unlocked
+probe-remove-bind, so two launches starting together could unlink each other's listener and leave
+one player unreachable; the replacement now holds a sibling lock and re-probes under it.
 
 ## Usage documentation
 

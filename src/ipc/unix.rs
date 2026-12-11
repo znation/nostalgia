@@ -34,13 +34,23 @@ mod transport {
     /// The thread name a panic in the listener is attributed to.
     const LISTENER_THREAD_NAME: &str = "nostalgia-ipc-listener";
 
+    /// How long a launch waits for another launch that is replacing the same
+    /// stale socket before it gives up rather than risk stealing a live one.
+    const SOCKET_LOCK_WAIT: Duration = Duration::from_secs(5);
+
+    /// How often a waiting launch checks the stale-socket lock again.
+    const SOCKET_LOCK_POLL: Duration = Duration::from_millis(5);
+
     /// Binds `path` and starts a named thread that turns each accepted line
     /// into a [`Message`] on the returned channel.
     ///
     /// A socket file left by a dead player is replaced only after probing it:
     /// if another player answers a connection, binding fails with
     /// [`io::ErrorKind::AddrInUse`] rather than stealing the live socket. The
-    /// file is created with mode `0600`, so only this user can connect.
+    /// stale-file replacement is serialized with a sibling lock file and
+    /// re-probes under it, so two launches starting together cannot both
+    /// replace the file and leave one of them on an unlinked path. The socket
+    /// is created with mode `0600`, so only this user can connect.
     ///
     /// # Errors
     ///
@@ -59,6 +69,16 @@ mod transport {
     }
 
     fn bind(path: &Path) -> io::Result<UnixListener> {
+        bind_with_hook(path, || {})
+    }
+
+    /// [`bind`] with a hook run after the liveness probe and before the
+    /// stale-socket lock is taken, so a test can drive two launches to the same
+    /// replacement point. Production passes a no-op.
+    pub(crate) fn bind_with_hook(
+        path: &Path,
+        before_replace: impl FnOnce(),
+    ) -> io::Result<UnixListener> {
         if let Some(parent) = path
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
@@ -89,20 +109,109 @@ mod transport {
             Ok(listener) => listener,
             Err(error) if error.kind() == io::ErrorKind::AddrInUse => {
                 if UnixStream::connect(path).is_ok() {
-                    return Err(io::Error::new(
-                        io::ErrorKind::AddrInUse,
-                        format!("another player is already listening at {}", path.display()),
-                    ));
+                    return Err(another_player_error(path));
                 }
                 // The probe failed, so the file is a stale socket from a
-                // player that exited without cleaning up; replace it.
-                std::fs::remove_file(path)?;
+                // player that exited without cleaning up. Two launches can
+                // reach this point together; the lock makes one wait, and the
+                // re-probe under it sees the socket that launch has since
+                // bound instead of unlinking it and taking over its path.
+                before_replace();
+                let _lock = SocketLock::acquire(path).map_err(|error| {
+                    io::Error::new(
+                        error.kind(),
+                        format!(
+                            "could not serialize replacing the stale remote-control socket at {}: \
+                             {error}",
+                            path.display()
+                        ),
+                    )
+                })?;
+                if UnixStream::connect(path).is_ok() {
+                    return Err(another_player_error(path));
+                }
+                // A launch that crashed while replacing the file can leave no
+                // path at all; binding a fresh socket is the right recovery,
+                // so a missing file is not an error here.
+                match std::fs::remove_file(path) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+                    Err(error) => return Err(error),
+                }
                 UnixListener::bind(path)?
             }
             Err(error) => return Err(error),
         };
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
         Ok(listener)
+    }
+
+    /// The error for a socket another player is already listening on.
+    fn another_player_error(path: &Path) -> io::Error {
+        io::Error::new(
+            io::ErrorKind::AddrInUse,
+            format!("another player is already listening at {}", path.display()),
+        )
+    }
+
+    /// The advisory lock a launch holds while it replaces a stale socket, so
+    /// two launches cannot both remove and bind the path and leave one of
+    /// them listening on an unlinked file.
+    struct SocketLock {
+        /// The open lock file. Closing it, including by the process exiting or
+        /// crashing, releases the lock.
+        _file: std::fs::File,
+    }
+
+    impl SocketLock {
+        /// Takes the lock beside the socket, waiting at most
+        /// [`SOCKET_LOCK_WAIT`]. The lock file is created owner-only and is
+        /// never followed if it was replaced with a symlink. The lock file is
+        /// left in place: removing it would race another launch that has just
+        /// opened it, while `flock` releases it when the holder exits.
+        fn acquire(socket_path: &Path) -> io::Result<Self> {
+            use std::os::unix::fs::OpenOptionsExt;
+
+            let file_name = socket_path.file_name().ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "the socket path has no file name to lock",
+                )
+            })?;
+            let mut lock_name = file_name.to_os_string();
+            lock_name.push(".lock");
+            let lock_path = socket_path.with_file_name(lock_name);
+            let file = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create(true)
+                .mode(0o600)
+                .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
+                .open(&lock_path)?;
+            let deadline = Instant::now() + SOCKET_LOCK_WAIT;
+            loop {
+                match rustix::fs::flock(&file, rustix::fs::FlockOperation::NonBlockingLockExclusive)
+                {
+                    Ok(()) => return Ok(Self { _file: file }),
+                    Err(error) => {
+                        let error = io::Error::from(error);
+                        if error.kind() != io::ErrorKind::WouldBlock {
+                            return Err(error);
+                        }
+                        if Instant::now() >= deadline {
+                            return Err(io::Error::new(
+                                io::ErrorKind::TimedOut,
+                                format!(
+                                    "another launch held the socket replacement lock for more \
+                                     than {SOCKET_LOCK_WAIT:?}"
+                                ),
+                            ));
+                        }
+                        std::thread::sleep(SOCKET_LOCK_POLL);
+                    }
+                }
+            }
+        }
     }
 
     fn serve(listener: &UnixListener, sender: &Sender<Message>) {
@@ -335,7 +444,7 @@ mod unsupported {
 }
 
 #[cfg(all(unix, test))]
-pub(crate) use transport::{read_line_within, serve_connections};
+pub(crate) use transport::{bind_with_hook, read_line_within, serve_connections};
 #[cfg(unix)]
 pub(crate) use transport::{send, spawn_listener};
 #[cfg(not(unix))]
