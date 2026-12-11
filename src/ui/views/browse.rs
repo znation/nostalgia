@@ -556,6 +556,26 @@ pub fn view_playlists_button() -> Element<'static, Message> {
     labeled_button("Playlists", Message::ShowPlaylists).into()
 }
 
+/// The Artists view's eight flat-list entry points as one toolbar row: All
+/// Songs, All Albums, Playlists, Genres, Years, Composers, Recently Added, and
+/// Recently Played. Rendered only on the Artists view; the update loop's
+/// `Show*` arms switch the view and issue the fetch. One row rather than eight
+/// stacked rows keeps the first launch's docked library — three artist rows,
+/// their footer, and the compact transport strip — inside the fixed 1024×768
+/// window while the equalizer is open.
+pub fn view_flat_list_buttons() -> Element<'static, Message> {
+    Row::new()
+        .push(view_all_songs_button())
+        .push(view_all_albums_button())
+        .push(view_playlists_button())
+        .push(view_genres_button())
+        .push(view_years_button())
+        .push(view_composers_button())
+        .push(view_recently_added_button())
+        .push(view_recently_played_button())
+        .into()
+}
+
 /// The Artists view's Retry button, re-running the top-level artists fetch
 /// after it failed. Rendered only where [`can_retry_artists`] is true; the
 /// update loop's `LoadArtists` arm clears the failure and re-issues the

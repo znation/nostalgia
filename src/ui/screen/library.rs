@@ -169,17 +169,12 @@ pub(super) fn view_library<'a>(
     // The All Songs, All Albums, Playlists, Genres, Years, Composers, Recently
     // Added, and Recently Played buttons open the library's other browse
     // lists; they live on the Artists view, beside Back/Retry, so each list is
-    // one press from the top of the hierarchy.
+    // one press from the top of the hierarchy. They share one row (see
+    // `view_flat_list_buttons`) so the first launch's three artist rows,
+    // footer, and compact transport strip stay inside the fixed window while
+    // the equalizer is open.
     if matches!(player.current_view, CurrentView::Artists) {
-        library = library
-            .push(views::view_all_songs_button())
-            .push(views::view_all_albums_button())
-            .push(views::view_playlists_button())
-            .push(views::view_genres_button())
-            .push(views::view_years_button())
-            .push(views::view_composers_button())
-            .push(views::view_recently_added_button())
-            .push(views::view_recently_played_button());
+        library = library.push(views::view_flat_list_buttons());
     }
     // The search box and its Clear button sit on every browse screen, so a
     // query can be typed from (and cleared at) any level of the hierarchy.

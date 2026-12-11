@@ -282,6 +282,75 @@ fn browse_nav_buttons_place_sort_beside_top() {
     );
 }
 
+// The first launch defaults open the equalizer and the docked library on the
+// Artists view. Lay the real root view out at the window's actual 1024×768
+// bounds: the three sample artists, their footer, and the library transport
+// strip must all sit fully inside it. A unit test of the library column alone
+// lays out in a taller square and cannot catch the root's overflow.
+#[test]
+fn first_launch_artists_view_fits_its_rows_footer_and_transport_in_the_window() {
+    let (mut player, _state) = test_player();
+    player.artists.items = sample_library().artists.clone();
+    player.artists.loading = false;
+    player.current_view = CurrentView::Artists;
+
+    let capture = captured_root_view_text_bounds_in_window(&player);
+    assert_eq!(capture.size().width, 1024.0);
+    assert!(
+        capture.size().height <= 768.0,
+        "the first-launch root must fit the 1024×768 window: {:?}",
+        capture.size()
+    );
+
+    for label in [
+        "The Sample Band",
+        "Echo Chamber",
+        "Mono Tones",
+        "3 artists - 3 albums",
+    ] {
+        let bounds = capture.find(label);
+        assert!(
+            bounds.y >= 0.0 && bounds.y + bounds.height <= 768.0,
+            "{label:?} must be fully inside the 1024×768 window: {bounds:?}"
+        );
+    }
+
+    // The eight flat-list buttons share one row: every one must fit the
+    // window horizontally and line up vertically, so no label is clipped off
+    // the right edge by the single-row layout.
+    let flat_list_buttons = [
+        "All Songs",
+        "All Albums",
+        "Playlists",
+        "Genres",
+        "Years",
+        "Composers",
+        "Recently Added",
+        "Recently Played",
+    ];
+    let row_y = capture.find(flat_list_buttons[0]).y;
+    for label in flat_list_buttons {
+        let bounds = capture.find(label);
+        assert!(
+            bounds.x >= 0.0 && bounds.x + bounds.width <= 1024.0,
+            "the {label:?} button must fit the window's width: {bounds:?}"
+        );
+        assert_eq!(bounds.y, row_y, "the {label:?} button must share one row");
+    }
+
+    let strip_readout = capture
+        .fragments()
+        .iter()
+        .filter(|(text, _)| text == "--:--")
+        .map(|(_, bounds)| *bounds)
+        .next_back()
+        .expect("the library transport strip's placeholder readout");
+    assert!(
+        strip_readout.y + strip_readout.height <= 768.0,
+        "the library transport strip must be inside the 1024×768 window: {strip_readout:?}"
+    );
+}
+
 // Reload is a browse-list control too: it must render on every level so a
 // stale library can be refreshed without restarting or losing the current
 // task's playback. Lay out the root view for each level and find its label.

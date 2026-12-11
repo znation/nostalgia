@@ -156,7 +156,7 @@ song you do not own can be found and played like any other row; it needs an Appl
 (signed out, it reports that instead of results). A `Clear` button beside the search box empties
 the typed query; when a search is showing it
 also returns to the artists list exactly as Back does, and otherwise it changes only the box's
-text. The Artists list also has `All Songs`, `All Albums`, `Playlists`, `Genres`, `Years`, `Composers`, `Recently Added`, and `Recently Played` buttons: the first
+text. The Artists list also has `All Songs`, `All Albums`, `Playlists`, `Genres`, `Years`, `Composers`, `Recently Added`, and `Recently Played` buttons in one row: the first
 opens a flat list of every song in the library, whose rows play like any other song row, the
 second opens a flat list of every album, sorted by album title then artist ignoring case, whose rows open that album's songs, the third opens a
 flat list of every playlist, whose rows open that playlist's songs (the song lists you saved with

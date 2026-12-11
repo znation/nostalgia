@@ -1385,7 +1385,7 @@ refresh does not re-join and reformat every row.
   cached row text, with its loading, failure, or empty-search placeholder chosen from that same
   level's flags, and marks the playing row only in the Songs, All Songs, and Recently Played lists.
 - The root `view` draws Back on every level below Artists, Retry only on Artists while its fetch
-  has failed, and the All Songs, All Albums, Playlists, Genres, Years, Composers, Recently Added, and Recently Played buttons only on Artists.
+  has failed, and the All Songs, All Albums, Playlists, Genres, Years, Composers, Recently Added, and Recently Played buttons only on Artists, in one row. That row, the three first-launch sample artist rows, their footer, and the library transport strip all fit the fixed 1024×768 main window while the equalizer is open.
 - The app bar and the two section bands are `TITLE_BAR_HEIGHT` tall. The app bar centers
   `NOSTALGIA` between gold tapes with its M and shade/minimize/close controls pinned at the
   edges. Normal mode draws `NOSTALGIA EQUALIZER` immediately above the equalizer and
@@ -1393,7 +1393,8 @@ refresh does not re-join and reformat every row.
   and are absent in shade mode.
 
 **Enforced by.** `views::view_browse_nav_buttons` in `src/ui/views/browse.rs` pushes the Top, Sort,
-and Reload buttons into one `Row`. `views::view_transport_controls`,
+and Reload buttons into one `Row`; `views::view_flat_list_buttons` in the same module pushes the
+eight flat-list buttons into one `Row`. `views::view_transport_controls`,
 `views::transport::transport_buttons`, and `views::transport::transport_glyphs` in
 `src/ui/views/transport.rs` build the glyph row from `fixed_width_button`s, with Repeat and Shuffle
 built by `repeat_toggle`/`shuffle_toggle` through the transport module's own `led_toggle` builder
@@ -1445,6 +1446,7 @@ tiny-skia renderer.
 - `transport_row_keeps_play_and_pause_glyphs_fixed_across_playback_states` (in `src/ui/tests/transport_tests.rs`)
 - `root_view_draws_the_transport_glyph_row` (in `src/ui/tests/transport_tests.rs`)
 - `root_view_offers_back_retry_and_flat_list_buttons_only_where_they_belong` (in `src/ui/tests/screen_tests.rs`)
+- `first_launch_artists_view_fits_its_rows_footer_and_transport_in_the_window` (in `src/ui/tests/screen_tests.rs`)
 - `root_view_draws_the_current_browse_levels_own_rows` (in `src/ui/tests/screen_tests.rs`)
 - `root_view_draws_each_browse_levels_own_placeholder` (in `src/ui/tests/screen_tests.rs`)
 - `root_view_draws_the_equalizer_and_library_title_bands_in_order` (in `src/ui/tests/screen_tests.rs`)

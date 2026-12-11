@@ -1368,6 +1368,17 @@ pub(super) fn captured_root_view_text_bounds(player: &WinampPlayer) -> layout_ca
     layout_capture::capture_text(&mut element, &renderer)
 }
 
+/// Lays the root `view` out at the main window's default 1024×768 bounds, so a
+/// test can prove the content the docs promise lands inside the real window
+/// rather than in the tree's generous layout square.
+pub(super) fn captured_root_view_text_bounds_in_window(
+    player: &WinampPlayer,
+) -> layout_capture::TextCapture {
+    let renderer = layout_capture::headless_renderer();
+    let mut element = view(player);
+    layout_capture::capture_text_in_window(&mut element, &renderer)
+}
+
 /// Lays the root `view` out and returns the bounds of the container tagged
 /// `id`, so a test can find a compact strip's slider in the real laid-out
 /// tree.
