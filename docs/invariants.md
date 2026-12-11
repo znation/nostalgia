@@ -4513,9 +4513,13 @@ as the player pulls it. The streaming agent carries no global body bound, keeps 
 no-redirect, no-proxy, and internal-address-resolver guards, and bounds its connect and
 response-header phases at `PREVIEW_TIMEOUT`, so a server that stalls before the body cannot block
 the worker forever; the body reads themselves are unbounded, which is the point. The adapter
-buffers every byte it reads and answers seeks only within the bytes already read, so a seek past
-them — or an end-relative seek, since a stream has no end — is refused without another network
-read. Before the decoder opens, the first 4 KiB are checked for an MPEG audio frame header, so an
+retains at most `MAX_BUFFERED_STREAM_BYTES` (1 MiB) of the body: once a stream outgrows that, it
+drops the oldest already-consumed bytes and keeps the newest `RETAINED_STREAM_WINDOW_BYTES`
+(512 KiB) seekable, so a live body cannot grow the process without bound. It answers seeks only
+within the retained window, so a seek before it or past the bytes read — or an end-relative seek,
+since a stream has no end — is refused without another network read. The decoder's format probe
+runs at open, before the cap is reached, so the bounded window does not disturb it. Before the
+decoder opens, the first 4 KiB are checked for an MPEG audio frame header, so an
 endless body that is not mp3 is refused instead of hunted through forever (no cap bounds a
 stream). A streamed append loads the player but reports no duration, no format, and no bitrate
 (a stream has no known end to measure), while the spectrum flows from the appended source as for
@@ -4542,9 +4546,12 @@ whose format and length cells are overwritten by every append in either arm.
 - `a_read_serves_new_bytes_and_then_the_buffer_without_rereading` (in `src/audio/buffering.rs`)
 - `a_seek_into_the_read_bytes_rereads_from_the_buffer` (in `src/audio/buffering.rs`)
 - `a_seek_past_the_read_bytes_is_refused_without_reading_the_source` (in `src/audio/buffering.rs`)
+- `a_long_stream_drops_old_bytes_so_the_buffer_stays_bounded` (in `src/audio/buffering.rs`)
 
 **History.** Added 2026-12-11 with "Play-a-URL, part 2/2" — an open-ended body could not play at
 all before: the worker buffered the whole body under the cap and waited on a body that never ends.
+Updated 2026-12-11 by the bugfix role: the adapter had retained every byte it read, so a long
+stream grew the process until an OOM kill; it now keeps a bounded recent window.
 
 ## Preview preload
 

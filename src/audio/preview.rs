@@ -209,7 +209,8 @@ pub(super) struct StreamingAudio {
 /// is re-opened through `stream_agent`, whose body reads are unbounded — the
 /// open-ended body is then decoded as mp3 through [`BufferingReader`] while
 /// it streams, with no [`MAX_PREVIEW_BYTES`] cap: a live stream has no end
-/// to bound. A finite body keeps the whole capped download-and-decode from
+/// to bound, though the adapter retains only a bounded window of the bytes it
+/// has played. A finite body keeps the whole capped download-and-decode from
 /// the first request. A streamed body is never cached: there is no end to
 /// store, so the next play of the URL fetches it again.
 ///
@@ -283,7 +284,8 @@ fn streams_by_shape(response: &mut ureq::http::Response<ureq::Body>) -> bool {
 /// The body reader is wrapped in a [`BufferingReader`] — rodio's decoders
 /// require a `Read + Seek` source, and the format probe seeks back over the
 /// bytes it reads at open, which the buffer answers without touching the
-/// network again. Before the decoder is built, the first bytes are checked
+/// network again because that probe runs before the stream reaches the
+/// adapter's bounded window. Before the decoder is built, the first bytes are checked
 /// for an MPEG audio frame header: the mp3 demuxer hunts for a sync word
 /// through the whole body when it opens, and on an endless body that is not
 /// mp3 that hunt would never end (no cap bounds a stream), so a stream whose

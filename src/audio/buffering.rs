@@ -3,26 +3,40 @@
 
 use std::io::{Read, Seek, SeekFrom};
 
-/// A reader that keeps every byte it has handed out, so seeks into the bytes
-/// already read succeed without touching the source again.
+/// The most bytes the adapter retains for a stream: past this, the oldest
+/// already-consumed bytes are dropped so a live body cannot grow the process.
+const MAX_BUFFERED_STREAM_BYTES: usize = 1024 * 1024;
+
+/// How much of the newest data stays seekable when the buffer crosses
+/// [`MAX_BUFFERED_STREAM_BYTES`]. Trimming to well below the cap in one pass
+/// amortizes the copy that `Vec::drain` performs instead of moving the whole
+/// window on every read.
+const RETAINED_STREAM_WINDOW_BYTES: usize = MAX_BUFFERED_STREAM_BYTES / 2;
+
+/// A reader that keeps a bounded window of the bytes it has handed out, so a
+/// seek into that window succeeds without touching the source again.
 ///
 /// `rodio::Decoder` is generic over `Read + Seek`, and its format probe seeks
 /// back over the bytes it reads at open, so a bare response reader cannot be
 /// a decoder source. This adapter wraps one: `Read` pulls from `inner` and
 /// appends what arrives to an in-memory buffer, and `Seek` resolves only
-/// within the already-read bytes — a seek past them is refused without
-/// reading `inner` again, and `SeekFrom::End` is refused outright because a
-/// stream has no known end.
+/// within the retained window — a target before the window, past the bytes
+/// read, or relative to the end is refused without reading `inner` again.
 ///
-/// The buffer grows with the stream: a live radio body read for hours keeps
-/// everything it played in memory. That is the price of exposing a stream
-/// through the seekable-source seam; `SeekFrom::End` and beyond-buffer seeks
-/// stay refused so nothing ever asks the adapter for a position it cannot
-/// answer from what it has.
+/// A live radio body may be read for hours, so the buffer cannot keep every
+/// byte it has played. Once it crosses [`MAX_BUFFERED_STREAM_BYTES`] the
+/// oldest already-consumed bytes are dropped, leaving the newest
+/// [`RETAINED_STREAM_WINDOW_BYTES`] seekable; the decoder only seeks back over
+/// its format probe at open, which happens before that cap is reached.
+/// `SeekFrom::End` and beyond-window seeks stay refused so nothing ever asks
+/// the adapter for a position it cannot answer from what it has.
 pub(in crate::audio) struct BufferingReader<R> {
     inner: R,
-    /// Every byte read from `inner`, in arrival order.
+    /// The retained bytes read from `inner`, in arrival order.
     buffer: Vec<u8>,
+    /// The absolute stream offset of `buffer[0]`; bytes before it were read
+    /// and then dropped to keep the buffer bounded.
+    base: u64,
     /// The logical cursor into `buffer`; reads ahead of it append to `buffer`.
     pos: usize,
     /// Whether `inner` has reported end-of-source, so reads at the end answer
@@ -36,9 +50,25 @@ impl<R> BufferingReader<R> {
         Self {
             inner,
             buffer: Vec::new(),
+            base: 0,
             pos: 0,
             eof: false,
         }
+    }
+
+    /// Drops the oldest consumed bytes once the buffer crosses its cap,
+    /// keeping the newest window. Only a fresh read from `inner` calls this,
+    /// and it leaves the cursor at the buffer's end, so no unread byte is
+    /// ever dropped.
+    fn trim_to_window(&mut self) {
+        if self.buffer.len() <= MAX_BUFFERED_STREAM_BYTES {
+            return;
+        }
+        let drop = self.buffer.len() - RETAINED_STREAM_WINDOW_BYTES;
+        debug_assert!(drop <= self.pos, "only consumed bytes may be dropped");
+        self.buffer.drain(..drop);
+        self.pos -= drop;
+        self.base += drop as u64;
     }
 }
 
@@ -65,32 +95,34 @@ impl<R: Read> Read for BufferingReader<R> {
         self.eof = read == 0;
         self.buffer.extend_from_slice(&buf[..read]);
         self.pos += read;
+        self.trim_to_window();
         Ok(read)
     }
 }
 
 impl<R> Seek for BufferingReader<R> {
     fn seek(&mut self, position: SeekFrom) -> std::io::Result<u64> {
+        let current = u64::try_from(self.pos)
+            .unwrap_or(u64::MAX)
+            .saturating_add(self.base);
         let target = match position {
             SeekFrom::Start(offset) => Some(i128::from(offset)),
-            SeekFrom::Current(offset) => {
-                let pos = u64::try_from(self.pos).unwrap_or(u64::MAX);
-                Some(i128::from(pos) + i128::from(offset))
-            }
+            SeekFrom::Current(offset) => Some(i128::from(current) + i128::from(offset)),
             // A stream has no known end, so there is no end-relative position
             // to resolve.
             SeekFrom::End(_) => None,
         };
-        let buffered = u64::try_from(self.buffer.len()).unwrap_or(u64::MAX);
+        let start = i128::from(self.base);
+        let end = start + i128::from(u64::try_from(self.buffer.len()).unwrap_or(u64::MAX));
         match target {
-            Some(target) if target >= 0 && target <= i128::from(buffered) => {
+            Some(target) if target >= start && target <= end => {
                 let target = target as u64;
-                self.pos = target as usize;
+                self.pos = (target - self.base) as usize;
                 Ok(target)
             }
             _ => Err(std::io::Error::new(
                 std::io::ErrorKind::Unsupported,
-                "cannot seek past the bytes already read",
+                "cannot seek outside the retained bytes",
             )),
         }
     }
@@ -177,6 +209,40 @@ mod tests {
 
         let counting = reader.inner;
         assert_eq!(counting.reads(), 1, "rewinds are served from the buffer");
+    }
+
+    #[test]
+    fn a_long_stream_drops_old_bytes_so_the_buffer_stays_bounded() {
+        // An endless source: before the bound, every read below appends
+        // another chunk and nothing is ever released.
+        let mut reader = BufferingReader::new(std::io::repeat(0xAA));
+        let mut chunk = [0u8; 64 * 1024];
+        let mut total = 0usize;
+        let target = MAX_BUFFERED_STREAM_BYTES * 3;
+        while total < target {
+            let read = reader.read(&mut chunk).unwrap();
+            assert!(read > 0);
+            total += read;
+        }
+
+        assert!(
+            reader.buffer.len() <= MAX_BUFFERED_STREAM_BYTES,
+            "a stream of {total} bytes kept {} buffered",
+            reader.buffer.len()
+        );
+
+        // The newest bytes stay readable and seekable within the window.
+        reader.seek(SeekFrom::Current(-1)).unwrap();
+        let mut last = [0u8; 1];
+        reader.read_exact(&mut last).unwrap();
+        assert_eq!(last[0], 0xAA);
+
+        // A seek to the dropped prefix is refused rather than answered from
+        // bytes the adapter no longer holds.
+        let error = reader
+            .seek(SeekFrom::Start(0))
+            .expect_err("bytes dropped from the front must not be seekable");
+        assert!(matches!(error.kind(), std::io::ErrorKind::Unsupported));
     }
 
     #[test]
