@@ -951,90 +951,93 @@ over the showing list; it plays nothing, fetches nothing, and changes no view. T
 guard rejects a press rendered from a replaced list or an out-of-range row, and then selects nothing
 and opens nothing (it schedules no task). The menu is a transient panel: opening it closes every
 other transient panel, a right press on another row moves it, opening any other panel closes it, and
-Escape, its `Close` row, and a backdrop click close it without running an action. The keyboard route,
-`Message::OpenBrowseContext` (Shift+F10 by default through the `open-browse-context` action, and
-the remote `open-browse-context` command), reads
-the showing list's current selection and epoch and hands them to the same `browse_row_context` arm,
-so it opens the same menu for the selected row on every level, closes another panel first, and is a
-no-op scheduling no task when the list has no selected row; because the chord can fire while shaded,
-its arm restores the window before the menu draws.
+Escape, its `Close` row, and a backdrop click close it without running an action. The keyboard
+route, `Message::OpenBrowseContext` (Shift+F10 by default through the `open-browse-context` action,
+and the remote `open-browse-context` command), reads the showing list's current selection and epoch
+and hands them to the same `browse_row_context` arm, so it opens the same menu for the selected row
+on every level, closes another panel first, and is a no-op scheduling no task when the list has no
+selected row; because the chord can fire while shaded, its arm restores the window before the menu
+draws.
 
 The rows it lists come from `handlers::browse::context::context_rows_for` and the panel draws
 exactly that list through the same function, so a row on screen is always an action that does
-something for the showing level. `Open`, `Sort`, and `Reload` appear on every level. `File info`
-appears on the three song levels — `CurrentView::Songs`, `CurrentView::AllSongs`, and
-`CurrentView::RecentlyPlayed`, the same levels `WinampPlayer::file_info_track` resolves a selected
-song from — and maps to the Alt+3 toggle `Message::ToggleFileInfo`, so it opens the panel for the
-row the menu was opened on and leaves playback unchanged. On those same three song levels `Play
-next` follows `File info`; it queues the selected row for the next forward step and is labelled
-`Cancel play next` when that row is already queued (see [Play next queue](#play-next-queue)). Note that
-`Remove`, `Clear`, and `Remove duplicates` appear only on the
-shared **Songs** buffer, the same `CurrentView::Songs` restriction
-`handlers::browse::ordering::remove_selected`, `remove_all`, and `remove_duplicates` put on the
-browse button row's own buttons, with `Remove duplicates` drawn directly after `Clear`. `Save list` follows `save_list::can_save_showing_list` and so appears on all three song
-levels. `Add to list` follows `Save list` on those same song levels only while at least one saved
-list exists (`!player.saved_playlists.is_empty()`); with none the row is absent, so the menu never
-offers an append that would find no list. The selected row's `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom`
-follow `Add to list` and precede `Sort` on every level. `context::row_move_actions` reads the
-showing list through `row_move_actions_for` without cloning it: `None` while the list is loading,
-failed, or has no selected row; otherwise `index > 0` offers `Move row up`, `index + 1 < len`
-offers `Move row down`, `index > 1` offers `Move row to top`, and `index + 2 < len` offers `Move
-row to bottom`, so a to-edge row is omitted when the one-place row already reaches that edge.
-They map to `Message::MoveSelectedRowUp`, `Message::MoveSelectedRowDown`,
-`Message::MoveSelectedRowToTop`, and `Message::MoveSelectedRowToBottom`, the same messages the
-Alt chords and remote `move-row-*` commands publish. `screen::overlay::apply_overlays` passes
-`None` for them when `selected_saved_list` names a saved-list sentinel, so its persistent `Move
-list up`/`Move list down` rows never share the menu with the generic row moves. `Rename list`, `Move list up`, `Move list down`, and
-`Delete list` appear only on the Playlists level when the right-pressed row is a saved list's
-sentinel (`row.id == SAVED_PLAYLIST_ROW_ID`); a library playlist row and every other level draw no
-such row. `screen::overlay::apply_overlays` builds the menu's `SavedListActions` from
-`handlers::save_list::selected_saved_list` and `BrowseList::in_library_order`: `Rename list` and
-`Delete list` always appear for that sentinel, `Move list up` only while the rows are in stored
-order and the list has an earlier neighbour, and `Move list down` only while they are in stored
-order and it has a later neighbour. `Rename list` maps to `Message::RenameSelectedSavedList`,
-which opens the naming panel in rename mode prefilled with that list's stored name; its handler
-re-checks the Playlists view, the selected row, its sentinel id, and that a saved list still
-carries the row's name, so a stale row or another view changes nothing. `Move list up` and
-`Move list down` map to `Message::MoveSelectedSavedListUp` and
-`Message::MoveSelectedSavedListDown`, the same messages the remote `move-list-up` and
+something for the showing level. `Open` , `Sort` , and `Reload` appear on every level. `File info`
+appears on the three song levels — `CurrentView::Songs` , `CurrentView::AllSongs` , and
+`CurrentView::RecentlyPlayed` , the same levels `WinampPlayer::file_info_track` resolves a selected
+song from — and maps to the Alt+3 toggle `Message::ToggleFileInfo` , so it opens the panel for the
+row the menu was opened on and leaves playback unchanged. On those same three song levels
+`Play next` follows `File info` ; it queues the selected row for the next forward step and is
+labelled `Cancel play next` when that row is already queued (see [Play next queue](#play-next-queue)
+). Note that `Remove` , `Clear` , and `Remove duplicates` appear only on the shared **Songs**
+buffer, the same `CurrentView::Songs` restriction `handlers::browse::ordering::remove_selected` ,
+`remove_all` , and `remove_duplicates` put on the browse button row's own buttons, with
+`Remove duplicates` drawn directly after `Clear` . `Save list` follows
+`save_list::can_save_showing_list` and so appears on all three song levels. `Add to list` follows
+`Save list` on those same song levels only while at least one saved list exists (
+`!player.saved_playlists.is_empty()` ); with none the row is absent, so the menu never offers an
+append that would find no list. The selected row's `Move row up` , `Move row down` ,
+`Move row to top` , and `Move row to bottom` follow `Add to list` and precede `Sort` on every level.
+`context::row_move_actions` reads the showing list through `row_move_actions_for` without cloning
+it: `None` while the list is loading, failed, or has no selected row; otherwise `index > 0` offers
+`Move row up` , `index + 1 < len` offers `Move row down` , `index > 1` offers `Move row to top` ,
+and `index + 2 < len` offers `Move row to bottom` , so a to-edge row is omitted when the one-place
+row already reaches that edge. They map to `Message::MoveSelectedRowUp` ,
+`Message::MoveSelectedRowDown` , `Message::MoveSelectedRowToTop` , and
+`Message::MoveSelectedRowToBottom` , the same messages the Alt chords and remote `move-row-*`
+commands publish. `screen::overlay::apply_overlays` passes `None` for them when
+`selected_saved_list` names a saved-list sentinel, so its persistent `Move list up` /
+`Move list down` rows never share the menu with the generic row moves. `Rename list` ,
+`Move list up` , `Move list down` , and `Delete list` appear only on the Playlists level when the
+right-pressed row is a saved list's sentinel ( `row.id == SAVED_PLAYLIST_ROW_ID` ); a library
+playlist row and every other level draw no such row. `screen::overlay::apply_overlays` builds the
+menu's `SavedListActions` from `handlers::save_list::selected_saved_list` and
+`BrowseList::in_library_order` : `Rename list` and `Delete list` always appear for that sentinel,
+`Move list up` only while the rows are in stored order and the list has an earlier neighbour, and
+`Move list down` only while they are in stored order and it has a later neighbour. `Rename list`
+maps to `Message::RenameSelectedSavedList` , which opens the naming panel in rename mode prefilled
+with that list's stored name; its handler re-checks the Playlists view, the selected row, its
+sentinel id, and that a saved list still carries the row's name, so a stale row or another view
+changes nothing. `Move list up` and `Move list down` map to `Message::MoveSelectedSavedListUp` and
+`Message::MoveSelectedSavedListDown` , the same messages the remote `move-list-up` and
 `move-list-down` commands deliver; `handlers::save_list::move_selected_saved_list` re-checks the
-same saved-row state and the stored-order gate, swaps the two `SavedPlaylist` entries, rebuilds
-the sentinel rows through `refresh_saved_playlist_rows`, and re-selects the moved row at its new
-index. It schedules no fetch, Apple Music request, playback, or view change, and the shared
-persist sweep stores the new `user_playlist=` order. `Delete list`
-maps to `Message::DeleteSelectedSavedList`, the same message the remote
-`delete-list` command delivers, whose handler re-checks the Playlists view, the
-selected row, its sentinel id, and that a saved list still carries the row's name, so a stale row
-or another view changes nothing. It removes exactly that saved list and its row through
-`BrowseList::remove_selected_row`, schedules no fetch or Apple Music request, and the shared
-persist sweep stores the shortened list. Choosing a row closes
-the menu and re-dispatches the message that button publishes — `OpenSelected`, `ToggleFileInfo`,
-`RemoveSelectedBrowse`, `RemoveAllBrowse`, `RemoveDuplicatesBrowse`, `ToggleSortMenu`, `ToggleSaveList`, `AddToListSelected`,
-`MoveSelectedSavedListUp`, `MoveSelectedSavedListDown`, `ReloadLibrary` — so a
-menu row cannot drift from the button, and each action keeps its own guards (a `Save list` row over a
-loading list opens no panel, a `Clear` row bumps the epoch, an `Open` row dispatches that level's
-artist/album/track/playlist open message). The row moves re-dispatch their existing messages, so
-they keep the chord's one-shot, local reorder that bumps only that list's epoch, keeps the moved
-row selected, and leaves the view, search, other lists, playback, and settings unchanged. The menu adds no gate of its own: outside the drawn menu
-the same messages behave the same way. The menu is layout-only and is never persisted.
+same saved-row state and the stored-order gate, swaps the two `SavedPlaylist` entries, rebuilds the
+sentinel rows through `refresh_saved_playlist_rows` , and re-selects the moved row at its new index.
+It schedules no fetch, Apple Music request, playback, or view change, and the shared persist sweep
+stores the new `user_playlist=` order. `Delete list` maps to `Message::DeleteSelectedSavedList` ,
+the same message the remote `delete-list` command delivers, whose handler re-checks the Playlists
+view, the selected row, its sentinel id, and that a saved list still carries the row's name, so a
+stale row or another view changes nothing. It removes exactly that saved list and its row through
+`BrowseList::remove_selected_row` , schedules no fetch or Apple Music request, and the shared
+persist sweep stores the shortened list. Choosing a row closes the menu and re-dispatches the
+message that button publishes — `OpenSelected` , `ToggleFileInfo` , `RemoveSelectedBrowse` ,
+`RemoveAllBrowse` , `RemoveDuplicatesBrowse` , `ToggleSortMenu` , `ToggleSaveList` ,
+`AddToListSelected` , `MoveSelectedSavedListUp` , `MoveSelectedSavedListDown` , `ReloadLibrary` — so
+a menu row cannot drift from the button, and each action keeps its own guards (a `Save list` row
+over a loading list opens no panel, a `Clear` row bumps the epoch, an `Open` row dispatches that
+level's artist/album/track/playlist open message). The row moves re-dispatch their existing
+messages, so they keep the chord's one-shot, local reorder that bumps only that list's epoch, keeps
+the moved row selected, and leaves the view, search, other lists, playback, and settings unchanged.
+The menu adds no gate of its own: outside the drawn menu the same messages behave the same way. The
+menu is layout-only and is never persisted.
 
 **Enforced by.** `views::browse::rows::row_button` wraps the row's `Button` in an
-`iced::widget::MouseArea` whose `on_right_press` publishes `Message::BrowseRowContext` from the row's
-cached `RowKey` epoch and position; iced only asks a widget that did not capture the event, so the
-left press still reaches the `Button` and the area sees the right press. `handlers::browse::context`
-holds the four arms (`browse_row_context`, `open_browse_context`, `browse_context_action`,
-`close_browse_context`) and `context_rows_for`; `row_move_actions`, `row_move_actions_for`, and
-`RowMoveActions` supply the selected row's move rows to that list; `views::browse_context::view_browse_context_overlay` draws the panel through
-`views::modal::modal_overlay` and `panel_heading`; `handlers::save_list::delete_selected_saved_list`
-is the `Delete list` row's handler, `handlers::save_list::move_selected_saved_list` is the move
-rows' handler, `handlers::save_list::selected_saved_list` and `BrowseList::in_library_order` feed
-its `SavedListActions`, `handlers::save_list::rename_list_selected` is the
-`Rename list` row's handler, `handlers::save_list::rename_selected_saved_list`
-performs the remote `rename-list` command's direct rename, and
-`handlers::save_list::open_add_to_list` is the `Add to list`
-row's handler; `WinampPlayer::browse_context_open` is the flag
-`screen::overlay::apply_overlays` reads (and skips while shaded), and `close_transient_panels` and
-`transient_panel_open` are its closer and its read side.
+`iced::widget::MouseArea` whose `on_right_press` publishes `Message::BrowseRowContext` from the
+row's cached `RowKey` epoch and position; iced only asks a widget that did not capture the event, so
+the left press still reaches the `Button` and the area sees the right press.
+`handlers::browse::context` holds the four arms ( `browse_row_context` , `open_browse_context` ,
+`browse_context_action` , `close_browse_context` ) and `context_rows_for` ; `row_move_actions` ,
+`row_move_actions_for` , and `RowMoveActions` supply the selected row's move rows to that list;
+`views::browse_context::view_browse_context_overlay` draws the panel through
+`views::modal::modal_overlay` and `panel_heading` ;
+`handlers::save_list::delete_selected_saved_list` is the `Delete list` row's handler,
+`handlers::save_list::move_selected_saved_list` is the move rows' handler,
+`handlers::save_list::selected_saved_list` and `BrowseList::in_library_order` feed its
+`SavedListActions` , `handlers::save_list::rename_list_selected` is the `Rename list` row's handler,
+`handlers::save_list::rename_selected_saved_list` performs the remote `rename-list` command's direct
+rename, and `handlers::save_list::open_add_to_list` is the `Add to list` row's handler;
+`WinampPlayer::browse_context_open` is the flag `screen::overlay::apply_overlays` reads (and skips
+while shaded), and `close_transient_panels` and `transient_panel_open` are its closer and its read
+side.
 
 **Pinned by.**
 - `a_right_press_selects_the_row_and_opens_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
