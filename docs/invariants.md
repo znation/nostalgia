@@ -470,7 +470,12 @@ stay queued independently. A clear is queued on that same writer behind every wr
 queued, so it publishes the empty file after them without making the update thread wait for a
 wedged write; while any clear is queued, a cached read answers nothing, so a sign-in cannot serve
 the previous account's rows from the file before the empty file lands. If the writer cannot take
-the clear, it runs on the caller's thread as before. The launch flow, which runs before the UI
+the clear, it runs on the caller's thread as before. A write is never moved onto the caller when
+the writer thread could not start or has since died: it is skipped, because that caller is iced's
+update thread and a synchronous write there could freeze the player on a wedged filesystem. The
+spawn refusal is reported when the cache is built and a worker that died left its panic on stderr,
+so the degraded cache is not silent; it is best-effort, and a later launch's successful fetch
+repopulates the level. The launch flow, which runs before the UI
 exists, uses `clear_blocking` instead: it waits out queued writes and publishes the empty file
 before the flow starts. Dropping the cache waits a bounded time for the worker, reporting a writer
 still wedged in a file operation instead of keeping the process alive. A re-fetched level whose typed rows fingerprinted to the value this process recorded for
@@ -545,9 +550,8 @@ read by `read_level` or by each read `write_level` does to load or reload the fi
 levels applies the same guards and goes through one bounded regular-file reader: the file is
 opened nonblocking and
 must be a regular file on the opened handle, and both its reported and actual lengths are capped
-at 16 MiB, because the write path's snapshot read can run on iced's update thread when the writer
-thread could not start, and a FIFO or device planted at the
-cache path (which a legacy group-writable directory allows, and which can outlive a later
+at 16 MiB, because the read path runs on iced's update thread, and a FIFO or device planted at
+the cache path (which a legacy group-writable directory allows, and which can outlive a later
 `chmod 700`) must neither block that thread nor be read into memory. The directory check runs
 even when the cache file does not exist yet, so a writable directory cannot be raced in between
 that check and the open; a refused read serves no cached rows and leaves the link and its target
@@ -624,9 +628,9 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_queued_clear_returns_while_the_worker_is_blocked_and_reads_no_rows` (in `src/settings/cache/tests.rs`)
 - `a_queued_write_returns_before_the_worker_can_take_a_held_cache_lock` (in `src/settings/cache/tests.rs`)
 - `a_queued_write_returns_while_its_worker_stays_inside_the_file_write` (in `src/settings/cache/tests.rs`)
-- `a_cache_without_a_writer_still_writes_on_the_calling_thread` (in `src/settings/cache/tests.rs`)
+- `a_cache_without_a_writer_skips_cache_updates_without_blocking_the_caller` (in `src/settings/cache/tests.rs`)
 - `a_cache_without_a_writer_still_clears_on_the_calling_thread` (in `src/settings/cache/tests.rs`)
-- `a_finished_cache_writer_falls_back_to_the_calling_thread` (in `src/settings/cache/tests.rs`)
+- `a_finished_cache_writer_skips_updates_instead_of_blocking_the_caller` (in `src/settings/cache/tests.rs`)
 - `cache_writer_spawn_failure_report_names_the_cause_and_the_calling_thread` (in `src/settings/cache/tests.rs`)
 - `cache_writer_close_timeout_report_names_the_bound_and_the_lost_levels` (in `src/settings/cache/tests.rs`)
 - `cache_clear_lock_failure_report_names_the_file_the_cost_and_the_still_clear` (in `src/settings/cache/tests.rs`)

@@ -42,8 +42,11 @@ impl BrowseCache {
     /// it rather than racing the holder's write. The whole file operation runs
     /// on the cache's writer thread, so neither the lock wait nor the file's
     /// syncs block iced's update thread; a burst for one level leaves only its
-    /// newest rows queued. If the OS refused that thread, the write runs on
-    /// this caller instead, as it did before the writer existed.
+    /// newest rows queued. If the OS refused that thread, or the worker has
+    /// since died, the update is skipped instead of running on this caller: a
+    /// synchronous write here could freeze iced's update thread on a wedged
+    /// filesystem, and the cache is best-effort, so the previous file stays as
+    /// it is and the spawn refusal or the worker's panic reports why.
     pub fn write_level<T: Serialize + Hash + Send + Clone + 'static>(
         &self,
         level: &str,
@@ -52,32 +55,24 @@ impl BrowseCache {
         self.queue_write(level, rows, Box::new(write_atomically));
     }
 
-    /// Queues `rows` for the writer, falling back to a write on this thread
-    /// when no worker is available.
+    /// Queues `rows` for the writer. When no worker is available the update is
+    /// dropped rather than written on this caller: [`Self::write_level`]'s
+    /// caller runs on iced's update thread, and a wedged filesystem there must
+    /// not freeze the player. The spawn refusal was reported when the cache was
+    /// built; a worker that died left its panic on stderr.
     fn queue_write<T: Serialize + Hash + Send + Clone + 'static>(
         &self,
         level: &str,
         rows: &[T],
         write: writer::CacheWrite,
     ) {
-        let queued = self.writer.as_ref().is_some_and(|writer| {
+        let _ = self.writer.as_ref().is_some_and(|writer| {
             writer.enqueue(writer::Job::Write {
                 level: level.to_string(),
                 rows: Box::new(rows.to_vec()),
                 write,
             })
         });
-        if !queued {
-            let rows = rows.to_vec();
-            self.write_level_using(
-                level,
-                &rows,
-                MAX_CACHE_BYTES,
-                CACHE_LOCK_WAIT,
-                || {},
-                write_atomically,
-            );
-        }
     }
 
     /// Waits until every write queued before this call has finished. Test-only

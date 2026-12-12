@@ -1292,25 +1292,29 @@ fn a_queued_write_returns_while_its_worker_stays_inside_the_file_write() {
 }
 
 // A cache whose background writer could not start keeps `writer: None`
-// (`with_path` reports the refusal and returns the cache). Its writes must
-// fall back to the caller's thread instead of being lost. `worker_driver` is
-// exactly that shape: the same path and snapshot with no writer attached.
+// (`with_path` reports the refusal and returns the cache). A later update is
+// dropped rather than written on the caller: the caller is iced's update
+// thread, and a wedged filesystem there must not freeze the player. The
+// spawn failure was reported when the cache was built, so the skipped write
+// is not silent. `worker_driver` is exactly that shape: the same path and
+// snapshot with no writer attached.
 #[test]
-fn a_cache_without_a_writer_still_writes_on_the_calling_thread() {
+fn a_cache_without_a_writer_skips_cache_updates_without_blocking_the_caller() {
     let root = scratch_dir("no-writer-write");
     let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini"))).worker_driver();
 
     cache.write_level(LEVEL_ARTISTS, &artists());
 
-    let read: Vec<Artist> = cache
-        .read_level(LEVEL_ARTISTS)
-        .expect("the fallback write publishes the level before returning");
-    assert_eq!(read, vec![uncached_artist_count()]);
     assert_eq!(
         cache.write_count(),
-        1,
-        "the fallback must write the level, not drop the update"
+        0,
+        "a cache without a writer must not run the write on the calling thread"
     );
+    assert!(
+        !root.join(CACHE_FILE_NAME).exists(),
+        "the skipped update must leave the cache file absent"
+    );
+    assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
     std::fs::remove_dir_all(&root).unwrap();
 }
 
@@ -1344,12 +1348,13 @@ fn a_cache_without_a_writer_still_clears_on_the_calling_thread() {
 // The writer thread can end without the writer being closed: a panic in the
 // worker's write unwinds `persist_forever`, leaving `closed` false. The
 // enqueue guard checks the handle for exactly that case, so a later update
-// must fall back to the caller's thread instead of queueing onto a dead
-// worker and being lost. The injected write panics so the test can end the
-// worker without the OS refusing a thread.
+// must be skipped instead of queueing onto a dead worker or blocking the
+// caller on a synchronous write. The injected write panics so the test can
+// end the worker without the OS refusing a thread; the panic itself is the
+// report of a dead writer.
 #[test]
-fn a_finished_cache_writer_falls_back_to_the_calling_thread() {
-    let root = scratch_dir("finished-writer-fallback");
+fn a_finished_cache_writer_skips_updates_instead_of_blocking_the_caller() {
+    let root = scratch_dir("finished-writer-skip");
     let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
     let writer = cache
         .writer
@@ -1368,22 +1373,21 @@ fn a_finished_cache_writer_falls_back_to_the_calling_thread() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
 
-    // The panicking write counted as an attempt before it unwound; the
-    // fallback must add exactly one more attempt, not drop the update. The
-    // fallback runs synchronously, so no flush is needed (and a regression
-    // that queued onto the dead worker would hang a flush forever).
-    let attempts_before_fallback = cache.write_count();
+    // The panicking write counted as an attempt before it unwound. A later
+    // update must not add a second attempt on the caller's thread, and it
+    // must not queue onto the dead worker (a flush would hang forever).
+    let attempts_before_skip = cache.write_count();
     cache.write_level(LEVEL_SONGS, &songs());
 
     assert_eq!(
-        cache.read_level::<Song>(LEVEL_SONGS),
-        Some(songs()),
-        "a write queued after the writer ended must run on the caller instead of being lost"
+        cache.write_count(),
+        attempts_before_skip,
+        "a dead writer must skip the update rather than write on the caller"
     );
     assert_eq!(
-        cache.write_count(),
-        attempts_before_fallback + 1,
-        "the fallback must perform exactly one file write"
+        cache.read_level::<Song>(LEVEL_SONGS),
+        None,
+        "the skipped update must not publish rows on disk"
     );
     std::fs::remove_dir_all(&root).unwrap();
 }
