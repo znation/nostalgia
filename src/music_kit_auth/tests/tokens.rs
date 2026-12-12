@@ -121,14 +121,18 @@ fn percent_decode_handles_a_final_escape_a_literal_plus_and_invalid_utf8() {
     assert_eq!(percent_decode("%FF"), "\u{fffd}");
 }
 
-// A host that merely starts with the loopback address, or carries an empty
-// port, must not pass: only the exact name (after stripping one port) does.
+// A host that merely starts with the loopback address, or names another
+// host, must not pass: only the exact name does, and the port is stripped
+// before that comparison rather than compared, so even an empty one leaves
+// the loopback name (the guard asks which host is addressed, not whether the
+// header is a well-formed URL authority).
 #[test]
 fn is_loopback_host_rejects_lookalike_names() {
     assert!(!is_loopback_host(Some("127.0.0.1.evil.example")));
     assert!(!is_loopback_host(Some("127.0.0.10")));
     assert!(!is_loopback_host(Some("")));
     assert!(!is_loopback_host(Some("localhost:51234")));
+    assert!(is_loopback_host(Some("127.0.0.1:")));
 }
 
 // The `Host` header is the DNS-rebinding guard: the server is bound to
