@@ -2345,7 +2345,8 @@ rendered the handler's documentation starting mid-sentence, so the comment no
 longer said what the drag does.
 
 **Reproduce:** compare `git show de72c2e95:src/ui/handlers/mixer.rs` (the full
-comment) with the current file; it opens at `that` instead.
+comment) with the file before this fix
+(`git show 4ff029ee^:src/ui/handlers/mixer.rs`); it opens at `that` instead.
 
 **Fix:** restored the dropped line above the existing fragment.
 
