@@ -189,7 +189,7 @@ mod tests {
     }
 
     // A multi-byte UTF-8 payload must survive the six-bit reassembly: the
-    // claim's storefront is `us` here, but the decode is byte-exact.
+    // claim's storefront is `ü` here, but the decode is byte-exact.
     #[test]
     fn decodes_multibyte_payload_bytes() {
         // base64url of {"storefront":"ü"} — two bytes for the character.
