@@ -82,6 +82,25 @@ pub(super) fn player_with_recording() -> (Arc<RecordingAudio>, WinampPlayer, Arc
     (recording, player, state)
 }
 
+/// A player with the Preferences panel open over a recording backend, plus
+/// the shared state the test keeps.
+pub(super) fn player_with_preferences_open()
+-> (Arc<RecordingAudio>, WinampPlayer, Arc<Mutex<AppState>>) {
+    let (recording, mut player, state) = player_with_recording();
+    open_preferences(&mut player);
+    (recording, player, state)
+}
+
+/// Opens the Preferences panel and drives its device enumeration the way
+/// iced's runtime would: the open returns a task, its one reply is fed back
+/// through `update`, and the row then carries the backend's list or failure.
+pub(super) fn open_preferences(player: &mut WinampPlayer) {
+    let task = update(player, Message::TogglePreferences);
+    for reply in task_outputs(task, "device enumeration") {
+        let _ = update(player, reply);
+    }
+}
+
 /// A fresh player over `recording`, already playing `song-1`'s
 /// [`PREVIEW_URL`] — the precondition the transport-test setups build before
 /// driving a Play/Pause/Stop message. The player construction, the preview
