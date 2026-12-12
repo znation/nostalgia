@@ -36,49 +36,6 @@ The re-fire is structural, not chance: `applyStageFixUp` in `src/run/run-stage.t
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
-### Play after Stop drops the list-position number from the replayed track's name (found by the qa role 2026-12-12)
-
-**Symptom.** With the built-in sample library's All Songs view showing, `--play` starts
-`1. The Sample Band - Opening` and the window title carries the documented `1. ` list-position
-prefix (docs/usage.md:20-21). `--stop` keeps it (`1. The Sample Band - Opening - nostalgia
-[Stopped]`), but the next `--play` restarts the same song as `The Sample Band - Opening -
-nostalgia`: it is still the showing All Songs list's first row and the view never changed, yet
-the name no longer carries the number that docs/usage.md:895-896 reserves for a track that
-"came from a list row", and docs/usage.md:858-859 says Play only restarts the stopped track.
-
-**Reproduce.** From a fresh worktree after `cargo build --locked`, on X11 `:1` with
-`WINIT_X11_SCALE_FACTOR=1` and an absolute, owner-only scratch path (relative
-`XDG_CONFIG_HOME`/`XDG_RUNTIME_DIR` make the app refuse settings or remote control):
-
-```sh
-S=$(mktemp -d); chmod 700 "$S"; mkdir -p "$S/run" "$S/config"; chmod 700 "$S/run" "$S/config"
-E="env -u WAYLAND_DISPLAY DISPLAY=:1 WINIT_X11_SCALE_FACTOR=1 NOSTALGIA_SETTINGS_PATH=$S/settings.ini XDG_RUNTIME_DIR=$S/run XDG_CONFIG_HOME=$S/config target/debug/nostalgia"
-$E & APP=$!
-for i in $(seq 1 40); do [ -S "$S/run/nostalgia.sock" ] && break; sleep 0.5; done
-WID=$(xdotool search --onlyvisible --name NOSTALGIA | head -1)
-$E --view all-songs; sleep 3
-$E --play; sleep 3   # title: 1. The Sample Band - Opening - nostalgia
-$E --stop; sleep 2   # title: 1. The Sample Band - Opening - nostalgia [Stopped]
-$E --play; sleep 3   # actual: The Sample Band - Opening - nostalgia
-xdotool getwindowname "$WID"
-```
-
-All four remote commands exit 0. Reading the title after the last `--play` shows the prefix
-missing; re-reading after the earlier steps shows it present.
-
-**Expected.** The replay is the same All Songs row, so its name keeps the `1. ` position:
-`1. The Sample Band - Opening - nostalgia`.
-
-**Actual.** `The Sample Band - Opening - nostalgia` — the prefix is gone.
-
-**Suspected cause.** The sample song supplies no preview URL, so Play from stopped takes the
-resolve/replay path rather than the remembered-preview resume. `replay_resolved` calls
-`begin_play(player, *song, None)` (`src/ui/handlers/playback/resolve.rs:77`), and `begin_play`
-rebuilds the `known_tracks` entry with `row.map_or(String::new(), …)`
-(`src/ui/handlers/playback.rs:352-357`), overwriting the stored `1. ` number with an empty one
-even though the track was played from a row this session. The blank number is right for a
-launch-restored id with no row context (`current_track_resolved`), not for this in-session replay.
-
 ## Fixed
 
 ### A play committed while the boot's signed-out Recently Played restore was in flight was saved as the list's oldest (found in the latent-bug hunt) — fixed 2026-12-11 by the bugfix role

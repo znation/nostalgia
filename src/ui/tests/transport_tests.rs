@@ -483,6 +483,82 @@ async fn play_replays_the_track_restored_at_boot() {
     assert_eq!(recording.calls(), &[AudioCall::Stop]);
 }
 
+// Play after Stop replays the same in-session track, not a row press: the
+// sample song supplies no preview URL, so the replay takes the resolve path
+// (`replay_resolved` -> `begin_play` with no row) rather than the
+// remembered-preview resume. It must keep the playlist number the row press
+// recorded; only a launch-restored id with no row has a blank number.
+#[tokio::test]
+async fn a_replay_after_stop_keeps_the_rows_playlist_number() {
+    let (_, mut player, _) = player_with_recording();
+    // `song-4`'s genre matches no AUTO preset, so the replay's `begin_play`
+    // does not take the equalizer's blocking path inside this async test.
+    let row_song = Song {
+        id: "song-4".to_string(),
+        ..sample_song()
+    };
+    player.songs.items = vec![row_song];
+
+    let task = update(&mut player, Message::TrackSelected { epoch: 0, index: 0 });
+    drive_task(task, "row play", |message| match message {
+        Message::TrackPlayed { committed, .. } => assert!(committed),
+        other => panic!("unexpected row play output: {other:?}"),
+    })
+    .await;
+    assert_eq!(
+        player
+            .known_tracks
+            .get("song-4")
+            .map(|known| known.number.as_str()),
+        Some("1. "),
+        "the row press must record its playlist number"
+    );
+
+    let task = update(&mut player, Message::Stop);
+    assert_transport_settled(task, "stop after the row play").await;
+
+    // No preview URL was remembered, so Play resolves the current id through
+    // the library seam and replays it through `begin_play` with no row.
+    let resolve_task = update(&mut player, Message::Play);
+    let mut resolved = None;
+    drive_task(resolve_task, "stop replay resolve", |message| {
+        resolved = Some(message)
+    })
+    .await;
+    let Some(Message::ReplayResolved {
+        track_id,
+        generation,
+        lookup,
+    }) = resolved
+    else {
+        panic!("the replay resolve did not reply with ReplayResolved");
+    };
+    assert_eq!(track_id, "song-4");
+
+    let task = update(
+        &mut player,
+        Message::ReplayResolved {
+            track_id,
+            generation,
+            lookup,
+        },
+    );
+    drive_task(task, "stop replay play", |message| match message {
+        Message::TrackPlayed { committed, .. } => assert!(committed),
+        other => panic!("unexpected replay play output: {other:?}"),
+    })
+    .await;
+
+    assert_eq!(
+        player
+            .known_tracks
+            .get("song-4")
+            .map(|known| known.number.as_str()),
+        Some("1. "),
+        "a replay of the same row must keep its playlist number"
+    );
+}
+
 // The media-key Play/Pause reaches the same replay from its stopped branch,
 // so the keyboard alone starts a relaunched session's restored track.
 #[tokio::test]

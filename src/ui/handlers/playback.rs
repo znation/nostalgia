@@ -309,13 +309,16 @@ pub(in crate::ui) fn track_selected(
 /// The shared play machinery behind both ways a song starts: a press on its
 /// row resolves it from the showing list first (its playlist number comes
 /// from the row), and the relaunch replay resolves it through the service's
-/// library seam instead (no row, so the record's number prefix stays empty);
-/// once the [`Song`] is known the two are identical. The record, the AUTO
-/// preset, the readout reset, and the guarded async play are all here so the
-/// two paths cannot drift.
+/// library seam instead; once the [`Song`] is known the two are identical.
+/// The record, the AUTO preset, the readout reset, and the guarded async play
+/// are all here so the two paths cannot drift.
 ///
 /// `row` is the 0-based index of the row that named the song, when a row did:
-/// it supplies the record's `1. `-style playlist-number prefix. The Now
+/// it supplies the record's `1. `-style playlist-number prefix. A play with no
+/// row replays the track already current — a relaunch's restored id, or a
+/// Play after Stop — so it keeps the number that id's existing entry carries
+/// instead of blanking it; only an id with no recorded row number (a launch
+/// restore) keeps the empty prefix. The Now
 /// Playing bar resolves its number, label, artist, and time from
 /// `known_tracks`, and the entry must survive a later browse to a different
 /// list (which replaces the visible song buffer). Recording once per play —
@@ -329,6 +332,17 @@ fn begin_play(player: &mut WinampPlayer, song: Song, row: Option<usize>) -> Task
     let track_id = song.id.clone();
     let preview_url = song.preview_url.clone();
     let genre = song.genre.clone();
+    // A row press names the position that selected the track; a play with no
+    // row is a replay of an already recorded track, whose entry keeps the
+    // row number it was played from (empty for a launch-restored id).
+    let number = match row {
+        Some(index) => format!("{}. ", index + 1),
+        None => player
+            .known_tracks
+            .get(&track_id)
+            .map(|known| known.number.clone())
+            .unwrap_or_default(),
+    };
     // A newly selected song starts its title at character zero; the
     // previous song's scroll position must not carry over.
     player.marquee_offset = 0;
@@ -341,20 +355,15 @@ fn begin_play(player: &mut WinampPlayer, song: Song, row: Option<usize>) -> Task
     // replaces the visible song buffer). Recording once per play — rather
     // than folding every song of every loaded list into the map — keeps the
     // index proportional to songs actually played and takes the fold off the
-    // browse path. The number is the 1-based position of the row that
-    // selected the track, so re-playing the same id from another row or list
-    // refreshes it alongside the other cached fields rather than keeping the
-    // old number.
+    // browse path. Re-playing the same id from another row or list refreshes
+    // the number (and the other cached fields) rather than keeping the old
+    // one; a replay with no row keeps the recorded number above.
     // The per-field mapping lives in `views::KnownTrack::from_song`, shared
     // with the File info panel's selected-row resolver, so the two sites
-    // cannot drift apart; the number is the 1-based position of the row that
-    // selected the track.
+    // cannot drift apart.
     player.known_tracks.insert(
         track_id.clone(),
-        views::KnownTrack::from_song(
-            &song,
-            row.map_or(String::new(), |index| format!("{}. ", index + 1)),
-        ),
+        views::KnownTrack::from_song(&song, number),
     );
     // A selection mid-fade plays at the saved volume, not the faded one.
     fade::cancel_fade_out(player);

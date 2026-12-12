@@ -5,6 +5,59 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Play after Stop drops the list-position number from the replayed track's name (found by the qa role 2026-12-12) — fixed 2026-12-12 by the bugfix role
+
+**Symptom.** With the built-in sample library's All Songs view showing, `--play` starts
+`1. The Sample Band - Opening` and the window title carries the documented `1. ` list-position
+prefix (docs/usage.md:20-21). `--stop` keeps it (`1. The Sample Band - Opening - nostalgia
+[Stopped]`), but the next `--play` restarts the same song as `The Sample Band - Opening -
+nostalgia`: it is still the showing All Songs list's first row and the view never changed, yet
+the name no longer carries the number that docs/usage.md:895-896 reserves for a track that
+"came from a list row", and docs/usage.md:858-859 says Play only restarts the stopped track.
+
+**Reproduce.** From a fresh worktree after `cargo build --locked`, on X11 `:1` with
+`WINIT_X11_SCALE_FACTOR=1` and an absolute, owner-only scratch path (relative
+`XDG_CONFIG_HOME`/`XDG_RUNTIME_DIR` make the app refuse settings or remote control):
+
+```sh
+S=$(mktemp -d); chmod 700 "$S"; mkdir -p "$S/run" "$S/config"; chmod 700 "$S/run" "$S/config"
+E="env -u WAYLAND_DISPLAY DISPLAY=:1 WINIT_X11_SCALE_FACTOR=1 NOSTALGIA_SETTINGS_PATH=$S/settings.ini XDG_RUNTIME_DIR=$S/run XDG_CONFIG_HOME=$S/config target/debug/nostalgia"
+$E & APP=$!
+for i in $(seq 1 40); do [ -S "$S/run/nostalgia.sock" ] && break; sleep 0.5; done
+WID=$(xdotool search --onlyvisible --name NOSTALGIA | head -1)
+$E --view all-songs; sleep 3
+$E --play; sleep 3   # title: 1. The Sample Band - Opening - nostalgia
+$E --stop; sleep 2   # title: 1. The Sample Band - Opening - nostalgia [Stopped]
+$E --play; sleep 3   # actual: The Sample Band - Opening - nostalgia
+xdotool getwindowname "$WID"
+```
+
+All four remote commands exit 0. Reading the title after the last `--play` shows the prefix
+missing; re-reading after the earlier steps shows it present.
+
+**Expected.** The replay is the same All Songs row, so its name keeps the `1. ` position:
+`1. The Sample Band - Opening - nostalgia`.
+
+**Actual.** `The Sample Band - Opening - nostalgia` — the prefix is gone.
+
+**Suspected cause.** The sample song supplies no preview URL, so Play from stopped takes the
+resolve/replay path rather than the remembered-preview resume. `replay_resolved` calls
+`begin_play(player, *song, None)` (`src/ui/handlers/playback/resolve.rs:77`), and `begin_play`
+rebuilds the `known_tracks` entry with `row.map_or(String::new(), …)`
+(`src/ui/handlers/playback.rs:352-357`), overwriting the stored `1. ` number with an empty one
+even though the track was played from a row this session. The blank number is right for a
+launch-restored id with no row context (`current_track_resolved`), not for this in-session replay.
+
+**Fix.** `begin_play` now takes the playlist number from the `known_tracks` entry already
+recorded for the id when the play names no row, instead of writing an empty prefix. A row press
+still replaces it with the pressed row's 1-based position, so a Play after Stop keeps the `1. `
+and a launch-restored id either has no entry or a blank-number one and still shows none. Pinned
+by `a_replay_after_stop_keeps_the_rows_playlist_number` (in `src/ui/tests/transport_tests.rs`),
+which recorded an empty number before the change.
+
+**Validation gap:** none — the existing replay tests already drive `replay_resolved` into
+`begin_play`; the new test adds the number assertion that pins the drop deterministically.
+
 ### A Play queued behind a deferred query is dropped when the download settles and the worker drains it as superseding, so the query answers against the newer player (found by the feature role 2026-12-12) — fixed 2026-12-12 by the bugfix role
 
 **Symptom.** `audio::tests::worker::a_play_behind_a_deferred_query_waits_for_the_pending_download` fails in the full suite under load: with plays A, B, and C and B's query deferred, the worker installs only two players. The deferred B query still receives position 11, which is now C's player, so the test reaches its player-count assertion (left 2, right 3) instead of failing the query assertion.

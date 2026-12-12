@@ -3851,7 +3851,9 @@ its internal id, whenever the id is in the known-track index:
   drawn after the `Now Playing: ` caption and before the artist/title. The number is the 1-based
   position of the row that selected the track, so every new selection (Next/Previous and the
   preview-end advance included) records the new row's number, and re-playing the same id from
-  another row or list refreshes it. It persists across browsing to another list and Stop.
+  another row or list refreshes it. It persists across browsing to another list and Stop, and a
+  Play after Stop that replays the same track keeps it (the replay names no row, so `begin_play`
+  keeps the recorded number); a launch-restored id with no row records none.
 - An unknown id falls back to the raw id for the label, the empty string for the artist, and no
   number prefix.
 - No current track renders the label "Nothing", an empty artist, and no number prefix.
@@ -4180,6 +4182,7 @@ rather than the panic unwinding the event loop.
 - `now_playing_number_survives_browsing_to_another_album` (in `src/ui/tests/readouts_tests.rs`)
 - `track_selected_records_the_selected_rows_number` (in `src/ui/tests/readouts_tests.rs`)
 - `replaying_a_track_from_another_row_updates_its_number` (in `src/ui/tests/readouts_tests.rs`)
+- `a_replay_after_stop_keeps_the_rows_playlist_number` (in `src/ui/tests/transport_tests.rs`)
 - `the_player_knows_when_the_now_playing_line_needs_the_marquee` (in `src/ui/tests/subscriptions_tests.rs`)
 - `now_playing_time_shows_the_played_tracks_duration_after_browsing_to_another_album` (in `src/ui/tests/readouts_tests.rs`)
 - `now_playing_elapsed_shows_the_position_while_it_is_known` (in `src/ui/tests/readouts_tests.rs`)

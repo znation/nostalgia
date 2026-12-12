@@ -48,7 +48,9 @@ pub(in crate::ui) async fn resolve_replay_song(
 /// flight cannot be knocked out by the replay. A found song replays through
 /// [`begin_play`] — the exact path a press on its row runs — so the restored
 /// track comes back playing from its beginning with its title in the Now
-/// Playing bar.
+/// Playing bar; the replay names no row, so it keeps whatever playlist number
+/// the id's existing entry carries (a Play after Stop keeps the row number the
+/// press recorded, while a launch-restored id has none and stays blank).
 pub(in crate::ui) fn replay_resolved(
     player: &mut WinampPlayer,
     track_id: &str,

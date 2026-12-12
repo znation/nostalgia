@@ -858,7 +858,8 @@ account the token was saved for. Playback plays the selected song's Apple Music 
 preview through the audio backend. Pause pauses a playing preview and resumes a paused one; a pause
 with no loaded preview stops the transport instead, since there is nothing to pause. Play resumes a
 paused preview, restarts a stopped one from the
-beginning, and restarts a playing one from its start. With nothing current, no loaded or remembered
+beginning, and restarts a playing one from its start; a replay from stopped keeps the playlist
+number of the row that last played the track. With nothing current, no loaded or remembered
 preview, and a song list showing, Play starts that list's selected row — or its first row when
 nothing is selected — exactly as pressing the row does; the non-song views start no row even when
 an earlier list's rows are still buffered, and an empty, loading, or failed song list starts
