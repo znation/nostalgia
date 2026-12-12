@@ -71,6 +71,7 @@ pub mod library;
 pub mod music_error;
 pub mod music_kit_auth;
 pub mod repo_hygiene;
+mod report_text;
 pub mod sample_library;
 pub mod settings;
 pub mod skin;

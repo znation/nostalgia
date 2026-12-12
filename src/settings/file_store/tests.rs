@@ -230,6 +230,21 @@ fn settings_write_report_names_the_file_and_the_recovery() {
     assert!(report.contains("writable"), "{report}");
 }
 
+// The settings path can come from an environment variable whose value carries
+// terminal controls; the report is written to the terminal, so the path must
+// read as text instead of driving it.
+#[test]
+fn settings_write_report_escapes_terminal_controls_in_the_path() {
+    let path = Path::new("/cfg/nostalgia\u{1b}[31m\n/settings.ini");
+    let error = std::io::Error::other("denied");
+
+    let report = settings_write_report(path, &error);
+
+    assert!(!report.contains('\u{1b}'), "{report}");
+    assert!(!report.contains('\n'), "{report}");
+    assert!(report.contains("\\u{1b}[31m\\n"), "{report}");
+}
+
 // A launch where no settings path resolves saves nothing at all, so the report
 // says so and names each variable that would have resolved a path, plus the
 // recovery. A message that only said "settings not saved" would leave the user

@@ -3,6 +3,8 @@
 use std::io;
 use std::path::Path;
 
+use crate::report_text::report_path;
+
 /// The diagnostic for a cache update that could not take the cross-process
 /// lock: names the file, the level whose rows were being written, the OS
 /// error, and what the skip costs, so a cache that stops refreshing while
@@ -13,7 +15,7 @@ pub(super) fn cache_lock_failure_report(path: &Path, level: &str, error: &io::Er
          cached, so a later failed fetch of that level may show older rows (close any other \
          player using the same settings directory, or check that the cache directory is \
          writable, then try again)",
-        path.display()
+        report_path(path)
     )
 }
 
@@ -39,7 +41,7 @@ pub(super) fn cache_write_failure_report(path: &Path, level: &str, error: &io::E
         "could not update the offline browse cache at {}: {error}; the {level} rows may not \
          have been cached, so a later failed fetch of that level may show older rows (check that \
          the cache file and its directory are writable and that the disk has space)",
-        path.display()
+        report_path(path)
     )
 }
 
@@ -58,7 +60,7 @@ pub(super) fn cache_oversized_write_report(
         "could not update the offline browse cache at {}: the merged file would be {size} bytes, \
          over the {cap}-byte read cap; the {level} rows were not cached, so a later failed fetch \
          of that level may show older rows",
-        path.display()
+        report_path(path)
     )
 }
 
@@ -72,9 +74,9 @@ pub(super) fn unsafe_cache_dir_report(directory: &Path, path: &Path) -> String {
          other accounts, which could replace the cache file with a link and feed the player \
          another file's rows or overwrite the file that link names; make that directory \
          owner-only (for example chmod 700 {}) and restart to use the cache again",
-        path.display(),
-        directory.display(),
-        directory.display()
+        report_path(path),
+        report_path(directory),
+        report_path(directory)
     )
 }
 
@@ -88,6 +90,6 @@ pub(super) fn foreign_cache_symlink_report(path: &Path) -> String {
          account, which could feed the player another file's rows or make the cache overwrite a \
          file that account chose; remove that link (the next cache update then writes a regular \
          file) and restart to use the cache again",
-        path.display()
+        report_path(path)
     )
 }

@@ -51,7 +51,7 @@ pub fn boot_colors(path: Option<&str>) -> (Colors, Option<String>) {
 fn skin_failure_report(path: &str, error: &crate::skin::SkinError) -> String {
     format!(
         "could not load skin {}: {error}; using the base skin",
-        crate::skin::escaped_report_text(path)
+        crate::report_text::escaped_report_text(path)
     )
 }
 

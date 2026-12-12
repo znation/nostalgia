@@ -5,6 +5,8 @@
 use std::io;
 use std::path::Path;
 
+use crate::report_text::report_path;
+
 use super::MAX_SETTINGS_BYTES;
 
 /// The diagnostic for a settings file that exists but cannot be read, or
@@ -13,7 +15,7 @@ pub(super) fn read_failure_message(path: &Path, error: &std::io::Error) -> Optio
     (error.kind() != std::io::ErrorKind::NotFound).then(|| {
         format!(
             "failed to read the settings file {}: {error}; using defaults",
-            path.display()
+            report_path(path)
         )
     })
 }
@@ -37,7 +39,7 @@ pub(super) fn disabled_persistence_report() -> String {
 pub(super) fn unreadable_settings_save_report(path: &Path) -> String {
     format!(
         "refusing to overwrite the settings file {}: it could not be read at startup, so its values are unknown; repair or remove it and restart to save settings again",
-        path.display()
+        report_path(path)
     )
 }
 
@@ -52,7 +54,7 @@ pub(super) fn oversized_settings_save_report(path: &Path, length: u64) -> String
          {MAX_SETTINGS_BYTES} byte limit the loader reads, so the next launch could not read them \
          back; the previous settings file is left as it was (shorten saved playlists, notes or the \
          title format to save again)",
-        path.display()
+        report_path(path)
     )
 }
 
@@ -67,7 +69,7 @@ pub(super) fn settings_dir_create_report(dir: &Path, error: &std::io::Error) -> 
          to their defaults at the next launch, until that directory can be created (check its \
          permissions, or point NOSTALGIA_SETTINGS_PATH at a writable file path); restart after \
          fixing it",
-        dir.display()
+        report_path(dir)
     )
 }
 
@@ -82,9 +84,9 @@ pub(super) fn unsafe_settings_load_report(directory: &Path, path: &Path) -> Stri
          writable by group or other accounts, which could replace it with a file they control; \
          using defaults instead (make every directory on that path owner-only, for example chmod \
          700 {}, and restart to load settings again)",
-        path.display(),
-        directory.display(),
-        directory.display()
+        report_path(path),
+        report_path(directory),
+        report_path(directory)
     )
 }
 
@@ -97,7 +99,7 @@ pub(super) fn foreign_settings_load_report(path: &Path) -> String {
         "refusing to read the settings file {}: it is a symbolic link created by another account, \
          which could redirect the read to a file that account controls; using defaults instead \
          (remove that link and restart to load settings again)",
-        path.display()
+        report_path(path)
     )
 }
 
@@ -113,9 +115,9 @@ pub(super) fn unsafe_settings_dir_report(directory: &Path, path: &Path) -> Strin
          writable by group or other accounts, which could replace the settings file with a link \
          and publish the stored MusicKit token into a file they can read; make every directory on \
          that path owner-only (for example chmod 700 {}) and restart to save settings again",
-        path.display(),
-        directory.display(),
-        directory.display()
+        report_path(path),
+        report_path(directory),
+        report_path(directory)
     )
 }
 
@@ -130,7 +132,7 @@ pub(super) fn foreign_settings_symlink_report(path: &Path) -> String {
          which could redirect the stored MusicKit token into a file that account can read; remove \
          that link (the next save then writes a regular owner-only file) and restart to save \
          settings again",
-        path.display()
+        report_path(path)
     )
 }
 
@@ -143,7 +145,7 @@ pub(super) fn settings_write_report(path: &Path, error: &std::io::Error) -> Stri
         "failed to write the settings file {}: {error}; the settings changed since the last saved \
          one are lost at the next launch, until that file can be replaced (check that the file and \
          its directory are writable, or point NOSTALGIA_SETTINGS_PATH at a writable file path)",
-        path.display()
+        report_path(path)
     )
 }
 
@@ -155,6 +157,6 @@ pub(super) fn settings_lock_failure_report(path: &Path, error: &io::Error) -> St
     format!(
         "could not serialize the save of the settings file {} with another player: {error}; \
          this save proceeds without the lock, so a concurrent change in the other player may be lost",
-        path.display()
+        report_path(path)
     )
 }

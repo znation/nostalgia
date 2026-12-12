@@ -17,6 +17,8 @@ use std::fmt;
 use std::io::{self, Cursor, Read};
 use std::path::Path;
 
+use crate::report_text::escaped_report_text;
+
 /// The images a classic skin may supply, in canonical lower-case form.
 const IMAGE_NAMES: [&str; 15] = [
     "main.bmp",
@@ -198,14 +200,6 @@ pub fn load_file(path: &Path) -> Result<Skin, SkinError> {
         )
     })?;
     Skin::load(&bytes)
-}
-
-/// Text from a saved path or an archive entry name as a report carries it:
-/// debug-escaped, so a control character cannot reach the terminal raw. Both
-/// are file text another account can choose, and the skin reports go to the
-/// user's terminal at launch and from the Preferences row.
-pub(crate) fn escaped_report_text(text: &str) -> String {
-    text.escape_debug().to_string()
 }
 
 /// Reads a pack file without trusting its path or reported length.

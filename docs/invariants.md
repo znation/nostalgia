@@ -417,7 +417,9 @@ applies the settings save's two location guards before staging a write and befor
 settings directory owned by another account or writable by group or other accounts is refused,
 and so is a `browse-cache.json` symlink owned by an account other than this process's effective
 user, each with a cache-specific stderr report
-that leaves the link's target untouched; a link the owner created in a private directory is
+that leaves the link's target untouched and names its paths through `report_path` in
+`src/report_text.rs`, so a control character in the derived cache path cannot reach the terminal
+raw; a link the owner created in a private directory is
 still followed, but only through targets whose containing directory is private: a link into a
 writable target directory is refused with the directory report, and a foreign link further along
 the chain or an uninspectable target directory is refused with the OS-level cause
@@ -485,6 +487,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `unsafe_cache_dir_report_names_the_directory_and_the_recovery` (in `src/settings/cache/tests.rs`)
 - `foreign_cache_symlink_report_names_the_link_and_the_recovery` (in `src/settings/cache/tests.rs`)
 - `cache_write_failure_report_names_the_level_the_error_and_the_loss` (in `src/settings/cache/tests.rs`)
+- `cache_write_failure_report_escapes_terminal_controls_in_the_path` (in `src/settings/cache/tests.rs`)
 - `writing_one_level_preserves_the_others` (in `src/settings/cache/tests.rs`)
 - `a_later_write_keeps_the_levels_an_earlier_write_stored` (in `src/settings/cache/tests.rs`)
 - `an_unchanged_level_does_not_rewrite_the_cache` (in `src/settings/cache/tests.rs`)
@@ -2366,7 +2369,9 @@ truncation marker so a bloated line cannot fill the report), capped at the first
 closing line summing the rest (`line_reports_capped_report`), while a whitespace-only line and an
 all-empty `recently_played=` value (a valid empty list) stay silent; an unreadable file
 falls back the same way and prints one stderr line naming the path (`read_failure_message` in
-`src/settings/file_store/reports.rs`, which stays silent for a missing file), and because its values are
+`src/settings/file_store/reports.rs`, which stays silent for a missing file; every path the
+settings reports name is debug-escaped by `report_path` in `src/report_text.rs`, so a control
+character in a configured path cannot reach the terminal raw), and because its values are
 unknown the store then refuses every later save for the rest of the run, printing one line per
 refusal that names the file and says to repair or remove it and restart, so a file the app could
 not read is never replaced by a snapshot built from defaults; a missing file records no failure,
@@ -2917,6 +2922,8 @@ arm those controls press.
 - `unsafe_settings_dir_report_names_the_directory_and_the_recovery` (in `src/settings/file_store/tests.rs`)
 - `foreign_settings_symlink_report_names_the_link_and_the_recovery` (in `src/settings/file_store/tests.rs`)
 - `settings_write_report_names_the_file_and_the_recovery` (in `src/settings/file_store/tests.rs`)
+- `settings_write_report_escapes_terminal_controls_in_the_path` (in `src/settings/file_store/tests.rs`)
+- `report_path_escapes_terminal_controls_in_a_path` (in `src/report_text.rs`)
 - `the_disabled_persistence_report_matches_an_unresolvable_environment` (in `src/settings/file_store/tests.rs`)
 - `a_burst_of_saves_collapses_to_the_latest_snapshot` (in `src/settings/writer/tests.rs`)
 - `dropping_the_writer_flushes_the_pending_snapshot` (in `src/settings/writer/tests.rs`)

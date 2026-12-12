@@ -643,6 +643,20 @@ fn cache_write_failure_report_names_the_level_the_error_and_the_loss() {
     assert!(report.contains("writable"), "{report}");
 }
 
+// The cache path is derived from the settings path, which can carry terminal
+// controls from an environment variable; the report goes to the terminal, so
+// the path must read as text instead of driving it.
+#[test]
+fn cache_write_failure_report_escapes_terminal_controls_in_the_path() {
+    let path = Path::new("/cfg/nostalgia\u{1b}[31m\n/browse-cache.json");
+
+    let report = cache_write_failure_report(path, LEVEL_ARTISTS, &io::Error::other("disk full"));
+
+    assert!(!report.contains('\u{1b}'), "{report}");
+    assert!(!report.contains('\n'), "{report}");
+    assert!(report.contains("\\u{1b}[31m\\n"), "{report}");
+}
+
 #[test]
 fn cache_oversized_write_report_names_the_size_the_cap_and_the_loss() {
     let report = cache_oversized_write_report(
