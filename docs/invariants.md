@@ -7834,7 +7834,6 @@ markers at fixed width for the `VisualizerMode` it is given, while `views::visib
 - `meter_source_seek_keeps_the_downmix_phase` (in `src/audio/tests/sources.rs`)
 - `meter_window_keeps_the_newest_samples_in_play_order` (in `src/audio/tests/sources.rs`)
 - `meter_clear_resets_the_ring_write_cursor` (in `src/audio/tests/sources.rs`)
-- `meter_clear_keeps_the_partial_downmix_frame` (in `src/audio/tests/sources.rs`)
 - `spectrum_query_returns_the_loaded_players_spectrum` (in `src/audio/tests/worker.rs`)
 - `spectrum_query_reports_none_when_nothing_is_loaded` (in `src/audio/tests/worker.rs`)
 - `loaded_player_reports_its_meter_but_an_unloaded_one_reports_nothing` (in `src/audio/tests/worker.rs`)
