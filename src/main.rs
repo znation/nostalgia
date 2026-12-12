@@ -123,6 +123,10 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::play_url_argument_text(&value));
             std::process::exit(2);
         }
+        cli::CliAction::BookmarkArgument(value) => {
+            eprintln!("{}", cli::bookmark_argument_text(&value));
+            std::process::exit(2);
+        }
         cli::CliAction::OpenListArgument(value) => {
             eprintln!("{}", cli::open_list_argument_text(&value));
             std::process::exit(2);

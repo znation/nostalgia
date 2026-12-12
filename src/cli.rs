@@ -43,6 +43,10 @@ pub enum CliAction {
     /// the argument as typed, lossily rendered, or `None` when the flag ended
     /// the line.
     PlayUrlArgument(Option<String>),
+    /// `--bookmark` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed,
+    /// lossily rendered, or `None` when the flag ended the line.
+    BookmarkArgument(Option<String>),
     /// `--open-list` without a value, or with a whitespace-only or
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
@@ -135,6 +139,7 @@ Remote control (sent to the running player):
   --fade-out <seconds>
   --visualizer <spectrum|scope|off>
   --play-url <url>
+  --bookmark <url>
   --open-list <name>
   --add-to-list <name>
   --rename-list <name>
@@ -234,6 +239,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--visualizer" => return visualizer_action(&first, args),
         "--view" => return view_action(&first, args),
         "--play-url" => return play_url_action(&first, args),
+        "--bookmark" => return bookmark_action(&first, args),
         "--open-list" => return open_list_action(&first, args),
         "--add-to-list" => return add_to_list_action(&first, args),
         "--rename-list" => return rename_list_action(&first, args),
@@ -404,6 +410,30 @@ fn play_url_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliA
         Err(value) => return CliAction::PlayUrlArgument(value),
     };
     extra_or(flag, args, CliAction::Remote(Command::PlayUrl(url)))
+}
+
+/// Parses `--bookmark` and the argument after it: a non-blank value with no
+/// control character is a [`CliAction::Remote`] bookmark command carrying the
+/// URL with its surrounding whitespace trimmed, a missing, whitespace-only, or
+/// control-character-bearing value is [`CliAction::BookmarkArgument`], and an
+/// argument after the URL is the same extra-argument error every other flag
+/// reports. The trim matches the socket parser and the shared save core, both
+/// of which trim, so the listener's `ok` echo names the same URL the client
+/// sent.
+fn bookmark_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::BookmarkArgument(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let url = value.trim();
+    if url.is_empty() || url.chars().any(char::is_control) {
+        return CliAction::BookmarkArgument(Some(value));
+    }
+    extra_or(
+        flag,
+        args,
+        CliAction::Remote(Command::Bookmark(url.to_string())),
+    )
 }
 
 /// Parses `--open-list` and the argument after it: a non-blank value with no
@@ -630,6 +660,17 @@ pub fn play_url_argument_text(value: &Option<String>) -> String {
         None => error_text("--play-url needs a URL"),
         Some(value) => error_text(&format!(
             "--play-url takes one non-blank URL with no control characters, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--bookmark` without a usable URL, with its
+/// typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn bookmark_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--bookmark needs a URL"),
+        Some(value) => error_text(&format!(
+            "--bookmark takes one non-blank URL with no control characters, not {value:?}"
         )),
     }
 }
@@ -1168,6 +1209,10 @@ mod tests {
         assert_eq!(run(&["--jump-file"]), CliAction::Remote(Command::JumpFile));
         assert_eq!(run(&["--about"]), CliAction::Remote(Command::About));
         assert_eq!(run(&["--bookmarks"]), CliAction::Remote(Command::Bookmarks));
+        assert_eq!(
+            run(&["--bookmark", "https://radio.example/live"]),
+            CliAction::Remote(Command::Bookmark("https://radio.example/live".to_string()))
+        );
         assert_eq!(run(&["--repeat"]), CliAction::Remote(Command::Repeat));
         assert_eq!(run(&["--shuffle"]), CliAction::Remote(Command::Shuffle));
         assert_eq!(
@@ -1406,6 +1451,38 @@ mod tests {
     }
 
     #[test]
+    fn bookmark_takes_one_non_blank_url_with_no_control_characters() {
+        assert_eq!(
+            run(&["--bookmark", "https://radio.example/live"]),
+            CliAction::Remote(Command::Bookmark("https://radio.example/live".to_string()))
+        );
+        assert_eq!(run(&["--bookmark"]), CliAction::BookmarkArgument(None));
+        for value in ["", "   ", "\t"] {
+            assert_eq!(
+                run(&["--bookmark", value]),
+                CliAction::BookmarkArgument(Some(value.to_string())),
+                "{value:?}"
+            );
+        }
+        assert_eq!(
+            run(&["--bookmark", "  https://radio.example/live  "]),
+            CliAction::Remote(Command::Bookmark("https://radio.example/live".to_string()))
+        );
+        for value in [
+            "https://radio.example/a\nb",
+            "https://radio.example/a\rb",
+            "https://radio.example/a\tb",
+            "https://radio.example/a\u{7f}b",
+        ] {
+            assert_eq!(
+                run(&["--bookmark", value]),
+                CliAction::BookmarkArgument(Some(value.to_string())),
+                "{value:?}"
+            );
+        }
+    }
+
+    #[test]
     fn eq_preset_takes_one_non_blank_name() {
         assert_eq!(
             run(&["--eq-preset", "  Full Bass & Treble  "]),
@@ -1626,6 +1703,17 @@ mod tests {
         assert!(missing.contains("URL"));
         let refused = play_url_argument_text(&Some("   ".to_string()));
         assert!(refused.contains("--play-url"));
+        assert!(refused.contains("\"   \""), "{refused}");
+        assert_eq!(refused.lines().count(), 2);
+    }
+
+    #[test]
+    fn bookmark_argument_text_names_the_rule_and_the_typed_value() {
+        let missing = bookmark_argument_text(&None);
+        assert!(missing.contains("--bookmark"));
+        assert!(missing.contains("URL"));
+        let refused = bookmark_argument_text(&Some("   ".to_string()));
+        assert!(refused.contains("--bookmark"));
         assert!(refused.contains("\"   \""), "{refused}");
         assert_eq!(refused.lines().count(), 2);
     }
@@ -1860,6 +1948,13 @@ mod tests {
             run(&["--play-url", "https://example.com/live", "extra"]),
             CliAction::ExtraArgument {
                 flag: "--play-url".into(),
+                extra: "extra".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--bookmark", "https://radio.example/live", "extra"]),
+            CliAction::ExtraArgument {
+                flag: "--bookmark".into(),
                 extra: "extra".into(),
             }
         );
@@ -2167,6 +2262,7 @@ mod tests {
         for needle in [
             "-h",
             "-V",
+            "--bookmark",
             "APPLE_MUSIC_DEVELOPER_TOKEN",
             "NOSTALGIA_SETTINGS_PATH",
         ] {

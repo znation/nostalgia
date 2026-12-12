@@ -4601,7 +4601,7 @@ library does not name, such as an internet radio stream:
   success records the last-played URL the same way.
 
 **Enforced by.** `handlers::play_url::{toggle_play_url, play_url_changed, play_url_submitted,
-bookmark_url, play_url_remote, play_url_settled}`; `apple_music::playable_url_refusal`;
+bookmark_url, bookmark_stream_url, play_url_remote, play_url_settled}`; `apple_music::playable_url_refusal`;
 `views::play_url::{view_play_url_overlay, BOOKMARK_SAVED_NOTE, BOOKMARK_DUPLICATE_NOTE}` and the
 naming-panel generalization in `views::modal`;
 `WinampPlayer::{play_url_open, play_url_url, play_url_note, play_url_epoch, bookmarks}`;
@@ -4672,6 +4672,13 @@ and `Preferences...`) publishes `Message::ToggleBookmarks`, flipping a transient
   `WinampPlayer::bookmarks`, leaves the panel open with the other rows in saved order, and changes
   nothing else; it is a no-op while the panel is closed. The shared save point writes the shortened
   list as one `bookmark=<url>` row per remaining entry (see `## Settings persistence`).
+- A remote `bookmark <url>` command arrives as `Message::BookmarkStreamUrl(url)` and
+  `handlers::play_url::bookmark_stream_url` saves it through the shared
+  `handlers::play_url::save_stream_bookmark` core the panel's `Bookmark` button uses: the same
+  trim, `apple_music::playable_url_refusal` validation, and exact-duplicate rule, so a blank,
+  play-refused, or already-saved URL changes nothing. Unlike the button it reads and writes no
+  panel flag or note, plays nothing, records no last-played URL, and schedules no work, so it
+  works with any panel open or closed.
 - A pressed play row takes the remote Play URL route: `handlers::play_url::play_url_remote` closes
   the Bookmarks panel with the other transient panels, opens the Play URL panel seeded with the URL,
   and submits it, so a successful play closes the panel and records the URL as
@@ -4685,8 +4692,9 @@ and `Preferences...`) publishes `Message::ToggleBookmarks`, flipping a transient
   exactly the handler the OPTIONS row uses.
 
 **Enforced by.** `handlers::bookmarks::{toggle_bookmarks, delete_bookmark}`;
+`handlers::play_url::bookmark_stream_url`;
 `views::bookmarks::{view_bookmarks_overlay, bookmark_label}`; `Message::{ToggleBookmarks,
-DeleteBookmark}`; `WinampPlayer::bookmarks_open`; `OptionsRow::Bookmarks`; the `bookmarks` entry of
+DeleteBookmark, BookmarkStreamUrl}`; `WinampPlayer::bookmarks_open`; `OptionsRow::Bookmarks`; the `bookmarks` entry of
 `ACTIONS` in `src/settings/keymap.rs` and `action_message` in `src/ui/shortcuts.rs`; and the overlay
 assembly in `src/ui/screen/overlay.rs`.
 
@@ -4701,6 +4709,10 @@ assembly in `src/ui/screen/overlay.rs`.
 - `playing_a_bookmark_row_publishes_play_url_remote` (in `src/ui/tests/bookmarks_tests.rs`)
 - `options_row_for_bookmarks_maps_to_toggle_bookmarks` (in `src/ui/tests/bookmarks_tests.rs`)
 - `bookmarks_is_closed_on_a_fresh_player` (in `src/ui/tests/bookmarks_tests.rs`)
+- `remote_bookmark_saves_the_trimmed_url_without_opening_panels` (in `src/ui/tests/bookmark_tests.rs`)
+- `a_repeated_blank_or_refused_remote_bookmark_changes_nothing` (in `src/ui/tests/bookmark_tests.rs`)
+- `a_remote_bookmark_leaves_an_open_play_url_panel_alone` (in `src/ui/tests/bookmark_tests.rs`)
+- `the_remote_bookmark_command_adds_the_url_through_update` (in `src/ui/tests/bookmark_tests.rs`)
 
 ## Saved playlists
 
@@ -5586,7 +5598,18 @@ bounded, and a line over the command cap is refused by the listener. `--play-url
 non-blank URL with surrounding whitespace trimmed and no control character (matching `parse_line`
 and the panel's submit), so the client's `ok` comparison sees the same URL the listener echoed: a
 missing or whitespace-only value, a value containing a control character, or a value followed by an
-extra argument exits with status 2 before the socket is resolved. The `open-list` command carries a
+extra argument exits with status 2 before the socket is resolved. The `bookmark` command carries a
+URL the same way: `parse_line` handles that name before the whitespace split and takes the whole
+trimmed remainder, so the URL's own punctuation and inner spaces survive, while a bare or blank
+`bookmark`, or a URL containing a control character, is refused with `bookmark needs a URL` /
+`bookmark takes a URL with no control characters`. Its wire line is `bookmark <url>` and it maps
+to `Message::BookmarkStreamUrl(url)`, whose handler
+`handlers::play_url::bookmark_stream_url` saves it through the same shared save core as the Play
+URL panel's `Bookmark` button, so a blank, play-refused, or already-saved URL changes nothing and
+no panel opens and nothing plays. `--bookmark` takes one non-blank URL with surrounding whitespace
+trimmed and no control character (matching `parse_line` and the save core): a missing or
+whitespace-only value, a value containing a control character, or a value followed by an extra
+argument exits with status 2 before the socket is resolved. The `open-list` command carries a
 saved list's name: `parse_line` handles that name before the whitespace split and takes the whole
 trimmed remainder, so a name's own spaces and punctuation survive, while a bare or blank
 `open-list`, or a name containing a control character, is refused with `open-list needs a saved
@@ -5767,6 +5790,10 @@ no CLI flags.
 - `a_play_url_line_without_a_url_is_refused` (in `src/ipc/tests.rs`)
 - `play_url_refuses_control_characters_inside_the_url` (in `src/cli.rs`)
 - `a_play_url_with_an_embedded_control_character_is_refused` (in `src/ipc/tests.rs`)
+- `bookmark_takes_one_non_blank_url_with_no_control_characters` (in `src/cli.rs`)
+- `bookmark_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
+- `a_bookmark_line_without_a_url_is_refused` (in `src/ipc/tests.rs`)
+- `a_bookmark_with_an_embedded_control_character_is_refused` (in `src/ipc/tests.rs`)
 - `a_command_line_over_the_cap_is_refused` (in `src/ipc/tests.rs`)
 - `a_long_play_url_round_trips_through_the_listener` (in `src/ipc/tests.rs`)
 - `a_quit_command_is_acknowledged_and_reaches_the_player` (in `src/ipc/tests.rs`)

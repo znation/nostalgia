@@ -622,6 +622,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::PlayUrlChanged(text) => handlers::play_url::play_url_changed(player, text),
         Message::PlayUrlSubmitted => handlers::play_url::play_url_submitted(player),
         Message::BookmarkUrl => handlers::play_url::bookmark_url(player),
+        Message::BookmarkStreamUrl(url) => handlers::play_url::bookmark_stream_url(player, &url),
         Message::ToggleBookmarks => handlers::bookmarks::toggle_bookmarks(player),
         Message::DeleteBookmark(url) => handlers::bookmarks::delete_bookmark(player, url),
         Message::PlayUrlSettled {

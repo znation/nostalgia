@@ -168,3 +168,134 @@ fn bookmarking_is_a_no_op_while_the_panel_is_closed() {
     assert!(player.play_url_note.is_none());
     assert!(store.snapshots().is_empty());
 }
+
+/// A fresh player over the sample backend, ready for a remote bookmark: the
+/// settings writes go to the returned in-memory store.
+fn player_with_recording_settings() -> (WinampPlayer, Arc<Mutex<AppState>>, MemorySettingsStore) {
+    let (mut player, state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    (player, state, store)
+}
+
+// A remote bookmark saves the trimmed URL as the panel button does, in saved
+// order, through the shared save point — and opens no panel, plays nothing,
+// records no last-played URL, and schedules no follow-up work.
+#[test]
+fn remote_bookmark_saves_the_trimmed_url_without_opening_panels() {
+    let (mut player, state, store) = player_with_recording_settings();
+
+    assert_message_schedules_no_work(
+        &mut player,
+        Message::BookmarkStreamUrl("  https://radio.example.com/live  ".to_string()),
+    );
+
+    assert_eq!(
+        player.bookmarks,
+        vec!["https://radio.example.com/live".to_string()]
+    );
+    assert!(!player.play_url_open);
+    assert!(!player.bookmarks_open);
+    assert!(player.play_url_note.is_none());
+    assert!(player.play_url_url.is_empty());
+    assert!(player.last_play_url.is_none());
+    assert!(!state.blocking_lock().is_playing);
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(snapshots[0].bookmarks(), player.bookmarks.as_slice());
+}
+
+// A repeat, a blank, and a URL the play seam refuses each leave the saved list
+// and the settings file alone and schedule no work: the remote route has no
+// inline note to show, so the player simply ignores them.
+#[test]
+fn a_repeated_blank_or_refused_remote_bookmark_changes_nothing() {
+    let (mut player, _state, store) = player_with_recording_settings();
+    let url = "https://radio.example.com/live".to_string();
+    let _ = update(&mut player, Message::BookmarkStreamUrl(url.clone()));
+    assert_eq!(store.snapshots().len(), 1);
+
+    for value in [
+        url.clone(),
+        "   ".to_string(),
+        "http://example.com/live".to_string(),
+        "https://127.0.0.1/live".to_string(),
+    ] {
+        assert_message_schedules_no_work(&mut player, Message::BookmarkStreamUrl(value));
+    }
+
+    assert_eq!(player.bookmarks, vec![url]);
+    assert_eq!(
+        store.snapshots().len(),
+        1,
+        "a refused or duplicate bookmark writes nothing"
+    );
+    assert!(!player.play_url_open);
+    assert!(!player.bookmarks_open);
+}
+
+// The remote route acts on the saved list only: a Play URL panel left open
+// with typed text and a note keeps all of them when a bookmark arrives.
+#[test]
+fn a_remote_bookmark_leaves_an_open_play_url_panel_alone() {
+    let (mut player, _state, store) = player_with_recording_settings();
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    let _ = update(
+        &mut player,
+        Message::PlayUrlChanged("https://typed.example/live".to_string()),
+    );
+    let _ = update(&mut player, Message::BookmarkUrl);
+    assert!(player.play_url_open);
+    assert_eq!(
+        player.play_url_note.as_deref(),
+        Some(crate::ui::views::BOOKMARK_SAVED_NOTE)
+    );
+
+    assert_message_schedules_no_work(
+        &mut player,
+        Message::BookmarkStreamUrl("https://other.example/live".to_string()),
+    );
+
+    assert!(
+        player.play_url_open,
+        "the remote route opens and closes no panel"
+    );
+    assert!(!player.bookmarks_open);
+    assert_eq!(player.play_url_url, "https://typed.example/live");
+    assert_eq!(
+        player.play_url_note.as_deref(),
+        Some(crate::ui::views::BOOKMARK_SAVED_NOTE)
+    );
+    assert_eq!(
+        player.bookmarks,
+        vec![
+            "https://typed.example/live".to_string(),
+            "https://other.example/live".to_string()
+        ]
+    );
+    assert_eq!(store.snapshots().len(), 2);
+    assert_eq!(
+        store.snapshots()[1].bookmarks(),
+        player.bookmarks.as_slice()
+    );
+}
+
+// The wire line the listener parses routes to the same save the panel button
+// uses, so a `bookmark <url>` line adds the URL through the player's update.
+#[test]
+fn the_remote_bookmark_command_adds_the_url_through_update() {
+    let (mut player, _state, store) = player_with_recording_settings();
+    let command = crate::ipc::Command::Bookmark("https://radio.example/live".to_string());
+    let line = command.line();
+    let parsed = crate::ipc::parse_line(&line).expect("the bookmark wire line parses");
+
+    let _ = update(&mut player, parsed.message());
+
+    assert_eq!(
+        player.bookmarks,
+        vec!["https://radio.example/live".to_string()]
+    );
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(snapshots[0].bookmarks(), player.bookmarks.as_slice());
+}

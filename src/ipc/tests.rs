@@ -64,6 +64,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::Visualizer(VisualizerMode::Scope),
         Command::Visualizer(VisualizerMode::Off),
         Command::PlayUrl("https://example.com/live.mp3?token=a&format=%20raw".to_string()),
+        Command::Bookmark("https://radio.example/live".to_string()),
         Command::OpenList("Morning Drive".to_string()),
         Command::AddToList("Morning Drive".to_string()),
         Command::RenameList("Evening Drive".to_string()),
@@ -265,6 +266,11 @@ fn each_command_maps_to_its_player_message() {
     match Command::PlayUrl(url.clone()).message() {
         Message::PlayUrlRemote(selected) => assert_eq!(selected, url),
         other => panic!("play-url mapped to {other:?}"),
+    }
+    let url = "https://radio.example/live".to_string();
+    match Command::Bookmark(url.clone()).message() {
+        Message::BookmarkStreamUrl(selected) => assert_eq!(selected, url),
+        other => panic!("bookmark mapped to {other:?}"),
     }
     let name = "Morning Drive".to_string();
     match Command::OpenList(name.clone()).message() {
@@ -480,6 +486,52 @@ fn a_play_url_line_without_a_url_is_refused() {
     assert_eq!(
         parse_line("play-urlx"),
         Err("unknown command \"play-urlx\"".to_string())
+    );
+}
+
+// `bookmark` takes the whole remainder as the URL, trimmed, with the same
+// refusals as `play-url`. The one-word `bookmarks` panel toggle still parses
+// because the remainder form needs whitespace after the name.
+#[test]
+fn a_bookmark_line_without_a_url_is_refused() {
+    for line in ["bookmark", "bookmark   ", "bookmark\t\r\n"] {
+        assert_eq!(
+            parse_line(line),
+            Err("bookmark needs a URL".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  bookmark  https://radio.example/live \n"),
+        Ok(Command::Bookmark("https://radio.example/live".to_string()))
+    );
+    assert_eq!(parse_line("bookmarks"), Ok(Command::Bookmarks));
+    assert_eq!(
+        parse_line("bookmarkx"),
+        Err("unknown command \"bookmarkx\"".to_string())
+    );
+}
+
+// A control character inside a bookmark URL would split the one-command line
+// or ride the acceptance echo raw, so the listener refuses it, not just the
+// CLI client; surrounding whitespace is still trimmed.
+#[test]
+fn a_bookmark_with_an_embedded_control_character_is_refused() {
+    for line in [
+        "bookmark https://example.com/a\tb",
+        "bookmark https://example.com/a\rb",
+        "bookmark https://example.com/a\u{7f}b",
+        "bookmark https://example.com/a\0b",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("bookmark takes a URL with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("bookmark\thttps://example.com/a b\r\n"),
+        Ok(Command::Bookmark("https://example.com/a b".to_string()))
     );
 }
 

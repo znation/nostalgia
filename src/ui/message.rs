@@ -989,6 +989,12 @@ pub(crate) enum Message {
     // or one already saved; otherwise the URL is appended and the panel shows
     // `Bookmarked`.
     BookmarkUrl,
+    // A remote `bookmark <url>` command: saves the trimmed URL to the saved
+    // stream bookmarks through the Play URL panel's own save core, so it gets
+    // the same play-seam validation and duplicate rule. It leaves every
+    // panel's state alone, plays nothing, and schedules no work; a blank,
+    // refused, or already-saved URL changes nothing.
+    BookmarkStreamUrl(String),
     // The OPTIONS menu's `Bookmarks...` row: flips the transient BOOKMARKS
     // panel listing the saved stream URLs, each playable through the Play URL
     // route or removable with its row's Delete. The flag is layout-only and

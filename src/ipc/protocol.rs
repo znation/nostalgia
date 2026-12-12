@@ -32,7 +32,9 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// Alt+Down, Alt+Shift+Up, and Alt+Shift+Down, the search and
 /// catalog-search commands submit a browse query, the open-list command opens
 /// a saved song list by name, the rename-list command renames the selected one
-/// by name, and the repeat, shuffle,
+/// by name, the bookmark command appends a stream URL to the
+/// saved bookmarks like the Play URL panel's `Bookmark` button, and the
+/// repeat, shuffle,
 /// stop-after-current, manual-advance, always-on-top, time-display, and
 /// autoscroll commands toggle their flags, the eq-processing and eq-auto
 /// commands toggle the equalizer's processing and AUTO flags, the fade-stop command runs the
@@ -117,6 +119,12 @@ pub enum Command {
     /// Toggle the BOOKMARKS panel open or closed, like the OPTIONS menu's
     /// `Bookmarks...` row.
     Bookmarks,
+    /// Save a stream URL to the saved bookmarks exactly as the Play URL panel's
+    /// `Bookmark` button does: trim it, refuse a blank or a URL the play seam
+    /// refuses, and add nothing when the URL is already saved. It opens no
+    /// panel, plays nothing, records no last-played URL, and changes no setting
+    /// beyond the saved list.
+    Bookmark(String),
     /// Toggle the Repeat flag, like the transport button and its key.
     Repeat,
     /// Toggle the Shuffle flag, like the transport button and its key.
@@ -398,6 +406,7 @@ impl Command {
             Self::JumpFile => "jump-file".to_string(),
             Self::About => "about".to_string(),
             Self::Bookmarks => "bookmarks".to_string(),
+            Self::Bookmark(url) => format!("bookmark {url}"),
             Self::Repeat => "repeat".to_string(),
             Self::Shuffle => "shuffle".to_string(),
             Self::StopAfterCurrent => "stop-after-current".to_string(),
@@ -512,6 +521,7 @@ impl Command {
             Self::JumpFile => Message::ToggleJumpFile,
             Self::About => Message::ToggleAbout,
             Self::Bookmarks => Message::ToggleBookmarks,
+            Self::Bookmark(url) => Message::BookmarkStreamUrl(url.clone()),
             Self::Repeat => Message::ToggleRepeat,
             Self::Shuffle => Message::ToggleShuffle,
             Self::StopAfterCurrent => Message::ToggleStopAfterCurrent,
@@ -582,10 +592,11 @@ impl Command {
 }
 
 /// Parses one command whose value is the whole remainder of the line after
-/// `name`, trimmed: `play-url`'s URL, `search`'s and `catalog-search`'s query,
-/// and `open-list`'s, `add-to-list`'s, and `rename-list`'s saved-list names
-/// all carry spaces and punctuation, so they cannot use the one-word grammar
-/// [`parse_line`] applies to the other commands.
+/// `name`, trimmed: `play-url`'s and `bookmark`'s URL, `search`'s and
+/// `catalog-search`'s query, and `open-list`'s, `add-to-list`'s, and
+/// `rename-list`'s saved-list names all carry spaces and punctuation, so they
+/// cannot use the one-word grammar [`parse_line`] applies to the other
+/// commands.
 ///
 /// Returns `None` when `trimmed` does not start with `name`, or when the text
 /// after it does not start with whitespace, so a longer word is not mistaken
@@ -625,10 +636,10 @@ fn remainder_argument(
 /// [`MIN_FADE_OUT_SECS`] to [`MAX_FADE_OUT_SECS`], for
 /// [`Command::Visualizer`] one of the three mode words, for [`Command::View`]
 /// one of the eight root-view words, and for
-/// [`Command::PlayUrl`], [`Command::Search`], [`Command::CatalogSearch`],
-/// [`Command::OpenList`], [`Command::RenameList`], [`Command::DeletePreset`],
-/// [`Command::EqPreset`], and [`Command::AddToList`] the whole remainder of
-/// the line after the name,
+/// [`Command::PlayUrl`], [`Command::Bookmark`], [`Command::Search`],
+/// [`Command::CatalogSearch`], [`Command::OpenList`], [`Command::RenameList`],
+/// [`Command::DeletePreset`], [`Command::EqPreset`], and [`Command::AddToList`]
+/// the whole remainder of the line after the name,
 /// trimmed, so a URL's, query's, saved-list name's, or preset name's own spaces
 /// and punctuation survive. The panel commands
 /// [`Command::EqualizerPanel`] and [`Command::LibraryPanel`],
@@ -662,10 +673,10 @@ fn remainder_argument(
 /// # Errors
 ///
 /// Returns the reason the line is not a command, ready to send back to the
-/// client: an empty line, an unknown command name, a `play-url` with no URL or
-/// a URL containing a control character, an `open-list`, `rename-list`,
-/// `add-to-list`, or `delete-preset` with no name or a name containing a
-/// control character, an `eq-preset` with no preset name or a name
+/// client: an empty line, an unknown command name, a `play-url` or `bookmark`
+/// with no URL or a URL containing a control character, an `open-list`,
+/// `rename-list`, `add-to-list`, or `delete-preset` with no name or a name
+/// containing a control character, an `eq-preset` with no preset name or a name
 /// containing a control character, a `search` or `catalog-search` with no
 /// query or a query containing a control character, a volume or balance level that is not
 /// a whole number from 0 to 100, a seek position that is not a non-negative
@@ -680,6 +691,12 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
     // remainder rather than the next whitespace-delimited word. Any other name
     // still falls through to the one-word grammar below.
     if let Some(result) = remainder_argument(trimmed, "play-url", "URL", Command::PlayUrl) {
+        return result;
+    }
+    // `remainder_argument` needs whitespace after the name, so the one-word
+    // `bookmarks` toggle still falls through to the grammar below while
+    // `bookmark <url>` takes the whole remainder.
+    if let Some(result) = remainder_argument(trimmed, "bookmark", "URL", Command::Bookmark) {
         return result;
     }
     if let Some(result) = remainder_argument(trimmed, "search", "query", Command::Search) {

@@ -400,7 +400,10 @@ a stream bookmark even before it plays, as one `bookmark=<url>` line in the sett
 order saved, so it survives a relaunch. A blank box shows `Type a URL`, a URL the play validation
 refuses (a non-`https` URL or an internal address) shows that same wording, and a URL already
 saved shows `Already bookmarked`; none of these writes a line or changes playback, and the panel
-stays open and keeps its text in every case. The panel's button row reads `Save`, `Bookmark`,
+stays open and keeps its text in every case. The remote control's `--bookmark <url>` appends the
+trimmed URL to the same saved bookmarks without opening the Play URL or BOOKMARKS panel or
+playing anything; a blank, play-refused, or already-saved URL changes nothing. The panel's button
+row reads `Save`, `Bookmark`,
 `Close` — no `Delete`. `Close`, a click on
 the backdrop, or Escape closes the panel without
 playing, and opening any other panel closes it too.
@@ -712,7 +715,7 @@ the normal end-of-song advance. The volume, balance, Repeat, Shuffle, and Manual
 state, AUTO choice, curve, and preset, the equalizer's saved custom preset curves, the song lists saved through the browse
 `Save list` button (`user_playlist=<name>:<id>,<id>,…` lines, one per list), the songs you played
 while signed out (`recently_played=<id>,<id>,…` one line, ids newest first), the stream bookmarks
-saved from the Play URL panel (`bookmark=<url>` lines, oldest first), the elapsed/remaining readout choice, the visualizer's
+saved from the Play URL panel or a remote `--bookmark` (`bookmark=<url>` lines, oldest first), the elapsed/remaining readout choice, the visualizer's
 spectrum/scope/hidden mode, the autoscroll song-name choice, the equalizer and library panels' shown/hidden choices, the always-on-top
 choice, the window-shade mode, the window's last screen position, the last-played track, the saved
 MusicKit sign-in token, the last successful Play URL (`last_play_url=<url>`), the track-name format, the fade-out length (`fade_out_secs=<seconds>`),
@@ -773,7 +776,7 @@ being dropped like a saved list's stale ids; with a saved sign-in session the vi
 the service's own Recently Played list, and nothing is restored (a sign-in that races the
 restore's answer drops the restored rows the same way). A blank or all-empty `recently_played=`
 value is skipped like every other malformed line, and the other lines still load. The stream
-bookmarks saved from the Play URL panel survive relaunches too: each is one `bookmark=<url>` row,
+bookmarks saved from the Play URL panel or a remote `--bookmark` survive relaunches too: each is one `bookmark=<url>` row,
 kept in saved order (oldest first), and a blank row is skipped like every other malformed line;
 a repeated URL stays as written, because the panel refuses a duplicate and only a hand-edited
 file can carry one. The last-played track is restored at the next launch stopped: the Now Playing bar shows it, names it by title and artist once the launch can find the song — immediately from the built-in sample library when the saved id is a sample-library id, and after signing in from your Apple Music library otherwise — while the saved id text shows until then, Play — the transport button, the X key, or the media play/pause key — starts it again from where that song last played: the file also saves the current track's position as a `resume-<song-id>=<seconds>` line, rewritten each second while the song plays (no line while it is under its first second), and a play of that song seeks the fresh preview there once; if the backend refuses that seek, the preview still plays from the beginning and one stderr line names the track, the saved position, and the cause. A song that plays to its natural end drops the line, so its next play starts from the beginning. A malformed seconds value is skipped like every other malformed line. The per-song notes survive relaunches too: each note the File info panel saved comes back as the file's `note-<song-id>=<one line>` row, restored into the next launch's state so the same track's panel shows it again; a row with an empty note or an id-less key is skipped like every other malformed line, and a later row for the same id wins, so a hand-appended correction stands. The window reopens at its saved position, clamped inside the monitor the window opens on: a point saved for a monitor that is no longer there — or for a monitor smaller than the player — reopens on screen at the nearest edge instead of hiding the window, and a point carried over from another monitor is re-anchored to the monitor the window opens on. The separate playlist editor window remembers its own open state, position, size, and rolled-up state the same way, with its own `playlist_window_visible=`, `playlist_window_position=`, `playlist_window_size=`, and `playlist_window_shaded=` lines, so a relaunch reopens it when it was open, rolled up when it was left that way, and at a resized window's saved size clamped on screen (at least 550×320), and leaves the main window's position untouched. The separate visualization window's
@@ -861,9 +864,8 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--manual-advance`, `--volume <0-100>`, `--volume-up`, `--volume-down`,
 `--balance <0-100>`, `--balance-left`, `--balance-right`,
 `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
-`--visualizer <spectrum|scope|off>`, `--play-url <url>`, `--open-list <name>`,
+`--visualizer <spectrum|scope|off>`, `--play-url <url>`, `--bookmark <url>`, `--open-list <name>`,
 `--add-to-list <name>`, `--rename-list <name>`, `--delete-preset <name>`, `--search <query>`, and
-`--catalog-search <query>` each
 `--catalog-search <query>` each
 send one command and exit with status 0. `--quit` also takes no argument: it exits the
 running player through the title bar's `✕` close path, after the player's `ok quit` reply
@@ -1024,7 +1026,10 @@ like typing the URL into the Play URL panel: the panel opens seeded with the URL
 closing any other transient panel first — and the URL plays through the panel's own route, so a successful play
 closes the panel with an empty box while a refusal (a non-`https` URL, an internal host, or a backend failure)
 leaves it open with the same inline report a typed URL gets; the command still exits 0 because the player
-accepted it before the play resolved. `open-list` opens the saved song list whose stored name matches its
+accepted it before the play resolved. `bookmark` appends its trimmed URL to the saved stream bookmarks through
+the Play URL panel's own save core: it opens no panel, plays nothing, and changes no remembered URL, while a
+blank URL, a URL the play validation refuses, or one already saved changes nothing; the command exits 0 because
+the player accepted the line even when it changes no bookmark. `open-list` opens the saved song list whose stored name matches its
 argument ignoring ASCII case, exactly as choosing that list's row in the Playlists view does: the player
 switches to the Songs view and resolves the list's ids in saved order under the saved list's stored name,
 so Back returns to Playlists; a name no saved list carries changes nothing and schedules no work. It keeps
@@ -1077,7 +1082,11 @@ contacting the player. `--play-url` needs one non-blank URL with no control char
 or whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument, prints the same usage
 error and exits with status 2 without contacting the player; surrounding whitespace is trimmed, so
-a quoted URL with padding reaches the player as the URL itself. `--search` and
+a quoted URL with padding reaches the player as the URL itself. `--bookmark` needs one non-blank URL
+with no control characters, like `--play-url`: a missing
+or whitespace-only value, a value with an embedded control character such as a newline (the socket
+carries one command per line), or a value followed by an extra argument, prints the same usage
+error and exits with status 2 without contacting the player; surrounding whitespace is trimmed. `--search` and
 `--catalog-search` each need one non-blank query with no control characters: a missing or
 whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument prints the same usage

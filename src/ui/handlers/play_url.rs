@@ -53,6 +53,37 @@ pub(in crate::ui) fn play_url_changed(player: &mut WinampPlayer, text: String) -
     Task::none()
 }
 
+/// What the shared bookmark save core did with a URL, so the panel button can
+/// turn each outcome into its inline note and the remote route can ignore them
+/// all.
+enum BookmarkOutcome {
+    Saved,
+    Blank,
+    Refused(String),
+    Duplicate,
+}
+
+/// The save core shared by the Play URL panel's `Bookmark` button and the
+/// remote `bookmark <url>` command: trim `url`, refuse a blank value and one the
+/// play seam refuses, and append it to [`WinampPlayer::bookmarks`] in saved
+/// order unless an exact entry is already there. It reads and writes only that
+/// list, so it works with any panel open or closed and touches no playback,
+/// window, or panel state.
+fn save_stream_bookmark(player: &mut WinampPlayer, url: &str) -> BookmarkOutcome {
+    let url = url.trim();
+    if url.is_empty() {
+        return BookmarkOutcome::Blank;
+    }
+    if let Some(refusal) = playable_url_refusal(url) {
+        return BookmarkOutcome::Refused(refusal);
+    }
+    if player.bookmarks.iter().any(|saved| saved == url) {
+        return BookmarkOutcome::Duplicate;
+    }
+    player.bookmarks.push(url.to_string());
+    BookmarkOutcome::Saved
+}
+
 /// The Play URL panel's `Bookmark` button: save the box's trimmed URL as a
 /// stream bookmark without playing it. A no-op while the panel is closed. With
 /// a blank box the panel keeps its `Type a URL` note; a URL the play seam
@@ -66,21 +97,23 @@ pub(in crate::ui) fn bookmark_url(player: &mut WinampPlayer) -> Task<Message> {
     if !player.play_url_open {
         return Task::none();
     }
-    let url = player.play_url_url.trim().to_string();
-    if url.is_empty() {
-        player.play_url_note = Some(PLAY_URL_EMPTY_NOTE.to_string());
-        return Task::none();
-    }
-    if let Some(refusal) = playable_url_refusal(&url) {
-        player.play_url_note = Some(refusal);
-        return Task::none();
-    }
-    if player.bookmarks.contains(&url) {
-        player.play_url_note = Some(BOOKMARK_DUPLICATE_NOTE.to_string());
-        return Task::none();
-    }
-    player.bookmarks.push(url);
-    player.play_url_note = Some(BOOKMARK_SAVED_NOTE.to_string());
+    let box_url = player.play_url_url.clone();
+    player.play_url_note = Some(match save_stream_bookmark(player, &box_url) {
+        BookmarkOutcome::Saved => BOOKMARK_SAVED_NOTE.to_string(),
+        BookmarkOutcome::Blank => PLAY_URL_EMPTY_NOTE.to_string(),
+        BookmarkOutcome::Refused(refusal) => refusal,
+        BookmarkOutcome::Duplicate => BOOKMARK_DUPLICATE_NOTE.to_string(),
+    });
+    Task::none()
+}
+
+/// A remote-control `bookmark <url>` request: save the URL through the panel
+/// button's shared core, so the remote route gets the same trim, play-seam
+/// validation, and duplicate rule. It opens, closes, and edits no panel, plays
+/// nothing, records no last-played URL, and schedules no work; a blank,
+/// refused, or already-saved URL changes nothing.
+pub(in crate::ui) fn bookmark_stream_url(player: &mut WinampPlayer, url: &str) -> Task<Message> {
+    save_stream_bookmark(player, url);
     Task::none()
 }
 
