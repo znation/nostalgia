@@ -1214,10 +1214,11 @@ remote-control `play-next` command to `Message::PlayNextSelected`;
 
 **Guarantee.** When Next, Previous (including Shuffle's retrace of the tracks actually played),
 the preview-end advance, a Ctrl+Z / Ctrl+B edge jump, or a keypad 1/3 ten-song jump lands on a
-song while a song list (`CurrentView::Songs` or `CurrentView::AllSongs`) is showing, the update
-loop reveals that row in the browse list — scrolling only as far as needed to show it fully: to
-the row's top when the row is above the viewport, to its bottom edge when it is below, and not at
-all when it is already fully visible — in addition to scheduling the existing `TrackSelected`.
+song while a song list (`CurrentView::Songs`, `CurrentView::AllSongs`, or
+`CurrentView::RecentlyPlayed`) is showing, the update loop reveals that row in the browse list —
+scrolling only as far as needed to show it fully: to the row's top when the row is above the
+viewport, to its bottom edge when it is below, and not at all when it is already fully visible —
+in addition to scheduling the existing `TrackSelected`.
 Row `index` spans from `BROWSE_LIST_PADDING + index * BROWSE_ROW_HEIGHT` for one
 `BROWSE_ROW_HEIGHT`. `BROWSE_ROW_HEIGHT` is the laid-out vertical pitch between consecutive browse
 rows: every shared row title stays on one line — hard line breaks are flattened to spaces and a
@@ -1442,8 +1443,9 @@ toggle that resumes a paused preview, since the media Pause key sends the same `
 **Guarantee.** With the window focused, Ctrl+Z (also with Shift) maps to `Message::FirstTrack` and
 Ctrl+B to `Message::LastTrack`. They play the first and last song of the list the current view
 draws from (`all_songs` in the flat All Songs view, `recently_played` in the flat Recently Played view, `songs` otherwise), whatever Shuffle, Repeat,
-the current track, and the playback position are, and scroll the list to that row. An empty list
-schedules nothing. Plain and Shift Z/B keep stepping, and Alt or Logo chords with them stay unbound.
+the current track, and the playback position are, and, while a song list shows, reveal that row in
+the browse list, scrolling only as far as needed and not at all when it is already visible. An
+empty list schedules nothing. Plain and Shift Z/B keep stepping, and Alt or Logo chords with them stay unbound.
 A Ctrl-held click on the Previous or Next button (transport row, shade strip, library footer) does
 the same jump; a plain click steps one song. Losing window focus clears the held Control.
 
@@ -1474,9 +1476,9 @@ epoch from the showing list without reading shared state or touching the play hi
 
 **Guarantee.** `JumpTracksBack` (keypad 1) and `JumpTracksForward` (keypad 3) play the song ten
 places before or after the current track in the list the current view draws from (`all_songs` in the
-flat All Songs view, `recently_played` in the flat Recently Played view, `songs` otherwise), clamped to its first or last song and never wrapping, and
-scroll the list to that row. With no current track, or one not in the list, forward plays the first
-song and backward the last. Shuffle, Repeat, and the playback position do not change the result, and
+flat All Songs view, `recently_played` in the flat Recently Played view, `songs` otherwise), clamped to its first or last song and never wrapping, and, while a song list shows, reveal that row in
+the browse list, scrolling only as far as needed and not at all when it is already visible. With
+no current track, or one not in the list, forward plays the first song and backward the last. Shuffle, Repeat, and the playback position do not change the result, and
 `play_history` is untouched. An empty list schedules nothing.
 
 **Enforced by.** `transport::jumped_track_index` computes the index;
@@ -1494,6 +1496,7 @@ schedules the selection and scroll.
 - `jumps_ignore_shuffle_and_repeat` (in `src/ui/tests/jump_tests.rs`)
 - `jumps_with_no_songs_loaded_do_nothing` (in `src/ui/tests/jump_tests.rs`)
 - `jumps_in_all_songs_use_the_flat_list` (in `src/ui/tests/jump_tests.rs`)
+- `a_ten_song_jump_reveals_the_landed_row` (in `src/ui/tests/jump_tests.rs`)
 - `message_for_maps_the_numpad_transport_digits` (in `src/ui/shortcuts/tests.rs`)
 
 **History.** Added with the keypad 1 / 3 ten-song jumps.
