@@ -41,6 +41,7 @@ mod count_footer_tests;
 mod crop_tests;
 mod ctrl_click_tests;
 mod delete_preset_tests;
+mod eq_persist_tests;
 mod fade_tests;
 mod file_info_tests;
 mod flat_lists_tests;
