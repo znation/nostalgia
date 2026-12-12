@@ -3062,7 +3062,8 @@ the process's current directory, so that directory is checked exactly like an
 explicit parent rather than skipped as an empty one: a load or save in a
 working directory owned by another account or writable by group or other
 accounts is refused (`settings_parent`; tests
-`settings_parent_checks_a_bare_file_name_in_the_current_directory` and
+`settings_parent_checks_a_bare_file_name_in_the_current_directory` in
+`src/settings/file_store/tests/path_resolution.rs` and
 `file_store_refuses_a_bare_file_name_in_a_group_writable_current_directory` in
 `src/settings/file_store/tests.rs`). A settings symlink whose owner is not this
 process's effective user is refused the same way, with a report naming the link
@@ -3408,8 +3409,8 @@ arm those controls press.
 - `printing_a_file_store_never_carries_the_saved_user_token` (in `src/settings/file_store/tests.rs`)
 - `a_stored_secret_never_prints_its_value` (in `src/settings/secret.rs`)
 - `an_absent_secret_prints_as_none_and_stays_comparable` (in `src/settings/secret.rs`)
-- `settings_path_resolves_override_then_xdg_then_home_then_none` (in `src/settings/file_store/tests.rs`)
-- `settings_path_ignores_a_relative_xdg_config_home` (in `src/settings/file_store/tests.rs`)
+- `settings_path_resolves_override_then_xdg_then_home_then_none` (in `src/settings/file_store/tests/path_resolution.rs`)
+- `settings_path_ignores_a_relative_xdg_config_home` (in `src/settings/file_store/tests/path_resolution.rs`)
 - `file_store_save_then_load_returns_the_same_settings` (in `src/settings/file_store/tests.rs`)
 - `file_store_tightens_a_group_or_world_readable_settings_file_on_load` (in `src/settings/file_store/tests.rs`)
 - `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` (in `src/settings/file_store/tests.rs`)

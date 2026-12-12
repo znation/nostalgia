@@ -1,109 +1,11 @@
 //! Tests for [`FileStore`]: where the settings file lives, how its bytes are read
 //! safely, and when a save is refused or leaves the file alone.
 
+mod path_resolution;
 mod report_text;
 use super::*;
 use crate::settings::VisualizerMode;
 use std::time::{Duration, SystemTime};
-
-#[test]
-fn settings_parent_checks_a_bare_file_name_in_the_current_directory() {
-    assert_eq!(
-        settings_parent(Path::new("settings.ini")),
-        Some(Path::new("."))
-    );
-    assert_eq!(
-        settings_parent(Path::new("/settings.ini")),
-        Some(Path::new("/"))
-    );
-    assert_eq!(settings_parent(Path::new("")), None);
-}
-
-#[test]
-fn settings_path_resolves_override_then_xdg_then_home_then_none() {
-    let override_path = Some(OsString::from("/custom/settings.ini"));
-    // `/xdg` is rooted but not absolute on Windows, so use a drive path there.
-    let xdg_dir = if cfg!(windows) { r"C:\xdg" } else { "/xdg" };
-    let xdg = Some(OsString::from(xdg_dir));
-    let home = Some(OsString::from("/home/user"));
-
-    assert_eq!(
-        FileStore::resolve_path(override_path, xdg.clone(), home.clone()),
-        Some(PathBuf::from("/custom/settings.ini"))
-    );
-    assert_eq!(
-        FileStore::resolve_path(Some(OsString::new()), xdg, home.clone()),
-        Some(
-            PathBuf::from(xdg_dir)
-                .join("nostalgia")
-                .join("settings.ini")
-        )
-    );
-    assert_eq!(
-        FileStore::resolve_path(
-            None,
-            Some(OsString::new()),
-            Some(OsString::from("/home/user")),
-        ),
-        Some(PathBuf::from("/home/user/.config/nostalgia/settings.ini"))
-    );
-    assert_eq!(
-        FileStore::resolve_path(None, None, Some(OsString::new())),
-        None
-    );
-}
-
-// The XDG Base Directory spec requires XDG_CONFIG_HOME to be absolute. A
-// relative value must be ignored rather than resolving under the current
-// directory, so resolution continues to `$HOME` (or to no path at all)
-// instead of moving the settings file with the launch directory.
-#[test]
-fn settings_path_ignores_a_relative_xdg_config_home() {
-    assert!(starts_relative(Path::new("relative/config")));
-    assert!(starts_relative(Path::new(".")));
-    assert!(starts_relative(Path::new("..")));
-    #[cfg(unix)]
-    assert!(!starts_relative(Path::new("/xdg")));
-    #[cfg(windows)]
-    {
-        for relative in ["C:config", "C:", "/xdg"] {
-            assert!(starts_relative(Path::new(relative)));
-            assert_eq!(
-                FileStore::resolve_path(
-                    None,
-                    Some(OsString::from(relative)),
-                    Some(OsString::from("/home/user")),
-                ),
-                Some(PathBuf::from("/home/user/.config/nostalgia/settings.ini"))
-            );
-            assert_eq!(
-                FileStore::resolve_path(None, Some(OsString::from(relative)), None),
-                None
-            );
-        }
-        assert!(!starts_relative(Path::new(r"C:\config")));
-        assert!(!starts_relative(Path::new(r"\\server\share\config")));
-    }
-    let home = Some(OsString::from("/home/user"));
-    assert_eq!(
-        FileStore::resolve_path(None, Some(OsString::from("relative/config")), home.clone()),
-        Some(PathBuf::from("/home/user/.config/nostalgia/settings.ini"))
-    );
-    assert_eq!(
-        FileStore::resolve_path(None, Some(OsString::from("relative/config")), None),
-        None
-    );
-    assert_eq!(
-        FileStore::resolve_path(
-            None,
-            Some(OsString::from("relative/config")),
-            Some(OsString::from("relative/home")),
-        ),
-        Some(PathBuf::from(
-            "relative/home/.config/nostalgia/settings.ini"
-        ))
-    );
-}
 
 // A store over a settings file holding `volume=0.25` whose first load failed
 // with a permission error, so it must refuse every later save.

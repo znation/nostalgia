@@ -5,6 +5,77 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the file-store settings-path resolution tests out of `src/settings/file_store/tests.rs` into a focused `path_resolution.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/settings/file_store/tests.rs` (1,880 lines) still mixes where the settings file
+lives, the text a failed read or write prints, when a save refuses to destroy a file it could not
+read, and the lock/merge and path-safety behaviour. Three tests pin the first subject: the
+parent-directory check for a bare file name, the `NOSTALGIA_SETTINGS_PATH` → absolute
+`$XDG_CONFIG_HOME` → `$HOME` → none resolution order, and the rule that a relative
+`XDG_CONFIG_HOME` is ignored. The report-text split deliberately left these in place. Move them
+verbatim into a focused module so the location rules read in one place. No production code and
+no test-body changes.
+
+**Approach and files.**
+
+- `src/settings/file_store/tests.rs`: cut the one contiguous block from the `#[test]` immediately
+  above `settings_parent_checks_a_bare_file_name_in_the_current_directory` through the closing
+  brace of `settings_path_ignores_a_relative_xdg_config_home`, which is immediately followed by
+  the comment above `store_after_failed_read`. It holds these three tests in source order:
+  `settings_parent_checks_a_bare_file_name_in_the_current_directory`,
+  `settings_path_resolves_override_then_xdg_then_home_then_none`, and
+  `settings_path_ignores_a_relative_xdg_config_home`. The block carries no helper function; the
+  `store_after_failed_read` fixture stays behind for the tests that use it.
+- `src/settings/file_store/tests.rs`: register `mod path_resolution;` beside the existing
+  `mod report_text;`, after the file's `//!` doc block and before `use super::*;`.
+- New `src/settings/file_store/tests/path_resolution.rs`: a one-line `//!` doc naming where the
+  settings file resolves from, then `use super::*;` followed by the moved block in source order.
+  Every name the block uses (`Path`, `PathBuf`, `OsString`, `FileStore`, `starts_relative`) and
+  the test bodies' comments resolve through that glob from the file-store test module's own
+  `use super::*;`; no other fixture moves.
+- `docs/invariants.md`: retarget the two pinned-by list lines naming
+  `settings_path_resolves_override_then_xdg_then_home_then_none` and
+  `settings_path_ignores_a_relative_xdg_config_home` from
+  `(in `src/settings/file_store/tests.rs`)` to
+  `(in `src/settings/file_store/tests/path_resolution.rs`)`. In the prose sentence that names
+  both `settings_parent_checks_a_bare_file_name_in_the_current_directory` and the staying
+  `file_store_refuses_a_bare_file_name_in_a_group_writable_current_directory`, split the shared
+  file citation: the moved test cites `src/settings/file_store/tests/path_resolution.rs`, while
+  the staying test keeps `src/settings/file_store/tests.rs`.
+
+**Files touched.** `src/settings/file_store/tests.rs`,
+`src/settings/file_store/tests/path_resolution.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/settings/file_store/tests.rs` defines none of the three listed tests, and
+  `src/settings/file_store/tests/path_resolution.rs` defines all three with their comments,
+  `#[test]` attributes, inputs, and assertions unchanged; the diff removes nothing else from
+  `tests.rs` beyond the moved block.
+- Test discovery lists the three tests under `settings::file_store::tests::path_resolution`;
+  `make test-one TEST=settings_path` runs and passes the two resolution tests, and
+  `make test-one TEST=settings_parent` runs and passes the parent-check test; the suite stays
+  green.
+- The rules are unchanged: `settings_parent("settings.ini")` is `Some(".")`,
+  `FileStore::resolve_path` still prefers a non-empty override, then an absolute XDG directory,
+  then `$HOME/.config/nostalgia/settings.ini`, and returns `None` when none applies; a relative
+  `XDG_CONFIG_HOME` still falls back to `$HOME` rather than resolving under the launch directory.
+- Every pinned-by line naming a moved test in `docs/invariants.md` cites
+  `src/settings/file_store/tests/path_resolution.rs`, so the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `docs/invariants.md`, and
+`src/settings/file_store/` for the three test names, `path_resolution`, and `settings_path`: the
+report-text plan in `PLANS-DONE.md` explicitly left the path-resolution tests in `tests.rs`, no
+plan moves any of these three, and no `path_resolution` module exists. Neither pending plan
+(the `add-current-to-list` move and the saved-list resolution move) touches this file. Out of
+scope: production code and the overwrite-refusal, lock, merge, directory-safety, and sweep tests
+that stay in `tests.rs`.
+
+**Size.** Three tests (about 100 lines) moved verbatim, one module registration, one module doc,
+and three documentation retargets — no production code and no test logic.
+
 ### Move the saved-list resolution tests and their stalled-transport helper out of `save_list_tests.rs` into a focused `saved_list_resolution_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/save_list_tests.rs` mixes the save panel, remote sync, reorder, and
