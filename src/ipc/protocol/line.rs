@@ -4,19 +4,10 @@
 use super::Command;
 
 impl Command {
-    /// The canonical wire line for this command: the listener parses exactly
-    /// this spelling (such as `first-track`, `last-track`, `back-10`,
-    /// `forward-10`, `reverse-browse`, `randomize-browse`, `move-row-up`,
-    /// `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
-    /// `move-list-up`, `move-list-down`, `move-selection-up`,
-    /// `move-selection-down`, `open-selected`,
-    /// `open-browse-context`, `scroll-top`, `scroll-bottom`, `scroll-page-up`,
-    /// `scroll-page-down`, `volume-up`, `volume-down`, `balance-left`,
-    /// `balance-right`, `open-list <name>`, `add-to-list <name>`,
-    /// `add-all-to-list <name>`, or
-    /// `view <name>`), so a client never
-    /// sends a form the
-    /// listener would reject.
+    /// The canonical wire line for this command: the name the listener's
+    /// parser accepts, followed by the command's argument after one space when
+    /// it takes one. A client sends exactly this line, so it never sends a form
+    /// the listener would reject.
     #[must_use]
     pub fn line(&self) -> String {
         match self {

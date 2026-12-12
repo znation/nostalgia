@@ -37,14 +37,10 @@ impl Command {
     /// [`Message::VolumeDown`] are the Up/Down arrows' own messages, and the
     /// balance-step messages [`Message::BalanceLeft`] and
     /// [`Message::BalanceRight`] are the Shift chords' own messages. The
-    /// `view` command maps to the eight root-view buttons' own
-    /// [`Message::ShowAllSongs`], [`Message::ShowAllAlbums`],
-    /// [`Message::ShowRecentlyAdded`], [`Message::ShowRecentlyPlayed`],
-    /// [`Message::ShowPlaylists`], [`Message::ShowGenres`], [`Message::ShowYears`],
-    /// and [`Message::ShowComposers`] messages. The `sort` and `sort-desc`
-    /// commands map to [`Message::SortFieldRemote`] with the matching field and
-    /// direction, the same reorder a Sort panel row performs without its panel
-    /// flag edit.
+    /// `view` command maps to the matching root-view button's message, one per
+    /// [`ViewName`], and the `sort` and `sort-desc` commands map to
+    /// [`Message::SortFieldRemote`] with the matching field and direction, the
+    /// same reorder a Sort panel row performs without its panel flag edit.
     #[must_use]
     pub(crate) fn message(&self) -> Message {
         match self {

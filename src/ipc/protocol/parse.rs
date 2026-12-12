@@ -5,13 +5,9 @@ use crate::equalizer::{BAND_COUNT, GAIN_MAX_DB, GAIN_MIN_DB};
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS, VisualizerMode};
 
 /// Parses one command whose value is the whole remainder of the line after
-/// `name`, trimmed: `play-url`'s, `bookmark`'s, and `delete-bookmark`'s URL,
-/// `search`'s and `catalog-search`'s query, `open-list`'s, `add-to-list`'s,
-/// `rename-list`'s, and `save-list-as`'s saved-list names, and `eq-preset`'s,
-/// `delete-preset`'s, and `rename-preset`'s preset names all carry spaces and
-/// punctuation, so they
-/// cannot use the one-word grammar [`parse_line`] applies to the other
-/// commands.
+/// `name`, trimmed. A URL, query, saved-list name, or preset name carries its
+/// own spaces and punctuation, so it cannot use the one-word grammar
+/// [`parse_line`] applies to the other commands.
 ///
 /// Returns `None` when `trimmed` does not start with `name`, or when the text
 /// after it does not start with whitespace, so a longer word is not mistaken
@@ -76,75 +72,22 @@ fn reject_extra_sort_argument(
 
 /// Parses one socket line into a [`Command`].
 ///
-/// The grammar is one command per line: a lower-case command name, for
-/// [`Command::Volume`] and [`Command::Balance`] one whole-number level from 0
-/// to 100, for [`Command::Seek`] one non-negative whole number of seconds, for
-/// [`Command::FadeOut`] one whole number of seconds from
-/// [`MIN_FADE_OUT_SECS`] to [`MAX_FADE_OUT_SECS`], for
-/// [`Command::EqPreamp`] one signed whole number of decibels from
-/// [`GAIN_MIN_DB`] to [`GAIN_MAX_DB`], for [`Command::EqBand`] a one-based
-/// band number from 1 to [`BAND_COUNT`] followed by a signed whole gain in
-/// that same decibel range, for
-/// [`Command::Visualizer`] one of the three mode words, for [`Command::View`]
-/// one of the eight root-view words, for [`Command::Sort`] and
-/// [`Command::SortDescending`] one of the six field words, and for
-/// [`Command::PlayUrl`], [`Command::Bookmark`], [`Command::DeleteBookmark`],
-/// [`Command::Search`], [`Command::CatalogSearch`], [`Command::OpenList`],
-/// [`Command::RenameList`], [`Command::SaveListAs`], [`Command::DeletePreset`],
-/// [`Command::EqPreset`], [`Command::RenamePreset`], and [`Command::AddToList`]
-/// the whole remainder of
-/// the line after the name,
-/// trimmed, so a URL's, query's, saved-list name's, or preset name's own spaces
-/// and punctuation survive. The panel commands
-/// [`Command::EqualizerPanel`] and [`Command::LibraryPanel`],
-/// [`Command::OptionsMenu`], [`Command::SortMenu`], the naming panels
-/// [`Command::SaveList`] and [`Command::SavePreset`], the transient
-/// panels [`Command::FileInfo`], [`Command::Preferences`], [`Command::JumpTime`],
-/// [`Command::JumpFile`], [`Command::About`], [`Command::Bookmarks`], and
-/// [`Command::ClearBookmarks`],
-/// [`Command::EqProcessing`],
-/// [`Command::EqAuto`], [`Command::ReverseBrowse`],
-/// [`Command::RandomizeBrowse`], [`Command::MoveRowUp`],
-/// [`Command::MoveRowDown`], [`Command::MoveRowToTop`],
-/// [`Command::MoveRowToBottom`], [`Command::MoveListUp`],
-/// [`Command::MoveListDown`], [`Command::DeleteList`], [`Command::MoveSelectionUp`],
-/// [`Command::MoveSelectionDown`], [`Command::OpenSelected`],
-/// [`Command::OpenBrowseContext`], [`Command::ScrollTop`],
-/// [`Command::ScrollBottom`], [`Command::ScrollPageUp`],
-/// [`Command::ScrollPageDown`], [`Command::VolumeUp`],
-/// [`Command::VolumeDown`], [`Command::BalanceLeft`],
-/// [`Command::BalanceRight`], [`Command::FadeStop`],
-/// [`Command::FirstTrack`], [`Command::LastTrack`],
-/// [`Command::RemoveSelected`], [`Command::PlayAlbum`], [`Command::PlayNext`], [`Command::RemoveAll`], and
-/// [`Command::RemoveDuplicates`], the relative seeks
-/// [`Command::SeekBack`] and [`Command::SeekForward`], the ten-song jumps
-/// [`Command::BackTen`] and [`Command::ForwardTen`], and the browse-navigation
-/// commands [`Command::Back`] and [`Command::ReloadLibrary`], take no
-/// argument, like the other toggles. Surrounding
-/// whitespace (including the client's trailing newline) is ignored, but a
-/// missing or extra argument is refused rather than guessed at, so a garbled
-/// line cannot act as a different command.
+/// The grammar is one command per line: a lower-case command name, then no
+/// argument, a choice word (a sort field, a visualizer mode, or a view name),
+/// or the numeric arguments the command's variant doc states. A command whose
+/// value carries spaces and punctuation takes the whole remainder of the line
+/// after its name, trimmed, so a URL's, query's, saved-list name's, or preset
+/// name's own spaces survive; [`remainder_argument`] documents that shape.
+/// Surrounding whitespace (including the client's trailing newline) is ignored,
+/// but a missing or extra argument is refused rather than guessed at, so a
+/// garbled line cannot act as a different command.
 ///
 /// # Errors
 ///
 /// Returns the reason the line is not a command, ready to send back to the
-/// client: an empty line, an unknown command name, a `play-url`, `bookmark`, or
-/// `delete-bookmark` with no URL or a URL containing a control character, an
-/// `open-list`, `rename-list`, `add-to-list`, `save-list-as`, or `delete-preset`
-/// with no name or a name containing a control character, an `eq-preset` or `rename-preset`
-/// with no preset name or a name containing a control character, a `search` or
-/// `catalog-search` with no query or a query containing a control character, a
-/// volume or balance level that is not
-/// a whole number from 0 to 100, a seek position that is not a non-negative
-/// whole number of seconds, a fade-out length that is not a whole number from
-/// 1 to 10 seconds, an eq-preamp gain that is not a whole number from -12 to
-/// 12, an eq-band band number that is not a whole number from 1 to 10 or a
-/// band gain that is not a whole number from -12 to 12, an `eq-bands` gain
-/// that is not a whole number of decibels from -12 to 12, a visualizer mode that
-/// is not one of the three accepted
-/// words, a view name that is not one of the eight accepted words, a sort
-/// field that is not one of the six accepted words or a token after it, or an
-/// argument after a command that takes none.
+/// client: an empty line, an unknown command name, a missing or malformed
+/// argument (a URL, query, saved-list name, preset name, number, or choice
+/// word), or an extra argument after a command that takes none.
 pub fn parse_line(line: &str) -> Result<Command, String> {
     let trimmed = line.trim();
     // A URL, a search query, a saved list's name, and a preset name all carry
