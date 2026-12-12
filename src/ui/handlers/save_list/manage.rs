@@ -7,6 +7,18 @@
 
 use super::*;
 
+/// Remove the saved list at `index` together with the state keyed to it:
+/// cancel the pending resolution recorded under `name`, drop the entry from
+/// [`WinampPlayer::saved_playlists`], and forget its Apple Music remote id under
+/// the removed list's stored name. Callers keep their own panel and row
+/// updates, which differ between the panel's `Delete` button and the Playlists
+/// row's `Delete list`.
+fn remove_saved_playlist(player: &mut WinampPlayer, index: usize, name: &str) {
+    cancel_pending_resolution(player, name);
+    let removed = player.saved_playlists.remove(index);
+    player.saved_playlist_remotes.remove(&removed.name);
+}
+
 /// The panel's `Delete` button: with the panel open, remove the saved song
 /// list matching the trimmed typed name and close the panel, mirroring
 /// [`save_list_submitted`]'s refusals and the Save preset panel's delete
@@ -41,9 +53,7 @@ pub(in crate::ui) fn delete_list_submitted(player: &mut WinampPlayer) -> Task<Me
     };
     if let Some(index) = saved_playlist_index(player, name) {
         let stored_name = player.saved_playlists[index].name.clone();
-        cancel_pending_resolution(player, &stored_name);
-        let removed = player.saved_playlists.remove(index);
-        player.saved_playlist_remotes.remove(&removed.name);
+        remove_saved_playlist(player, index, &stored_name);
         player.save_list_open = false;
         player.save_list_note = None;
     } else {
@@ -305,9 +315,7 @@ pub(in crate::ui) fn delete_selected_saved_list(player: &mut WinampPlayer) -> Ta
     // would switch back to Songs and show the deleted list. The saved-list
     // name and generation checks keep a superseded or other list's resolution
     // untouched.
-    cancel_pending_resolution(player, &row_name);
-    let removed = player.saved_playlists.remove(saved_index);
-    player.saved_playlist_remotes.remove(&removed.name);
+    remove_saved_playlist(player, saved_index, &row_name);
     player.playlists.remove_selected_row();
     Task::none()
 }
