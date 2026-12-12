@@ -4,13 +4,8 @@
 
 use super::*;
 
-/// A saved-list fixture in stored order.
-pub(super) fn saved(name: &str, ids: &[&str]) -> crate::settings::SavedPlaylist {
-    crate::settings::SavedPlaylist {
-        name: name.to_string(),
-        song_ids: ids.iter().map(|id| (*id).to_string()).collect(),
-    }
-}
+/// A saved-list fixture in stored order, under the name these tests use.
+pub(super) use super::support::saved_playlist as saved;
 
 /// A player showing three loaded song rows on `Songs` with row `index`
 /// selected, the shape the context menu's `Add to list` row acts on.

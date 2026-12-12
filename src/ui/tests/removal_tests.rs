@@ -1,20 +1,5 @@
 use super::*;
 
-fn song_ids(list: &BrowseList<Song>) -> Vec<&str> {
-    list.items.iter().map(|song| song.id.as_str()).collect()
-}
-
-fn saved_list(name: &str, ids: &[&str]) -> crate::settings::SavedPlaylist {
-    crate::settings::SavedPlaylist {
-        name: name.to_string(),
-        song_ids: ids.iter().map(|id| id.to_string()).collect(),
-    }
-}
-
-fn saved_ids(saved: &crate::settings::SavedPlaylist) -> Vec<&str> {
-    saved.song_ids.iter().map(String::as_str).collect()
-}
-
 /// Delete outside the shared songs buffer is a no-op, like Sort's reorder is
 /// the only row edit the other views offer: the songs view is the
 /// playlist-shaped artifact, and the Artists/Albums views must never cut a row
@@ -244,8 +229,8 @@ fn remove_selected_without_a_selection_or_while_loading_or_failed_is_a_noop() {
 fn removing_a_row_from_a_saved_lists_songs_drops_its_id_from_that_list() {
     let (mut player, _state) = test_player();
     player.saved_playlists = vec![
-        saved_list("Morning Drive", &["song-1", "song-2", "song-3"]),
-        saved_list("Evening Drive", &["song-3"]),
+        saved_playlist("Morning Drive", &["song-1", "song-2", "song-3"]),
+        saved_playlist("Evening Drive", &["song-3"]),
     ];
     player.current_view = CurrentView::Songs;
     player.songs_origin = SongsOrigin::UserPlaylist("Morning Drive".to_string());
@@ -270,7 +255,10 @@ fn removing_a_row_from_a_saved_lists_songs_drops_its_id_from_that_list() {
 #[test]
 fn removing_a_duplicated_id_from_a_saved_list_drops_one_occurrence() {
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![saved_list("Morning Drive", &["song-1", "song-2", "song-1"])];
+    player.saved_playlists = vec![saved_playlist(
+        "Morning Drive",
+        &["song-1", "song-2", "song-1"],
+    )];
     player.current_view = CurrentView::Songs;
     player.songs_origin = SongsOrigin::UserPlaylist("Morning Drive".to_string());
     let rows = vec![sample_song(), stepping_songs()[1].clone(), sample_song()];
@@ -290,7 +278,7 @@ fn removing_a_duplicated_id_from_a_saved_list_drops_one_occurrence() {
 #[test]
 fn deleting_the_last_song_removes_the_empty_saved_list_and_its_playlists_row() {
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![saved_list("Morning Drive", &["song-1"])];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1"])];
     let _ = update(
         &mut player,
         Message::PlaylistsLoaded(vec![sample_playlist()]),
@@ -315,7 +303,10 @@ fn deleting_the_last_song_removes_the_empty_saved_list_and_its_playlists_row() {
 #[test]
 fn clearing_a_saved_lists_songs_remains_one_shot() {
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![saved_list("Morning Drive", &["song-1", "song-2", "song-3"])];
+    player.saved_playlists = vec![saved_playlist(
+        "Morning Drive",
+        &["song-1", "song-2", "song-3"],
+    )];
     player.current_view = CurrentView::Songs;
     player.songs_origin = SongsOrigin::UserPlaylist("Morning Drive".to_string());
     let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
@@ -335,7 +326,10 @@ fn clearing_a_saved_lists_songs_remains_one_shot() {
 #[test]
 fn deleting_a_row_outside_a_saved_list_leaves_saved_lists_untouched() {
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![saved_list("Morning Drive", &["song-1", "song-2", "song-3"])];
+    player.saved_playlists = vec![saved_playlist(
+        "Morning Drive",
+        &["song-1", "song-2", "song-3"],
+    )];
     player.current_view = CurrentView::Songs;
     player.songs_origin = SongsOrigin::Album;
     let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
@@ -480,8 +474,8 @@ fn remove_duplicates_is_a_noop_outside_the_songs_view_and_without_duplicates() {
 fn remove_duplicates_of_a_saved_lists_songs_drops_the_repeated_ids() {
     let (mut player, _state) = test_player();
     player.saved_playlists = vec![
-        saved_list("Morning Drive", &["song-1", "song-2", "song-1"]),
-        saved_list("Evening Drive", &["song-2", "song-2"]),
+        saved_playlist("Morning Drive", &["song-1", "song-2", "song-1"]),
+        saved_playlist("Evening Drive", &["song-2", "song-2"]),
     ];
     let _ = update(
         &mut player,
@@ -521,7 +515,10 @@ fn remove_duplicates_of_a_saved_lists_songs_drops_the_repeated_ids() {
 #[test]
 fn removing_duplicates_from_a_search_over_a_saved_list_leaves_its_ids_alone() {
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![saved_list("Morning Drive", &["song-1", "song-2", "song-1"])];
+    player.saved_playlists = vec![saved_playlist(
+        "Morning Drive",
+        &["song-1", "song-2", "song-1"],
+    )];
     player.current_view = CurrentView::Songs;
     player.songs_origin = SongsOrigin::UserPlaylist("Morning Drive".to_string());
     player.search_active = true;

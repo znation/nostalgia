@@ -315,6 +315,24 @@ pub(super) fn assert_browse_lists_empty(player: &WinampPlayer) {
     assert!(player.composers.items.is_empty());
 }
 
+/// The ids of `list`'s rows in stored order, for order assertions.
+pub(super) fn song_ids(list: &BrowseList<Song>) -> Vec<&str> {
+    list.items.iter().map(|song| song.id.as_str()).collect()
+}
+
+/// A saved-list fixture in stored order, for seeding `saved_playlists`.
+pub(super) fn saved_playlist(name: &str, ids: &[&str]) -> crate::settings::SavedPlaylist {
+    crate::settings::SavedPlaylist {
+        name: name.to_string(),
+        song_ids: ids.iter().map(|id| (*id).to_string()).collect(),
+    }
+}
+
+/// The ids stored in `saved`, in stored order.
+pub(super) fn saved_ids(saved: &crate::settings::SavedPlaylist) -> Vec<&str> {
+    saved.song_ids.iter().map(String::as_str).collect()
+}
+
 /// The playback, mixer, and equalizer state a presentation-only control must
 /// leave untouched, captured as one comparable value.
 type PlaybackSnapshot = (
@@ -1566,10 +1584,7 @@ pub(super) fn signed_in_player_showing_a_saved_lists_songs(
     saved: usize,
 ) -> (WinampPlayer, StubTransport) {
     let (mut player, _state, stub) = signed_in_player_with(stub);
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: name.to_string(),
-        song_ids: ids.iter().map(|id| (*id).to_string()).collect(),
-    }];
+    player.saved_playlists = vec![saved_playlist(name, ids)];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([(name.to_string(), remote_id.to_string())]);
     player.songs_origin = SongsOrigin::UserPlaylist(name.to_string());

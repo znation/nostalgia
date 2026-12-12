@@ -271,8 +271,7 @@ fn sort_reorders_genres_by_name() {
 /// Asserts a sorted `stepping_songs()` list holds its rows in title order with each row's cached
 /// title and running time still beside it.
 fn assert_sorted_stepping_songs(list: &BrowseList<Song>) {
-    let ids: Vec<&str> = list.items.iter().map(|song| song.id.as_str()).collect();
-    assert_eq!(ids, ["song-1", "song-3", "song-2"]);
+    assert_eq!(song_ids(list), ["song-1", "song-3", "song-2"]);
     assert_eq!(
         list.titles,
         [

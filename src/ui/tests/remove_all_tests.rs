@@ -1,9 +1,5 @@
 use super::*;
 
-fn song_ids(list: &BrowseList<Song>) -> Vec<&str> {
-    list.items.iter().map(|song| song.id.as_str()).collect()
-}
-
 fn songs_view(player: &mut WinampPlayer) -> u64 {
     player.current_view = CurrentView::Songs;
     let _ = update(player, Message::SongsLoaded(stepping_songs()));

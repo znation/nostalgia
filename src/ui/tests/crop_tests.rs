@@ -4,21 +4,6 @@
 use super::super::message::BrowseContextAction;
 use super::*;
 
-fn song_ids(list: &BrowseList<Song>) -> Vec<&str> {
-    list.items.iter().map(|song| song.id.as_str()).collect()
-}
-
-fn saved_list(name: &str, ids: &[&str]) -> crate::settings::SavedPlaylist {
-    crate::settings::SavedPlaylist {
-        name: name.to_string(),
-        song_ids: ids.iter().map(|id| id.to_string()).collect(),
-    }
-}
-
-fn saved_ids(saved: &crate::settings::SavedPlaylist) -> Vec<&str> {
-    saved.song_ids.iter().map(String::as_str).collect()
-}
-
 /// The sentinel Playlists row for `name`, or `None` before the Playlists
 /// list has loaded.
 fn sentinel_song_count(player: &WinampPlayer, name: &str) -> Option<usize> {
@@ -141,8 +126,8 @@ fn crop_leaves_playback_and_the_played_history_alone() {
 fn crop_of_a_saved_lists_songs_shortens_and_reopens_that_list() {
     let (mut player, _state) = test_player();
     player.saved_playlists = vec![
-        saved_list("Morning Drive", &["song-1", "song-2", "song-3"]),
-        saved_list("Evening Drive", &["song-2", "song-3"]),
+        saved_playlist("Morning Drive", &["song-1", "song-2", "song-3"]),
+        saved_playlist("Evening Drive", &["song-2", "song-3"]),
     ];
     let _ = update(
         &mut player,
@@ -181,7 +166,7 @@ fn crop_of_a_saved_lists_songs_shortens_and_reopens_that_list() {
 #[test]
 fn crop_of_a_duplicated_saved_id_stores_a_single_id() {
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![saved_list("Morning Drive", &["song-1", "song-1"])];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1", "song-1"])];
     player.current_view = CurrentView::Songs;
     player.songs_origin = SongsOrigin::UserPlaylist("Morning Drive".to_string());
     let _ = update(
@@ -213,7 +198,10 @@ fn crop_outside_a_saved_list_keeps_every_saved_lists_ids() {
     ] {
         let origin_name = format!("{origin:?}");
         let (mut player, _state) = test_player();
-        player.saved_playlists = vec![saved_list("Morning Drive", &["song-1", "song-2", "song-3"])];
+        player.saved_playlists = vec![saved_playlist(
+            "Morning Drive",
+            &["song-1", "song-2", "song-3"],
+        )];
         player.current_view = CurrentView::Songs;
         player.songs_origin = origin;
         // A search result over a saved list is not that saved list either.
