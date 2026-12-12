@@ -529,7 +529,7 @@ fn led_toggle_labels_fit_their_pinned_faces() {
 // each probe carries exactly the `Text` the row's builders hand iced. The
 // widths are the probed Tiny5/Silkscreen advances part 1/4 recorded (▶ 8.0
 // and ■ 10.0 at 16; the glyph button colors were pinned by the part 1/4 seam
-// test), plus the engraved `SHUFFLE`	Run at 76.0; a lost registration or a
+// test), plus the engraved `SHUFFLE` Run at 76.0; a lost registration or a
 // swapped family moves them.
 #[test]
 fn transport_glyph_buttons_draw_the_vendored_shape_face() {

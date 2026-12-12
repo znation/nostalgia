@@ -103,10 +103,10 @@ pub(in crate::ui::views) fn row_number_prefix(position: usize) -> String {
 /// The browse row an artist becomes: its name, its album count (``"1 album"``,
 /// ``"2 albums"``, or no label when it has none), and the current-track flag.
 /// Artists are never the currently playing row, so the flag is always false.
-/// The press message is [`crate::ui::Message::SelectRow`], built by [`super::scrollable_list_element`]
-/// from the row's position and its list's epoch, so building a row never
-/// clones the artist's id — the update loop resolves the index back to an id
-/// only when the row is actually opened.
+/// The press message is [`crate::ui::Message::SelectRow`], built by
+/// [`super::scrollable_list_element`] from the row's position and its list's
+/// epoch, so building a row never clones the artist's id — the update loop
+/// resolves the index back to an id only when the row is actually opened.
 ///
 /// `cached_label` is the album-count label the loaded list stored for this row
 /// (see `BrowseList::store_with_labels`), borrowed so a refresh of a large
@@ -169,11 +169,13 @@ pub(in crate::ui::views) fn artist_list_summary(
     }
 }
 
-/// The browse row an album becomes: its display title (`<artist> - <title>`, or the title alone
-/// when the artist is empty; see [`Album::display_title`]), its release year (when known) and total
-/// running time ([`album_row_label`]; `--:--` when the source supplied no songs), and the
-/// current-track flag. Albums are never the currently playing row, so the flag is always false.
-/// [`super::scrollable_list_element`] supplies the press message from the row's position and list epoch.
+/// The browse row an album becomes: its display title (`<artist> - <title>`,
+/// or the title alone when the artist is empty; see [`Album::display_title`]),
+/// its release year (when known) and total running time ([`album_row_label`];
+/// `--:--` when the source supplied no songs), and the current-track flag.
+/// Albums are never the currently playing row, so the flag is always false.
+/// [`super::scrollable_list_element`] supplies the press message from the
+/// row's position and list epoch.
 ///
 /// `cached_title` and `cached_label` are the title and running time the loaded
 /// list stored for this row (see `BrowseList::store_with_row_text`), borrowed
