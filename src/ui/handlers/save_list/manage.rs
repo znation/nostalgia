@@ -493,18 +493,7 @@ pub(in crate::ui) fn saved_list_copy_resynced(
         .is_some_and(|index| player.saved_playlists[index].song_ids == ids)
         && player.saved_playlist_remotes.get(name).map(String::as_str) == Some(old_id);
     if !still_current {
-        let delete_id = new_id.clone();
-        let report_id = new_id;
-        let stored_name = name.to_string();
-        return query_into(
-            &player.apple_music_service,
-            move |service| async move { service.delete_playlist(&delete_id).await },
-            move |result| Message::SaveListOldCopyRemoved {
-                name: stored_name,
-                old_id: report_id,
-                result,
-            },
-        );
+        return remove_remote_copy(player, name.to_string(), new_id);
     }
     player
         .saved_playlist_remotes
@@ -512,18 +501,7 @@ pub(in crate::ui) fn saved_list_copy_resynced(
     if new_id == old_id {
         return Task::none();
     }
-    let delete_id = old_id.to_string();
-    let report_id = old_id.to_string();
-    let stored_name = name.to_string();
-    query_into(
-        &player.apple_music_service,
-        move |service| async move { service.delete_playlist(&delete_id).await },
-        move |result| Message::SaveListOldCopyRemoved {
-            name: stored_name,
-            old_id: report_id,
-            result,
-        },
-    )
+    remove_remote_copy(player, name.to_string(), old_id.to_string())
 }
 
 /// Formats the copy resync's failure report: names the saved list and the

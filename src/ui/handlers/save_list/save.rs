@@ -240,20 +240,33 @@ pub(in crate::ui) fn save_list_synced(
         }
     }
     match removal {
-        Some((name, old_id)) => {
-            let delete_id = old_id.clone();
-            query_into(
-                &player.apple_music_service,
-                move |service| async move { service.delete_playlist(&delete_id).await },
-                move |result| Message::SaveListOldCopyRemoved {
-                    name,
-                    old_id,
-                    result,
-                },
-            )
-        }
+        Some((name, old_id)) => remove_remote_copy(player, name, old_id),
         None => Task::none(),
     }
+}
+
+/// The copy-cleanup half of a save or resync as a task: delete the remote
+/// playlist `old_id` and report the outcome through
+/// [`Message::SaveListOldCopyRemoved`], naming the saved list `name`.
+///
+/// A save's superseded or displaced create and a resync's stale or replaced
+/// copy all remove exactly one unreferenced playlist this way; the reply only
+/// logs a failure ([`save_list_old_copy_removed`]) and schedules nothing.
+pub(in crate::ui) fn remove_remote_copy(
+    player: &WinampPlayer,
+    name: String,
+    old_id: String,
+) -> Task<Message> {
+    let delete_id = old_id.clone();
+    query_into(
+        &player.apple_music_service,
+        move |service| async move { service.delete_playlist(&delete_id).await },
+        move |result| Message::SaveListOldCopyRemoved {
+            name,
+            old_id,
+            result,
+        },
+    )
 }
 
 /// The remove half of a save's remote-copy cleanup settled: a failure is
