@@ -136,10 +136,10 @@ pub(super) fn test_generation() -> RequestGeneration {
 /// A fresh player over the shared three-song stepping album
 /// ([`stepping_songs`]) with `current` recorded as the shared state's
 /// current track — the starting shape the Next/Previous wiring tests step
-/// from. The stepping, shuffle, Ctrl-click, scroll, row-pitch and screen tests
-/// all build this same `test_player`-plus-fixture setup; they differ in the
-/// starting track (or its absence) and, on the shuffle tests, the shared
-/// Shuffle flag, so it lives here once.
+/// from. The stepping, shuffle, Ctrl-click, scroll, row-pitch, screen and
+/// browse-context tests all build this same `test_player`-plus-fixture setup;
+/// they differ in the starting track (or its absence) and, on the shuffle
+/// tests, the shared Shuffle flag, so it lives here once.
 pub(super) fn player_stepping_from(current: Option<&str>) -> (WinampPlayer, Arc<Mutex<AppState>>) {
     let (mut player, state) = test_player();
     player.songs.items = stepping_songs();
@@ -499,9 +499,10 @@ pub(super) async fn drive_task(task: Task<Message>, what: &str, mut check: impl 
 /// Drives `task` to completion and returns its single output message — the
 /// message the iced runtime would deliver. [`drive_task`] hands a task's
 /// output to a callback for inspection; tests that must feed that output back
-/// through `update` — the stale-reply, browse, saved-list, flat-list,
-/// shortcut and play-completion tests — instead need the message itself, so
-/// the capture-and-return plumbing lives here once. `what` names the task
+/// through `update` — the stale-reply, browse, browse-context, loading, search,
+/// saved-list, flat-list, recently-added, recently-played, shortcut, shuffle
+/// and play-completion tests — instead need the message itself, so the
+/// capture-and-return plumbing lives here once. `what` names the task
 /// in `drive_task`'s timeout panic. Callers on a plain thread reach this
 /// through `futures::executor::block_on`, the same way the stepping tests
 /// drive `drive_task`.
