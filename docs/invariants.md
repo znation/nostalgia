@@ -1187,7 +1187,8 @@ binding or, with an empty value, unbind it. The action names are the settings ke
 `about`, `move-row-up`, `move-row-down`, `move-row-to-top`, `move-row-to-bottom`); a keysym is one
 character or a named key (`enter`, `backspace`, `delete`, `home`, `end`, `pageup`, `pagedown`,
 `up`, `down`, `left`, `right`, `f1`–`f12`) with optional `ctrl+`, `shift+`, `alt+`, and `logo+`
-prefixes. An override wins a collision with another action's untouched default, and once an
+prefixes; a character keysym is folded to ASCII lowercase, so `J` and `j` are the same chord and
+one cannot be claimed while the other is saved. An override wins a collision with another action's untouched default, and once an
 action is moved its old default chord publishes nothing — including the classic table's
 Shift-tolerant form of that chord (Shift+B after B, Ctrl+Shift+Up after Ctrl+Up), except where
 that shifted chord is itself another action's binding (Shift+V still fades out after Stop moves,
@@ -1221,6 +1222,8 @@ changed table is a new subscription.
 
 **Pinned by.**
 - `keysyms_parse_and_render_canonically` (in `src/settings/keymap.rs`)
+- `a_character_keysym_is_folded_to_lowercase` (in `src/settings/keymap.rs`)
+- `every_parsed_keysym_renders_back_to_itself` (in `src/settings/keymap.rs`)
 - `malformed_keysyms_are_rejected` (in `src/settings/keymap.rs`)
 - `an_empty_value_unbinds_and_a_bad_action_is_rejected` (in `src/settings/keymap.rs`)
 - `a_second_override_for_the_same_keysym_is_rejected` (in `src/settings/keymap.rs`)

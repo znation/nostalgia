@@ -721,7 +721,8 @@ the action names follow the classic keys — `next`, `previous`, `play`, `pause`
 `move-row-to-bottom` — and a keysym is one character or a named key (`enter`, `backspace`,
 `delete`, `home`, `end`, `pageup`, `pagedown`, `up`, `down`, `left`, `right`, `f1`–`f12`)
 optionally prefixed by `ctrl+`, `shift+`, `alt+`, and `logo+` (for example `key-next=j`,
-`key-volume-up=ctrl+shift+k`); a moved action stops answering its old key, an empty value unbinds
+`key-volume-up=ctrl+shift+k`); a character keysym is folded to lowercase, so `J` and `j` are the
+same chord. A moved action stops answering its old key, an empty value unbinds
 it (`key-next=`), and an unknown action, malformed keysym, or keysym another override already
 claims is skipped like every other malformed line, with its stderr line naming which rule it
 broke (and, for an already-claimed keysym, the action that holds it), leaving that action with

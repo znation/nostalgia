@@ -35,6 +35,10 @@ impl KeyChord {
     /// Parse a keysym: an optional `ctrl+`, `shift+`, `alt+`, and `logo+`
     /// prefix (any order) followed by one character or a named key. Returns
     /// `None` for an empty key, an unknown modifier or key, or a repeated `+`.
+    /// A character key is folded to ASCII lowercase, so `J` and `j` name the
+    /// same chord (and neither can be saved while the other is claimed); every
+    /// parsed chord's [`std::fmt::Display`] form parses back to the same
+    /// chord.
     pub(crate) fn parse(value: &str) -> Option<Self> {
         let mut parts = value.split('+');
         let key = parts.next_back()?;
@@ -455,7 +459,7 @@ fn parse_key(key: &str) -> Option<ChordKey> {
     let mut characters = key.chars();
     if let (Some(character), None) = (characters.next(), characters.next()) {
         if !character.is_whitespace() {
-            return Some(ChordKey::Character(character));
+            return Some(ChordKey::Character(character.to_ascii_lowercase()));
         }
         return None;
     }
@@ -534,6 +538,47 @@ mod tests {
             "shift+alt+up"
         );
         assert_eq!(KeyChord::parse("J").unwrap().to_string(), "j");
+    }
+
+    #[test]
+    fn a_character_keysym_is_folded_to_lowercase() {
+        // `J` and `j` are the same chord, so storing one when another action
+        // already claims the other is refused rather than producing two
+        // overrides the same key event matches (and a saved file reload would
+        // then reject).
+        assert_eq!(KeyChord::parse("J"), KeyChord::parse("j"));
+        assert_eq!(KeyChord::parse("Shift+J"), KeyChord::parse("shift+j"));
+        let mut keymap = Keymap::default();
+        assert!(keymap.set("next", "J").is_ok());
+        assert_eq!(
+            keymap.override_for("next"),
+            Some(&Some(KeyChord::parse("j").unwrap()))
+        );
+        assert_eq!(
+            keymap.set("play", "j"),
+            Err(KeyBindingProblem::AlreadyClaimed { action: "next" })
+        );
+    }
+
+    #[test]
+    fn every_parsed_keysym_renders_back_to_itself() {
+        for text in [
+            "j",
+            "J",
+            "ctrl+shift+delete",
+            "Shift+Alt+up",
+            "cmd+a",
+            "control+f12",
+            "arrowleft",
+            "logo+ß",
+        ] {
+            let chord = KeyChord::parse(text).expect("the keysym must parse");
+            assert_eq!(
+                KeyChord::parse(&chord.to_string()),
+                Some(chord),
+                "{text:?} must render as a keysym that parses back to itself"
+            );
+        }
     }
 
     #[test]
