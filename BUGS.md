@@ -37,6 +37,44 @@ The re-fire is structural, not chance: `applyStageFixUp` in `src/run/run-stage.t
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
 
+### A re-sign-in leaves the previous account's Albums, Songs, or search rows on screen (found by the security role 2026-12-12)
+
+**Symptom.** When a browser sign-in replaces the stored `MusicKit` session with a different
+account's, a child browse level or search result list that was already loaded keeps showing the
+previous account's rows. The Artists list and the showing root flat list are refetched, but
+`CurrentView::Songs` and `CurrentView::Albums` (and any active search, which also lives in the
+shared songs buffer) are not, so the user signed in as B sees and can play, save, or append A's
+songs until they navigate Back and reopen the level.
+
+**Reproduce.** Load a non-empty Songs (or Albums) view under account A, then drive the panel's
+flow as the browse-cache tests do: `Message::SignInAgain`, store account B's session with
+`AppleMusicService::seed_session`, then `Message::SignInAgainFinished(Ok(()))`. Before the fix
+`player.current_view` is still `CurrentView::Songs`, `player.songs.items` still holds A's rows,
+and no songs fetch is issued; `session_ready_refetches_only_the_flat_list_showing`
+(`src/ui/tests/library_view_tests.rs`) pins that a child stays as it was. The search variant is
+the same with `search_active` set: the success arm's `flat` match is skipped for an active
+search, so its result rows also survive.
+
+**Cause.** `handlers::browse::sign_in::sign_in_again` clears the offline `browse_cache` and the
+remote-playlist map before the flow, and reply binding drops any fetch that lands after the
+session changes, but neither touches rows already stored in the `BrowseList` buffers.
+`sign_in_again_finished(Ok)` then calls `handlers::browse::lists::session_ready`, whose `flat`
+match refetches only the root flat views (and only when no search is active);
+`CurrentView::Songs` and `CurrentView::Albums` fall through to `Task::none()`. Those buffers are
+rendered directly by the browse view under the unchanged view, so they are a cross-account
+information sink until the user leaves the level.
+
+**Fix sketch.** On a successful session change, either reset a showing child/search to Artists
+after clearing the shared `songs`/`albums` buffers, or reissue the child's origin fetch (Album,
+Artist, All Albums, Recently Added, playlist, group, or search) against the new session. The
+first is small but changes navigation after re-authentication; the second preserves the user's
+place but must handle an origin row the new library no longer holds. Either way the fix needs a
+test that starts with a loaded child/search under A, completes a sign-in to B, and proves A's
+rows are neither shown nor reachable from the showing level. `docs/invariants.md`'s Settings
+persistence / Browse reply freshness sections and `docs/usage.md`'s sign-in description should be
+updated with the chosen behavior.
+
+
 ## Fixed
 
 ### A play committed while the boot's signed-out Recently Played restore was in flight was saved as the list's oldest (found in the latent-bug hunt) — fixed 2026-12-11 by the bugfix role
