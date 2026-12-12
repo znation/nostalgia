@@ -59,3 +59,182 @@ pub(crate) fn read_bounded(
     }
     Ok(bytes)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    fn scratch_dir(label: &str) -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("the clock is after the epoch")
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "nostalgia-regular-file-{label}-{}-{nanos}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&root).expect("the scratch directory is creatable");
+        root
+    }
+
+    /// A reader that records whether anything tried to read it and always
+    /// fails, so a read the caller should never issue is visible.
+    struct NeverRead {
+        attempted: Arc<AtomicBool>,
+    }
+
+    impl Read for NeverRead {
+        fn read(&mut self, _buffer: &mut [u8]) -> io::Result<usize> {
+            self.attempted.store(true, Ordering::SeqCst);
+            Err(io::Error::other(
+                "read_bounded read past the length refusal",
+            ))
+        }
+    }
+
+    /// A reader that yields `bytes`, then fails with `cause`, so a read error
+    /// after partial data exercises the read loop's propagation.
+    struct BytesThenError {
+        bytes: Vec<u8>,
+        position: usize,
+        cause: String,
+    }
+
+    impl Read for BytesThenError {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            if self.position == self.bytes.len() {
+                return Err(io::Error::other(self.cause.clone()));
+            }
+            let remaining = &self.bytes[self.position..];
+            let taken = remaining.len().min(buffer.len());
+            buffer[..taken].copy_from_slice(&remaining[..taken]);
+            self.position += taken;
+            Ok(taken)
+        }
+    }
+
+    // A regular file opens, and the handle and metadata returned describe the
+    // bytes the caller will read: the metadata comes from the opened handle,
+    // so its length is that file's own.
+    #[test]
+    fn open_regular_file_returns_the_opened_file_and_its_metadata() {
+        let root = scratch_dir("regular");
+        let path = root.join("browse-cache.json");
+        let written = "{\"artists\": []}";
+        std::fs::write(&path, written).expect("the fixture is writable");
+
+        let (mut file, metadata) =
+            open_regular_file(&path, "not expected").expect("a regular file opens");
+
+        let mut contents = String::new();
+        file.read_to_string(&mut contents)
+            .expect("the returned handle reads the file");
+        assert_eq!(contents, written);
+        assert!(metadata.is_file());
+        assert_eq!(metadata.len(), written.len() as u64);
+        std::fs::remove_dir_all(&root).expect("the scratch directory is removable");
+    }
+
+    // A path that names a directory is not a regular file, and the refusal
+    // carries the caller's own text so each surface (settings, cache, skin)
+    // keeps the wording its report promises.
+    #[test]
+    fn open_regular_file_refuses_a_directory_with_the_callers_message() {
+        let root = scratch_dir("directory");
+        let path = root.join("settings.ini");
+        std::fs::create_dir(&path).expect("the fixture directory is creatable");
+
+        let error = open_regular_file(&path, "the cache path is not a regular file")
+            .expect_err("a directory must be refused");
+
+        assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
+        assert_eq!(
+            error.to_string(),
+            "the cache path is not a regular file",
+            "the refusal must carry the caller's wording"
+        );
+        std::fs::remove_dir_all(&root).expect("the scratch directory is removable");
+    }
+
+    // A missing path is an open failure, not a non-regular refusal: the
+    // settings loader treats a missing file as a first run while a refused
+    // type is unreadable, so the kinds must stay distinct.
+    #[test]
+    fn open_regular_file_propagates_a_missing_path() {
+        let root = scratch_dir("missing");
+        let path = root.join("absent.json");
+
+        let error = open_regular_file(&path, "the cache path is not a regular file")
+            .expect_err("a missing path must not open");
+
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+        std::fs::remove_dir_all(&root).expect("the scratch directory is removable");
+    }
+
+    // A reported length over the cap is refused before the reader is touched,
+    // so a device that overstates its size costs no read and the error is the
+    // caller's own oversized report, not a generic read failure.
+    #[test]
+    fn read_bounded_refuses_a_reported_length_over_the_cap_without_reading() {
+        let attempted = Arc::new(AtomicBool::new(false));
+        let oversized_calls = Arc::new(AtomicUsize::new(0));
+        let reader = NeverRead {
+            attempted: Arc::clone(&attempted),
+        };
+        let calls = Arc::clone(&oversized_calls);
+
+        let error = read_bounded(reader, 5, 4, move || {
+            calls.fetch_add(1, Ordering::SeqCst);
+            io::Error::new(io::ErrorKind::InvalidData, "cache has more than 4 bytes")
+        })
+        .expect_err("a reported length over the cap must be refused");
+
+        assert!(
+            !attempted.load(Ordering::SeqCst),
+            "the reader must not be read"
+        );
+        assert_eq!(oversized_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert_eq!(error.to_string(), "cache has more than 4 bytes");
+    }
+
+    // The cap is inclusive: a reported length equal to it is read whole, and
+    // a shorter file beneath the cap reads to end of file.
+    #[test]
+    fn read_bounded_reads_up_to_the_cap_whole() {
+        let at_cap = read_bounded(io::Cursor::new(vec![b'a'; 4]), 4, 4, || {
+            io::Error::new(io::ErrorKind::InvalidData, "unexpected refusal")
+        })
+        .expect("a file exactly at the cap is allowed");
+        assert_eq!(at_cap, vec![b'a'; 4]);
+
+        let short = read_bounded(io::Cursor::new(vec![b'b'; 2]), 2, 4, || {
+            io::Error::new(io::ErrorKind::InvalidData, "unexpected refusal")
+        })
+        .expect("a file under the cap is allowed");
+        assert_eq!(short, vec![b'b'; 2]);
+    }
+
+    // A read that fails after returning some bytes is reported as that error,
+    // not as a short or truncated success, so the caller can tell an
+    // unreadable file from a smaller one.
+    #[test]
+    fn read_bounded_propagates_a_read_error() {
+        let reader = BytesThenError {
+            bytes: b"ab".to_vec(),
+            position: 0,
+            cause: "disk failure".to_string(),
+        };
+
+        let error = read_bounded(reader, 0, 8, || {
+            io::Error::new(io::ErrorKind::InvalidData, "unexpected refusal")
+        })
+        .expect_err("a failing read must not look like a complete one");
+
+        assert_eq!(error.kind(), io::ErrorKind::Other);
+        assert_eq!(error.to_string(), "disk failure");
+    }
+}
