@@ -83,6 +83,11 @@ pub(crate) enum Message {
     // by `AppState::nudge_volume`.
     VolumeUp,
     VolumeDown,
+    // Balance-key nudges: one `views::BALANCE_STEP` left or right, clamped
+    // by `AppState::set_balance` through `AppState::nudge_balance`; schedules
+    // no work.
+    BalanceLeft,
+    BalanceRight,
     // The mouse wheel's vertical direction over the player panels: positive
     // raises the volume, negative lowers it, and zero is a no-op. The browse
     // list is deliberately outside the area that publishes it, so its own

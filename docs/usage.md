@@ -528,7 +528,9 @@ seek slider, in the Now Playing bar or the shade strip, seeks five seconds forwa
 a roll over the balance slider moves the balance by one step, and a roll over the equalizer's
 preamp or a band moves that gain by one step; over the browse list the wheel keeps scrolling the
 list instead. The balance slider sets its stereo
-balance; a drag moving back toward the middle snaps to exact center within 10% of it. While a volume
+balance; a drag moving back toward the middle snaps to exact center within 10% of it. Shift+Left
+and Shift+Right nudge the balance one slider step left or right, showing the same `Balance:`
+readout as a wheel roll over the slider. While a volume
 or balance slider is dragged, the LCD shows its level (`Volume: 72%`,
 `Balance: 31% Left`) in place of the title until release; an equalizer band or preamp drag does
 the same (`EQ: 60HZ +3 DB`, `Preamp: -12 DB`), and dragging the seek slider shows the target
@@ -667,7 +669,7 @@ the action names follow the classic keys — `next`, `previous`, `play`, `pause`
 `play-url`, `save-list`,
 `visualization-window`,
 `open-selected`, `open-browse-context`, `back`, `remove-selected`, `scroll-top`, `scroll-bottom`, `scroll-page-down`,
-`scroll-page-up`, `reload-library`, `volume-up`, `volume-down`, `seek-backward`, `seek-forward`,
+`scroll-page-up`, `reload-library`, `volume-up`, `volume-down`, `balance-left`, `balance-right`, `seek-backward`, `seek-forward`,
 `search`, `first-track`, `last-track`, `reverse-browse`, `randomize-browse`, `window-shade`,
 `jump-time`, `stop-after-current`, `remove-all`, `move-browse-selection-up`,
 `move-browse-selection-down`, `about`, `move-row-up`, `move-row-down`, `move-row-to-top`, and

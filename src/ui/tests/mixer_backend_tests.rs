@@ -127,11 +127,19 @@ fn balance_messages_forward_to_the_audio_backend() {
     assert_message_schedules_no_work(&mut player, Message::BalanceChange(f32::NAN));
     assert_eq!(state.blocking_lock().balance(), 0.0);
 
+    assert_message_schedules_no_work(&mut player, Message::BalanceRight);
+    assert_eq!(state.blocking_lock().balance(), views::BALANCE_STEP);
+
+    assert_message_schedules_no_work(&mut player, Message::BalanceLeft);
+    assert_eq!(state.blocking_lock().balance(), 0.0);
+
     assert_eq!(
         recording.calls(),
         vec![
             AudioCall::SetBalance(-0.4),
             AudioCall::SetBalance(1.0),
+            AudioCall::SetBalance(0.0),
+            AudioCall::SetBalance(views::BALANCE_STEP),
             AudioCall::SetBalance(0.0),
         ]
     );

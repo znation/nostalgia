@@ -76,6 +76,20 @@ pub(in crate::ui) fn balance_wheel(player: &mut WinampPlayer, direction: f32) ->
     })
 }
 
+/// Shift+Left: nudges the balance one [`views::BALANCE_STEP`] toward the left
+/// through the same clamped setter and backend forward as a drag, and flashes
+/// the balance readout instead of setting `mixer_drag`.
+pub(in crate::ui) fn balance_left(player: &mut WinampPlayer) -> Task<Message> {
+    flash(player, views::MixerDrag::Balance);
+    mutate_balance(player, |state| state.nudge_balance(-views::BALANCE_STEP))
+}
+
+/// Shift+Right: nudges the balance one [`views::BALANCE_STEP`] toward the right.
+pub(in crate::ui) fn balance_right(player: &mut WinampPlayer) -> Task<Message> {
+    flash(player, views::MixerDrag::Balance);
+    mutate_balance(player, |state| state.nudge_balance(views::BALANCE_STEP))
+}
+
 /// The balance slider's drag: sets the stereo balance. A move toward center
 /// that lands near it snaps to exactly center (see
 /// [`crate::state::snap_balance_to_center`]); "toward" is judged against the
@@ -321,9 +335,9 @@ fn mutate_volume(player: &WinampPlayer, mutation: impl FnOnce(&mut AppState)) ->
 }
 
 /// Forwards the mutated state's clamped balance to the audio backend. The
-/// balance slider's drag uses this so a drag reaches the playing preview
-/// without restarting it; the lock-mutate-forward shape is
-/// [`mutate_and_forward`]'s.
+/// balance handlers — the slider's drag, the wheel roll, and the two balance
+/// keys — all use this so a change reaches the playing preview without
+/// restarting it; the lock-mutate-forward shape is [`mutate_and_forward`]'s.
 fn mutate_balance(player: &WinampPlayer, mutation: impl FnOnce(&mut AppState)) -> Task<Message> {
     mutate_and_forward(player, MixerSetting::Balance, mutation)
 }

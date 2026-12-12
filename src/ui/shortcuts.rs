@@ -43,6 +43,8 @@ use crate::settings::keymap::{ACTIONS, ChordKey, KeyChord, Keymap};
 /// (Play/Pause, Play, Pause, Stop, Next track, and Previous track) to their
 /// transport messages: Play, Pause, Stop, Next, and Previous match the
 /// on-screen controls and classic letters, while Play/Pause is its own toggle.
+/// Plain Left and Right seek five seconds, plain Up and Down nudge the volume,
+/// and Shift+Left and Shift+Right nudge the stereo balance one slider step.
 /// The window subscription's normal mode routes events through
 /// [`message_for_with`], which consults this table for every action the user
 /// did not rebind, so the classic key-to-message table lives here once. With
@@ -323,6 +325,8 @@ fn action_message(action: &str) -> Option<Message> {
         "reload-library" => Some(Message::ReloadLibrary),
         "volume-up" => Some(Message::VolumeUp),
         "volume-down" => Some(Message::VolumeDown),
+        "balance-left" => Some(Message::BalanceLeft),
+        "balance-right" => Some(Message::BalanceRight),
         "seek-backward" => Some(Message::SeekBackward),
         "seek-forward" => Some(Message::SeekForward),
         "search" => Some(Message::FocusSearch),

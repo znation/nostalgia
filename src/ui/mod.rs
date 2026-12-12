@@ -242,6 +242,8 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::BalanceChange(balance) => handlers::mixer::balance_change(player, balance),
         Message::VolumeUp => handlers::mixer::volume_up(player),
         Message::VolumeDown => handlers::mixer::volume_down(player),
+        Message::BalanceLeft => handlers::mixer::balance_left(player),
+        Message::BalanceRight => handlers::mixer::balance_right(player),
         Message::VolumeWheel(direction) => handlers::mixer::volume_wheel(player, direction),
         Message::BalanceWheel(direction) => handlers::mixer::balance_wheel(player, direction),
         Message::EqPreampWheel(direction) => handlers::mixer::eq_preamp_wheel(player, direction),

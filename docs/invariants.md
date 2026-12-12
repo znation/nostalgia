@@ -1103,7 +1103,7 @@ binding or, with an empty value, unbind it. The action names are the settings ke
 (`previous`, `play`, `pause`, `stop`, `fade-out`, `next`, `repeat`, `shuffle`, `always-on-top`,
 `time-display`, `equalizer-panel`, `library-panel`, `preferences`, `jump-file`, `play-url`, `save-list`, `visualization-window`, `open-selected`, `back`, `remove-selected`,
 `scroll-top`, `scroll-bottom`, `scroll-page-down`, `scroll-page-up`, `reload-library`,
-`volume-up`, `volume-down`, `seek-backward`, `seek-forward`, `search`, `first-track`,
+`volume-up`, `volume-down`, `balance-left`, `balance-right`, `seek-backward`, `seek-forward`, `search`, `first-track`,
 `last-track`, `reverse-browse`, `randomize-browse`, `window-shade`, `jump-time`,
 `stop-after-current`, `remove-all`, `move-browse-selection-up`, `move-browse-selection-down`,
 `about`, `move-row-up`, `move-row-down`, `move-row-to-top`, `move-row-to-bottom`); a keysym is one
@@ -2829,6 +2829,33 @@ balance, preamp, and band wrappers nest inside; the flash is held by
 - `volume_wheel_message_zeroes_a_horizontal_only_roll` (in `src/ui/views/tests/transport.rs`)
 - `volume_wheel_nudges_by_one_slider_step_and_ignores_zero` (in `src/ui/tests/volume_input_tests.rs`)
 - `volume_wheel_clamps_at_the_ends` (in `src/ui/tests/volume_input_tests.rs`)
+
+## Balance keys
+
+**Guarantee.** Shift+Left and Shift+Right move the balance by exactly one `views::BALANCE_STEP`
+toward the left or right through `AppState::nudge_balance` and the same clamped setter and
+audio-backend forward as a balance drag, so the keyboard, the wheel, and the drag share one range
+and granularity. Each press also flashes the balance readout (`Balance: Center`,
+`Balance: 1% Right`, `Balance: 100% Left`) in the LCD title's place for `MIXER_FLASH_TICKS`
+marquee ticks and leaves `WinampPlayer::mixer_drag` alone. Repeated presses clamp at `-1.0` and
+`1.0`. The plain arrows keep their seek and volume roles, and a `key-balance-left=` or
+`key-balance-right=` row moves or unbinds the action through the configurable keymap, with a
+moved action's old Shift+arrow chord publishing nothing.
+
+**Enforced by.** `balance-left` and `balance-right` in `src/settings/keymap.rs`; `shortcuts::action_message`
+and `shortcuts::message_for_with` in `src/ui/shortcuts.rs`; `Message::BalanceLeft` and
+`Message::BalanceRight` in `src/ui/message.rs`; `handlers::mixer::{balance_left, balance_right}`
+in `src/ui/handlers/mixer.rs`; and `AppState::nudge_balance` in `src/state.rs`.
+
+**Pinned by.**
+- `message_for_maps_shift_arrows_to_the_balance` (in `src/ui/shortcuts/tests.rs`)
+- `a_saved_balance_chord_replaces_shift_left` (in `src/ui/shortcuts/tests.rs`)
+- `balance_keys_nudge_by_one_slider_step` (in `src/ui/tests/balance_input_tests.rs`)
+- `balance_keys_show_the_side_in_the_title_s_place_for_four_ticks` (in `src/ui/tests/balance_input_tests.rs`)
+- `repeated_balance_keys_clamp_at_both_ends` (in `src/ui/tests/balance_input_tests.rs`)
+- `balance_messages_forward_to_the_audio_backend` (in `src/ui/tests/mixer_backend_tests.rs`)
+- `nudge_balance_moves_by_the_delta_and_clamps` (in `src/state/tests.rs`)
+- `nudge_balance_with_a_nan_delta_falls_to_center_like_set_balance` (in `src/state/tests.rs`)
 
 ## Seek wheel
 

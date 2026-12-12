@@ -263,6 +263,14 @@ pub(crate) const ACTIONS: &[ActionDef] = &[
         defaults: &[chord(named("down"))],
     },
     ActionDef {
+        name: "balance-left",
+        defaults: &[shifted(named("left"))],
+    },
+    ActionDef {
+        name: "balance-right",
+        defaults: &[shifted(named("right"))],
+    },
+    ActionDef {
         name: "seek-backward",
         defaults: &[chord(named("left"))],
     },

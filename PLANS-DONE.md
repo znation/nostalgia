@@ -5,6 +5,88 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Nudge the stereo balance with Shift+Left and Shift+Right (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** The balance slider moves only by drag, by a wheel roll over it, or through the remote
+`--balance` command, so a keyboard user can nudge the volume (up/down arrows) and seek
+(left/right) but cannot change the stereo balance, though Winamp 2.x binds Shift+Left and
+Shift+Right to it. Add those two chords as the keyboard balance nudge: each press moves the
+balance one slider step (`views::BALANCE_STEP`, `0.01`) toward left or right through the same
+clamped setter and audio-backend forward as a drag, shows the existing `Balance: Center`,
+`Balance: 1% Right`, or `Balance: 1% Left` readout in the LCD title's place for the usual four
+marquee ticks, and is a normal configurable action, so a `key-balance-left=` or
+`key-balance-right=` row in the settings file can move or unbind it. Nothing else changes: the
+plain arrows keep their seek and volume roles, and the slider's drawing and center detent are
+untouched.
+
+**Approach.**
+
+- `src/settings/keymap.rs`: add `ActionDef`s named `balance-left` and `balance-right` beside
+  `volume-down`, with `defaults: &[shifted(named("left"))]` and
+  `defaults: &[shifted(named("right"))]`. Joining `ACTIONS` gives them the standard override,
+  move, and unbind behavior; the keysym parser already reads `shift+left` and `shift+right`.
+- `src/ui/shortcuts.rs`: in `action_message`, map `"balance-left"` and `"balance-right"` to the
+  new messages beside `"volume-up"`/`"volume-down"`, and list Shift+Left/Right in the module
+  doc's binding summary. The default chords resolve through `ACTIONS` in `bound_action` before
+  `classic_message_for`, so the classic table's plain Left/Right seek arms stay unchanged and no
+  second Shift+arrow arm is added to `shortcut`.
+- `src/ui/message.rs`: add `BalanceLeft` and `BalanceRight` beside `VolumeUp`/`VolumeDown`,
+  documented as one `views::BALANCE_STEP` toward that side, clamped by `AppState::set_balance`,
+  and scheduling no work.
+- `src/ui/mod.rs`: dispatch both messages to the new handlers.
+- `src/state.rs`: add `AppState::nudge_balance(delta)` beside `nudge_volume`, calling
+  `set_balance(self.balance + delta)`; update `set_balance`'s and `nudge_volume`'s doc comments
+  so their writer lists name it.
+- `src/ui/handlers/mixer.rs`: add `balance_left` and `balance_right` that flash
+  `views::MixerDrag::Balance` and `mutate_balance` with `state.nudge_balance(-views::BALANCE_STEP)`
+  and `+views::BALANCE_STEP`. Update the `mutate_balance` doc comment and `views::BALANCE_STEP`'s
+  comment, which today name only the drag and wheel as callers.
+- Tests. `src/ui/shortcuts/tests.rs`: Shift+Left/Right map to `Message::BalanceLeft`/
+  `BalanceRight`, plain Left/Right still map to the seek messages, and Shift+Up/Down still map to
+  the volume messages; with a `Keymap` setting `balance-left` to `ctrl+shift+k`, Ctrl+Shift+K
+  maps to `BalanceLeft` while Shift+Left maps to nothing, and an empty value unbinds it the same
+  way. New `src/ui/tests/balance_input_tests.rs` (registered in `src/ui/tests/mod.rs`): from
+  center, each message moves the balance by exactly `views::BALANCE_STEP` in its direction, the
+  LCD draws the matching `Balance: 1% Right`/`Balance: 1% Left` readout and the title returns
+  after four marquee ticks, and repeated presses clamp at `1.0`/`-1.0`. Extend
+  `balance_messages_forward_to_the_audio_backend` in `src/ui/tests/mixer_backend_tests.rs` so each
+  key forwards its `SetBalance` value like a drag. `src/state/tests.rs`: `nudge_balance` moves by
+  its delta and clamps at both ends, with a NaN delta landing at center, mirroring
+  `nudge_volume_moves_by_the_delta_and_clamps`.
+- `docs/usage.md`: in the keyboard paragraph beside the arrow-key sentence, say Shift+Left and
+  Shift+Right nudge the balance one slider step left or right and show the same `Balance:` readout
+  as a wheel roll; add `balance-left` and `balance-right` to the configurable action list beside
+  `volume-up`/`volume-down`.
+- `docs/invariants.md`: add `balance-left` and `balance-right` to `## Configurable keymap`'s
+  action list, and add a `## Balance keys` section after `## Volume wheel` stating the guarantee
+  (one `BALANCE_STEP` per press through the same clamped setter and backend forward as a drag, the
+  `Balance:` readout held for `MIXER_FLASH_TICKS`, plain arrows unchanged, override/unbind through
+  the keymap), its enforcers, and the new tests.
+
+**Files touched.** `src/settings/keymap.rs`, `src/ui/shortcuts.rs`, `src/ui/shortcuts/tests.rs`,
+`src/ui/message.rs`, `src/ui/mod.rs`, `src/state.rs`, `src/state/tests.rs`,
+`src/ui/handlers/mixer.rs`, `src/ui/tests/balance_input_tests.rs`, `src/ui/tests/mod.rs`,
+`src/ui/tests/mixer_backend_tests.rs`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With the player window focused and the balance centered, one Shift+Right stores `0.01` and one
+  Shift+Left stores `-0.01`; the LCD replaces the title with `Balance: 1% Right` or
+  `Balance: 1% Left`, and the title returns after four marquee ticks.
+- Repeating Shift+Right clamps the stored balance and the backend at `1.0`
+  (`Balance: 100% Right`), and Shift+Left at `-1.0` (`Balance: 100% Left`); no value outside
+  `[-1.0, 1.0]` is stored, and each press forwards exactly the stored value to the audio backend
+  through the same `SetBalance` call a drag makes.
+- Plain Left/Right still seek five seconds, plain Up/Down still nudge the volume, and
+  Shift+Up/Down, the Ctrl/Alt/Logo chords, and the keypad digits map exactly as before.
+- A `key-balance-left=ctrl+shift+k` row moves the action: Ctrl+Shift+K nudges the balance left and
+  Shift+Left publishes nothing; `key-balance-left=` unbinds it the same way; a row naming
+  `balance-left` or `balance-right` is accepted instead of reported as an unknown action.
+- The balance slider's drawing, center detent, and persisted `balance=` field behave as they do
+  for a drag; no new chrome appears, so no screenshot comparison changes.
+- `docs/usage.md` and `docs/invariants.md` describe the binding, the readout, and the keymap
+  action names; `make check` passes.
+
 ### Queue the Jump to File highlight with an `Enqueue` button (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** The Jump to File panel (plain `J`) can only play the highlighted row immediately; queueing a

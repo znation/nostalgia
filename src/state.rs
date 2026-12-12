@@ -368,7 +368,7 @@ impl AppState {
     /// Stores `balance`, clamped to `[-1.0, 1.0]` with NaN mapped to center
     /// by [`clamp_balance`]. The field is private and this is its only writer,
     /// so the clamped invariant holds no matter which caller (today, the UI's
-    /// `BalanceChange` arm) sets it.
+    /// `BalanceChange` arm and [`AppState::nudge_balance`]) sets it.
     pub fn set_balance(&mut self, balance: f32) {
         self.balance = clamp_balance(balance);
     }
@@ -379,6 +379,14 @@ impl AppState {
     /// the slider share one granularity and one clamp.
     pub fn nudge_volume(&mut self, delta: f32) {
         self.set_volume(self.volume + delta);
+    }
+
+    /// Moves the balance by `delta`, clamped to the valid range by
+    /// [`AppState::set_balance`]. The UI's Shift+Left and Shift+Right arms call
+    /// this with `-views::BALANCE_STEP` and `+views::BALANCE_STEP`, so the
+    /// keyboard and the slider share one granularity and one clamp.
+    pub fn nudge_balance(&mut self, delta: f32) {
+        self.set_balance(self.balance + delta);
     }
 }
 

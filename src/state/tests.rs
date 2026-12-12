@@ -446,6 +446,30 @@ fn set_balance_maps_nan_to_center() {
     assert_eq!(state.balance(), 0.0);
 }
 
+#[test]
+fn nudge_balance_moves_by_the_delta_and_clamps() {
+    let mut state = AppState::default();
+
+    state.nudge_balance(0.25);
+    assert_eq!(state.balance(), 0.25);
+    state.nudge_balance(-0.25);
+    assert_eq!(state.balance(), 0.0);
+
+    state.nudge_balance(2.0);
+    assert_eq!(state.balance(), 1.0);
+    state.nudge_balance(-3.0);
+    assert_eq!(state.balance(), -1.0);
+}
+
+#[test]
+fn nudge_balance_with_a_nan_delta_falls_to_center_like_set_balance() {
+    let mut state = AppState::default();
+    state.set_balance(0.5);
+
+    state.nudge_balance(f32::NAN);
+    assert_eq!(state.balance(), 0.0);
+}
+
 // `set_balance` is a mutation `assert_keeps_track_and_volume` cannot guard,
 // because balance is not a field that helper holds constant. Its three
 // tests above assert only the stored balance, so a regression that also

@@ -373,6 +373,53 @@ fn message_for_maps_the_arrow_keys() {
 }
 
 #[test]
+fn message_for_maps_shift_arrows_to_the_balance() {
+    assert_maps!(Key::Named(key::Named::ArrowLeft), Modifiers::SHIFT => Message::BalanceLeft);
+    assert_maps!(Key::Named(key::Named::ArrowRight), Modifiers::SHIFT => Message::BalanceRight);
+    // The plain arrows keep their seek and volume roles, and Shift+Up/Down
+    // still nudge the volume.
+    assert_maps!(Key::Named(key::Named::ArrowLeft), Modifiers::NONE => Message::SeekBackward);
+    assert_maps!(Key::Named(key::Named::ArrowRight), Modifiers::NONE => Message::SeekForward);
+    assert_maps!(Key::Named(key::Named::ArrowUp), Modifiers::SHIFT => Message::VolumeUp);
+    assert_maps!(Key::Named(key::Named::ArrowDown), Modifiers::SHIFT => Message::VolumeDown);
+}
+
+#[test]
+fn a_saved_balance_chord_replaces_shift_left() {
+    let mut keymap = Keymap::default();
+    assert!(keymap.set("balance-left", "ctrl+shift+k").is_ok());
+    assert!(matches!(
+        message_for_with(
+            &keymap,
+            key_pressed(
+                Key::Character("k".into()),
+                Modifiers::CTRL | Modifiers::SHIFT
+            )
+        ),
+        Some(Message::BalanceLeft)
+    ));
+    assert!(
+        message_for_with(
+            &keymap,
+            key_pressed(Key::Named(key::Named::ArrowLeft), Modifiers::SHIFT)
+        )
+        .is_none(),
+        "Shift+Left must stop answering after the move"
+    );
+
+    let mut unbound = Keymap::default();
+    assert!(unbound.set("balance-left", "").is_ok());
+    assert!(
+        message_for_with(
+            &unbound,
+            key_pressed(Key::Named(key::Named::ArrowLeft), Modifiers::SHIFT)
+        )
+        .is_none(),
+        "an empty value must unbind the balance-left default"
+    );
+}
+
+#[test]
 fn message_for_maps_enter_to_open_selected() {
     for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
         assert_maps!(Key::Named(key::Named::Enter), modifiers => Message::OpenSelected);
