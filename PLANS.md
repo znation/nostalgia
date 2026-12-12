@@ -117,6 +117,78 @@ is added.
 - `nostalgia --help` lists `--eq-preset <name>`, `README.md` and `docs/usage.md` name it, and
   `make check` passes.
 
+### Drive the Playlists context menu's `Delete list` row from the command line with `--delete-list` (planned 2026-12-11 by the plan role)
+
+**Goal.** The Playlists context menu's `Delete list` row has no remote command while its
+neighbours `Move list up` and `Move list down` have `--move-list-up` and `--move-list-down`. Add
+`--delete-list` (wire name `delete-list`) that publishes the existing
+`Message::DeleteSelectedSavedList`, so a script removes the selected saved list exactly as the menu
+row: on the Playlists view, when the selected row is a saved list's sentinel and a saved list still
+carries that row's name, it removes that saved list and its sentinel row, drops its recorded remote
+id, cancels a pending resolution of its ids, and persists the shortened `user_playlist=` lines.
+It schedules no fetch, Apple Music request, playback, panel, or view change. It is a no-op, without
+an error, with no selection, on a library playlist row, while another view is showing, and on a
+stale sentinel whose saved list is gone. No new message, key binding, setting, or persisted field
+is added.
+
+**Approach.**
+
+- `src/ipc/protocol.rs`: add `Command::DeleteList` beside `Command::MoveListDown`, documented like
+  its neighbours as running the context menu's `Delete list`; add the `line()` arm
+  `"delete-list"`, the `message()` arm `Message::DeleteSelectedSavedList`, and the `parse_line()`
+  arm `"delete-list" => Command::DeleteList`. Add it to the no-argument command list in
+  `parse_line`'s doc comment. The command takes no argument, so the existing extra-argument path is
+  what refuses a trailing word.
+- `src/cli.rs`: add `"--delete-list" => CliAction::Remote(Command::DeleteList)` beside
+  `--move-list-down`, and add the flag to `HELP_TEXT`'s remote-control block. The shared
+  `extra_or` path refuses a trailing word with a usage error and exit status 2, like
+  `--move-list-down`.
+- Tests. `src/ipc/tests.rs`: add `Command::DeleteList` to
+  `every_command_parses_back_from_its_wire_line`; add its mapping assertion to
+  `each_command_maps_to_its_player_message`; add `"delete-list now"` to
+  `an_unknown_or_malformed_line_is_refused`; add `refusal("ok delete-list\n", &
+  Command::DeleteList)` to `an_accepted_reply_is_not_a_refusal`. `src/cli.rs`: add the flag to
+  `remote_flags_parse_to_their_commands`, and
+  `help_text_names_every_flag_and_variable` (which reads `HELP_TEXT`); add an `ExtraArgument` case
+  for `--delete-list now` to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`.
+  `src/repo_hygiene.rs`: add `"--delete-list"` to `the_readme_documents_the_cli_flags`'s flag
+  list, and add the flag to `README.md`'s usage paragraph's flag run, so the hygiene test finds it
+  there.
+- Docs. `docs/usage.md`: add the flag to both remote flag lists (the `nostalgia --...` run and
+  the no-argument list), and extend the sentence that describes `move-list-up`/`move-list-down`
+  with one for `delete-list`: it removes the selected saved list and its Playlists row exactly like
+  the context menu's `Delete list`, one-shot and local, persisting the shortened `user_playlist=`
+  lines and dropping the deleted list's recorded remote id, touching no Apple Music playlist, and
+  a no-op off the Playlists view, on a library playlist row, with no selection, and on a stale
+  sentinel. `docs/invariants.md` `## Command line`'s remote-control guarantee records the
+  no-argument command and its `Message::DeleteSelectedSavedList` mapping; `## Browse row context
+  menu` names the remote `delete-list` command as another publisher of that message; and
+  `## Saved playlists`' delete sentence names the remote route beside the panel and context menu.
+
+**Files touched.** `src/ipc/protocol.rs`, `src/cli.rs`, `src/ipc/tests.rs`, `src/repo_hygiene.rs`,
+`README.md`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- In a running player showing Playlists with a saved list's sentinel row selected,
+  `nostalgia --delete-list` exits 0 and removes that saved list and its Playlists row; after a
+  reopen the settings file no longer holds that list's `user_playlist=` line, and the view stays
+  Playlists with playback unchanged. With a signed-in mirrored list, no Apple Music request is
+  made and the remote copy is left untouched.
+- Deleting a saved list whose ids are still resolving leaves the hidden songs buffer empty; the
+  late reply is dropped and does not switch the view back to Songs.
+- `nostalgia --delete-list` on another view, with no selection, on a library playlist row, and on
+  a sentinel whose saved list is gone exits 0 and leaves the saved lists, the Playlists rows, the
+  settings file, and the recorded remote ids unchanged.
+- `nostalgia --delete-list now` prints the usage error naming `--delete-list` and the extra word
+  and exits 2; `nostalgia --help` lists the flag; `README.md` names it; and the wire word
+  `delete-list extra` is refused by the listener rather than acted on.
+- `make check` passes.
+
+**Size.** One command variant, three match arms, one CLI arm and help line, three test additions
+plus two CLI test additions, the hygiene flag array, and doc prose — a few dozen lines.
+
 ## Done
 
 ### Vendor and register the pixel faces the chrome's text will render in (part 1/4 of the pixel-font split) (planned 2026-10-30 by the plan role) — done 2026-10-30 by the feature role
