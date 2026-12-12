@@ -82,10 +82,10 @@ Albums, Genres, Years, Composers, Recently Added, and Recently Played views. Win
 rolls the whole thing down to the title bar plus a compact transport strip.
 
 [docs/usage.md](docs/usage.md) is the full reference — what each part of the window does, every
-keyboard and mouse binding, the transient panels (`Sort`, `Alt+3` File info, `Ctrl+J` Jump to time,
-`J` Jump to File, `Play URL`, `Bookmarks`, `Preferences`, `Save list`, `ADD TO LIST`, `Save preset`,
-the `M` About panel), the right-click context menu on browse rows, the options menu, and how
-settings, Apple Music sign-in, and playback behave.
+keyboard and mouse binding, the transient panels (`Sort`, `Alt+3` File info, `Edit note`, `Ctrl+J`
+Jump to time, `J` Jump to File, `Play URL`, `Bookmarks`, `Preferences`, `Save list`, `Rename list`,
+`ADD TO LIST`, `Save preset`, `Rename preset`, the `M` About panel), the right-click context menu on
+browse rows, the options menu, and how settings, Apple Music sign-in, and playback behave.
 
 Two environment variables change how a launch behaves: `APPLE_MUSIC_DEVELOPER_TOKEN` starts the
 browser-based MusicKit sign-in, after which browse and search read your Apple Music library and
