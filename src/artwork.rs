@@ -232,15 +232,28 @@ fn fetch(url: &str) -> Result<Handle, ArtworkFailure> {
             ArtworkFailure::permanent(message)
         });
     }
-    let bytes =
-        read_capped_body(response.body_mut(), MAX_ARTWORK_BYTES, false).map_err(|error| {
-            let message = format!("artwork body could not be read: {error}");
-            match error {
-                crate::http::CappedBodyReadError::TooLong => ArtworkFailure::permanent(message),
-                crate::http::CappedBodyReadError::Io(_) => ArtworkFailure::transient(message),
-            }
-        })?;
+    let bytes = read_artwork_body(response.body_mut())?;
     accept_artwork_body(bytes)
+}
+
+/// Reads the cover-art body through the shared bounded download, naming the
+/// byte cap when the body is oversized.
+///
+/// [`read_capped_body`]'s own wording names no limit, and the File info
+/// panel's report is the only notice a missing cover gets, so this seam states
+/// the cap the way the REST and preview downloads do. A body past
+/// [`MAX_ARTWORK_BYTES`] is permanent — another open would only fetch the same
+/// oversized image again — while a failed read stays transient.
+fn read_artwork_body(body: &mut ureq::Body) -> Result<Vec<u8>, ArtworkFailure> {
+    read_capped_body(body, MAX_ARTWORK_BYTES, false).map_err(|error| match error {
+        crate::http::CappedBodyReadError::TooLong => ArtworkFailure::permanent(format!(
+            "artwork body is larger than the {} MiB cap",
+            MAX_ARTWORK_BYTES / (1024 * 1024)
+        )),
+        crate::http::CappedBodyReadError::Io(error) => {
+            ArtworkFailure::transient(format!("artwork body could not be read: {error}"))
+        }
+    })
 }
 
 /// Accepts a bounded artwork body only when its own header names a JPEG or PNG
@@ -427,6 +440,24 @@ mod tests {
         assert_eq!(cache.lock().entries.len(), 32);
         assert!(!cache.contains("https://example.test/0.jpg"));
         assert!(cache.contains("https://example.test/32.jpg"));
+    }
+
+    #[test]
+    fn read_artwork_body_names_the_cap_when_the_body_is_oversized() {
+        let cap = usize::try_from(MAX_ARTWORK_BYTES).expect("the cap fits a usize");
+        let mut body = ureq::Body::builder()
+            .mime_type("application/octet-stream")
+            .data(vec![0_u8; cap + 1]);
+        let error =
+            read_artwork_body(&mut body).expect_err("a body one byte over the cap is refused");
+        assert!(
+            !error.is_retryable(),
+            "an oversized body is a permanent miss"
+        );
+        assert_eq!(
+            error.to_string(),
+            "artwork body is larger than the 8 MiB cap"
+        );
     }
 
     #[test]
