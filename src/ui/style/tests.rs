@@ -77,7 +77,7 @@ fn chrome_text_input_style_active_is_raised_chrome() {
     assert_eq!(style.value, theme::button_text());
     assert_eq!(style.placeholder, theme::panel_edge_light());
     assert_eq!(style.selection, theme::title_blue());
-    assert_eq!(style.border.color, theme::panel_edge_light());
+    assert_eq!(style.border.color, theme::button_edge_light());
     assert_eq!(style.border.width, 1.0);
     assert_eq!(style.border.radius, 0.0.into());
 }
@@ -306,7 +306,7 @@ fn playlist_scrollable_style_sinks_the_well_and_raises_the_scroller() {
             rail.scroller.background,
             Background::Color(theme::button_face())
         );
-        assert_eq!(rail.scroller.border.color, theme::panel_edge_light());
+        assert_eq!(rail.scroller.border.color, theme::button_edge_light());
         assert_eq!(rail.scroller.border.width, 1.0);
     }
 

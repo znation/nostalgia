@@ -45,7 +45,7 @@ pub fn chrome_slider_style(status: slider::Status) -> slider::Style {
             },
             background: Background::Color(face),
             border_width: 1.0,
-            border_color: theme::panel_edge_light(),
+            border_color: theme::button_edge_light(),
         },
     }
 }
@@ -157,7 +157,7 @@ mod tests {
             Background::Color(theme::button_face())
         );
         assert_eq!(style.handle.border_width, 1.0);
-        assert_eq!(style.handle.border_color, theme::panel_edge_light());
+        assert_eq!(style.handle.border_color, theme::button_edge_light());
     }
 
     #[test]

@@ -134,22 +134,26 @@ pub fn toggle_button_style(on: bool, status: button::Status) -> button::Style {
 
 /// The chrome style for the library search box.
 ///
-/// The raised face and dark [`theme::button_text()`] value mirror [`chrome_button_style`]: resting
-/// and hovered stay raised, while focus sinks the face to [`theme::button_face_pressed()`] and
-/// reverses the edge to [`theme::panel_edge_dark()`], the same press the buttons use. iced's
-/// [`text_input::Style`] carries a single border color and no shadow, so the
-/// bevel's bottom-right dark half is not drawn. The placeholder uses the darker
-/// [`theme::panel_edge_light()`] so an empty box reads as empty, and the
-/// selection uses Winamp's selection blue [`theme::title_blue()`]. Pure, so the
+/// The raised face, near-white [`theme::button_edge_light()`] edge, and dark
+/// [`theme::button_text()`] value mirror [`chrome_button_style`]: resting and hovered stay raised,
+/// while focus sinks the face to [`theme::button_face_pressed()`] and reverses the edge to
+/// [`theme::panel_edge_dark()`], the same press the buttons use. iced's [`text_input::Style`]
+/// carries a single border color and no shadow, so the bevel's bottom-right dark half is not
+/// drawn. The placeholder uses the darker [`theme::panel_edge_light()`] so an empty box reads as
+/// empty, and the selection uses Winamp's selection blue [`theme::title_blue()`]. Pure, so the
 /// color rule is testable without building a widget.
 pub fn chrome_text_input_style(status: text_input::Status) -> text_input::Style {
     let focused = matches!(status, text_input::Status::Focused { .. });
-    let (top_left, _) = bevel_edges(!focused);
     let face = chrome_face(matches!(status, text_input::Status::Hovered), focused);
+    let border = if focused {
+        theme::panel_edge_dark()
+    } else {
+        theme::button_edge_light()
+    };
 
     text_input::Style {
         background: Background::Color(face),
-        border: square_border(top_left),
+        border: square_border(border),
         icon: theme::button_text(),
         placeholder: theme::panel_edge_light(),
         value: theme::button_text(),
@@ -228,8 +232,9 @@ pub fn playlist_row_style(status: button::Status) -> button::Style {
 /// field: the `container` paints the [`theme::playlist_background()`] well (black in the base
 /// skin, a pack's `NormalBG`) with the same dark-border + light-offset sunken edge
 /// [`chrome_button_style`] uses for its pressed state, both rails sit in
-/// [`theme::window_background()`] with a [`theme::button_face()`] scroller bordered light, and the
-/// touch `auto_scroll` overlay matches the well. Classic Winamp scrollbars give no hover/drag
+/// [`theme::window_background()`] with a [`theme::button_face()`] scroller carrying the near-white
+/// [`theme::button_edge_light()`] highlight, and the touch `auto_scroll` overlay matches the well.
+/// Classic Winamp scrollbars give no hover/drag
 /// feedback, so the style ignores the [`scrollable::Status`] iced passes. Pure, so the color rule
 /// is testable without building a widget.
 pub fn playlist_scrollable_style() -> scrollable::Style {
@@ -238,7 +243,7 @@ pub fn playlist_scrollable_style() -> scrollable::Style {
         border: square_border(theme::panel_edge_dark()),
         scroller: scrollable::Scroller {
             background: Background::Color(theme::button_face()),
-            border: square_border(theme::panel_edge_light()),
+            border: square_border(theme::button_edge_light()),
         },
     };
 
