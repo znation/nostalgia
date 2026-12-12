@@ -48,6 +48,7 @@ fn transport_error_over<T>(
 mod all_albums;
 mod library;
 mod paging;
+mod playlist_reads;
 mod playlist_writes;
 mod recently_added;
 mod recently_played;
