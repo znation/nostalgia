@@ -170,6 +170,140 @@ argument. No setting, key binding, persisted field, or panel flag is added or ch
 arms, one CLI argument action and exit arm, one remote message variant, additions to the ipc,
 cli, and UI test modules, and doc prose — a few hundred lines including tests.
 
+### Save the showing song list under a name from the command line with `--save-list-as <name>` (planned 2026-12-11 by the plan role)
+
+**Goal.** The Browse button row's `Save list` button, Ctrl+S, and the row context menu's
+`Save list` row open the naming panel, and `--save-list` only toggles that panel; no remote
+command saves the showing song list under a chosen name without opening it. Add `--save-list-as
+<name>` (wire `save-list-as <name>`) that saves the showing song list's song ids, in showing
+order, under the trimmed argument exactly as the Save list panel's `Save` button does: an
+existing saved list whose name matches ignoring ASCII case is replaced in place (its name as
+first saved, stored position, and recorded Apple Music id kept), otherwise the list is appended.
+A signed-in player also offers it to Apple Music through the panel's create path (the created
+playlist id is recorded and a displaced copy removed), while a signed-out player saves locally
+and sends nothing. It never opens or closes the Save list panel and leaves its typed name and
+rename target alone; a signed-in sync still sets the panel's note line and sync epoch exactly as
+a panel save does. It is a silent no-op that exits 0 when the showing view is not Songs, All
+Songs, or Recently Played, when that list is empty, loading, or failed, or when the name contains
+`:` or a line break (the settings line cannot carry either); the CLI and listener refuse a
+missing, blank, or control-character name as their other named commands do. No setting, key
+binding, or persisted field is added; the shared persist sweep writes the `user_playlist=` lines.
+
+**Approach.**
+
+- `src/ui/handlers/save_list/save.rs`: factor the commit half of `save_list_submitted` into a
+  private `fn commit_showing_list(player: &mut WinampPlayer, name: &str) -> Task<Message>`: read
+  `saveable_songs` and its ids in showing order, replace the case-insensitively matching saved
+  list in place or push a new one, call `refresh_saved_playlist_rows`, then return
+  `Task::none()` signed out (nothing is sent) or set `save_list_note` to
+  `SAVE_LIST_SYNC_SAVING_NOTE`, bump `save_list_sync_epoch`, and return `sync_into`'s task. Keep
+  `save_list_submitted`'s panel-open check, `naming::checked_name_or_note`, and its existing
+  `saveable_songs` guard, call the helper, and keep its signed-out close-and-clear-note step so
+  the panel's behavior is unchanged. Add `pub(in crate::ui) fn save_showing_list_as(player: &
+  mut WinampPlayer, name: &str) -> Task<Message>`: return `Task::none()` unless
+  `naming::checked_name(name)` accepts the name and `can_save_showing_list(player)` is true, then
+  call `commit_showing_list`. It never writes `save_list_open`, `save_list_name`, or
+  `rename_list_target`.
+- `src/ui/message.rs`: add `SaveListAsRemote(String)` beside `ToggleSaveList` and
+  `SaveListSubmitted`, documented as the remote-only save of the showing song list that leaves
+  the panel's open flag, box, and rename target alone.
+- `src/ui/mod.rs`: dispatch `Message::SaveListAsRemote(name)` to
+  `handlers::save_list::save_showing_list_as(player, &name)` beside the `SaveListSubmitted` arm.
+- `src/ipc/protocol.rs`: add `Command::SaveListAs(String)` beside `SaveList`; `line()` renders
+  `save-list-as {name}`, `message()` returns `Message::SaveListAsRemote(name.clone())`, and
+  `parse_line` routes it through `remainder_argument(trimmed, "save-list-as", "saved list
+  name", Command::SaveListAs)` in the whole-remainder block before the one-word grammar. Name
+  `save-list-as` in the whole-remainder and error doc lists, and note the missing-name and
+  control-character refusals.
+- `src/cli.rs`: add `CliAction::SaveListAsArgument(Option<String>)` beside the other named-list
+  argument variants, a `--save-list-as` arm beside `--save-list` returning
+  `save_list_as_action`, a `save_list_as_action` modelled on `open_list_action` (trim; refuse an
+  empty or control-character value; `extra_or`), and a `save_list_as_argument_text` in the same
+  two-line shape as `open_list_argument_text` ("--save-list-as needs a saved list name" /
+  "--save-list-as takes one non-blank saved list name with no control characters, not
+  {value:?}"). Add `--save-list-as <name>` beside `--save-list` in `HELP_TEXT`'s remote block.
+- `src/main.rs`: print `cli::save_list_as_argument_text(&value)` for the new `CliAction` variant
+  and exit 2, as the other named-list argument arms do.
+- Tests. `src/ipc/tests.rs`: add `Command::SaveListAs("Morning Drive".to_string())` to
+  `every_command_parses_back_from_its_wire_line`, its mapping to `Message::SaveListAsRemote` in
+  `each_command_maps_to_its_player_message`, and `a_save_list_as_line_without_a_name_is_refused`
+  mirroring `a_rename_list_line_without_a_name_is_refused`: bare and whitespace-only lines refuse
+  `save-list-as needs a saved list name`, a control character inside the name refuses, and a
+  padded `"save-list-as  Morning Drive"` line with surrounding spaces and a trailing newline
+  parses to that name while `save-list-asx` stays unknown.
+  `src/cli.rs`: add `--save-list-as "Morning Drive"` to `remote_flags_parse_to_their_commands`, a
+  trim/refusal test for missing, blank, and control-character names, the two error-text lines and
+  their flag/value spellings, and an `ExtraArgument` case for `["--save-list-as", "Morning
+  Drive", "extra"]` in `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`; the
+  existing `the_parser_and_help_text_name_the_same_flags`, `the_parser_and_wire_protocol_name_the_same_commands`,
+  and `the_readme_documents_the_cli_flags` cover the new help, wire, and README spellings.
+  `src/ui/tests/save_list_tests.rs`: add tests using `player_showing_songs`,
+  `player_showing_flat_songs`, and `signed_in_player_showing_songs`:
+  `save_showing_list_as_saves_the_showing_ids_without_the_panel` dispatches
+  `Message::SaveListAsRemote("  Morning Drive ".to_string())` on Songs and asserts one saved list
+  named `Morning Drive` holding the showing ids in order, with the panel closed and its box and
+  target untouched; a companion test covers the two flat lists;
+  `save_showing_list_as_replaces_the_named_list_in_place` starts with `Morning Drive` followed by
+  another list and saves under `morning drive`, asserting only the first list's ids change and
+  its stored name, position, and remote id stay; and
+  `save_showing_list_as_is_a_noop_for_every_refused_case` dispatches a colon name, a line-break
+  name, a non-song view, an empty list, a loading list, and a failed list, asserting the saved
+  lists and panel fields are unchanged and no task is scheduled. One signed-in test mirrors
+  `a_signed_in_save_posts_once_and_reports_the_created_playlist` through the remote message and
+  asserts one POST carrying the name and ids and the recorded created-playlist id. One of the
+  songs tests also dispatches the matching `Command`'s `message()` through the player's update,
+  pinning the wire-to-message route.
+- Docs. `README.md` and `docs/usage.md` add `--save-list-as <name>` to their remote flag runs.
+  `docs/usage.md`'s command line section describes the save of the showing ids under the trimmed
+  name, the case-insensitive replace keeping the stored name and position, the signed-in Apple
+  Music offer, the silent no-op off the three song lists, on an empty/loading/failed list, and
+  for a colon or line-break name, that no panel opens or changes, and the
+  missing/blank/control-character usage error; its Save list panel prose notes the remote route.
+  `docs/invariants.md` `## Saved playlists` gets a bullet for `save_showing_list_as` sharing
+  `commit_showing_list` with the panel (remote only, panel untouched, same replace/append and
+  sync) and **Pinned by** entries for the new tests; `## Command line` stops saying the
+  naming-panel commands take no argument, names `save-list-as` as a whole-remainder command, its
+  `Message::SaveListAsRemote` mapping, and the missing-name/control-character refusal.
+
+**Files touched.** `src/ui/handlers/save_list/save.rs`, `src/ui/message.rs`, `src/ui/mod.rs`,
+`src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`, `src/main.rs`,
+`src/ui/tests/save_list_tests.rs`, `README.md`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With a player on Songs showing `song-0` then `song-1` and no saved lists,
+  `nostalgia --save-list-as "  Morning Drive  "` exits 0; the saved lists hold exactly one list
+  named `Morning Drive` whose ids are `song-0`, `song-1` in that order, while the showing rows,
+  current view, selection, playback, and a closed Save list panel stay as they were.
+- The same command on All Songs and on Recently Played saves that flat list's ids; on Artists,
+  Albums, or another non-song view, on an empty, loading, or failed song list, and with a name
+  containing `:` or a line break, it exits 0 and leaves the saved lists, the recorded remote
+  ids, the settings file, and every panel field exactly as they were.
+- With saved lists `Morning Drive` (`a`) then `Evening Drive` (`b`), saving under `morning drive`
+  while two different songs show replaces `Morning Drive`'s ids in place: `Morning Drive` keeps
+  its stored name, position, and remote id, `Evening Drive` is untouched, and after relaunch the
+  settings file's `user_playlist=` lines show the new ids for the first and the old ids for the
+  second.
+- Signed in, a remote save issues one create POST carrying the name and the showing ids and
+  records the created playlist id against the saved list, through the same create/replace path
+  a panel save uses; signed out it issues no request.
+- With the Save list panel open in rename mode holding a typed name and target, a remote save
+  changes neither `save_list_open`, `save_list_name`, nor `rename_list_target`; a signed-in sync
+  may set the panel's note line and sync epoch exactly as a panel save does, and the next open
+  clears the note.
+- `nostalgia --save-list-as`, a whitespace-only name, and a name containing a control character
+  print the two-line usage error naming `--save-list-as` and exit 2; `nostalgia --save-list-as
+  Morning extra` reports `extra` as an unexpected argument after `--save-list-as` and exits 2;
+  the listener refuses a bare `save-list-as` and a control-character name, and accepts
+  `save-list-as Morning Drive`.
+- `nostalgia --help` lists `--save-list-as <name>`, `README.md` and `docs/usage.md` name it, and
+  `make check` passes.
+
+**Size.** One shared commit helper and one remote handler, one message and dispatch arm, one
+command variant and three match arms, one CLI variant, parser, error text and help line, five
+handler-test additions plus the ipc and CLI test additions, and doc prose — a few dozen lines
+plus tests.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
