@@ -5,6 +5,42 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A re-sign-in success test expects a during-flow remote playlist id to survive while the security test requires the same id dropped (found by the improve role 2026-12-12) — fixed 2026-12-12 by the bugfix role
+
+**Symptom.** `cargo test --locked` fails in
+`ui::tests::sign_in_tests::a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save`:
+after `Message::SignInAgainFinished(Ok(()))` it expects
+`saved_playlist_remotes["Morning Drive"] == Some("playlist-9")`, but the map is empty. The
+security regression test
+`ui::tests::saved_list_remote_copy_tests::a_save_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_remote_id`
+requires that same during-flow id to be dropped, and passes. Both cannot pass.
+
+**Reproduce.** `cargo test --locked -- a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save`
+(fails) and `cargo test --locked -- a_save_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_remote_id`
+(passes) on main's tip; the same failure reproduces with this run's code files reverted to `HEAD`.
+
+**Suspected cause.** The security fix in `6a8f1f1d` made
+`handlers::browse::sign_in::sign_in_again_finished`'s success arm clear
+`saved_playlist_remotes` again, because a save reply landing while the old session is still
+stored records the previous account's playlist id. The later robustness test in `6343532a` was
+written to the opposite contract (the during-flow id survives). Its insertion also happens
+before `seed_session`, so the id it expects to keep names the old account, not the new one.
+The test expectation (or, if new-account ids recorded after `seed_session` must survive, the
+handler's clear behind a session generation) is the place to fix this; the security behavior
+currently wins in code and in the other test.
+
+**Fix.** No source change was needed: commit `997224b1` (ci) had already corrected the stale
+test and its pin. It renamed the test to
+`a_successful_re_sign_in_drops_the_snapshot_and_the_flows_recorded_id`, flipped its assertions to
+the security contract (empty map after success, and a persisted save point with no remote id),
+and added `a_save_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_remote_id` to the
+`docs/invariants.md` pin list. The handler's second clear remains at
+`src/ui/handlers/browse/sign_in.rs:81`, and the invariant prose already says a success clears the
+map. This entry was stale against that fix.
+
+**Validation gap:** none — the existing suite reproduced and confirmed the failure before
+`997224b1`; the renamed test and the security test both pin the corrected behavior and pass.
+
 ### A successful re-sign-in clears a mid-flow save's remote playlist id while a coverage test still requires it kept (found by the plan role 2026-12-12) — fixed 2026-12-12 by the bugfix role
 
 **Symptom.** `make check` is red on main: `ui::tests::sign_in_tests::a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save`

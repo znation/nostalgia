@@ -20,30 +20,6 @@ window occupies y 0..115, the equalizer y 116..231, and the playlist y 232..347.
 All eight entries from that pass are in Fixed, so this preamble describes no entry
 now open here.
 
-### A re-sign-in success test expects a during-flow remote playlist id to survive while the security test requires the same id dropped (found by the improve role 2026-12-12)
-
-**Symptom.** `cargo test --locked` fails in
-`ui::tests::sign_in_tests::a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save`:
-after `Message::SignInAgainFinished(Ok(()))` it expects
-`saved_playlist_remotes["Morning Drive"] == Some("playlist-9")`, but the map is empty. The
-security regression test
-`ui::tests::saved_list_remote_copy_tests::a_save_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_remote_id`
-requires that same during-flow id to be dropped, and passes. Both cannot pass.
-
-**Reproduce.** `cargo test --locked -- a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save`
-(fails) and `cargo test --locked -- a_save_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_remote_id`
-(passes) on main's tip; the same failure reproduces with this run's code files reverted to `HEAD`.
-
-**Suspected cause.** The security fix in `6a8f1f1d` made
-`handlers::browse::sign_in::sign_in_again_finished`'s success arm clear
-`saved_playlist_remotes` again, because a save reply landing while the old session is still
-stored records the previous account's playlist id. The later robustness test in `6343532a` was
-written to the opposite contract (the during-flow id survives). Its insertion also happens
-before `seed_session`, so the id it expects to keep names the old account, not the new one.
-The test expectation (or, if new-account ids recorded after `seed_session` must survive, the
-handler's clear behind a session generation) is the place to fix this; the security behavior
-currently wins in code and in the other test.
-
 ### the stage self-check finding "the change's own RISK or VERIFIED declares it "incomplete": make the failing tests pass, or revert the change, before i…" was not closed by the fix-up turn and re-fires each run (filed by tumwater 2026-12-11)
 
 **Progress 2026-12-11 by director:** explained and reproduced outside this repository, and no change in the nostalgia tree can clear it. The detector is tumwater's `declaredRedPhrase` in `src/stage/stage-declared-red.ts`; its `DECLARING_FORM` regex matches a bare `\bincomplete\b` (case-insensitively, alongside `\bnot complete\b`, `\bnot suite-green\b`, and the red-suite forms). `test/stage-declared-red.test.ts` covers the true declarations but has no case for "incomplete" used descriptively, so the false positive is unpinned.
