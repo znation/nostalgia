@@ -605,6 +605,8 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_queued_clear_returns_while_the_worker_is_blocked_and_reads_no_rows` (in `src/settings/cache/tests.rs`)
 - `a_queued_write_returns_before_the_worker_can_take_a_held_cache_lock` (in `src/settings/cache/tests.rs`)
 - `a_queued_write_returns_while_its_worker_stays_inside_the_file_write` (in `src/settings/cache/tests.rs`)
+- `a_cache_without_a_writer_still_writes_on_the_calling_thread` (in `src/settings/cache/tests.rs`)
+- `a_cache_without_a_writer_still_clears_on_the_calling_thread` (in `src/settings/cache/tests.rs`)
 - `cache_clear_lock_failure_report_names_the_file_the_cost_and_the_still_clear` (in `src/settings/cache/tests.rs`)
 - `a_sign_in_flow_drops_the_previous_accounts_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
 - `a_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_rows_cached` (in `src/ui/tests/browse_cache_tests.rs`)

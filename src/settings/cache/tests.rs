@@ -1195,3 +1195,53 @@ fn a_queued_write_returns_while_its_worker_stays_inside_the_file_write() {
     assert_eq!(read, vec![uncached_artist_count()]);
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+// A cache whose background writer could not start keeps `writer: None`
+// (`with_path` reports the refusal and returns the cache). Its writes must
+// fall back to the caller's thread instead of being lost. `worker_driver` is
+// exactly that shape: the same path and snapshot with no writer attached.
+#[test]
+fn a_cache_without_a_writer_still_writes_on_the_calling_thread() {
+    let root = scratch_dir("no-writer-write");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini"))).worker_driver();
+
+    cache.write_level(LEVEL_ARTISTS, &artists());
+
+    let read: Vec<Artist> = cache
+        .read_level(LEVEL_ARTISTS)
+        .expect("the fallback write publishes the level before returning");
+    assert_eq!(read, vec![uncached_artist_count()]);
+    assert_eq!(
+        cache.write_count(),
+        1,
+        "the fallback must write the level, not drop the update"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// The clear's fallback: with no writer to queue it on, `clear` publishes the
+// empty file on the caller's thread and finishes, so reads consult the file
+// again and find nothing.
+#[test]
+fn a_cache_without_a_writer_still_clears_on_the_calling_thread() {
+    let root = scratch_dir("no-writer-clear");
+    let seeded = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    seeded.write_level_blocking(LEVEL_ARTISTS, &artists());
+    let cache = seeded.worker_driver();
+
+    assert!(
+        cache.read_level::<Artist>(LEVEL_ARTISTS).is_some(),
+        "the seeded level must be on disk before the clear"
+    );
+    cache.clear();
+
+    assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
+    let bytes = std::fs::read(root.join(CACHE_FILE_NAME)).unwrap();
+    let file: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(
+        file,
+        serde_json::json!({}),
+        "the fallback clear publishes an empty cache file"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
