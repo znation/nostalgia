@@ -119,6 +119,96 @@ these tests; the pending known-tracks and OpenBrowseContext plans touch `browse_
 **Size.** Six adjacent tests plus their comments (about 270 lines) moved verbatim, one helper
 made `pub(super)`, imports, one module registration, and six doc pins.
 
+### Move the main-window shade state tests out of `window_tests.rs` into a focused `window_shade_tests.rs` (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ui/tests/window_tests.rs` (1,629 lines) still mixes the window ids, saved
+positions, always-on-top levels, transient panels, shade transitions, size restoration, docking,
+and quit deferral. One cohesive subject sits inside it: the main window's shaded state — the
+toggle and idempotent set, the measurement that captures the pre-shade size, stale measurements
+being dropped, and the boot restore that measures a saved shade and batches that with the saved
+always-on-top level. Give those tests a focused module and keep shrinking `window_tests.rs`. No
+production code and no test-body changes.
+
+**Ground truth verified this run.** The block is contiguous: it starts at
+`#[test] fn toggle_window_shade_flips_the_flag_and_measures_the_window`, immediately after the
+closing brace of `window_level_selects_always_on_top`, and runs through the closing brace of the
+private `async fn two_window_actions`, whose doc comment follows
+`window_id_resolved_batches_a_saved_level_with_a_restored_shade_measurement`; it ends immediately
+before `#[test] fn window_id_resolved_queries_the_main_window_position`. It holds seven tests —
+`toggle_window_shade_flips_the_flag_and_measures_the_window`,
+`set_window_shade_is_idempotent`, `window_shade_measured_stores_the_size_and_resizes`,
+`window_shade_measurement_after_unshade_is_ignored`,
+`a_late_measurement_cannot_overwrite_the_captured_size`,
+`window_id_resolved_measures_a_restored_shade`, and
+`window_id_resolved_batches_a_saved_level_with_a_restored_shade_measurement` — plus the
+`two_window_actions` helper, and every comment inside the span moves with the test it belongs to.
+`grep` finds one caller of `two_window_actions`, the batches test, so the helper moves with the
+block; `window_id_resolved_queries_the_main_window_position`, which stays behind, builds its own
+stream and never names it. Everything else the block uses (`test_player`,
+`player_with_window_id`, `update`, `assert_message_schedules_work`,
+`assert_message_schedules_no_work`, `await_or_timeout`, `TASK_TIMEOUT`, `Message`, `Task`) is
+reached through `mod.rs`'s `use super::*;` and its `use support::*;` glob, so `use super::*;`
+suffices and no visibility keyword changes. `grep` finds no entry for this split in `PLANS.md`,
+`PLANS-DONE.md`, `BUGS.md`, or `BUGS-FIXED.md`; `window_shade_tests.rs` does not exist; and the
+two pending plans touch `browse_context_tests.rs` and `preferences_tests.rs`, not
+`window_tests.rs`. Exactly two Pinned-by lines in `docs/invariants.md` name moved tests, both in
+`## Window shade`: `window_id_resolved_measures_a_restored_shade` and
+`window_id_resolved_batches_a_saved_level_with_a_restored_shade_measurement`.
+
+**Approach and files.**
+
+1. `src/ui/tests/window_tests.rs`: cut the one contiguous block from that first `#[test]` through
+the closing brace of `two_window_actions`, keeping every comment inside it (the notes that the
+pre-shade size is known once measured, that a second shade must stay shaded, that a stale
+measurement must neither record the size nor clamp the window, that a measurement from the first
+shade must not overwrite the captured size, and the `two_window_actions` doc comment). Leave
+every other test, helper, and comment in place; no helper visibility changes.
+2. Create `src/ui/tests/window_shade_tests.rs`: a `//!` doc naming the subject (the main
+window's shade transitions, pre-shade measurement, and boot restore), then `use super::*;`, then
+the cut block verbatim. No other import is needed; the helper's inner
+`use futures::StreamExt;` and the full-path `futures::executor::block_on` calls come with it.
+3. `src/ui/tests/mod.rs`: register `mod window_shade_tests;` between
+`mod window_quit_deferral_tests;` and `mod window_tests;`, keeping the declarations alphabetical.
+4. `docs/invariants.md`: retarget the two Pinned-by lines in `## Window shade` that name
+`window_id_resolved_measures_a_restored_shade` and
+`window_id_resolved_batches_a_saved_level_with_a_restored_shade_measurement` from
+`src/ui/tests/window_tests.rs` to `src/ui/tests/window_shade_tests.rs`. No other Pinned-by line
+or guarantee wording changes; the section's prose names messages and handlers, not this file.
+
+**Files touched.** `src/ui/tests/window_tests.rs`, `src/ui/tests/window_shade_tests.rs`,
+`src/ui/tests/mod.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/window_tests.rs` defines none of the seven named tests and no
+  `two_window_actions`, and its diff removes nothing else;
+  `window_id_resolved_queries_the_main_window_position` and every remaining test keep their
+  bodies.
+- `src/ui/tests/window_shade_tests.rs` defines exactly those seven tests plus the
+  `two_window_actions` helper, with their comments, `#[test]` attributes, names, inputs, and
+  assertions unchanged.
+- Behavior is unchanged: a stale `WindowShadeMeasured` landing after an unshade schedules no
+  work and leaves `unshaded_size` as `None`; a captured `800 x 600` survives a later `800 x 24`
+  measurement from a previous shade; a second `SetWindowShade(true)` stays shaded instead of
+  flipping the window open; and a boot with both a saved always-on-top level and a saved shade
+  emits both a `SetLevel` and a `GetSize` action for the resolved window id.
+- Test discovery lists each of the seven once under `ui::tests::window_shade_tests` with its
+  original leaf name, `make test-one TEST=window_shade` runs them, and every remaining
+  `window` test still runs.
+- Both moved Pinned-by lines in `docs/invariants.md` resolve to
+  `src/ui/tests/window_shade_tests.rs`, and no other Pinned-by line or guarantee wording
+  changes.
+- `make check` exits 0; production code, `docs/usage.md`, other test modules, and screenshots
+  are unchanged.
+
+**Size.** Seven adjacent tests plus their comments and one local helper (about 170 lines) moved
+verbatim, one module doc and registration, and two documentation retargets — no production code,
+no test logic, and no helper visibility change. Out of scope: the shade strip's rendering tests
+in `shade_tests.rs`, the persistence pins in `toggle_persist_tests.rs`, the About/Options/File
+info panel toggles, the playlist and visualization shade/resize tests, and the window ids,
+positions, levels, docking, and quit deferral tests. It edits no file the two waiting plans touch,
+so it runs independently of the browse-context and Preferences splits.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
