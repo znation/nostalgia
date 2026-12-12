@@ -152,7 +152,7 @@ the choice unblocks the bug entry's fix directly.
 
 **Context.** The Winamp-faithful surface is delivered and pinned: the OPTIONS menu rows, the
 footers (counts and totals per view), the remove/clear row operations, Sort/Reverse/Shuffle,
-the row moves (Alt+Up/Down, with the Alt+Shift+Up/Down edge move waiting in PLANS.md), both
+the row moves (Alt+Up/Down and the Alt+Shift+Up/Down edge move, both landed), both
 jump panels, the File info panel, the scale sliders and readouts, search matching over every
 displayed field, the shade strip, the mini transport, and settings persistence — each maps to
 an inventoried reference capture and is planned or landed (`PLANS-DONE.md`, `docs/usage.md`).
