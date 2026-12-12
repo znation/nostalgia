@@ -4092,9 +4092,9 @@ its internal id, whenever the id is in the known-track index:
   dragged position. The backend clamps that absolute seek to the preview length. A successful
   seek records the position optimistically and bumps `position_epoch`, so position and duration
   replies already in flight are dropped; a failed seek is logged and lets the next poll correct
-  the thumb. Stop and a new selection clear the length, any drag, and the reported position
-  through `reset_position_readout`, so the readout returns to the cleared state (`00:00` in
-  elapsed mode for a known track) rather than falling back to a reported position. The strip stays
+  the thumb. Stop, a new selection, and a Play URL submit clear the length, any drag, and the
+  reported position through `reset_position_readout`, so the readout returns to the cleared state
+  (`00:00` in elapsed mode for a known track) rather than falling back to a reported position. The strip stays
   blank and keeps its fixed height until the backend reports both a position and a positive preview
   length.
 - A number-prefixed artist/title line longer than `MARQUEE_WIDTH` characters is windowed by
@@ -4134,13 +4134,15 @@ formats the left-hand readout as chosen by `views::now_playing::TimeDisplay`, wh
 `playback_position` field on `WinampPlayer` stores the reply the `PlaybackPosition` handler
 received, which is stamped with `position_epoch`, and `WinampPlayer::readout_position` prefers an
 in-progress seek drag over that value so the large readout and the seek thumb share one position
-source; `reset_position_readout` bumps that epoch and clears the value on Stop and on a new
-selection. `pending_position_transitions` counts the backend transport transitions that are still in
-flight: every transport handler in `src/ui/handlers/playback.rs` that schedules one begins a
-transition, and the completion that reports that same transition ends it; while the count is nonzero
-the `handlers::playback::preview` poll handlers issue no query and its reply handlers store no
-reply. `AppleMusicService::play_track` stops the backend's previous preview when a selection has no
-preview URL. `views::now_playing::indicator::lcd_indicator_strip` draws
+source; `reset_position_readout` bumps that epoch and clears the value on Stop, on a new
+selection, and on a Play URL submit. `pending_position_transitions` counts the backend transport
+transitions that are still in flight: every transport handler in `src/ui/handlers/playback.rs` that
+schedules one begins a transition, and the completion that reports that same transition ends it;
+`handlers::play_url::play_url_submitted` begins one for its URL play, ended by its
+`play_url_settled` completion; while the count is nonzero the `handlers::playback::preview` poll
+handlers issue no query and its reply handlers store no reply. `AppleMusicService::play_track`
+stops the backend's previous preview when a selection has no preview URL.
+`views::now_playing::indicator::lcd_indicator_strip` draws
 `views::now_playing::indicator::LCD_INDICATOR_LABELS` down the LCD's left edge in a fixed-width
 column, coloring each letter through `views::now_playing::indicator::indicator_label_color` from
 the `views::now_playing::indicator::IndicatorModes` flags `views::view_now_playing` passes
@@ -4153,11 +4155,11 @@ and clamps the stored spectrum, and `views::now_playing::visualizer::now_playing
 draws its `ANALYZER_BINS` one-pixel-wide bars or scope markers inside the row
 `views::view_now_playing` places between the title and status rows. The `Spectrum` handler in `src/ui/handlers/playback/preview.rs` stores
 the reply under the same epoch and pending-transition guards as the position, format, and duration,
-`spectrum_tick` schedules the backend query, and `reset_position_readout` clears the bars on Stop
-and a new selection. `ui::subscriptions::subscriptions` subscribes `spectrum_ticks` only while
-`WinampPlayer::needs_spectrum_poll` reports that playback is running and shade mode has not put
-the bars out of every window's reach (a hidden visualizer still polls, and so does shade mode
-while a visualization window is open).
+`spectrum_tick` schedules the backend query, and `reset_position_readout` clears the bars on Stop,
+a new selection, and a Play URL submit. `ui::subscriptions::subscriptions` subscribes
+`spectrum_ticks` only while `WinampPlayer::needs_spectrum_poll` reports that playback is running
+and shade mode has not put the bars out of every window's reach (a hidden visualizer still polls,
+and so does shade mode while a visualization window is open).
 `views::now_playing::now_playing_number` resolves `KnownTrack::number`,
 `handlers::playback::track_selected` records the selecting row's 1-based number, and
 `views::now_playing::now_playing_row` draws it (separately when the line fits, inside the window
@@ -4180,19 +4182,20 @@ source's own total duration, and
 `views::now_playing::status::CHANNEL_LABELS`/`status::channel_label_color`/`status::now_playing_status_row`
 render them in the LCD's status row built by `views::view_now_playing`. The `PlaybackFormat` handler
 in `src/ui/handlers/playback/preview.rs` stores the reply beside the position under the same epoch
-and pending-transition guards, and `reset_position_readout` clears the format on Stop and a new
-selection; `position_tick` queries the position and the finished state on every tick, and the format
-and the preview's length only while each is still unknown. `views::seek_bar::seek_bar_value`
-resolves the thumb and scale from the position and the `playback_duration` field, and
-`views::view_seek_bar` builds the strip: a full-width
+and pending-transition guards, and `reset_position_readout` clears the format on Stop, a new
+selection, and a Play URL submit; `position_tick` queries the position and the finished state on
+every tick, and the format and the preview's length only while each is still unknown.
+`views::seek_bar::seek_bar_value` resolves the thumb and scale from the position and the
+`playback_duration` field, and `views::view_seek_bar` builds the strip: a full-width
 `Message::SeekPreviewChanged`/`Message::SeekPreviewReleased` slider when that scale exists, or an
 empty fixed-height stand-in otherwise. The `PlaybackDuration` handler stores that reply under the
 same epoch and pending-transition guards as the position and format, `seek_preview_changed` stores
 the drag without reaching the backend, and `seek_preview_released` calls
 `AppleMusicService::seek_output_to`, which forwards to `AudioOutput::seek_to`; the `duration` query
 reaches it through `AudioOutput::duration`. `reset_position_readout` clears the duration and the
-drag on Stop and a new selection, and `RodioOutput::seek_to`/`duration` query the worker, whose
-`RodioPlayer` records the decoded source's length and clamps each absolute seek to it.
+drag on Stop, a new selection, and a Play URL submit, and `RodioOutput::seek_to`/`duration` query
+the worker, whose `RodioPlayer` records the decoded source's length and clamps each absolute seek
+to it.
 
 The scrolling timer's stream is built by `ui::subscriptions::ticks::tick_stream` in `src/ui/subscriptions/ticks.rs`, and its
 thread starts through `spawn_marquee_thread` in `src/ui/subscriptions/marquee.rs`, which delegates
@@ -5411,11 +5414,11 @@ and the overlay assembly in `src/ui/screen/overlay.rs`.
 - `blank_submit_keeps_the_panel_open_and_plays_nothing` (in `src/ui/tests/play_url_tests.rs`)
 - `a_played_url_resets_the_position_readout_the_previous_song_filled` (in `src/ui/tests/play_url_tests.rs`)
 - `a_blank_submit_leaves_the_position_readout_alone` (in `src/ui/tests/play_url_tests.rs`)
-- `http_submit_keeps_the_panel_open_with_play_url_s_wording` (in `src/ui/tests/play_url_tests.rs`)
 - `submitted_with_the_panel_closed_is_a_noop` (in `src/ui/tests/play_url_tests.rs`)
 - `https_submit_plays_and_the_settled_success_closes_the_panel` (in `src/ui/tests/play_url_tests.rs`)
 - `http_submit_keeps_the_panel_open_with_play_url_s_wording` (in `src/ui/tests/play_url_tests.rs`)
 - `settled_after_the_panel_closed_is_a_noop` (in `src/ui/tests/play_url_tests.rs`)
+- `a_settle_after_the_panel_closed_still_ends_the_position_hold` (in `src/ui/tests/play_url_tests.rs`)
 - `a_settle_from_before_a_reopen_changes_nothing_in_the_new_session` (in `src/ui/tests/play_url_tests.rs`)
 - `settled_from_a_superseded_panel_session_or_submit_is_a_noop` (in `src/ui/tests/play_url_tests.rs`)
 - `settled_failure_keeps_the_panel_open_with_the_report` (in `src/ui/tests/play_url_tests.rs`)

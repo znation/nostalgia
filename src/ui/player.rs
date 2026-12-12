@@ -761,16 +761,17 @@ pub(in crate::ui) struct WinampPlayer {
     /// rather than the (possibly snapped) stored balance. Cleared on release.
     pub(in crate::ui) balance_drag_raw: Option<f32>,
     /// The playback transition counter. Each backend query carries its value;
-    /// `reset_position_readout` bumps it on a Stop or a new selection, so a
-    /// reply that was already in flight is dropped rather than restoring the
-    /// previous track's values.
+    /// `reset_position_readout` bumps it on a Stop, a new selection, or a Play
+    /// URL submit, so a reply that was already in flight is dropped rather
+    /// than restoring the previous track's values.
     pub(in crate::ui) position_epoch: u64,
     /// Backend transport transitions whose call has not yet completed. Every
-    /// handler that schedules one — Play, Pause, Play/Play-Pause, Stop, and a
-    /// selected track's play — increments it before scheduling its async
-    /// work, and the completion that reports that same transition
-    /// (`TransportSettled` for the transports, `TrackPlayed` for the play)
-    /// decrements it. The position poll waits for the count to reach zero, so
+    /// handler that schedules one — Play, Pause, Play/Play-Pause, Stop, a
+    /// selected track's play, and a Play URL submit — increments it before
+    /// scheduling its async work, and the completion that reports that same
+    /// transition (`TransportSettled` for the transports, `TrackPlayed` for
+    /// the play, `PlayUrlSettled` for the URL play) decrements it. The
+    /// position poll waits for the count to reach zero, so
     /// it cannot query a backend that still holds the previous player, and a
     /// completion belonging to some other transition cannot close that window
     /// early.

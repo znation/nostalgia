@@ -489,7 +489,9 @@ selected so typing replaces it (it is empty before any URL succeeds); type an `h
 press Enter (or the panel's `Save` button) to play it directly through the audio backend (a submit
 mid-fade ends the fade and restores the saved volume, like any other play), and a successful play
 stores that URL as the next open's seed, closes the panel, and clears the box (the Now Playing bar
-names the synthetic track `url:<url>`). The remote control's
+names the synthetic track `url:<url>`). A submit starts the readout over — the previous song's
+elapsed/total, status-row format, and seek bar clear, and the poll fills them again from the URL
+(or, for a refused URL, from the source still playing). The remote control's
 `--play-url <url>` opens this same panel seeded with the URL and submits it, so the remote route
 closes on success and keeps the panel open with the inline report on failure exactly like a typed
 URL, and a remote success updates the remembered URL the same way. A URL that answers

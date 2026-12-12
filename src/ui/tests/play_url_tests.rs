@@ -350,6 +350,31 @@ fn a_blank_submit_leaves_the_position_readout_alone() {
     assert_eq!(player.pending_position_transitions, 0);
 }
 
+// The submit's hold must end even when the user closed the panel while the
+// play was in flight: the settle is the only completion that will ever end
+// it, and the closed-panel branch must not skip that step.
+#[test]
+fn a_settle_after_the_panel_closed_still_ends_the_position_hold() {
+    let (_recording, mut player, _state) = player_with_play_url_open();
+    let _ = update(
+        &mut player,
+        Message::PlayUrlChanged("https://example.com/live".to_string()),
+    );
+
+    let task = update(&mut player, Message::PlayUrlSubmitted);
+    assert_eq!(player.pending_position_transitions, 1);
+    let _ = update(&mut player, Message::TogglePlayUrl);
+    assert!(!player.play_url_open);
+
+    let settled = futures::executor::block_on(task_output(task, "play url"));
+    let _ = update(&mut player, settled);
+    assert_eq!(
+        player.pending_position_transitions, 0,
+        "the closed panel's settle must still end the hold the submit began"
+    );
+    assert!(!player.play_url_open);
+}
+
 // A settled result for a panel the user closed while the task ran changes
 // nothing: it must not reopen the panel or clear a later session's state.
 #[test]
