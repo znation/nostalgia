@@ -666,11 +666,13 @@ store replaced cannot overwrite the played rows when its reply lands later. The 
 file, one `recently_played=` line of ids newest first, written only when non-empty; a blank,
 whitespace-only, or empty-token line leaves the field and the other lines alone, and repeated
 valid lines replace the field. The parse keeps only the newest 512 ids of the line and stops
-splitting past them, so a corrupted overlong line (a hand-edited file, a repeated-id tail) cannot
-seed a list longer than the player can ever show: a seed that long is never listed, so it keeps
-snapshot parity and would rewrite nothing, leaving the UI cloning it on every message and
-resolving every id at boot forever. 512 sits above the 100-row cap the restore applies, so a file
-the player wrote is never cut, and the next save writes only the kept ids, shrinking the line. An id carrying a `\r` or `\n` is written flattened to spaces,
+splitting past them, so a corrupted overlong line (a hand-edited file, a repeated-id tail) seeds
+at most 512 ids instead of as many as the 1 MiB read cap allows: the clone the player makes of
+the seed on every message and the one-at-a-time boot resolve stay bounded. 512 sits above the
+100-row cap the restore applies, and a save composes the player's own plays ahead of the seed (a
+mid-restore save's rows first, then the seed ids they do not already name), so the trim never
+drops an id the player's playing wrote; a later save writes only the kept ids, shrinking the
+line. An id carrying a `\r` or `\n` is written flattened to spaces,
 keeping the line-based file whole (the play seams have no naming panel to refuse at). A relaunch restores it: with no stored session and a non-empty
 seed, the boot resolves each saved id through the read-only `resolve_songs` (in save order, the
 reply's rows lining up with the ids) and records only the answerable rows through the same

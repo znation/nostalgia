@@ -26,15 +26,13 @@ use reports::Reports;
 /// repeated ids — would otherwise seed as many ids as the file's 1 MiB read cap
 /// allows. The player clones that whole list into the snapshot on every iced
 /// message while it holds the seed, and resolves every id one at a time at
-/// boot, so the UI crawls forever, and nothing ever rewrites the line shorter:
-/// a seed longer than the row cap can never be shown, so it keeps snapshot
-/// parity and saves nothing. Only the newest [`RECENTLY_PLAYED_LIMIT`] ids can
-/// ever be listed, so the parse drops the rest and stops splitting the line
-/// past them.
+/// boot, so the parse drops the rest and stops splitting the line past
+/// [`RECENTLY_PLAYED_LIMIT`]; both the clone and the boot walk stay bounded.
 ///
-/// The cap sits above the Recently Played row cap the player applies while it
-/// restores the list (the transport's own history limit), so no file the player
-/// itself wrote is ever cut here — pinned by
+/// The cap sits well above the 100-row cap the transport's history limit
+/// applies while the list is restored, and the save path composes the player's
+/// own plays ahead of the seed, so the trim never drops an id the player's
+/// playing wrote — pinned by
 /// `a_full_recently_played_list_the_player_wrote_survives_the_parse`.
 pub(super) const RECENTLY_PLAYED_LIMIT: usize = 512;
 
