@@ -81,6 +81,7 @@ pub(crate) enum OptionsRow {
     JumpTime,
     JumpFile,
     PlayUrl,
+    Bookmarks,
     Preferences,
     FileInfo,
     About,
@@ -89,7 +90,7 @@ pub(crate) enum OptionsRow {
 
 impl OptionsRow {
     /// Every row, in the menu's drawing order and the keyboard's move order.
-    pub(in crate::ui) const ALL: [Self; 26] = [
+    pub(in crate::ui) const ALL: [Self; 27] = [
         Self::AlwaysOnTop,
         Self::TimeDisplay,
         Self::Autoscroll,
@@ -112,6 +113,7 @@ impl OptionsRow {
         Self::JumpTime,
         Self::JumpFile,
         Self::PlayUrl,
+        Self::Bookmarks,
         Self::Preferences,
         Self::FileInfo,
         Self::About,
@@ -144,6 +146,7 @@ impl OptionsRow {
             Self::JumpTime => Message::OptionsChoice(OptionsChoice::JumpTime),
             Self::JumpFile => Message::OptionsChoice(OptionsChoice::JumpFile),
             Self::PlayUrl => Message::TogglePlayUrl,
+            Self::Bookmarks => Message::ToggleBookmarks,
             Self::Preferences => Message::TogglePreferences,
             Self::FileInfo => Message::OptionsChoice(OptionsChoice::FileInfo),
             Self::About => Message::ToggleAbout,

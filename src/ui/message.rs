@@ -943,6 +943,15 @@ pub(crate) enum Message {
     // or one already saved; otherwise the URL is appended and the panel shows
     // `Bookmarked`.
     BookmarkUrl,
+    // The OPTIONS menu's `Bookmarks...` row: flips the transient BOOKMARKS
+    // panel listing the saved stream URLs, each playable through the Play URL
+    // route or removable with its row's Delete. The flag is layout-only and
+    // never persisted.
+    ToggleBookmarks,
+    // A row's `Delete` button in the BOOKMARKS panel: removes the exact URL
+    // from the saved stream list, leaving the panel open and the other rows in
+    // order. No-op while the panel is closed.
+    DeleteBookmark(String),
     // One settled `play_url` call: on `Ok` a current play closes the panel and
     // clears the box, and the URL the call played becomes the last-played URL;
     // on `Err` the panel stays open with the error's text as its inline note,

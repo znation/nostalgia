@@ -18,13 +18,13 @@
 //! overlay the transient panels stack through, plus the naming panel the Save list, Rename
 //! list, Save preset, Play URL, and Edit note panels share),
 //! `file_info`, `jump_time`, `jump_file`, `save_list`, `add_to_list`, `save_preset`, `play_url`,
-//! `preferences`, `playlist` (the playlist editor window's title bar and shade strip), and
+//! `bookmarks`, `preferences`, `playlist` (the playlist editor window's title bar and shade strip), and
 //! `visualization` (the visualization window's field and title bar) — while the chrome
 //! helpers, slider specs, and track-length formatting the panels share ([`spacer`],
 //! [`labeled_button`], [`fixed_width_button`], [`chrome_text_input`], [`chrome_slider`], and
 //! [`format_track_time`]) live here. The transient overlays are `about`, `options`, `file_info`,
-//! `jump_time`, `jump_file`, `save_list`, `add_to_list`, `save_preset`, `play_url`, `preferences`,
-//! `sort_menu`, and `browse_context`.
+//! `jump_time`, `jump_file`, `save_list`, `add_to_list`, `save_preset`, `play_url`, `bookmarks`,
+//! `preferences`, `sort_menu`, and `browse_context`.
 
 use iced::{
     Color, Element, Length,
@@ -37,6 +37,7 @@ use crate::ui::{Message, style};
 
 mod about;
 mod add_to_list;
+mod bookmarks;
 mod browse;
 mod browse_context;
 mod equalizer;
@@ -62,6 +63,9 @@ mod visualization;
 
 pub use about::view_about_overlay;
 pub use add_to_list::{ADD_TO_LIST_INPUT_ID, view_add_to_list_overlay};
+#[cfg(test)]
+pub(crate) use bookmarks::bookmark_label;
+pub use bookmarks::view_bookmarks_overlay;
 pub(crate) use browse::artist_album_count_label;
 pub use browse::{
     BROWSE_LIST_ID, BROWSE_LIST_PADDING, BROWSE_PAGE_HEIGHT, BROWSE_ROW_HEIGHT, BROWSE_SEARCH_ID,

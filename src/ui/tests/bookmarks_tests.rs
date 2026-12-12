@@ -1,0 +1,190 @@
+//! The OPTIONS menu's `Bookmarks...` row and its BOOKMARKS panel: listing the
+//! saved stream URLs, playing one through the Play URL route, deleting one,
+//! and the panel's own toggling.
+
+use super::*;
+
+use crate::ui::layout_capture;
+
+/// A blank full-size base for an overlay-only layout capture.
+fn base<'a>() -> iced::Element<'a, Message> {
+    iced::widget::Space::new()
+        .width(iced::Length::Fill)
+        .height(iced::Length::Fill)
+        .into()
+}
+
+fn bookmarks_element<'a>(bookmarks: &[String]) -> iced::Element<'a, Message> {
+    views::view_bookmarks_overlay(base(), bookmarks)
+}
+
+// The label drops the scheme and clips a long URL, keeping exactly 28
+// characters even when it appends the ellipsis.
+#[test]
+fn bookmark_label_strips_the_scheme_and_clips_long_urls() {
+    assert_eq!(
+        views::bookmark_label("https://radio.example/live"),
+        "radio.example/live"
+    );
+
+    let exactly_28 = "abcdefghijklmnopqrstuvwx1234";
+    assert_eq!(exactly_28.chars().count(), 28);
+    assert_eq!(views::bookmark_label(exactly_28), exactly_28);
+
+    let longer = "abcdefghijklmnopqrstuvwx12345";
+    assert_eq!(longer.chars().count(), 29);
+    assert_eq!(
+        views::bookmark_label(longer),
+        "abcdefghijklmnopqrstuvwx123…"
+    );
+}
+
+// Opening the panel closes another transient panel and restores a shaded
+// window; the row toggles it closed again.
+#[test]
+fn opening_bookmarks_closes_other_panels_and_restores_a_shaded_window() {
+    let (mut player, _state) = player_with_window_id();
+    player.about_visible = true;
+    shade_with_known_size(&mut player);
+
+    let _ = update(&mut player, Message::ToggleBookmarks);
+
+    assert!(player.bookmarks_open);
+    assert!(!player.about_visible);
+    assert!(!player.shaded);
+    assert!(player.transient_panel_open());
+
+    let _ = update(&mut player, Message::ToggleBookmarks);
+    assert!(!player.bookmarks_open);
+    assert!(!player.transient_panel_open());
+}
+
+// Every saved URL draws one row by its clipped label, with a Delete button;
+// an empty list draws the empty note instead.
+#[test]
+fn the_bookmarks_panel_lists_every_saved_url_and_an_empty_note() {
+    let urls = vec![
+        "https://one.example/live".to_string(),
+        "https://two.example/stream".to_string(),
+    ];
+    let mut element = bookmarks_element(&urls);
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    for expected in [
+        "BOOKMARKS",
+        "one.example/live",
+        "two.example/stream",
+        "Delete",
+        "Close",
+    ] {
+        assert!(
+            texts.contains(&expected),
+            "the BOOKMARKS panel must draw {expected:?}: {texts:?}"
+        );
+    }
+
+    let empty: Vec<String> = Vec::new();
+    let mut element = bookmarks_element(&empty);
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.contains(&"No bookmarks"),
+        "an empty list must draw its note: {texts:?}"
+    );
+    assert!(
+        !texts.contains(&"Delete"),
+        "an empty list must draw no Delete button: {texts:?}"
+    );
+}
+
+// A row's play button publishes the saved URL through the remote Play URL
+// route, which is the same task a typed Play URL submit takes.
+#[test]
+fn playing_a_bookmark_row_publishes_play_url_remote() {
+    let url = "https://radio.example/live".to_string();
+    let urls = vec![url.clone()];
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element = bookmarks_element(&urls);
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    let bounds = capture.find("radio.example/live");
+    let point = iced::Point::new(bounds.center_x(), bounds.center_y());
+
+    let messages = layout_capture::click_at(element, &mut renderer, point);
+
+    assert!(
+        matches!(messages.as_slice(), [Message::PlayUrlRemote(played)] if played == &url),
+        "the play row must publish its URL: {messages:?}"
+    );
+}
+
+// Deleting one row removes only that URL, keeps the panel open with the other
+// rows in order, and the next save carries the shortened list.
+#[test]
+fn deleting_a_bookmark_removes_only_that_url_and_persists() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    let urls = vec![
+        "https://one.example/live".to_string(),
+        "https://two.example/stream".to_string(),
+        "https://three.example/stream".to_string(),
+    ];
+    player.bookmarks = urls.clone();
+    let _ = update(&mut player, Message::ToggleBookmarks);
+
+    let _ = update(
+        &mut player,
+        Message::DeleteBookmark("https://two.example/stream".to_string()),
+    );
+
+    assert!(player.bookmarks_open, "deleting keeps the panel open");
+    assert_eq!(
+        player.bookmarks,
+        vec![urls[0].clone(), urls[2].clone()],
+        "only the matching URL is removed, in saved order"
+    );
+
+    let _ = update(
+        &mut player,
+        Message::DeleteBookmark("https://unknown.example/live".to_string()),
+    );
+    assert_eq!(player.bookmarks, vec![urls[0].clone(), urls[2].clone()]);
+
+    let _ = update(&mut player, Message::ToggleTimeDisplay);
+    let snapshots = store.snapshots();
+    let last = snapshots.last().expect("the save point wrote a snapshot");
+    assert_eq!(last.bookmarks(), &[urls[0].clone(), urls[2].clone()]);
+}
+
+// The OPTIONS row sits directly after Play URL and publishes the panel's own
+// toggle.
+#[test]
+fn options_row_for_bookmarks_maps_to_toggle_bookmarks() {
+    let rows = OptionsRow::ALL;
+    let index = rows
+        .iter()
+        .position(|row| matches!(row, OptionsRow::Bookmarks))
+        .expect("Bookmarks is listed in OptionsRow::ALL");
+
+    assert!(matches!(rows[index - 1], OptionsRow::PlayUrl));
+    assert!(matches!(rows[index + 1], OptionsRow::Preferences));
+    assert!(matches!(rows[index].message(), Message::ToggleBookmarks));
+}
+
+// The panel starts closed, stays closed when saved bookmarks load at launch,
+// and is not persisted.
+#[test]
+fn bookmarks_is_closed_on_a_fresh_player() {
+    let (mut player, _state) = test_player();
+    assert!(!player.bookmarks_open);
+
+    let mut saved = Settings::default();
+    saved.set_bookmarks(vec!["https://radio.example/live".to_string()]);
+    player.adopt_saved_settings(saved);
+
+    assert!(!player.bookmarks_open);
+    assert_eq!(
+        player.bookmarks,
+        vec!["https://radio.example/live".to_string()]
+    );
+}

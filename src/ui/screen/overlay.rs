@@ -36,8 +36,8 @@ pub(in crate::ui) fn options_state(player: &WinampPlayer) -> views::OptionsState
 
 /// Draws at most one panel over `base`. The first visible panel in this order
 /// wins — About, the options menu, Preferences, the Edit note box, File info,
-/// Jump to time, Save list, Add to list, Save preset, Play URL, Sort, the browse context
-/// menu, Jump to File — and every panel is
+/// Jump to time, Save list, Add to list, Save preset, Play URL, Bookmarks, Sort,
+/// the browse context menu, Jump to File — and every panel is
 /// skipped while `player.shaded`
 /// holds. Jump to File also draws only over a list whose titles it can filter
 /// (`Songs`, `AllSongs`, `RecentlyPlayed`); a panel with nothing to show (no
@@ -139,6 +139,9 @@ pub(super) fn apply_overlays<'a>(
             &player.play_url_url,
             player.play_url_note.as_deref(),
         );
+    }
+    if player.bookmarks_open {
+        return views::view_bookmarks_overlay(base, &player.bookmarks);
     }
     if player.sort_menu_open {
         return views::view_sort_menu_overlay(base, &player.current_view);

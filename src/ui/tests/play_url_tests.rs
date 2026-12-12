@@ -47,8 +47,8 @@ fn toggle_play_url_closes_the_options_menu() {
 }
 
 // The OPTIONS row's message is the row's own toggle, wired through
-// OptionsRow::PlayUrl after Jump file and before Preferences, which precedes
-// File info.
+// OptionsRow::PlayUrl after Jump file and before Bookmarks, which precedes
+// Preferences and File info.
 #[test]
 fn play_url_row_publishes_toggle_between_jump_file_and_file_info() {
     let rows = OptionsRow::ALL;
@@ -60,11 +60,15 @@ fn play_url_row_publishes_toggle_between_jump_file_and_file_info() {
         "the row must sit right after Jump file"
     );
     assert!(
-        matches!(rows[index.unwrap() + 1], OptionsRow::Preferences),
-        "the row must sit right before Preferences"
+        matches!(rows[index.unwrap() + 1], OptionsRow::Bookmarks),
+        "the row must sit right before Bookmarks"
     );
     assert!(
-        matches!(rows[index.unwrap() + 2], OptionsRow::FileInfo),
+        matches!(rows[index.unwrap() + 2], OptionsRow::Preferences),
+        "Bookmarks must sit right before Preferences"
+    );
+    assert!(
+        matches!(rows[index.unwrap() + 3], OptionsRow::FileInfo),
         "Preferences must sit right before File info"
     );
     assert!(matches!(

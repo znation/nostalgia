@@ -17,7 +17,7 @@ const BACKDROP: Color = Color::from_rgba(0.0, 0.0, 0.0, 0.55);
 /// wide window.
 const PANEL_MAX_WIDTH: f32 = 420.0;
 
-/// The gap the modal panels leave between their rows: the twelve panels that
+/// The gap the modal panels leave between their rows: the thirteen panels that
 /// start from [`panel_column`] share this one value, so only this line moves
 /// if the chrome is retuned. The Options menu keeps its own tighter 8-px
 /// spacing and does not use it.
@@ -25,7 +25,7 @@ const PANEL_ROW_SPACING: f32 = 10.0;
 
 /// Draws a modal panel's heading: `title` at [`PANEL_TEXT_SIZE`] in
 /// [`theme::title_tape()`], the tape-gold color every panel's title shares.
-/// Fifteen panel headings draw through here: twelve of them via
+/// Sixteen panel headings draw through here: thirteen of them via
 /// [`panel_column`] below, and the Options menu, the Sort panel, and the
 /// browse context menu directly, since each keeps its own tighter row spacing
 /// and builds its [`Column`] around this text.
@@ -38,11 +38,11 @@ pub(super) fn panel_heading(title: &str) -> Text<'_> {
 /// Starts the centered, tape-heading [`Column`] every modal panel opens with:
 /// rows spaced by [`PANEL_ROW_SPACING`], centered on the panel's axis, holding
 /// one [`panel_heading`]. Each panel pushes its own body onto what this
-/// returns; twelve headings start their content here — About, File info, its
+/// returns; thirteen headings start their content here — About, File info, its
 /// Edit note box, Jump to time, Jump to File, the Save list, Rename list,
-/// Add to list, and Save preset naming panels, Play URL, and Preferences —
-/// while the Options menu, the Sort panel, and the browse context menu share [`panel_heading`]
-/// but not the spacing.
+/// Add to list, and Save preset naming panels, Play URL, Bookmarks, and
+/// Preferences — while the Options menu, the Sort panel, and the browse context
+/// menu share [`panel_heading`] but not the spacing.
 pub(super) fn panel_column(title: &str) -> Column<'_, Message> {
     Column::new()
         .spacing(PANEL_ROW_SPACING)

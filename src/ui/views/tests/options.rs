@@ -57,6 +57,7 @@ fn options_overlay_highlights_only_the_selected_row() {
         "Jump to time",
         "Jump to file",
         "Play URL...",
+        "Bookmarks...",
         "Preferences...",
         "File info",
         "About Nostalgia",

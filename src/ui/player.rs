@@ -396,7 +396,7 @@ pub(in crate::ui) struct WinampPlayer {
     /// window first, and `view` never draws it in shade mode. At most one of
     /// this and [`Self::options_visible`], [`Self::file_info_visible`],
     /// [`Self::jump_time_visible`], [`Self::jump_file_visible`], and
-    /// [`Self::play_url_open`] holds.
+    /// [`Self::play_url_open`], and [`Self::bookmarks_open`] holds.
     pub(in crate::ui) about_visible: bool,
     /// Whether the transient options menu is drawn over the normal-mode tree.
     /// `Message::ToggleOptions` flips it; it is closed at launch and
@@ -405,7 +405,7 @@ pub(in crate::ui) struct WinampPlayer {
     /// first, and `view` never draws it in shade mode. At most one of this and
     /// [`Self::about_visible`], [`Self::file_info_visible`],
     /// [`Self::jump_time_visible`], [`Self::jump_file_visible`], and
-    /// [`Self::play_url_open`] holds.
+    /// [`Self::play_url_open`], and [`Self::bookmarks_open`] holds.
     pub(in crate::ui) options_visible: bool,
     /// Layout-only index into `OptionsRow::ALL`, reset when the menu opens.
     pub(in crate::ui) options_selected: usize,
@@ -414,7 +414,7 @@ pub(in crate::ui) struct WinampPlayer {
     /// deliberately not persisted. At most one of this,
     /// [`Self::about_visible`], [`Self::options_visible`],
     /// [`Self::jump_time_visible`], [`Self::jump_file_visible`], and
-    /// [`Self::play_url_open`] holds.
+    /// [`Self::play_url_open`], and [`Self::bookmarks_open`] holds.
     pub(in crate::ui) file_info_visible: bool,
     /// Whether the transient Edit note naming panel is drawn over the File
     /// info panel. `Message::ToggleNoteEdit` — the File info panel's `Edit
@@ -436,7 +436,7 @@ pub(in crate::ui) struct WinampPlayer {
     /// deliberately not persisted. At most one of this,
     /// [`Self::about_visible`], [`Self::options_visible`],
     /// [`Self::file_info_visible`], [`Self::jump_file_visible`], and
-    /// [`Self::play_url_open`] holds.
+    /// [`Self::play_url_open`], and [`Self::bookmarks_open`] holds.
     pub(in crate::ui) jump_time_visible: bool,
     /// The Jump to time panel's typed text, cleared each time it opens.
     pub(in crate::ui) jump_time_query: String,
@@ -450,7 +450,7 @@ pub(in crate::ui) struct WinampPlayer {
     /// launch and deliberately not persisted. At most one of this,
     /// [`Self::about_visible`], [`Self::options_visible`],
     /// [`Self::file_info_visible`], [`Self::jump_time_visible`], and
-    /// [`Self::play_url_open`] holds.
+    /// [`Self::play_url_open`], and [`Self::bookmarks_open`] holds.
     /// Navigation that changes the showing list clears it, so a panel left open
     /// cannot reappear over the next list.
     pub(in crate::ui) jump_file_visible: bool,
@@ -463,7 +463,7 @@ pub(in crate::ui) struct WinampPlayer {
     /// [`Self::about_visible`], [`Self::options_visible`],
     /// [`Self::file_info_visible`], [`Self::jump_time_visible`],
     /// [`Self::save_preset_open`], [`Self::jump_file_visible`], and
-    /// [`Self::play_url_open`] holds.
+    /// [`Self::play_url_open`], and [`Self::bookmarks_open`] holds.
     pub(in crate::ui) save_list_open: bool,
     /// The stored name of the saved list the open naming panel is renaming,
     /// or `None` while that panel saves a new list. Rename mode shares
@@ -481,7 +481,7 @@ pub(in crate::ui) struct WinampPlayer {
     /// most one of this and [`Self::about_visible`],
     /// [`Self::options_visible`], [`Self::file_info_visible`],
     /// [`Self::jump_time_visible`], [`Self::save_list_open`],
-    /// [`Self::jump_file_visible`], and [`Self::play_url_open`] holds.
+    /// [`Self::jump_file_visible`], and [`Self::play_url_open`], and [`Self::bookmarks_open`] holds.
     pub(in crate::ui) save_preset_open: bool,
     /// The Save preset panel's typed name, cleared each time it opens.
     pub(in crate::ui) save_preset_name: String,
@@ -496,7 +496,7 @@ pub(in crate::ui) struct WinampPlayer {
     /// most one of this and [`Self::about_visible`], [`Self::options_visible`],
     /// [`Self::file_info_visible`], [`Self::jump_time_visible`],
     /// [`Self::save_list_open`], [`Self::save_preset_open`],
-    /// [`Self::jump_file_visible`], and [`Self::play_url_open`] holds.
+    /// [`Self::jump_file_visible`], and [`Self::play_url_open`], and [`Self::bookmarks_open`] holds.
     pub(in crate::ui) sort_menu_open: bool,
     /// Whether the transient browse context menu is drawn over the
     /// normal-mode screen. A row's right press — `Message::BrowseRowContext` —
@@ -507,7 +507,7 @@ pub(in crate::ui) struct WinampPlayer {
     /// [`Self::file_info_visible`], [`Self::jump_time_visible`],
     /// [`Self::save_list_open`], [`Self::save_preset_open`],
     /// [`Self::sort_menu_open`], [`Self::jump_file_visible`], and
-    /// [`Self::play_url_open`] holds.
+    /// [`Self::play_url_open`], and [`Self::bookmarks_open`] holds.
     pub(in crate::ui) browse_context_open: bool,
     /// The one row queued by the browse context menu's `Play next` row, or
     /// `None` when no row is queued. It binds the row to the song list
@@ -554,7 +554,7 @@ pub(in crate::ui) struct WinampPlayer {
     /// [`Self::file_info_visible`], [`Self::jump_time_visible`],
     /// [`Self::save_list_open`], [`Self::save_preset_open`],
     /// [`Self::jump_file_visible`], [`Self::play_url_open`],
-    /// [`Self::sort_menu_open`], and [`Self::browse_context_open`] holds.
+    /// [`Self::sort_menu_open`], and [`Self::browse_context_open`], and [`Self::bookmarks_open`] holds.
     pub(in crate::ui) add_to_list_open: bool,
     /// The song id the open `ADD TO LIST` panel appends: the right-clicked
     /// row's `Song::id` captured when the panel opened, or `None` while the
@@ -574,8 +574,13 @@ pub(in crate::ui) struct WinampPlayer {
     /// [`Self::options_visible`], [`Self::file_info_visible`],
     /// [`Self::jump_time_visible`], [`Self::save_list_open`],
     /// [`Self::save_preset_open`], [`Self::jump_file_visible`],
-    /// [`Self::sort_menu_open`], and [`Self::browse_context_open`] holds.
+    /// [`Self::sort_menu_open`], and [`Self::browse_context_open`], and [`Self::bookmarks_open`] holds.
     pub(in crate::ui) play_url_open: bool,
+    /// Whether the transient `BOOKMARKS` panel is drawn over the normal-mode
+    /// screen. `Message::ToggleBookmarks` — the OPTIONS menu's `Bookmarks...`
+    /// row — flips it; it is closed at launch and deliberately not persisted.
+    /// At most one of this and the other transient panel flags holds.
+    pub(in crate::ui) bookmarks_open: bool,
     /// The Play URL panel's typed URL, seeded from
     /// [`Self::last_play_url`] each time it opens.
     pub(in crate::ui) play_url_url: String,
@@ -971,6 +976,7 @@ impl WinampPlayer {
             add_to_list_name: String::new(),
             add_to_list_note: None,
             play_url_open: false,
+            bookmarks_open: false,
             play_url_url: String::new(),
             last_play_url: None,
             bookmarks: Vec::new(),
@@ -1017,8 +1023,9 @@ impl WinampPlayer {
     }
 
     /// Close every transient panel — About, Options, File info, Jump to
-    /// time, Save preset, Save list, Add to list, Play URL, Preferences, Sort, Jump to
-    /// File, and the browse context menu — and the File info panel's Edit
+    /// time, Save preset, Save list, Add to list, Play URL, Bookmarks,
+    /// Preferences, Sort, Jump to File, and the browse context menu — and the
+    /// File info panel's Edit
     /// note box, so that
     /// at most one panel is open (the invariant the `*_visible`/`*_open`
     /// fields document). A toggle handler that opens its panel calls this
@@ -1041,6 +1048,7 @@ impl WinampPlayer {
         self.add_to_list_name.clear();
         self.add_to_list_note = None;
         self.play_url_open = false;
+        self.bookmarks_open = false;
         self.preferences_open = false;
         self.jump_file_visible = false;
         self.sort_menu_open = false;
@@ -1048,9 +1056,10 @@ impl WinampPlayer {
     }
 
     /// Whether any transient panel — About, Options, File info, Jump to
-    /// time, Save preset, Save list, Add to list, Play URL, Preferences, Sort, Jump to
-    /// File, or the browse context menu — or the File info panel's Edit note
-    /// box is open. The read side of the same twelve flags
+    /// time, Save preset, Save list, Add to list, Play URL, Bookmarks,
+    /// Preferences, Sort, Jump to File, or the browse context menu — or the
+    /// File info panel's Edit note box is open. The read side of the same
+    /// thirteen visibility flags
     /// [`Self::close_transient_panels`] clears, so the subscription gate and
     /// the closer cannot drift.
     pub(in crate::ui) fn transient_panel_open(&self) -> bool {
@@ -1063,6 +1072,7 @@ impl WinampPlayer {
             || self.save_list_open
             || self.add_to_list_open
             || self.play_url_open
+            || self.bookmarks_open
             || self.preferences_open
             || self.jump_file_visible
             || self.sort_menu_open

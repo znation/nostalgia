@@ -359,7 +359,7 @@ library source (`Library: Apple Music` once a MusicKit session is stored, `Libra
 library` otherwise); `M` (through the backdrop over its slot), `Ctrl+F1`, the panel's `Close`
 button, or a click on the backdrop outside the panel closes it, and opening it while the window is
 rolled up restores the window first. The OPTIONS menu's `Play URL...` row (between `Jump to file`
-and `File info`) opens a transient `PLAY URL` panel that plays a URL the library does not name —
+and `Bookmarks...`) opens a transient `PLAY URL` panel that plays a URL the library does not name —
 an internet radio stream, say: the box opens holding the last URL a play succeeded with, already
 selected so typing replaces it (it is empty before any URL succeeds); type an `https://` URL and
 press Enter (or the panel's `Save` button) to play it directly through the audio backend (a submit
@@ -384,8 +384,17 @@ saved shows `Already bookmarked`; none of these writes a line or changes playbac
 stays open and keeps its text in every case. The panel's button row reads `Save`, `Bookmark`,
 `Close` — no `Delete`. `Close`, a click on
 the backdrop, or Escape closes the panel without
-playing, and opening any other panel closes it too. The OPTIONS menu's `Preferences...` row
-(between `Play URL...` and `File info`) opens a transient `PREFERENCES` panel with five saved
+playing, and opening any other panel closes it too.
+The OPTIONS menu's `Bookmarks...` row (between `Play URL...` and `Preferences...`) opens a
+transient `BOOKMARKS` panel listing every saved stream URL by its label — the `https://` scheme
+dropped, and a label longer than 28 characters clipped to 28 with a trailing `…`. Choosing a row
+plays that URL through the same Play URL route a typed URL takes: a successful play closes both
+panels and becomes the remembered last URL, while a refused URL leaves the Play URL panel open
+with the same inline report. Each row's `Delete` removes only that URL and keeps the panel open
+with the other rows in order; an empty list reads `No bookmarks`; and `Close`, a click on the
+backdrop, or Escape closes it. The panel is not saved, so a relaunch does not reopen it.
+The OPTIONS menu's `Preferences...` row
+(between `Bookmarks...` and `File info`) opens a transient `PREFERENCES` panel with five saved
 settings. Its `Fade out (seconds):` box holds the saved fade-out length (two seconds until you
 change it): type a whole number from 1 to 10 and press Enter to save it — the next Shift+V,
 `Stop with fadeout`, or remote `--fade-out` fades over that many seconds (a remote fade sets the
@@ -465,9 +474,9 @@ end of the transport row, or a right-click anywhere on the player (title bar, LC
 transport row, equalizer, or the rolled-up shade strip, but not the library), like Winamp's
 main-window menu, opens an `OPTIONS` menu over the player listing `Always on Top: On/Off`,
 `Time: Remaining/Elapsed`, `Autoscroll song name: On/Off`, `Visualizer: Shown/Hidden`, `Visualization window: Shown/Hidden`, `Playlist window: Shown/Hidden`,
-`Equalizer: Shown/Hidden`, `Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `Preferences...`, `File info`, `About Nostalgia`, and `Close`, with each label reflecting the current
+`Equalizer: Shown/Hidden`, `Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `Bookmarks...`, `Preferences...`, `File info`, `About Nostalgia`, and `Close`, with each label reflecting the current
 state. `Autoscroll song name: Off` stops a too-long title's automatic scrolling — the roller coasts to a stop at the offset it had, the hand drag still scrolls the title by holding the left button on it, and turning the row back on resumes the scroll from the stopped offset — while its LCD tick duties (the mixer-level readout flashes and the fade-out countdown) keep running. Choosing a row applies that one toggle and closes the menu; `Playlist window: Shown/Hidden` opens or closes the separate playlist editor window exactly like the `PL` button and Alt+E; `Stop with fadeout` fades out and stops exactly like Shift+V while a preview plays and stops like V while paused or stopped; `10 songs back` and `10 songs forward` jump ten songs back or forward exactly like keypad 1 and 3 (doing nothing beyond closing the menu with no song list showing); `Back 5 seconds` and `Fwd 5 seconds` seek five seconds back or forward exactly like the Left and Right arrows (scheduling no work, exactly like the arrows); `Start of list` and `End of list` jump to the first or last song of the list exactly like Ctrl+Z and Ctrl+B (only closing the menu with no song list showing); `Jump to time` and `Jump to file` open the Ctrl+J and J panels (doing nothing beyond closing
-the menu while that panel is unavailable); `Play URL...` opens the Play URL panel (it needs nothing from the library, so it is always available); `Preferences...` opens the Preferences panel; `File info` opens the Alt+3 File info panel for the showing song list's selected row when one
+the menu while that panel is unavailable); `Play URL...` opens the Play URL panel (it needs nothing from the library, so it is always available); `Bookmarks...` opens the Bookmarks panel; `Preferences...` opens the Preferences panel; `File info` opens the Alt+3 File info panel for the showing song list's selected row when one
 is picked and for the current track otherwise (doing nothing beyond closing the menu when there
 is neither a song row selected nor a current track); `About Nostalgia` opens the
 About panel, and `Close`, a click on the backdrop, or Escape closes the menu. Opening it while the

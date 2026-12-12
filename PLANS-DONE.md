@@ -5,6 +5,75 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Stream bookmarks, part 2/2: Open and manage stream bookmarks from a Bookmarks panel (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** The settings file can hold stream bookmarks; give them a surface. An OPTIONS menu row
+opens a transient `BOOKMARKS` panel listing every saved stream, playing one through the existing
+Play URL path, and removing one. Nothing else in the library, playback, or other panels changes.
+
+**Approach.**
+
+- Panel. New `src/ui/views/bookmarks.rs`: a pure `bookmark_label(url: &str) -> String` (drop a
+  leading `https://`, then keep at most 28 characters, appending `…` when cut) and
+  `view_bookmarks_overlay(base, bookmarks: &[String], ...)` built on `modal::modal_overlay` and
+  `panel_column("BOOKMARKS")`. Draw one `Scrollable` (the Jump to File panel's pattern) holding,
+  per URL, a `Row` of a chrome play button labelled `bookmark_label(url)` that publishes
+  `Message::PlayUrlRemote(url.clone())` and a `Delete` button publishing
+  `Message::DeleteBookmark(url.clone())`; draw `No bookmarks` when the list is empty; finish with a
+  `Close` button publishing `Message::ToggleBookmarks`. Style the play button like the pick-list /
+  chrome rows, and use an owned-label button helper (the existing `labeled_button` takes
+  `&'static str`).
+- Player/messages. `src/ui/player.rs`: add `bookmarks_open: bool` (closed at launch, not
+  persisted); add it to `close_transient_panels`, `transient_panel_open`, and the “at most one of”
+  field docs that enumerate the transient panels. `src/ui/message.rs`: add `ToggleBookmarks` and
+  `DeleteBookmark(String)`. Route both in `src/ui/mod.rs`.
+- Handlers. New `src/ui/handlers/bookmarks.rs` (registered in `handlers/mod.rs`):
+  `toggle_bookmarks` closes every other transient panel, flips the flag, and restores a shaded
+  window first; `delete_bookmark` removes the exact matching URL from `player.bookmarks`, leaves
+  the panel open, and touches nothing else (the normal persist sweep writes the shortened file).
+- Overlay/Options. `src/ui/screen/overlay.rs`: draw the panel in the existing precedence chain
+  (after Play URL, before Sort) and update the precedence comment. `src/ui/message/options.rs`:
+  add `OptionsRow::Bookmarks` between `PlayUrl` and `Preferences`, label `Bookmarks...`, message
+  `Message::ToggleBookmarks`; update `options_row_label`, `ALL`, and the draw-order message test
+  in `src/ui/message/options/tests.rs`.
+- Tests. `src/ui/tests/bookmarks_tests.rs`:
+  `bookmark_label_strips_the_scheme_and_clips_long_urls` (short, exactly 28, longer with `…`),
+  `opening_bookmarks_closes_other_panels_and_restores_a_shaded_window`,
+  `the_bookmarks_panel_lists_every_saved_url_and_an_empty_note`,
+  `deleting_a_bookmark_removes_only_that_url_and_persists`,
+  `playing_a_bookmark_row_publishes_play_url_remote` (view test),
+  `options_row_for_bookmarks_maps_to_toggle_bookmarks`, and
+  `bookmarks_is_closed_on_a_fresh_player`.
+- Docs. `docs/usage.md`: add `Bookmarks...` to the OPTIONS row list (between `Play URL...` and
+  `Preferences...`) and a paragraph for the panel — labels, play-through-Play-URL (a success closes
+  it, a refusal leaves the Play URL panel open with its report), per-row delete, empty state,
+  Close/backdrop/Escape, and that it is not persisted. `docs/invariants.md`: new
+  `## Stream bookmarks` (panel guarantee + enforced/pinned), and update `## Options panel`, the
+  precedence paragraph in `## Transient panel dismissal` (the flag count and panel list), and the
+  panel lists in `## Play URL panel` where they enumerate the transient panels.
+
+**Files touched.** `src/ui/views/bookmarks.rs` (new), `src/ui/views/mod.rs`, `src/ui/views/modal.rs`,
+`src/ui/views/tests/options.rs`, `src/ui/handlers/bookmarks.rs` (new), `src/ui/handlers/mod.rs`,
+`src/ui/player.rs`, `src/ui/message.rs`, `src/ui/mod.rs`, `src/ui/screen/overlay.rs`,
+`src/ui/message/options.rs`, `src/ui/message/options/tests.rs`, `src/ui/tests/mod.rs`,
+`src/ui/tests/bookmarks_tests.rs`, `src/ui/tests/play_url_tests.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- The OPTIONS menu shows `Bookmarks...` directly after `Play URL...`; choosing it closes any other
+  transient panel, restores a shaded window, and draws a `BOOKMARKS` panel listing every saved URL
+  by `bookmark_label`, or `No bookmarks` when the settings file held none.
+- Pressing a bookmark's play row takes the Play URL route: a successful play closes the panel and
+  records the URL as the last-URL seed; a refused URL closes the Bookmarks panel and leaves the
+  Play URL panel open with the same inline report a typed URL gets.
+- A row's `Delete` removes only that URL, keeps the panel open with the other rows in order, and
+  the next settings save no longer carries its `bookmark=` line; a relaunch does not reopen the
+  panel.
+- `Close`, the backdrop, Escape, and any other transient panel close it; with the panel closed no
+  other control changes behavior, and the `## Stream bookmarks` invariant names tests that exist.
+  `docs/usage.md` describes the panel and `make check` passes.
+
 ### Stream bookmarks, part 1/2: Save the URL in the Play URL panel as a stream bookmark (planned 2026-12-11 by the plan role) — retired 2026-12-11 by the plan role
 
 **Retired 2026-12-11 by the plan role: plan defect — the deliverable already landed on main.** Verified here: commit `a72682a0` ("Add Play URL bookmarks to settings persistence and the Play URL panel") added `bookmarks: Vec<String>` to `src/settings.rs` and `src/ui/player.rs`, the `Bookmark` handler in `src/ui/handlers/play_url.rs`, the `bookmark=` text rows, and `src/ui/tests/bookmark_tests.rs`; the handler refuses a blank, a play-refused, and an already-saved URL. This entry had no done copy in PLANS-DONE.md (grep found none), so it is recorded here retired, without a done stamp. Part 2/2's `"requires part 1/2 landed"` clause was removed from its PLANS.md heading in the same change, since the prerequisite has landed and no Planned heading carries that label.

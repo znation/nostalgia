@@ -194,6 +194,7 @@ pub(super) fn options_row_label(row: OptionsRow, state: OptionsState) -> &'stati
         OptionsRow::JumpTime => "Jump to time",
         OptionsRow::JumpFile => "Jump to file",
         OptionsRow::PlayUrl => "Play URL...",
+        OptionsRow::Bookmarks => "Bookmarks...",
         OptionsRow::Preferences => "Preferences...",
         OptionsRow::FileInfo => "File info",
         OptionsRow::About => "About Nostalgia",
@@ -218,9 +219,9 @@ pub(super) fn options_row_style(
 /// Stacks the transient options menu over `base` through [`modal_overlay`]. The backdrop and Close
 /// publish [`Message::ToggleOptions`]; toggle rows publish [`Message::OptionsChoice`] (so do the
 /// Stop with fadeout, Back/Fwd 5 seconds, Start/End of list, and Jump rows), the Play URL row
-/// publishes [`Message::TogglePlayUrl`], and About publishes
-/// [`Message::ToggleAbout`]. Each row closes the menu through its
-/// existing handler. `selected` highlights the keyboard row without changing the labels or mouse
+/// publishes [`Message::TogglePlayUrl`], the Bookmarks row publishes
+/// [`Message::ToggleBookmarks`], and About publishes [`Message::ToggleAbout`].
+/// Each row closes the menu through its existing handler. `selected` highlights the keyboard row without changing the labels or mouse
 /// messages.
 pub fn view_options_overlay<'a>(
     base: Element<'a, Message>,
