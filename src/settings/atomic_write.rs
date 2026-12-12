@@ -394,7 +394,7 @@ mod tests {
 
     // A target whose metadata cannot be read fails the save instead of being
     // mistaken for a brand-new file and replaced: a symlink loop is not a
-    // missing file.
+    // missing file, and replacing it would drop the link and its mode.
     #[cfg(unix)]
     #[test]
     fn an_unreadable_target_metadata_fails_the_save() {
