@@ -5,6 +5,88 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the `add-all-to-list` route tests out of `add_to_list_tests.rs` into a focused `add_to_list_all_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/add_to_list_tests.rs` (1,363 lines) still mixes the `ADD TO LIST` panel
+flows, the add-selected route, the add-all route, the add-list route, and the OPTIONS-menu row.
+The add-all subject is contiguous: two fixtures and eight tests pin the panel opening over a
+whole showing song list, the submitted local append, and the remote `add-all-to-list` command.
+The finished add-group split left this block in place. Move it verbatim into a new module beside
+`add_to_list_tests.rs`, so the add-all route reads in one place. No production code and no
+test-body changes.
+
+**Approach and files.**
+
+- `src/ui/tests/add_to_list_tests.rs`: cut the one contiguous block from the doc comment that
+  begins "A player showing three loaded songs on `view` (the three song levels)" immediately
+  above `fn add_all_player` through the closing brace of
+  `add_all_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out`, which is
+  immediately followed by the doc comment that begins "A player showing the Playlists level with
+  a saved source and target," above `fn add_list_to_list_player`. The block holds the
+  `add_all_player` and `song_list_mut` fixtures and then these eight tests in source order:
+  `add_all_to_list_opens_the_panel_carrying_every_showing_id`,
+  `add_all_to_list_is_a_noop_on_a_loading_failed_or_empty_song_list`,
+  `add_all_to_list_submitted_appends_every_id_in_showing_order`,
+  `add_all_to_list_submitted_appends_a_second_copy_of_an_existing_id`,
+  `add_all_to_list_remote_appends_every_showing_id_with_the_panel_closed`,
+  `add_all_to_list_remote_keeps_a_duplicate_and_the_showing_order`,
+  `add_all_to_list_remote_is_a_noop_for_unknown_names_other_views_and_empty_lists`, and
+  `add_all_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out`. Both fixtures
+  are called only by those eight tests, so nothing from the block stays behind.
+- New `src/ui/tests/add_to_list_all_tests.rs`: a `//!` doc naming the coverage (the panel opens
+  over a whole showing song list, the submitted append lands every id in showing order, and the
+  remote `add-all-to-list` command appends with the panel closed), then
+  `use super::add_to_list_tests::saved;` followed by `use super::*;`, then the moved fixtures and
+  tests verbatim in source order. The fixtures build their list with `saved`, which stays in the
+  parent as `pub(super) fn saved` and is imported explicitly because a sibling module cannot name
+  it through the glob; every other name the block uses (`test_player`, `update`, `Message`,
+  `assert_no_task`, `CurrentView`, `BrowseList`, `Song`, `numbered_songs`, `sample_playlist`,
+  `StubTransport`, `AppleMusicService`, `sign_in_session`, `task_output`,
+  `futures::executor::block_on`, `SAVED_PLAYLIST_ROW_ID`, `Arc`, `Mutex`, `AppState`) resolves
+  through `use super::*;` as it does today. The new file needs no further import.
+- `src/ui/tests/mod.rs`: register `mod add_to_list_all_tests;` in the alphabetical list, before
+  `mod add_to_list_current_tests;`.
+- `docs/invariants.md`: retarget the eight `**Pinned by.**` lines naming a moved test from
+  `(in `src/ui/tests/add_to_list_tests.rs`)` to
+  `(in `src/ui/tests/add_to_list_all_tests.rs`)`. All eight live in the `## Saved playlists`
+  section (four panel/submitted pins and four remote-command pins). The guarantee wording and
+  every other section stay unchanged.
+
+**Files touched.** `src/ui/tests/add_to_list_tests.rs`, `src/ui/tests/add_to_list_all_tests.rs`,
+`src/ui/tests/mod.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/add_to_list_tests.rs` defines neither `add_all_player` nor `song_list_mut` nor any
+  of the eight listed tests, and `src/ui/tests/add_to_list_all_tests.rs` defines both fixtures
+  and all eight tests with their doc comments, `#[test]` attributes, names, inputs, and
+  assertions unchanged; the diff removes nothing else from `add_to_list_tests.rs`.
+- Test discovery lists the eight tests under `ui::tests::add_to_list_all_tests`, and
+  `make test-one TEST=add_to_list_all` runs and passes them; the suite stays green.
+- Behavior is unchanged: over a loaded `Songs`, `All Songs`, or `Recently Played` list, the
+  `Add all to list` route opens the panel carrying every showing id and a submit appends those
+  ids after the saved list's existing ids in showing order, keeping a duplicate copy; over a
+  loading, failed, or empty list the panel opens nothing; the remote `add-all-to-list Mix` command
+  appends with the panel closed, keeps the target's stored casing, and a signed-in mirrored
+  target schedules one bulk append carrying every appended id while a signed-out target
+  schedules none.
+- Every pinned-by line naming a moved test in `docs/invariants.md` cites
+  `src/ui/tests/add_to_list_all_tests.rs`, so the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/ui/tests/` for `add_to_list_all_tests`, `add_all_player`,
+`song_list_mut`, and the eight test names: no module, plan, or pending change moves them. The
+finished add-group split names the add-all block as out of scope; the add-current and add-group
+moves left it in place, and the pending saved-list one-song-append plan touches `save_list_tests.rs`
+and its own new module, not `add_to_list_tests.rs`. Out of scope: production code, the parent's
+panel, add-selected, add-list, and OPTIONS blocks, and the parent's `saved` and
+`songs_player_with_selection` fixtures.
+
+**Size.** Eight tests and two fixtures (about 380 lines) moved verbatim, one module registration,
+one module doc, and eight documentation retargets — no production code and no test logic.
+
 ### Move the settings read-refusal tests out of `src/settings/file_store/tests.rs` into a focused `read_guards.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/settings/file_store/tests.rs` (1,782 lines) still mixes where the settings file
