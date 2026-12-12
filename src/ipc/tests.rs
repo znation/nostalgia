@@ -1600,7 +1600,41 @@ fn a_command_line_over_the_cap_is_refused() {
     let _ = std::fs::remove_dir_all(path.parent().expect("the test path has a directory"));
 }
 
-// A URL longer than the old 64-byte cap but inside the new cap round-trips
+// The client refuses a line the listener could not accept before it touches
+// the socket, naming the size and the cap; a line exactly at the cap still
+// reaches the connect attempt, so the boundary matches the listener's own.
+#[cfg(unix)]
+#[test]
+fn a_command_line_over_the_cap_is_refused_before_connecting() {
+    let path = test_socket_path();
+    let prefix = "search ".len();
+    let at_cap = Command::Search("x".repeat(MAX_COMMAND_BYTES - 1 - prefix));
+    assert_eq!(at_cap.line().len() + 1, MAX_COMMAND_BYTES);
+    let failure = send(&path, at_cap).expect_err("no listener should answer");
+    assert!(
+        matches!(failure, SendFailure::Unreachable(_)),
+        "{failure:?}"
+    );
+
+    let over_cap = Command::Search("x".repeat(MAX_COMMAND_BYTES - prefix));
+    assert_eq!(over_cap.line().len() + 1, MAX_COMMAND_BYTES + 1);
+    let failure = send(&path, over_cap).expect_err("an over-cap line should be refused");
+    match &failure {
+        SendFailure::Oversized { bytes } => assert_eq!(*bytes, MAX_COMMAND_BYTES + 1),
+        other => panic!("expected an oversized refusal, got {other:?}"),
+    }
+    let report = failure.report(&path);
+    assert!(
+        report.contains(&format!("{}-byte wire line", MAX_COMMAND_BYTES + 1)),
+        "{report}"
+    );
+    assert!(
+        report.contains(&format!("{MAX_COMMAND_BYTES}-byte remote-control limit")),
+        "{report}"
+    );
+    assert!(!report.contains("no running player"), "{report}");
+}
+
 // through the real listener: the command reaches the UI with its URL
 // intact, and the client accepts the `ok` reply that echoes the whole line
 // because the reply cap fits it.
@@ -2250,6 +2284,9 @@ fn a_client_failure_report_escapes_terminal_controls_in_the_socket_path() {
             std::io::ErrorKind::PermissionDenied,
             "the socket directory is writable by another account",
         )),
+        SendFailure::Oversized {
+            bytes: MAX_COMMAND_BYTES + 1,
+        },
     ];
 
     for failure in failures {

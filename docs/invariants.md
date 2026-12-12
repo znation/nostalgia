@@ -6592,7 +6592,9 @@ seeded with the URL and submits it through the panel's own path, so a success cl
 a refusal leaves it open with the same inline report a typed URL gets. Because the URL rides the
 line, the listener's cap is 4096 bytes (`MAX_COMMAND_BYTES`) and the client's reply cap is
 `MAX_COMMAND_BYTES + 16` (`MAX_REPLY_BYTES`), since an acceptance echoes `ok <line>`; both stay
-bounded, and a line over the command cap is refused by the listener. `--play-url` takes one
+bounded, a line over the command cap is refused by the listener, and the client refuses one whose
+wire line (with its newline) would exceed the cap before it checks or opens the socket, reporting
+`SendFailure::Oversized` with the line's size and the cap. `--play-url` takes one
 non-blank URL with surrounding whitespace trimmed and no control character (matching `parse_line`
 and the panel's submit), so the client's `ok` comparison sees the same URL the listener echoed: a
 missing or whitespace-only value, a value containing a control character, or a value followed by an
@@ -6993,6 +6995,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `a_bookmark_line_without_a_url_is_refused` (in `src/ipc/tests.rs`)
 - `a_bookmark_with_an_embedded_control_character_is_refused` (in `src/ipc/tests.rs`)
 - `a_command_line_over_the_cap_is_refused` (in `src/ipc/tests.rs`)
+- `a_command_line_over_the_cap_is_refused_before_connecting` (in `src/ipc/tests.rs`)
 - `a_long_play_url_round_trips_through_the_listener` (in `src/ipc/tests.rs`)
 - `a_quit_command_is_acknowledged_and_reaches_the_player` (in `src/ipc/tests.rs`)
 - `remote_play_url_opens_the_panel_and_plays_it` (in `src/ui/tests/play_url_tests.rs`)

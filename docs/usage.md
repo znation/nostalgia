@@ -1037,7 +1037,9 @@ When a player answers but refuses the command (or closes without a reply), the l
 refusal instead. When the command is written but its reply cannot be read whole — a reply
 deadline, a read failure, or a reply that is not UTF-8 — the line says the command was not
 acknowledged and may still have been applied instead of reporting no player, because a player
-that took the connection is running. Every failure exits with status 1. The commands behave
+that took the connection is running. A command whose wire line would exceed the remote-control
+4096-byte cap is refused before it is sent, with a line naming the line's size and the cap. Every
+failure exits with status 1. The commands behave
 exactly like their local controls: `play` and `pause` are the transport's explicit Play and
 Pause, so `play` starts the showing song list's selected or first row when nothing is current,
 `prev` follows the Previous button's three-second restart rule, `next-album`/`prev-album`

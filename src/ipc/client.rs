@@ -4,7 +4,7 @@
 use std::io;
 use std::path::Path;
 
-use super::protocol::Command;
+use super::protocol::{Command, MAX_COMMAND_BYTES};
 use crate::report_text::report_path;
 
 /// Why [`crate::ipc::send`] could not deliver one command to the running player.
@@ -29,6 +29,13 @@ pub(crate) enum SendFailure {
     /// accounts, the socket file is a symlink, or the socket belongs to
     /// another account.
     Unsafe(io::Error),
+    /// The command's wire line is longer than the listener accepts, so it was
+    /// refused before anything was written: `bytes` is the line's length
+    /// including the trailing newline.
+    Oversized {
+        /// The command line's length in bytes, including its newline.
+        bytes: usize,
+    },
 }
 
 impl SendFailure {
@@ -51,6 +58,11 @@ impl SendFailure {
             ),
             Self::Unsafe(error) => format!(
                 "nostalgia: refusing to send a command to {}: {error}",
+                report_path(path)
+            ),
+            Self::Oversized { bytes } => format!(
+                "nostalgia: refusing to send a command to {}: its {bytes}-byte wire line is \
+                 longer than the {MAX_COMMAND_BYTES}-byte remote-control limit; shorten the value",
                 report_path(path)
             ),
         }

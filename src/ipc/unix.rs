@@ -472,6 +472,12 @@ mod transport {
     /// server that drips its reply is bounded by one deadline rather than by
     /// each read.
     ///
+    /// A command whose wire line (with its newline) would exceed
+    /// [`MAX_COMMAND_BYTES`] is refused as [`SendFailure::Oversized`] before
+    /// the socket destination is checked or opened: the listener rejects such
+    /// a line anyway, so connecting to report that would only make a missing
+    /// player look like the cause.
+    ///
     /// At most [`MAX_REPLY_BYTES`] are buffered, and a reply that is not
     /// whole within `budget` is a [`SendFailure::Unanswered`] naming the
     /// timeout, never an empty reply mistaken for a refusal.
@@ -480,12 +486,17 @@ mod transport {
         command: Command,
         budget: Duration,
     ) -> Result<(), SendFailure> {
+        let line = command.line();
+        let wire_bytes = line.len() + 1;
+        if wire_bytes > MAX_COMMAND_BYTES {
+            return Err(SendFailure::Oversized { bytes: wire_bytes });
+        }
         trusted_socket_destination(path)?;
         let mut stream = UnixStream::connect(path).map_err(SendFailure::Unreachable)?;
         stream
             .set_write_timeout(Some(IO_TIMEOUT))
             .map_err(SendFailure::Unreachable)?;
-        writeln!(stream, "{}", command.line()).map_err(SendFailure::Unreachable)?;
+        writeln!(stream, "{line}").map_err(SendFailure::Unreachable)?;
         stream.flush().map_err(SendFailure::Unreachable)?;
 
         let reply = read_reply_within(&mut stream, budget).map_err(SendFailure::Unanswered)?;
