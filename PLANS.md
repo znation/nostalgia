@@ -26,51 +26,6 @@ together was one run's worth of re-derived assertions too many). They cross-refe
 parts 2–4 each scope whole controls — a control's face, size and glyphs never land in
 different parts, so nothing is left half-converted between merges.
 
-### Extract preset-name validation tests from the mixer module (planned 2026-11-17 by the plan role)
-
-**Needs review 2026-12-12 by feature: plan defect — deliverable already exists.**
-The two named tests are defined only in `src/ui/tests/save_preset_validation_tests.rs`
-(landed in 0f1109f2a), are absent from `src/ui/tests/mixer_tests.rs`, the module is
-registered in `src/ui/tests/mod.rs`, and `docs/invariants.md`'s `Save preset panel`
-Pinned-by list cites the new module. `PLANS-DONE.md` already records this plan done
-2026-11-20 and retired as a plan defect; this copy was restored by reviewer fix
-4295fd136.
-
-**Goal.** Give Save preset name-refusal coverage a focused home, reducing the
-responsibilities of `src/ui/tests/mixer_tests.rs`. Checked 2026-11-17: the two
-tests below remain there, and the archived preset-deletion extraction covers
-different tests.
-
-**Approach and files.** Move these complete tests, preserving their comments,
-attributes, inputs, and assertions, into a new
-`src/ui/tests/save_preset_validation_tests.rs` with `use super::*;`:
-
-- `save_preset_submitted_refuses_empty_builtin_and_colon_names`
-- `save_preset_submitted_refuses_a_name_with_a_line_break`
-
-Register the module in `src/ui/tests/mod.rs` and remove the old definitions.
-Update `docs/invariants.md`'s `Save preset panel` test attribution to the new
-module, including the existing line-break test that the section currently
-does not list. Use the existing `test_player` fixture without changing it.
-Leave save/replace, custom-choice, deletion, and production code in place.
-This extraction is independent of the queued balance-detent extraction.
-No visible behavior changes are intended; usage and screenshots need no update.
-
-**Acceptance criteria.**
-
-- Test discovery lists each named test once under
-  `ui::tests::save_preset_validation_tests`, with no copy under
-  `ui::tests::mixer_tests`.
-- With the Save preset panel open, submitting an empty name, `rock`, or
-  `A:name` keeps it open, saves no custom preset, and shows the corresponding
-  existing empty-name, built-in-name, or colon-name note.
-- Submitting `Fuzz\nBass` or `Fuzz\rBass` keeps the panel open, saves no
-  custom preset, and shows the existing line-break note; editing the name
-  between those submissions clears the previous note.
-- The diff preserves the moved test inputs and assertions and contains only
-  test relocation, module registration, and invariant attribution changes;
-  `make check` passes.
-
 ### Sort the showing browse list from the command line with `--sort` and `--sort-desc` (planned 2026-12-11 by the plan role)
 
 **Goal.** The Sort panel's rows are the only way to reorder a browse list by a chosen field and
