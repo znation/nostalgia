@@ -24,6 +24,8 @@ _None yet._
 
 ### Bulk-append split, part 1/2: Move the bulk-append panel and failure tests out of `save_list_tests.rs` into `saved_list_bulk_append_tests.rs` (planned 2026-12-12 by the plan role)
 
+**Needs review 2026-12-12 by feature: plan defect — already implemented in merged commit 46330ae8: all six named tests are defined in `src/ui/tests/saved_list_bulk_append_tests.rs`, `signed_in_player_showing_songs` is defined in `src/ui/tests/support.rs`, the module is registered in `src/ui/tests/mod.rs`, and the five `docs/invariants.md` pins name the new file, so there is nothing left to build.**
+
 **Goal.** `src/ui/tests/save_list_tests.rs` still mixes the whole-list append to a saved list —
 the `ADD TO LIST` panel's bulk submit, its Apple Music mirror, and the failure repair — with the
 save panel, one-song appends, removals, renames, and reorders. Six tests pin one subject: the
