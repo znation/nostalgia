@@ -81,10 +81,10 @@ pub(super) struct BrowseList<T> {
     /// the `▶` marker stays tied to the playing track.
     selected: Option<usize>,
     /// The permutation [`Self::sort_rows_by_text`], [`Self::reverse_rows`],
-    /// [`Self::shuffle_rows`], and [`Self::move_selected`] have applied to the
-    /// rows, or `None` while they are in library order. Entry `i` is the library
-    /// index
-    /// of the row now at position `i`, so [`Self::restore_library_order`] can
+    /// [`Self::shuffle_rows`], [`Self::move_selected`], and
+    /// [`Self::move_selected_to_edge`] have applied to the rows, or `None`
+    /// while they are in library order. Entry `i` is the library index of the
+    /// row now at position `i`, so [`Self::restore_library_order`] can
     /// undo every reorder since the rows were stored. Any transition that
     /// replaces the rows ([`Self::store`], [`Self::store_with_row_text`],
     /// [`Self::store_with_labels`], [`Self::clear`], [`Self::fail`]) drops it:

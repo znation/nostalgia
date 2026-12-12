@@ -76,8 +76,8 @@ fn move_selected_swaps_cached_text_and_still_restores_library_order() {
 }
 
 /// Sort records a permutation; a later move has to swap two entries inside
-/// it, not replace it, or Back would return sorted rather than library
-/// order.
+/// it, not replace or drop it, or Back would return the sorted order rather
+/// than library order.
 #[test]
 fn move_after_a_sort_composes_so_restore_still_returns_library_order() {
     let mut list = BrowseList::new(false);
@@ -88,13 +88,15 @@ fn move_after_a_sort_composes_so_restore_still_returns_library_order() {
     );
     list.sort_rows_by_text(|item| item.clone(), false);
     assert_eq!(list.items, ["a", "b", "c"]);
-    list.selected = Some(0);
+    list.selected = Some(1);
 
     list.move_selected(true);
 
-    assert_eq!(list.items, ["b", "a", "c"]);
-    assert_eq!(list.titles, ["title-b", "title-a", "title-c"]);
-    assert_eq!(list.labels, ["label-b", "label-a", "label-c"]);
+    // The moved list is neither the sorted order nor library order, so
+    // the restore below cannot pass without undoing the move too.
+    assert_eq!(list.items, ["a", "c", "b"]);
+    assert_eq!(list.titles, ["title-a", "title-c", "title-b"]);
+    assert_eq!(list.labels, ["label-a", "label-c", "label-b"]);
 
     list.restore_library_order();
 
