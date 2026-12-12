@@ -81,7 +81,7 @@ fn remove_all_clears_the_showing_songs_list_and_rejects_a_pre_clear_press() {
     // dropping it at the clear means a later restore has nothing to
     // resurrect (a kept permutation would rebuild the three rows here).
     let before = player.songs.epoch;
-    player.songs.restore_library_order();
+    let _ = player.songs.restore_library_order();
     assert!(player.songs.items.is_empty());
     assert_eq!(player.songs.epoch, before, "restore must be a no-op");
     assert!(!player.songs.loading);
@@ -167,7 +167,7 @@ fn sort_then_clear_then_back_restores_the_parent_and_leaves_the_list_cleared() {
     // The cleared songs buffer stays cleared: the list holds no permutation
     // to resurrect a row from.
     assert!(player.songs.items.is_empty());
-    player.songs.restore_library_order();
+    let _ = player.songs.restore_library_order();
     assert!(player.songs.items.is_empty());
 }
 

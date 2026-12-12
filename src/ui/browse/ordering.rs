@@ -511,14 +511,19 @@ impl<T> BrowseList<T> {
     /// and [`Self::move_selected`] since the rows were stored, putting `items` (and
     /// the cached titles and labels) back in library order and
     /// bumping the epoch because the indices a rendered row emits now name
-    /// other entries. A list that is not sorted — or whose rows have since
-    /// been replaced — is a no-op, so callers can restore unconditionally.
-    pub(in crate::ui) fn restore_library_order(&mut self) {
+    /// other entries. The selection follows the row it named to that row's
+    /// restored position. Returns the restored index of the selected row, or
+    /// `None` when nothing is selected, so a caller can reveal it; a list that
+    /// is not sorted — or whose rows have since been replaced — returns the
+    /// current in-range selection without reordering, so callers can restore
+    /// unconditionally.
+    pub(in crate::ui) fn restore_library_order(&mut self) -> Option<usize> {
+        let current_selection = self.selected.filter(|&index| index < self.items.len());
         let Some(positions) = self.library_positions.take() else {
-            return;
+            return current_selection;
         };
         if positions.len() != self.items.len() {
-            return;
+            return current_selection;
         }
         // `positions[i]` is the library index of the row at `i`; invert it to
         // rebuild library order from the reordered buffers.
@@ -526,11 +531,15 @@ impl<T> BrowseList<T> {
         for (current, &library) in positions.iter().enumerate() {
             inverse[library] = current;
         }
-        // Like sorting, restoring changes what every index names, so the
-        // selected index no longer identifies the row the user picked.
-        self.selected = None;
+        // The selected index names a row in the old order; `positions` maps it
+        // to that same row's library position before the rows move.
+        let restored_selection = self
+            .selected
+            .and_then(|index| positions.get(index).copied());
+        self.selected = restored_selection;
         self.reorder_rows(&inverse);
         self.epoch = self.epoch.wrapping_add(1);
+        restored_selection
     }
 
     /// Reorders `items`, and the cached `titles` and `labels` when they are

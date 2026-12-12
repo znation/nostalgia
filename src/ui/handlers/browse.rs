@@ -41,7 +41,7 @@ trait ShowingList {
     fn shuffle_rows(&mut self, seed: u64);
     fn move_selected(&mut self, down: bool);
     fn move_selected_to_edge(&mut self, bottom: bool);
-    fn restore_library_order(&mut self);
+    fn restore_library_order(&mut self) -> Option<usize>;
 }
 
 impl<T> ShowingList for BrowseList<T> {
@@ -77,8 +77,8 @@ impl<T> ShowingList for BrowseList<T> {
         BrowseList::move_selected_to_edge(self, bottom);
     }
 
-    fn restore_library_order(&mut self) {
-        BrowseList::restore_library_order(self);
+    fn restore_library_order(&mut self) -> Option<usize> {
+        BrowseList::restore_library_order(self)
     }
 }
 

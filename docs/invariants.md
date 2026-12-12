@@ -65,12 +65,21 @@ command maps to the button's own `Message::Show*`, so a remote press opens that 
 the button does, and an unknown name is refused before it reaches the player (see `## Command
 line`).
 
+Back keeps the row the child was opened from selected in the parent list and scrolls only far
+enough to reveal it. A parent that had been sorted, reversed, shuffled, or row-moved returns to
+library order with that row selected at its restored position; Back from a search, and Back with no
+parent row selected, still snap the parent to its first row.
+
 **Enforced by.** The `Message::Back` handler — `browse::lists::back` in `src/ui/handlers/browse/lists.rs`,
 routed from the `update` dispatch table in `src/ui/mod.rs` — checks `search_active` first, then
 matches on `current_view` and `songs_origin` to pick the one level up. `views::can_go_back` in
 `src/ui/views/browse.rs` (re-exported by `src/ui/views/mod.rs`) decides whether the Back button is
 shown; it returns false only for `CurrentView::Artists`. `shortcuts::message_for` in
 `src/ui/shortcuts.rs` maps Backspace to `Message::Back`, after its Control/Alt/Logo chord guard.
+`BrowseList::restore_library_order` in `src/ui/browse/ordering.rs` remaps the selected index through
+the pending permutation and returns the row to reveal, which `back` passes to
+`scroll::reveal_browse_row` in `src/ui/handlers/browse/scroll.rs`; it falls back to
+`scroll::scroll_browse_to_top` when the restore returns `None` or the call is a search exit.
 `browse::lists::reload_library` in `src/ui/handlers/browse/lists.rs`, routed from `Message::ReloadLibrary`,
 clears the search flag and view and calls `fetch_at_top(fetch::load_artists(player))`;
 `views::browse::view_reload_button` in `src/ui/views/browse/controls.rs` is pushed into the nav row by
@@ -113,6 +122,11 @@ clears the search flag and view and calls `fetch_at_top(fetch::load_artists(play
 - `groups_are_ordered_by_name_not_first_appearance` (in `src/ui/composers.rs`)
 - `album_selected_in_all_albums_loads_its_songs_and_back_returns_to_all_albums` (in `src/ui/tests/flat_lists_tests.rs`)
 - `back_leaves_an_active_search_for_the_artists_list` (in `src/ui/tests/search_tests.rs`)
+- `back_reveals_the_parent_row_the_child_was_opened_from` (in `src/ui/tests/scroll_tests.rs`)
+- `back_from_a_search_still_snaps_to_the_top` (in `src/ui/tests/scroll_tests.rs`)
+- `back_without_a_parent_selection_still_snaps_to_the_top` (in `src/ui/tests/scroll_tests.rs`)
+- `back_after_a_sorted_parent_selects_the_row_that_was_opened` (in `src/ui/tests/sort_menu_tests.rs`)
+- `restore_library_order_keeps_the_selected_row_selected` (in `src/ui/browse/tests.rs`)
 - `backspace_steps_back_from_albums` (in `src/ui/tests/shortcuts_tests.rs`)
 - `reload_library_returns_to_artists_and_refetches_them` (in `src/ui/tests/flat_lists_tests.rs`)
 - `f5_reloads_the_library_from_the_keyboard` (in `src/ui/tests/shortcuts_tests.rs`)
@@ -291,8 +305,8 @@ is captured by its `TextInput::on_submit` and remains `Message::SearchSubmitted`
 subscription delivers a shortcut only when no widget captured its event, apart from Alt+O, which the
 root `OptionsShortcut` wrapper discards before any focused input can edit a query), so Enter in the
 box searches rather than opening a row. The selection is cleared whenever the rows are replaced,
-cleared, failed, sorted, reversed, shuffled, or restored to library order, because the stored index
-then names a different row.
+cleared, failed, sorted, reversed, or shuffled, because the stored index then names a different
+row; restoring library order instead keeps the row it named selected at its restored position.
 
 **Enforced by.** `BrowseList::select_row` in `src/ui/browse.rs` validates the press through
 `BrowseList::select` and records it, returning `Some(true)` only for the second press on the
@@ -308,9 +322,10 @@ two messages, so a remote press runs the same handler. `browse::selection::move_
 `move_selection_keeps_the_selection_at_the_edges_and_on_no_selection` (`src/ui/browse/tests.rs`),
 and the module `src/ui/tests/move_selection_tests.rs` pin the mapping, the step, the reveal, and the
 no-op rules. `BrowseList::selected` is dropped by `replace_rows`, `clear`, and `fail` in
-`src/ui/browse.rs`, and by `sort_rows_by_text`, `reverse_rows`, `shuffle_rows`, and
-`restore_library_order` in `src/ui/browse/ordering.rs`, which clear it with the rows or order they
-change. `browse::selection::select_row` and `browse::selection::open_selected` in
+`src/ui/browse.rs`, and by `sort_rows_by_text`, `reverse_rows`, and `shuffle_rows` in
+`src/ui/browse/ordering.rs`, which clear it with the rows or order they change.
+`restore_library_order` instead maps the selected index through the pending permutation so the same
+row stays selected at its restored position. `browse::selection::select_row` and `browse::selection::open_selected` in
 `src/ui/handlers/browse/selection.rs` route the two messages and share `selection::open_row`, which
 emits the existing `ArtistSelected`, `AlbumSelected`, `TrackSelected`, or `PlaylistSelected`
 message; `shortcuts::message_for` maps a plain or Shift-held Enter key press to
@@ -325,7 +340,7 @@ playing/selected text. `views::browse::rows::scrollable_list` puts
 - `select_row_records_a_press_and_reports_the_second_one` (in `src/ui/browse/tests.rs`)
 - `select_row_rejects_a_stale_epoch_or_out_of_range_index` (in `src/ui/browse/tests.rs`)
 - `replacing_clearing_or_failing_rows_drops_the_selection` (in `src/ui/browse/tests.rs`)
-- `sorting_or_restoring_rows_drops_the_selection` (in `src/ui/browse/tests.rs`)
+- `restore_library_order_keeps_the_selected_row_selected` (in `src/ui/browse/tests.rs`)
 - `a_single_row_press_selects_without_opening` (in `src/ui/tests/browse_tests.rs`)
 - `a_second_press_on_the_selected_row_opens_it` (in `src/ui/tests/browse_tests.rs`)
 - `open_selected_opens_the_selected_song` (in `src/ui/tests/browse_tests.rs`)

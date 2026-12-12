@@ -200,7 +200,7 @@ fn sort_then_remove_then_restore_yields_library_order_minus_the_removed_row() {
 
     // The songs list itself restores through its recorded permutation: minus
     // the deleted row, with every surviving row in the order it was loaded in.
-    player.songs.restore_library_order();
+    let _ = player.songs.restore_library_order();
     assert_eq!(song_ids(&player.songs), ["song-1", "song-2"]);
 }
 

@@ -326,8 +326,43 @@ fn a_sort_restoring_library_order_is_one_step_after_descending() {
     // The restore inverts the composed permutation in one step: a descending
     // sort applied inside the reorder (not a sort chained with a reversal)
     // leaves the saved library permutation intact.
-    player.songs.restore_library_order();
+    let _ = player.songs.restore_library_order();
     assert_eq!(song_ids(&player), before);
+}
+
+#[test]
+fn back_after_a_sorted_parent_selects_the_row_that_was_opened() {
+    let (mut player, _state) = test_player();
+    player.current_view = CurrentView::Artists;
+    // Library order Beta, alpha, Gamma; sorting by name asc puts alpha first.
+    player.artists.items = vec![artist("Beta"), artist("alpha"), artist("Gamma")];
+    player.artists.loading = false;
+
+    let _ = update(
+        &mut player,
+        Message::SortFieldSelected(SortField::Name, SortOrder::Ascending),
+    );
+    assert_eq!(artist_names(&player), ["alpha", "Beta", "Gamma"]);
+
+    // Select the sorted first row ("alpha"), then open it.
+    let epoch = player.artists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    let _ = update(&mut player, Message::ArtistSelected { epoch, index: 0 });
+
+    let _ = update(&mut player, Message::Back);
+
+    assert_view(&player, CurrentView::Artists);
+    assert_eq!(
+        artist_names(&player),
+        ["Beta", "alpha", "Gamma"],
+        "Back must undo the one-shot sort"
+    );
+    assert_eq!(
+        player.artists.selected(),
+        Some(1),
+        "the opened artist must keep its library-order selection"
+    );
+    assert_eq!(player.artists.items[1].name, "alpha");
 }
 
 #[test]

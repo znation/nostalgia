@@ -21,7 +21,7 @@ fn move_selected_swaps_with_the_neighbour_and_keeps_the_selection() {
     list.move_selected(false);
     assert_eq!(list.items, ["b", "a", "c"]);
     assert_eq!(list.selected(), Some(0));
-    list.restore_library_order();
+    let _ = list.restore_library_order();
     assert_eq!(list.items, ["a", "b", "c"]);
 }
 
@@ -68,7 +68,7 @@ fn move_selected_swaps_cached_text_and_still_restores_library_order() {
     assert_eq!(list.titles, ["title-c", "title-a", "title-b"]);
     assert_eq!(list.labels, ["label-c", "label-a", "label-b"]);
 
-    list.restore_library_order();
+    let _ = list.restore_library_order();
 
     assert_eq!(list.items, ["a", "b", "c"]);
     assert_eq!(list.titles, ["title-a", "title-b", "title-c"]);
@@ -98,7 +98,7 @@ fn move_after_a_sort_composes_so_restore_still_returns_library_order() {
     assert_eq!(list.titles, ["title-a", "title-c", "title-b"]);
     assert_eq!(list.labels, ["label-a", "label-c", "label-b"]);
 
-    list.restore_library_order();
+    let _ = list.restore_library_order();
 
     // Library order is the order the rows were stored in, not the sorted
     // one: "b" first, so Back undoes the sort as well as the move.
@@ -176,7 +176,7 @@ fn reordering_moves_rows_without_cloning_them() {
     );
     assert_eq!(list.titles, ["title-c", "title-b", "title-a"]);
 
-    list.restore_library_order();
+    let _ = list.restore_library_order();
     assert_eq!(
         list.items,
         ["b", "a", "c"].map(|value| Unclonable(value.to_string()))
@@ -228,7 +228,7 @@ fn sort_walks_disjoint_cycles_and_keeps_cached_text_aligned() {
         ]
     );
 
-    list.restore_library_order();
+    let _ = list.restore_library_order();
 
     assert_eq!(list.items, ["a", "c", "d", "b", "f", "e", "g"]);
     assert_eq!(
@@ -280,7 +280,7 @@ fn move_selected_to_edge_shifts_rows_cached_text_and_permutation_in_step() {
     assert_eq!(list.selected(), Some(3));
     assert_eq!(list.library_positions, Some(vec![1, 0, 3, 2]));
 
-    list.restore_library_order();
+    let _ = list.restore_library_order();
     assert_eq!(list.items, ["a", "b", "c", "d"]);
 }
 
@@ -365,9 +365,10 @@ fn sort_then_edge_moves_restore_library_order_with_one_more_move_still_composing
     list.selected = Some(1);
     list.move_selected(true);
 
-    list.restore_library_order();
+    assert_eq!(list.restore_library_order(), Some(2));
     assert_eq!(list.items, ["pear", "apple", "mango", "kiwi"]);
-    assert_eq!(list.selected(), None);
+    assert_eq!(list.selected(), Some(2));
+    assert_eq!(list.items[2], "mango");
 }
 
 #[test]
@@ -463,7 +464,7 @@ fn removing_a_sorted_row_restores_library_order_minus_it() {
     list.remove_selected_row();
 
     assert_eq!(list.items, ["banana", "cherry"]);
-    list.restore_library_order();
+    let _ = list.restore_library_order();
     assert_eq!(list.items, ["banana", "cherry"]);
 }
 
@@ -480,7 +481,7 @@ fn removing_from_an_unreordered_list_leaves_no_permutation_to_adjust() {
     // appears; restore's no-op on `None` already yields the shortened
     // order.
     assert!(list.library_positions.is_none());
-    list.restore_library_order();
+    let _ = list.restore_library_order();
     assert_eq!(list.items, ["a", "c"]);
 }
 
@@ -555,7 +556,7 @@ fn removing_duplicates_after_a_reorder_keeps_the_restore_a_permutation() {
     assert!(list.remove_duplicate_rows(|item| item.clone()));
 
     assert_eq!(list.items, ["a", "c", "b"]);
-    list.restore_library_order();
+    let _ = list.restore_library_order();
     assert_eq!(list.items, ["b", "c", "a"]);
 }
 
@@ -584,7 +585,7 @@ fn removing_several_duplicates_keeps_every_buffer_and_the_permutation_aligned() 
     assert_eq!(list.titles, ["title-c", "title-b", "title-a", "title-d"]);
     assert_eq!(list.labels, ["label-c", "label-b", "label-a", "label-d"]);
     assert_eq!(list.epoch, epoch.wrapping_add(3));
-    list.restore_library_order();
+    let _ = list.restore_library_order();
     assert_eq!(list.items, ["d", "a", "b", "c"]);
     assert_eq!(list.titles, ["title-d", "title-a", "title-b", "title-c"]);
     assert_eq!(list.labels, ["label-d", "label-a", "label-b", "label-c"]);
@@ -738,18 +739,31 @@ fn replacing_clearing_or_failing_rows_drops_the_selection() {
 }
 
 #[test]
-fn sorting_or_restoring_rows_drops_the_selection() {
-    let mut list = loaded(&["banana", "apple"]);
+fn restore_library_order_keeps_the_selected_row_selected() {
+    let mut list = loaded(&["banana", "apple", "cherry"]);
     let epoch = list.epoch;
     assert_eq!(list.select_row(epoch, 0), Some(false));
 
     list.sort_rows_by_text(|item| item.clone(), false);
-    assert_eq!(list.selected(), None);
+    assert_eq!(list.selected(), None, "sorting drops the stale selection");
+    assert_eq!(list.items, ["apple", "banana", "cherry"]);
 
+    // Select "apple" in the sorted order, then restore: it stays selected at
+    // its library position, and the returned index is that position.
     let epoch = list.epoch;
     assert_eq!(list.select_row(epoch, 0), Some(false));
-    list.restore_library_order();
-    assert_eq!(list.selected(), None);
+    assert_eq!(list.restore_library_order(), Some(1));
+    assert_eq!(list.items, ["banana", "apple", "cherry"]);
+    assert_eq!(list.selected(), Some(1));
+    assert_eq!(list.items[list.selected().unwrap()], "apple");
+
+    // With no reorder pending, a restore returns the current selection
+    // without touching the rows.
+    let epoch = list.epoch;
+    assert_eq!(list.select_row(epoch, 2), Some(false));
+    assert_eq!(list.restore_library_order(), Some(2));
+    assert_eq!(list.items, ["banana", "apple", "cherry"]);
+    assert_eq!(list.selected(), Some(2));
 }
 
 // The offline-cache serve sets `note` beside the rows; every transition that

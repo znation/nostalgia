@@ -28,14 +28,16 @@ use super::{fetch, fetch_at_top, fetch_level_at_top, scroll, showing_list, switc
 /// top-level case keeps the no-op in the same place as the steps.
 pub(in crate::ui) fn back(player: &mut WinampPlayer) -> Task<Message> {
     // Only stepping up replaces the visible list, so Back at the top
-    // level stays a true no-op (the invariant docs pin that) while a
-    // restored list starts at its first row.
-    let stepping_up = player.search_active || player.current_view != CurrentView::Artists;
+    // level stays a true no-op (the invariant docs pin that). A search exit
+    // still snaps its parent to the first row; an ordinary step up reveals
+    // the parent row the child was opened from instead.
+    let search_exit = player.search_active;
+    let stepping_up = search_exit || player.current_view != CurrentView::Artists;
     // A search result list sits under the artists list, not under the
     // album it was issued from: leaving it returns straight to
     // Artists, and the album list it would otherwise open is empty or
     // stale. A normal browse steps up one level.
-    if player.search_active {
+    if search_exit {
         player.search_active = false;
         player.current_view = CurrentView::Artists;
     } else {
@@ -69,9 +71,18 @@ pub(in crate::ui) fn back(player: &mut WinampPlayer) -> Task<Message> {
         // sort and shows the library's order again.
         // Back never lands on a song list — those are refetched when
         // reopened — so the showing list is always one whose order can be
-        // restored.
-        showing_list(player).restore_library_order();
-        scroll::scroll_browse_to_top()
+        // restored. The restore returns the parent row that was selected (or
+        // the old row's restored position after a sort), so Back reveals that
+        // row rather than jumping to the top; a search exit keeps the top
+        // snap, as does a parent with no selection.
+        let reveal = showing_list(player).restore_library_order();
+        if search_exit {
+            scroll::scroll_browse_to_top()
+        } else if let Some(index) = reveal {
+            scroll::reveal_browse_row(index)
+        } else {
+            scroll::scroll_browse_to_top()
+        }
     } else {
         Task::none()
     }

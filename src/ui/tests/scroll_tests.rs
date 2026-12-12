@@ -9,6 +9,56 @@ async fn back_schedules_the_restored_list_to_the_top() {
     assert_view(&player, CurrentView::Artists);
 }
 
+#[tokio::test]
+async fn back_reveals_the_parent_row_the_child_was_opened_from() {
+    let mut player = twenty_artists_with_row_ten_selected();
+    let epoch = player.artists.epoch;
+    let _ = update(&mut player, Message::ArtistSelected { epoch, index: 10 });
+
+    let task = update(&mut player, Message::Back);
+    assert_task_reveals_browse_row(
+        task,
+        "back to the opened artist",
+        5.0 * ROW,
+        PAD + 11.0 * ROW,
+        PAD + 10.0 * ROW,
+    )
+    .await;
+
+    assert_view(&player, CurrentView::Artists);
+    assert_eq!(player.artists.selected(), Some(10));
+}
+
+#[tokio::test]
+async fn back_from_a_search_still_snaps_to_the_top() {
+    let mut player = twenty_artists_with_row_ten_selected();
+    let _ = update(&mut player, Message::SearchChanged("echo".to_string()));
+    let _ = update(&mut player, Message::SearchSubmitted);
+
+    assert_task_snaps_browse_list_to_top(update(&mut player, Message::Back), "back from a search")
+        .await;
+
+    assert_view(&player, CurrentView::Artists);
+}
+
+#[tokio::test]
+async fn back_without_a_parent_selection_still_snaps_to_the_top() {
+    let (mut player, _state) = test_player();
+    let names: Vec<Artist> = (0..20).map(|i| artist(&format!("a{i:02}"))).collect();
+    let _ = update(&mut player, Message::ArtistsLoaded(names));
+    let epoch = player.artists.epoch;
+    let _ = update(&mut player, Message::ArtistSelected { epoch, index: 10 });
+
+    assert_task_snaps_browse_list_to_top(
+        update(&mut player, Message::Back),
+        "back without a parent selection",
+    )
+    .await;
+
+    assert_view(&player, CurrentView::Artists);
+    assert_eq!(player.artists.selected(), None);
+}
+
 // The eight arms that open a fresh browse list must each batch the
 // snap-to-top scroll with their fetch; dropping one leaves that navigation
 // (or search) showing the previous list's scroll offset.

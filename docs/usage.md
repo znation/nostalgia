@@ -155,7 +155,10 @@ text, with the playing song marked by `▶` before its number and drawn in white
 click selects a row and paints its deep blue (#0000BC) bar with white text, without opening it; a second click
 on the selected row (a double-click), Enter, or the `Open` button
 opens it — drilling into an artist, album, or playlist, or playing a song — while Back still
-climbs out. A `Search library` box above the browse list searches the library when you
+climbs out. Back keeps the row you opened selected and scrolls it into view; a parent that was
+sorted, reversed, shuffled, or row-moved returns to library order with that row still selected at
+its restored position. Back from a search, and Back with no parent row selected, still land at the
+top. A `Search library` box above the browse list searches the library when you
 press Enter, replacing the list with the matching songs (with no Apple Music session, matching,
 for each whitespace-separated word of the query, case-insensitively against a song's title, artist, album title, genre, composer, or release year, in any order, so `rock 2001` finds the 2001 rock songs); Back leaves a
 search for the artists
