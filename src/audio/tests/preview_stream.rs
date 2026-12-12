@@ -397,3 +397,32 @@ fn a_streamed_url_is_never_cached() {
         "each play must fetch the stream again: a probe and a streaming re-open"
     );
 }
+
+// A streamed body that is not mp3 has no end for the mp3 demuxer to sync on,
+// so the frame-header gate must refuse it after the bounded head read instead
+// of opening the decoder on an endless body it would hunt through forever.
+#[test]
+fn a_stream_without_an_mp3_frame_is_refused_before_the_decoder_opens() {
+    let body: Vec<u8> = b"this is not an mp3 stream\n".repeat(400);
+    assert!(
+        body.len() > 4096,
+        "the fixture must fill the whole head window the gate inspects"
+    );
+    let (address, _accepted) = serve_close_delimited_audio(1, body);
+    let agent = agent_with_timeout(Duration::from_secs(2));
+    let url = format!("http://{address}/radio.mp3");
+    let response = agent
+        .get(&url)
+        .call()
+        .expect("the test server must answer the stream request");
+
+    let error = decode_streaming_audio_with_timeout(response, &url, Duration::from_secs(2))
+        .err()
+        .expect("a head with no mp3 frame must be refused");
+
+    let message = error.to_string();
+    assert!(
+        message.contains("no mp3 frame") && message.contains(&url),
+        "a non-mp3 stream must name the missing frame and the URL, got: {message}"
+    );
+}

@@ -242,6 +242,7 @@ mod tests {
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
 
+    use super::starts_with_mpeg_audio_frame;
     use super::{MPEG_SYNC_SEARCH_BYTES, read_stream_head, read_stream_head_with_cap};
     use crate::audio::buffering::BufferingReader;
 
@@ -373,6 +374,44 @@ mod tests {
 
         assert_eq!(error.kind(), io::ErrorKind::ConnectionReset);
         assert_eq!(error.to_string(), "connection reset by peer");
+    }
+
+    // The doc defines a plausible frame as the 11 sync bits plus a defined
+    // MPEG version, layer, bitrate, and sample rate. Each undefined field on
+    // its own must refuse an otherwise valid header, and the whole head is
+    // scanned, so a frame after leading bytes still counts; a head shorter
+    // than the four-byte header carries no frame to find.
+    #[test]
+    fn starts_with_mpeg_audio_frame_requires_every_defined_field() {
+        let valid = [0xFFu8, 0xFB, 0x90, 0xC0];
+        assert!(
+            starts_with_mpeg_audio_frame(&valid),
+            "a defined MPEG-1 Layer III header must read as a frame"
+        );
+        assert!(
+            starts_with_mpeg_audio_frame(&[&[0x00, 0x00][..], &valid].concat()),
+            "the scan must find a frame after leading bytes inside the head"
+        );
+        assert!(
+            !starts_with_mpeg_audio_frame(&valid[..3]),
+            "fewer than four bytes carry no frame header"
+        );
+
+        let refused: [(&str, [u8; 4]); 7] = [
+            ("the 0xFF sync byte", [0xFE, 0xFB, 0x90, 0xC0]),
+            ("the three sync bits", [0xFF, 0xDB, 0x90, 0xC0]),
+            ("a reserved MPEG version", [0xFF, 0xEB, 0x90, 0xC0]),
+            ("a reserved layer", [0xFF, 0xF9, 0x90, 0xC0]),
+            ("a free bitrate", [0xFF, 0xFB, 0x00, 0xC0]),
+            ("the bad bitrate index", [0xFF, 0xFB, 0xF0, 0xC0]),
+            ("a reserved sample rate", [0xFF, 0xFB, 0x9C, 0xC0]),
+        ];
+        for (field, header) in refused {
+            assert!(
+                !starts_with_mpeg_audio_frame(&header),
+                "{field} must not read as a defined frame: {header:02X?}"
+            );
+        }
     }
 
     // A head read that misses its bound keeps its helper thread and connection
