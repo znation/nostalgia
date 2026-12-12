@@ -47,8 +47,8 @@ pub(super) const BOOTSTRAP_STALE_AFTER: Duration = Duration::from_secs(600);
 /// from leaving one `nostalgia-auth-*` directory (with the stale loopback URL
 /// and nonce it embeds) behind per attempt. Only real directories carrying the
 /// bootstrap prefix are removed; a symlink is skipped rather than followed,
-/// and an entry with no readable modification time or an unrelated name is
-/// left alone. A failed removal is reported and does not stop the sweep or the
+/// and an unrelated name is left alone. An entry the sweep cannot list or
+/// inspect, and a failed removal, are reported and do not stop the sweep or the
 /// sign-in: the new bootstrap needs a new, differently named directory.
 pub(super) fn sweep_stale_bootstrap_dirs(root: &Path, now: SystemTime, stale_after: Duration) {
     sweep_stale_bootstrap_dirs_with(
@@ -82,9 +82,47 @@ pub(super) fn sweep_stale_bootstrap_dirs_with(
             return;
         }
     };
+    sweep_stale_bootstrap_entries_with(
+        root,
+        entries,
+        cutoff,
+        stale_bootstrap_modified,
+        remove,
+        report,
+    );
+}
+
+/// The modification time of a stale candidate directory, or `None` when the
+/// entry is not a real directory (a file or a symlink the sweep must leave
+/// alone). A metadata or modification-time failure is returned for the caller
+/// to report rather than treated as an entry that is not stale.
+fn stale_bootstrap_modified(path: &Path) -> io::Result<Option<SystemTime>> {
+    let metadata = fs::symlink_metadata(path)?;
+    if !metadata.file_type().is_dir() {
+        return Ok(None);
+    }
+    metadata.modified().map(Some)
+}
+
+/// The entry loop of [`sweep_stale_bootstrap_dirs_with`], with the directory
+/// listing and the metadata probe injected so tests can drive an unreadable
+/// entry or an unlstatable candidate without relying on the OS to produce
+/// one.
+pub(super) fn sweep_stale_bootstrap_entries_with(
+    root: &Path,
+    entries: impl IntoIterator<Item = io::Result<fs::DirEntry>>,
+    cutoff: SystemTime,
+    inspect: impl Fn(&Path) -> io::Result<Option<SystemTime>>,
+    remove: impl Fn(&Path) -> io::Result<()>,
+    report: impl Fn(String),
+) {
     for entry in entries {
-        let Ok(entry) = entry else {
-            continue;
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                report(sweep_entry_failure_report(root, &error));
+                continue;
+            }
         };
         let name = entry.file_name();
         let Some(name) = name.to_str() else {
@@ -94,14 +132,13 @@ pub(super) fn sweep_stale_bootstrap_dirs_with(
             continue;
         }
         let path = entry.path();
-        let Ok(metadata) = fs::symlink_metadata(&path) else {
-            continue;
-        };
-        if !metadata.file_type().is_dir() {
-            continue;
-        }
-        let Ok(modified) = metadata.modified() else {
-            continue;
+        let modified = match inspect(&path) {
+            Ok(Some(modified)) => modified,
+            Ok(None) => continue,
+            Err(error) => {
+                report(sweep_inspect_failure_report(&path, &error));
+                continue;
+            }
         };
         if modified > cutoff {
             continue;
@@ -131,6 +168,30 @@ fn sweep_removal_failure_report(path: &Path, error: &io::Error) -> String {
 /// matters because the OS error alone does not say which directory was tried.
 fn sweep_read_failure_report(root: &Path, error: &io::Error) -> String {
     format!("could not read the temp directory {root:?} to clean up stale sign-in pages: {error}")
+}
+
+/// The report for one directory entry the listing yielded an error for.
+///
+/// The root is `Debug`-formatted for the same reason as
+/// [`sweep_read_failure_report`]: it comes from the environment.
+fn sweep_entry_failure_report(root: &Path, error: &io::Error) -> String {
+    format!(
+        "could not read an entry in the temp directory {root:?} while cleaning up stale \
+         sign-in pages: {error}"
+    )
+}
+
+/// The report for a bootstrap-prefixed entry whose type or modification time
+/// could not be read.
+///
+/// The path is a name from the shared temp directory, which any local user can
+/// create, so it is formatted with `Debug` to escape a terminal control
+/// character rather than pass the attacker-chosen name to the terminal raw.
+fn sweep_inspect_failure_report(path: &Path, error: &io::Error) -> String {
+    format!(
+        "could not inspect the temp directory entry {path:?} while cleaning up stale sign-in \
+         pages: {error}"
+    )
 }
 
 impl BootstrapPage {

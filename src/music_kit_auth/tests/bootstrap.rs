@@ -228,6 +228,87 @@ fn the_bootstrap_sweep_reports_an_unreadable_root_through_its_reporter() {
     );
 }
 
+// An entry the directory listing itself reports as unreadable must not vanish
+// silently: the reporter seam exists so every failure the sweep hits is visible,
+// and a skipped entry would leave the reader believing the temp directory was
+// cleaned when it was not.
+#[test]
+fn the_bootstrap_sweep_reports_an_unreadable_entry_through_its_reporter() {
+    let root = std::env::temp_dir().join(format!("nostalgia-sweep-entry-{}", random_nonce()));
+    let entries: Vec<io::Result<std::fs::DirEntry>> = vec![Err(io::Error::new(
+        io::ErrorKind::PermissionDenied,
+        "denied",
+    ))];
+    let reports = Mutex::new(Vec::new());
+
+    sweep_stale_bootstrap_entries_with(
+        &root,
+        entries,
+        std::time::SystemTime::now(),
+        |_path| panic!("an unreadable entry must not be inspected"),
+        |_path| panic!("an unreadable entry must not be removed"),
+        |report| reports.lock().expect("report lock").push(report),
+    );
+
+    let reports = reports.into_inner().expect("report lock");
+    assert_eq!(reports.len(), 1, "the entry failure must be reported once");
+    assert!(
+        reports[0].contains(&format!(
+            "could not read an entry in the temp directory {root:?} while cleaning up stale \
+             sign-in pages"
+        )),
+        "the report must name the directory whose entry failed, got: {}",
+        reports[0]
+    );
+}
+
+// A candidate whose type or modification time cannot be read is not evidence
+// that it is unrelated or fresh, so the sweep reports the failed probe and
+// leaves it alone. The name comes from the shared temp directory, so the report
+// must escape a control character rather than print it raw.
+#[cfg(unix)]
+#[test]
+fn the_bootstrap_sweep_reports_an_entry_it_cannot_inspect_and_escapes_its_name() {
+    let root = std::env::temp_dir().join(format!("nostalgia-sweep-inspect-{}", random_nonce()));
+    std::fs::create_dir(&root).expect("create the sweep scratch root");
+    let hostile = root.join(format!("{BOOTSTRAP_DIR_PREFIX}\u{1b}]0;pwned\u{7}"));
+    std::fs::create_dir(&hostile).expect("create the hostile bootstrap directory");
+
+    let reports = Mutex::new(Vec::new());
+    sweep_stale_bootstrap_entries_with(
+        &root,
+        std::fs::read_dir(&root).expect("read the sweep scratch root"),
+        std::time::SystemTime::now(),
+        |_path| Err(io::Error::new(io::ErrorKind::PermissionDenied, "denied")),
+        |_path| panic!("an uninspectable entry must not be removed"),
+        |report| reports.lock().expect("report lock").push(report),
+    );
+    let reports = reports.into_inner().expect("report lock");
+    assert_eq!(
+        reports.len(),
+        1,
+        "the inspect failure must be reported once"
+    );
+    let report = &reports[0];
+    assert!(
+        report.contains(&format!(
+            "could not inspect the temp directory entry {hostile:?} while cleaning up stale \
+             sign-in pages"
+        )),
+        "the report must name the entry it could not inspect, got: {report}"
+    );
+    assert!(
+        !report.contains('\u{1b}') && !report.contains('\u{7}'),
+        "a control character in the entry name must not reach the terminal raw, got: {report:?}"
+    );
+    assert!(
+        hostile.exists(),
+        "an entry that cannot be inspected must be left alone"
+    );
+
+    std::fs::remove_dir_all(&root).expect("remove the sweep scratch root");
+}
+
 // A symlink carrying the bootstrap prefix must be skipped by its own type, not
 // followed to its target's metadata: an aged target would otherwise make the
 // sweep treat the link as a stale bootstrap directory and remove it.
