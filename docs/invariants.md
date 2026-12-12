@@ -8498,6 +8498,8 @@ adopted token.
 - `sign_out_without_a_session_retains_no_developer_token` (in `src/apple_music/tests/threads_and_session.rs`)
 - `signing_in_again_after_signing_out_restores_the_session_and_the_panel` (in `src/ui/tests/preferences_sign_out_tests.rs`)
 - `a_failed_re_sign_in_restores_the_remote_playlist_ids_it_cleared` (in `src/ui/tests/sign_in_tests.rs`)
+- `a_remote_id_saved_during_a_failed_re_sign_in_survives_the_restore` (in `src/ui/tests/sign_in_tests.rs`)
+- `a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save` (in `src/ui/tests/sign_in_tests.rs`)
 - `a_failed_sign_in_again_after_signing_out_keeps_the_recovery_row` (in `src/ui/tests/preferences_sign_out_tests.rs`)
 - `preferences_overlay_draws_sign_out_only_when_signed_in` (in `src/ui/views/tests/preferences.rs`)
 - `preferences_overlay_draws_sign_in_again_only_after_signing_out` (in `src/ui/views/tests/preferences.rs`)

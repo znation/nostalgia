@@ -164,6 +164,97 @@ fn a_failed_re_sign_in_restores_the_remote_playlist_ids_it_cleared() {
     );
 }
 
+// A save whose create reply lands during a failed re-sign-in records a fresh
+// remote copy for its list after the press cleared the map. The failure
+// restore must not overwrite that newer copy with the snapshot's older id for
+// the same list, while still restoring an id the flow's saves did not touch;
+// otherwise the restored stale id would name a playlist the save's copy no
+// longer replaces and the next save would create a duplicate.
+#[test]
+fn a_remote_id_saved_during_a_failed_re_sign_in_survives_the_restore() {
+    let (mut player, _state) = signed_in_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player
+        .saved_playlist_remotes
+        .insert("Morning Drive".to_string(), "playlist-1".to_string());
+    player
+        .saved_playlist_remotes
+        .insert("Evening".to_string(), "playlist-2".to_string());
+    let _ = update(&mut player, Message::Ignored);
+
+    let _ = update(&mut player, Message::SignInAgain);
+    assert!(
+        player.saved_playlist_remotes.is_empty(),
+        "the press must clear the previous account's remote ids while the flow runs"
+    );
+    // The map entry a save's `record_remote_copy` writes when its create reply
+    // lands mid-flow: a new copy for one list, and a list the old account never
+    // had.
+    player
+        .saved_playlist_remotes
+        .insert("Morning Drive".to_string(), "playlist-9".to_string());
+    player
+        .saved_playlist_remotes
+        .insert("Night".to_string(), "playlist-3".to_string());
+
+    let _ = update(
+        &mut player,
+        Message::SignInAgainFinished(Err(AppleMusicError::new("flow failed"))),
+    );
+
+    assert_eq!(
+        player
+            .saved_playlist_remotes
+            .get("Morning Drive")
+            .map(String::as_str),
+        Some("playlist-9"),
+        "the copy a save created during the flow must win over the snapshot's older id"
+    );
+    assert_eq!(
+        player
+            .saved_playlist_remotes
+            .get("Evening")
+            .map(String::as_str),
+        Some("playlist-2"),
+        "a list the flow's saves did not touch must get its snapshot id back"
+    );
+    assert_eq!(
+        player
+            .saved_playlist_remotes
+            .get("Night")
+            .map(String::as_str),
+        Some("playlist-3"),
+        "a list created during the flow must keep its remote id"
+    );
+    let saved = store
+        .snapshots()
+        .last()
+        .cloned()
+        .expect("the failed reply must persist the merged map");
+    assert_eq!(
+        saved
+            .saved_playlist_remotes()
+            .get("Morning Drive")
+            .map(String::as_str),
+        Some("playlist-9")
+    );
+    assert_eq!(
+        saved
+            .saved_playlist_remotes()
+            .get("Evening")
+            .map(String::as_str),
+        Some("playlist-2")
+    );
+    assert_eq!(
+        saved
+            .saved_playlist_remotes()
+            .get("Night")
+            .map(String::as_str),
+        Some("playlist-3")
+    );
+}
+
 // A successful re-authentication replaces the failed report with a live
 // refetch: the arm clears the pending flag, re-issues the artists fetch (the
 // same arms a startup sign-in runs), and the fetch that lands fills the list.
@@ -221,6 +312,59 @@ fn a_finished_sign_in_again_refetches_the_showing_level_and_renders_its_rows() {
         player.artists.items.as_slice(),
         |artist: &Artist| artist.id.as_str(),
         &["artist-1"],
+    );
+}
+
+// A successful re-authentication stores a fresh session, so the press-time
+// snapshot of the previous account's remote ids is stale: the success must
+// drop it rather than restore it. A copy a save recorded during the flow
+// belongs to the stored map and must survive; restoring the snapshot's older
+// id for the same list would make the next save create a duplicate remote
+// playlist.
+#[test]
+fn a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save() {
+    let (mut player, _state) = signed_in_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player
+        .saved_playlist_remotes
+        .insert("Morning Drive".to_string(), "playlist-1".to_string());
+    let _ = update(&mut player, Message::Ignored);
+
+    let _ = update(&mut player, Message::SignInAgain);
+    assert!(player.saved_playlist_remotes.is_empty());
+    // The map entry a save's `record_remote_copy` writes when its create reply
+    // lands mid-flow.
+    player
+        .saved_playlist_remotes
+        .insert("Morning Drive".to_string(), "playlist-9".to_string());
+
+    player
+        .apple_music_service
+        .seed_session("ey2.dev.ey", "ey2.user.ey")
+        .expect("the replacement session must be storable");
+    let _ = update(&mut player, Message::SignInAgainFinished(Ok(())));
+
+    assert!(
+        player.saved_playlist_remotes_before_sign_in.is_none(),
+        "a successful reply must drop the previous account's snapshot"
+    );
+    assert_eq!(
+        player
+            .saved_playlist_remotes
+            .get("Morning Drive")
+            .map(String::as_str),
+        Some("playlist-9"),
+        "the success must not restore the snapshot's older id over the flow's save"
+    );
+    assert_eq!(
+        store
+            .snapshots()
+            .last()
+            .and_then(|saved| saved.saved_playlist_remotes().get("Morning Drive"))
+            .map(String::as_str),
+        Some("playlist-9"),
+        "the success's save point must persist the flow's fresher remote id"
     );
 }
 
