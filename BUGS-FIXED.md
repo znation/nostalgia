@@ -1597,9 +1597,10 @@ a light sky blue, not the bar's deep blue.
 
 **Resolution.** `theme.rs`'s `ROW_HIGHLIGHT` is now `Color::from_rgb8(0, 0, 188)`, the
 base skin's ground-truth value (re-sampled this run: `winamp-2.x-stack.png` (100,261)
-reads srgb(0,0,188)); the mockup's (0,0,198) is one step off it. Only `theme.rs` held the
-literal — every test compares against the constant symbolically — and the literal pin
-test `panel_recess_and_row_highlight_keep_their_base_skin_colors` was updated first and
+reads srgb(0,0,188)); the mockup's (0,0,198) is ten levels off it in blue. `theme.rs` was
+the only file holding the selection literal; every other test compares against the constant
+symbolically, and the literal pin test
+`panel_recess_and_row_highlight_keep_their_base_skin_colors` was updated first and
 watched fail on (0.25,0.5,1.0) (0,0,188's float form differs in r/g/b on every channel),
 then pass after the constant changed. `docs/usage.md`'s "blue bar" became "deep blue
 (#0000BC) bar" in the same change; no pixel-capture test pinned the old sky blue.
