@@ -5866,7 +5866,7 @@ playlist_songs, show_group_songs}, switch_view}`,
 `Message::SongsLoadFailed`.
 
 **Pinned by.**
-- `a_failed_saved_list_lookup_fails_the_songs_list_instead_of_shortening_it` (in `src/ui/tests/save_list_tests.rs`)
+- `a_failed_saved_list_lookup_fails_the_songs_list_instead_of_shortening_it` (in `src/ui/tests/saved_list_resolution_tests.rs`)
 - `ctrl_s_opens_and_closes_the_save_list_panel` (in `src/ui/tests/save_list_tests.rs`)
 - `ctrl_s_is_a_noop_without_a_saveable_songs_list` (in `src/ui/tests/save_list_tests.rs`)
 - `toggle_save_list_is_a_noop_without_a_saveable_flat_song_list` (in `src/ui/tests/save_list_tests.rs`)
@@ -5977,8 +5977,8 @@ playlist_songs, show_group_songs}, switch_view}`,
 - `remote_move_list_commands_are_noops_without_a_saved_neighbour` (in `src/ui/tests/saved_list_order_tests.rs`)
 - `remote_move_list_to_edge_commands_are_noops_off_playlists_at_edges_and_out_of_order` (in `src/ui/tests/saved_list_order_tests.rs`)
 - `a_moved_saved_list_persists_its_new_order` (in `src/ui/tests/saved_list_persist_tests.rs`)
-- `a_hung_saved_list_resolution_reports_a_failed_songs_list` (in `src/ui/tests/save_list_tests.rs`)
-- `the_saved_list_resolution_shares_the_browse_fetch_bound` (in `src/ui/tests/save_list_tests.rs`)
+- `a_hung_saved_list_resolution_reports_a_failed_songs_list` (in `src/ui/tests/saved_list_resolution_tests.rs`)
+- `the_saved_list_resolution_shares_the_browse_fetch_bound` (in `src/ui/tests/saved_list_resolution_tests.rs`)
 - `remote_open_list_opens_the_named_saved_list` (in `src/ui/tests/saved_list_open_tests.rs`)
 - `remote_open_list_matches_ignoring_case_and_is_a_noop_unknown` (in `src/ui/tests/saved_list_open_tests.rs`)
 - `remote_play_list_plays_the_named_saved_list` (in `src/ui/tests/saved_list_open_tests.rs`)
