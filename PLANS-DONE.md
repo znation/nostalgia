@@ -10984,7 +10984,10 @@ marker/number order). `toggle_button` (`src/ui/views/mod.rs`) now takes the
 font the equalizer passes, and `views/tests/equalizer.rs`'s reference header
 row mirrors it. Those files join the touched list.
 
-### Re-base the main window's chrome — LCD, title bar and transport row — onto the pixel faces (part 2/4 of the pixel-font split, requires part 1/4 landed) (planned 2026-10-30 by the plan role) — done 2026-10-30 by the feature role
+### Re-base the main window's chrome — LCD, title bar and transport row — onto the pixel faces (part 2/4 of the pixel-font split, requires part 1/4 landed) (planned 2026-10-30 by the plan role) — done 2026-10-30 by the feature role — retired 2026-12-11 by the plan role
+
+**Retired 2026-12-11 by the plan role: plan defect — the deliverable already landed on main, so this entry is a stale duplicate.** Verified here rather than taken from the hand-back note: `git show --stat 5ce598c92` lists `PLANS.md | 63 ------` and `PLANS-DONE.md | 99 +++++`, and its `PLANS.md` diff deletes this exact heading; `grep -n "Re-base the main window" PLANS-DONE.md` finds its done-stamped copy at the `— done 2026-10-30 by the feature role` heading, whose `**Goal.**` matches this entry's; reviewer commit `2a98acf5e` added 240 lines to `PLANS.md` and re-materialized the whole four-part split afterwards. The surviving done copy keeps the same "part 2/4" label, so part 4/4's `requires part 2/4 landed` clause needs no re-pointing.
+
 
 **Goal.** The main window's every text — the LCD's elapsed readout, status row and
 indicator strip, the Now Playing line, the title-band label, the transport row's
