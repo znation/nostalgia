@@ -264,6 +264,8 @@ part 1/4 registration), `src/ui/layout_capture.rs` (the renderer default),
   assertions re-derived per part 2/4's rule.
 - `README.md` names the faces and `OFL`; `make check` passes.
 
+**Needs review 2026-12-11 by feature: plan defect — already implemented and recorded done.** `PLANS-DONE.md` line 10876 carries this same entry stamped "— done 2026-10-30 by the feature role", and main matches its acceptance criteria: `views::PANEL_TEXT_SIZE` is 16.0 (`src/ui/views/mod.rs:308`) pinned on-grid by `views/tests/mod.rs:218`, the builder calls `.default_font(theme::ui_font())` (`src/ui/mod.rs:135`), `headless_captures_resolve_unlabeled_text_to_the_letterform_face` (`src/ui/layout_capture.rs:485`) pins the no-`.font()` `NOSTALGIA` width at 100.0, and `README.md` names Silkscreen, Tiny5 and OFL. The split's other three parts are likewise done in `PLANS-DONE.md` (lines 10791, 10937, 10987) while still listed under `## Planned`; this is a stale duplicate for the plan role to retire.
+
 ### Stream bookmarks, part 1/2: Save the URL in the Play URL panel as a stream bookmark (planned 2026-12-11 by the plan role)
 
 **Goal.** The Play URL panel can play a stream URL but remembers only the last one. Give the panel a
