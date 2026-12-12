@@ -29,7 +29,8 @@ mod safety;
 use lock::{CACHE_LOCK_WAIT, CacheLock};
 use reports::{
     cache_clear_failure_report, cache_clear_lock_failure_report, cache_lock_failure_report,
-    cache_oversized_write_report, cache_serialize_failure_report, cache_write_failure_report,
+    cache_oversized_write_report, cache_read_failure_report, cache_serialize_failure_report,
+    cache_write_failure_report,
 };
 use safety::{cache_location_is_safe, prepare_cache_write};
 
@@ -130,6 +131,31 @@ struct Levels {
     /// whenever the file is re-read, so a fingerprint is only trusted for
     /// rows this process itself put in the file.
     fingerprints: BTreeMap<String, u64>,
+    /// The error that stopped this snapshot from reading an existing cache
+    /// file, when that failure must skip an update instead of treating the
+    /// file as empty. `None` for a missing, parsed, or corrupt file (a corrupt
+    /// one may still be rewritten).
+    read_error: Option<io::Error>,
+}
+
+impl Levels {
+    fn empty(file: Option<FileStamp>) -> Self {
+        Self {
+            texts: BTreeMap::new(),
+            file,
+            fingerprints: BTreeMap::new(),
+            read_error: None,
+        }
+    }
+
+    fn unreadable(file: Option<FileStamp>, error: io::Error) -> Self {
+        Self {
+            texts: BTreeMap::new(),
+            file,
+            fingerprints: BTreeMap::new(),
+            read_error: Some(error),
+        }
+    }
 }
 
 /// A file's identity for spotting an external rewrite: its length, its
@@ -252,10 +278,13 @@ impl BrowseCache {
 
     /// Replaces `level`'s cached rows with `rows`, preserving the other
     /// levels', and writes the file atomically so a crash mid-write leaves
-    /// the previous cache intact. A file that cannot be read or parsed
-    /// counts as empty, so one corrupt cache degrades to a rewrite instead
-    /// of never updating again. Rows that cannot be serialized report the
-    /// level and cause on stderr and skip the update, leaving the file alone.
+    /// the previous cache intact. A corrupt (unparsable) file counts as
+    /// empty, so one corrupt cache degrades to a rewrite instead of never
+    /// updating again. A file that is present but cannot be read at all
+    /// (over the read cap, a permission failure, or an I/O error) is left
+    /// alone and reported, so the levels it may still hold are not dropped.
+    /// Rows that cannot be serialized report the level and cause on stderr
+    /// and skip the update, leaving the file alone.
     ///
     /// Only the level being replaced is serialized; the others are the texts
     /// loaded from the file, so an update's cost follows its own rows plus
@@ -361,6 +390,10 @@ impl BrowseCache {
         let Some(levels) = levels_guard.as_mut() else {
             return;
         };
+        if let Some(error) = levels.read_error.as_ref() {
+            eprintln!("{}", cache_read_failure_report(path, level, error));
+            return;
+        }
         after_snapshot();
         // `texts` already holds the rendering of the rows this process last
         // serialized for `level`, and the file still carries that write, so
@@ -450,15 +483,21 @@ impl BrowseCache {
 
     /// The cache's serialized levels, reading and parsing the file on the
     /// first call and again when the file has been rewritten since. A
-    /// missing, unreadable, corrupt, or non-object file counts as empty, so
-    /// one corrupt cache degrades to a rewrite instead of never updating
-    /// again. A file that disappeared since the snapshot was loaded keeps the
-    /// snapshot: the earlier write's levels are still this process's best
-    /// copy, as pinned by `a_later_write_keeps_the_levels_an_earlier_write_stored`.
+    /// missing or corrupt (non-object) file loads as empty, so one corrupt
+    /// cache degrades to a rewrite instead of never updating again. A present
+    /// file that cannot be read at all keeps its error, and is re-read on the
+    /// next write rather than cached as empty. A file that disappeared since
+    /// the snapshot was loaded keeps the snapshot: the earlier write's levels
+    /// are still this process's best copy, as pinned by
+    /// `a_later_write_keeps_the_levels_an_earlier_write_stored`.
     fn loaded_levels(&self) -> MutexGuard<'_, Option<Levels>> {
         let mut levels = self.levels.lock().unwrap_or_else(PoisonError::into_inner);
         let reload = match levels.as_ref() {
             None => true,
+            // An unreadable file is retried on each write instead of being
+            // cached as empty, so a transient failure can clear and a file
+            // that disappeared after the failed read lets the write proceed.
+            Some(current) if current.read_error.is_some() => true,
             Some(current) => {
                 let on_disk = self.file_stamp();
                 on_disk.is_some() && on_disk != current.file
@@ -470,20 +509,33 @@ impl BrowseCache {
         levels
     }
 
-    /// The file's levels now, with an empty map and the current file stamp
-    /// when it is missing, unreadable, corrupt, or not a JSON object.
+    /// The file's levels now. A missing or corrupt file loads as an empty map
+    /// (a corrupt one may be rewritten); a file that is present but cannot be
+    /// read keeps its read error so a write can skip instead of dropping the
+    /// levels it still holds.
     fn read_snapshot(&self) -> Levels {
-        match self.read_file_levels() {
-            Some((texts, file)) => Levels {
+        let Some(path) = &self.path else {
+            return Levels::empty(None);
+        };
+        let (bytes, file) = match read_cache_file(path) {
+            Ok(read) => read,
+            // Only an absent file is a normal empty cache. Over the cap, a
+            // permission failure, or an I/O error means the file may still
+            // hold every other level, so a write must not replace it from an
+            // empty snapshot.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return Levels::empty(self.file_stamp());
+            }
+            Err(error) => return Levels::unreadable(self.file_stamp(), error),
+        };
+        match levels_from_bytes(&bytes) {
+            Some(texts) => Levels {
                 texts,
                 file: Some(file),
                 fingerprints: BTreeMap::new(),
+                read_error: None,
             },
-            None => Levels {
-                texts: BTreeMap::new(),
-                file: self.file_stamp(),
-                fingerprints: BTreeMap::new(),
-            },
+            None => Levels::empty(self.file_stamp()),
         }
     }
 
@@ -493,22 +545,6 @@ impl BrowseCache {
         std::fs::metadata(path)
             .ok()
             .map(|metadata| FileStamp::of(&metadata))
-    }
-
-    /// The file's levels as their serialized JSON texts and the stamp of the
-    /// file they came from, or `None` when the file is missing, unreadable, or
-    /// not a JSON object. The read goes through the same bounded regular-file
-    /// reader as [`Self::read_level`].
-    fn read_file_levels(&self) -> Option<(BTreeMap<String, String>, FileStamp)> {
-        let path = self.path.as_ref()?;
-        let (bytes, stamp) = read_cache_file(path).ok()?;
-        let value: serde_json::Map<String, serde_json::Value> =
-            serde_json::from_slice(&bytes).ok()?;
-        let mut levels = BTreeMap::new();
-        for (level, rows) in value {
-            levels.insert(level, serde_json::to_string(&rows).ok()?);
-        }
-        Some((levels, stamp))
     }
 
     /// The rows cached for `level`, or `None` when the cache is disabled,
@@ -522,6 +558,17 @@ impl BrowseCache {
         let rows = value.get(level)?;
         serde_json::from_value(rows.clone()).ok()
     }
+}
+
+/// The cache file's serialized levels, or `None` when its bytes are not a
+/// JSON object of levels whose values can be re-serialized.
+fn levels_from_bytes(bytes: &[u8]) -> Option<BTreeMap<String, String>> {
+    let value: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(bytes).ok()?;
+    let mut levels = BTreeMap::new();
+    for (level, rows) in value {
+        levels.insert(level, serde_json::to_string(&rows).ok()?);
+    }
+    Some(levels)
 }
 
 /// A fingerprint of `level`'s typed rows, used to recognize a re-fetched

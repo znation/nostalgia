@@ -1,7 +1,7 @@
 use super::reports::{
     cache_clear_lock_failure_report, cache_lock_failure_report, cache_oversized_write_report,
-    cache_serialize_failure_report, cache_write_failure_report, foreign_cache_symlink_report,
-    unsafe_cache_dir_report,
+    cache_read_failure_report, cache_serialize_failure_report, cache_write_failure_report,
+    foreign_cache_symlink_report, unsafe_cache_dir_report,
 };
 use super::*;
 use crate::library::{Album, Artist, Song};
@@ -264,6 +264,71 @@ fn a_write_over_the_read_cap_is_refused_and_keeps_the_previous_file() {
     assert_eq!(read, vec![uncached_artist_count()]);
     assert_eq!(cache.read_level::<Song>(LEVEL_SONGS), None);
     std::fs::remove_dir_all(&root).unwrap();
+}
+
+// An existing cache file the reader refuses (over the read cap, unreadable,
+// or an I/O error) used to load as an empty snapshot. A write then replaced
+// the whole file with only its own level, silently dropping every other
+// cached level. The write must skip and leave the file unchanged.
+#[test]
+fn a_write_over_an_unreadable_cache_file_keeps_the_levels_it_holds() {
+    use std::io::Write;
+
+    let root = scratch_dir("unreadable-existing");
+    let path = root.join(CACHE_FILE_NAME);
+    let mut file = std::fs::File::create(&path).unwrap();
+    let valid = format!(
+        r#"{{"{}":[{{"id":"artist-1","name":"The Sample Band"}}]}}"#,
+        LEVEL_ARTISTS
+    );
+    file.write_all(valid.as_bytes()).unwrap();
+    let padding = (MAX_CACHE_BYTES as usize + 1).saturating_sub(valid.len());
+    file.write_all(&vec![b' '; padding]).unwrap();
+    drop(file);
+    let before = std::fs::read(&path).unwrap();
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+
+    let before_writes = write_count();
+    cache.write_level(LEVEL_SONGS, &songs());
+
+    assert_eq!(
+        write_count(),
+        before_writes,
+        "a write must not replace an existing cache file it could not read"
+    );
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        before,
+        "the unreadable cache file must be left unchanged"
+    );
+    assert_eq!(cache.read_level::<Song>(LEVEL_SONGS), None);
+
+    // Removing the bad file lets the next write start a fresh cache instead
+    // of wedging every later update on the saved read error.
+    std::fs::remove_file(&path).unwrap();
+    cache.write_level(LEVEL_SONGS, &songs());
+    assert_eq!(
+        cache.read_level::<Song>(LEVEL_SONGS).expect("songs cached"),
+        songs()
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn cache_read_failure_report_names_the_file_the_level_and_the_kept_file() {
+    let report = cache_read_failure_report(
+        Path::new("/cfg/nostalgia/browse-cache.json"),
+        LEVEL_SONGS,
+        &io::Error::other("the cache file is larger than the cap"),
+    );
+    assert!(
+        report.contains("/cfg/nostalgia/browse-cache.json"),
+        "{report}"
+    );
+    assert!(report.contains(LEVEL_SONGS), "{report}");
+    assert!(report.contains("larger than the cap"), "{report}");
+    assert!(report.contains("left unchanged"), "{report}");
+    assert!(report.contains("not dropped"), "{report}");
 }
 
 #[test]

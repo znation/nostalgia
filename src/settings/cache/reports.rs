@@ -45,6 +45,21 @@ pub(super) fn cache_write_failure_report(path: &Path, level: &str, error: &io::E
     )
 }
 
+/// The diagnostic for a cache update skipped because the existing file could
+/// not be read at all: names the file, the level whose rows were being
+/// written, the OS error, and what the skip preserves — the file is left
+/// unchanged, so the levels it still holds are not dropped — and the recovery,
+/// so a cache that stops updating because of one bad file is diagnosable.
+pub(super) fn cache_read_failure_report(path: &Path, level: &str, error: &io::Error) -> String {
+    format!(
+        "could not read the offline browse cache at {} before updating it: {error}; the {level} \
+         rows were not cached and the cache file was left unchanged, so the levels it already \
+         holds are not dropped (check that the cache file is readable, or remove it to rebuild \
+         the cache)",
+        report_path(path)
+    )
+}
+
 /// The diagnostic for a cache update whose merged text would exceed the read
 /// cap: names the file, the level whose rows were being written, the size it
 /// would have reached, the cap, and what the skip costs. Publishing a file

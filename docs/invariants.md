@@ -476,9 +476,14 @@ another process is left alone (`sweep_stale_temporaries`, shared with the settin
 before the write: the previously cached text for that level is put back in the in-memory
 snapshot, the file is left untouched, and the skip is reported with the level, the size it would
 have reached, and the cap, so the cache never publishes a file its own reader would refuse and no
-later write splices that unreadable level in. A write that fails for another reason is reported
-with the level whose rows were being written, the OS error, and the consequence — that level may
-keep its older cached rows — so a cache that stops refreshing is diagnosable. Both cache reads — `read_level`,
+later write splices that unreadable level in. An existing file that cannot be read at all — over
+the same cap, an unreadable file, or an I/O error — is not treated as an empty cache: the write
+is skipped with a cache-specific report naming the file, the level, and the cause, leaving the
+file unchanged so the levels it still holds are not dropped; only an absent file, or one that
+parses as no JSON object, is rewritten from an empty snapshot. A write that fails for another
+reason is reported with the level whose rows were being written, the OS error, and the
+consequence — that level may keep its older cached rows — so a cache that stops refreshing is
+diagnosable. Both cache reads — `read_level`,
 and each read `write_level` does to load or reload the file's existing levels — apply those
 guards and go through one bounded regular-file reader: the file is opened nonblocking and
 must be a regular file on the opened handle, and both its reported and actual lengths are capped
@@ -518,7 +523,8 @@ the owner-only tree build and the directory-privacy and foreign-symlink refusals
 `settings_directory_is_private`, `settings_symlink_is_foreign`, and
 `settings_link_target_directory_if_unsafe` and report through
 `unsafe_cache_dir_report` and `foreign_cache_symlink_report` in `src/settings/cache/reports.rs`,
-along with a generic write failure by `cache_write_failure_report`, a clear failure by
+along with a generic write failure by `cache_write_failure_report`, an unreadable existing file by
+`cache_read_failure_report`, a clear failure by
 `cache_clear_failure_report`, an oversized write by
 `cache_oversized_write_report`, and a lock failure by `cache_lock_failure_report`; and the advisory lock by `CacheLock::acquire` in
 `src/settings/cache/lock.rs`, which opens and polls through `crate::flock` in `src/flock.rs`) and `FileStore::cache_path` in
@@ -555,6 +561,8 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write` (in `src/settings/cache/tests.rs`)
 - `read_level_refuses_a_cache_file_larger_than_the_cap` (in `src/settings/cache/tests.rs`)
 - `a_write_over_the_read_cap_is_refused_and_keeps_the_previous_file` (in `src/settings/cache/tests.rs`)
+- `a_write_over_an_unreadable_cache_file_keeps_the_levels_it_holds` (in `src/settings/cache/tests.rs`)
+- `cache_read_failure_report_names_the_file_the_level_and_the_kept_file` (in `src/settings/cache/tests.rs`)
 - `cache_oversized_write_report_names_the_size_the_cap_and_the_loss` (in `src/settings/cache/tests.rs`)
 - `read_level_refuses_a_non_regular_cache_file_without_blocking` (in `src/settings/cache/tests.rs`)
 - `a_first_launch_cache_write_creates_the_settings_tree_owner_only` (in `src/settings/cache/tests.rs`)
