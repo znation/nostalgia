@@ -1804,6 +1804,10 @@ fn scalars_match_ignores_the_player_owned_lists() {
         name: "Morning Drive".to_string(),
         song_ids: vec!["song-0".to_string(), "song-1".to_string()],
     }]);
+    lists.set_saved_playlist_remotes(BTreeMap::from([(
+        "Morning Drive".to_string(),
+        "library-playlists.p.remote".to_string(),
+    )]));
     lists.set_recently_played(vec!["song-0".to_string()]);
     lists.set_bookmarks(vec!["https://radio.example/live".to_string()]);
 
