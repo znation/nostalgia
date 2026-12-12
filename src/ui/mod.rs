@@ -591,6 +591,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::ToggleVisualizationFullscreen => {
             handlers::window::toggle_visualization_fullscreen(player)
         }
+        Message::SetVisualizationFullscreen(fullscreen) => {
+            handlers::window::set_visualization_fullscreen(player, fullscreen)
+        }
         Message::ExitVisualizationFullscreen => {
             handlers::window::exit_visualization_fullscreen(player)
         }

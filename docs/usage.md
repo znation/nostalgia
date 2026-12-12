@@ -130,7 +130,11 @@ size clamped on screen, never below 240×135, while an untouched window reopens 
 Double-click the field to switch the window
 to fullscreen, where the field fills the screen and no grip is drawn; double-click again, or press
 Escape, to return to the resized windowed size, and a resize reported while fullscreen does not
-replace it. A fullscreen transition does not replace the spot the window remembers, so
+replace it. The remote `--visualization-fullscreen` and `--visualization-windowed` commands enter
+and leave fullscreen exactly like the field's double-click and Escape: each is idempotent, changes
+nothing when the window is already in that mode, and does nothing while the window is closed,
+leaving the next open windowed. Neither opens, closes, moves, or resizes a window, and neither
+changes the remembered windowed size and position. A fullscreen transition does not replace the spot the window remembers, so
 closing the window while it is fullscreen reopens it windowed at the next launch where it last sat
 in windowed mode. The main window's docked library section is controlled by the options menu's
 `Library: Shown/Hidden` row, which shows and hides the `NOSTALGIA LIBRARY` band, browse
@@ -1000,7 +1004,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--fade-stop`, `--next`, `--prev`, `--next-album`, `--prev-album`, `--first-track`,
 `--last-track`, `--back-10`, `--forward-10`, `--back`, `--reload-library`, `--shade`, `--unshade`,
 `--playlist-window`, `--playlist-window-shade`, `--playlist-window-unshade`,
-`--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
+`--visualization-window`, `--visualization-fullscreen`, `--visualization-windowed`, `--equalizer`, `--library`, `--eq-processing`,
 `--eq-auto`, `--eq-bands <db>`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
 `--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--save-preset-as <name>`, `--file-info`, `--set-note <text>`, `--clear-note`,
 `--remove-selected`, `--play-album`, `--play-artist`, `--play-group`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--crop`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
@@ -1328,6 +1332,7 @@ catalog` button, including a signed-out catalog search's sign-in report. Neither
 panel, restores a shaded window, changes playback, nor is saved. Both keep a query's internal
 spaces and punctuation, so a query with spaces must be one quoted argument.
 `playlist-window`, `playlist-window-shade`, `playlist-window-unshade`, `visualization-window`,
+`visualization-fullscreen`, `visualization-windowed`,
 `equalizer`, `library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `set-note <text>`, `clear-note`, `preferences`,
 `jump-time`, `jump-file`, `about`, `bookmarks`, `clear-bookmarks`, `clear-search`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
 `autoscroll`, `eq-processing`, `eq-auto`,

@@ -832,6 +832,11 @@ pub(crate) enum Message {
     // ask the window system to follow. Without an open window only the flag
     // flips, like the other window actions before an id resolves.
     ToggleVisualizationFullscreen,
+    // The remote-control `visualization-fullscreen`/`visualization-windowed`
+    // commands: set the open visualization window's mode idempotently. It is a
+    // no-op with no open window (the flag stays clear) or when the window is
+    // already in that mode, unlike the local toggle above.
+    SetVisualizationFullscreen(bool),
     // Escape pressed while the visualization window is fullscreen: leave
     // fullscreen and restore the windowed mode.
     ExitVisualizationFullscreen,

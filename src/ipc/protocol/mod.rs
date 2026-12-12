@@ -81,6 +81,17 @@ pub enum Command {
     PlaylistWindowUnshade,
     /// Toggle the separate visualization window open or closed.
     VisualizationWindow,
+    /// Enter the open visualization window's fullscreen mode, idempotently. It
+    /// acts on an open window only: with none open it is a no-op that leaves
+    /// the fullscreen flag clear, so the next open still starts windowed, and
+    /// when the window is already fullscreen it changes nothing. It never
+    /// opens, closes, moves, or resizes a window.
+    VisualizationFullscreen,
+    /// Return the visualization window to its remembered windowed mode,
+    /// idempotently. Like [`Command::VisualizationFullscreen`] it acts on an
+    /// open window only and is a no-op when the window is already windowed or
+    /// none is open.
+    VisualizationWindowed,
     /// Show or hide the docked equalizer section, like the `EQ` button, the
     /// `E` key, Alt+G, and the OPTIONS row.
     EqualizerPanel,

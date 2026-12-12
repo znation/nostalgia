@@ -362,6 +362,61 @@ fn escape_leaves_fullscreen_and_restores_the_windowed_mode() {
 }
 
 #[test]
+fn remote_fullscreen_sets_and_clears_the_open_windows_mode() {
+    use iced::window::Mode;
+    use iced_runtime::Action;
+    use iced_runtime::window::Action as WindowAction;
+
+    let (mut player, _state) = test_player();
+    let id = iced::window::Id::unique();
+    player.visualization_window = Some(id);
+
+    let task = update(&mut player, Message::SetVisualizationFullscreen(true));
+    assert!(player.visualization_fullscreen);
+    let action = futures::executor::block_on(fullscreen_window_action(task));
+    assert!(
+        matches!(
+            action,
+            Action::Window(WindowAction::SetMode(action_id, Mode::Fullscreen))
+                if action_id == id
+        ),
+        "the remote fullscreen command must request fullscreen: {action:?}"
+    );
+
+    assert_message_schedules_no_work(&mut player, Message::SetVisualizationFullscreen(true));
+    assert!(player.visualization_fullscreen);
+
+    let task = update(&mut player, Message::SetVisualizationFullscreen(false));
+    assert!(!player.visualization_fullscreen);
+    let action = futures::executor::block_on(fullscreen_window_action(task));
+    assert!(
+        matches!(
+            action,
+            Action::Window(WindowAction::SetMode(action_id, Mode::Windowed))
+                if action_id == id
+        ),
+        "the remote windowed command must request the windowed mode: {action:?}"
+    );
+
+    assert_message_schedules_no_work(&mut player, Message::SetVisualizationFullscreen(false));
+    assert!(!player.visualization_fullscreen);
+}
+
+#[test]
+fn remote_fullscreen_without_an_open_window_changes_nothing() {
+    let (mut player, _state) = test_player();
+
+    assert_message_schedules_no_work(&mut player, Message::SetVisualizationFullscreen(true));
+    assert!(!player.visualization_fullscreen);
+
+    assert_message_schedules_work(&mut player, Message::ToggleVisualizationWindow);
+    assert!(
+        !player.visualization_fullscreen,
+        "the next open after a remote fullscreen with no window must start windowed"
+    );
+}
+
+#[test]
 fn every_visualization_close_path_clears_fullscreen() {
     let (mut player, _state) = player_with_window_id();
     let visualization = iced::window::Id::unique();

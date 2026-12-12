@@ -32,6 +32,8 @@ impl Command {
             Self::PlaylistWindowShade => "playlist-window-shade".to_string(),
             Self::PlaylistWindowUnshade => "playlist-window-unshade".to_string(),
             Self::VisualizationWindow => "visualization-window".to_string(),
+            Self::VisualizationFullscreen => "visualization-fullscreen".to_string(),
+            Self::VisualizationWindowed => "visualization-windowed".to_string(),
             Self::EqualizerPanel => "equalizer".to_string(),
             Self::LibraryPanel => "library".to_string(),
             Self::OptionsMenu => "options".to_string(),

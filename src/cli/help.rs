@@ -13,6 +13,7 @@ Remote control (sent to the running player):
   --back-10, --forward-10, --back, --reload-library
   --shade, --unshade
   --playlist-window, --playlist-window-shade, --playlist-window-unshade, --visualization-window
+  --visualization-fullscreen, --visualization-windowed
   --equalizer, --library
   --eq-processing, --eq-auto, --eq-bands <db>
   --eq-preset <name>, --rename-preset <name>, --delete-preset <name>

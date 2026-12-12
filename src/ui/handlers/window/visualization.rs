@@ -138,6 +138,33 @@ pub(in crate::ui) fn toggle_visualization_fullscreen(player: &mut WinampPlayer) 
     }
 }
 
+/// The remote-control `visualization-fullscreen`/`visualization-windowed`
+/// commands: set the open visualization window's mode to `fullscreen` and ask
+/// the window system to follow. Unlike [`toggle_visualization_fullscreen`], it
+/// is idempotent: it returns `Task::none()` when the flag already equals
+/// `fullscreen`, and with no open window it leaves the flag unchanged so the
+/// next open still starts windowed. It touches neither
+/// `visualization_window_position` nor `visualization_window_size`, so a
+/// windowed window returns to its remembered size and place.
+pub(in crate::ui) fn set_visualization_fullscreen(
+    player: &mut WinampPlayer,
+    fullscreen: bool,
+) -> Task<Message> {
+    let Some(id) = player.visualization_window else {
+        return Task::none();
+    };
+    if player.visualization_fullscreen == fullscreen {
+        return Task::none();
+    }
+    player.visualization_fullscreen = fullscreen;
+    let mode = if fullscreen {
+        iced::window::Mode::Fullscreen
+    } else {
+        iced::window::Mode::Windowed
+    };
+    iced::window::set_mode(id, mode)
+}
+
 /// Escape pressed in the fullscreen visualization window: clear the flag and
 /// restore the windowed mode while the window is open. The Escape listener is
 /// subscribed only while the flag holds, so this only arrives in fullscreen.

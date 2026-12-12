@@ -133,6 +133,14 @@ fn remote_flags_parse_to_their_commands() {
         CliAction::Remote(Command::VisualizationWindow)
     );
     assert_eq!(
+        run(&["--visualization-fullscreen"]),
+        CliAction::Remote(Command::VisualizationFullscreen)
+    );
+    assert_eq!(
+        run(&["--visualization-windowed"]),
+        CliAction::Remote(Command::VisualizationWindowed)
+    );
+    assert_eq!(
         run(&["--equalizer"]),
         CliAction::Remote(Command::EqualizerPanel)
     );
@@ -1425,6 +1433,20 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         run(&["--playlist-window-shade", "extra"]),
         CliAction::ExtraArgument {
             flag: "--playlist-window-shade".into(),
+            extra: "extra".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--visualization-fullscreen", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--visualization-fullscreen".into(),
+            extra: "extra".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--visualization-windowed", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--visualization-windowed".into(),
             extra: "extra".into(),
         }
     );

@@ -2576,7 +2576,13 @@ without a spectrum, so the title band never moves. The field is wrapped in a `Mo
 double click publishes `Message::ToggleVisualizationFullscreen`: the handler flips
 `WinampPlayer::visualization_fullscreen` and schedules `iced::window::set_mode` for the stored id —
 `Mode::Fullscreen` when the flag holds, `Mode::Windowed` otherwise — and only flips the flag when
-no window id is stored. While the flag holds, `subscriptions` installs
+no window id is stored. The remote `visualization-fullscreen` and `visualization-windowed`
+commands publish `Message::SetVisualizationFullscreen(true)` and `(false)`, whose
+`handlers::window::set_visualization_fullscreen` is the idempotent form: it returns `Task::none()`
+when no window id is stored (leaving the flag clear so the next open starts windowed) or when the
+flag already equals the requested mode, and otherwise stores the flag and schedules
+`set_mode(id, Mode::Fullscreen)` or `set_mode(id, Mode::Windowed)` for the stored id; it touches
+neither the saved windowed position nor size. While the flag holds, `subscriptions` installs
 `listeners::visualization_escape_message`, whose plain or Shift-held Escape press publishes
 `Message::ExitVisualizationFullscreen`; that clears the flag and schedules
 `set_mode(id, Mode::Windowed)`. `toggle_visualization_window`, `close_visualization_window`,
@@ -2588,7 +2594,8 @@ The LCD row keeps its own 24 px geometry:
 
 **Enforced by.** `handlers::window::{visualization_window_settings,
 toggle_visualization_window, visualization_window_opened, visualization_window_dragged,
-close_visualization_window, toggle_visualization_fullscreen, exit_visualization_fullscreen,
+close_visualization_window, toggle_visualization_fullscreen, set_visualization_fullscreen,
+exit_visualization_fullscreen,
 restore_visualization_window, visualization_launch_position, window_closed,
 window_close_requested, window_title}`;
 `listeners::visualization_escape_message`; `WinampPlayer::visualization_window`,
@@ -2603,7 +2610,7 @@ scope_column_for, peak_marker_color}`;
 `OptionsChoice::VisualizationWindow`, `OptionsRow::VisualizationWindow`, and
 `views::options::visualization_window_label`; the `VisualizationWindowOpened`,
 `VisualizationWindowDragged`, `VisualizationWindowResizeDragged`, `ToggleVisualizationWindow`,
-`CloseVisualizationWindow`, `ToggleVisualizationFullscreen`, and
+`CloseVisualizationWindow`, `ToggleVisualizationFullscreen`, `SetVisualizationFullscreen`, and
 `ExitVisualizationFullscreen` messages.
 
 **Pinned by.**
@@ -2637,6 +2644,8 @@ scope_column_for, peak_marker_color}`;
 - `visualization_launch_position_clamps_the_saved_point_or_uses_the_default` (in `src/ui/tests/window_tests.rs`)
 - `double_clicking_the_visualization_field_toggles_fullscreen` (in `src/ui/tests/visualization_window_tests.rs`)
 - `double_click_toggles_between_fullscreen_and_windowed_modes` (in `src/ui/tests/visualization_window_tests.rs`)
+- `remote_fullscreen_sets_and_clears_the_open_windows_mode` (in `src/ui/tests/visualization_window_tests.rs`)
+- `remote_fullscreen_without_an_open_window_changes_nothing` (in `src/ui/tests/visualization_window_tests.rs`)
 - `fullscreen_without_an_open_window_only_flips_the_flag` (in `src/ui/tests/visualization_window_tests.rs`)
 - `escape_leaves_fullscreen_and_restores_the_windowed_mode` (in `src/ui/tests/visualization_window_tests.rs`)
 - `every_visualization_close_path_clears_fullscreen` (in `src/ui/tests/visualization_window_tests.rs`)
@@ -6185,7 +6194,12 @@ socket is resolved, exactly as `--volume` does. The window commands `playlist-wi
 `visualization-window` take no argument; each parses back from its wire line and maps to the
 shared toggle message (`Message::TogglePlaylistWindow`, `Message::ToggleVisualizationWindow`), so
 a remote toggle runs the same path as the local control, and an argument after either is refused
-by the same extra-argument check. The playlist shade commands `playlist-window-shade` and
+by the same extra-argument check. The visualization mode commands `visualization-fullscreen` and
+`visualization-windowed` take no argument, parse back from their wire lines, and map to
+`Message::SetVisualizationFullscreen(true)` and `(false)`, whose handler is idempotent, does
+nothing with no visualization window open (leaving the flag clear so the next open is windowed)
+or when the window is already in that mode, and refuses an argument after either with the same
+extra-argument check. The playlist shade commands `playlist-window-shade` and
 `playlist-window-unshade` take no argument, parse back from their wire lines, and map to
 `Message::SetPlaylistWindowShade(true)` and `Message::SetPlaylistWindowShade(false)`, whose
 handler returns `Task::none()` when the window is already in that mode and otherwise runs the

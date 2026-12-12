@@ -34,6 +34,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::PlaylistWindowShade,
         Command::PlaylistWindowUnshade,
         Command::VisualizationWindow,
+        Command::VisualizationFullscreen,
+        Command::VisualizationWindowed,
         Command::EqualizerPanel,
         Command::LibraryPanel,
         Command::OptionsMenu,
@@ -223,6 +225,14 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::VisualizationWindow.message(),
         Message::ToggleVisualizationWindow
+    ));
+    assert!(matches!(
+        Command::VisualizationFullscreen.message(),
+        Message::SetVisualizationFullscreen(true)
+    ));
+    assert!(matches!(
+        Command::VisualizationWindowed.message(),
+        Message::SetVisualizationFullscreen(false)
     ));
     assert!(matches!(
         Command::EqualizerPanel.message(),
@@ -985,6 +995,24 @@ fn a_set_note_line_without_a_note_is_refused() {
     );
 }
 
+// `visualization-fullscreen` and `visualization-windowed` take no argument, so
+// trailing text is refused by the same extra-argument check as the other
+// no-argument window commands.
+#[test]
+fn visualization_mode_commands_take_no_argument() {
+    for (name, command) in [
+        ("visualization-fullscreen", Command::VisualizationFullscreen),
+        ("visualization-windowed", Command::VisualizationWindowed),
+    ] {
+        assert_eq!(parse_line(name), Ok(command));
+        assert_eq!(
+            parse_line(&format!("{name} extra")),
+            Err(format!("unexpected argument \"extra\" after \"{name}\"")),
+            "{name}"
+        );
+    }
+}
+
 // `eq-preset` takes the whole remainder as the preset name, trimmed, so a
 // built-in name with spaces and punctuation survives; a bare or blank one is
 // refused rather than applying nothing, and a control character would split
@@ -1694,6 +1722,20 @@ fn an_accepted_reply_is_not_a_refusal() {
         None
     );
     assert_eq!(refusal("ok clear-note\n", &Command::ClearNote), None);
+    assert_eq!(
+        refusal(
+            "ok visualization-fullscreen\n",
+            &Command::VisualizationFullscreen
+        ),
+        None
+    );
+    assert_eq!(
+        refusal(
+            "ok visualization-windowed\n",
+            &Command::VisualizationWindowed
+        ),
+        None
+    );
     assert_eq!(refusal("ok preferences\n", &Command::Preferences), None);
     assert_eq!(refusal("ok jump-time\n", &Command::JumpTime), None);
     assert_eq!(refusal("ok jump-file\n", &Command::JumpFile), None);

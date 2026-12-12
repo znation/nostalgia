@@ -70,6 +70,8 @@ impl Command {
             Self::PlaylistWindowShade => Message::SetPlaylistWindowShade(true),
             Self::PlaylistWindowUnshade => Message::SetPlaylistWindowShade(false),
             Self::VisualizationWindow => Message::ToggleVisualizationWindow,
+            Self::VisualizationFullscreen => Message::SetVisualizationFullscreen(true),
+            Self::VisualizationWindowed => Message::SetVisualizationFullscreen(false),
             Self::EqualizerPanel => Message::ToggleEqualizerPanel,
             Self::LibraryPanel => Message::ToggleLibraryPanel,
             Self::OptionsMenu => Message::ToggleOptions,
