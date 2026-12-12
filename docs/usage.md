@@ -835,7 +835,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--move-selection-down`, `--open-selected`,
 `--open-browse-context`, `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`,
 `--scroll-page-down`, `--view <name>`, `--preferences`,
-`--jump-time`, `--jump-file`, `--about`, `--repeat`,
+`--jump-time`, `--jump-file`, `--about`, `--bookmarks`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--volume-up`, `--volume-down`,
 `--balance <0-100>`, `--balance-left`, `--balance-right`,
@@ -932,11 +932,12 @@ browse context menu's `File info` row, and Ctrl+P and the OPTIONS `Preferences..
 opens for the showing song list's selected row or, without one, the current track, and does nothing
 when neither resolves, while `preferences` seeds its boxes from the saved fade length, title
 format, and skin path and lists the output devices. Both close any other transient panel, restore
-a shaded window first, take no value, and are not saved as settings. `jump-time`, `jump-file`, and
-`about` open and close the same transient panels as Ctrl+J, J, and the title bar's `M` button:
-Jump to time only while a preview with a known length is loaded, Jump to File only while a song
-list is showing, and About always. Opening one closes any other transient panel and restores a
-shaded window first, and none of the three changes a setting or is saved. `save-list` toggles the
+a shaded window first, take no value, and are not saved as settings. `jump-time`, `jump-file`,
+`about`, and `bookmarks` open and close the same transient panels as Ctrl+J, J, the title bar's
+`M` button, and the OPTIONS `Bookmarks...` row: Jump to time only while a preview with a known
+length is loaded, Jump to File only while a song list is showing, and About and Bookmarks always.
+Opening one closes any other transient panel and restores a shaded window first, and none of the
+four changes a setting or is saved. `save-list` toggles the
 Save list naming panel exactly like the browse row's `Save list` button, Ctrl+S, and the row
 context menu — opening only while the shared `Songs`, flat `All Songs`, or flat `Recently Played`
 view shows a loaded, failed-free, non-empty list and doing nothing otherwise — while `save-preset`
@@ -986,7 +987,7 @@ panel, restores a shaded window, changes playback, nor is saved. Both keep a que
 spaces and punctuation, so a query with spaces must be one quoted argument.
 `playlist-window`, `visualization-window`, `equalizer`,
 `library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `preferences`,
-`jump-time`, `jump-file`, `about`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
+`jump-time`, `jump-file`, `about`, `bookmarks`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
 `autoscroll`, `eq-processing`, `eq-auto`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
 `last-track`, `back-10`, `forward-10`, `remove-selected`, `remove-all`, `reverse-browse`,

@@ -28,68 +28,6 @@ different parts, so nothing is left half-converted between merges.
 
 _None yet._
 
-### Remote control: toggle the Bookmarks panel with `--bookmarks` (planned 2026-12-11 by the plan role)
-
-**Goal.** The stream bookmarks' BOOKMARKS panel, opened by the OPTIONS menu's `Bookmarks...` row,
-is the only transient panel with no remote toggle: the jump-time, jump-file, about, save-list,
-save-preset, file-info, and preferences panels each have a no-argument command, and Play URL
-opens only through `--play-url <url>`, which also plays the URL. Add `--bookmarks`, a no-argument
-command that maps to the existing `Message::ToggleBookmarks`, so a script opens and closes the
-panel exactly as the OPTIONS row does: opening closes every other transient panel, restores a
-shaded window first, and changes no setting; a second command closes it. No new message, handler,
-setting, or persisted state is added.
-
-**Approach.**
-
-- `src/ipc/protocol.rs`: add `Command::Bookmarks` beside `Command::About` in the enum, documented
-  as toggling the BOOKMARKS panel like the OPTIONS `Bookmarks...` row. `Command::line()` returns
-  `"bookmarks"` and `Command::message()` returns `Message::ToggleBookmarks`. `parse_line` gets a
-  one-word `"bookmarks"` arm taking no value, so the existing trailing extra-argument check
-  refuses `bookmarks now`. Extend the module, enum, `line`, `message`, and `parse_line` doc
-  comments' lists of transient-panel commands to name bookmarks.
-- `src/cli.rs`: map `--bookmarks` to `Command::Bookmarks` in `parse`, beside `--about`, and add
-  it to `HELP_TEXT` beside `--about`.
-- Tests. `src/ipc/tests.rs`: add `Command::Bookmarks` to
-  `every_command_parses_back_from_its_wire_line`, add its `Message::ToggleBookmarks` mapping to
-  `each_command_maps_to_its_player_message`, add `"bookmarks now"` to
-  `an_unknown_or_malformed_line_is_refused`, and add `"ok bookmarks\n"` to
-  `an_accepted_reply_is_not_a_refusal`. `src/cli.rs`: add `--bookmarks` to
-  `remote_flags_parse_to_their_commands`, to
-  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized` (say `["--bookmarks",
-  "now"]`), and to `help_text_names_every_flag_and_variable`. `src/repo_hygiene.rs`: add
-  `--bookmarks` to `the_readme_documents_the_cli_flags`'s flag list. `src/ui/tests/bookmarks_tests.rs`:
-  import `crate::ipc::Command` and add
-  `remote_bookmarks_command_toggles_the_panel_like_the_options_row`: start from
-  `player_with_window_id()`, open the About panel and shade the window with
-  `shade_with_known_size`, dispatch `Command::Bookmarks.message()` and assert
-  `bookmarks_open` is true while `about_visible` is false and the window is unshaded, then
-  dispatch it again and assert `bookmarks_open` is false.
-- Docs. `docs/usage.md` `## Remote control`: add `--bookmarks` to the command list beside
-  `--about`, to the paragraph that names the transient-panel commands, and to the no-argument
-  list; say it opens and closes the same `BOOKMARKS` panel as the OPTIONS `Bookmarks...` row,
-  closing any other transient panel and restoring a shaded window first, and that it changes no
-  setting and does not save. `docs/invariants.md` `## Command line`: extend the transient-panel
-  sentence to include `bookmarks` mapping to `Message::ToggleBookmarks`, and add
-  `remote_bookmarks_command_toggles_the_panel_like_the_options_row` to **Pinned by**.
-  `README.md`'s Usage remote-flag list gains `--bookmarks` beside `--about`.
-
-**Files touched.** `src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`,
-`src/repo_hygiene.rs`, `src/ui/tests/bookmarks_tests.rs`, `docs/usage.md`,
-`docs/invariants.md`, `README.md`.
-
-**Acceptance criteria.**
-
-- `nostalgia --bookmarks` exits 0 and toggles the BOOKMARKS panel exactly like the OPTIONS
-  `Bookmarks...` row: the first invocation opens it, closing any other transient panel and
-  restoring a shaded window first; a second invocation closes it. It neither plays nor deletes a
-  saved URL, changes no saved setting, and a relaunch does not reopen the panel.
-- `--bookmarks` followed by another argument prints the usual usage error and exits 2 without
-  contacting the player; the wire line `bookmarks now` is refused by the listener with the
-  unexpected-argument error, while `bookmarks` alone is accepted and echoed as `ok bookmarks`.
-- `--help` and `README.md` name `--bookmarks`, `docs/usage.md` describes it in the remote-control
-  reference, the `## Command line` invariant names the mapping and the new test, and `make check`
-  passes.
-
 ### Open and close the Bookmarks panel with a configurable `bookmarks` key action (planned 2026-12-11 by the plan role)
 
 **Goal.** Every other transient panel has a direct keyboard chord or a configurable action —

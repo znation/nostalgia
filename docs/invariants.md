@@ -5195,12 +5195,12 @@ take no argument, parse back from their wire lines, and map to `Message::ToggleF
 transient panels, restores a shaded window first, opens for a resolved selected song row or
 current track (and does nothing for `file-info` when neither resolves), and is not saved; an
 argument after either is refused by the same extra-argument check. The transient-panel commands
-`jump-time`, `jump-file`, and `about` take no argument, parse back from their wire lines, and map
-to `Message::ToggleJumpTime`, `Message::ToggleJumpFile`, and `Message::ToggleAbout`, so each
-remote toggle runs the same handler as Ctrl+J, J, and the title bar's `M` button, including its
-guard (a known preview length, a showing song list, or none), its close of every other transient
-panel, and its shade restore; an argument after any of them is refused by the same
-extra-argument check. The naming-panel commands `save-list` and `save-preset` take no argument,
+`jump-time`, `jump-file`, `about`, and `bookmarks` take no argument, parse back from their wire
+lines, and map to `Message::ToggleJumpTime`, `Message::ToggleJumpFile`, `Message::ToggleAbout`,
+and `Message::ToggleBookmarks`, so each remote toggle runs the same handler as Ctrl+J, J, the
+title bar's `M` button, and the OPTIONS `Bookmarks...` row, including its guard (a known preview
+length, a showing song list, or none), its close of every other transient panel, and its shade
+restore; an argument after any of them is refused by the same extra-argument check. The naming-panel commands `save-list` and `save-preset` take no argument,
 parse back from their wire lines, and map to `Message::ToggleSaveList` and
 `Message::ToggleSavePreset`, so each remote toggle runs the local handler: `save-list` opens only
 while the shared Songs view shows a loaded, failed-free, non-empty list and does nothing
@@ -5459,6 +5459,7 @@ CLI flags.
 - `remote_panel_commands_toggle_file_info_and_preferences` (in `src/ui/tests/panels_tests.rs`)
 - `remote_eq_commands_toggle_processing_and_auto` (in `src/ui/tests/mixer_tests.rs`)
 - `remote_jump_and_about_commands_toggle_their_panels` (in `src/ui/tests/remote_panels_tests.rs`)
+- `remote_bookmarks_command_toggles_the_panel_like_the_options_row` (in `src/ui/tests/bookmarks_tests.rs`)
 - `remote_save_list_toggles_like_ctrl_s` (in `src/ui/tests/save_list_tests.rs`)
 - `remote_save_preset_opens_and_closes_the_naming_panel` (in `src/ui/tests/save_preset_panel_tests.rs`)
 - `remote_fade_stop_starts_the_fade_like_shift_v` (in `src/ui/tests/fade_tests.rs`)

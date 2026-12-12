@@ -193,6 +193,7 @@ mod tests {
             "--jump-time",
             "--jump-file",
             "--about",
+            "--bookmarks",
             "--repeat",
             "--shuffle",
             "--stop-after-current",

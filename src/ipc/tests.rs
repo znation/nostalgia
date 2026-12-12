@@ -40,6 +40,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::JumpTime,
         Command::JumpFile,
         Command::About,
+        Command::Bookmarks,
         Command::Repeat,
         Command::Shuffle,
         Command::StopAfterCurrent,
@@ -194,6 +195,10 @@ fn each_command_maps_to_its_player_message() {
         Message::ToggleJumpFile
     ));
     assert!(matches!(Command::About.message(), Message::ToggleAbout));
+    assert!(matches!(
+        Command::Bookmarks.message(),
+        Message::ToggleBookmarks
+    ));
     assert!(matches!(Command::Repeat.message(), Message::ToggleRepeat));
     assert!(matches!(Command::Shuffle.message(), Message::ToggleShuffle));
     assert!(matches!(
@@ -710,6 +715,7 @@ fn an_unknown_or_malformed_line_is_refused() {
         "jump-time now",
         "jump-file now",
         "about now",
+        "bookmarks now",
         "time-display remaining",
         "autoscroll on",
         "seek-back now",
@@ -791,6 +797,7 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok jump-time\n", &Command::JumpTime), None);
     assert_eq!(refusal("ok jump-file\n", &Command::JumpFile), None);
     assert_eq!(refusal("ok about\n", &Command::About), None);
+    assert_eq!(refusal("ok bookmarks\n", &Command::Bookmarks), None);
     assert_eq!(refusal("ok save-list\n", &Command::SaveList), None);
     assert_eq!(refusal("ok save-preset\n", &Command::SavePreset), None);
     assert_eq!(

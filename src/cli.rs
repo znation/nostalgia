@@ -107,7 +107,7 @@ Remote control (sent to the running player):
   --scroll-top, --scroll-bottom, --scroll-page-up, --scroll-page-down
   --view <all-songs|all-albums|recently-added|recently-played|playlists|genres|years|composers>
   --file-info, --preferences
-  --jump-time, --jump-file, --about
+  --jump-time, --jump-file, --about, --bookmarks
   --repeat, --shuffle, --always-on-top
   --stop-after-current, --manual-advance
   --time-display, --autoscroll
@@ -189,6 +189,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--jump-time" => CliAction::Remote(Command::JumpTime),
         "--jump-file" => CliAction::Remote(Command::JumpFile),
         "--about" => CliAction::Remote(Command::About),
+        "--bookmarks" => CliAction::Remote(Command::Bookmarks),
         "--repeat" => CliAction::Remote(Command::Repeat),
         "--shuffle" => CliAction::Remote(Command::Shuffle),
         "--stop-after-current" => CliAction::Remote(Command::StopAfterCurrent),
@@ -776,6 +777,7 @@ mod tests {
         assert_eq!(run(&["--jump-time"]), CliAction::Remote(Command::JumpTime));
         assert_eq!(run(&["--jump-file"]), CliAction::Remote(Command::JumpFile));
         assert_eq!(run(&["--about"]), CliAction::Remote(Command::About));
+        assert_eq!(run(&["--bookmarks"]), CliAction::Remote(Command::Bookmarks));
         assert_eq!(run(&["--repeat"]), CliAction::Remote(Command::Repeat));
         assert_eq!(run(&["--shuffle"]), CliAction::Remote(Command::Shuffle));
         assert_eq!(
@@ -1499,6 +1501,13 @@ mod tests {
             }
         );
         assert_eq!(
+            run(&["--bookmarks", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--bookmarks".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
             run(&["--stop-after-current", "on"]),
             CliAction::ExtraArgument {
                 flag: "--stop-after-current".into(),
@@ -1638,6 +1647,7 @@ mod tests {
             "--jump-time",
             "--jump-file",
             "--about",
+            "--bookmarks",
             "--repeat",
             "--shuffle",
             "--stop-after-current",

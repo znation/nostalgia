@@ -22,8 +22,8 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// separate window open or closed, the equalizer and library panel commands
 /// toggle their docked main-window sections, the options and sort-menu
 /// commands open their transient menus, the file-info and preferences
-/// commands toggle their transient panels, the jump-time, jump-file, and about
-/// commands toggle their transient panels, the save-list and save-preset
+/// commands toggle their transient panels, the jump-time, jump-file, about,
+/// and bookmarks commands toggle their transient panels, the save-list and save-preset
 /// commands toggle their naming panels, the remove-selected and remove-all
 /// commands run the Delete and Ctrl+Shift+Delete row edits, the reverse-browse
 /// and randomize-browse commands reorder the showing list like Ctrl+R and
@@ -112,6 +112,9 @@ pub enum Command {
     JumpFile,
     /// Toggle the About panel open or closed, like the title bar's `M` button.
     About,
+    /// Toggle the BOOKMARKS panel open or closed, like the OPTIONS menu's
+    /// `Bookmarks...` row.
+    Bookmarks,
     /// Toggle the Repeat flag, like the transport button and its key.
     Repeat,
     /// Toggle the Shuffle flag, like the transport button and its key.
@@ -354,6 +357,7 @@ impl Command {
             Self::JumpTime => "jump-time".to_string(),
             Self::JumpFile => "jump-file".to_string(),
             Self::About => "about".to_string(),
+            Self::Bookmarks => "bookmarks".to_string(),
             Self::Repeat => "repeat".to_string(),
             Self::Shuffle => "shuffle".to_string(),
             Self::StopAfterCurrent => "stop-after-current".to_string(),
@@ -460,6 +464,7 @@ impl Command {
             Self::JumpTime => Message::ToggleJumpTime,
             Self::JumpFile => Message::ToggleJumpFile,
             Self::About => Message::ToggleAbout,
+            Self::Bookmarks => Message::ToggleBookmarks,
             Self::Repeat => Message::ToggleRepeat,
             Self::Shuffle => Message::ToggleShuffle,
             Self::StopAfterCurrent => Message::ToggleStopAfterCurrent,
@@ -574,7 +579,8 @@ fn remainder_argument(
 /// [`Command::OptionsMenu`], [`Command::SortMenu`], the naming panels
 /// [`Command::SaveList`] and [`Command::SavePreset`], the transient
 /// panels [`Command::FileInfo`], [`Command::Preferences`], [`Command::JumpTime`],
-/// [`Command::JumpFile`], and [`Command::About`], [`Command::EqProcessing`],
+/// [`Command::JumpFile`], [`Command::About`], and [`Command::Bookmarks`],
+/// [`Command::EqProcessing`],
 /// [`Command::EqAuto`], [`Command::ReverseBrowse`],
 /// [`Command::RandomizeBrowse`], [`Command::MoveRowUp`],
 /// [`Command::MoveRowDown`], [`Command::MoveRowToTop`],
@@ -663,6 +669,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "jump-time" => Command::JumpTime,
         "jump-file" => Command::JumpFile,
         "about" => Command::About,
+        "bookmarks" => Command::Bookmarks,
         "save-list" => Command::SaveList,
         "save-preset" => Command::SavePreset,
         "remove-selected" => Command::RemoveSelected,

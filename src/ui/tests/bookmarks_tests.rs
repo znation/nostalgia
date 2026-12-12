@@ -4,6 +4,7 @@
 
 use super::*;
 
+use crate::ipc::Command;
 use crate::ui::layout_capture;
 
 /// A blank full-size base for an overlay-only layout capture.
@@ -187,4 +188,23 @@ fn bookmarks_is_closed_on_a_fresh_player() {
         player.bookmarks,
         vec!["https://radio.example/live".to_string()]
     );
+}
+
+// The remote `bookmarks` command toggles the panel through the same message
+// the OPTIONS `Bookmarks...` row sends: it closes another transient panel and
+// restores a shaded window, and a second command closes it again.
+#[test]
+fn remote_bookmarks_command_toggles_the_panel_like_the_options_row() {
+    let (mut player, _state) = player_with_window_id();
+    player.about_visible = true;
+    shade_with_known_size(&mut player);
+
+    let _ = update(&mut player, Command::Bookmarks.message());
+
+    assert!(player.bookmarks_open);
+    assert!(!player.about_visible);
+    assert!(!player.shaded);
+
+    let _ = update(&mut player, Command::Bookmarks.message());
+    assert!(!player.bookmarks_open);
 }
