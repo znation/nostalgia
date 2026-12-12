@@ -537,12 +537,6 @@ fn saved_recently_played_is_restored_on_boot_and_seeded_until_the_answer() {
 // row the previous file held plus the run's own play — and when the reply
 // then lands, the restored composition equals that remembered snapshot, so
 // no extra write happens.
-// A play that commits while the boot restore is in flight joins the seed in
-// the pre-answer persist: the save carries the seeded ids with the play's
-// newest-first ids on top, so a quit during the answer's window keeps every
-// row the previous file held plus the run's own play — and when the reply
-// then lands, the restored composition equals that remembered snapshot, so
-// no extra write happens.
 #[test]
 fn a_mid_restore_play_persists_the_seed_rows_with_the_play_on_top() {
     let (mut player, _state) = test_player();
@@ -583,9 +577,9 @@ fn a_mid_restore_play_persists_the_seed_rows_with_the_play_on_top() {
             .contains("recently_played=song-2,song-3,song-1")
     );
 
-    // The resolve answers in seed order (newest first, song-9-style
-    // unanswerable id absent here); the restored composition is the same
-    // list the pre-answer persist saved, so nothing more writes.
+    // The resolve answers every seed id in seed order (newest first); the
+    // restored composition is the same list the pre-answer persist saved, so
+    // nothing more writes.
     let _ = update(
         &mut player,
         Message::RecentlyPlayedResolved {

@@ -1689,9 +1689,9 @@ stands, the pre-answer persist composes the seed's rows underneath the
 mid-flight plays' ids (the composition the reply reproduces when every
 seed id still answers), so no pre-answer save erases a row the file
 already held; an id the answer drops falls out at the next save. The doc
-paragraph in `WinampPlayer`'s `persist_settings_if_changed` comment and
-`docs/invariants.md`'s "Signed-out Recently Played" section name the flag
-and its test.
+paragraph in `WinampPlayer`'s `persist_settings_if_changed` comment names
+the flag, and `docs/invariants.md`'s "Signed-out Recently Played" section
+names the flag and its test.
 
 **Validation gap:** unclear-invariant (closest tag) — the invariant doc
 already asserted "a persisted line cannot be erased by any pre-answer
