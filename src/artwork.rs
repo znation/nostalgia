@@ -656,6 +656,65 @@ mod tests {
         assert_eq!(jpeg_dimensions(&bytes), Some((640, 480)));
     }
 
+    // `jpeg_dimensions` walks the marker segments before the frame header.
+    // Every condition its doc names — a short header, a wrong SOI, a byte that
+    // does not start a marker, a cut-off length or fill-byte run, a segment
+    // length below two or past the end, an EOI before any frame header, an SOF
+    // shorter than seven bytes, and a zero side — must refuse a body whose
+    // dimensions cannot be trusted.
+    #[test]
+    fn jpeg_dimensions_refuses_every_malformed_header_condition() {
+        let mut wrong_soi = jpeg_header(640, 480);
+        wrong_soi[1] = 0xD9;
+
+        // A well-formed SOF0 to place after a malformed stretch; a scanner
+        // that keeps walking past the defect would read 32x16 from it.
+        const SOF: [u8; 9] = [0xFF, 0xC0, 0x00, 0x07, 0x08, 0x00, 0x10, 0x00, 0x20];
+
+        let mut sub_two_length = vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x01];
+        sub_two_length.extend_from_slice(&SOF);
+
+        let mut after_eoi = vec![0xFF, 0xD8, 0xFF, 0xD9, 0x00, 0x04, 0x00, 0x00];
+        after_eoi.extend_from_slice(&SOF);
+
+        // Declared length 6, shorter than the 7 a frame header needs. The
+        // payload is long enough that a scanner ignoring the guard reads 2x1.
+        let short_sof = vec![
+            0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x06, 0x08, 0x00, 0x01, 0x00, 0x02,
+        ];
+
+        for (label, bytes) in [
+            ("a header shorter than four bytes", vec![0xFF, 0xD8, 0xFF]),
+            ("a wrong start-of-image marker", wrong_soi),
+            (
+                "a byte that does not start a marker",
+                vec![0xFF, 0xD8, 0x00, 0x00],
+            ),
+            (
+                "a marker with no length field",
+                vec![0xFF, 0xD8, 0xFF, 0xE0],
+            ),
+            (
+                "a fill-byte run the header ends inside",
+                vec![0xFF, 0xD8, 0xFF, 0xFF],
+            ),
+            ("a segment length below two", sub_two_length),
+            (
+                "a segment running past the end",
+                vec![0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10],
+            ),
+            ("an end-of-image before any frame header", after_eoi),
+            ("a frame header shorter than seven bytes", short_sof),
+            ("a zero width", jpeg_header(0, 480)),
+            ("a zero height", jpeg_header(640, 0)),
+        ] {
+            assert!(
+                jpeg_dimensions(&bytes).is_none(),
+                "{label} must not yield dimensions"
+            );
+        }
+    }
+
     #[test]
     fn fetch_refuses_an_unsafe_artwork_url_before_any_request() {
         for (url, problem) in [
