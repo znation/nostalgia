@@ -3864,15 +3864,15 @@ its internal id, whenever the id is in the known-track index:
   `visualizer_peak_marker_bottom_sits_on_or_above_its_bar_inside_the_strip` and
   `now_playing_visualizer_row_draws_a_gray_peak_marker_above_a_fallen_bar`, with
   `now_playing_visualizer_row_keeps_its_height_with_peaks` for the row height). The peaks are
-  `WinampPlayer::spectrum_peaks`, advanced by `next_spectrum_peaks` (hold the higher of the band
+  `WinampPlayer::spectrum_peaks`, advanced by `next_spectrum_peaks` (hold the higher of the bin
   and the previous peak less 0.125; pinned by
   `next_spectrum_peaks_follows_a_rising_band_and_falls_slowly_after_it`) inside the same reply
   guard as the spectrum (`a_stale_spectrum_reply_leaves_the_peaks_alone`,
-  `spectrum_reply_stores_the_bars_and_lets_a_quieter_band_fall`). Pause keeps them and Stop clears them
-  (`stop_clears_the_spectrum_while_pause_keeps_it`), and hiding the visualizer hides them
-  while keeping the stored levels
+  `spectrum_reply_stores_the_bars_and_lets_a_quieter_band_fall`). Pause keeps them and Stop
+  clears them (`stop_clears_the_spectrum_while_pause_keeps_it`), and hiding the visualizer hides
+  them while keeping the stored levels
   (`toggle_visualizer_hides_and_shows_the_bars_without_clearing_the_spectrum`). The drawn bars
-  are `WinampPlayer::spectrum`, advanced by `next_spectrum_bars` (the higher of the band and the
+  are `WinampPlayer::spectrum`, advanced by `next_spectrum_bars` (the higher of the bin and the
   previous bar less 0.25; pinned by
   `next_spectrum_bars_rise_at_once_and_fall_a_quarter_per_reply`) inside the same reply guard.
   The peaks fall slower (0.125), so a peak is never below its bar.

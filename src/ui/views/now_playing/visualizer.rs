@@ -49,11 +49,12 @@ pub fn visible_spectrum(spectrum: Option<Spectrum>, visualizer_visible: bool) ->
     if visualizer_visible { spectrum } else { None }
 }
 
-/// The peak levels after a spectrum reply: each band holds the higher of its
-/// reported level and the previous peak less [`LCD_VISUALIZER_PEAK_FALL`],
-/// floored at zero. Reported bands are clamped to `0.0..=1.0` with NaN as
-/// zero, and a missing `previous` counts as all zeros. A missing `spectrum`
-/// clears the peaks. Pure so the hold-and-fall rule is testable.
+/// The peak levels after a spectrum reply: each equalizer band and analyzer bin
+/// holds the higher of its reported level and the previous peak less
+/// [`LCD_VISUALIZER_PEAK_FALL`], floored at zero. Reported levels are clamped
+/// to `0.0..=1.0` with NaN as zero, and a missing `previous` counts as all
+/// zeros. A missing `spectrum` clears the peaks. Pure so the hold-and-fall rule
+/// is testable.
 pub fn next_spectrum_peaks(
     previous: Option<Spectrum>,
     spectrum: Option<Spectrum>,
@@ -61,11 +62,11 @@ pub fn next_spectrum_peaks(
     fall_toward(previous, spectrum, LCD_VISUALIZER_PEAK_FALL)
 }
 
-/// The bar levels after a spectrum reply: each band jumps to a louder reported
-/// level at once and otherwise drops at most [`LCD_VISUALIZER_BAR_FALL`] below
-/// the previous bar, floored at zero. Clamping and the missing-`previous` and
-/// missing-`spectrum` cases follow [`next_spectrum_peaks`]. Pure so the
-/// falloff is testable.
+/// The bar levels after a spectrum reply: each equalizer band and analyzer bin
+/// jumps to a louder reported level at once and otherwise drops at most
+/// [`LCD_VISUALIZER_BAR_FALL`] below the previous bar, floored at zero.
+/// Clamping and the missing-`previous` and missing-`spectrum` cases follow
+/// [`next_spectrum_peaks`]. Pure so the falloff is testable.
 pub fn next_spectrum_bars(
     previous: Option<Spectrum>,
     spectrum: Option<Spectrum>,

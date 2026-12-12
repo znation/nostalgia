@@ -1,10 +1,12 @@
 //! The preview spectrum meter: a mono ring of the samples the worker pulls,
-//! a pure ten-band Goertzel analysis, and the source adapter that feeds it.
+//! the pure ten-band and fine-analyzer Goertzel analyses, and the source
+//! adapter that feeds it.
 //!
-//! The LCD's visualizer draws the band amplitudes this module reports. The
-//! meter is observational only: [`MeterSource`] hands every
-//! sample to its inner source unchanged, so the equalizer, balance, and
-//! output hear exactly what they would without it.
+//! The LCD's visualizer draws the fine analyzer amplitudes this module
+//! reports; the ten-band amplitudes stay beside them. The meter is
+//! observational only: [`MeterSource`] hands every sample to its inner source
+//! unchanged, so the equalizer, balance, and output hear exactly what they
+//! would without it.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -89,7 +91,8 @@ impl Default for SpectrumMeter {
 }
 
 impl SpectrumMeter {
-    /// Records the rate the next [`spectrum_bands`] calls analyze at.
+    /// Records the rate the next [`spectrum_bands`] and
+    /// [`spectrum_analyzer_bars`] calls analyze at.
     pub(super) fn set_sample_rate(&self, sample_rate: u32) {
         self.sample_rate.store(sample_rate, Ordering::Relaxed);
     }
