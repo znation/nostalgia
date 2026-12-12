@@ -115,6 +115,100 @@ registration and module header, and ten documentation retargets — no productio
 logic. Out of scope: the play album/artist/list and add-to-list families, the list-loading and
 failure-report tests, the seek-bar duration test, and all production code.
 
+### Move the browse list's row-cache and layout-reuse tests out of `views/tests/browse.rs` into a focused `views/tests/browse_list.rs` (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ui/views/tests/browse.rs` (1,248 lines) mixes the row-label mappings, the shared
+`scrollable_list`'s cache and layout reuse, the browse buttons, and the row styles and
+placeholders. Seven tests in two contiguous blocks pin the second subject: an unchanged refresh
+reuses each built row, the built list, and the resolved layout, while a selection, epoch,
+playing-row, queued-row, or list switch rebuilds only what the marker change requires. Give
+those tests a focused `browse_list.rs` sibling and keep shrinking `browse.rs`. No production code
+and no test-body changes.
+
+**Ground truth verified this run.** Block A starts at the comment "// An overlong title must stay
+inside its own column instead of drawing" above `scrollable_list_clips_an_overlong_title_to_its_column`
+and ends at the closing brace of `scrollable_list_marks_the_queued_row`; it holds five tests in
+source order: `scrollable_list_clips_an_overlong_title_to_its_column`,
+`scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys`,
+`scrollable_list_reuses_its_built_list_until_a_marker_moves`,
+`view_songs_skips_collecting_rows_on_an_unchanged_refresh`, and
+`scrollable_list_marks_the_queued_row`. `album_count_label_singular_plural_and_none` sits
+immediately after the block and stays in `browse.rs`. Block B starts at the `#[test]` above
+`switching_lists_at_the_same_epoch_rebuilds_cached_rows` and ends at the closing brace of
+`an_unchanged_row_reuses_its_resolved_layout`, immediately before the comment above
+`artist_row_puts_its_album_count_at_the_right_edge`; it holds those two tests. Together the
+blocks are about 397 lines with their comments. The file's only import is `use super::*;`, and
+every name the moved tests use (`Cow`, `Tree`, `Rectangle`, `layout_capture`, `CurrentView`,
+`Message`, `scrollable_list`, `view_songs`, `view_albums`, `view_all_albums`, `row_build_count`,
+`list_build_count`, `row_source_build_count`, `layout_computation_count`, `sample_album`, and
+`crate::test_support::numbered_songs`) arrives through `mod.rs`'s glob; no helper private to
+`browse.rs` is used by the two blocks (the `items`/`list` closures are defined inside the tests
+and move with them). `docs/invariants.md` has seven Pinned-by lines naming six of the seven
+tests: two in `## Play next queue` (`scrollable_list_marks_the_queued_row` and
+`scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys`), one in
+`## Browse playing-row visibility` (`scrollable_list_clips_an_overlong_title_to_its_column`), and
+four in `## Browse row caching` (`scrollable_list_reuses_its_built_list_until_a_marker_moves`,
+the same reuses-unchanged test again, `an_unchanged_row_reuses_its_resolved_layout`, and
+`switching_lists_at_the_same_epoch_rebuilds_cached_rows`);
+`view_songs_skips_collecting_rows_on_an_unchanged_refresh` has no pin. `grep` finds no
+`views/tests/browse_list.rs`, and no planned or pending entry moves these tests. The pending
+browse-navigation change splits handler tests in `src/ui/tests/browse_tests.rs` and does not
+touch this file.
+
+**Approach and files.**
+
+1. `src/ui/views/tests/browse.rs`: cut block A and block B verbatim, comments included, and leave
+the file otherwise unchanged — the row-label tests, `album_count_label_singular_plural_and_none`,
+the back/retry/construct/placeholder/style/search tests, and every comment outside the two
+blocks stay. No local import is removed or added.
+2. Create `src/ui/views/tests/browse_list.rs`: a `//!` doc naming the subject (the shared
+scrollable browse list's row cache, built-list reuse, and resolved-layout reuse, and the marker
+changes that invalidate each), then `use super::*;`, then block A followed by block B verbatim.
+3. `src/ui/views/tests/mod.rs`: register `mod browse_list;` between `mod browse_footers;` and
+`mod chrome;`, keeping the declarations alphabetical.
+4. `docs/invariants.md`: retarget the seven Pinned-by lines named above from
+`src/ui/views/tests/browse.rs` to `src/ui/views/tests/browse_list.rs`; no guarantee wording and
+no other Pinned-by line changes.
+
+**Files touched.** `src/ui/views/tests/browse.rs`, `src/ui/views/tests/browse_list.rs` (new),
+`src/ui/views/tests/mod.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/views/tests/browse.rs` defines none of the seven named tests and its diff removes
+nothing else: every remaining test keeps its body and assertions, and every comment outside the
+two blocks, including the one above `artist_row_puts_its_album_count_at_the_right_edge`, stays
+in place.
+- `src/ui/views/tests/browse_list.rs` defines exactly those seven tests with their comments,
+`#[test]` attributes, names, inputs, and assertions unchanged.
+- Behavior is unchanged: an unchanged view builds each row once, reuses every row and the built
+list on a diff, and reuses the resolved layout; changing the selection or a row's playing or
+queued flag rebuilds only the row it marks; a new epoch or a list switch at the same epoch
+rebuilds the rows even when the text is identical; an unchanged refresh does not collect the
+song rows again; a 400-`W` title stays clipped out of the label's gap; and a queued row's
+right-aligned label reads `Next  3:30` (or `Next  --:--`) on that row's line only.
+- Test discovery lists each moved test once under `ui::views::tests::browse_list` with its
+original leaf name, `make test-one TEST=browse_list` runs them from the new home, and every
+remaining `browse` test still runs.
+- The seven moved Pinned-by lines in `docs/invariants.md` resolve to
+`src/ui/views/tests/browse_list.rs`, the repo-hygiene check
+`every_pinned_by_entry_names_a_test_its_file_defines` passes, and no other Pinned-by line or
+guarantee wording changes.
+- `make check` exits 0; production code, `docs/usage.md`, other view test modules, and
+screenshots are unchanged.
+
+**Dedupe and scope.** This follows the landed view-test splits (`views/tests/browse_footers.rs`,
+`views/tests/options.rs`, `views/tests/file_info.rs`), none of which covers these cache tests. It
+does not re-plan the pending browse-navigation handler-test split, the saved-list song-move
+split, or the preset-overlay split. It leaves the row-label tests (including
+`album_count_label_singular_plural_and_none`), the browse buttons, the placeholders, and the row
+styles in `browse.rs` for later cuts. Out of scope: all production code and any assertion or
+wording change.
+
+**Size.** Seven tests plus their comments (about 400 lines) moved verbatim into a new sibling
+module, one module registration, and seven documentation retargets — no new production code and
+no test logic.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
