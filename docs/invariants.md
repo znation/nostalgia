@@ -3207,7 +3207,7 @@ with the seam itself pinned by `get_song_by_id_finds_a_sample_song_by_its_exact_
 `get_song_by_id_uses_the_rest_library_when_signed_in` (which pins the one
 id-scoped `GET /v1/me/library/songs/<id>` call, so the lookup never follows the
 whole-library songs pages) and `get_song_by_id_fails_when_the_signed_in_lookup_fails`
-(`src/apple_music/tests/browse_rest.rs`), and the marquee reset that resolved
+(`src/apple_music/tests/song_resolution.rs`), and the marquee reset that resolved
 entry applies — offset back to zero, a title drag in progress dropped, and
 neither touched by a resolution the handler drops — by
 `current_track_resolved_resets_the_marquee_and_drops_a_title_drag`
@@ -7423,8 +7423,8 @@ fold and the other-failure propagation), and `resolve_into_with` in
 **Pinned by.**
 - `new_not_found_carries_the_not_found_kind_and_renders_bare` (in `src/music_error.rs`)
 - `a_404_without_an_api_error_body_is_classified_as_not_found` (in `src/apple_music/rest/tests/transport.rs`)
-- `try_resolve_songs_keeps_a_not_found_id_as_an_absent_row` (in `src/apple_music/tests/browse_rest.rs`)
-- `try_resolve_songs_reports_a_transport_failure_with_its_id` (in `src/apple_music/tests/browse_rest.rs`)
+- `try_resolve_songs_keeps_a_not_found_id_as_an_absent_row` (in `src/apple_music/tests/song_resolution.rs`)
+- `try_resolve_songs_reports_a_transport_failure_with_its_id` (in `src/apple_music/tests/song_resolution.rs`)
 
 **History.** Added 2026-12-12 by the robustness role: `resolve_songs` folded every lookup
 failure to `None`, so a signed-in saved list opened on a failing network appeared complete but

@@ -441,6 +441,8 @@ mod browse_sample;
 
 mod browse_rest;
 
+mod song_resolution;
+
 mod play_track;
 
 mod play_url;

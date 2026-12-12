@@ -5,6 +5,86 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the song-id lookup and batch-resolution tests out of `src/apple_music/tests/browse_rest.rs` into a focused `song_resolution.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/apple_music/tests/browse_rest.rs` (1,712 lines) mixes the signed-in REST browse
+queries — playlists, favorite artists, albums, All Songs, search, recently played — with one
+self-contained family: the service's song-id lookups (`get_song_by_id`, `resolve_song`,
+`try_resolve_songs`, `resolve_songs`) and their signed-in, sample-fallback, not-found,
+transport-failure, batch-order, and concurrency-cap behavior. Give that family its own sibling
+module so the browse queries and the id-resolution seam read separately. No production code and
+no test-body changes.
+
+**Ground truth verified this run.** The block is contiguous. It starts with the comment above
+`get_song_by_id_uses_the_rest_library_when_signed_in` (immediately after
+`get_recently_played_songs_returns_no_songs_for_an_empty_signed_in_result`) and ends at the
+closing brace of `resolve_songs_caps_a_long_batch_and_keeps_every_id_in_order` (immediately
+before the comment above
+`get_albums_by_artist_skips_the_songs_request_for_an_empty_album_list`). Fourteen tests in source
+order: `get_song_by_id_uses_the_rest_library_when_signed_in`,
+`get_song_by_id_fails_when_the_signed_in_lookup_fails`,
+`resolve_song_uses_the_rest_library_when_signed_in`,
+`resolve_song_falls_back_to_the_sample_library_without_a_session`,
+`resolve_song_answers_a_sample_id_before_the_rest_library_when_signed_in`,
+`resolve_song_returns_none_when_the_request_fails`,
+`try_resolve_songs_keeps_a_not_found_id_as_an_absent_row`,
+`try_resolve_songs_reports_a_transport_failure_with_its_id`,
+`resolve_songs_reads_a_large_batch_from_one_whole_library_request`,
+`a_large_resolve_shares_the_cached_whole_library_songs`,
+`try_resolve_songs_looks_up_an_id_the_whole_library_read_omits`,
+`resolve_song_rejects_a_blank_or_control_id_as_none`,
+`resolve_songs_overlaps_lookups_and_keeps_id_order`, and
+`resolve_songs_caps_a_long_batch_and_keeps_every_id_in_order`. The block also defines the helper
+`collection_body`, used only by the three batch tests in this block, so it moves with them.
+Everything else the tests use (`rest_song`, `rest_song_data`, `REST_SONG_ID`,
+`StubTransport`, `signed_in_service`, `assert_single_call`, `assert_call_urls`) is defined in the
+parent `src/apple_music/tests/mod.rs` and already reached through `use super::*;` by the sibling
+modules.
+
+**Approach.**
+
+1. `src/apple_music/tests/browse_rest.rs`: cut the contiguous block, comments, `#[tokio::test]`
+   attributes, bodies, and `collection_body` verbatim. The file then goes from
+   `get_recently_played_songs_returns_no_songs_for_an_empty_signed_in_result` straight to
+   `get_albums_by_artist_skips_the_songs_request_for_an_empty_album_list`.
+2. New `src/apple_music/tests/song_resolution.rs`: `use super::*;` followed by the moved block,
+   matching the sibling test modules' shape.
+3. `src/apple_music/tests/mod.rs`: register `mod song_resolution;` beside the other test module
+   declarations (after `mod browse_rest;`).
+4. `docs/invariants.md`: retarget the three places a moved test's provenance names a file — the
+   parenthetical after `get_song_by_id_fails_when_the_signed_in_lookup_fails` in the
+   `## Settings persistence` section's restored-track paragraph, and the two `(in ...)` bullets
+   for `try_resolve_songs_keeps_a_not_found_id_as_an_absent_row` and
+   `try_resolve_songs_reports_a_transport_failure_with_its_id` in `## REST missing resources` —
+   so each names `src/apple_music/tests/song_resolution.rs`. The other eleven moved tests carry no
+   file pin.
+
+**Files touched.** `src/apple_music/tests/browse_rest.rs`, `src/apple_music/tests/song_resolution.rs`
+(new), `src/apple_music/tests/mod.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/apple_music/tests/song_resolution.rs` defines exactly the fourteen tests and the
+  `collection_body` helper above with their comments, names, inputs, and assertions unchanged,
+  and `src/apple_music/tests/browse_rest.rs` defines none of them.
+- Test discovery lists each moved test once under `apple_music::tests::song_resolution` with its
+  original leaf name, `make test-one TEST=song_resolution` runs them from the new home, and every
+  remaining `browse_rest` test still runs.
+- The three moved provenance pins resolve to `src/apple_music/tests/song_resolution.rs`, the
+  repo-hygiene check `every_pinned_by_entry_names_a_test_its_file_defines` passes, and no other
+  Pinned-by bullet or guarantee wording changes.
+- `make check` exits 0; production code, `docs/usage.md`, and screenshots are unchanged.
+
+**Dedupe and scope.** No Planned or pending entry touches `src/apple_music/tests/browse_rest.rs`
+(the pending ipc plan touches only `src/ipc/tests.rs`), and no finished plan splits this file.
+The playlists, favorite-artists, albums, All Songs, search, and recently-played tests stay in
+`browse_rest.rs` for later cuts. Out of scope: all production code and any assertion or wording
+change.
+
+**Size.** Fourteen tests and one helper (about 445 lines) moved verbatim into a new sibling
+module, one module registration, and three documentation retargets — no new production code and
+no test logic.
+
 ### Move the preset, add-to-list, and search remainder refusals out of `src/ipc/tests.rs` into `remainder_commands.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ipc/tests.rs` (2,320 lines) still holds eleven remainder-refusal tests that the
