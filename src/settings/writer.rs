@@ -242,8 +242,8 @@ pub(super) fn writer_close_timeout_report(wait: Duration) -> String {
 /// snapshot is not lost, and that later saves happen on the calling thread
 /// where they can block the UI.
 pub(super) fn writer_death_report() -> String {
-    "the settings writer thread is not running; writing the pending settings on \
-     the calling thread, and later settings saves will block the UI"
+    "nostalgia: the settings writer thread is gone; saving settings on the \
+     calling thread instead"
         .to_string()
 }
 

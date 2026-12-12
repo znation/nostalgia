@@ -304,25 +304,36 @@ fn a_refused_writer_thread_falls_back_to_saving_on_the_caller() {
 // The worker can die rather than merely fail to start: a store whose save
 // panics takes the thread down with it. Queuing later snapshots to a thread
 // that will never read them loses every setting changed after that, with
-// nothing printed, so the writer must keep saving them itself. Asserted
-// after the drop, whichever path wrote them: the follow-up save either
-// writes on this thread or leaves the snapshot for `Drop` to flush, and
-// before the fix neither happened.
+// nothing printed, so the writer must keep saving them itself. The save
+// after the death writes on this thread, before any drop, and the drop does
+// not write it a second time; before the fix neither happened.
 #[test]
 fn a_worker_that_panics_in_a_save_still_saves_later_changes() {
     let store = FirstSavePanics::default();
     let writer = BackgroundWriter::new(store.clone());
     writer.save(&with_volume(0.5));
     store.wait_for_the_worker_to_die();
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while writer.worker_running() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(
+        !writer.worker_running(),
+        "the panicking save must end the worker thread"
+    );
 
     let later = with_volume(0.9);
     writer.save(&later);
+    assert_eq!(
+        store.snapshots(),
+        vec![later.clone()],
+        "a save after the worker died must write on the calling thread, not wait for the drop"
+    );
     drop(writer);
-
     assert_eq!(
         store.snapshots(),
         vec![later],
-        "a save after the worker died must still reach the store"
+        "the calling-thread save must not be written again by the drop"
     );
 }
 
@@ -346,12 +357,14 @@ fn dropping_the_writer_flushes_a_snapshot_a_dead_worker_left_behind() {
 
     let store = FirstSavePanics::default();
     let writer = BackgroundWriter::new(store.clone());
+    // The worker takes this snapshot and blocks inside the store's save.
     writer.save(&with_volume(0.5));
-    store.wait_for_the_worker_to_die();
-    // A snapshot taken after the worker is gone is written, not queued to
-    // the dead thread.
+    store.wait_until_inside_a_save();
+    // This one can only wait in the mailbox; the worker panics before
+    // reading it.
     let later = with_volume(0.6);
     writer.save(&later);
+    store.release_the_worker();
     drop(writer);
 
     assert_eq!(
@@ -407,6 +420,11 @@ fn a_newer_save_is_not_overwritten_by_an_older_one_a_dead_worker_queued() {
 
     let newest = with_volume(0.3);
     writer.save(&newest);
+    assert_eq!(
+        store.snapshots(),
+        vec![newest.clone()],
+        "the newer snapshot is written on this thread, not queued"
+    );
     drop(writer);
 
     assert_eq!(
@@ -435,13 +453,8 @@ fn the_writer_spawn_failure_report_names_the_cause_and_fallback() {
 
 #[test]
 fn the_writer_death_report_names_the_fallback() {
-    let report = writer_death_report();
-    assert!(
-        report.contains("settings writer thread"),
-        "the report names the thread that is gone: {report}"
-    );
-    assert!(
-        report.contains("calling thread"),
-        "the report says where the write happens now: {report}"
+    assert_eq!(
+        writer_death_report(),
+        "nostalgia: the settings writer thread is gone; saving settings on the calling thread instead"
     );
 }
