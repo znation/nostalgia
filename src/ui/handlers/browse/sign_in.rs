@@ -60,6 +60,13 @@ pub(in crate::ui) fn sign_in_again_finished(
             // before re-authenticating; the signed-out note no longer applies.
             player.signed_out = false;
             player.preferences_note = None;
+            // The press-time clear runs before the browser flow, but the old
+            // session stays stored while the flow waits, so a fetch can still
+            // land during it and write its rows back. Those rows belong to the
+            // account that was signed in when the fetch started, not the one
+            // just stored, so drop them again before the refetch; a later
+            // failure must not serve them as the new account's library.
+            player.browse_cache.clear();
             lists::session_ready(player)
         }
         Err(_) => Task::none(),

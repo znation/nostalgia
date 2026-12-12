@@ -460,7 +460,11 @@ came from, and a fetch that fails after signing in as another account would othe
 as that account's library. That covers the panel's flow
 (`handlers::browse::sign_in::sign_in_again`, the `Sign in`/`Sign in again` rows) and the startup
 flow `apple_music::init_service` runs when no usable saved token exists, which opens the browser
-before `init_ui` attaches the cache. The startup saved-token reseed does not clear: it stores the
+before `init_ui` attaches the cache. The panel flow clears again when it finishes successfully
+(`sign_in_again_finished`): the previous session stays stored while the browser waits, so a fetch
+that lands during the flow writes its rows back after the press-time clear, and those rows belong
+to the account that was signed in when the fetch started. The startup saved-token reseed does not
+clear: it stores the
 session the saved token names, so the cache belongs to the same account. A launch with
 `APPLE_MUSIC_DEVELOPER_TOKEN` unset or blank starts no flow and keeps the cache too.
 
@@ -481,7 +485,8 @@ along with a generic write failure by `cache_write_failure_report`, a clear fail
 `*LoadFailed` handlers call `fail_serving_cache`, which reads the level and either serves it
 through the same store closure the success handler uses — setting `BrowseList::note` in
 `src/ui/browse.rs` — or calls `BrowseList::fail` as before. `handlers::browse::sign_in::sign_in_again`
-calls `BrowseCache::clear` before starting the panel's flow; `apple_music::init_service` builds the
+calls `BrowseCache::clear` before starting the panel's flow, and
+`sign_in_again_finished` calls it again on `Ok` before the refetch; `apple_music::init_service` builds the
 cache beside the environment's settings path and `init_service_with` clears it before starting the
 startup browser flow. `init_ui` in `src/ui/mod.rs`
 attaches the cache to the player beside the settings store; `WinampPlayer::new` leaves it
@@ -499,6 +504,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_written_level_reads_back_through_the_same_key` (in `src/settings/cache/tests.rs`)
 - `clear_drops_the_file_and_the_in_memory_levels` (in `src/settings/cache/tests.rs`)
 - `a_sign_in_flow_drops_the_previous_accounts_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
+- `a_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_rows_cached` (in `src/ui/tests/browse_cache_tests.rs`)
 - `the_startup_browser_flow_drops_the_cached_rows_before_it_starts` (in `src/apple_music/tests/threads_and_session.rs`)
 - `a_reused_saved_sign_in_keeps_the_cached_rows` (in `src/apple_music/tests/threads_and_session.rs`)
 - `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write` (in `src/settings/cache/tests.rs`)

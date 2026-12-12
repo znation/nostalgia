@@ -113,6 +113,42 @@ fn a_sign_in_flow_drops_the_previous_accounts_cached_rows() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// A fetch that lands while the browser flow is waiting still belongs to the
+// account that was signed in when it started, because the fresh session is
+// only stored when the flow finishes. Its rows therefore write the cache
+// after the press cleared it, and a fetch that fails after the new account
+// signs in would serve them as that account's library. The successful reply
+// must drop them before its refetch, not leave them for the next failure.
+#[test]
+fn a_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_rows_cached() {
+    let root = scratch_root("sign-in-mid-flow");
+    let mut player = player_cached_at(&root);
+
+    let _ = update(&mut player, Message::SignInAgain);
+    // The old session is still stored while the flow waits, so a browse reply
+    // can still arrive and write its rows after the press-time clear.
+    let _ = update(&mut player, Message::ArtistsLoaded(vec![sample_artist()]));
+    assert!(
+        root.join(cache::CACHE_FILE_NAME).exists(),
+        "the during-flow reply repopulated the cache"
+    );
+
+    let _ = update(&mut player, Message::SignInAgainFinished(Ok(())));
+
+    assert_eq!(
+        player
+            .browse_cache
+            .read_level::<crate::library::Artist>(cache::LEVEL_ARTISTS),
+        None,
+        "the successful flow drops rows the previous account wrote while it waited"
+    );
+    assert!(
+        !root.join(cache::CACHE_FILE_NAME).exists(),
+        "the cache file is gone too"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // Without a cache (none written, disabled, or a corrupt file) the failure
 // report is unchanged: empty buffer, report stored, no note.
 #[test]

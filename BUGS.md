@@ -36,6 +36,34 @@ The re-fire is structural, not chance: `applyStageFixUp` in `src/run/run-stage.t
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
+### A browse fetch started under the old account can still write its rows after a re-sign-in finishes (found by the security role 2026-12-12)
+
+**Symptom.** After `Sign in again` finishes as account B, a fetch that started while account A
+was still stored can land, write A's rows to `browse-cache.json`, and store them in the browse
+list; a later failed fetch for that level then serves A's rows as B's library, with the
+`cached library — not refreshed` note.
+
+**Source, sink and path.** The source is A's REST reply, captured by a fetch issued before
+`AppleMusicService::store_session` stored B. The reply travels as `Message::BrowseReply` through
+`browse_reply`'s per-list `is_current` check, which compares only the list's request generation,
+not the session; `artists_loaded`, `albums_loaded`, and `songs_loaded` then call
+`BrowseCache::write_level`. `store_session` clears the in-memory `RestLibrary` caches and
+`sign_in_again_finished` clears the offline cache, but neither invalidates an in-flight UI fetch
+nor guards its later write. The sink is `fail_serving_cache`, which reads that level and renders
+it. The gap left after the 2026-12-12 fix is the reply that lands *after*
+`SignInAgainFinished(Ok)`: the panel's `session_ready` refetches only Artists and the showing flat
+list, so an in-flight Albums or Songs reply is still current and writes A's rows.
+
+**Reproduce.** Sign in as A, start a fetch for Albums (or Songs), press `Sign in again` and
+complete it as B; let the old fetch land after `SignInAgainFinished(Ok)`, then make B's fetch for
+that level fail. Before a fix the list shows A's cached rows; the during-flow half of this path is
+now cleared by the successful-reply clear pinned by
+`a_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_rows_cached`.
+
+**Fix sketch.** Bind each browse fetch (or at least its cache write) to a session or account
+generation captured when the fetch is issued, bump it on `store_session`/`sign_in_again`, and drop
+a reply whose generation is stale before it stores rows or writes the cache.
+
 ## Fixed
 
 ### A play committed while the boot's signed-out Recently Played restore was in flight was saved as the list's oldest (found in the latent-bug hunt) — fixed 2026-12-11 by the bugfix role
