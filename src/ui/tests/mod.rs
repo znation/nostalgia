@@ -82,6 +82,7 @@ mod resume_position_tests;
 mod reverse_tests;
 mod row_pitch_tests;
 mod save_list_tests;
+mod save_point_tests;
 mod save_preset_panel_tests;
 mod save_preset_validation_tests;
 mod saved_list_open_tests;

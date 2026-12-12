@@ -3286,8 +3286,8 @@ no-op behavior. `shortcuts::message_for` maps `A` and Ctrl+A to `Message::Toggle
 arm those controls press.
 
 **Pinned by.**
-- `settings_neutral_poll_messages_skip_the_save_point` (in `src/ui/tests/settings_tests.rs`)
-- `a_marquee_tick_during_a_fade_still_runs_the_save_point` (in `src/ui/tests/settings_tests.rs`)
+- `settings_neutral_poll_messages_skip_the_save_point` (in `src/ui/tests/save_point_tests.rs`)
+- `a_marquee_tick_during_a_fade_still_runs_the_save_point` (in `src/ui/tests/save_point_tests.rs`)
 - `resume_position_lines_round_trip_and_skip_the_malformed_values` (in `src/settings/tests.rs`)
 - `bookmarks_round_trip_in_saved_order` (in `src/settings/tests.rs`)
 - `merged_with_keeps_the_bookmarks_this_process_added_and_takes_anothers` (in `src/settings/tests.rs`)
@@ -3446,7 +3446,7 @@ arm those controls press.
 - `the_writer_death_report_names_the_fallback` (in `src/settings/writer/tests.rs`)
 - `a_wedged_save_does_not_hold_up_shutdown` (in `src/settings/writer/tests.rs`)
 - `the_writer_close_timeout_report_names_the_wait_and_the_possible_loss` (in `src/settings/writer/tests.rs`)
-- `a_changed_setting_is_saved_once_and_unchanged_updates_are_not` (in `src/ui/tests/settings_tests.rs`)
+- `a_changed_setting_is_saved_once_and_unchanged_updates_are_not` (in `src/ui/tests/save_point_tests.rs`)
 - `repeat_and_equalizer_changes_reach_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
 - `toggle_time_display_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `saved_time_display_mode_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
