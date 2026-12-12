@@ -378,7 +378,7 @@ impl<T> BrowseList<T> {
     /// Returns whether anything was removed, like
     /// [`Self::remove_selected_row`]'s observable change.
     pub(in crate::ui) fn remove_all_rows(&mut self) -> bool {
-        if self.loading || self.error.is_some() || self.items.is_empty() {
+        if !self.has_loaded_rows() {
             return false;
         }
         self.items.clear();

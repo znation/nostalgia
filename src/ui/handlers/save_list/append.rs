@@ -20,6 +20,17 @@ fn selected_song_id(player: &WinampPlayer) -> Option<String> {
         .map(|song| song.id.clone())
 }
 
+/// The showing song level's ids in showing order when its list is loaded,
+/// failed-free, and non-empty; `None` when the view draws no song list or its
+/// list has nothing to append.
+fn appendable_song_ids(player: &WinampPlayer) -> Option<Vec<String>> {
+    let songs = saveable_songs(player)?;
+    if !songs.has_loaded_rows() {
+        return None;
+    }
+    Some(songs.items.iter().map(|song| song.id.clone()).collect())
+}
+
 /// The browse context menu's `Add to list` row: open the `ADD TO LIST` panel
 /// for the showing song level's selected row. It is a no-op unless the showing
 /// view is `Songs`, `All Songs`, or `Recently Played` and its selected row
@@ -80,13 +91,9 @@ fn open_add_to_list_for(player: &mut WinampPlayer, song_ids: Vec<String>) -> Tas
 /// the name box exactly like the single-row opener. Returns only the
 /// focus/select task: no fetch and no Apple Music request is scheduled.
 pub(in crate::ui) fn open_add_all_to_list(player: &mut WinampPlayer) -> Task<Message> {
-    let Some(songs) = saveable_songs(player) else {
+    let Some(song_ids) = appendable_song_ids(player) else {
         return Task::none();
     };
-    if songs.loading || songs.error.is_some() || songs.items.is_empty() {
-        return Task::none();
-    }
-    let song_ids: Vec<String> = songs.items.iter().map(|song| song.id.clone()).collect();
     open_add_to_list_for(player, song_ids)
 }
 
@@ -230,13 +237,9 @@ pub(in crate::ui) fn add_selected_to_list(player: &mut WinampPlayer, name: &str)
 /// `All Songs`, or `Recently Played`, a loading, failed, or empty list, or an
 /// unknown name is a no-op with no list changed.
 pub(in crate::ui) fn add_all_to_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
-    let Some(songs) = saveable_songs(player) else {
+    let Some(song_ids) = appendable_song_ids(player) else {
         return Task::none();
     };
-    if songs.loading || songs.error.is_some() || songs.items.is_empty() {
-        return Task::none();
-    }
-    let song_ids: Vec<String> = songs.items.iter().map(|song| song.id.clone()).collect();
     let Some(index) = saved_playlist_index(player, name) else {
         return Task::none();
     };

@@ -45,8 +45,7 @@ pub(in crate::ui) fn saveable_songs(player: &WinampPlayer) -> Option<&BrowseList
 /// three saveable views are in, and every parent level and any loading,
 /// failed, or empty song list is out.
 fn can_save_showing_list(player: &WinampPlayer) -> bool {
-    saveable_songs(player)
-        .is_some_and(|songs| !songs.loading && songs.error.is_none() && !songs.items.is_empty())
+    saveable_songs(player).is_some_and(|songs| songs.has_loaded_rows())
 }
 
 /// A keystroke in the Save list box: store the typed name and clear the

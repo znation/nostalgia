@@ -223,6 +223,12 @@ impl<T> BrowseList<T> {
         self.selected
     }
 
+    /// Whether the list holds usable rows: loaded, failed-free, and non-empty.
+    /// Saving, appending, and clearing every row all require this state.
+    pub(super) fn has_loaded_rows(&self) -> bool {
+        !self.loading && self.error.is_none() && !self.items.is_empty()
+    }
+
     /// Replaces the rows with a freshly fetched list, bumps the epoch, marks
     /// the list loaded, and clears any earlier fetch failure.
     ///
