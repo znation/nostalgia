@@ -16,7 +16,36 @@ use super::*;
 fn remove_saved_playlist(player: &mut WinampPlayer, index: usize, name: &str) {
     cancel_pending_resolution(player, name);
     let removed = player.saved_playlists.remove(index);
-    player.saved_playlist_remotes.remove(&removed.name);
+    forget_remote_id(player, &removed.name);
+}
+
+/// Forget the recorded Apple Music id for the saved list named `name`, in both
+/// the live map and a pending re-sign-in flow's pre-flow snapshot. The snapshot
+/// is what a failed flow restores and what the pending save publishes, so a
+/// list deleted or renamed during the flow must update it too: otherwise a
+/// failed flow resurrects an id for a list that is gone, and a new list saved
+/// under that name inherits the old list's remote copy.
+fn forget_remote_id(player: &mut WinampPlayer, name: &str) {
+    player.saved_playlist_remotes.remove(name);
+    if let Some(snapshot) = player.saved_playlist_remotes_before_sign_in.as_mut() {
+        snapshot.remove(name);
+    }
+}
+
+/// Move `from`'s recorded Apple Music id to `to` in the live map and a pending
+/// re-sign-in flow's pre-flow snapshot, the rename twin of
+/// [`forget_remote_id`]. The snapshot must follow a local rename for the same
+/// reason: a failed flow restores it, and it is the map the pending save
+/// publishes.
+fn move_remote_id(player: &mut WinampPlayer, from: &str, to: &str) {
+    if let Some(remote) = player.saved_playlist_remotes.remove(from) {
+        player.saved_playlist_remotes.insert(to.to_string(), remote);
+    }
+    if let Some(snapshot) = player.saved_playlist_remotes_before_sign_in.as_mut()
+        && let Some(remote) = snapshot.remove(from)
+    {
+        snapshot.insert(to.to_string(), remote);
+    }
 }
 
 /// The panel's `Delete` button: with the panel open, remove the saved song
@@ -181,10 +210,10 @@ fn rename_saved_list(player: &mut WinampPlayer, target: &str, raw_name: &str) ->
     let remote_id = player.saved_playlist_remotes.get(&stored_name).cloned();
     player.saved_playlists[target_index].name = name.clone();
     // The list's remote Apple Music id follows it to the new name, so the
-    // `user_playlist_remote=` line keeps naming a list that exists.
-    if let Some(remote) = player.saved_playlist_remotes.remove(target) {
-        player.saved_playlist_remotes.insert(name.clone(), remote);
-    }
+    // `user_playlist_remote=` line keeps naming a list that exists. A pending
+    // re-sign-in's pre-flow snapshot moves with it too, so a failed flow
+    // restores the id under the list's current name rather than its old one.
+    move_remote_id(player, &stored_name, &name);
     // The pending resolution, if any, is recorded under the list's name so
     // deleting the list can invalidate exactly that reply. Keep it named after
     // the list it resolves, or a delete after this rename would miss it and
@@ -420,7 +449,8 @@ pub(in crate::ui) fn remove_saved_list_song(
     };
     player.saved_playlists[index].song_ids.remove(position);
     if player.saved_playlists[index].song_ids.is_empty() {
-        player.saved_playlists.remove(index);
+        let removed_name = player.saved_playlists.remove(index).name;
+        forget_remote_id(player, &removed_name);
         if let Some(row) = player
             .playlists
             .items

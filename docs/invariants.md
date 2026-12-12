@@ -1029,7 +1029,9 @@ Playing line nor the track itself. When the showing songs came from a saved list
 (`SongsOrigin::UserPlaylist(name)`, with no search active), the same Delete also drops the
 selected song's first stored id from that saved list in place, keeping the list's name, stored
 position, and the order of its surviving ids; removing the list's last song removes the empty
-saved list and its Playlists sentinel row, since an empty id list is not persisted. That is the
+saved list and its Playlists sentinel row, since an empty id list is not persisted. The removed
+list's recorded remote id is forgotten with it, in the live map and any pending re-sign-in
+snapshot, while the remote copy itself is left alone. That is the
 one removal that persists: the shared persist sweep's next save carries the shortened
 `user_playlist=` line, so reopening the saved list and the next launch show the shortened list.
 When that list is signed in with a recorded Apple Music copy, the same Delete also replaces the
@@ -5764,7 +5766,9 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   session) restores it, and while the flow is pending a settings save writes that press-time
   snapshot (merged under any id a save recorded during the flow) instead of the cleared map, so
   a player killed or closed before the reply cannot leave the file without ids the failed flow
-  would restore. A successful flow leaves it cleared because the new session may name another
+  would restore. A list deleted or renamed while the flow is pending updates that snapshot too,
+  so the pending save cannot keep a stale line and a failed flow cannot restore an id for a list
+  that is gone or under its old name. A successful flow leaves it cleared because the new session may name another
   account, clearing it again because a save or resync reply that landed while the flow waited
   ran under the previous session and may have recorded an id after the press-time clear.
   The local lists always stay and can be saved again.
@@ -8588,6 +8592,8 @@ leaves [`WinampPlayer::sign_out_saved`] false, so the next changed save tries ag
 - `sign_out_without_a_session_retains_no_developer_token` (in `src/apple_music/tests/threads_and_session.rs`)
 - `signing_in_again_after_signing_out_restores_the_session_and_the_panel` (in `src/ui/tests/preferences_sign_out_tests.rs`)
 - `a_failed_re_sign_in_restores_the_remote_playlist_ids_it_cleared` (in `src/ui/tests/sign_in_tests.rs`)
+- `deleting_a_saved_list_during_a_failed_re_sign_in_forgets_its_remote_id` (in `src/ui/tests/sign_in_tests.rs`)
+- `renaming_a_saved_list_during_a_failed_re_sign_in_moves_its_remote_id` (in `src/ui/tests/sign_in_tests.rs`)
 - `a_remote_id_saved_during_a_failed_re_sign_in_survives_the_restore` (in `src/ui/tests/sign_in_tests.rs`)
 - `a_successful_re_sign_in_drops_the_snapshot_and_the_flows_recorded_id` (in `src/ui/tests/sign_in_tests.rs`)
 - `a_sign_in_flow_killed_before_its_reply_keeps_the_saved_remote_ids` (in `src/ui/tests/sign_in_tests.rs`)

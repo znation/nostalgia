@@ -164,6 +164,131 @@ fn a_failed_re_sign_in_restores_the_remote_playlist_ids_it_cleared() {
     );
 }
 
+// A saved list can be deleted while the browser flow is waiting. The press
+// moved the live remote-id map into the pre-flow snapshot, so deleting the
+// list must forget its id there too: otherwise the pending save keeps the
+// stale line on disk and a failed flow restores a mapping for a list that no
+// longer exists, which a later list of the same name would inherit.
+#[test]
+fn deleting_a_saved_list_during_a_failed_re_sign_in_forgets_its_remote_id() {
+    let (mut player, _state) = signed_in_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player.saved_playlists = vec![
+        saved_playlist("Morning Drive", &["song-1"]),
+        saved_playlist("Evening Drive", &["song-2"]),
+    ];
+    player.saved_playlist_remotes = std::collections::BTreeMap::from([
+        ("Morning Drive".to_string(), "playlist-1".to_string()),
+        ("Evening Drive".to_string(), "playlist-2".to_string()),
+    ]);
+    let _ = update(&mut player, Message::Ignored);
+    let _ = update(&mut player, Message::SignInAgain);
+
+    player.save_list_open = true;
+    player.save_list_name = "Morning Drive".to_string();
+    let _ = update(&mut player, Message::DeleteListSubmitted);
+
+    assert_eq!(player.saved_playlists.len(), 1);
+    assert_eq!(
+        store
+            .snapshots()
+            .last()
+            .and_then(|saved| saved.saved_playlist_remotes().get("Morning Drive")),
+        None,
+        "the pending save must not keep a remote id for the deleted list"
+    );
+
+    let _ = update(
+        &mut player,
+        Message::SignInAgainFinished(Err(AppleMusicError::new("flow failed"))),
+    );
+
+    assert!(
+        !player.saved_playlist_remotes.contains_key("Morning Drive"),
+        "a failed flow must not restore the deleted list's remote id"
+    );
+    assert_eq!(
+        player
+            .saved_playlist_remotes
+            .get("Evening Drive")
+            .map(String::as_str),
+        Some("playlist-2")
+    );
+    let saved = store
+        .snapshots()
+        .last()
+        .cloned()
+        .expect("the failed reply must persist the merged map");
+    assert!(
+        saved
+            .saved_playlist_remotes()
+            .get("Morning Drive")
+            .is_none(),
+        "the degraded save must not keep the deleted list's remote id"
+    );
+    assert_eq!(
+        saved
+            .saved_playlist_remotes()
+            .get("Evening Drive")
+            .map(String::as_str),
+        Some("playlist-2")
+    );
+}
+
+// Renaming a saved list while the browser flow is waiting must move its remote
+// id in the pre-flow snapshot too. Otherwise a failed flow restores the id
+// under the old name, leaving the renamed list unmirrored and a stale mapping
+// that a later list of the old name could inherit.
+#[test]
+fn renaming_a_saved_list_during_a_failed_re_sign_in_moves_its_remote_id() {
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive"]);
+    player
+        .apple_music_service
+        .seed_session("ey1.dev.ey", "ey1.user.ey")
+        .unwrap();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Morning Drive".to_string(), "playlist-1".to_string())]);
+    let _ = update(&mut player, Message::Ignored);
+    let _ = update(&mut player, Message::SignInAgain);
+
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let _ = update(
+        &mut player,
+        Message::RenameSelectedSavedListTo("Commute".to_string()),
+    );
+    assert_eq!(player.saved_playlists[0].name, "Commute");
+    assert_eq!(
+        store
+            .snapshots()
+            .last()
+            .and_then(|saved| saved.saved_playlist_remotes().get("Commute")),
+        Some(&"playlist-1".to_string()),
+        "the pending save must name the renamed list, not its old name"
+    );
+
+    let _ = update(
+        &mut player,
+        Message::SignInAgainFinished(Err(AppleMusicError::new("flow failed"))),
+    );
+
+    assert_eq!(
+        player
+            .saved_playlist_remotes
+            .get("Commute")
+            .map(String::as_str),
+        Some("playlist-1"),
+        "a failed flow must restore the id under the list's current name"
+    );
+    assert!(
+        !player.saved_playlist_remotes.contains_key("Morning Drive"),
+        "a failed flow must not restore the id under the list's old name"
+    );
+}
+
 // A save whose create reply lands during a failed re-sign-in records a fresh
 // remote copy for its list after the press cleared the map. The failure
 // restore must not overwrite that newer copy with the snapshot's older id for

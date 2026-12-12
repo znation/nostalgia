@@ -418,7 +418,8 @@ fn a_removal_resync_whose_remote_id_changed_removes_its_new_copy() {
 
 // Removing a saved list's last song removes the list itself, so there is no
 // replacement to create: no request is issued and the remote copy is left
-// alone.
+// alone. The list's recorded remote id is forgotten with it, so a later list
+// saved under the same name cannot inherit the old copy.
 #[test]
 fn deleting_a_lists_last_song_sends_no_apple_music_request() {
     let (mut player, stub) = signed_in_player_showing_a_saved_lists_songs(
@@ -433,8 +434,8 @@ fn deleting_a_lists_last_song_sends_no_apple_music_request() {
 
     assert!(player.saved_playlists.is_empty());
     assert!(
-        player.saved_playlist_remotes.contains_key("Mix"),
-        "the removed list's remote id is left as it was"
+        !player.saved_playlist_remotes.contains_key("Mix"),
+        "the removed list's remote id must be forgotten with it"
     );
     assert!(stub.posts().is_empty(), "no replacement is created");
     assert!(stub.deletes().is_empty(), "the old copy is left alone");
