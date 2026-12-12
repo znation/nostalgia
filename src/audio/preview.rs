@@ -2,7 +2,7 @@
 //! resolver that refuses internal addresses, the MP4/AAC decode, and the
 //! streaming decode for open-ended bodies.
 
-use std::io::{Cursor, Read};
+use std::io::{self, Cursor, Read};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -25,6 +25,17 @@ use crate::music_error::AppleMusicError;
 /// it. Matches the REST client's `REQUEST_TIMEOUT` so both of the app's network
 /// calls share one bound.
 pub(super) const PREVIEW_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// How long a stream's first bytes may take to arrive before the play fails.
+///
+/// The streaming agent bounds connecting and receiving response headers, but
+/// deliberately leaves body reads unbounded so a live stream can play for
+/// hours. Without a separate bound on the head read, a server that sends the
+/// streaming headers and then never sends its first audio byte would block
+/// the audio worker forever, queueing every later play, stop, and volume
+/// command behind it. The bound matches [`PREVIEW_TIMEOUT`], the wait the
+/// finite preview download already puts on a whole response.
+pub(super) const STREAM_HEAD_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The largest preview body, in both wire and decoded bytes,
 /// [`fetch_audio_cached`]'s finite branch accepts.
@@ -290,25 +301,30 @@ fn streams_by_shape(response: &mut ureq::http::Response<ureq::Body>) -> bool {
 /// through the whole body when it opens, and on an endless body that is not
 /// mp3 that hunt would never end (no cap bounds a stream), so a stream whose
 /// first 4 KiB carries no plausible frame header is refused here instead.
+/// That head read is bounded by [`STREAM_HEAD_TIMEOUT`] (see
+/// [`read_stream_head`]), so a server that sends the streaming headers and
+/// then stalls cannot hold the audio worker.
 fn decode_streaming_audio(
     response: ureq::http::Response<ureq::Body>,
     url: &str,
 ) -> Result<StreamingAudio, AppleMusicError> {
-    let mut reader = BufferingReader::new(response.into_body().into_reader());
-    let mut head = Vec::new();
-    let mut chunk = [0u8; 1024];
-    while head.len() < MPEG_SYNC_SEARCH_BYTES {
-        let read = reader.read(&mut chunk).map_err(|error| {
-            AppleMusicError::new(format!(
-                "reading the stream from {} failed: {error}",
-                escaped_url(url)
-            ))
-        })?;
-        if read == 0 {
-            break;
-        }
-        head.extend_from_slice(&chunk[..read]);
-    }
+    decode_streaming_audio_with_timeout(response, url, STREAM_HEAD_TIMEOUT)
+}
+
+/// [`decode_streaming_audio`] with an injectable head bound, so a test can
+/// prove a stalled body returns without waiting out [`STREAM_HEAD_TIMEOUT`].
+pub(super) fn decode_streaming_audio_with_timeout(
+    response: ureq::http::Response<ureq::Body>,
+    url: &str,
+    head_timeout: Duration,
+) -> Result<StreamingAudio, AppleMusicError> {
+    let reader = BufferingReader::new(response.into_body().into_reader());
+    let (reader, head) = read_stream_head(reader, head_timeout).map_err(|error| {
+        AppleMusicError::new(format!(
+            "reading the stream from {} failed: {error}",
+            escaped_url(url)
+        ))
+    })?;
     if !starts_with_mpeg_audio_frame(&head) {
         return Err(AppleMusicError::new(format!(
             "decoding the stream from {} failed: no mp3 frame in the first \
@@ -323,6 +339,58 @@ fn decode_streaming_audio(
         ))
     })?;
     Ok(StreamingAudio { source })
+}
+
+/// Reads the first [`MPEG_SYNC_SEARCH_BYTES`] from `reader` on a helper
+/// thread, returning the reader and those bytes, or a timeout when no result
+/// arrives within `timeout`.
+///
+/// A blocking `Read` has no deadline, and `ureq`'s streaming body must stay
+/// unbounded so a live stream can play for hours. The head read therefore
+/// runs on a named helper thread and the worker waits for it with a bound. A
+/// read still blocked at the deadline is abandoned: that thread, and the
+/// connection it holds, end when the peer sends data or closes, because a
+/// blocked read cannot be cancelled. The worker is free meanwhile, so a hung
+/// stream costs one idle thread instead of wedging every later command.
+fn read_stream_head<R: Read + Send + 'static>(
+    reader: BufferingReader<R>,
+    timeout: Duration,
+) -> io::Result<(BufferingReader<R>, Vec<u8>)> {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let work = Box::new(move || {
+        let mut reader = reader;
+        let mut head = Vec::new();
+        let mut chunk = [0u8; 1024];
+        let result = loop {
+            if head.len() >= MPEG_SYNC_SEARCH_BYTES {
+                break Ok(());
+            }
+            match reader.read(&mut chunk) {
+                Ok(0) => break Ok(()),
+                Ok(read) => head.extend_from_slice(&chunk[..read]),
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+                Err(error) => break Err(error),
+            }
+        };
+        let _ = sender.send((reader, head, result));
+    });
+    crate::threads::spawn_named("nostalgia-stream-head", work).map_err(|error| {
+        io::Error::new(
+            error.kind(),
+            format!("could not start the stream head reader thread: {error}"),
+        )
+    })?;
+    match receiver.recv_timeout(timeout) {
+        Ok((reader, head, Ok(()))) => Ok((reader, head)),
+        Ok((_, _, Err(error))) => Err(error),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => Err(io::Error::new(
+            io::ErrorKind::TimedOut,
+            format!("no audio data arrived within {timeout:?}"),
+        )),
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => Err(io::Error::other(
+            "the stream head reader thread ended without a result",
+        )),
+    }
 }
 
 /// How far into an open-ended body the mp3 frame-header check looks before

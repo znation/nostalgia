@@ -62,6 +62,53 @@ fn the_stream_agent_refuses_a_hostname_that_resolves_to_loopback() {
     );
 }
 
+// A server that sends the streaming response headers and then stalls before
+// the first audio byte must not hold the audio worker forever: the streaming
+// agent deliberately leaves body reads unbounded, so the head read carries
+// its own bound and the stalled play fails instead of queueing every later
+// command behind a read that may never return.
+#[test]
+fn a_stream_that_sends_headers_then_stalls_misses_the_head_bound() {
+    let (listener, address) = loopback_listener();
+    let (release_sender, release) = mpsc::channel::<()>();
+    let server = std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            let _ = read_some_request(&mut stream);
+            let _ = stream.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nTransfer-Encoding: chunked\r\n\r\n",
+            );
+            // Send no chunk and hold the connection open, so the body read
+            // has nothing to return until the test releases the server.
+            let _ = release.recv_timeout(Duration::from_secs(10));
+        }
+    });
+    let url = format!("http://{address}/radio.mp3");
+    let agent = stream_agent_for_tests(Duration::from_secs(2));
+    let response = agent
+        .get(&url)
+        .call()
+        .expect("the stalled server must still send its headers");
+
+    let started = Instant::now();
+    let error = decode_streaming_audio_with_timeout(response, &url, Duration::from_millis(100))
+        .err()
+        .expect("a stalled stream body must miss the head bound, not hang the worker");
+    let elapsed = started.elapsed();
+    assert!(
+        elapsed < Duration::from_secs(5),
+        "the head bound must end the wait, took {elapsed:?}"
+    );
+    let message = error.to_string();
+    assert!(
+        message.contains("reading the stream from") && message.contains(&url),
+        "a stalled stream must name the read and the URL, got: {message}"
+    );
+
+    // Release the stalled connection so the abandoned head thread can finish.
+    let _ = release_sender.send(());
+    server.join().expect("the server thread must not panic");
+}
+
 /// A fake player that records the audio a play installs, so a test can pull
 /// samples out of the appended source the way the output device would.
 #[derive(Default)]

@@ -21,8 +21,8 @@ use super::player::{
 };
 use super::preview::{
     FetchedAudio, MAX_PREVIEW_BYTES, PREVIEW_TIMEOUT, PreviewCache, PublicAddressResolver,
-    fetch_audio_cached, preview_agent, preview_agent_with_timeout, stream_agent,
-    stream_agent_for_tests, stream_agent_with_timeout,
+    decode_streaming_audio_with_timeout, fetch_audio_cached, preview_agent,
+    preview_agent_with_timeout, stream_agent, stream_agent_for_tests, stream_agent_with_timeout,
 };
 use super::*;
 use crate::equalizer::BAND_COUNT;

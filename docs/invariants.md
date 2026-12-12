@@ -6127,7 +6127,12 @@ agent), decodes it as mp3 through the forward-buffering adapter, and the source 
 as the player pulls it. The streaming agent carries no global body bound, keeps the preview agent's
 no-redirect, no-proxy, and internal-address-resolver guards, and bounds its connect and
 response-header phases at `PREVIEW_TIMEOUT`, so a server that stalls before the body cannot block
-the worker forever; the body reads themselves are unbounded, which is the point. The adapter
+the worker forever. Body reads stay unbounded during playback, which is the point, but the
+first 4 KiB are read before the decoder opens and must arrive within `STREAM_HEAD_TIMEOUT`
+(30 s): that head read runs on a named helper thread because a blocking read has no deadline,
+and a read still blocked when the bound elapses is abandoned and reported as a failed play
+(`reading the stream from <url> failed: no audio data arrived within …`) instead of wedging the
+worker, which serves every later play, stop, and volume command. The adapter
 retains at most `MAX_BUFFERED_STREAM_BYTES` (1 MiB) of the body: once a stream outgrows that, it
 drops the oldest already-consumed bytes and keeps the newest `RETAINED_STREAM_WINDOW_BYTES`
 (512 KiB) seekable, so a live body cannot grow the process without bound. It answers seeks only
@@ -6144,8 +6149,8 @@ response with a known length, a preview media type, or an unrecognizable shape p
 capped download exactly as before, from its first request.
 
 **Enforced by.** `audio::preview::fetch_audio_cached`, `streams_by_shape`, `decode_streaming_audio`,
-and `stream_agent` in `src/audio/preview.rs` (the branch, the streaming decode with its
-frame-header gate, and the streaming agent), `audio::buffering::BufferingReader` in
+`decode_streaming_audio_with_timeout`, `read_stream_head`, and `stream_agent` in `src/audio/preview.rs` (the branch, the streaming decode with its
+frame-header gate and bounded head read, and the streaming agent), `audio::buffering::BufferingReader` in
 `src/audio/buffering.rs` (the forward-buffering `Read + Seek` adapter), and the `FetchedAudio`
 append arms in `audio::player::rodio_player::RodioPlayer` in `src/audio/player/rodio_player.rs`,
 whose format and length cells are overwritten by every append in either arm.
@@ -6158,6 +6163,7 @@ whose format and length cells are overwritten by every append in either arm.
 - `the_stream_agent_carries_the_documented_transport_settings` (in `src/audio/tests/preview_stream.rs`)
 - `the_stream_agent_builder_takes_an_injectable_bound` (in `src/audio/tests/preview_stream.rs`)
 - `the_stream_agent_refuses_a_hostname_that_resolves_to_loopback` (in `src/audio/tests/preview_stream.rs`)
+- `a_stream_that_sends_headers_then_stalls_misses_the_head_bound` (in `src/audio/tests/preview_stream.rs`)
 - `a_read_serves_new_bytes_and_then_the_buffer_without_rereading` (in `src/audio/buffering.rs`)
 - `a_seek_into_the_read_bytes_rereads_from_the_buffer` (in `src/audio/buffering.rs`)
 - `a_seek_past_the_read_bytes_is_refused_without_reading_the_source` (in `src/audio/buffering.rs`)
@@ -6167,6 +6173,10 @@ whose format and length cells are overwritten by every append in either arm.
 all before: the worker buffered the whole body under the cap and waited on a body that never ends.
 Updated 2026-12-11 by the bugfix role: the adapter had retained every byte it read, so a long
 stream grew the process until an OOM kill; it now keeps a bounded recent window.
+Updated 2026-12-11 by the robustness role: the streaming body's head read had no bound, so a
+server that sent the streaming headers and then stalled before its first audio byte blocked the
+audio worker forever; the head read now runs on a helper thread under `STREAM_HEAD_TIMEOUT` and
+reports a failed play instead.
 
 ## Preview preload
 
