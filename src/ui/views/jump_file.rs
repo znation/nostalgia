@@ -1,6 +1,8 @@
 //! The transient Jump to File panel: a modal overlay over the showing song
 //! list with a filter box and one row per matching title.
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use iced::{
@@ -156,6 +158,11 @@ pub(crate) struct MatchCache {
     /// panel closes, since only an open panel reads it.
     lowercase_titles: Vec<String>,
     lowercase_titles_current: bool,
+    /// The source index the view currently highlights, shared by every cached
+    /// match row's style. The view writes the resolved highlight here on every
+    /// refresh, so moving it restyles the cached rows without rebuilding their
+    /// widgets (which would rebuild one [`LazyRow`] wrapper per match).
+    highlight: Rc<Cell<Option<usize>>>,
 }
 
 /// What a [`MatchCache`] result was filtered from: the list revision. The
@@ -176,6 +183,13 @@ impl MatchCacheKey {
 }
 
 impl MatchCache {
+    /// The cell the view and its cached rows share for the current highlight.
+    /// The view writes it on every refresh; each row's style reads it when
+    /// drawn, so a highlight move changes no row's cache key.
+    pub(crate) fn highlight_cell(&self) -> Rc<Cell<Option<usize>>> {
+        Rc::clone(&self.highlight)
+    }
+
     /// Refreshes and returns the indices matching `query` over `titles`,
     /// filtering only when the list revision or `query` changed. A query that
     /// starts with the cached one narrows the cached matches instead of
@@ -343,7 +357,9 @@ pub(super) fn label_build_count() -> usize {
 /// view rebuild driven by a playback poll or marquee tick does not re-filter
 /// the whole song list or rebuild every match row. Production lists bump
 /// `epoch` whenever their titles change (see `BrowseList`); `title_count`
-/// keeps the empty-list wording honest for any caller that does not.
+/// keeps the empty-list wording honest for any caller that does not. When the
+/// caller shares a highlight cell, `selected` is left out because the cached
+/// rows restyle from that cell; a caller without one still keys on it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct MatchListKey {
     epoch: u64,
@@ -381,9 +397,10 @@ impl RowLabel {
 }
 
 /// The cache key for one match row: what changes the widget it builds. The
-/// list epoch revises the title cache, `index` names the source row, and
-/// `highlighted` is the only thing a highlight move changes for all but two
-/// rows, so a move rebuilds those two instead of every match.
+/// list epoch revises the title cache and `index` names the source row.
+/// `highlighted` is used only when the caller shares no highlight cell: then
+/// a move rebuilds the two rows it changes. With a shared cell the rows read
+/// the current highlight when drawn, so their keys stay stable across a move.
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct MatchRowKey {
     epoch: u64,
@@ -393,33 +410,48 @@ struct MatchRowKey {
 
 /// Builds one match row button from its label and key. [`LazyRow`] calls this
 /// only when the row's [`MatchRowKey`] changes, so a view refresh or a
-/// highlight move that leaves a row alone reuses that row's built button.
-fn match_row(label: String, key: &MatchRowKey) -> Element<'static, Message> {
+/// highlight move that leaves a row alone reuses that row's built button. When
+/// `highlight` is present, the style reads the shared current highlight at
+/// draw time instead of baking it into the key, so a highlight move rebuilds
+/// no row at all.
+fn match_row(
+    label: String,
+    key: &MatchRowKey,
+    highlight: Option<Rc<Cell<Option<usize>>>>,
+) -> Element<'static, Message> {
     #[cfg(test)]
     MATCH_ROW_BUILDS.with(|count| count.set(count.get() + 1));
 
-    let highlighted = key.highlighted;
+    let baked = key.highlighted;
+    let index = key.index;
     Button::new(Text::new(label).size(PANEL_TEXT_SIZE))
         .width(Length::Fill)
         .height(Length::Fixed(JUMP_FILE_ROW_HEIGHT))
         .on_press(Message::JumpFileRowSelected {
             epoch: key.epoch,
-            index: key.index,
+            index,
         })
-        .style(move |_theme, status| jump_file_row_style(highlighted, status))
+        .style(move |_theme, status| {
+            let highlighted = highlight
+                .as_ref()
+                .map_or(baked, |cell| cell.get() == Some(index));
+            jump_file_row_style(highlighted, status)
+        })
         .into()
 }
 
 /// Builds one row per title matching `query`, numbered by its source position,
-/// with the row [`jump_file_highlighted`] resolves from `key.selected` drawn
-/// highlighted. Called by the list cache only when [`MatchListKey`] changes;
-/// each row is itself cached by [`MatchRowKey`], so a moved highlight rebuilds
-/// only the row it left and the row it landed on, not every match.
+/// with the highlighted row drawn from `highlight`'s current value, or from
+/// [`jump_file_highlighted`] over `key.selected` when no cell is shared.
+/// Called by the list cache only when [`MatchListKey`] changes; each row is
+/// itself cached by [`MatchRowKey`], so a move rebuilds only the two rows a
+/// cell-less caller changes, and no row at all with a shared cell.
 fn match_rows(
     query: &str,
     titles: &[String],
     cached: Option<(&[usize], &[Arc<str>])>,
     key: &MatchListKey,
+    highlight: Option<&Rc<Cell<Option<usize>>>>,
 ) -> Column<'static, Message> {
     #[cfg(test)]
     MATCH_LIST_BUILDS.with(|count| count.set(count.get() + 1));
@@ -435,7 +467,10 @@ fn match_rows(
             (&computed[..], None)
         }
     };
-    let highlighted = jump_file_highlighted(matches, key.selected);
+    let highlighted = highlight.map_or_else(
+        || jump_file_highlighted(matches, key.selected),
+        |cell| cell.get(),
+    );
     let mut rows = Column::new()
         .spacing(JUMP_FILE_ROW_SPACING)
         .padding(JUMP_FILE_LIST_PADDING);
@@ -450,10 +485,13 @@ fn match_rows(
         let row_key = MatchRowKey {
             epoch: key.epoch,
             index,
-            highlighted: highlighted == Some(index),
+            // A shared highlight restyles through the cell, so the key must
+            // not carry it or every move would rebuild every matching row.
+            highlighted: highlight.is_none() && highlighted == Some(index),
         };
+        let row_highlight = highlight.cloned();
         rows = rows.push(LazyRow::new(row_key, move |key: &MatchRowKey| {
-            match_row(label.text(), key)
+            match_row(label.text(), key, row_highlight.clone())
         }));
     }
     if titles.is_empty() {
@@ -489,14 +527,17 @@ fn match_rows(
 ///
 /// The rows are wrapped in a [`LazyRow`] keyed by [`MatchListKey`], and each
 /// match row is cached by its own [`MatchRowKey`], so view refreshes whose
-/// filter, list epoch, and highlight are unchanged reuse every row, and a
-/// moved highlight rebuilds only the two rows it changes, and it formats only
-/// those rows' labels rather than every match's. `cached` carries the
-/// player's [`MatchCache`] indices and labels when they are current for this
-/// query and list revision (the caller validates them through
-/// [`MatchCache::current`]); the rows then reuse those labels instead of
-/// formatting every title again, and a `None` means the cache is stale and the
-/// rows filter and format themselves.
+/// filter and list epoch are unchanged reuse every row. `highlight` is the
+/// player's shared [`MatchCache`] cell: the view writes the resolved highlight
+/// into it on every refresh and the cached rows read it when drawn, so moving
+/// the highlight rebuilds neither the list nor any row. Without a cell the
+/// selection stays in the list key and a move rebuilds only the two affected
+/// rows, formatting only their labels. `cached` carries the player's
+/// [`MatchCache`] indices and labels when they are current for this query and
+/// list revision (the caller validates them through [`MatchCache::current`]);
+/// the rows then reuse those labels instead of formatting every title again,
+/// and a `None` means the cache is stale and the rows filter and format
+/// themselves.
 pub fn view_jump_file_overlay<'a>(
     base: Element<'a, Message>,
     query: &'a str,
@@ -504,15 +545,27 @@ pub fn view_jump_file_overlay<'a>(
     epoch: u64,
     selected: Option<usize>,
     cached: Option<(&'a [usize], &'a [Arc<str>])>,
+    highlight: Option<Rc<Cell<Option<usize>>>>,
 ) -> Element<'a, Message> {
+    // Resolve the highlight before the cached list is reused, so the cell the
+    // built rows read is current even when this refresh rebuilds no widget.
+    if let Some(cell) = highlight.as_ref() {
+        let current = match cached {
+            Some((matches, _)) => jump_file_highlighted(matches, selected),
+            None => jump_file_highlighted(&jump_file_matches(titles, query), selected),
+        };
+        cell.set(current);
+    }
     let rows = LazyRow::new(
         MatchListKey {
             epoch,
             query: query_hash(query),
             title_count: titles.len(),
-            selected,
+            // A shared highlight changes no built row, so it stays out of the
+            // list key; without one the key still carries the selection.
+            selected: if highlight.is_some() { None } else { selected },
         },
-        move |key: &MatchListKey| match_rows(query, titles, cached, key).into(),
+        move |key: &MatchListKey| match_rows(query, titles, cached, key, highlight.as_ref()).into(),
     );
 
     let input = chrome_text_input(

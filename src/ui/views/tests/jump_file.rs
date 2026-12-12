@@ -1,6 +1,8 @@
 //! The Jump to File overlay: its filter, its rows, and the messages each
 //! control publishes.
 
+use std::rc::Rc;
+
 use super::super::jump_file::{
     JUMP_FILE_LIST_HEIGHT, MatchCache, filter_run_count, jump_file_matches, label_build_count,
     lowercase_title_run_count, match_list_build_count, match_row_build_count, title_check_count,
@@ -18,7 +20,7 @@ fn overlay<'a>(
     selected: Option<usize>,
 ) -> Element<'a, Message> {
     let base: Element<'a, Message> = fill_base();
-    view_jump_file_overlay(base, query, titles, epoch, selected, None)
+    view_jump_file_overlay(base, query, titles, epoch, selected, None, None)
 }
 
 fn press_label(query: &str, titles: &[String], epoch: u64, label: &str) -> Vec<Message> {
@@ -240,6 +242,63 @@ fn a_moved_highlight_rebuilds_only_the_rows_whose_highlight_changed() {
 }
 
 #[test]
+fn a_shared_highlight_reuses_every_row_on_a_highlight_move() {
+    let titles: Vec<String> = (0..100).map(|index| format!("Track {index}")).collect();
+    let mut cache = MatchCache::default();
+    let _ = cache.matches(&CurrentView::Songs, &titles, 7, "");
+    let cell = cache.highlight_cell();
+    let before_list = match_list_build_count();
+    let before_rows = match_row_build_count();
+
+    let first = view_jump_file_overlay(
+        fill_base(),
+        "",
+        &titles,
+        7,
+        None,
+        cache.current(&CurrentView::Songs, titles.len(), 7, ""),
+        Some(Rc::clone(&cell)),
+    );
+    let mut tree = Tree::new(first.as_widget());
+    assert_eq!(
+        match_row_build_count() - before_rows,
+        100,
+        "the first view builds one row per match"
+    );
+    assert_eq!(
+        cell.get(),
+        Some(0),
+        "no selection highlights the first match"
+    );
+
+    let moved = view_jump_file_overlay(
+        fill_base(),
+        "",
+        &titles,
+        7,
+        Some(99),
+        cache.current(&CurrentView::Songs, titles.len(), 7, ""),
+        Some(Rc::clone(&cell)),
+    );
+    tree.diff(moved.as_widget());
+    assert_eq!(
+        match_list_build_count() - before_list,
+        1,
+        "a shared highlight keeps the built match list"
+    );
+    assert_eq!(
+        match_row_build_count() - before_rows,
+        100,
+        "a shared highlight rebuilds no match row"
+    );
+    assert_eq!(
+        cell.get(),
+        Some(99),
+        "the shared cell follows the selection"
+    );
+}
+
+#[test]
 fn overlay_highlights_the_selected_row() {
     let titles = vec![
         "Opening".to_string(),
@@ -257,6 +316,35 @@ fn overlay_highlights_the_selected_row() {
     assert!(
         selected_red > plain_red,
         "the selected row must draw the white selection text (selected red {selected_red}, plain red {plain_red})"
+    );
+}
+
+#[test]
+fn a_shared_highlight_highlights_the_selected_row() {
+    let titles = vec![
+        "Opening".to_string(),
+        "Middle".to_string(),
+        "Closing".to_string(),
+    ];
+    let cell = Rc::new(std::cell::Cell::new(None));
+    let mut element = view_jump_file_overlay(
+        fill_base(),
+        "",
+        &titles,
+        7,
+        Some(2),
+        None,
+        Some(Rc::clone(&cell)),
+    );
+    let mut renderer = layout_capture::headless_renderer();
+    let (capture, pixels) =
+        layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
+    assert_eq!(cell.get(), Some(2));
+    let selected_red = pixels.max_red_in(capture.find("3. Closing"));
+    let plain_red = pixels.max_red_in(capture.find("1. Opening"));
+    assert!(
+        selected_red > plain_red,
+        "the shared-cell row must draw the white selection text (selected red {selected_red}, plain red {plain_red})"
     );
 }
 
@@ -382,7 +470,7 @@ fn a_current_match_cache_saves_the_view_from_filtering_again() {
     );
 
     let labels_before = label_build_count();
-    let element = view_jump_file_overlay(fill_base(), "ing", &titles, 7, None, cached);
+    let element = view_jump_file_overlay(fill_base(), "ing", &titles, 7, None, cached, None);
     let _tree = Tree::new(element.as_widget());
     assert_eq!(
         filter_run_count() - before,
@@ -395,7 +483,7 @@ fn a_current_match_cache_saves_the_view_from_filtering_again() {
         "a view handed the current labels does not format them again"
     );
 
-    let unfiltered = view_jump_file_overlay(fill_base(), "ing", &titles, 7, None, None);
+    let unfiltered = view_jump_file_overlay(fill_base(), "ing", &titles, 7, None, None, None);
     let _tree = Tree::new(unfiltered.as_widget());
     assert_eq!(
         filter_run_count() - before,

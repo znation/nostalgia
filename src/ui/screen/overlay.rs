@@ -196,6 +196,7 @@ pub(super) fn apply_overlays<'a>(
             epoch,
             player.jump_file_selected,
             cached,
+            Some(player.jump_file_matches.highlight_cell()),
         );
     }
     base

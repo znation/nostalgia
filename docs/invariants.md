@@ -4916,17 +4916,20 @@ preview:
   the backdrop publish `ToggleJumpFile`, `Jump` publishes `JumpFileSubmitted`, `Enqueue` publishes
   `JumpFileEnqueued`, and each row publishes `JumpFileRowSelected`. The shade branch never draws
   it. The match rows are built through
-  `views::browse::rows::lazy::LazyRow`: the list is keyed by `MatchListKey` (list epoch, hash of
-  the typed query, title count, and the highlighted selection), so a view rebuild caused by a
-  playback poll or marquee tick reuses the built rows instead of re-filtering every title and
-  formatting every row; a changed filter or list epoch rebuilds the list. Each match row is itself
-  keyed by `MatchRowKey` (epoch, source index, and whether it is highlighted), so a moved highlight
-  rebuilds only the row it left and the row it landed on, not every match. `MatchCache` also
-  caches each match's numbered label as an `Arc<str>`, rebuilt once when the filter result changes;
-  a moved highlight reuses those labels and formats only the two rows it rebuilds, instead of
-  formatting every match's label again. The overlay takes the player's cached indices and labels
-  as `Option<(&[usize], &[Arc<str>])>`; a `None` (no current cache for this list revision and
-  query) makes the rows filter themselves through `jump_file_matches` and format their labels.
+  `views::browse::rows::lazy::LazyRow`. The production view hands the overlay
+  `MatchCache::highlight_cell`, a shared cell holding the resolved highlight: the view writes the
+  current `jump_file_highlighted` result into it on every refresh and each cached row's style reads
+  it when drawn, so the list key is `MatchListKey` (list epoch, hash of the typed query, and title
+  count) and `MatchRowKey` is (epoch, source index) alone. A moved highlight therefore rebuilds
+  neither the list nor any row. A caller that passes no cell keeps the selection in `MatchListKey`
+  and the highlighted flag in `MatchRowKey`, so a moved highlight rebuilds only the row it left and
+  the row it landed on. Either way, a view rebuild caused by a playback poll or marquee tick reuses
+  the built rows instead of re-filtering every title and formatting every row, and a changed filter
+  or list epoch rebuilds the list. `MatchCache` also caches each match's numbered label as an
+  `Arc<str>`, rebuilt once when the filter result changes instead of formatting every match's label
+  again. The overlay takes the player's cached indices and labels as
+  `Option<(&[usize], &[Arc<str>])>`; a `None` (no current cache for this list revision and query)
+  makes the rows filter themselves through `jump_file_matches` and format their labels.
 
 **Enforced by.** `handlers::jump`, `handlers::browse`,
 `handlers::browse::context::queue_play_next`, `handlers::browse::scroll::reveal_offset`,
@@ -4942,11 +4945,13 @@ and the jump-file branch of `ui::screen::view`.
 - `jump_file_page_step_fits_the_visible_list` (in `src/ui/views/tests/jump_file.rs`)
 - `overlay_draws_the_heading_matching_rows_and_buttons` (in `src/ui/views/tests/jump_file.rs`)
 - `overlay_highlights_the_selected_row` (in `src/ui/views/tests/jump_file.rs`)
+- `a_shared_highlight_highlights_the_selected_row` (in `src/ui/views/tests/jump_file.rs`)
 - `row_and_buttons_publish_their_messages` (in `src/ui/views/tests/jump_file.rs`)
 - `empty_and_no_match_lists_have_their_own_wording` (in `src/ui/views/tests/jump_file.rs`)
 - `the_match_list_reuses_its_rows_until_the_filter_or_highlight_changes` (in `src/ui/views/tests/jump_file.rs`)
 - `extending_a_query_filters_only_the_previous_matches` (in `src/ui/views/tests/jump_file.rs`)
 - `a_moved_highlight_rebuilds_only_the_rows_whose_highlight_changed` (in `src/ui/views/tests/jump_file.rs`)
+- `a_shared_highlight_reuses_every_row_on_a_highlight_move` (in `src/ui/views/tests/jump_file.rs`)
 - `message_for_maps_j_to_jump_file` (in `src/ui/shortcuts/tests.rs`)
 - `message_for_maps_ctrl_j_to_jump_time` (in `src/ui/shortcuts/tests.rs`)
 - `message_for_jump_file_maps_up_and_down_and_falls_back` (in `src/ui/shortcuts/tests.rs`)
