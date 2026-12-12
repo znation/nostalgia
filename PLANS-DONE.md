@@ -13190,16 +13190,16 @@ over verbatim: the `options_overlay_element(all_on: bool)` test helper (the
 `options_overlay_draws_each_row_with_its_state` plus
 `options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop`. Those
 two tests are contiguous in `chrome.rs` — the helper sits just after
-`title_bar_centers_its_name_between_its_edge_controls`, and the second test ends
-just before `transport_options_button_publishes_toggle_options` — so nothing has to
-be picked out of the middle of the file. The new module needs only `use super::*;`
+`jump_time_overlay_buttons_and_backdrop_publish_their_messages`, and the second test
+ends just before `transport_options_button_publishes_toggle_options` — so nothing has
+to be picked out of the middle of the file. The new module needs only `use super::*;`
 and keeps the existing `super::super::OptionsState` /
 `super::super::view_options_overlay` paths, which resolve to the same items from a
 sibling module. Widen the helper to `pub(super) fn options_overlay_element(...)`
 and add `use super::options::options_overlay_element;` near the top of `chrome.rs`,
-because `transport_options_button_opens_the_options_overlay_from_a_click` stays
-behind and builds its base with that helper. Register the module with one line in
-`src/ui/views/tests/mod.rs`: `mod options;`, placed alphabetically between
+because `panel_headings_draw_in_tape_gold_not_the_chrome_text_color` stays behind
+and samples the OPTIONS heading through that helper. Register the module with one
+line in `src/ui/views/tests/mod.rs`: `mod options;`, placed alphabetically between
 `mod now_playing;` and `mod seek_wheel;`. Retag the two pinned-by bullets in
 `docs/invariants.md` under `## Options panel`, changing only their `(in …)` path to
 `src/ui/views/tests/options.rs`; leave that section's third bullet,
