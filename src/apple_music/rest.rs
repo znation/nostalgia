@@ -86,8 +86,9 @@ impl RestLibrary {
 
     /// Drops the whole-library reads this client cached, so the next query
     /// reads the library's current contents. Shared by the artists refresh and
-    /// kept in one place so the two caches cannot be invalidated apart.
-    fn clear_library_caches(&self) {
+    /// session replacement and kept in one place so the two caches cannot be
+    /// invalidated apart.
+    pub(crate) fn clear_library_caches(&self) {
         // Invalidate before taking either cache lock: a read that is already
         // publishing holds one of those locks, and bumping the generation
         // first makes it see the refresh before it can store its older rows.

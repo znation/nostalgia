@@ -1731,7 +1731,10 @@ from that collection, and the album running times derive from the same rows (see
 running times`), so after any one of them loads the others reuse its rows instead of repeating the
 paginated request and parse. The artists fetch that boot, Reload, and a new sign-in issue drops the
 cached songs, so the next read sees the library's current contents; the same fetch also drops the
-album-duration totals. A read that was already in flight when that fetch landed cannot repopulate
+album-duration totals. Storing a session — boot's reseed, a browser sign-in, or `Sign in again` —
+drops both caches before the new session becomes visible, so a flat list refetch racing the artists
+refresh after an account change cannot answer from the previous account's rows. A read that was
+already in flight when that fetch landed cannot repopulate
 either cache: it snapshots a library generation before fetching and publishes only while that
 generation is still current, so the next read sees the refreshed library rather than the older
 reply. A failed songs read is not cached, so Retry reads the collection again rather than showing an
@@ -1746,7 +1749,8 @@ through `cached_all_songs`, which fills the `songs` cache only after a successfu
 only while the library generation it started under is still current;
 `RestLibrary::read_album_durations` groups those cached rows;
 `RestLibrary::get_favorite_artists` calls `clear_library_caches`, which bumps the generation before
-clearing the caches, before its fetch.
+clearing the caches, before its fetch; `AppleMusicService::store_session` calls it before making a
+new session visible.
 
 **Pinned by.**
 - `all_songs_are_cached_until_the_artists_load_refreshes_them` (in `src/apple_music/rest/tests/library.rs`)
@@ -1754,6 +1758,7 @@ clearing the caches, before its fetch.
 - `album_durations_and_all_songs_share_one_whole_library_read` (in `src/apple_music/rest/tests/library.rs`)
 - `a_songs_read_in_flight_when_the_artists_load_refreshes_is_not_cached` (in `src/apple_music/rest/tests/library.rs`)
 - `an_album_durations_read_in_flight_when_the_artists_load_refreshes_is_not_cached` (in `src/apple_music/rest/tests/library.rs`)
+- `storing_a_new_session_drops_the_previous_whole_library_cache` (in `src/apple_music/tests/browse_rest.rs`)
 
 ## UI layout
 

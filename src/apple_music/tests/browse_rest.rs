@@ -560,6 +560,32 @@ async fn get_all_songs_uses_the_rest_library_when_signed_in() {
     assert_single_call(&stub, "https://api.music.apple.com/v1/me/library/songs");
 }
 
+// Replacing the stored session must drop the whole-library rows cached for the
+// previous account before the new session becomes visible. The UI refetches the
+// artists list and the showing flat list as separate tasks, so a flat list's
+// read could otherwise answer from the cache of the account that just signed
+// out and show its songs under the new account.
+#[tokio::test]
+async fn storing_a_new_session_drops_the_previous_whole_library_cache() {
+    let old = r#"{"data":[{"id":"old-song","attributes":{"name":"Old Song","artistName":"Old Artist","albumName":"Old Album","durationInMillis":1000}}]}"#;
+    let new = r#"{"data":[{"id":"new-song","attributes":{"name":"New Song","artistName":"New Artist","albumName":"New Album","durationInMillis":2000}}]}"#;
+    let stub = StubTransport::returning_bodies(&[old, new]);
+    let service = signed_in_service(&stub);
+
+    let first = service.get_all_songs().await.unwrap();
+    assert_eq!(first[0].id, "old-song");
+
+    service.store_session(sign_in_session());
+
+    let second = service.get_all_songs().await.unwrap();
+    assert_eq!(second[0].id, "new-song");
+    assert_eq!(
+        stub.calls().len(),
+        2,
+        "the new session must not read the previous session's cached songs"
+    );
+}
+
 // A signed-in All Songs load has no sample-library fallback: it answers from
 // the sample library only when no session is stored, so a failed collection
 // request must surface the error for the UI's Retry path. The sample library

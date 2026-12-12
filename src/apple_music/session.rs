@@ -65,6 +65,11 @@ impl AppleMusicService {
     /// [`seed_session`](Self::seed_session)) store through this method, so the
     /// insert site and the wake-up stay single-sourced.
     pub(crate) fn store_session(&self, session: MusicKitSession) {
+        // Drop rows read with the previous session before the new one becomes
+        // visible: the UI refetches the artists list and any flat list showing
+        // as separate tasks, and a flat list's whole-library songs read could
+        // otherwise answer from the cache of the account that just signed out.
+        self.rest.clear_library_caches();
         let mut stored = self
             .session
             .lock()
