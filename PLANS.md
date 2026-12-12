@@ -142,6 +142,79 @@ the main or playlist window.
 two CLI flags, focused IPC/CLI/UI tests, and the doc updates — roughly a hundred and thirty
 changed lines including tests.
 
+### Move the saved-list reordering tests out of `save_list_tests.rs` into a focused `saved_list_order_tests.rs` (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ui/tests/save_list_tests.rs` (5,670 lines) is by far the repo's largest test file and
+mixes several saved-list topics: the Save list panel and its naming, delete and rename, Playlists
+row opening and playing, Apple Music mirroring, and the reordering of the saved lists. The seven
+tests that cover one of those topics — reordering a saved list from the Playlists context menu's
+`Move list up`/`Move list down`/`Move list to top`/`Move list to bottom` rows and their remote
+`move-list-*` twins — sit in one contiguous block and pin one handler
+(`handlers::save_list::move_selected_saved_list`). Move that block, unchanged, into its own
+module so the reorder behavior can be read and changed without scrolling through the save-panel
+and mirroring tests, continuing the test-module extractions the plan role has been writing.
+
+**Approach and files.** Move these seven tests verbatim — bodies, assertions, comments, and
+inputs unchanged — from `src/ui/tests/save_list_tests.rs` to a new
+`src/ui/tests/saved_list_order_tests.rs`, in their current order. They are contiguous in the
+source, after `delete_selected_saved_list_is_a_noop_off_the_playlists_view_or_without_a_saved_selection`
+and before the `rename_list_selected_prefills_the_panel_with_the_rows_name` block:
+
+- `move_selected_saved_list_swaps_neighbours_and_keeps_the_moved_row_selected`
+- `move_selected_saved_list_to_edges_shifts_and_reselects`
+- `remote_move_list_commands_reorder_the_selected_saved_list`
+- `remote_move_list_to_edge_commands_shift_and_reselect`
+- `remote_move_list_to_edge_commands_are_noops_off_playlists_at_edges_and_out_of_order`
+- `remote_move_list_commands_are_noops_without_a_saved_neighbour`
+- `move_selected_saved_list_is_a_noop_without_a_neighbour_or_in_stored_order`
+
+The new module starts with a one-line `//!` doc naming its topic and `use super::*;`, like the
+other extracted modules (for example `src/ui/tests/row_pitch_tests.rs`).
+
+- `src/ui/tests/support.rs`: move the `player_showing_playlists(names: &[&str])` helper here from
+  `save_list_tests.rs`, unchanged except for `pub(super)` visibility, beside the other shared
+  player fixtures (`player_in_albums` and friends). The moved reorder tests need it, and the
+  delete, rename, delete-list, Playlists-row, and remote open/play tests that stay in
+  `save_list_tests.rs` keep using it through the existing `mod support; use support::*;` in
+  `src/ui/tests/mod.rs`.
+- `src/ui/tests/mod.rs`: register `mod saved_list_order_tests;` in the alphabetical list, after
+  `mod save_preset_validation_tests;` and before `mod screen_tests;`.
+- `docs/invariants.md`: the `**Pinned by.**` lists that name these tests carry the old path, so
+  retarget exactly those entries from `(in `src/ui/tests/save_list_tests.rs`)` to
+  `(in `src/ui/tests/saved_list_order_tests.rs`)`: the five under `## Browse row context menu`
+  and the seven under `## Saved playlists` (the two lists overlap on five test names). No other
+  invariant prose changes, because no guarantee changes.
+
+**Acceptance criteria.**
+
+- `cargo test --locked -- --list` names each of the seven moved tests exactly once, under
+  `ui::tests::saved_list_order_tests`, and `grep -n` finds none of those seven function names in
+  `src/ui/tests/save_list_tests.rs`.
+- The moved test bodies are unchanged: the diff removes them from `save_list_tests.rs` and adds
+  them to `saved_list_order_tests.rs` with identical lines, so the assertions still fail on the
+  same wrong neighbor, edge, selection, or no-op; no test is renamed, rewritten, or added.
+- `player_showing_playlists` has exactly one definition, in `support.rs`, and both
+  `save_list_tests.rs` and `saved_list_order_tests.rs` compile against it; its body and the
+  `sample_playlist()` fixture row it seeds are unchanged.
+- Every `**Pinned by.**` entry naming one of the seven tests names
+  `src/ui/tests/saved_list_order_tests.rs`, so the repo-hygiene test that checks each pin's file
+  contains that test passes; no pin is left pointing at `save_list_tests.rs` for a moved test.
+- `make check` passes after the move; no production source file, `docs/usage.md`, `README.md`, or
+  settings behavior changes.
+
+**Dedupe and scope.** Grepped `src`, `docs`, `README.md`, `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`,
+and `BUGS-FIXED.md` for `saved_list_order_tests`, `player_showing_playlists`, and the seven test
+names: no module, helper, or plan uses them, and no Planned entry, pending change, or finished
+plan covers a `save_list_tests.rs` split (finished entries only add to that file). The waiting
+`--set-note`, `--playlist-window-shade`, and `--visualization-fullscreen` plans touch no test
+module. Out of scope: any behavior change, any new or edited test, splitting the mirroring tests
+or the remaining `save_list_tests.rs` topics (another plan can take one of those next), the
+`a_moved_saved_list_persists_its_new_order` persistence test in `settings_tests.rs`, and renames or
+reordering of tests beyond the move.
+
+**Size.** Roughly 460 moved lines, a one-line helper move, one module registration, and seven
+doc-pin path edits — a mechanical extraction with no new logic, sized for one implementation run.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
