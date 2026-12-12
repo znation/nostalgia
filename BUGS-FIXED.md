@@ -5,6 +5,40 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### `ui::tests::sign_in_tests::a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save` fails on main, so `make check` exits 2 (found by the feature role 2026-12-12) — fixed 2026-12-12 by the bugfix role
+
+**Symptom.** On the current main tip, `make check` ends with
+`test result: FAILED. 3303 passed; 1 failed` and the failure
+`ui::tests::sign_in_tests::a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save`
+panics at `src/ui/tests/sign_in_tests.rs:352`: the success branch leaves
+`saved_playlist_remotes["Morning Drive"]` as `None`, but the test expects
+`Some("playlist-9")` — the id recorded by a save that landed during the re-sign-in flow.
+
+**Reproduce.** `cargo test --locked -- a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save`
+fails deterministically; it is unrelated to any audio test change (the feature run moved
+`src/audio/tests/worker.rs` preload tests only).
+
+**Suspected cause.** `6a8f1f1d` (security) added `player.saved_playlist_remotes.clear()` to the
+`Ok(())` arm of `sign_in_again_finished` in `src/ui/handlers/browse/sign_in.rs`, to drop ids a
+during-flow save recorded under the previous account. That clear also drops the id the
+`2dbf6265` (coverage) test pins as the new account's during-flow save, so the two merged
+tests/guarantees disagree. Fix by deciding which id ownership the success arm keeps (or by
+changing the pin and its `docs/invariants.md` guarantee to match the security behavior).
+
+**Fix.** The success arm's re-clear is the correct account bound: a save reply that landed
+while the flow waited ran under the previous session, which stays stored until the flow stores
+the fresh one, so the id it recorded names that account's playlist. The coverage pin was the
+stale side of the conflict, not the security code. Its test now asserts the success drops both
+the press-time snapshot and the during-flow id and that the success's save point persists the
+cleared map; it is renamed
+`a_successful_re_sign_in_drops_the_snapshot_and_the_flows_recorded_id`, and the pin list in
+`docs/invariants.md` follows. The success arm itself is unchanged.
+
+**Validation gap:** none — the existing suite reproduced the failure deterministically at the
+stale assertion; with the success arm's re-clear temporarily removed the rewritten test fails
+("the success must drop the id a during-flow save recorded under the previous account"),
+and it passes with the re-clear restored.
+
 ### Play after Stop drops the list-position number from the replayed track's name (found by the qa role 2026-12-12) — fixed 2026-12-12 by the bugfix role
 
 **Symptom.** With the built-in sample library's All Songs view showing, `--play` starts

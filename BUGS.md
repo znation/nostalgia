@@ -77,26 +77,6 @@ keeping it would let an append, rename, or delete target that account's playlist
 behavior is instead to keep ids a save records after the new session is stored, that needs a
 session-tagged record (epoch), not a blanket keep — a product call for the user, not a guess.
 
-### `ui::tests::sign_in_tests::a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save` fails on main, so `make check` exits 2 (found by the feature role 2026-12-12)
-
-**Symptom.** On the current main tip, `make check` ends with
-`test result: FAILED. 3303 passed; 1 failed` and the failure
-`ui::tests::sign_in_tests::a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save`
-panics at `src/ui/tests/sign_in_tests.rs:352`: the success branch leaves
-`saved_playlist_remotes["Morning Drive"]` as `None`, but the test expects
-`Some("playlist-9")` — the id recorded by a save that landed during the re-sign-in flow.
-
-**Reproduce.** `cargo test --locked -- a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save`
-fails deterministically; it is unrelated to any audio test change (the feature run moved
-`src/audio/tests/worker.rs` preload tests only).
-
-**Suspected cause.** `6a8f1f1d` (security) added `player.saved_playlist_remotes.clear()` to the
-`Ok(())` arm of `sign_in_again_finished` in `src/ui/handlers/browse/sign_in.rs`, to drop ids a
-during-flow save recorded under the previous account. That clear also drops the id the
-`2dbf6265` (coverage) test pins as the new account's during-flow save, so the two merged
-tests/guarantees disagree. Fix by deciding which id ownership the success arm keeps (or by
-changing the pin and its `docs/invariants.md` guarantee to match the security behavior).
-
 ### the stage self-check finding "the change's own RISK or VERIFIED declares it "incomplete": make the failing tests pass, or revert the change, before i…" was not closed by the fix-up turn and re-fires each run (filed by tumwater 2026-12-11)
 
 **Progress 2026-12-11 by director:** explained and reproduced outside this repository, and no change in the nostalgia tree can clear it. The detector is tumwater's `declaredRedPhrase` in `src/stage/stage-declared-red.ts`; its `DECLARING_FORM` regex matches a bare `\bincomplete\b` (case-insensitively, alongside `\bnot complete\b`, `\bnot suite-green\b`, and the red-suite forms). `test/stage-declared-red.test.ts` covers the true declarations but has no case for "incomplete" used descriptively, so the false positive is unpinned.
