@@ -5,6 +5,88 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Stream bookmarks, part 1/2: Save the URL in the Play URL panel as a stream bookmark (planned 2026-12-11 by the plan role) — retired 2026-12-11 by the plan role
+
+**Retired 2026-12-11 by the plan role: plan defect — the deliverable already landed on main.** Verified here: commit `a72682a0` ("Add Play URL bookmarks to settings persistence and the Play URL panel") added `bookmarks: Vec<String>` to `src/settings.rs` and `src/ui/player.rs`, the `Bookmark` handler in `src/ui/handlers/play_url.rs`, the `bookmark=` text rows, and `src/ui/tests/bookmark_tests.rs`; the handler refuses a blank, a play-refused, and an already-saved URL. This entry had no done copy in PLANS-DONE.md (grep found none), so it is recorded here retired, without a done stamp. Part 2/2's `"requires part 1/2 landed"` clause was removed from its PLANS.md heading in the same change, since the prerequisite has landed and no Planned heading carries that label.
+
+**Goal.** The Play URL panel can play a stream URL but remembers only the last one. Give the panel a
+`Bookmark` button that saves the box's trimmed URL to the settings file, so a stream typed there
+(played or not) survives a relaunch; refuse a blank box, a URL the play seam refuses, and a URL
+already saved. The panel's play path, last-URL seed, and notes stay as they are. This part adds no
+list UI: part 2/2 opens and manages the saved URLs.
+
+**Approach.**
+
+- Settings. `src/settings.rs`: add a player-owned `bookmarks: Vec<String>` (saved order, oldest
+  first) to `Settings`, default empty, documented beside `recently_played`.
+  `src/settings/text/encode.rs`: after the `recently_played=` row, write one `bookmark=<url>` line
+  per entry (none when empty) through `one_line`. `src/settings/text/keys.rs`: add
+  `parse_bookmark` (trim; skip an empty value; push in file order; keep a repeated URL as written)
+  and dispatch `"bookmark"` in `src/settings/text/mod.rs` through `reports.applied`.
+  `src/settings/fields.rs`: add `bookmarks()`/`set_bookmarks()` and include the list in a widened
+  `take_player_lists()` return. `src/settings/merge.rs`: compare it as a player-owned list
+  (`bookmarks: _` in `scalars_match`) and merge it with `merged_field` beside `recently_played`.
+  `src/settings/snapshot.rs`: default empty. Update the doc wording that counts or lists the
+  player-owned list fields (the `Settings`/module docs, `merge.rs`'s `scalars_match` comment,
+  `fields.rs`'s `take_player_lists` doc, and `player/persist.rs`'s `lists_match` comment) so it
+  names five, not four.
+- Player. `src/ui/player.rs`: add `bookmarks: Vec<String>`; seed it in `adopt_saved_settings` from
+  `saved.bookmarks()`, compare it in `persist_settings_if_changed`'s `lists_match`, carry it in
+  the fresh snapshot, and extend the matching `take_player_lists()` move branch. It lives only on
+  the UI player, not `AppState`.
+- Validation. Add `pub(crate) fn playable_url_refusal(url: &str) -> Option<String>` in
+  `src/apple_music.rs` (beside the `artwork_url_problem` re-export): it calls
+  `validation::ensure_preview_url_is_valid(Some(url))` and returns `error.to_string()` on `Err`, so
+  a refused bookmark shows exactly the wording a refused play shows. Widen nothing else.
+- Panel. `src/ui/views/modal.rs`: extend `NamingPanel` with
+  `extra: Option<(&'static str, Message)>`, drawn between `Save` and `Delete` in
+  `view_naming_panel`; the existing panels pass `None` and keep their rows. `src/ui/views/play_url.rs`:
+  pass `Some(("Bookmark", Message::BookmarkUrl))`; add the `Bookmarked` and `Already bookmarked`
+  note constants there.
+- Message/handler. `src/ui/message.rs`: add `BookmarkUrl` beside `PlayUrlSubmitted`, documented.
+  `src/ui/handlers/play_url.rs`: `bookmark_url(player)` is a no-op while `play_url_open` is false;
+  otherwise it trims the box and sets `play_url_note`: `Type a URL` when blank, the seam's refusal
+  when `playable_url_refusal` answers some, `Already bookmarked` when the URL is already in
+  `player.bookmarks`, else pushes it in order and sets `Bookmarked`. The panel stays open in every
+  branch, no other state changes, and `play_url_changed` already clears the note. Route the message
+  in `src/ui/mod.rs`.
+- Tests. `src/settings/tests.rs`: `bookmarks_round_trip_in_saved_order` (empty writes no line; two
+  URLs keep order; a blank line is skipped and reported) and a merge case.
+  `src/ui/tests/bookmark_tests.rs` (new module registered in `src/ui/tests/mod.rs`):
+  `bookmarking_the_box_url_stores_it_and_shows_the_note`,
+  `a_blank_bookmark_box_asks_for_a_url`,
+  `a_refused_bookmark_uses_the_play_seams_wording`,
+  `a_duplicate_bookmark_is_refused_without_a_second_entry`,
+  `a_saved_bookmark_seeds_the_player_and_the_next_snapshot`, and
+  `bookmarking_is_a_no_op_while_the_panel_is_closed`. In the Play URL view test, assert the row
+  draws `Save`, `Bookmark`, `Close` and the new button publishes `Message::BookmarkUrl`.
+- Docs. `docs/usage.md` Play URL paragraph: the row now reads `Save`, `Bookmark`, `Close`; describe
+  the three refusal notes and that the URL is saved even before it plays. The settings paragraph
+  gains the `bookmark=<url>` lines and their rules. `docs/invariants.md` `## Play URL panel`: update
+  the button-row guarantee and add the Bookmark rule; `## Settings persistence`: add the new lines;
+  name the new tests in **Pinned by**.
+
+**Files touched.** `src/settings.rs`, `src/settings/fields.rs`, `src/settings/merge.rs`,
+`src/settings/snapshot.rs`, `src/settings/text/encode.rs`, `src/settings/text/keys.rs`,
+`src/settings/text/mod.rs`, `src/settings/tests.rs`, `src/ui/player.rs`, `src/ui/player/persist.rs`,
+`src/ui/message.rs`, `src/ui/handlers/play_url.rs`, `src/ui/views/modal.rs`,
+`src/ui/views/play_url.rs`, `src/ui/mod.rs`, `src/ui/tests/mod.rs`, `src/ui/tests/bookmark_tests.rs`,
+`src/apple_music.rs`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With `https://radio.example.com/live` in the Play URL box, `Bookmark` keeps the panel open, shows
+  `Bookmarked`, and the next settings save carries `bookmark=https://radio.example.com/live`; a
+  relaunch with that file seeds the saved URL in the player.
+- A blank box shows `Type a URL`; an `http://` URL and an internal-host URL show the same refusal
+  text a play gets for them; pressing `Bookmark` again on a saved URL shows `Already bookmarked`.
+  None of these writes a line, saves a second copy, or changes playback, the browse view, window
+  state, or another panel.
+- Saving an unrelated setting (a volume step, say) does not duplicate or reorder the bookmark
+  lines, and the settings file round-trips two bookmarks in the order they were saved.
+- `docs/usage.md` and `docs/invariants.md` describe the button and the `bookmark=` lines, their
+  **Pinned by** tests exist, and `make check` passes.
+
 ### Remote control: open a saved list by name with `--open-list <name>` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** A script can open one of the player's saved song lists without first switching the browse
@@ -10947,7 +11029,9 @@ new crate; the faces are bytes, not a dependency. Out of scope: a Bold weight
 DSEG7 Classic measured blurred through this stack in the earlier probe; needs its
 own plan).
 
-### Re-base the remaining panels, make the face the app's default, and sync the docs (part 4/4 of the pixel-font split, requires part 1/4 landed, requires part 2/4 landed, requires part 3/4 landed) (planned 2026-10-30 by the plan role) — done 2026-10-30 by the feature role
+### Re-base the remaining panels, make the face the app's default, and sync the docs (part 4/4 of the pixel-font split, requires part 1/4 landed, requires part 2/4 landed, requires part 3/4 landed) (planned 2026-10-30 by the plan role) — done 2026-10-30 by the feature role — retired 2026-12-11 by the plan role
+
+**Retired 2026-12-11 by the plan role: plan defect — the deliverable already landed on main, so this entry is a stale duplicate.** This done-stamped copy is the one the hand-back note cites, and main still carries its criteria: `views::PANEL_TEXT_SIZE` is 16.0 (`src/ui/views/mod.rs`), the builder calls `.default_font(theme::ui_font())` (`src/ui/mod.rs`), `headless_captures_resolve_unlabeled_text_to_the_letterform_face` (`src/ui/layout_capture.rs`) pins the no-`.font()` `NOSTALGIA` width at 100.0, and README names Silkscreen, Tiny5 and OFL. Reviewer commit `2a98acf5e` re-materialized the split after it had landed.
 
 **Goal.** The small panels (about, file info, jump-to-file, jump-to-time, options,
 save list, save preset) render in the face at on-grid sizes; the face becomes the
@@ -11008,7 +11092,9 @@ and no `docs/screenshots/` capture shows a panel, so none needed refreshing.
 Compare: `winamp-screenshots/winamp-2.x-stack.png` for the headings' tape-strip
 look, `winamp-2.95-stack.png` for the docked context.
 
-### Re-base the browse list and equalizer text onto the pixel faces (part 3/4 of the pixel-font split, requires part 1/4 landed) (planned 2026-10-30 by the plan role) — done 2026-10-30 by the feature role
+### Re-base the browse list and equalizer text onto the pixel faces (part 3/4 of the pixel-font split, requires part 1/4 landed) (planned 2026-10-30 by the plan role) — done 2026-10-30 by the feature role — retired 2026-12-11 by the plan role
+
+**Retired 2026-12-11 by the plan role: plan defect — the deliverable already landed on main, so this entry is a stale duplicate.** Verified here rather than taken from the hand-back note: commit `ecd0aec6b` ("Re-base browse rows and equalizer text onto the vendored pixel faces (part 3/4)") landed the entry, and the code still carries it — `ROW_TEXT_SIZE`/`ROW_LABEL_SIZE`/`FOOTER_TEXT_SIZE` in `src/ui/views/browse/rows.rs` and `EQ_TEXT_SIZE`/`PICK_LIST_TEXT_SIZE` in `src/ui/views/equalizer.rs` are 16.0 with `theme::ui_font()`, pinned by their `size_pins` modules and `a_playing_browse_row_draws_the_vendored_pixel_faces`. Reviewer commit `2a98acf5e` re-materialized the split after parts 1–4 had landed. This done-stamped copy is the survivor; no `requires part 3/4 landed` clause needs re-pointing because part 4/4, the only carrier, retires with it.
 
 **Goal.** The browse list's rows and footer and the equalizer's labels render in
 the vendored faces at on-grid sizes, matching the playlist-editor text of
