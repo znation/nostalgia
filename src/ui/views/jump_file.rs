@@ -1,6 +1,8 @@
 //! The transient Jump to File panel: a modal overlay over the showing song
 //! list with a filter box and one row per matching title.
 
+use std::sync::Arc;
+
 use iced::{
     Element, Length,
     widget::{Button, Column, Scrollable, Text},
@@ -114,6 +116,10 @@ pub(crate) struct MatchCache {
     key: Option<MatchCacheKey>,
     query: String,
     matches: Vec<usize>,
+    /// The numbered labels for `matches`, in the same order. Shared with the
+    /// view so a moved highlight can reuse them instead of formatting every
+    /// match's label again.
+    labels: Vec<Arc<str>>,
 }
 
 /// What a [`MatchCache`] result was filtered from: the list revision. The
@@ -151,6 +157,7 @@ impl MatchCache {
             .is_some_and(|key| key.fits(list, epoch, titles.len()));
         if !same_revision {
             self.matches = jump_file_matches(titles, query);
+            self.cache_labels(titles);
             self.query.clear();
             self.query.push_str(query);
             self.key = Some(MatchCacheKey {
@@ -165,25 +172,39 @@ impl MatchCache {
             } else {
                 jump_file_matches(titles, query)
             };
+            self.cache_labels(titles);
             self.query.clear();
             self.query.push_str(query);
         }
         &self.matches
     }
 
-    /// The cached indices when they are current for the same list, epoch,
-    /// title count, and query; `None` asks the caller to filter instead.
+    /// Rebuilds the numbered labels for `matches` after the match list
+    /// changed, once per filter result rather than once per view refresh or
+    /// highlight move.
+    fn cache_labels(&mut self, titles: &[String]) {
+        self.labels.clear();
+        self.labels.extend(
+            self.matches.iter().map(|&index| {
+                Arc::from(jump_file_row_label(index, &titles[index]).into_boxed_str())
+            }),
+        );
+    }
+
+    /// The cached indices and their labels when they are current for the same
+    /// list, epoch, title count, and query; `None` asks the caller to filter
+    /// and format instead.
     pub(crate) fn current(
         &self,
         list: &CurrentView,
         title_count: usize,
         epoch: u64,
         query: &str,
-    ) -> Option<&[usize]> {
+    ) -> Option<(&[usize], &[Arc<str>])> {
         self.key
             .as_ref()
             .filter(|key| key.fits(list, epoch, title_count) && self.query == query)
-            .map(|_| self.matches.as_slice())
+            .map(|_| (self.matches.as_slice(), self.labels.as_slice()))
     }
 }
 
@@ -208,6 +229,8 @@ pub(crate) fn jump_file_highlighted(matches: &[usize], selected: Option<usize>) 
 /// a row press dispatches, so a filtered list keeps the number its source list
 /// shows instead of renumbering the matches.
 pub(crate) fn jump_file_row_label(index: usize, title: &str) -> String {
+    #[cfg(test)]
+    LABEL_BUILDS.with(|count| count.set(count.get() + 1));
     format!("{}. {title}", index + 1)
 }
 
@@ -225,13 +248,15 @@ pub(crate) fn jump_file_row_style(
     super::browse::rows::browse_row_style(status, false, highlighted)
 }
 
-// Counts match-list and match-row builds on the current test thread, so a
-// test can prove the panel reuses its built rows across view refreshes and
-// rebuilds only the rows a moved highlight changes.
+// Counts match-list, match-row, and row-label builds on the current test
+// thread, so a test can prove the panel reuses its built rows across view
+// refreshes, rebuilds only the rows a moved highlight changes, and does not
+// format every label again when it reuses the cached ones.
 #[cfg(test)]
 thread_local! {
     static MATCH_LIST_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static MATCH_ROW_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static LABEL_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// How many Jump to File match lists the current test thread has built.
@@ -244,6 +269,12 @@ pub(super) fn match_list_build_count() -> usize {
 #[cfg(test)]
 pub(super) fn match_row_build_count() -> usize {
     MATCH_ROW_BUILDS.with(std::cell::Cell::get)
+}
+
+/// How many Jump to File row labels the current test thread has formatted.
+#[cfg(test)]
+pub(super) fn label_build_count() -> usize {
+    LABEL_BUILDS.with(std::cell::Cell::get)
 }
 
 /// The cached match list's dependency: everything that changes the rows it
@@ -268,6 +299,24 @@ fn query_hash(query: &str) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     query.hash(&mut hasher);
     hasher.finish()
+}
+
+/// A match row's label: the player's cached text, or one this rebuilt list
+/// formatted because no current cache was handed to it. Both yield an owned
+/// string only when the row actually builds.
+#[derive(Clone)]
+enum RowLabel {
+    Cached(Arc<str>),
+    Formatted(String),
+}
+
+impl RowLabel {
+    fn text(&self) -> String {
+        match self {
+            Self::Cached(label) => label.as_ref().to_owned(),
+            Self::Formatted(label) => label.clone(),
+        }
+    }
 }
 
 /// The cache key for one match row: what changes the widget it builds. The
@@ -308,33 +357,42 @@ fn match_row(label: String, key: &MatchRowKey) -> Element<'static, Message> {
 fn match_rows(
     query: &str,
     titles: &[String],
-    cached: Option<&[usize]>,
+    cached: Option<(&[usize], &[Arc<str>])>,
     key: &MatchListKey,
 ) -> Column<'static, Message> {
     #[cfg(test)]
     MATCH_LIST_BUILDS.with(|count| count.set(count.get() + 1));
 
     let computed;
-    let matches = match cached {
-        Some(matches) => matches,
+    let (matches, labels) = match cached {
+        Some((matches, labels)) => {
+            debug_assert_eq!(matches.len(), labels.len());
+            (matches, Some(labels))
+        }
         None => {
             computed = jump_file_matches(titles, query);
-            &computed
+            (&computed[..], None)
         }
     };
     let highlighted = jump_file_highlighted(matches, key.selected);
     let mut rows = Column::new()
         .spacing(JUMP_FILE_ROW_SPACING)
         .padding(JUMP_FILE_LIST_PADDING);
-    for &index in matches {
-        let label = jump_file_row_label(index, &titles[index]);
+    for (position, &index) in matches.iter().enumerate() {
+        // A cached label is only shared here; the row turns it into its own
+        // string only when its [`MatchRowKey`] changes. With no current cache
+        // the labels are formatted once for this rebuilt list, as before.
+        let label = match labels {
+            Some(labels) => RowLabel::Cached(Arc::clone(&labels[position])),
+            None => RowLabel::Formatted(jump_file_row_label(index, &titles[index])),
+        };
         let row_key = MatchRowKey {
             epoch: key.epoch,
             index,
             highlighted: highlighted == Some(index),
         };
         rows = rows.push(LazyRow::new(row_key, move |key: &MatchRowKey| {
-            match_row(label.clone(), key)
+            match_row(label.text(), key)
         }));
     }
     if titles.is_empty() {
@@ -371,19 +429,20 @@ fn match_rows(
 /// The rows are wrapped in a [`LazyRow`] keyed by [`MatchListKey`], and each
 /// match row is cached by its own [`MatchRowKey`], so view refreshes whose
 /// filter, list epoch, and highlight are unchanged reuse every row, and a
-/// moved highlight rebuilds only the two rows it changes. `cached_matches`
-/// carries the player's [`MatchCache`] result when it is current for this
-/// query and list revision (the caller validates it through
-/// [`MatchCache::current`]); the rows then reuse those indices instead of
-/// rescanning every title, and a `None` means the cache is stale and the rows
-/// filter themselves.
+/// moved highlight rebuilds only the two rows it changes, and it formats only
+/// those rows' labels rather than every match's. `cached` carries the
+/// player's [`MatchCache`] indices and labels when they are current for this
+/// query and list revision (the caller validates them through
+/// [`MatchCache::current`]); the rows then reuse those labels instead of
+/// formatting every title again, and a `None` means the cache is stale and the
+/// rows filter and format themselves.
 pub fn view_jump_file_overlay<'a>(
     base: Element<'a, Message>,
     query: &'a str,
     titles: &'a [String],
     epoch: u64,
     selected: Option<usize>,
-    cached_matches: Option<&'a [usize]>,
+    cached: Option<(&'a [usize], &'a [Arc<str>])>,
 ) -> Element<'a, Message> {
     let rows = LazyRow::new(
         MatchListKey {
@@ -392,7 +451,7 @@ pub fn view_jump_file_overlay<'a>(
             title_count: titles.len(),
             selected,
         },
-        move |key: &MatchListKey| match_rows(query, titles, cached_matches, key).into(),
+        move |key: &MatchListKey| match_rows(query, titles, cached, key).into(),
     );
 
     let input = chrome_text_input(

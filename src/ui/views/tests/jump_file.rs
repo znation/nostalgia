@@ -2,8 +2,8 @@
 //! control publishes.
 
 use super::super::jump_file::{
-    JUMP_FILE_LIST_HEIGHT, MatchCache, filter_run_count, jump_file_matches, match_list_build_count,
-    match_row_build_count, title_check_count,
+    JUMP_FILE_LIST_HEIGHT, MatchCache, filter_run_count, jump_file_matches, label_build_count,
+    match_list_build_count, match_row_build_count, title_check_count,
 };
 use super::super::{
     JUMP_FILE_LIST_PADDING, JUMP_FILE_PAGE_ROWS, JUMP_FILE_ROW_HEIGHT, JUMP_FILE_ROW_SPACING,
@@ -381,12 +381,18 @@ fn a_current_match_cache_saves_the_view_from_filtering_again() {
         "an unchanged list revision and query keeps the cached matches"
     );
 
-    let element = view_jump_file_overlay(fill_base(), "ing", &titles, 7, None, Some(&[0, 2]));
+    let labels_before = label_build_count();
+    let element = view_jump_file_overlay(fill_base(), "ing", &titles, 7, None, cached);
     let _tree = Tree::new(element.as_widget());
     assert_eq!(
         filter_run_count() - before,
         1,
         "a view handed the current matches reuses them instead of filtering"
+    );
+    assert_eq!(
+        label_build_count() - labels_before,
+        0,
+        "a view handed the current labels does not format them again"
     );
 
     let unfiltered = view_jump_file_overlay(fill_base(), "ing", &titles, 7, None, None);
@@ -395,6 +401,11 @@ fn a_current_match_cache_saves_the_view_from_filtering_again() {
         filter_run_count() - before,
         2,
         "a view with no current matches filters itself"
+    );
+    assert_eq!(
+        label_build_count() - labels_before,
+        2,
+        "a view with no current labels formats one per match"
     );
 
     assert_eq!(

@@ -4527,9 +4527,12 @@ preview:
   playback poll or marquee tick reuses the built rows instead of re-filtering every title and
   formatting every row; a changed filter or list epoch rebuilds the list. Each match row is itself
   keyed by `MatchRowKey` (epoch, source index, and whether it is highlighted), so a moved highlight
-  rebuilds only the row it left and the row it landed on, not every match. The overlay takes the
-  player's cached match indices as `Option<&[usize]>`; a `None` (no current cache for this list
-  revision and query) makes the rows filter themselves through `jump_file_matches`.
+  rebuilds only the row it left and the row it landed on, not every match. `MatchCache` also
+  caches each match's numbered label as an `Arc<str>`, rebuilt once when the filter result changes;
+  a moved highlight reuses those labels and formats only the two rows it rebuilds, instead of
+  formatting every match's label again. The overlay takes the player's cached indices and labels
+  as `Option<(&[usize], &[Arc<str>])>`; a `None` (no current cache for this list revision and
+  query) makes the rows filter themselves through `jump_file_matches` and format their labels.
 
 **Enforced by.** `handlers::jump`, `handlers::browse`,
 `handlers::browse::context::queue_play_next`, `handlers::browse::scroll::reveal_offset`,
