@@ -12,7 +12,7 @@
 
 use iced::Task;
 
-use crate::library::Song;
+use crate::library::{Album, Song};
 use crate::timeout::with_timeout;
 use crate::ui::loading::{FETCH_TIMEOUT, query_into};
 use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
@@ -80,16 +80,7 @@ pub(in crate::ui) fn album_selected(
 /// fetch and Songs transition [`play_selected_album`] does, then opens the
 /// panel when the songs land.
 pub(in crate::ui) fn add_selected_album_to_list(player: &mut WinampPlayer) -> Task<Message> {
-    let selection = match player.current_view {
-        CurrentView::Albums => (player.albums.epoch, player.albums.selected()),
-        CurrentView::AllAlbums => (player.all_albums.epoch, player.all_albums.selected()),
-        CurrentView::RecentlyAdded => (
-            player.recently_added.epoch,
-            player.recently_added.selected(),
-        ),
-        _ => return Task::none(),
-    };
-    let (epoch, Some(index)) = selection else {
+    let Some((epoch, index)) = selected_album_row(player) else {
         return Task::none();
     };
     album_songs(player, epoch, index, AlbumOutcome::AppendToList)
@@ -111,25 +102,10 @@ pub(in crate::ui) fn add_selected_album_to_list_remote(
     player: &mut WinampPlayer,
     name: &str,
 ) -> Task<Message> {
-    let (epoch, index) = match player.current_view {
-        CurrentView::Albums => (player.albums.epoch, player.albums.selected()),
-        CurrentView::AllAlbums => (player.all_albums.epoch, player.all_albums.selected()),
-        CurrentView::RecentlyAdded => (
-            player.recently_added.epoch,
-            player.recently_added.selected(),
-        ),
-        _ => return Task::none(),
-    };
-    let Some(index) = index else {
+    let Some((epoch, index)) = selected_album_row(player) else {
         return Task::none();
     };
-    let album = match player.current_view {
-        CurrentView::Albums => player.albums.select(epoch, index),
-        CurrentView::AllAlbums => player.all_albums.select(epoch, index),
-        CurrentView::RecentlyAdded => player.recently_added.select(epoch, index),
-        _ => None,
-    };
-    let Some(album) = album else {
+    let Some(album) = album_at(player, epoch, index) else {
         return Task::none();
     };
     if super::super::save_list::saved_playlist_index(player, name).is_none() {
@@ -231,19 +207,39 @@ fn artist_songs(player: &mut WinampPlayer, outcome: ArtistOutcome) -> Task<Messa
 /// runs the same album fetch and Songs transition [`album_selected`] does,
 /// then starts the first row when the songs land.
 pub(in crate::ui) fn play_selected_album(player: &mut WinampPlayer) -> Task<Message> {
-    let selection = match player.current_view {
+    let Some((epoch, index)) = selected_album_row(player) else {
+        return Task::none();
+    };
+    album_songs(player, epoch, index, AlbumOutcome::Play)
+}
+
+/// The selected row of the showing album list — per-artist `Albums`, flat
+/// `All Albums`, or `Recently Added` — as its epoch and index, or `None` for
+/// any other view or when no row is selected. The album handlers resolve
+/// their press through it before fetching.
+fn selected_album_row(player: &WinampPlayer) -> Option<(u64, usize)> {
+    let (epoch, index) = match player.current_view {
         CurrentView::Albums => (player.albums.epoch, player.albums.selected()),
         CurrentView::AllAlbums => (player.all_albums.epoch, player.all_albums.selected()),
         CurrentView::RecentlyAdded => (
             player.recently_added.epoch,
             player.recently_added.selected(),
         ),
-        _ => return Task::none(),
+        _ => return None,
     };
-    let (epoch, Some(index)) = selection else {
-        return Task::none();
-    };
-    album_songs(player, epoch, index, AlbumOutcome::Play)
+    index.map(|index| (epoch, index))
+}
+
+/// The album at `epoch`/`index` in the showing album list, rejecting the same
+/// stale-epoch and out-of-range rows `BrowseList::select` does. A view that is
+/// not one of the flat album levels resolves against the per-artist `Albums`
+/// list, the list `AlbumSelected` opens from.
+fn album_at(player: &WinampPlayer, epoch: u64, index: usize) -> Option<&Album> {
+    match player.current_view {
+        CurrentView::AllAlbums => player.all_albums.select(epoch, index),
+        CurrentView::RecentlyAdded => player.recently_added.select(epoch, index),
+        _ => player.albums.select(epoch, index),
+    }
 }
 
 /// Which reply the album fetch publishes once its songs land: the plain album
@@ -275,14 +271,7 @@ fn album_songs(
 ) -> Task<Message> {
     let from_all_albums = player.current_view == CurrentView::AllAlbums;
     let from_recently_added = player.current_view == CurrentView::RecentlyAdded;
-    let selected = if from_all_albums {
-        player.all_albums.select(epoch, index)
-    } else if from_recently_added {
-        player.recently_added.select(epoch, index)
-    } else {
-        player.albums.select(epoch, index)
-    };
-    let Some(album) = selected else {
+    let Some(album) = album_at(player, epoch, index) else {
         return Task::none();
     };
     let context = fetch_context(
