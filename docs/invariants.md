@@ -7467,14 +7467,14 @@ reach the report raw; a failed play's stderr report says which asset failed and 
 limit and the decoded `take` and checks the decoded length; `read_capped_preview_body` maps the
 helper's `CappedBodyReadError::TooLong` to the cap message and `CappedBodyReadError::Io` to the
 read prefix, both naming the URL escaped by `escaped_url`, which every download and decode
-failure in that module uses. The failed-download stderr line is
-`playback_failure_report` in `src/audio/player/worker/download.rs`, a named pure helper like the seek and
-fade report helpers, pinned by `playback_failure_report_names_the_url_and_the_cause`; it echoes the
-URL with `Debug` so a hostile value reads as escaped text. `fetch_audio_cached`'s finite branch
-composes the request (`open_preview`, whose status check names the URL), the capped read, and the
-decode. The download does
-not use `Body::read_to_vec`, whose limiter sits under `ureq`'s gzip decoder and so counts compressed
-bytes. The shared sequence itself is pinned by `read_capped_body_accepts_up_to_cap_bytes` and
+failure in that module uses. The failed-download stderr line is `playback_failure_report` in
+`src/audio/player/worker/download.rs`, a named pure helper like the seek and fade report helpers,
+pinned by `playback_failure_report_names_the_url_and_the_cause`; it echoes the URL with `Debug` so
+a hostile value reads as escaped text. `fetch_audio_cached`'s finite branch composes the request
+(`open_preview`, whose status check names the URL), the capped read, and the decode. The download
+does not use `Body::read_to_vec`, whose limiter sits under `ureq`'s gzip decoder and so counts
+compressed bytes. The shared sequence itself is pinned by
+`read_capped_body_accepts_up_to_cap_bytes` and
 `read_capped_body_refuses_a_body_one_byte_over_cap`, and the binary pass-through is pinned by
 `read_capped_body_ignores_lossy_for_a_non_text_response` (in `src/http.rs`).
 
@@ -7489,9 +7489,9 @@ bytes. The shared sequence itself is pinned by `read_capped_body_accepts_up_to_c
 **History.** Added 2026-10-23 after the wire-byte cap was found to let a small gzip body expand
 past 10 MiB before decoding; the decoded-byte fix keeps the original wire cap alongside it. The
 wire limit was later raised one byte above the cap so an exactly-at-cap preview is read instead
-of failing the limit on its last byte, the same boundary the REST transport raised. Added 2026-12-05 with the
-playback failure report helper: the failed-download stderr line is a named pure helper
-(`playback_failure_report` in `src/audio/player/worker/download.rs`) pinned by
+of failing the limit on its last byte, the same boundary the REST transport raised. Added
+2026-12-05 with the playback failure report helper: the failed-download stderr line is a named pure
+helper (`playback_failure_report` in `src/audio/player/worker/download.rs`) pinned by
 `playback_failure_report_names_the_url_and_the_cause`, like the seek and fade report helpers, so a
 failed play's stderr line says which asset failed and how. Updated 2026-12-11 by the security
 role: the download messages had echoed the URL raw on the claim that

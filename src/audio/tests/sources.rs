@@ -900,13 +900,19 @@ fn eq_source_follows_the_curve_changed_while_playing() {
 
 // A rejected play download's report must name the URL it tried and the cause;
 // the URL is what distinguishes one failed selection from another. `{url:?}`
-// is `String`'s `Debug` form, so a URL with control characters reads as escaped
-// text.
+// is `str`'s `Debug` form, so the URL is quoted and a value with control
+// characters reads as escaped text rather than injecting them into stderr.
 #[test]
 fn playback_failure_report_names_the_url_and_the_cause() {
     assert_eq!(
         playback_failure_report("https://example.com/preview?u=v", &"download failed"),
         "audio playback failed for \"https://example.com/preview?u=v\": download failed"
+    );
+    // The second case pins the `Debug` escaping itself: a hand-quoted Display
+    // echo would pass the first assertion but leak the newline here.
+    assert_eq!(
+        playback_failure_report("https://example.com/a\nb", &"download failed"),
+        "audio playback failed for \"https://example.com/a\\nb\": download failed"
     );
 }
 
