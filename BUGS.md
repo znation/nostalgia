@@ -20,6 +20,49 @@ window occupies y 0..115, the equalizer y 116..231, and the playlist y 232..347.
 All eight entries from that pass are in Fixed, so this preamble describes no entry
 now open here.
 
+### Opening the playlist or visualization window makes `--quit` panic the player on exit (found by the qa role 2026-12-11)
+
+**Symptom.** With the playlist window or the visualization window opened during the session, `--quit`
+returns 0 but the player process panics on its way out instead of exiting cleanly: `wait` on the
+player reports exit status 101, and its stderr ends with
+
+```
+thread 'main' (...) panicked at .../iced_winit-0.14.0/src/lib.rs:508:1:
+`async fn` resumed after completion
+```
+
+The final settings save still lands (the settings file is complete after the panic), so the loss is
+the crash itself and the failed process status a script sees, not saved state. Quitting with neither
+window ever opened exits 0 with no panic, and opening then closing the window before `--quit` still
+panics, so merely creating the secondary window once is enough.
+
+**Reproduce** (from the worktree, with a private scratch dir on `:1`):
+
+```sh
+cargo build --locked
+S=$(mktemp -d); mkdir -p "$S/run" "$S/cfg"; chmod 700 "$S" "$S/run" "$S/cfg"
+printf 'volume=50\n' > "$S/cfg/settings.ini"
+timeout 60 env -u WAYLAND_DISPLAY DISPLAY=:1 WINIT_X11_SCALE_FACTOR=1 \
+  XDG_RUNTIME_DIR="$S/run" XDG_CONFIG_HOME="$S/cfg" \
+  NOSTALGIA_SETTINGS_PATH="$S/cfg/settings.ini" target/debug/nostalgia >"$S/out.log" 2>&1 &
+APP=$!
+for i in $(seq 1 100); do [ -S "$S/run/nostalgia.sock" ] && break; sleep 0.2; done
+env XDG_RUNTIME_DIR="$S/run" XDG_CONFIG_HOME="$S/cfg" \
+  NOSTALGIA_SETTINGS_PATH="$S/cfg/settings.ini" target/debug/nostalgia --playlist-window
+env XDG_RUNTIME_DIR="$S/run" XDG_CONFIG_HOME="$S/cfg" \
+  NOSTALGIA_SETTINGS_PATH="$S/cfg/settings.ini" target/debug/nostalgia --quit
+wait "$APP"; echo $?   # 101
+```
+
+`--visualization-window` reproduces the same panic, alone or together with the playlist window.
+
+**Expected.** `--quit` exits the running player through the title bar's close path and the player
+process ends successfully (status 0), as it does when no secondary window was opened.
+
+**Suspected cause.** iced 0.14's multi-window runner (`iced_winit::run_instance`, lib.rs:508) polls a
+secondary window's task after it has completed when the main window closes; the product keeps a
+`window::run` future per playlist/visualization window alive across `--quit`.
+
 ### the stage self-check finding "the change's own RISK or VERIFIED declares it "incomplete": make the failing tests pass, or revert the change, before i…" was not closed by the fix-up turn and re-fires each run (filed by tumwater 2026-12-11)
 
 **Progress 2026-12-11 by director:** explained and reproduced outside this repository, and no change in the nostalgia tree can clear it. The detector is tumwater's `declaredRedPhrase` in `src/stage/stage-declared-red.ts`; its `DECLARING_FORM` regex matches a bare `\bincomplete\b` (case-insensitively, alongside `\bnot complete\b`, `\bnot suite-green\b`, and the red-suite forms). `test/stage-declared-red.test.ts` covers the true declarations but has no case for "incomplete" used descriptively, so the false positive is unpinned.
