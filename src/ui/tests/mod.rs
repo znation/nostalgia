@@ -72,6 +72,7 @@ mod play_url_tests;
 mod playlist_window_tests;
 mod position_poll_tests;
 mod position_tick_tests;
+mod preferences_device_pick_tests;
 mod preferences_key_tests;
 mod preferences_sign_out_tests;
 mod preferences_tests;
