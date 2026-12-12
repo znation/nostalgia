@@ -400,9 +400,10 @@ fn meter_source_seek_keeps_the_downmix_phase() {
 
 // A seek discards the recorded window but keeps the partial frame (the
 // existing downmix-phase test leaves the ring empty, so it never pins that
-// `clear` also resets the ring's write cursor). After a full frame is
-// recorded, the cursor sits past the one sample; a clear must reset it, so
-// the first sample after the seek overwrites slot 0, not slot 1.
+// `clear` also resets the ring's write cursor). Three mono samples leave the
+// cursor at slot 3; a clear must reset it, so the first sample recorded
+// afterwards lands in slot 0 rather than leaving slot 0 holding pre-clear
+// audio for `recorded` to serve.
 #[test]
 fn meter_clear_resets_the_ring_write_cursor() {
     let meter = SpectrumMeter::default();
