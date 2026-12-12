@@ -5,6 +5,83 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the signed-in remote-rename tests out of `save_list_tests.rs` into a focused `saved_list_remote_rename_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/save_list_tests.rs` (2,227 lines) still mixes the save panel, the
+signed-in save sync, the reorder sync, and the Apple Music half of renaming a saved list. The
+last subject — the PATCH the player sends when a mirrored list is renamed, the cases that must
+send nothing, and the success reports that must be ignored once their state is stale — is one
+contiguous block at the end of the file with its own fixture. Move it verbatim into a focused
+module so that guarantee reads in one place and `save_list_tests.rs` keeps shrinking. The
+existing `saved_list_rename_tests.rs` covers the local rename and its naming panel, not this
+mirrored half. No production code and no test-body changes.
+
+**Approach.**
+
+1. `src/ui/tests/save_list_tests.rs`: cut the one contiguous tail block from the comment
+   `// The signed-in rename's Apple Music half.` (immediately after the closing brace of
+   `a_failed_reorder_resync_keeps_the_old_remote_id`) through the closing brace of
+   `a_rename_success_after_sign_out_schedules_nothing` at end of file. It holds the fixture
+   `signed_in_player_showing_playlists` and these eleven tests in source order:
+   `a_signed_in_rename_of_a_mirrored_list_renames_the_remote_playlist`,
+   `a_signed_in_remote_rename_of_a_mirrored_list_renames_the_remote_playlist`,
+   `a_remote_rename_of_an_unmirrored_or_signed_out_list_sends_no_request`,
+   `a_rename_to_the_same_name_sends_no_request`,
+   `a_rename_of_an_unmirrored_or_signed_out_list_sends_no_request`,
+   `a_refused_rename_sends_no_request`,
+   `a_failed_rename_keeps_the_local_rename_and_schedules_nothing`,
+   `rename_failure_report_names_the_list_and_cause`,
+   `an_older_rename_success_reconciles_the_remote_to_the_current_name`,
+   `a_rename_success_for_a_removed_playlist_id_schedules_nothing`, and
+   `a_rename_success_after_sign_out_schedules_nothing`. The fixture is used only by these tests,
+   so it moves with them; every other test and comment stays.
+2. New `src/ui/tests/saved_list_remote_rename_tests.rs`: a one-line `//!` doc naming the subject
+   (the Apple Music PATCH half of renaming a mirrored saved list, with the no-request and
+   stale-success guards), then `use super::*;`, then the cut block verbatim. Every name the
+   block uses (`StubTransport`, `signed_in_player_with`, `sample_playlist`, `assert_no_task`,
+   `CurrentView`, `Message`, `update`, `handlers::save_list`) resolves through that glob: the
+   block carries no `use` statements, and its other paths are already fully qualified.
+3. `src/ui/tests/mod.rs`: register `mod saved_list_remote_rename_tests;` after
+   `mod saved_list_persist_tests;` and before `mod saved_list_rename_tests;`, keeping the module
+   list alphabetical.
+4. `docs/invariants.md`: retarget the eleven Pinned-by file citations that name moved tests —
+   `a_signed_in_remote_rename_of_a_mirrored_list_renames_the_remote_playlist` and
+   `a_remote_rename_of_an_unmirrored_or_signed_out_list_sends_no_request` at the first
+   mirrored-rename pin, plus the nine at the next group from
+   `a_signed_in_rename_of_a_mirrored_list_renames_the_remote_playlist` through
+   `rename_failure_report_names_the_list_and_cause` — all under `## Saved playlists`, from
+   `(in `src/ui/tests/save_list_tests.rs`)` to
+   `(in `src/ui/tests/saved_list_remote_rename_tests.rs`)`. Every other
+   `save_list_tests.rs` pin names a test that stays.
+
+**Files touched.** `src/ui/tests/save_list_tests.rs`,
+`src/ui/tests/saved_list_remote_rename_tests.rs`, `src/ui/tests/mod.rs`, `docs/invariants.md`, and
+`PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/save_list_tests.rs` defines none of the eleven named tests and no
+  `signed_in_player_showing_playlists`, and ends at the closing brace of
+  `a_failed_reorder_resync_keeps_the_old_remote_id`; `saved_list_remote_rename_tests.rs` defines
+  the fixture and all eleven tests with their comments, `#[test]` attributes, inputs, and
+  assertions unchanged. The diff removes nothing else from `save_list_tests.rs`.
+- Test discovery lists each moved test once under `ui::tests::saved_list_remote_rename_tests`
+  with its leaf name unchanged; `make test-one TEST=<name>` for each of the eleven names runs
+  the test from the new module.
+- Behavior is unchanged: renaming a mirrored list on a signed-in player still sends one PATCH
+  for the stored remote id, the unmirrored, signed-out, same-name, and refused cases send no
+  request, a failed rename keeps the local rename, and a success that arrives after the list was
+  removed or after sign-out schedules nothing.
+- Every Pinned-by line in `docs/invariants.md` naming one of the moved tests cites
+  `src/ui/tests/saved_list_remote_rename_tests.rs`; every other `save_list_tests.rs` pin still
+  cites `src/ui/tests/save_list_tests.rs`.
+- `make check` passes; production code, support helpers, assertions, `docs/usage.md`, and
+  screenshots are unchanged.
+
+**Size.** Eleven tests plus one fixture (about 490 lines) moved verbatim, one module
+registration, one module doc, and eleven documentation retargets — no production code and no
+test logic.
+
 ### Move the iced window-title tests out of `window_tests.rs` into a focused `window_title_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/window_tests.rs` (1982 lines) still carries the playlist and
