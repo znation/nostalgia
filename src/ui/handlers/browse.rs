@@ -167,10 +167,8 @@ pub(super) fn fetch_at_top(task: Task<Message>) -> Task<Message> {
 /// row: [`fetch_level`]'s clear-then-issue-then-fetch, batched with
 /// [`fetch_at_top`]'s scroll as one update-loop operation. Every navigation
 /// and search arm that replaces the visible level repeats exactly this
-/// composition — twelve call sites: the artist/album/playlist opens in
-/// [`selection`], the Artist-view flat and grouped lists in [`lists`], and the
-/// library search's submit in [`search`] — so the ordering lives here once.
-/// The Artists-level load (`fetch::load_artists`) stays unwrapped: boot and
+/// composition, so the ordering lives here once. The Artists-level load
+/// (`fetch::load_artists`) stays unwrapped: boot and
 /// Retry fill a list that is already showing, and only `Reload`, which also
 /// switches the view, batches the scroll itself.
 pub(super) fn fetch_level_at_top<T, Fut>(

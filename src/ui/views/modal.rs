@@ -102,9 +102,7 @@ pub(super) fn modal_overlay<'a>(
 }
 
 /// What a naming panel draws: its own wording plus the messages its controls
-/// publish. Seven panels pass one to [`view_naming_panel`]: the Save list,
-/// Rename list, Add to list, and Save preset panels, Play URL, and the File
-/// info panel's Edit note box.
+/// publish.
 pub(super) struct NamingPanel {
     /// The heading drawn above the box, e.g. `SAVE PRESET`.
     pub heading: &'static str,
@@ -133,9 +131,8 @@ pub(super) struct NamingPanel {
 /// heading, a name box holding `name`, the inline `note` (when present) a
 /// refused submit stored, and the `Save` / (`extra`, when the panel carries
 /// one) / (`Delete`, when the panel carries one) / `Close` row, wrapped in
-/// [`modal_overlay`] closing with the panel's own `close`. None of the seven
-/// naming panels draws any of this itself; each only names its wording and
-/// messages.
+/// [`modal_overlay`] closing with the panel's own `close`. None of the naming
+/// panels draws any of this itself; each only names its wording and messages.
 pub(super) fn view_naming_panel<'a>(
     panel: NamingPanel,
     base: Element<'a, Message>,
@@ -147,7 +144,7 @@ pub(super) fn view_naming_panel<'a>(
 
 /// Like [`view_naming_panel`], with `extra` content drawn after the note line
 /// and before the button row. The `ADD TO LIST` panel uses it for its saved-list
-/// pick list; the six other naming panels pass `None` through
+/// pick list; the other naming panels pass `None` through
 /// [`view_naming_panel`] and draw only the shared rows.
 pub(super) fn view_naming_panel_with<'a>(
     panel: NamingPanel,

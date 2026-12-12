@@ -285,13 +285,9 @@ fn fixed_width_toggle_button(
 /// A chrome [`TextInput`] holding `value`: the placeholder text, the widget
 /// `id` that lets a shortcut focus it, the `on_input` message carrying each
 /// keystroke, and the `submit` message Enter publishes. Every chrome text box
-/// in the app builds through here — the library search box ([`browse`]), the
-/// Jump to time box ([`jump_time`]), the Jump to File filter box
-/// ([`jump_file`]), the Preferences fade-length, title-format, and skin-file
-/// boxes ([`preferences`]), and the name box the shared naming panel draws
-/// ([`modal::view_naming_panel`], used by the two Save panels, Play URL, and
-/// Edit note) — so they all draw with [`style::chrome_text_input_style`] and
-/// none can drift to a different bevel or lose its submit-on-Enter binding.
+/// in the app builds through here, so they all draw with
+/// [`style::chrome_text_input_style`] and none can drift to a different bevel
+/// or lose its submit-on-Enter binding.
 fn chrome_text_input<'a>(
     placeholder: &str,
     value: &str,
@@ -306,13 +302,11 @@ fn chrome_text_input<'a>(
         .style(|_theme, status| style::chrome_text_input_style(status))
 }
 
-/// The size the modal panels' headings (`ABOUT NOSTALGIA`, `EDIT NOTE`, `FILE
-/// INFO`, `JUMP TO FILE`, `JUMP TO TIME`, `OPTIONS`, `PLAY URL`,
-/// `PREFERENCES`, `SAVE LIST`, `SAVE PRESET`, `SORT`, `BROWSE`) and jump-file
-/// match rows draw at. The pixel-font split re-based the panels' 18 px texts
-/// onto the 8-px grid the vendored faces draw crisp at; named here so the grid
-/// claim is one testable pin instead of a literal per panel (the pin test in
-/// the `tests` submodule).
+/// The size text in the modal panels draws at, including their headings and
+/// the jump-file match rows. The pixel-font split re-based the panels' 18 px
+/// texts onto the 8-px grid the vendored faces draw crisp at; named here so the
+/// grid claim is one testable pin instead of a literal per panel (the pin test
+/// in the `tests` submodule).
 pub(super) const PANEL_TEXT_SIZE: f32 = 16.0;
 
 /// The volume slider's silence floor, the same lower bound

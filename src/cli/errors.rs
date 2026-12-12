@@ -134,10 +134,8 @@ pub fn sort_argument_text(flag: &str, value: &Option<String>) -> String {
     }
 }
 
-/// The two-line error printed for a free-text remote flag's unusable argument,
-/// shared by `--play-url`, `--open-list`, `--delete-preset`, `--add-to-list`,
-/// `--rename-list`, `--eq-preset`, and `--search`/`--catalog-search`: the
-/// missing form names `noun`, and the refused form names the no-blank,
+/// The two-line error printed for a free-text remote flag's unusable argument:
+/// the missing form names `noun`, and the refused form names the no-blank,
 /// no-control rule and `Debug`-escapes the typed value for the same reason
 /// [`unrecognized_text`] does.
 fn free_text_argument_text(flag: &str, noun: &str, value: &Option<String>) -> String {

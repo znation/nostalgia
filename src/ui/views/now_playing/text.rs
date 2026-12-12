@@ -164,20 +164,16 @@ pub struct KnownTrack {
 }
 
 impl KnownTrack {
-    /// Builds the entry a [`crate::library::Song`] maps to, so the three
-    /// construction sites — the play path (`handlers::playback::track_selected`,
-    /// which stores the entry in `known_tracks` and whose per-field mapping the
-    /// `known_tracks_record_the_played_songs_*` tests pin), the restored
-    /// track's launch resolution (`handlers::playback::resolve::current_track_resolved`,
-    /// which also stores it, with a blank `number`), and the File info
-    /// panel's selected-row resolver (`WinampPlayer::file_info_track`, which
-    /// builds an ephemeral entry) — cannot drift apart. Every field maps exactly
-    /// as `track_selected`'s original struct literal did.
+    /// Builds the entry a [`crate::library::Song`] maps to, so every production
+    /// site that turns a song into a known track shares one field mapping and
+    /// they cannot drift apart. Every field maps exactly as `track_selected`'s
+    /// original struct literal did.
     ///
     /// `number` is the caller-supplied `"<n>. "` playlist prefix: the play path
-    /// passes the 1-based position of the row that selected the track, while
-    /// the File info resolver passes `""` — the panel never renders the
-    /// playlist-number prefix. A display format line (`256 KBPS  44 KHZ
+    /// passes the 1-based position of the row that selected the track; paths
+    /// with no playlist position pass `""` (the panel never renders the
+    /// prefix), while the title-format preview passes `"1. "` for its sample
+    /// entry. A display format line (`256 KBPS  44 KHZ
     /// STEREO`) is not part of the entry: the panel draws it beside the entry,
     /// from the loaded preview's `PlaybackFormat`, which an entry alone cannot
     /// report.

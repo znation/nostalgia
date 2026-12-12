@@ -61,9 +61,9 @@ const MAX_TOTAL_BYTES: u64 = 32 * 1024 * 1024;
 /// headers and central directory while bounding a path that names an
 /// accidental or oversized file before its bytes are read into memory. Both
 /// [`load_file`] callers — the launch install in `init_ui` and the Preferences
-/// row's check — run on iced's update thread, and the saved path can sit in a
-/// settings directory a legacy install left group-writable, so a huge file, a
-/// device, or a FIFO there must not be read into memory or waited on.
+/// row's check — read the saved path, which can sit in a settings directory a
+/// legacy install left group-writable, so a huge file, a device, or a FIFO
+/// there must not be read into memory or waited on.
 const MAX_PACK_BYTES: u64 = 64 * 1024 * 1024;
 
 /// The largest width or height of a decoded BMP, in pixels.
