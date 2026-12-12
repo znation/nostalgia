@@ -1623,7 +1623,8 @@ binding or, with an empty value, unbind it. The action names are the settings ke
 `about`, `move-row-up`, `move-row-down`, `move-row-to-top`, `move-row-to-bottom`); a keysym is one
 character or a named key (`enter`, `backspace`, `delete`, `home`, `end`, `pageup`, `pagedown`,
 `up`, `down`, `left`, `right`, `f1`–`f12`) with optional `ctrl+`, `shift+`, `alt+`, and `logo+`
-prefixes; a character keysym is folded to ASCII lowercase, so `J` and `j` are the same chord and
+prefixes, each at most once (a repeated modifier, including two spellings of the same one such as
+`ctrl+control`, is malformed); a character keysym is folded to ASCII lowercase, so `J` and `j` are the same chord and
 one cannot be claimed while the other is saved. An override wins a collision with another action's untouched default, and once an
 action is moved its old default chord publishes nothing — including the classic table's
 Shift-tolerant form of that chord (Shift+S after S, Ctrl+Shift+Up after Ctrl+Up), except where
@@ -1705,6 +1706,8 @@ was hardcoded and only the settings file could edit it. The refused-row report w
 keysym) instead of the generic unusable-value wording. Later that day the already-claimed report
 began naming the action whose override holds the chord, and the refused-row guarantee was
 corrected to say the action keeps the binding it already had (not necessarily its classic one).
+On 2026-12-12 the parser stopped accepting a modifier twice (`ctrl+ctrl+j`, or `cmd+logo+j`)
+and the keysym grammar said so.
 Later that day the Preferences panel gained a key row that edits the same map live: it shows the
 current binding, binds through the same validator, unbinds with `Clear`, restores one action with
 `Default`, and drops every override with `Reset all`.

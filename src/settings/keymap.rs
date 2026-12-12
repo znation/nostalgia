@@ -40,13 +40,14 @@ pub(crate) struct KeyChord {
 }
 
 impl KeyChord {
-    /// Parse a keysym: an optional `ctrl+`, `shift+`, `alt+`, and `logo+`
+    /// Parse a keysym: at most one `ctrl+`, `shift+`, `alt+`, and `logo+`
     /// prefix (any order) followed by one character or a named key. Returns
-    /// `None` for an empty key, an unknown modifier or key, or a repeated `+`.
-    /// A character key is folded to ASCII lowercase, so `J` and `j` name the
-    /// same chord (and neither can be saved while the other is claimed); every
-    /// parsed chord's [`std::fmt::Display`] form parses back to the same
-    /// chord.
+    /// `None` for an empty key, an unknown modifier or key, a repeated `+`, or
+    /// a modifier named twice (`ctrl+ctrl+j`, and `control` or `cmd` count as
+    /// the modifier they alias). A character key is folded to ASCII lowercase,
+    /// so `J` and `j` name the same chord (and neither can be saved while the
+    /// other is claimed); every parsed chord's [`std::fmt::Display`] form
+    /// parses back to the same chord.
     pub(crate) fn parse(value: &str) -> Option<Self> {
         let mut parts = value.split('+');
         let key = parts.next_back()?;
@@ -61,12 +62,15 @@ impl KeyChord {
             logo: false,
         };
         for modifier in parts {
-            match modifier.to_ascii_lowercase().as_str() {
-                "ctrl" | "control" => chord.control = true,
-                "shift" => chord.shift = true,
-                "alt" => chord.alt = true,
-                "logo" | "cmd" => chord.logo = true,
+            let held = match modifier.to_ascii_lowercase().as_str() {
+                "ctrl" | "control" => &mut chord.control,
+                "shift" => &mut chord.shift,
+                "alt" => &mut chord.alt,
+                "logo" | "cmd" => &mut chord.logo,
                 _ => return None,
+            };
+            if std::mem::replace(held, true) {
+                return None;
             }
         }
         Some(chord)
@@ -607,7 +611,19 @@ mod tests {
 
     #[test]
     fn malformed_keysyms_are_rejected() {
-        for text in ["", "+", "ctrl+", "hyper+j", "ctrl+j+", "ctrl+jj", "f13"] {
+        for text in [
+            "",
+            "+",
+            "ctrl+",
+            "hyper+j",
+            "ctrl+j+",
+            "ctrl+jj",
+            "f13",
+            "ctrl+ctrl+j",
+            "control+ctrl+j",
+            "shift+Shift+j",
+            "cmd+logo+j",
+        ] {
             assert!(KeyChord::parse(text).is_none(), "{text:?} must not parse");
         }
     }
