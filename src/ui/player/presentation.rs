@@ -23,6 +23,30 @@ impl WinampPlayer {
         self.known_tracks.get(&id)
     }
 
+    /// The showing song list's selected row: album songs (`Songs`), All Songs,
+    /// or Recently Played, the three levels the File info panel resolves a
+    /// selected song from. `None` on every other view or when no row is
+    /// selected. Shared by [`Self::file_info_track`] and
+    /// [`Self::file_info_track_id`], so the track the panel names and the id
+    /// its note is keyed to cannot drift.
+    fn selected_song(&self) -> Option<&crate::library::Song> {
+        match self.current_view {
+            CurrentView::Songs => self
+                .songs
+                .selected()
+                .and_then(|index| self.songs.items.get(index)),
+            CurrentView::AllSongs => self
+                .all_songs
+                .selected()
+                .and_then(|index| self.all_songs.items.get(index)),
+            CurrentView::RecentlyPlayed => self
+                .recently_played
+                .selected()
+                .and_then(|index| self.recently_played.items.get(index)),
+            _ => None,
+        }
+    }
+
     /// The track the File info panel names: the showing song list's selected
     /// row when one is picked, otherwise the current loaded track with its
     /// loaded preview's `playback_format` (which renders the panel's `Format:`
@@ -43,22 +67,7 @@ impl WinampPlayer {
     pub(in crate::ui) fn file_info_track(
         &self,
     ) -> Option<(views::KnownTrack, Option<crate::audio::PlaybackFormat>)> {
-        let selected_song: Option<&crate::library::Song> = match self.current_view {
-            CurrentView::Songs => self
-                .songs
-                .selected()
-                .and_then(|index| self.songs.items.get(index)),
-            CurrentView::AllSongs => self
-                .all_songs
-                .selected()
-                .and_then(|index| self.all_songs.items.get(index)),
-            CurrentView::RecentlyPlayed => self
-                .recently_played
-                .selected()
-                .and_then(|index| self.recently_played.items.get(index)),
-            _ => None,
-        };
-        match selected_song {
+        match self.selected_song() {
             Some(song) => Some((views::KnownTrack::from_song(song, String::new()), None)),
             None => self
                 .current_known_track()
@@ -71,25 +80,9 @@ impl WinampPlayer {
     /// the current track id — so the Edit note box's submit and the File info
     /// panel's `Notes:` line key the note to the song the panel names.
     pub(in crate::ui) fn file_info_track_id(&self) -> Option<String> {
-        let selected_id = match self.current_view {
-            CurrentView::Songs => self
-                .songs
-                .selected()
-                .and_then(|index| self.songs.items.get(index))
-                .map(|song| song.id.clone()),
-            CurrentView::AllSongs => self
-                .all_songs
-                .selected()
-                .and_then(|index| self.all_songs.items.get(index))
-                .map(|song| song.id.clone()),
-            CurrentView::RecentlyPlayed => self
-                .recently_played
-                .selected()
-                .and_then(|index| self.recently_played.items.get(index))
-                .map(|song| song.id.clone()),
-            _ => None,
-        };
-        selected_id.or_else(|| self.state.blocking_lock().current_track.clone())
+        self.selected_song()
+            .map(|song| song.id.clone())
+            .or_else(|| self.state.blocking_lock().current_track.clone())
     }
 
     /// The cover-art URL of the track [`Self::file_info_track`] names, or
