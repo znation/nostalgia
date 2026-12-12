@@ -119,7 +119,7 @@ mod tests {
             || name.ends_with('~')
     }
 
-    /// README.md's usage prose must not contradict the flags `src/cli.rs` implements:
+    /// README.md's usage prose must not contradict the flags `src/cli/parse.rs` implements:
     /// it may not claim the program takes no CLI flags, and it must name every flag
     /// the `--help` text lists, which `cli::inventory` ties to the parser's own match
     /// arms. A stale "no flags yet" sentence costs a first-time user the flags that
@@ -138,7 +138,7 @@ mod tests {
             .collect();
         assert!(
             stale.is_empty(),
-            "README.md claims the program takes no CLI flags while src/cli.rs accepts them: {stale:?}"
+            "README.md claims the program takes no CLI flags while src/cli/parse.rs accepts them: {stale:?}"
         );
         // The required list is derived rather than hand-copied: HELP_TEXT is
         // the user-facing list, and `inventory::accepted` reads the parser's

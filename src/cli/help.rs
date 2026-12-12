@@ -1,0 +1,55 @@
+//! The user-facing `--help` text; `inventory` keeps it in step with the
+//! parser's flags.
+
+/// The text `--help` prints.
+pub const HELP_TEXT: &str = "Usage: nostalgia [--help | --version | <command>]
+
+  -h, --help     Print this help and exit
+  -V, --version  Print the version and exit
+
+Remote control (sent to the running player):
+  --play, --pause, --stop, --fade-stop, --quit
+  --next, --prev, --next-album, --prev-album, --first-track, --last-track
+  --back-10, --forward-10, --back, --reload-library
+  --shade, --unshade
+  --playlist-window, --visualization-window
+  --equalizer, --library
+  --eq-processing, --eq-auto, --eq-bands <db>
+  --eq-preset <name>, --rename-preset <name>, --delete-preset <name>
+  --eq-preamp <-12..12>, --eq-band <1-10> <db>
+  --options, --sort-menu
+  --save-list, --save-list-as <name>, --save-preset
+  --remove-selected, --play-next, --remove-all, --remove-duplicates
+  --reverse-browse, --randomize-browse
+  --move-row-up, --move-row-down, --move-row-to-top, --move-row-to-bottom
+  --move-list-up, --move-list-down, --delete-list
+  --move-selection-up, --move-selection-down
+  --open-selected, --open-browse-context
+  --scroll-top, --scroll-bottom, --scroll-page-up, --scroll-page-down
+  --view <all-songs|all-albums|recently-added|recently-played|playlists|genres|years|composers>
+  --sort <name|artist|album|track|length|year>
+  --sort-desc <name|artist|album|track|length|year>
+  --file-info, --preferences
+  --jump-time, --jump-file, --about, --bookmarks
+  --delete-bookmark <url>
+  --repeat, --shuffle, --always-on-top
+  --stop-after-current, --manual-advance
+  --time-display, --autoscroll
+  --volume <0-100>, --volume-up, --volume-down
+  --balance <0-100>, --balance-left, --balance-right
+  --seek <seconds>
+  --seek-back, --seek-forward
+  --fade-out <seconds>
+  --visualizer <spectrum|scope|off>
+  --play-url <url>
+  --bookmark <url>
+  --open-list <name>
+  --add-to-list <name>
+  --rename-list <name>
+  --search <query>, --catalog-search <query>
+
+Environment:
+  APPLE_MUSIC_DEVELOPER_TOKEN  Starts MusicKit sign-in when set
+  NOSTALGIA_SETTINGS_PATH      Overrides the settings file path
+
+See docs/usage.md for the controls.";

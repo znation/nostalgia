@@ -1,0 +1,148 @@
+//! Command-line flags: `--version` and `--help` are answered before the
+//! settings load, sign-in, or the window, as are the remote-control flags that
+//! send one command to a running player ([`crate::ipc`]). Any other argument is
+//! an error.
+//! An argument following a recognized flag is reported as an extra argument,
+//! never as an unrecognized one, so the message never calls a flag this
+//! program does recognize a typo.
+
+use crate::ipc::Command;
+
+pub use errors::*;
+pub use help::HELP_TEXT;
+pub use parse::parse;
+
+mod errors;
+mod help;
+mod parse;
+
+#[cfg(test)]
+pub(crate) mod inventory;
+#[cfg(test)]
+mod tests;
+
+/// What the process should do for its command-line arguments.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CliAction {
+    /// No arguments: launch the player.
+    Run,
+    /// `--version` or `-V`: print [`VERSION_TEXT`] and exit.
+    PrintVersion,
+    /// `--help` or `-h`: print [`HELP_TEXT`] and exit.
+    PrintHelp,
+    /// A remote-control flag: connect to the running player's socket, send
+    /// the command, and exit with the client's status.
+    Remote(Command),
+    /// `--volume` without a level, or with one that is not a whole number
+    /// from 0 to 100. `value` is the argument as typed, lossily rendered, or
+    /// `None` when the flag ended the line.
+    VolumeArgument(Option<String>),
+    /// `--balance` without a level, or with one that is not a whole number
+    /// from 0 to 100. `value` is the argument as typed, lossily rendered, or
+    /// `None` when the flag ended the line.
+    BalanceArgument(Option<String>),
+    /// `--eq-preamp` without a gain, or with one that is not a whole number of
+    /// decibels from -12 to 12. `value` is the argument as typed, lossily
+    /// rendered, or `None` when the flag ended the line.
+    EqPreampArgument(Option<String>),
+    /// `--eq-band` without a usable band number and gain, or with one that is
+    /// not a whole number from 1 to 10 or from -12 to 12 decibels. `value` is
+    /// the offending argument as typed, lossily rendered, or `None` when the
+    /// flag or a required value ended the line.
+    EqBandArgument(Option<String>),
+    /// `--seek` without a position, or with one that is not a non-negative
+    /// whole number of seconds. `value` is the argument as typed, lossily
+    /// rendered, or `None` when the flag ended the line.
+    SeekArgument(Option<String>),
+    /// `--fade-out` without a length, or with one that is not a whole number
+    /// from 1 to 10 seconds. `value` is the argument as typed, lossily
+    /// rendered, or `None` when the flag ended the line.
+    FadeOutArgument(Option<String>),
+    /// `--play-url` without a value, or with a whitespace-only one. `value` is
+    /// the argument as typed, lossily rendered, or `None` when the flag ended
+    /// the line.
+    PlayUrlArgument(Option<String>),
+    /// `--bookmark` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed,
+    /// lossily rendered, or `None` when the flag ended the line.
+    BookmarkArgument(Option<String>),
+    /// `--delete-bookmark` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed, lossily
+    /// rendered, or `None` when the flag ended the line.
+    DeleteBookmarkArgument(Option<String>),
+    /// `--open-list` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed,
+    /// lossily rendered, or `None` when the flag ended the line.
+    OpenListArgument(Option<String>),
+    /// `--save-list-as` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed, lossily
+    /// rendered, or `None` when the flag ended the line.
+    SaveListAsArgument(Option<String>),
+    /// `--delete-preset` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed,
+    /// lossily rendered, or `None` when the flag ended the line.
+    DeletePresetArgument(Option<String>),
+    /// `--add-to-list` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed,
+    /// lossily rendered, or `None` when the flag ended the line.
+    AddToListArgument(Option<String>),
+    /// `--rename-list` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed,
+    /// lossily rendered, or `None` when the flag ended the line.
+    RenameListArgument(Option<String>),
+    /// `--eq-preset` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed,
+    /// lossily rendered, or `None` when the flag ended the line.
+    EqPresetArgument(Option<String>),
+    /// `--eq-bands` without a gain, or with one that is not a whole number of
+    /// decibels from -12 to 12. `value` is the argument as typed, lossily
+    /// rendered, or `None` when the flag ended the line.
+    EqBandsArgument(Option<String>),
+    /// `--rename-preset` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed,
+    /// lossily rendered, or `None` when the flag ended the line.
+    RenamePresetArgument(Option<String>),
+    /// `--search` or `--catalog-search` without a usable query: missing,
+    /// whitespace-only, or carrying a control character. `flag` is the spelling
+    /// as typed, and `value` is the argument as typed, lossily rendered, or
+    /// `None` when the flag ended the line.
+    SearchArgument {
+        /// The flag as typed: `--search` or `--catalog-search`.
+        flag: String,
+        /// The query as typed, lossily rendered, or `None` when absent.
+        value: Option<String>,
+    },
+    /// `--visualizer` without a mode, or with one that is not one of the three
+    /// accepted words. `value` is the argument as typed, lossily rendered, or
+    /// `None` when the flag ended the line.
+    VisualizerArgument(Option<String>),
+    /// `--view` without a name, or with one that is not one of the eight root
+    /// view words. `value` is the argument as typed, lossily rendered, or
+    /// `None` when the flag ended the line.
+    ViewArgument(Option<String>),
+    /// `--sort` or `--sort-desc` without a field, or with one that is not one of
+    /// the six field words. `flag` is the spelling as typed, and `value` is the
+    /// argument as typed, lossily rendered, or `None` when the flag ended the
+    /// line.
+    SortArgument {
+        /// The flag as typed: `--sort` or `--sort-desc`.
+        flag: String,
+        /// The field as typed, lossily rendered, or `None` when absent.
+        value: Option<String>,
+    },
+    /// An argument that is not a recognized flag.
+    Unrecognized(String),
+    /// A recognized flag followed by another argument, which this program
+    /// takes no positionals for. `main` prints [`extra_argument_text`] for it
+    /// and exits with a failure status.
+    ExtraArgument {
+        /// The recognized flag as typed, lossily rendered: `--help` or `-h`
+        /// or `--version` or `-V`.
+        flag: String,
+        /// The first argument after the flag, rendered lossily.
+        extra: String,
+    },
+}
+
+/// The line `--version` prints: the package name and version.
+pub const VERSION_TEXT: &str = concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_PKG_VERSION"));

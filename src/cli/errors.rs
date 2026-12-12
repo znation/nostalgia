@@ -1,0 +1,234 @@
+//! The two-line error messages printed for a bad command-line argument.
+
+/// The two-line error printed for an unrecognized argument.
+///
+/// The argument is the process's own command line, echoed to the terminal
+/// raw, so it is formatted with `Debug` — as the play path's `play_log_line`
+/// (`src/apple_music/playback/play.rs`) formats a track id —
+/// rather than `Display`: a control character (a newline
+/// forging a second output line, an escape sequence rewriting the
+/// terminal's state) or a Unicode format character (`\u{202e}`) in an
+/// argument would otherwise reach the stream as-is, while `Debug` renders
+/// it as its `\u{...}` escape.
+pub fn unrecognized_text(arg: &str) -> String {
+    error_text(&format!("unrecognized argument {arg:?}"))
+}
+
+/// The two-line error printed for an argument that follows a recognized flag.
+///
+/// Only the extra argument is the problem, so the flag before it is named as
+/// the flag it is (`nostalgia --help --versio` points at the typo, not at
+/// `--help`) and both values are escaped by [`unrecognized_text`]'s `Debug`
+/// rule: they come off the process's own command line and echo to the
+/// terminal.
+pub fn extra_argument_text(flag: &str, extra: &str) -> String {
+    error_text(&format!("unexpected argument {extra:?} after {flag:?}"))
+}
+
+/// The two-line error printed for `--volume` without a usable level.
+///
+/// The typed value, when there is one, is emitted with `Debug` for the same
+/// reason [`unrecognized_text`] does: it is the process's own command line and
+/// must not be able to forge an extra line or rewrite the terminal.
+pub fn volume_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--volume needs a whole number from 0 to 100"),
+        Some(value) => error_text(&format!(
+            "--volume takes a whole number from 0 to 100, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--balance` without a usable level, with its
+/// typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn balance_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--balance needs a whole number from 0 to 100"),
+        Some(value) => error_text(&format!(
+            "--balance takes a whole number from 0 to 100, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--eq-preamp` without a usable gain, with its
+/// typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn eq_preamp_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--eq-preamp needs a whole number of decibels from -12 to 12"),
+        Some(value) => error_text(&format!(
+            "--eq-preamp takes a whole number of decibels from -12 to 12, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--eq-band` without a usable band number and
+/// gain, with its typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn eq_band_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text(
+            "--eq-band needs a band number from 1 to 10 and a whole number of decibels from -12 to 12",
+        ),
+        Some(value) => error_text(&format!(
+            "--eq-band takes a band number from 1 to 10 and a whole number of decibels from -12 to 12, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--seek` without a usable position, with its
+/// typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn seek_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--seek needs a non-negative whole number of seconds"),
+        Some(value) => error_text(&format!(
+            "--seek takes a non-negative whole number of seconds, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--fade-out` without a usable length, with
+/// its typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn fade_out_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--fade-out needs a whole number from 1 to 10 seconds"),
+        Some(value) => error_text(&format!(
+            "--fade-out takes a whole number from 1 to 10 seconds, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--visualizer` without a usable mode, with
+/// its typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn visualizer_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--visualizer needs one of spectrum, scope, or off"),
+        Some(value) => error_text(&format!(
+            "--visualizer takes spectrum, scope, or off, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--view` without a usable name, with its
+/// typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn view_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text(
+            "--view needs one of all-songs, all-albums, recently-added, recently-played, playlists, genres, years, or composers",
+        ),
+        Some(value) => error_text(&format!(
+            "--view takes one of all-songs, all-albums, recently-added, recently-played, playlists, genres, years, or composers, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--sort` or `--sort-desc` without a usable
+/// field, naming the flag as typed and its typed value `Debug`-escaped like
+/// `volume_argument_text`'s.
+pub fn sort_argument_text(flag: &str, value: &Option<String>) -> String {
+    match value {
+        None => error_text(&format!(
+            "{flag} needs one of name, artist, album, track, length, or year"
+        )),
+        Some(value) => error_text(&format!(
+            "{flag} takes one of name, artist, album, track, length, or year, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for a free-text remote flag's unusable argument,
+/// shared by `--play-url`, `--open-list`, `--delete-preset`, `--add-to-list`,
+/// `--rename-list`, `--eq-preset`, and `--search`/`--catalog-search`: the
+/// missing form names `noun`, and the refused form names the no-blank,
+/// no-control rule and `Debug`-escapes the typed value for the same reason
+/// [`unrecognized_text`] does.
+fn free_text_argument_text(flag: &str, noun: &str, value: &Option<String>) -> String {
+    match value {
+        None => error_text(&format!("{flag} needs a {noun}")),
+        Some(value) => error_text(&format!(
+            "{flag} takes one non-blank {noun} with no control characters, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--play-url` without a usable URL, in the
+/// shared free-text rule's wording.
+pub fn play_url_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--play-url", "URL", value)
+}
+
+/// The two-line error printed for `--bookmark` without a usable URL, in the
+/// shared free-text rule's wording.
+pub fn bookmark_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--bookmark", "URL", value)
+}
+
+/// The two-line error printed for `--delete-bookmark` without a usable URL,
+/// in the shared free-text rule's wording.
+pub fn delete_bookmark_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--delete-bookmark", "URL", value)
+}
+
+/// The two-line error printed for `--open-list` without a usable saved list
+/// name, in the shared free-text rule's wording.
+pub fn open_list_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--open-list", "saved list name", value)
+}
+
+/// The two-line error printed for `--save-list-as` without a usable saved list
+/// name, in the shared free-text rule's wording.
+pub fn save_list_as_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--save-list-as", "saved list name", value)
+}
+
+/// The two-line error printed for `--delete-preset` without a usable preset
+/// name, in the shared free-text rule's wording.
+pub fn delete_preset_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--delete-preset", "preset name", value)
+}
+
+/// The two-line error printed for `--add-to-list` without a usable saved list
+/// name, in the shared free-text rule's wording.
+pub fn add_to_list_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--add-to-list", "saved list name", value)
+}
+
+/// The two-line error printed for `--rename-list` without a usable saved list
+/// name, in the shared free-text rule's wording.
+pub fn rename_list_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--rename-list", "saved list name", value)
+}
+
+/// The two-line error printed for `--eq-preset` without a usable preset name,
+/// in the shared free-text rule's wording.
+pub fn eq_preset_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--eq-preset", "preset name", value)
+}
+
+/// The two-line error printed for `--eq-bands` without a usable gain, with its
+/// typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn eq_bands_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--eq-bands needs a whole number of decibels from -12 to 12"),
+        Some(value) => error_text(&format!(
+            "--eq-bands takes a whole number of decibels from -12 to 12, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--rename-preset` without a usable preset
+/// name, in the shared free-text rule's wording.
+pub fn rename_preset_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--rename-preset", "preset name", value)
+}
+
+/// The two-line error printed for `--search` or `--catalog-search` without a
+/// usable query, in the shared free-text rule's wording with the offending
+/// flag named as typed.
+pub fn search_argument_text(flag: &str, value: &Option<String>) -> String {
+    free_text_argument_text(flag, "query", value)
+}
+
+/// The shared shape of both argument errors: the offending text on the first
+/// line, the way to see what is accepted on the second.
+fn error_text(problem: &str) -> String {
+    format!("nostalgia: {problem}\nTry 'nostalgia --help' for more information.")
+}
