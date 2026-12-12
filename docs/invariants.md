@@ -238,8 +238,8 @@ button in `view_search_row`. `AppleMusicService::search_catalog_songs` in
 `src/apple_music/browse.rs` trims the query, rejects a blank one, requires a session, and reads
 the storefront with `user_token_storefront` in `src/music_kit_auth/payload.rs`, which
 first holds the user token to the three-segment base64url JWT shape, then
-base64url-decodes its payload segment and takes the `storefront` claim (no new
-dependency). `rest::RestLibrary::search_catalog` in `src/apple_music/rest.rs` issues
+base64url-decodes its canonical padding-free payload segment and takes the
+`storefront` claim (no new dependency). `rest::RestLibrary::search_catalog` in `src/apple_music/rest.rs` issues
 `/v1/catalog/{storefront}/search?term=…&types=songs` and parses the songs under
 `results.songs` through `wire`'s `parse_catalog_search_envelope`.
 
@@ -262,6 +262,8 @@ dependency). `rest::RestLibrary::search_catalog` in `src/apple_music/rest.rs` is
 - `reports_a_blank_storefront_claim` (in `src/music_kit_auth/payload.rs`)
 - `reports_a_payload_that_is_not_json` (in `src/music_kit_auth/payload.rs`)
 - `reports_a_payload_outside_the_base64url_alphabet` (in `src/music_kit_auth/payload.rs`)
+- `reports_a_payload_with_a_one_character_final_group` (in `src/music_kit_auth/payload.rs`)
+- `reports_a_payload_with_nonzero_trailing_bits` (in `src/music_kit_auth/payload.rs`)
 - `reports_a_token_without_a_payload_segment` (in `src/music_kit_auth/payload.rs`)
 - `reports_a_token_with_the_wrong_number_of_segments` (in `src/music_kit_auth/payload.rs`)
 - `decodes_multibyte_payload_bytes` (in `src/music_kit_auth/payload.rs`)

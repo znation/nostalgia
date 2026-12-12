@@ -70,11 +70,14 @@ const NO_STOREFRONT_CLAIM: &str = "the user token's payload carries no storefron
 /// Decodes one base64url segment into its bytes.
 ///
 /// The segment is padding-free (the shape the JWT alphabet check admits), so
-/// every character maps to six bits and the left-over bits of a final 2- or
-/// 3-character group are ignored, as base64's canonical form requires. A
-/// character outside the base64url alphabet is a hard error rather than a
-/// zero: silently decoding a mangled payload would send the catalog query to
-/// an arbitrary wrong storefront.
+/// every character maps to six bits. A segment whose length leaves one
+/// character over (a length of 1 modulo 4) has no byte for that character, and
+/// a final 2- or 3-character group's unused low bits must be zero; both are
+/// rejected rather than ignored, because a token with either defect is not the
+/// canonical base64url `MusicKit` mints and would otherwise decode the same
+/// payload from more than one text. A character outside the base64url alphabet
+/// is a hard error rather than a zero: silently decoding a mangled payload
+/// would send the catalog query to an arbitrary wrong storefront.
 fn decode_base64url(segment: &str) -> Result<Vec<u8>, AppleMusicError> {
     let mut out = Vec::new();
     let mut buffer = 0u32;
@@ -94,6 +97,12 @@ fn decode_base64url(segment: &str) -> Result<Vec<u8>, AppleMusicError> {
             bits -= 8;
             out.push((buffer >> bits) as u8);
         }
+    }
+    // Six left-over bits mean a one-character final group, which no base64url
+    // encoding can produce. Two or four left-over bits are the spare bits of a
+    // final 3- or 2-character group; canonical base64url requires them zero.
+    if bits == 6 || (bits != 0 && buffer & ((1 << bits) - 1) != 0) {
+        return Err(AppleMusicError::new(PAYLOAD_UNREADABLE));
     }
     Ok(out)
 }
@@ -186,5 +195,25 @@ mod tests {
         // base64url of {"storefront":"ü"} — two bytes for the character.
         let token = "header.eyJzdG9yZWZyb250Ijoiw7wifQ.signature";
         assert_eq!(user_token_storefront(token).unwrap(), "ü");
+    }
+
+    // A final one-character group has no byte to decode. Ignoring it would
+    // make a valid token and the same token with one character appended read
+    // identically, so the segment must be refused.
+    #[test]
+    fn reports_a_payload_with_a_one_character_final_group() {
+        // base64url of {"storefront":"usab"} (a whole number of 3-byte
+        // groups), plus a trailing `A` that decodes to no byte of its own.
+        let token = "header.eyJzdG9yZWZyb250IjoidXNhYiJ9A.signature";
+        assert_eq!(error_of(token), PAYLOAD_UNREADABLE);
+    }
+
+    // The spare bits of a final 2-or-3-character group must be zero: `IB`
+    // decodes to a trailing space (which JSON would accept) while leaving the
+    // last four bits non-zero, so a lax decoder would read the same payload.
+    #[test]
+    fn reports_a_payload_with_nonzero_trailing_bits() {
+        let token = "header.eyJzdG9yZWZyb250IjoidXNhYiJ9IB.signature";
+        assert_eq!(error_of(token), PAYLOAD_UNREADABLE);
     }
 }
