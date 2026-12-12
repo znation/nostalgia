@@ -14,7 +14,9 @@ mod keys;
 mod reports;
 
 #[cfg(test)]
-pub(super) use encode::render_count;
+pub(super) use encode::{
+    note_segment_render_count, render_count, saved_playlist_segment_render_count,
+};
 use reports::Reports;
 
 /// The most ids one `recently_played=` line can contribute to a snapshot.

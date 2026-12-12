@@ -3,8 +3,13 @@
 //! every name and seam id it emits.
 
 use std::borrow::Cow;
+use std::cell::RefCell;
+use std::collections::BTreeMap;
+use std::rc::Rc;
+use std::sync::{Arc, Weak};
 
 use super::Settings;
+use crate::settings::SavedPlaylist;
 
 // Counts the snapshot renderings the current test thread performs, so a test
 // can prove a save with nothing to merge renders its snapshot once, not twice.
@@ -60,6 +65,81 @@ fn push_joined_ids(text: &mut String, ids: &[String]) {
     }
 }
 
+// The rendered text of the two collections that grow with the library. A
+// resume-position save rewrites the whole snapshot every second while a
+// preview plays, but the notes and saved lists are unchanged between those
+// saves. Keeping their rendered lines here, keyed by the shared value they
+// came from, skips rescanning every note and song id on that steady path.
+type CachedSegment<T> = (Weak<T>, Rc<str>);
+type SegmentSlot<T> = RefCell<Option<CachedSegment<T>>>;
+
+thread_local! {
+    static SAVED_PLAYLISTS_SEGMENT: SegmentSlot<Vec<SavedPlaylist>> =
+        const { RefCell::new(None) };
+    static NOTES_SEGMENT: SegmentSlot<BTreeMap<String, String>> = const { RefCell::new(None) };
+}
+
+// Counts the saved-list and note segments the current test thread renders, so
+// a test can prove a repeated snapshot reuses them and a changed shared value
+// renders its segment again.
+#[cfg(test)]
+thread_local! {
+    static SAVED_PLAYLIST_SEGMENT_RENDERS: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
+    static NOTE_SEGMENT_RENDERS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many saved-list segments the current test thread has rendered.
+#[cfg(test)]
+pub(crate) fn saved_playlist_segment_render_count() -> usize {
+    SAVED_PLAYLIST_SEGMENT_RENDERS.with(std::cell::Cell::get)
+}
+
+/// How many note segments the current test thread has rendered.
+#[cfg(test)]
+pub(crate) fn note_segment_render_count() -> usize {
+    NOTE_SEGMENT_RENDERS.with(std::cell::Cell::get)
+}
+
+/// Drops the cached saved-list block. The parser mutates a snapshot's list in
+/// place when it owns the only reference, so a render followed by a parse must
+/// not reuse text that no longer describes the list.
+pub(super) fn invalidate_saved_playlists_segment() {
+    SAVED_PLAYLISTS_SEGMENT.with(|slot| *slot.borrow_mut() = None);
+}
+
+/// Drops the cached note block for the same reason as
+/// [`invalidate_saved_playlists_segment`].
+pub(super) fn invalidate_notes_segment() {
+    NOTES_SEGMENT.with(|slot| *slot.borrow_mut() = None);
+}
+
+/// The rendered text for `arc`, reusing the cached one while the same shared
+/// value is current and re-rendering when it is replaced.
+///
+/// The cache holds only a [`Weak`] reference, so it keeps no superseded note
+/// map or saved-list vector alive. A weak reference whose allocation has been
+/// freed cannot match a newer value that happens to reuse its address: the
+/// strong count is zero, so the lookup misses and renders again.
+fn cached_segment<T: 'static>(
+    arc: &Arc<T>,
+    cache: &'static std::thread::LocalKey<SegmentSlot<T>>,
+    render: impl FnOnce() -> String,
+) -> Rc<str> {
+    cache.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        if let Some((cached, text)) = slot.as_ref()
+            && cached.strong_count() > 0
+            && std::ptr::eq(Weak::as_ptr(cached), Arc::as_ptr(arc))
+        {
+            return Rc::clone(text);
+        }
+        let text: Rc<str> = Rc::from(render());
+        *slot = Some((Arc::downgrade(arc), Rc::clone(&text)));
+        text
+    })
+}
+
 impl Settings {
     /// Render the snapshot as the line-based `key=value` text the settings
     /// file holds. Floats use their shortest round-tripping `Display` form,
@@ -105,20 +185,31 @@ impl Settings {
         // equalizer values before it. A name is file text and a song id is
         // a catalog id or a `song-N`-shaped sample id, so the comma-split
         // after the first `:` is safe; `parse_user_playlist` skips its
-        // malformed forms.
-        for saved in self.saved_playlists.iter() {
-            text.push_str("user_playlist=");
-            // A list's name is free text; `one_line` keeps it on one whole
-            // row. The naming panel refuses a line-broken name outright;
-            // this guard covers any other producer of a saved list.
-            text.push_str(&one_line(&saved.name));
-            text.push(':');
-            // A list's ids are seam text, copied verbatim from the showing
-            // list by the save flow: `push_joined_ids` flattens each one,
-            // like the `recently_played=`/`current_track=` id rows below.
-            push_joined_ids(&mut text, &saved.song_ids);
-            text.push('\n');
-        }
+        // malformed forms. The whole block is cached while the shared list
+        // value is unchanged: a resume-position save rewrites the snapshot
+        // every second, and its saved lists usually did not change.
+        let saved_lists = cached_segment(&self.saved_playlists, &SAVED_PLAYLISTS_SEGMENT, || {
+            #[cfg(test)]
+            SAVED_PLAYLIST_SEGMENT_RENDERS.with(|count| count.set(count.get() + 1));
+            let mut segment = String::new();
+            for saved in self.saved_playlists.iter() {
+                segment.push_str("user_playlist=");
+                // A list's name is free text; `one_line` keeps it on one
+                // whole row. The naming panel refuses a line-broken name
+                // outright; this guard covers any other producer of a
+                // saved list.
+                segment.push_str(&one_line(&saved.name));
+                segment.push(':');
+                // A list's ids are seam text, copied verbatim from the
+                // showing list by the save flow: `push_joined_ids`
+                // flattens each one, like the `recently_played=` and
+                // `current_track=` id rows below.
+                push_joined_ids(&mut segment, &saved.song_ids);
+                segment.push('\n');
+            }
+            segment
+        });
+        text.push_str(&saved_lists);
         // One line per saved list whose signed-in save created an Apple Music
         // playlist, after the `user_playlist=` lines they belong to: the
         // list's name, a `:`, and the created playlist's id. A `BTreeMap`
@@ -157,14 +248,22 @@ impl Settings {
         // kept, so a rewritten file carries one row per noted song; a
         // `BTreeMap` keeps the lines in id order so the file is stable. A
         // conditional line, like `resume-<id>=`: an empty map writes none,
-        // so its absence is the no-notes documentation.
-        for (id, note) in self.notes.iter() {
-            text.push_str("note-");
-            text.push_str(&one_line(id));
-            text.push('=');
-            text.push_str(&one_line(note));
-            text.push('\n');
-        }
+        // so its absence is the no-notes documentation. Cached like the
+        // saved-list block above while the shared note map is unchanged.
+        let notes = cached_segment(&self.notes, &NOTES_SEGMENT, || {
+            #[cfg(test)]
+            NOTE_SEGMENT_RENDERS.with(|count| count.set(count.get() + 1));
+            let mut segment = String::new();
+            for (id, note) in self.notes.iter() {
+                segment.push_str("note-");
+                segment.push_str(&one_line(id));
+                segment.push('=');
+                segment.push_str(&one_line(note));
+                segment.push('\n');
+            }
+            segment
+        });
+        text.push_str(&notes);
         // One line for the signed-out Recently Played list, beside the saved
         // lists it shares the id-list shape with: ids only (an id is a
         // catalog id or a `song-N`-shaped sample id), no name, so no `:`

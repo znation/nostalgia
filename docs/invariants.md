@@ -2942,7 +2942,11 @@ handled by
 launch size, batches in the `iced::window::size` query.
 `settings::file_store::FileStore`'s `SettingsWriter` impl creates the parent directory, renders
 the snapshot once (`Settings::to_text`), refuses it through `oversized_settings_save_report` when
-it exceeds `MAX_SETTINGS_BYTES`, serializes its read-merge-write through `SettingsLock::acquire`,
+it exceeds `MAX_SETTINGS_BYTES`, serializes its read-merge-write through `SettingsLock::acquire`;
+`Settings::to_text` renders the note and saved-list blocks once per shared `Arc` value (a
+thread-local segment cache stores only the rendered text and a `Weak` key), so the per-second
+resume-position saves do not rescan every note and saved id, while replacing either shared value
+re-renders that block,
 stages the text with `write_atomically`, and on a failed create
 or write logs a line naming the path, the OS
 error, what the user loses (settings return to their defaults, or the changes since the last saved
@@ -2993,6 +2997,7 @@ arm those controls press.
 - `restore_view_opens_the_saved_list` (in `src/ui/tests/settings_tests.rs`)
 - `session_ready_refetches_only_the_flat_list_showing` (in `src/ui/tests/settings_tests.rs`)
 - `to_text_round_trips_every_field` (in `src/settings/tests.rs`)
+- `repeated_renders_reuse_the_saved_list_and_note_segments` (in `src/settings/tests.rs`)
 - `music_kit_user_token_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)
 - `window_position_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)
 - `playlist_window_state_round_trips_and_ignores_malformed_values` (in `src/settings/tests.rs`)

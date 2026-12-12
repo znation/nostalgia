@@ -101,6 +101,7 @@ impl Settings {
         if value.is_empty() {
             return false;
         }
+        super::encode::invalidate_notes_segment();
         Arc::make_mut(&mut self.notes).insert(id.to_string(), value.to_string());
         true
     }
@@ -147,6 +148,7 @@ impl Settings {
         if song_ids.is_empty() {
             return false;
         }
+        super::encode::invalidate_saved_playlists_segment();
         Arc::make_mut(&mut self.saved_playlists).push(SavedPlaylist {
             name: name.to_string(),
             song_ids,

@@ -1614,6 +1614,82 @@ fn a_later_resume_line_replaces_an_earlier_one_for_the_same_id() {
     );
 }
 
+// A steady save rewrites the snapshot every second for a new resume position,
+// so the blocks that grow with the library — saved lists and notes — are
+// rendered once per shared value instead of once per save. Replacing either
+// shared value renders that block again, and the unchanged block is reused.
+#[test]
+fn repeated_renders_reuse_the_saved_list_and_note_segments() {
+    let mut settings = Settings::default();
+    settings.set_saved_playlists(vec![SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: vec!["song-1".to_string(), "song-2".to_string()],
+    }]);
+    settings.set_notes(BTreeMap::from([(
+        "song-1".to_string(),
+        "Great take".to_string(),
+    )]));
+
+    let saved_before = crate::settings::text::saved_playlist_segment_render_count();
+    let notes_before = crate::settings::text::note_segment_render_count();
+    let first = settings.to_text();
+    assert_eq!(
+        crate::settings::text::saved_playlist_segment_render_count(),
+        saved_before + 1
+    );
+    assert_eq!(
+        crate::settings::text::note_segment_render_count(),
+        notes_before + 1
+    );
+
+    assert_eq!(settings.to_text(), first, "a repeated render is unchanged");
+    assert_eq!(
+        crate::settings::text::saved_playlist_segment_render_count(),
+        saved_before + 1,
+        "the unchanged saved-list block is reused"
+    );
+    assert_eq!(
+        crate::settings::text::note_segment_render_count(),
+        notes_before + 1,
+        "the unchanged note block is reused"
+    );
+
+    settings.set_notes(BTreeMap::from([
+        ("song-1".to_string(), "Great take".to_string()),
+        ("song-2".to_string(), "Buy this one".to_string()),
+    ]));
+    let changed_notes = settings.to_text();
+    assert!(changed_notes.contains("note-song-2=Buy this one\n"));
+    assert_eq!(
+        crate::settings::text::saved_playlist_segment_render_count(),
+        saved_before + 1,
+        "a changed note map leaves the saved-list block cached"
+    );
+    assert_eq!(
+        crate::settings::text::note_segment_render_count(),
+        notes_before + 2,
+        "a replaced note map renders its block again"
+    );
+
+    settings.set_saved_playlists(vec![SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: vec!["song-3".to_string()],
+    }]);
+    let changed_lists = settings.to_text();
+    assert!(changed_lists.contains("user_playlist=Mix:song-3\n"));
+    assert!(!changed_lists.contains("song-1,song-2"));
+    assert_eq!(
+        crate::settings::text::saved_playlist_segment_render_count(),
+        saved_before + 2,
+        "a replaced saved-list value renders its block again"
+    );
+    assert_eq!(
+        crate::settings::text::note_segment_render_count(),
+        notes_before + 2,
+        "a changed saved-list value leaves the note block cached"
+    );
+}
+
 #[test]
 fn music_kit_user_token_round_trips_and_defaults_to_none() {
     let none = Settings::default();
