@@ -177,9 +177,10 @@ pub(super) fn unusable_key_binding_report(
         ),
         KeyBindingProblem::MalformedKeysym => format!(
             "ignoring settings line {number}: the '{key}' value '{value}' is not a valid \
-             keysym (one character or a named key, optionally prefixed by ctrl+, shift+, \
-             alt+, and logo+), so that action keeps the binding it already had; the other \
-             settings lines still load"
+             keysym (one non-control, non-whitespace character or a named key, optionally \
+             prefixed by ctrl+ (or control+), shift+, alt+, and logo+ (or cmd+), each at most \
+             once), so that action keeps the binding it already had; the other settings \
+             lines still load"
         ),
         KeyBindingProblem::AlreadyClaimed { action } => format!(
             "ignoring settings line {number}: the '{key}' value '{value}' is already \

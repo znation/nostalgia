@@ -42,9 +42,10 @@ pub(crate) struct KeyChord {
 impl KeyChord {
     /// Parse a keysym: at most one `ctrl+`, `shift+`, `alt+`, and `logo+`
     /// prefix (any order) followed by one character or a named key. Returns
-    /// `None` for an empty key, an unknown modifier or key, a repeated `+`, or
-    /// a modifier named twice (`ctrl+ctrl+j`, and `control` or `cmd` count as
-    /// the modifier they alias). A character key is folded to ASCII lowercase,
+    /// `None` for an empty key, an unknown modifier or key, a repeated `+`, a
+    /// modifier named twice (`ctrl+ctrl+j`, and `control` or `cmd` count as
+    /// the modifier they alias), or a key half that is whitespace or a control
+    /// character. A character key is folded to ASCII lowercase,
     /// so `J` and `j` name the same chord (and neither can be saved while the
     /// other is claimed); every parsed chord's [`std::fmt::Display`] form
     /// parses back to the same chord.
@@ -482,11 +483,13 @@ impl Keymap {
 }
 
 /// Parse one keysym's key half: a single character, or a named key spelled
-/// without modifiers.
+/// without modifiers. A character key must be neither whitespace nor a control
+/// character: the settings file stores the chord as text and the panel shows
+/// it, so a raw escape or other control byte must never become a binding.
 fn parse_key(key: &str) -> Option<ChordKey> {
     let mut characters = key.chars();
     if let (Some(character), None) = (characters.next(), characters.next()) {
-        if !character.is_whitespace() {
+        if !character.is_whitespace() && !character.is_control() {
             return Some(ChordKey::Character(character.to_ascii_lowercase()));
         }
         return None;
@@ -623,6 +626,10 @@ mod tests {
             "control+ctrl+j",
             "shift+Shift+j",
             "cmd+logo+j",
+            "\u{7}",
+            "\u{1b}",
+            "\u{7f}",
+            "ctrl+\u{1b}",
         ] {
             assert!(KeyChord::parse(text).is_none(), "{text:?} must not parse");
         }

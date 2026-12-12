@@ -908,10 +908,13 @@ the action names follow the classic keys — `next`, `previous`, `next-album`, `
 `search`, `first-track`, `last-track`, `reverse-browse`, `randomize-browse`, `window-shade`,
 `jump-time`, `stop-after-current`, `remove-all`, `move-browse-selection-up`,
 `move-browse-selection-down`, `about`, `move-row-up`, `move-row-down`, `move-row-to-top`, and
-`move-row-to-bottom` — and a keysym is one character or a named key (`enter`, `backspace`,
+`move-row-to-bottom` — and a keysym is one character that is neither whitespace nor a control
+character, or a named key (`enter`, `backspace`,
 `delete`, `home`, `end`, `pageup`, `pagedown`, `up`, `down`, `left`, `right`, `f1`–`f12`)
 optionally prefixed by `ctrl+`, `shift+`, `alt+`, and `logo+` (for example `key-next=j`,
-`key-volume-up=ctrl+shift+k`); a character keysym is folded to lowercase, so `J` and `j` are the
+`key-volume-up=ctrl+shift+k`). `control+` may spell `ctrl+` and `cmd+` may spell `logo+`, in any
+order, and each modifier may appear at most once; a repeated modifier is malformed. A character
+keysym is folded to ASCII lowercase, so `J` and `j` are the
 same chord. A moved action stops answering its old key, an empty value unbinds
 it (`key-next=`), and an unknown action, malformed keysym, or keysym another override already
 claims is skipped like every other malformed line, with its stderr line naming which rule it
