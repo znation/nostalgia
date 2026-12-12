@@ -780,7 +780,8 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--remove-selected`, `--remove-all`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-selection-up`,
 `--move-selection-down`, `--open-selected`,
-`--open-browse-context`, `--preferences`,
+`--open-browse-context`, `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`,
+`--scroll-page-down`, `--preferences`,
 `--jump-time`, `--jump-file`, `--about`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
@@ -826,7 +827,12 @@ artist, album, playlist, genre, year, or composer, or playing a song — and doe
 selected row, `open-browse-context` opens the context menu for that row exactly like Shift+F10 and
 the `open-browse-context` action, without playing, fetching, or changing the view: it closes any
 other transient panel first, restores a shaded window before the menu draws, and opens nothing
-without a selected row, `back` steps up one browse level exactly like the
+without a selected row, `scroll-top`/`scroll-bottom`/`scroll-page-up`/`scroll-page-down` scroll
+the showing browse list exactly like Home, End, the `Top` button, and Page Up/Page Down: `scroll-top`
+snaps to the first row, `scroll-bottom` to the last, and the page commands scroll one page in the
+matching direction, changing no rows or their order, no selection, no view, no search state, no
+other list, no playback, and no saved setting, and moving nothing while the window is shaded or
+the library section is hidden, `back` steps up one browse level exactly like the
 `Back` button and Backspace — a search's results return to Artists and clear the active search,
 and Artists is a no-op — and `reload-library` refetches the artists list and returns to Artists
 exactly like the `Reload` button and F5, clearing the active search but keeping the typed query
@@ -913,7 +919,8 @@ spaces and punctuation, so a query with spaces must be one quoted argument.
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
 `last-track`, `back-10`, `forward-10`, `remove-selected`, `remove-all`, `reverse-browse`,
 `randomize-browse`, `move-row-up`, `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
-`move-selection-up`, `move-selection-down`, `open-selected`, `open-browse-context`, `back`, and
+`move-selection-up`, `move-selection-down`, `open-selected`, `open-browse-context`, `scroll-top`,
+`scroll-bottom`, `scroll-page-up`, `scroll-page-down`, `back`, and
 `reload-library` take no argument and refuse one in the same usage-error style as a
 malformed `volume` level. `--fade-out` needs one whole number of seconds from 1 to 10: a missing
 value, zero, a value above 10, a fractional or non-numeric value, or a value followed by an extra

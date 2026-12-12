@@ -81,6 +81,10 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::MoveSelectionDown,
         Command::OpenSelected,
         Command::OpenBrowseContext,
+        Command::ScrollTop,
+        Command::ScrollBottom,
+        Command::ScrollPageUp,
+        Command::ScrollPageDown,
     ];
     for command in commands {
         assert_eq!(
@@ -303,6 +307,22 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::OpenBrowseContext.message(),
         Message::OpenBrowseContext
+    ));
+    assert!(matches!(
+        Command::ScrollTop.message(),
+        Message::ScrollBrowseToTop
+    ));
+    assert!(matches!(
+        Command::ScrollBottom.message(),
+        Message::ScrollBrowseToBottom
+    ));
+    assert!(matches!(
+        Command::ScrollPageUp.message(),
+        Message::ScrollBrowsePageUp
+    ));
+    assert!(matches!(
+        Command::ScrollPageDown.message(),
+        Message::ScrollBrowsePageDown
     ));
 }
 
@@ -595,6 +615,10 @@ fn an_unknown_or_malformed_line_is_refused() {
         "move-selection-down now",
         "open-selected now",
         "open-browse-context now",
+        "scroll-top now",
+        "scroll-bottom now",
+        "scroll-page-up now",
+        "scroll-page-down now",
         "searchx",
         "catalog-searchx",
     ] {
@@ -664,6 +688,13 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok open-selected\n", &Command::OpenSelected), None);
     assert_eq!(
         refusal("ok open-browse-context\n", &Command::OpenBrowseContext),
+        None
+    );
+    assert_eq!(refusal("ok scroll-top\n", &Command::ScrollTop), None);
+    assert_eq!(refusal("ok scroll-bottom\n", &Command::ScrollBottom), None);
+    assert_eq!(refusal("ok scroll-page-up\n", &Command::ScrollPageUp), None);
+    assert_eq!(
+        refusal("ok scroll-page-down\n", &Command::ScrollPageDown),
         None
     );
     assert_eq!(

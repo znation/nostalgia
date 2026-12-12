@@ -207,6 +207,19 @@ pub enum Command {
     /// Shift+F10 and the rebindable `open-browse-context` action: no
     /// navigation, no playback, and a no-op with no selected row.
     OpenBrowseContext,
+    /// Snap the showing browse list to its first row, like Home, the `Top`
+    /// button, and the rebindable `scroll-top` action: only the scroll offset
+    /// moves.
+    ScrollTop,
+    /// Snap the showing browse list to its last row, like End and the
+    /// rebindable `scroll-bottom` action: only the scroll offset moves.
+    ScrollBottom,
+    /// Scroll the showing browse list back one page, like Page Up and the
+    /// rebindable `scroll-page-up` action: only the scroll offset moves.
+    ScrollPageUp,
+    /// Scroll the showing browse list forward one page, like Page Down and the
+    /// rebindable `scroll-page-down` action: only the scroll offset moves.
+    ScrollPageDown,
 }
 
 impl Command {
@@ -214,8 +227,9 @@ impl Command {
     /// this spelling (such as `first-track`, `last-track`, `back-10`,
     /// `forward-10`, `reverse-browse`, `randomize-browse`, `move-row-up`,
     /// `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
-    /// `move-selection-up`, `move-selection-down`, `open-selected`, or
-    /// `open-browse-context`), so a client never sends a form the listener
+    /// `move-selection-up`, `move-selection-down`, `open-selected`,
+    /// `open-browse-context`, `scroll-top`, `scroll-bottom`, `scroll-page-up`,
+    /// or `scroll-page-down`), so a client never sends a form the listener
     /// would reject.
     #[must_use]
     pub fn line(&self) -> String {
@@ -281,6 +295,10 @@ impl Command {
             Self::MoveSelectionDown => "move-selection-down".to_string(),
             Self::OpenSelected => "open-selected".to_string(),
             Self::OpenBrowseContext => "open-browse-context".to_string(),
+            Self::ScrollTop => "scroll-top".to_string(),
+            Self::ScrollBottom => "scroll-bottom".to_string(),
+            Self::ScrollPageUp => "scroll-page-up".to_string(),
+            Self::ScrollPageDown => "scroll-page-down".to_string(),
         }
     }
 
@@ -292,7 +310,11 @@ impl Command {
     /// [`Message::MoveSelectedRowDown`], [`Message::MoveSelectedRowToTop`], and
     /// [`Message::MoveSelectedRowToBottom`] are the Alt chords' own messages.
     /// The selection-step messages [`Message::MoveBrowseSelectionUp`] and
-    /// [`Message::MoveBrowseSelectionDown`] are the Ctrl chords' own messages.
+    /// [`Message::MoveBrowseSelectionDown`] are the Ctrl chords' own messages,
+    /// and the scroll messages [`Message::ScrollBrowseToTop`],
+    /// [`Message::ScrollBrowseToBottom`], [`Message::ScrollBrowsePageUp`], and
+    /// [`Message::ScrollBrowsePageDown`] are the Home, End, Page Up, Page Down,
+    /// and `Top` button's own messages.
     #[must_use]
     pub(crate) fn message(&self) -> Message {
         match self {
@@ -363,6 +385,10 @@ impl Command {
             Self::MoveSelectionDown => Message::MoveBrowseSelectionDown,
             Self::OpenSelected => Message::OpenSelected,
             Self::OpenBrowseContext => Message::OpenBrowseContext,
+            Self::ScrollTop => Message::ScrollBrowseToTop,
+            Self::ScrollBottom => Message::ScrollBrowseToBottom,
+            Self::ScrollPageUp => Message::ScrollBrowsePageUp,
+            Self::ScrollPageDown => Message::ScrollBrowsePageDown,
         }
     }
 }
@@ -388,7 +414,9 @@ impl Command {
 /// [`Command::MoveRowDown`], [`Command::MoveRowToTop`],
 /// [`Command::MoveRowToBottom`], [`Command::MoveSelectionUp`],
 /// [`Command::MoveSelectionDown`], [`Command::OpenSelected`],
-/// [`Command::OpenBrowseContext`], [`Command::FadeStop`],
+/// [`Command::OpenBrowseContext`], [`Command::ScrollTop`],
+/// [`Command::ScrollBottom`], [`Command::ScrollPageUp`],
+/// [`Command::ScrollPageDown`], [`Command::FadeStop`],
 /// [`Command::FirstTrack`], [`Command::LastTrack`],
 /// [`Command::RemoveSelected`] and [`Command::RemoveAll`], the relative seeks
 /// [`Command::SeekBack`] and [`Command::SeekForward`], the ten-song jumps
@@ -512,6 +540,10 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "move-selection-down" => Command::MoveSelectionDown,
         "open-selected" => Command::OpenSelected,
         "open-browse-context" => Command::OpenBrowseContext,
+        "scroll-top" => Command::ScrollTop,
+        "scroll-bottom" => Command::ScrollBottom,
+        "scroll-page-up" => Command::ScrollPageUp,
+        "scroll-page-down" => Command::ScrollPageDown,
         "volume" => {
             let Some(value) = parts.next() else {
                 return Err("volume needs a level from 0 to 100".to_string());

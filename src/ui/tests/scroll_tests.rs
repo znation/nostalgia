@@ -121,6 +121,45 @@ fn scroll_browse_page_keys_schedule_page_sized_scrolls() {
     assert!(!state.blocking_lock().is_playing);
 }
 
+// A remote scroll reaches the same message the keys and the Top button
+// publish; it must schedule the same iced scroll and leave the showing list's
+// rows, its selection, the view, and playback alone.
+#[test]
+fn remote_scroll_commands_schedule_the_showing_lists_scrolls() {
+    use crate::ipc::Command;
+
+    let (mut player, state) = test_player();
+    player.artists.items = vec![sample_artist()];
+    let _ = update(&mut player, Message::ArtistSelected { epoch: 0, index: 0 });
+    let rows = player.albums.items.clone();
+    let selection = player.albums.selected();
+
+    futures::executor::block_on(assert_task_snaps_browse_list_to_top(
+        update(&mut player, Command::ScrollTop.message()),
+        "remote scroll-top",
+    ));
+    futures::executor::block_on(assert_task_snaps_browse_list_to_end(
+        update(&mut player, Command::ScrollBottom.message()),
+        "remote scroll-bottom",
+    ));
+    futures::executor::block_on(assert_task_scrolls_browse_list_by(
+        update(&mut player, Command::ScrollPageDown.message()),
+        "remote scroll-page-down",
+        BROWSE_PAGE_HEIGHT,
+    ));
+    futures::executor::block_on(assert_task_scrolls_browse_list_by(
+        update(&mut player, Command::ScrollPageUp.message()),
+        "remote scroll-page-up",
+        -BROWSE_PAGE_HEIGHT,
+    ));
+
+    assert_view(&player, CurrentView::Albums);
+    assert_eq!(player.albums.items, rows);
+    assert_eq!(player.albums.selected(), selection);
+    assert!(state.blocking_lock().current_track.is_none());
+    assert!(!state.blocking_lock().is_playing);
+}
+
 // A pressed row is already in view, so the direct-press path deliberately
 // leaves the list where it is.
 #[test]

@@ -1076,7 +1076,9 @@ row, exactly like the `Top` button, and `End` snaps it to its last row. `Page Up
 `BROWSE_ROW_HEIGHT` rows — in the matching direction, relative to the list's current offset.
 Every one of these keys is a view-scroll operation only: they change no current view, rows or row
 order, selection, typed query, search-active flag, or playback state, and they schedule no fetch
-or playback task. In shade mode, and while the `PL` button has hidden the library section, no
+or playback task. The remote `scroll-top`, `scroll-bottom`, `scroll-page-up`, and
+`scroll-page-down` commands publish these same four messages, so a remote press scrolls the
+showing list exactly like the local control. In shade mode, and while the `PL` button has hidden the library section, no
 browse list is built, so the scroll operation has no target and nothing moves; iced clamps the
 offset at the list's bounds, so paging past either end leaves
 the list at that end and a short list stays put. While the `Search library` box is focused, its
@@ -1096,6 +1098,7 @@ target the stable `views::BROWSE_LIST_ID` that every `views::browse::scrollable_
 **Pinned by.**
 - `scroll_browse_to_bottom_schedules_a_scroll_task` (in `src/ui/tests/scroll_tests.rs`)
 - `scroll_browse_page_keys_schedule_page_sized_scrolls` (in `src/ui/tests/scroll_tests.rs`)
+- `remote_scroll_commands_schedule_the_showing_lists_scrolls` (in `src/ui/tests/scroll_tests.rs`)
 - `shade_mode_builds_no_browse_scroll_target` (in `src/ui/tests/shade_tests.rs`)
 - `toggle_library_panel_hides_and_restores_the_library_section` (in `src/ui/tests/panels_tests.rs`)
 - `message_for_maps_home_and_end_to_browse_scroll` (in `src/ui/shortcuts/tests.rs`)
@@ -1103,7 +1106,8 @@ target the stable `views::BROWSE_LIST_ID` that every `views::browse::scrollable_
 - `shortcut_ignores_chord_modifiers` (in `src/ui/shortcuts/tests.rs`)
 
 **History.** Added with the Home and End keyboard scrolling alongside the existing Top button;
-extended with the Page Up and Page Down one-page scrolling.
+extended with the Page Up and Page Down one-page scrolling, then with the four remote scroll
+commands.
 
 ## Configurable keymap
 
@@ -4977,7 +4981,16 @@ album, playlist, genre, year, or composer or playing a song and doing nothing wi
 while `open-browse-context` opens the selected row's menu through
 `browse::context::open_browse_context`, changing no view or playback, closing another transient
 panel first, restoring a shaded window, and opening nothing without a selection. An argument
-after either is refused by the same extra-argument check. The `quit` command takes no argument,
+after either is refused by the same extra-argument check. The browse-scroll commands `scroll-top`,
+`scroll-bottom`, `scroll-page-up`, and `scroll-page-down` take no argument, parse back from their
+wire lines, and map to `Message::ScrollBrowseToTop`, `Message::ScrollBrowseToBottom`,
+`Message::ScrollBrowsePageUp`, and `Message::ScrollBrowsePageDown` — the same messages Home, End,
+Page Up, Page Down, and the `Top` button publish — so each runs `handlers::browse::scroll` and
+moves only the showing list's scroll offset: snapping to the first or last row, or scrolling one
+`views::BROWSE_PAGE_HEIGHT` page in the matching direction, with the rows, selection, view, search
+state, other lists, playback, and settings unchanged, and nothing moving while the window is
+shaded or the library section is hidden. An argument after any of them is refused by the same
+extra-argument check. The `quit` command takes no argument,
 parses back from its wire line `quit`, and maps to `Message::CloseWindow` — the same message the title bar's
 `✕` publishes — so a remote quit exits through the existing close path. Its `ok quit` reply is
 written before `Message::CloseWindow` is queued, so a client never reports a refusal for a player

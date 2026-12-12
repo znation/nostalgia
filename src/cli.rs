@@ -95,6 +95,7 @@ Remote control (sent to the running player):
   --move-row-up, --move-row-down, --move-row-to-top, --move-row-to-bottom
   --move-selection-up, --move-selection-down
   --open-selected, --open-browse-context
+  --scroll-top, --scroll-bottom, --scroll-page-up, --scroll-page-down
   --file-info, --preferences
   --jump-time, --jump-file, --about
   --repeat, --shuffle, --always-on-top
@@ -159,6 +160,10 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--move-selection-down" => CliAction::Remote(Command::MoveSelectionDown),
         "--open-selected" => CliAction::Remote(Command::OpenSelected),
         "--open-browse-context" => CliAction::Remote(Command::OpenBrowseContext),
+        "--scroll-top" => CliAction::Remote(Command::ScrollTop),
+        "--scroll-bottom" => CliAction::Remote(Command::ScrollBottom),
+        "--scroll-page-up" => CliAction::Remote(Command::ScrollPageUp),
+        "--scroll-page-down" => CliAction::Remote(Command::ScrollPageDown),
         "--library" => CliAction::Remote(Command::LibraryPanel),
         "--options" => CliAction::Remote(Command::OptionsMenu),
         "--sort-menu" => CliAction::Remote(Command::SortMenu),
@@ -631,6 +636,22 @@ mod tests {
             CliAction::Remote(Command::OpenBrowseContext)
         );
         assert_eq!(
+            run(&["--scroll-top"]),
+            CliAction::Remote(Command::ScrollTop)
+        );
+        assert_eq!(
+            run(&["--scroll-bottom"]),
+            CliAction::Remote(Command::ScrollBottom)
+        );
+        assert_eq!(
+            run(&["--scroll-page-up"]),
+            CliAction::Remote(Command::ScrollPageUp)
+        );
+        assert_eq!(
+            run(&["--scroll-page-down"]),
+            CliAction::Remote(Command::ScrollPageDown)
+        );
+        assert_eq!(
             run(&["--library"]),
             CliAction::Remote(Command::LibraryPanel)
         );
@@ -1003,6 +1024,34 @@ mod tests {
             }
         );
         assert_eq!(
+            run(&["--scroll-top", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--scroll-top".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--scroll-bottom", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--scroll-bottom".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--scroll-page-up", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--scroll-page-up".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--scroll-page-down", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--scroll-page-down".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
             run(&["--next", "now"]),
             CliAction::ExtraArgument {
                 flag: "--next".into(),
@@ -1348,6 +1397,10 @@ mod tests {
             "--move-selection-down",
             "--open-selected",
             "--open-browse-context",
+            "--scroll-top",
+            "--scroll-bottom",
+            "--scroll-page-up",
+            "--scroll-page-down",
             "--file-info",
             "--preferences",
             "--jump-time",
