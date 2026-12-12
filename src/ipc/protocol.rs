@@ -190,14 +190,24 @@ pub enum Command {
     /// Move the showing list's selected row to its last row, like
     /// Alt+Shift+Down and the rebindable `move-row-to-bottom` action.
     MoveRowToBottom,
+    /// Open the showing browse list's selected row, like the `Open` button,
+    /// Enter, and the rebindable `open-selected` action: drill into an artist,
+    /// album, playlist, genre, year, or composer, or play a song, and a no-op
+    /// with no selected row.
+    OpenSelected,
+    /// Open the context menu for the showing browse list's selected row, like
+    /// Shift+F10 and the rebindable `open-browse-context` action: no
+    /// navigation, no playback, and a no-op with no selected row.
+    OpenBrowseContext,
 }
 
 impl Command {
     /// The canonical wire line for this command: the listener parses exactly
     /// this spelling (such as `first-track`, `last-track`, `back-10`,
     /// `forward-10`, `reverse-browse`, `randomize-browse`, `move-row-up`,
-    /// `move-row-down`, `move-row-to-top`, or `move-row-to-bottom`), so a client
-    /// never sends a form the listener would reject.
+    /// `move-row-down`, `move-row-to-top`, `move-row-to-bottom`, `open-selected`,
+    /// or `open-browse-context`), so a client never sends a form the listener
+    /// would reject.
     #[must_use]
     pub fn line(&self) -> String {
         match self {
@@ -258,6 +268,8 @@ impl Command {
             Self::MoveRowDown => "move-row-down".to_string(),
             Self::MoveRowToTop => "move-row-to-top".to_string(),
             Self::MoveRowToBottom => "move-row-to-bottom".to_string(),
+            Self::OpenSelected => "open-selected".to_string(),
+            Self::OpenBrowseContext => "open-browse-context".to_string(),
         }
     }
 
@@ -334,6 +346,8 @@ impl Command {
             Self::MoveRowDown => Message::MoveSelectedRowDown,
             Self::MoveRowToTop => Message::MoveSelectedRowToTop,
             Self::MoveRowToBottom => Message::MoveSelectedRowToBottom,
+            Self::OpenSelected => Message::OpenSelected,
+            Self::OpenBrowseContext => Message::OpenBrowseContext,
         }
     }
 }
@@ -357,7 +371,8 @@ impl Command {
 /// [`Command::EqAuto`], [`Command::ReverseBrowse`],
 /// [`Command::RandomizeBrowse`], [`Command::MoveRowUp`],
 /// [`Command::MoveRowDown`], [`Command::MoveRowToTop`],
-/// [`Command::MoveRowToBottom`], [`Command::FadeStop`],
+/// [`Command::MoveRowToBottom`], [`Command::OpenSelected`],
+/// [`Command::OpenBrowseContext`], [`Command::FadeStop`],
 /// [`Command::FirstTrack`], [`Command::LastTrack`],
 /// [`Command::RemoveSelected`] and [`Command::RemoveAll`], the relative seeks
 /// [`Command::SeekBack`] and [`Command::SeekForward`], the ten-song jumps
@@ -477,6 +492,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "move-row-down" => Command::MoveRowDown,
         "move-row-to-top" => Command::MoveRowToTop,
         "move-row-to-bottom" => Command::MoveRowToBottom,
+        "open-selected" => Command::OpenSelected,
+        "open-browse-context" => Command::OpenBrowseContext,
         "volume" => {
             let Some(value) = parts.next() else {
                 return Err("volume needs a level from 0 to 100".to_string());

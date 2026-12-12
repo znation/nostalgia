@@ -777,7 +777,8 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
 `--eq-auto`, `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`,
 `--remove-selected`, `--remove-all`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
-`--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--preferences`,
+`--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--open-selected`,
+`--open-browse-context`, `--preferences`,
 `--jump-time`, `--jump-file`, `--about`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
@@ -812,7 +813,13 @@ list's selected row one place or to the first or last row exactly like Alt+Up, A
 Alt+Shift+Up, and Alt+Shift+Down: one-shot and local, keeping the moved row selected and revealed,
 reordering only that list's loaded rows, and leaving the current view, the search state, the
 other lists, playback, and settings unchanged, and a no-op without a selection, at the edge the
-move would pass, or on a loading or failed list, `back` steps up one browse level exactly like the
+move would pass, or on a loading or failed list, `open-selected` opens the showing list's selected
+row exactly like the `Open` button, Enter, and the `open-selected` action — drilling into an
+artist, album, playlist, genre, year, or composer, or playing a song — and does nothing with no
+selected row, `open-browse-context` opens the context menu for that row exactly like Shift+F10 and
+the `open-browse-context` action, without playing, fetching, or changing the view: it closes any
+other transient panel first, restores a shaded window before the menu draws, and opens nothing
+without a selected row, `back` steps up one browse level exactly like the
 `Back` button and Backspace — a search's results return to Artists and clear the active search,
 and Artists is a no-op — and `reload-library` refetches the artists list and returns to Artists
 exactly like the `Reload` button and F5, clearing the active search but keeping the typed query
@@ -899,7 +906,7 @@ spaces and punctuation, so a query with spaces must be one quoted argument.
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
 `last-track`, `back-10`, `forward-10`, `remove-selected`, `remove-all`, `reverse-browse`,
 `randomize-browse`, `move-row-up`, `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
-`back`, and
+`open-selected`, `open-browse-context`, `back`, and
 `reload-library` take no argument and refuse one in the same usage-error style as a
 malformed `volume` level. `--fade-out` needs one whole number of seconds from 1 to 10: a missing
 value, zero, a value above 10, a fractional or non-numeric value, or a value followed by an extra

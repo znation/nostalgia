@@ -279,7 +279,8 @@ first or last row, or on a loading or failed list. Only a matching epoch and an
 in-range index can select, so a press rendered from a replaced list is a no-op. A second press on
 the row that is already selected, the `Open` button, or a plain or Shift-held Enter key press
 dispatches the existing artist/album/track/playlist open action, so a double-click reaches the same
-drill-in or playback on its second press; with no selected row, Enter is a no-op that schedules no
+drill-in or playback on its second press; the remote `open-selected` command publishes the same
+message; with no selected row, Enter is a no-op that schedules no
 fetch or playback task. The search box's own Enter is captured by its `TextInput::on_submit` and
 remains `Message::SearchSubmitted` (the keyboard subscription delivers a shortcut only when no
 widget captured its event, apart from Alt+O, which the root `OptionsShortcut` wrapper discards
@@ -306,7 +307,8 @@ in `src/ui/browse.rs`, and by `sort_rows_by_text`, `reverse_rows`, `shuffle_rows
 `browse::selection::select_row` and `browse::selection::open_selected` in
 `src/ui/handlers/browse/selection.rs` route the two messages and share `selection::open_row`, which emits the existing `ArtistSelected`,
 `AlbumSelected`, `TrackSelected`, or `PlaylistSelected` message; `shortcuts::message_for` maps a
-plain or Shift-held Enter key press to `Message::OpenSelected`. `style::playlist_row_style` in
+plain or Shift-held Enter key press to `Message::OpenSelected`, and `Command::OpenSelected.message`
+maps the remote command to it. `style::playlist_row_style` in
 `src/ui/style.rs` paints an ordinary row's green text over the flat hover/press face ladder, and
 `views::browse::rows::browse_row_style` adds the selected bar and white playing/selected text.
 `views::browse::rows::scrollable_list` puts `Message::SelectRow { epoch, index }` on every row
@@ -847,7 +849,8 @@ guard rejects a press rendered from a replaced list or an out-of-range row, and 
 and opens nothing (it schedules no task). The menu is a transient panel: opening it closes every
 other transient panel, a right press on another row moves it, opening any other panel closes it, and
 Escape, its `Close` row, and a backdrop click close it without running an action. The keyboard route,
-`Message::OpenBrowseContext` (Shift+F10 by default through the `open-browse-context` action), reads
+`Message::OpenBrowseContext` (Shift+F10 by default through the `open-browse-context` action, and
+the remote `open-browse-context` command), reads
 the showing list's current selection and epoch and hands them to the same `browse_row_context` arm,
 so it opens the same menu for the selected row on every level, closes another panel first, and is a
 no-op scheduling no task when the list has no selected row; because the chord can fire while shaded,
@@ -4952,7 +4955,16 @@ reorders only the showing list's loaded rows, bumps that list's epoch, keeps the
 and reveals it, and leaves the current view, the search state, the other lists, playback, and
 settings alone; no selection, the edge a one-place move would pass, a loading or failed list, and a
 repeat at an edge are no-ops. An argument after any of them is refused by the same extra-argument
-check. The `quit` command takes no argument,
+check. The browse-open commands
+`open-selected` and `open-browse-context` take no argument, parse back from their wire lines, and
+map to `Message::OpenSelected` and `Message::OpenBrowseContext` — the same messages the `Open`
+button and Enter and Shift+F10 publish — so each runs the same handler: `open-selected` opens the
+showing list's selected row through `browse::selection::open_selected`, drilling into an artist,
+album, playlist, genre, year, or composer or playing a song and doing nothing without a selection,
+while `open-browse-context` opens the selected row's menu through
+`browse::context::open_browse_context`, changing no view or playback, closing another transient
+panel first, restoring a shaded window, and opening nothing without a selection. An argument
+after either is refused by the same extra-argument check. The `quit` command takes no argument,
 parses back from its wire line `quit`, and maps to `Message::CloseWindow` — the same message the title bar's
 `✕` publishes — so a remote quit exits through the existing close path. Its `ok quit` reply is
 written before `Message::CloseWindow` is queued, so a client never reports a refusal for a player
@@ -5069,6 +5081,8 @@ CLI flags.
 - `remote_seek_steps_seek_like_the_arrows` (in `src/ui/tests/transport_tests.rs`)
 - `remote_first_and_last_track_jump_like_ctrl_z_and_ctrl_b` (in `src/ui/tests/stepping_tests.rs`)
 - `remote_back_steps_up_like_the_back_button` (in `src/ui/tests/browse_tests.rs`)
+- `remote_open_selected_opens_the_selected_song` (in `src/ui/tests/browse_tests.rs`)
+- `remote_open_browse_context_opens_the_menu_for_the_selected_row` (in `src/ui/tests/browse_context_tests.rs`)
 - `remote_reload_library_returns_to_artists_and_refetches` (in `src/ui/tests/flat_lists_tests.rs`)
 - `remote_reverse_flips_the_showing_list` (in `src/ui/tests/reverse_tests.rs`)
 - `remote_randomize_shuffles_the_showing_list` (in `src/ui/tests/randomize_tests.rs`)

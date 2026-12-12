@@ -93,6 +93,7 @@ Remote control (sent to the running player):
   --remove-selected, --remove-all
   --reverse-browse, --randomize-browse
   --move-row-up, --move-row-down, --move-row-to-top, --move-row-to-bottom
+  --open-selected, --open-browse-context
   --file-info, --preferences
   --jump-time, --jump-file, --about
   --repeat, --shuffle, --always-on-top
@@ -153,6 +154,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--move-row-down" => CliAction::Remote(Command::MoveRowDown),
         "--move-row-to-top" => CliAction::Remote(Command::MoveRowToTop),
         "--move-row-to-bottom" => CliAction::Remote(Command::MoveRowToBottom),
+        "--open-selected" => CliAction::Remote(Command::OpenSelected),
+        "--open-browse-context" => CliAction::Remote(Command::OpenBrowseContext),
         "--library" => CliAction::Remote(Command::LibraryPanel),
         "--options" => CliAction::Remote(Command::OptionsMenu),
         "--sort-menu" => CliAction::Remote(Command::SortMenu),
@@ -609,6 +612,14 @@ mod tests {
             CliAction::Remote(Command::MoveRowToBottom)
         );
         assert_eq!(
+            run(&["--open-selected"]),
+            CliAction::Remote(Command::OpenSelected)
+        );
+        assert_eq!(
+            run(&["--open-browse-context"]),
+            CliAction::Remote(Command::OpenBrowseContext)
+        );
+        assert_eq!(
             run(&["--library"]),
             CliAction::Remote(Command::LibraryPanel)
         );
@@ -949,6 +960,20 @@ mod tests {
             run(&["--move-row-to-bottom", "now"]),
             CliAction::ExtraArgument {
                 flag: "--move-row-to-bottom".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--open-selected", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--open-selected".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--open-browse-context", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--open-browse-context".into(),
                 extra: "now".into(),
             }
         );
@@ -1294,6 +1319,8 @@ mod tests {
             "--move-row-down",
             "--move-row-to-top",
             "--move-row-to-bottom",
+            "--open-selected",
+            "--open-browse-context",
             "--file-info",
             "--preferences",
             "--jump-time",

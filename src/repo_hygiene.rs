@@ -178,6 +178,8 @@ mod tests {
             "--move-row-down",
             "--move-row-to-top",
             "--move-row-to-bottom",
+            "--open-selected",
+            "--open-browse-context",
             "--file-info",
             "--preferences",
             "--jump-time",

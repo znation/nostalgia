@@ -155,6 +155,30 @@ async fn open_selected_opens_the_selected_song() {
     assert!(state.is_playing);
 }
 
+// The remote twin of the Open button: `--open-selected` must dispatch the
+// same row-open message the local message does, with the selection, view, and
+// fetch state unchanged.
+#[test]
+fn remote_open_selected_opens_the_selected_song() {
+    let (mut player, _state) = test_player();
+    seed_browse_lists(&mut player);
+    player.current_view = CurrentView::Songs;
+    player.songs.loading = false;
+    let epoch = player.songs.epoch;
+    assert_message_schedules_no_work(&mut player, Message::SelectRow { epoch, index: 0 });
+
+    let task = update(&mut player, crate::ipc::Command::OpenSelected.message());
+    let opened = futures::executor::block_on(task_output(task, "remote open selected song"));
+    match &opened {
+        Message::TrackSelected { epoch: e, index: 0 } if *e == epoch => {}
+        other => panic!("the remote open must dispatch the selected song: {other:?}"),
+    }
+
+    assert_eq!(player.songs.selected(), Some(0));
+    assert_view(&player, CurrentView::Songs);
+    assert!(!player.songs.loading);
+}
+
 // The Open button opens whatever row the showing list has selected, not only
 // a song: docs/usage.md promises it drills into an artist, album, playlist, or
 // genre exactly as a second row press does. `open_selected` resolves the

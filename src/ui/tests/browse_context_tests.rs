@@ -983,6 +983,34 @@ fn open_browse_context_opens_the_menu_for_the_selected_row_without_navigating() 
     assert!(!player.songs.loading);
 }
 
+// The remote twin of Shift+F10: `--open-browse-context` must open the same
+// menu for the selected row without navigating or changing the selection.
+#[test]
+fn remote_open_browse_context_opens_the_menu_for_the_selected_row() {
+    let (mut player, _state) = test_player();
+    let epoch = songs_view(&mut player);
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    assert_eq!(player.songs.selected(), Some(1));
+
+    let task = update(
+        &mut player,
+        crate::ipc::Command::OpenBrowseContext.message(),
+    );
+
+    assert_no_task(task);
+    assert!(
+        player.browse_context_open,
+        "the remote route must open the menu"
+    );
+    assert_eq!(
+        player.songs.selected(),
+        Some(1),
+        "the remote route must keep the selection it opens on"
+    );
+    assert_eq!(player.current_view, CurrentView::Songs);
+    assert!(!player.songs.loading);
+}
+
 #[test]
 fn open_browse_context_follows_the_moved_selection() {
     let (mut player, _state) = test_player();
