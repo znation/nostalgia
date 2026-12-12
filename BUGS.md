@@ -93,26 +93,6 @@ The re-fire is structural, not chance: `applyStageFixUp` in `src/run/run-stage.t
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
-### The sign-in success re-clear drops a remote playlist id a save recorded during the flow, and its test pins the opposite (found by the dedupe role 2026-12-12)
-
-**Symptom.** `make check` fails at `src/ui/tests/sign_in_tests.rs:352`:
-`a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save` expects
-`saved_playlist_remotes["Morning Drive"]` to be `Some("playlist-9")` after a
-successful re-sign-in, but the handler leaves it `None`.
-
-**Reproduce.** `make test-one TEST=a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save`
-fails on main's tip (the test is unchanged by this run's dedupe edits).
-
-**Cause.** Two merged commits disagree about a mid-flow save. `2dbf6265` added
-the test: the success arm drops `saved_playlist_remotes_before_sign_in` and the
-snapshot restore, while an id a save wrote during the flow survives. `6a8f1f1d`
-then added `player.saved_playlist_remotes.clear()` to the `Ok` arm of
-`sign_in_again_finished` (`src/ui/handlers/browse/sign_in.rs`) to drop ids the
-previous account's session recorded while the flow waited — which also drops
-the flow's save the test expects. Decide which behavior is intended; if the
-security clear is, update the test's expectation and comment to match. Update
-`docs/invariants.md` if its sign-in section pins either contract.
-
 ## Fixed
 
 ### A play committed while the boot's signed-out Recently Played restore was in flight was saved as the list's oldest (found in the latent-bug hunt) — fixed 2026-12-11 by the bugfix role

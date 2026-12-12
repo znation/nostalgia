@@ -5,6 +5,37 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### The sign-in success re-clear drops a remote playlist id a save recorded during the flow, and its test pins the opposite (found by the dedupe role 2026-12-12) — fixed 2026-12-12 by the bugfix role
+
+**Symptom.** `make check` fails at `src/ui/tests/sign_in_tests.rs:352`:
+`a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save` expects
+`saved_playlist_remotes["Morning Drive"]` to be `Some("playlist-9")` after a
+successful re-sign-in, but the handler leaves it `None`.
+
+**Reproduce.** `make test-one TEST=a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save`
+fails on main's tip (the test is unchanged by this run's dedupe edits).
+
+**Cause.** Two merged commits disagree about a mid-flow save. `2dbf6265` added
+the test: the success arm drops `saved_playlist_remotes_before_sign_in` and the
+snapshot restore, while an id a save wrote during the flow survives. `6a8f1f1d`
+then added `player.saved_playlist_remotes.clear()` to the `Ok` arm of
+`sign_in_again_finished` (`src/ui/handlers/browse/sign_in.rs`) to drop ids the
+previous account's session recorded while the flow waited — which also drops
+the flow's save the test expects.
+
+**Fix.** The security clear is the intended behavior, and `docs/invariants.md`'s
+account-bound remote-id guarantee already pins it: the previous session stays
+stored while the flow waits, so a mid-flow save records its playlist id under
+that account, and the id must not reach the fresh account. The test now pins
+that outcome — the map is empty after success and the success's save point
+persists the cleared map — and is renamed from
+`a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save` to
+`a_successful_re_sign_in_drops_the_snapshot_and_the_flows_recorded_id`;
+`docs/invariants.md`'s Pinned by list names the new test. Every local list keeps
+its saved songs and is saved again against the fresh session on its next write.
+
+**Validation gap:** none — the failing test reproduced the disagreement before the change, and the corrected test passes after it.
+
 ### `ui::tests::sign_in_tests::a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save` fails on main, so `make check` exits 2 (found by the feature role 2026-12-12) — fixed 2026-12-12 by the bugfix role
 
 **Symptom.** On the current main tip, `make check` ends with
