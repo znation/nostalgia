@@ -20,10 +20,12 @@
 //! selection message resolves through `select`/`select_row`, so a stale epoch
 //! cannot select the wrong row.
 //!
-//! The row-order operations (Sort, reverse, shuffle, move one place, and the
-//! restore to library order) and the permutation helpers they share live in
-//! the `ordering` submodule, beside the state machine they reorder. The state
-//! machine's own unit tests live in the `tests` submodule.
+//! The reversible row-order operations (Sort, reverse, shuffle, move one
+//! place, and the restore to library order) and the permutation helpers they
+//! share live in the `ordering` submodule; the destructive removals (Remove
+//! selected, Remove all, Remove duplicates, and Crop) live beside it in the
+//! `removal` submodule. Both sit beside the state machine they change. The
+//! state machine's own unit tests live in the `tests` submodule.
 
 use std::sync::{
     Arc,
@@ -33,6 +35,7 @@ use std::sync::{
 use super::loading::RequestGeneration;
 
 pub(super) mod ordering;
+mod removal;
 
 /// One browse level's rows plus the state that guards them.
 pub(super) struct BrowseList<T> {
@@ -70,8 +73,9 @@ pub(super) struct BrowseList<T> {
     /// [`Self::move_selected_to_edge`]) set it; every transition that
     /// changes the rows ([`Self::replace_rows`], [`Self::clear`], [`Self::fail`])
     /// or their order ([`Self::sort_rows_by_text`], [`Self::reverse_rows`],
-    /// [`Self::shuffle_rows`]) drops it, as do the row removals
-    /// [`Self::remove_selected_row`] and [`Self::remove_all_rows`], because
+    /// [`Self::shuffle_rows`]) drops it, as do the row removals in
+    /// `removal.rs` ([`Self::remove_selected_row`] and
+    /// [`Self::remove_all_rows`]), because
     /// the index it stores names a row in the previous list or order.
     /// [`Self::restore_library_order`] instead remaps it to the row's restored
     /// position, so a parent list keeps the row Back returns to selected. The

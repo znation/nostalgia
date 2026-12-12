@@ -1053,7 +1053,7 @@ request. Like Delete and Clear it is a no-op outside `CurrentView::Songs`.
 **Enforced by.** `BrowseList::remove_selected_row`, `BrowseList::remove_row_at`,
 `BrowseList::remove_all_rows`, `BrowseList::remove_duplicate_rows`, and
 `BrowseList::retain_selected_row` in
-`src/ui/browse/ordering.rs`,
+`src/ui/browse/removal.rs`,
 `save_list::remove_saved_list_song`, `save_list::remove_saved_list_duplicates`, and
 `save_list::retain_saved_list_song` in
 `src/ui/handlers/save_list/manage.rs`,
