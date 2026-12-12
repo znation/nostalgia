@@ -702,8 +702,11 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 ## Signed-out Recently Played
 
 **Guarantee.** While no MusicKit session is stored, the Recently Played button shows the songs
-whose plays committed this run, newest first, numbered like every other song list, refreshed on
-every reopen; with nothing played yet — and after a relaunch until the saved list's restore
+whose plays committed while no session was stored, newest first, numbered like every other song
+list, refreshed on every reopen. A play committed while a session was stored never enters this
+list or the `recently_played=` line: it belongs to that account's own Recently Played reply, so a
+sign-out (or a later account) cannot see the previous account's listening history; with nothing
+played yet — and after a relaunch until the saved list's restore
 answers — it shows the service seam's sample stand-in instead, and the answer restates a
 showing Recently Played list from the restored rows (a boot fetch's reply that lands afterwards
 is superseded and dropped). A committed play whose track is
@@ -742,7 +745,8 @@ restore, and once a session is stored any later sign-in path drops the restored 
 history's `HISTORY_LIMIT` cap;
 `transport::PlayedSongs::restore` walks the saved-reply rows oldest first through `record`, so
 replays dedupe and the cap holds mid-restore;
-`handlers::playback::track_played`'s committed arm records only a track the showing list names;
+`handlers::playback::track_played`'s committed arm records only a track the showing list names,
+and only while no session is stored;
 `handlers::playback::resolve::resolve_recently_played` resolves the seed only when no session is stored
 and the seed is non-empty, and never re-issues at `session_ready`;
 `handlers::playback::resolve::recently_played_resolved` skips a restore whose session landed under it,
@@ -769,6 +773,7 @@ non-empty, and fetches otherwise.
 - `played_songs_restore_keeps_a_play_committed_mid_restore_newest` (in `src/ui/transport/recently_played.rs`)
 - `played_songs_restore_honors_the_history_limit` (in `src/ui/transport/recently_played.rs`)
 - `recently_played_resolved_keeps_a_play_committed_mid_restore_newest` (in `src/ui/tests/recently_played_tests.rs`)
+- `a_signed_in_play_is_not_recorded_in_the_signed_out_history` (in `src/ui/tests/recently_played_tests.rs`)
 - `recently_played_line_round_trips_and_skips_the_malformed_values` (in `src/settings/tests.rs`)
 - `a_bloated_recently_played_line_keeps_only_the_newest_ids` (in `src/settings/tests.rs`)
 - `a_full_recently_played_list_the_player_wrote_survives_the_parse` (in `src/settings/tests.rs`)

@@ -1,5 +1,7 @@
-//! The signed-out Recently Played list: the songs whose plays committed this
-//! run. Kept apart from the sibling `history` (Shuffle's Previous walk)
+//! The signed-out Recently Played list: the songs whose plays committed while
+//! no session was stored. A play under an account stays in the service's own
+//! Recently Played reply, so one account's history cannot enter this local
+//! list. Kept apart from the sibling `history` (Shuffle's Previous walk)
 //! because these rows are whole songs, not track ids, and the list is
 //! persisted to the settings file and restored at the next launch.
 
@@ -7,8 +9,8 @@ use crate::library::Song;
 
 use super::history::HISTORY_LIMIT;
 
-/// The songs whose plays committed this run, in play order, for the
-/// signed-out Recently Played list.
+/// The songs whose plays committed while no session was stored, in play
+/// order, for the signed-out Recently Played list.
 ///
 /// [`Self::record`] moves a row whose id is already listed to the back, so a
 /// replay never duplicates a song, and drops the oldest rows past

@@ -266,6 +266,39 @@ fn a_played_track_absent_from_the_showing_list_adds_no_played_row() {
     assert!(player.recently_played.loading);
 }
 
+// A play made while an account is signed in is not the signed-out list's
+// history: it is recorded only by the service's own Recently Played list, so
+// the local rows stay empty and a later sign-out cannot show the previous
+// account's plays. A play made with no session still records normally.
+#[test]
+fn a_signed_in_play_is_not_recorded_in_the_signed_out_history() {
+    let (mut player, state) = test_player();
+    player
+        .apple_music_service
+        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
+        .expect("the stub sign-in must store its session");
+    player.songs.items = stepping_songs();
+
+    record_a_play(&mut player, &state, "song-1");
+
+    assert!(
+        player.played_songs.is_empty(),
+        "a signed-in play must not enter the signed-out Recently Played list"
+    );
+
+    // Signing out does not turn the account's play into local history either.
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(&mut player, Message::SignOut);
+    assert!(player.played_songs.is_empty());
+
+    // With the session gone, a new play is local history again.
+    record_a_play(&mut player, &state, "song-2");
+    assert_eq!(
+        player.played_songs.newest_first_ids(),
+        vec!["song-2".to_string()]
+    );
+}
+
 // With a stored session, reopening Recently Played ignores the played rows
 // and fetches the service's list as before: with a session stored, the
 // service's REST client answers, so the stub reply's rows replace the
@@ -288,8 +321,6 @@ fn signed_in_recently_played_still_fetches_the_service_list() {
     let mut player = WinampPlayer::new(state.clone(), service);
     player.current_view = CurrentView::RecentlyPlayed;
     let _ = update(&mut player, Message::RecentlyPlayedLoaded(stepping_songs()));
-    record_a_play(&mut player, &state, "song-1");
-    assert!(!player.played_songs.is_empty());
 
     // A committed `TrackPlayed` locks the shared state, so the fetch reply
     // runs on the executor instead of an async test's runtime.

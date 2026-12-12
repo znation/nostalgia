@@ -236,8 +236,11 @@ pub(in crate::ui) struct WinampPlayer {
     /// Previous retraces it, and a list that no longer shows the previous
     /// entry falls back to sequential stepping.
     pub(in crate::ui) play_history: transport::PlayHistory,
-    /// The songs whose plays committed this run, for the signed-out
-    /// Recently Played list. A committed `TrackPlayed` records the song; the
+    /// The songs whose plays committed while no session was stored, for the
+    /// signed-out Recently Played list. A committed `TrackPlayed` records the
+    /// song only while signed out; a play under a session belongs to that
+    /// account's own Recently Played reply, so the previous account's history
+    /// cannot surface here after a sign-out. The
     /// list saves back through `persist_settings_if_changed` (the
     /// `recently_played=` line) and a launch's saved rows restore through
     /// the boot's `ResolveRecentlyPlayed`. Between the boot and the restore's

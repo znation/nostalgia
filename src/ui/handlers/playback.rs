@@ -428,6 +428,13 @@ pub(in crate::ui) fn track_played(
         let mut successor_url: Option<String> = None;
         if committed && let Some(current) = state.current_track.as_deref() {
             player.play_history.record(current);
+            // Whether this play may join the local signed-out Recently Played
+            // list. A play made while an account is signed in belongs to the
+            // service's own Recently Played list; recording it locally would
+            // leave that account's listening history in the settings file and
+            // in the signed-out view after a sign-out, where another account
+            // could see it.
+            let signed_out = player.apple_music_service.session().is_none();
             let items = match player.current_view {
                 CurrentView::AllSongs => &player.all_songs.items,
                 CurrentView::RecentlyPlayed => &player.recently_played.items,
@@ -452,11 +459,11 @@ pub(in crate::ui) fn track_played(
             .and_then(|track_id| items.iter().find(|song| song.id == track_id))
             .and_then(|song| song.preview_url.clone());
             // The committed play also feeds the signed-out Recently Played
-            // list — but only when the showing list can name the track's
-            // song. A committed play whose track is absent from the showing
-            // list (the resolved-but-listed-nowhere restored track) feeds
-            // the play history only, exactly as it does today.
-            if let Some(song) = items.iter().find(|song| song.id == current) {
+            // list — but only while no session is stored and the showing list
+            // can name the track's song. A play under a stored session belongs
+            // to that account's own list, and a committed play whose track is
+            // absent from the showing list feeds the play history only.
+            if signed_out && let Some(song) = items.iter().find(|song| song.id == current) {
                 player.played_songs.record(song.clone());
             }
         } else if !committed {

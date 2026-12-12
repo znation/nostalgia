@@ -955,7 +955,9 @@ at the next launch too, instead of starting over from the sample stand-in: the s
 re-resolved at launch and the list reopens with those songs, ids the library no longer answers
 being dropped like a saved list's stale ids; with a saved sign-in session the view keeps fetching
 the service's own Recently Played list, and nothing is restored (a sign-in that races the
-restore's answer drops the restored rows the same way). A blank or all-empty `recently_played=`
+restore's answer drops the restored rows the same way). The signed-out list records only plays
+made while no account is signed in: a play under a session stays in Apple Music's own Recently
+Played list, so signing out never reveals the previous account's listening history. A blank or all-empty `recently_played=`
 value leaves the saved list alone and prints nothing (an all-empty value is a valid empty list,
 not a defect), and the other lines still load. The stream
 bookmarks saved from the Play URL panel or a remote `--bookmark` survive relaunches too: each is one `bookmark=<url>` row,
