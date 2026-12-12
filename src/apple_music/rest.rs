@@ -56,6 +56,13 @@ pub struct RestLibrary {
     /// album load reads fresh totals. `None` until the first album load or
     /// after a failed read.
     album_durations: Mutex<Option<Arc<AlbumDurations>>>,
+    /// The last whole-library songs read this process made, shared so the All
+    /// Songs, Genres, Years, and Composers levels do not each re-fetch and
+    /// re-parse the same paginated collection. [`Self::get_favorite_artists`]
+    /// drops it with the album totals: boot, Reload, and a new session are the
+    /// library refresh points. `None` until the first read or after a failed
+    /// one.
+    songs: Mutex<Option<Arc<Vec<Song>>>>,
 }
 
 impl RestLibrary {
@@ -65,14 +72,29 @@ impl RestLibrary {
         Self {
             transport,
             album_durations: Mutex::new(None),
+            songs: Mutex::new(None),
         }
+    }
+
+    /// Drops the whole-library reads this client cached, so the next query
+    /// reads the library's current contents. Shared by the artists refresh and
+    /// kept in one place so the two caches cannot be invalidated apart.
+    fn clear_library_caches(&self) {
+        *self
+            .album_durations
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        *self
+            .songs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
     }
 
     /// All favorite artists in the signed-in user's library.
     ///
-    /// Dropping the cached album durations first makes this fetch the
-    /// library's current contents for the next album load, so Reload and a
-    /// new sign-in do not keep serving the previous durations.
+    /// Dropping the cached whole-library songs and album durations first
+    /// makes the next reads fetch the library's current contents, so Reload
+    /// and a new sign-in do not keep serving the previous rows or totals.
     ///
     /// # Errors
     ///
@@ -82,10 +104,7 @@ impl RestLibrary {
         &self,
         session: &MusicKitSession,
     ) -> Result<Vec<Artist>, AppleMusicError> {
-        *self
-            .album_durations
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
+        self.clear_library_caches();
         let url = format!("{API_BASE}/me/library/artists");
         self.fetch(&url, session, Resource::into_artist)
     }
@@ -143,13 +162,44 @@ impl RestLibrary {
     /// page is read in full. A library song carries no album id, so every
     /// mapped [`Song`] leaves `album_id` empty.
     ///
+    /// The result is cached for this process: the All Songs, Genres, Years,
+    /// and Composers levels all read this same collection, and re-fetching its
+    /// pages up to `MAX_PAGES` for each one repeats a whole-library walk for
+    /// rows the client already has. [`Self::get_favorite_artists`] drops the
+    /// cache when a boot, Reload, or new session refreshes the library, and a
+    /// failed read is not cached, so Retry reads again.
+    ///
     /// # Errors
     ///
     /// Returns an [`AppleMusicError`] when the request fails, the response is
     /// not valid JSON, or a resource carries a blank id or no name.
     pub fn get_all_songs(&self, session: &MusicKitSession) -> Result<Vec<Song>, AppleMusicError> {
+        self.cached_all_songs(session).map(|songs| (*songs).clone())
+    }
+
+    /// The cached whole-library songs, reading them through the paginated
+    /// collection helper on the first call after a refresh. The cache is
+    /// shared rather than cloned so holding it does not copy every song.
+    fn cached_all_songs(
+        &self,
+        session: &MusicKitSession,
+    ) -> Result<Arc<Vec<Song>>, AppleMusicError> {
+        let cached = self
+            .songs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+            .map(Arc::clone);
+        if let Some(songs) = cached {
+            return Ok(songs);
+        }
         let url = format!("{API_BASE}/me/library/songs");
-        self.fetch(&url, session, |resource| resource.into_song(""))
+        let songs = Arc::new(self.fetch(&url, session, |resource| resource.into_song(""))?);
+        *self
+            .songs
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::clone(&songs));
+        Ok(songs)
     }
 
     /// One library song by id: the signed-in user's library song whose id is

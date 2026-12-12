@@ -1669,6 +1669,27 @@ refresh does not re-join and reformat every row.
 - `get_all_albums_fails_when_the_album_durations_request_fails` (in `src/apple_music/tests/browse_rest.rs`)
 - `get_recently_added_albums_skips_the_songs_request_for_an_empty_album_list` (in `src/apple_music/tests/browse_rest.rs`)
 
+## Whole-library song reads
+
+**Guarantee.** A signed-in client reads the whole-library songs collection once per library refresh,
+not once per flat list. The All Songs, Genres, Years, and Composers levels all build from that
+collection, so after the first of them loads, the others reuse its rows instead of repeating the
+paginated request and parse. The artists fetch that boot, Reload, and a new sign-in issue drops the
+cached songs, so the next flat list reads the library's current contents; the same fetch also drops
+the album-duration totals (see `## Browse album running times`). A failed songs read is not cached,
+so Retry reads the collection again rather than showing an empty library for the rest of the
+process. The other song queries — an album's tracks, a playlist's tracks, recently played, search,
+and one song by id — keep their own reads and are unaffected. The cached rows are the same mapped
+`Song` values a fetch returns, so a flat list's rows, labels, and order do not change.
+
+**Enforced by.** `RestLibrary::get_all_songs` in `src/apple_music/rest.rs` returns the cached rows
+through `cached_all_songs`, which fills the `songs` cache only after a successful paginated read;
+`RestLibrary::get_favorite_artists` calls `clear_library_caches` before its fetch.
+
+**Pinned by.**
+- `all_songs_are_cached_until_the_artists_load_refreshes_them` (in `src/apple_music/rest/tests/library.rs`)
+- `a_failed_all_songs_read_is_not_cached` (in `src/apple_music/rest/tests/library.rs`)
+
 ## UI layout
 
 **Guarantee.** The root `view`'s layout keeps these geometry guarantees:

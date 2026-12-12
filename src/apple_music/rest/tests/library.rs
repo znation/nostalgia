@@ -360,6 +360,68 @@ fn get_all_songs_maps_the_library_songs_collection() {
     assert_single_call(&stub, "https://api.music.apple.com/v1/me/library/songs");
 }
 
+// The four flat levels that build from the whole-library songs collection
+// (All Songs, Genres, Years, Composers) must reuse one read: the second call
+// is a cache hit, and the artists fetch (boot, Reload, or a new session) drops
+// the cache so the next flat level reads the library again.
+#[test]
+fn all_songs_are_cached_until_the_artists_load_refreshes_them() {
+    let songs_body = r#"{"data":[{"id":"song-1","attributes":{"name":"Opening","artistName":"The Sample Band","durationInMillis":210000}}]}"#;
+    let stub = StubTransport::returning_bodies(&[songs_body, EMPTY_DATA_BODY, songs_body]);
+    let library = library_over(&stub);
+    let session = rest_session();
+
+    let first = library.get_all_songs(&session).unwrap();
+    let second = library.get_all_songs(&session).unwrap();
+    assert_eq!(first, second);
+    assert_eq!(first.len(), 1);
+    assert_eq!(
+        stub.calls().len(),
+        1,
+        "the second flat list reused the whole-library songs"
+    );
+
+    library.get_favorite_artists(&session).unwrap();
+    library.get_all_songs(&session).unwrap();
+
+    let calls = stub.calls();
+    assert_eq!(calls.len(), 3);
+    assert_eq!(
+        calls[0].0,
+        "https://api.music.apple.com/v1/me/library/songs"
+    );
+    assert_eq!(
+        calls[1].0,
+        "https://api.music.apple.com/v1/me/library/artists"
+    );
+    assert_eq!(
+        calls[2].0,
+        "https://api.music.apple.com/v1/me/library/songs"
+    );
+}
+
+// A failed read must leave the cache empty: Retry has to reach the library
+// again instead of treating one network blip as an empty library for the rest
+// of the process.
+#[test]
+fn a_failed_all_songs_read_is_not_cached() {
+    let stub = StubTransport::returning_results(&[
+        Err(AppleMusicError::new("network down")),
+        Ok(EMPTY_DATA_BODY.to_string()),
+    ]);
+    let library = library_over(&stub);
+    let session = rest_session();
+
+    let error = library.get_all_songs(&session).unwrap_err();
+    assert_eq!(error.to_string(), "network down");
+    assert!(library.get_all_songs(&session).unwrap().is_empty());
+    assert_eq!(
+        stub.calls().len(),
+        2,
+        "the retry must read the collection again"
+    );
+}
+
 // One library song by id fetches the same `library-songs` resource shape at
 // the id-scoped endpoint: the URL pins the id in the path, and the mapped
 // song pins the fields the model reads, with the empty `album_id` a library
