@@ -252,43 +252,51 @@ pub(in crate::ui) fn save_list_synced(
     if current {
         player.save_list_note = note;
     }
-    // `removal` names a remote playlist this reply created that nothing local
-    // will record: the id it displaces on a current save, or the copy itself
-    // when a stale reply is superseded or its list is gone.
-    let mut removal = None;
-    if let Ok(id) = &result {
-        // The created playlist is recorded against the saved list as it is
-        // stored, which may differ in casing from the typed name. A list
-        // deleted or renamed away before this reply landed finds no entry, so
-        // the copy it made is unreferenced and is removed.
-        match saved_playlist_index(player, name) {
-            Some(index) => {
-                let stored = player.saved_playlists[index].name.clone();
-                match player.saved_playlist_remotes.get(&stored) {
-                    // The list already records this exact copy: nothing to do.
-                    Some(existing) if existing == id => {}
-                    // A stale reply whose list already records another copy
-                    // is a superseded duplicate; record nothing and remove it.
-                    Some(_) if !current => removal = Some((stored, id.clone())),
-                    _ => {
-                        let old = player
-                            .saved_playlist_remotes
-                            .insert(stored.clone(), id.clone());
-                        if let Some(old) = old
-                            && old != *id
-                        {
-                            removal = Some((stored, old));
-                        }
-                    }
-                }
-            }
-            None => removal = Some((name.to_string(), id.clone())),
-        }
-    }
+    // A remote playlist this reply created that nothing local will record: the
+    // id it displaces on a current save, or the copy itself when a stale reply
+    // is superseded or its list is gone.
+    let removal = match &result {
+        Ok(id) => record_remote_copy(player, name, id, current),
+        Err(_) => None,
+    };
     match removal {
         Some((name, old_id)) => remove_remote_copy(player, name, old_id),
         None => Task::none(),
     }
+}
+
+/// Records the remote copy `id` a save created for the saved list `name`,
+/// returning the copy to delete when it displaces one or cannot be recorded:
+/// the id it replaces on a current save, or `id` itself when a stale reply is
+/// superseded or its list is gone.
+///
+/// The copy is keyed by the list's stored name, which may differ in casing from
+/// the typed name. A list deleted or renamed away before the reply landed finds
+/// no entry, so the copy it made is unreferenced and is returned for removal.
+fn record_remote_copy(
+    player: &mut WinampPlayer,
+    name: &str,
+    id: &str,
+    current: bool,
+) -> Option<(String, String)> {
+    let Some(index) = saved_playlist_index(player, name) else {
+        return Some((name.to_string(), id.to_string()));
+    };
+    let stored = player.saved_playlists[index].name.clone();
+    match player.saved_playlist_remotes.get(&stored) {
+        // The list already records this exact copy: nothing to do.
+        Some(existing) if existing == id => return None,
+        // A stale reply whose list already records another copy is a
+        // superseded duplicate; record nothing and remove the new copy.
+        Some(_) if !current => return Some((stored, id.to_string())),
+        _ => {}
+    }
+    let displaced = player
+        .saved_playlist_remotes
+        .insert(stored.clone(), id.to_string());
+    displaced
+        .filter(|old| old.as_str() != id)
+        .map(|old| (stored, old))
 }
 
 /// The copy-cleanup half of a save or resync as a task: delete the remote

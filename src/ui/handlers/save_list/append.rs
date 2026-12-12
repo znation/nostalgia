@@ -195,18 +195,18 @@ fn append_songs_at(
                 .song_ids
                 .extend(song_ids.iter().cloned());
             sync_saved_playlist_row_count(player, &stored_name);
-            if player.apple_music_service.session().is_some()
-                && let Some(playlist_id) = remote_id
-            {
-                append_songs_into(
-                    &player.apple_music_service,
-                    stored_name,
-                    playlist_id,
-                    song_ids,
-                )
-            } else {
-                Task::none()
+            if player.apple_music_service.session().is_none() {
+                return Task::none();
             }
+            let Some(playlist_id) = remote_id else {
+                return Task::none();
+            };
+            append_songs_into(
+                &player.apple_music_service,
+                stored_name,
+                playlist_id,
+                song_ids,
+            )
         }
     }
 }

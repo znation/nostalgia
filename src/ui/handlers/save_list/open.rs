@@ -166,13 +166,8 @@ fn resolve_into_with(
                 return Message::Ignored;
             }
             let reply = match resolution {
-                Some(songs) => {
-                    if play {
-                        Message::UserPlaylistPlaybackLoaded(songs)
-                    } else {
-                        Message::UserPlaylistLoaded(songs)
-                    }
-                }
+                Some(songs) if play => Message::UserPlaylistPlaybackLoaded(songs),
+                Some(songs) => Message::UserPlaylistLoaded(songs),
                 None => {
                     let context = format!("opening saved song list {row_name:?}");
                     let report = fetch_timeout_report(&context, timeout);
