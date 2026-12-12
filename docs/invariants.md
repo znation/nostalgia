@@ -4451,13 +4451,15 @@ name:
   `rename_preset_target` is set, so the plain panel never renames; otherwise it saves nothing
   and keeps the panel
   open with an inline note when the trimmed name is empty (`Type a name`), matches a built-in
-  preset's name case-insensitively (`Already a preset`), or contains `:` (`Use it without a
-  colon`, because the settings line's separator is the colon); a keystroke in the box clears the
-  note. On success it saves the applied curve — the shared state's stored preamp and band gains —
-  as a `CustomPreset` built through `from_curve`, which clamps every gain; an existing save of
-  the same name (case-insensitive) is replaced in place, its stored name kept, otherwise the
-  curve pushes onto the end of the list. The saved curve is never applied by saving: the shared
-  state keeps holding it, and the closed pick-list label keeps reading `Custom`.
+  preset's name case-insensitively (`Already a preset`), contains `:` (`Use it without a
+  colon`, because the settings line's separator is the colon), or carries a `\n` or `\r` (`Use
+  one line`, since the settings file is line-based and a multi-line paste can put one in the
+  box); a keystroke in the box clears the note. On success it saves the applied curve — the
+  shared state's stored preamp and band gains — as a `CustomPreset` built through `from_curve`,
+  which clamps every gain; an existing save of the same name (case-insensitive) is replaced in
+  place, its stored name kept, otherwise the curve pushes onto the end of the list. The saved
+  curve is never applied by saving: the shared state keeps holding it, and the closed pick-list
+  label keeps reading `Custom`.
 - `delete_preset_submitted` (the panel's `Delete` button) removes the saved custom matching
   the trimmed typed name and closes the panel, refusing the same shapes as the save path: an
   empty name keeps the panel open with `Type a name`, a name containing `:` shows `Use it
