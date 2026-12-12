@@ -7468,6 +7468,8 @@ sit in the list below.
 - `a_compressed_response_larger_than_the_cap_is_rejected` (in `src/apple_music/rest/tests/transport.rs`)
 - `a_response_with_more_wire_bytes_than_the_cap_is_rejected` (in `src/apple_music/rest/tests/transport.rs`)
 - `a_text_response_with_invalid_utf8_keeps_the_lossy_replacement` (in `src/apple_music/rest/tests/transport.rs`)
+- `a_non_utf8_response_body_reports_the_url_in_its_read_error` (in `src/apple_music/rest/tests/transport.rs`)
+- `a_truncated_response_body_reports_a_read_error` (in `src/apple_music/rest/tests/transport.rs`)
 - `a_failed_request_names_the_url_it_was_sending_to` (in `src/apple_music/rest/tests/transport.rs`)
 - `a_control_character_in_a_failed_url_is_escaped_not_sent_raw` (in `src/apple_music/rest/tests/transport.rs`)
 - `a_post_carries_the_tokens_the_json_content_type_and_the_body` (in `src/apple_music/rest/tests/transport.rs`)

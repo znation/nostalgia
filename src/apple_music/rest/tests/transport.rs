@@ -448,6 +448,39 @@ fn a_truncated_response_body_reports_a_read_error() {
     );
 }
 
+// A reply that is not `text/*` never takes `ureq`'s lossy UTF-8 replacement
+// (that path is gated on the mime type), so a lone invalid byte in a JSON body
+// reaches `String::from_utf8` and fails there. That failure is a third
+// post-header path, distinct from a wire or decode read error, and it must name
+// the request URL like the other two.
+#[test]
+fn a_non_utf8_response_body_reports_the_url_in_its_read_error() {
+    let mut response = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 1\r\nConnection: close\r\n\r\n"
+        .to_vec();
+    response.push(0xff);
+    let addr = serve_one_response_bytes(&response);
+    let transport = UreqTransport::with_timeout(std::time::Duration::from_secs(5));
+    let url = format!("http://{addr}/me/library/artists");
+
+    let error = transport
+        .get(&url, &rest_session())
+        .unwrap_err()
+        .to_string();
+
+    assert!(
+        error.starts_with("reading the response body from"),
+        "{error}"
+    );
+    assert!(
+        error.contains("invalid utf-8"),
+        "the report must carry the UTF-8 failure: {error}"
+    );
+    assert!(
+        error.contains(&url),
+        "the body-read report must name the request URL: {error}"
+    );
+}
+
 // `ureq`'s send-failure messages ("io: connection refused", "host not found")
 // name no target, so the transport prefixes the failed request's URL: the
 // UI's report names the fetch, not the endpoint, so an unnamed failure could
