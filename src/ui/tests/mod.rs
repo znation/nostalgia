@@ -37,6 +37,7 @@ mod balance_input_tests;
 mod bookmark_tests;
 mod bookmarks_tests;
 mod browse_cache_tests;
+mod browse_context_move_row_tests;
 mod browse_context_remote_append_tests;
 mod browse_context_tests;
 mod browse_tests;

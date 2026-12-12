@@ -5,6 +5,85 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the context menu's row-move tests out of `browse_context_tests.rs` into a focused `browse_context_move_row_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/browse_context_tests.rs` (2,184 lines) still mixes the menu's right-press
+wiring, the per-level action tables, every action row, and the saved-list sentinel rows. Two
+adjacent tests pin one visible subject — the `Move row up`/`Move row down`/`Move row to top`/`Move
+row to bottom` entries: when each is offered, and that choosing one behaves exactly like its Alt
+chord. Give that subject a focused module and keep shrinking `browse_context_tests.rs`. No
+production code and no test-body changes.
+
+**Approach and files.**
+
+1. `src/ui/tests/browse_context_tests.rs`: cut the one contiguous block from the `#[test]`
+   attribute above `row_move_rows_follow_the_selection_and_edges` through the closing brace of
+   `choosing_a_move_row_moves_the_selected_row_like_the_chord`. The block holds those two tests in
+   source order with their inline comments. It sits between the closing brace of
+   `context_rows_for_lists_each_levels_actions` and the `#[test]` above
+   `an_add_to_list_row_closes_the_menu_and_opens_the_panel_for_the_right_clicked_song`. Leave
+   every other test, helper, and comment in place. In the same file, change `fn right_press(` and
+   `fn run_context_action(` to `pub(super) fn right_press(` and `pub(super) fn
+   run_context_action(`: both stay defined here because the remaining tests still call them.
+2. New `src/ui/tests/browse_context_move_row_tests.rs`: a one-line `//!` doc naming the subject
+   (which move-row entries the context menu offers and that choosing one matches its chord), then
+   `use super::browse_context_tests::{right_press, run_context_action};`, then `use super::*;`,
+   then the cut block verbatim. Nothing else moves: the block otherwise calls only `update`,
+   `test_player`, `numbered_songs`, `select`, `Task`, `Message`, `WinampPlayer`, `CurrentView`, and
+   `BrowseContextAction`, which the parent module's `use super::*;` and its `use support::*;`
+   already make reachable from every child of `src/ui/tests`.
+3. `src/ui/tests/mod.rs`: register `mod browse_context_move_row_tests;` between
+   `mod browse_context_remote_append_tests;` and
+   `mod browse_context_tests;` (module declarations are alphabetical there).
+4. `docs/invariants.md`: under `## Browse row context menu`, retarget the two Pinned-by lines
+   naming `row_move_rows_follow_the_selection_and_edges` and
+   `choosing_a_move_row_moves_the_selected_row_like_the_chord` from
+   `src/ui/tests/browse_context_tests.rs` to
+   `src/ui/tests/browse_context_move_row_tests.rs`. The guarantee prose names functions and
+   message arms, not this file, so no prose changes.
+
+**Files touched.** `src/ui/tests/browse_context_tests.rs`,
+`src/ui/tests/browse_context_move_row_tests.rs`, `src/ui/tests/mod.rs`, `docs/invariants.md`, and
+`PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/browse_context_tests.rs` defines neither `row_move_rows_follow_the_selection_and_edges`
+  nor `choosing_a_move_row_moves_the_selected_row_like_the_chord`, and
+  `src/ui/tests/browse_context_move_row_tests.rs` defines both with their comments, `#[test]`
+  attributes, names, inputs, and assertions unchanged; the diff removes nothing else from
+  `browse_context_tests.rs` beyond the moved block and the two visibility keywords.
+- Test discovery lists each moved test once under `ui::tests::browse_context_move_row_tests` with
+  its leaf name unchanged; `make test-one TEST=row_move_rows_follow_the_selection_and_edges` and
+  `make test-one TEST=choosing_a_move_row_moves_the_selected_row_like_the_chord` each run the moved
+  test from the new home, and the suite stays green.
+- Behavior is unchanged: on a five-row songs list with no selection, a loading list, or a failed
+  list no move-row actions are offered; row 0 offers only down and to bottom, row 2 (of five)
+  offers all four, and row 4 only up and to top; a saved-list sentinel draws none of the four
+  rows; and choosing each of the four rows leaves the same row order, selection, and epoch as the
+  matching `Message::MoveSelectedRow*` chord, with the view, search, other lists, current track,
+  and transport settings unchanged.
+- The two Pinned-by lines naming the moved tests under `## Browse row context menu` in
+  `docs/invariants.md` resolve to `src/ui/tests/browse_context_move_row_tests.rs`, and no other
+  Pinned-by line changes; the guarantee wording is unchanged.
+- `make check` exits 0; production code, other test modules, `docs/usage.md`, and screenshots are
+  unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/ui/tests/` for both test names and `browse_context_move_row`: no
+plan moves these tests, and no such module exists. The landed remote-append split scoped out only
+"the add-album, add-group, and play-list blocks that remain"; its out-of-scope note is that
+split's boundary, not a ban, and it does not name the move-row block. The pending plans (the
+root-view border/footer move and the session-changed reply move) touch `screen_tests.rs` and
+`loading_tests.rs`, not this file. Out of scope: production code, the right-press/tables/saved-list
+sentinel/add/remove/sort/save-list/reload/delete/rename blocks that remain in
+`browse_context_tests.rs`, and the `src/ui/views/tests/browse_context.rs` layout tests, which stay
+where they are.
+
+**Size.** Two adjacent tests plus their comments (about 185 lines) moved verbatim, two helper
+visibility keywords, one explicit helper import, one module registration, one module doc, and two
+documentation retargets — no production code and no test logic.
+
 ### Move the session-changed reply tests out of `loading_tests.rs` into a focused `session_changed_reply_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/loading_tests.rs` (906 lines) mixes the `await_or_timeout` bound, the
