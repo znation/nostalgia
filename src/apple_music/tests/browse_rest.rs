@@ -922,7 +922,7 @@ async fn get_all_albums_leaves_an_album_without_matching_songs_at_zero_duration(
 // call) instead of the error.
 #[tokio::test]
 async fn a_signed_in_service_rejects_bad_input_without_sending_a_request() {
-    let stub = StubTransport::returning(r#"{"data":[]}"#);
+    let stub = StubTransport::returning(EMPTY_DATA_BODY);
     let service = signed_in_service(&stub);
 
     assert!(service.get_albums_by_artist("  ").await.is_err());
@@ -1010,7 +1010,7 @@ async fn get_recently_played_songs_uses_the_rest_library_when_signed_in() {
 async fn get_recently_added_albums_fails_when_the_albums_request_fails() {
     let stub = StubTransport::returning_results(&[
         Err(AppleMusicError::new("recent down")),
-        Ok(r#"{"data":[]}"#.to_string()),
+        Ok(EMPTY_DATA_BODY.to_string()),
     ]);
     let service = signed_in_service(&stub);
 
@@ -1035,7 +1035,7 @@ async fn get_recently_played_songs_fails_when_the_request_fails() {
 
 #[tokio::test]
 async fn get_recently_played_songs_returns_no_songs_for_an_empty_signed_in_result() {
-    let stub = StubTransport::returning(r#"{"data":[]}"#);
+    let stub = StubTransport::returning(EMPTY_DATA_BODY);
     let service = signed_in_service(&stub);
 
     let songs = service.get_recently_played_songs().await.unwrap();
