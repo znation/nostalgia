@@ -6926,7 +6926,9 @@ every per-read timeout cannot hold a `--flag` invocation for up to `MAX_REPLY_BY
 reply not whole by the deadline is a `SendFailure::Unanswered` naming the bound, not an empty
 reply taken as a refusal; a read error or a reply that is not UTF-8 is `Unanswered` too, and its
 report says the command was not acknowledged and may still have been applied instead of claiming
-no player is running. README.md's usage prose, `docs/usage.md`'s control reference, and the
+no player is running. A reply that fills `MAX_REPLY_BYTES` without a terminating newline is
+`Unanswered` as well, its report naming the cap, rather than a truncated line printed as the
+player's answer. README.md's usage prose, `docs/usage.md`'s control reference, and the
 `--help` text document every flag `cli::parse` accepts, checked against the
 parser's match arms and the help text rather than a hand-maintained list, and
 README never claims the program takes no CLI flags. `docs/usage.md` names no
@@ -7039,6 +7041,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `a_byte_dripping_reply_is_bounded_by_one_client_deadline` (in `src/ipc/tests.rs`)
 - `an_unanswered_report_names_the_socket_and_says_the_command_may_have_run` (in `src/ipc/tests/failure_reports.rs`)
 - `an_unreadable_reply_is_reported_as_unanswered_not_as_no_player` (in `src/ipc/tests.rs`)
+- `a_reply_that_fills_the_cap_without_a_newline_is_unanswered` (in `src/ipc/tests.rs`)
 - `play_url_takes_one_non_empty_url` (in `src/cli/tests.rs`)
 - `play_url_trims_surrounding_whitespace_from_the_url` (in `src/cli/tests.rs`)
 - `play_url_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests.rs`)

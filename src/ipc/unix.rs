@@ -485,7 +485,9 @@ mod transport {
     ///
     /// At most [`MAX_REPLY_BYTES`] are buffered, and a reply that is not
     /// whole within `budget` is a [`SendFailure::Unanswered`] naming the
-    /// timeout, never an empty reply mistaken for a refusal.
+    /// timeout, never an empty reply mistaken for a refusal. A reply that
+    /// fills the cap without a terminating newline is `Unanswered` too,
+    /// naming the cap rather than returning a truncated line as the answer.
     pub(crate) fn send_within(
         path: &Path,
         command: Command,
@@ -519,7 +521,10 @@ mod transport {
     /// the same bound the listener puts on the command line it reads. A peer
     /// that stops before its reply is whole is reported as
     /// [`io::ErrorKind::TimedOut`], so a stalled socket owner is not mistaken
-    /// for a player that answered and refused.
+    /// for a player that answered and refused. A reply that fills
+    /// [`MAX_REPLY_BYTES`] without a terminating newline is reported as
+    /// [`io::ErrorKind::InvalidData`] naming the cap, so the client never
+    /// prints a cut-off reply as though it were the player's whole answer.
     pub(crate) fn read_reply_within(
         stream: &mut UnixStream,
         budget: Duration,
@@ -549,6 +554,14 @@ mod transport {
                 Err(error) if retryable_read(error.kind()) => continue,
                 Err(error) => return Err(error),
             }
+        }
+        if bytes.len() == MAX_REPLY_BYTES as usize && !bytes.ends_with(b"\n") {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!(
+                    "the player's reply did not end within the {MAX_REPLY_BYTES}-byte reply cap"
+                ),
+            ));
         }
         String::from_utf8(bytes).map_err(|_| {
             io::Error::new(

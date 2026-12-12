@@ -2125,6 +2125,56 @@ fn an_unreadable_reply_is_reported_as_unanswered_not_as_no_player() {
     let _ = std::fs::remove_dir_all(parent);
 }
 
+// The protocol's reply is one newline-terminated line, and the cap leaves
+// room for the longest acceptance. A reply that fills the whole cap without
+// ending is therefore cut off, not the player's whole answer: the client must
+// report it as unanswered and name the cap instead of printing the truncated
+// buffer back as a refusal.
+#[cfg(unix)]
+#[test]
+fn a_reply_that_fills_the_cap_without_a_newline_is_unanswered() {
+    use std::io::{Read, Write};
+    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::net::UnixListener;
+    use std::time::Duration;
+
+    let path = test_socket_path();
+    let parent = path.parent().expect("the test path has a directory");
+    std::fs::create_dir_all(parent).expect("the test directory should be created");
+    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))
+        .expect("the test directory should be owner-only");
+    let listener = UnixListener::bind(&path).expect("the fake player should bind");
+    let writer = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().expect("the client should connect");
+        let mut command = vec![0u8; Command::Play.line().len() + 1];
+        stream
+            .read_exact(&mut command)
+            .expect("the command line should be read");
+        stream
+            .write_all(&vec![b'x'; MAX_REPLY_BYTES as usize])
+            .expect("the over-cap reply should be written");
+    });
+
+    let failure = crate::ipc::unix::send_within(&path, Command::Play, Duration::from_millis(500))
+        .expect_err("a reply that fills the cap without a newline is not whole");
+    match &failure {
+        SendFailure::Unanswered(error) => assert_eq!(error.kind(), io::ErrorKind::InvalidData),
+        other => panic!("expected an unanswered failure, got {other:?}"),
+    }
+    let report = failure.report(&path);
+    assert!(
+        report.contains(&MAX_REPLY_BYTES.to_string()),
+        "the report should name the cap: {report}"
+    );
+    assert!(
+        !report.contains("did not accept the command"),
+        "a cut-off reply is not a refusal: {report}"
+    );
+    writer.join().expect("the fake player should finish");
+
+    let _ = std::fs::remove_dir_all(parent);
+}
+
 // The listener refuses to bind in a directory another account can write or
 // search, but a client started with a different `XDG_RUNTIME_DIR` could still
 // connect to a socket bound there and hand its command to that account. The
