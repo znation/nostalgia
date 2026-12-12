@@ -74,7 +74,7 @@ impl CacheWriter {
     /// its own thread rather than losing the update.
     pub(super) fn enqueue(&self, job: Job) -> bool {
         let mut state = self.mailbox.lock();
-        if state.closed || self.worker.as_ref().is_none_or(JoinHandle::is_finished) {
+        if state.closed || self.worker_finished() {
             return false;
         }
         if let Job::Write { level, .. } = &job {
@@ -90,6 +90,13 @@ impl CacheWriter {
         state.queued.push_back(job);
         self.mailbox.ready.notify_one();
         true
+    }
+
+    /// Whether the worker thread has ended (or was never started, which only
+    /// a test's default path builds). [`Self::enqueue`] refuses a job then, so
+    /// the caller falls back to its own thread instead of losing the update.
+    pub(super) fn worker_finished(&self) -> bool {
+        self.worker.as_ref().is_none_or(JoinHandle::is_finished)
     }
 
     /// Waits until every write queued before this call has finished. Used by

@@ -1,6 +1,7 @@
 use super::reports::{
     cache_clear_lock_failure_report, cache_lock_failure_report, cache_oversized_write_report,
     cache_read_failure_report, cache_serialize_failure_report, cache_write_failure_report,
+    cache_writer_close_timeout_report, cache_writer_spawn_failure_report,
     foreign_cache_symlink_report, unsafe_cache_dir_report,
 };
 use super::*;
@@ -1010,6 +1011,34 @@ fn cache_oversized_write_report_names_the_size_the_cap_and_the_loss() {
     assert!(report.contains("may show older rows"), "{report}");
 }
 
+// A refused writer thread is not silent: the report must name the OS cause
+// and the degraded fallback, so a user whose cache writes now run on iced's
+// update thread can tell thread exhaustion from a cache bug.
+#[test]
+fn cache_writer_spawn_failure_report_names_the_cause_and_the_calling_thread() {
+    let report = cache_writer_spawn_failure_report(&io::Error::other("no threads left"));
+    assert!(
+        report.contains("starting the offline browse cache writer thread failed"),
+        "{report}"
+    );
+    assert!(report.contains("no threads left"), "{report}");
+    assert!(report.contains("calling thread"), "{report}");
+    assert!(report.contains("block the UI"), "{report}");
+}
+
+// A writer still writing when the drop bound expires must report the wait it
+// lost and what that costs, so a quit that leaves the newest levels on disk
+// behind does not look like a clean shutdown, and the bound is named in the
+// log with the same duration the drop applied.
+#[test]
+fn cache_writer_close_timeout_report_names_the_bound_and_the_lost_levels() {
+    let report = cache_writer_close_timeout_report(std::time::Duration::from_secs(5));
+    assert!(report.contains("after 5s at shutdown"), "{report}");
+    assert!(report.contains("exiting without waiting"), "{report}");
+    assert!(report.contains("newest cached levels"), "{report}");
+    assert!(report.contains("may not have been written"), "{report}");
+}
+
 #[test]
 fn unsafe_cache_dir_report_names_the_directory_and_the_recovery() {
     let report = unsafe_cache_dir_report(
@@ -1242,6 +1271,53 @@ fn a_cache_without_a_writer_still_clears_on_the_calling_thread() {
         file,
         serde_json::json!({}),
         "the fallback clear publishes an empty cache file"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// The writer thread can end without the writer being closed: a panic in the
+// worker's write unwinds `persist_forever`, leaving `closed` false. The
+// enqueue guard checks the handle for exactly that case, so a later update
+// must fall back to the caller's thread instead of queueing onto a dead
+// worker and being lost. The injected write panics so the test can end the
+// worker without the OS refusing a thread.
+#[test]
+fn a_finished_cache_writer_falls_back_to_the_calling_thread() {
+    let root = scratch_dir("finished-writer-fallback");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    let writer = cache
+        .writer
+        .as_ref()
+        .expect("a path-backed cache has a writer");
+
+    cache.write_level_with_writer(LEVEL_ARTISTS, &artists(), |_path, _text| {
+        panic!("injected cache writer panic");
+    });
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while !writer.worker_finished() {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "the injected panic did not end the writer"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+
+    // The panicking write counted as an attempt before it unwound; the
+    // fallback must add exactly one more attempt, not drop the update. The
+    // fallback runs synchronously, so no flush is needed (and a regression
+    // that queued onto the dead worker would hang a flush forever).
+    let attempts_before_fallback = cache.write_count();
+    cache.write_level(LEVEL_SONGS, &songs());
+
+    assert_eq!(
+        cache.read_level::<Song>(LEVEL_SONGS),
+        Some(songs()),
+        "a write queued after the writer ended must run on the caller instead of being lost"
+    );
+    assert_eq!(
+        cache.write_count(),
+        attempts_before_fallback + 1,
+        "the fallback must perform exactly one file write"
     );
     std::fs::remove_dir_all(&root).unwrap();
 }
