@@ -444,3 +444,71 @@ fn a_device_open_that_ends_without_a_result_reports_a_failure() {
         Err("the output-device open thread ended without a result".to_string())
     );
 }
+
+// A platform daemon that wedges every open must not accumulate one abandoned
+// helper thread per play or pick. The first open here times out and keeps its
+// slot; a second open must be refused at once instead of starting another
+// helper; once the stalled call finally returns its slot is reusable.
+#[test]
+fn a_device_open_refuses_another_when_the_cap_is_spent_on_stalls() {
+    static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+
+    let spawn = |work| {
+        std::thread::Builder::new()
+            .name("nostalgia-device-open-test".to_string())
+            .spawn(work)
+            .map(|_| ())
+    };
+    let (release, blocked) = mpsc::channel();
+    let first = super::super::player::device::open_device_within_with_cap(
+        Duration::from_millis(20),
+        Some("Speakers"),
+        move || {
+            let _ = blocked.recv();
+            Ok("late sink".to_string())
+        },
+        spawn,
+        1,
+        &ACTIVE,
+    );
+    assert_eq!(
+        first,
+        Err("opening output device \"Speakers\" timed out after 20ms".to_string())
+    );
+
+    let second = super::super::player::device::open_device_within_with_cap(
+        Duration::from_secs(5),
+        Some("Speakers"),
+        || Ok("sink".to_string()),
+        spawn,
+        1,
+        &ACTIVE,
+    );
+    assert_eq!(
+        second,
+        Err(
+            "all 1 output-device opens are still stalled; refusing another until one ends"
+                .to_string()
+        )
+    );
+
+    release.send(()).expect("the stalled open must still wait");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while ACTIVE.load(Ordering::SeqCst) != 0 {
+        assert!(
+            Instant::now() < deadline,
+            "a released open must free its slot"
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+
+    let third = super::super::player::device::open_device_within_with_cap(
+        Duration::from_secs(5),
+        Some("Speakers"),
+        || Ok("sink".to_string()),
+        spawn,
+        1,
+        &ACTIVE,
+    );
+    assert_eq!(third, Ok("sink".to_string()));
+}

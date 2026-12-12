@@ -8402,8 +8402,11 @@ with every later Play, Stop, Pause, gain change, and query queued behind it; on 
 helper is abandoned (it exits when the platform call finally returns, and a sink that call opened
 is dropped on the helper rather than installed late) and the open reports
 `device_open_timeout_error`, which names the picked device or the host default, leaving the
-current device playing as a refused open does. A refused helper spawn or one that ends without a
-result is reported as an open failure rather than falling back to the calling thread. A refused
+current device playing as a refused open does. At most 16 abandoned device-open helpers may still
+be stuck in the platform call; a later open is refused at once with the cap named instead of
+starting another thread that may never end, and a slot is reusable once a stalled call returns. A
+refused helper spawn or one that ends without a result is reported as an open failure rather than
+falling back to the calling thread. A refused
 device logs
 `set_device_failure_report(name, error)` — `name` is `None` for the host default, so an empty
 `SetDevice` reports a failed default open rather than quoting an empty name — and leaves the
@@ -8454,8 +8457,8 @@ settings codec writes `audio_device=<name>` only when the value is set and reads
 with `non_empty`.
 
 **Enforced by.** `audio::player::device::{output_device_names, output_device_names_within,
-open_default_device, open_named_device, open_device_within, device_open_timeout_error,
-set_device_failure_report}`, `audio::player::worker::{
+open_default_device, open_named_device, open_device_within, open_device_within_with_cap,
+device_open_timeout_error, set_device_failure_report}`, `audio::player::worker::{
 Command::OutputDevices, Command::SetDevice}` and the device/current-URL state in
 `serve_commands`/`serve_commands_with`; `AudioOutput::
 {output_devices, set_output_device}` and its `RodioOutput` forwarding in `src/audio/player.rs`,
@@ -8483,6 +8486,7 @@ preferences_devices_settled, preferences_device_picked, preferences_device_settl
 - `a_hung_device_open_does_not_wedge_the_worker` (in `src/audio/tests/device_switch.rs`)
 - `a_device_open_answered_in_time_reports_what_it_opened` (in `src/audio/tests/device_switch.rs`)
 - `an_open_that_misses_its_bound_reports_a_timeout` (in `src/audio/tests/device_switch.rs`)
+- `a_device_open_refuses_another_when_the_cap_is_spent_on_stalls` (in `src/audio/tests/device_switch.rs`)
 - `a_device_open_whose_helper_cannot_start_reports_the_spawn_error` (in `src/audio/tests/device_switch.rs`)
 - `a_device_open_that_ends_without_a_result_reports_a_failure` (in `src/audio/tests/device_switch.rs`)
 - `a_device_open_timeout_error_names_the_device_or_the_default` (in `src/audio/tests/device_switch.rs`)
@@ -8517,6 +8521,8 @@ timed-out pick is saved with the pending note instead of being reported as a ref
 Updated 2026-12-11: the default-device open and the output-device enumeration also report a
 missed bound with `AppleMusicErrorKind::Timeout`, and the enumeration error names
 `DEVICE_QUERY_TIMEOUT`.
+Updated 2026-12-12: stalled device-open helpers are capped process-wide, so a daemon that wedges
+every open cannot accumulate one abandoned thread per play or pick; a refused open names the cap.
 Updated 2026-12-11: the device pick forwards as a task instead of inside `update`, so a worker
 busy with a preview download cannot freeze the window for the switch's bound; the row shows the
 pending note while the answer is in flight, and `preferences_device_epoch` binds each reply to its

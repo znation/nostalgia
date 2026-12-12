@@ -9,6 +9,7 @@
 
 use std::fmt::Display;
 use std::io;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
@@ -24,6 +25,22 @@ const DEVICE_ENUMERATION_THREAD_NAME: &str = "nostalgia-device-list";
 /// The thread name the bounded device-open helper carries, so a panic there is
 /// attributed to `nostalgia-device-open` rather than `<unnamed>`.
 const DEVICE_OPEN_THREAD_NAME: &str = "nostalgia-device-open";
+
+/// The most device-open helpers that may still be stuck in a platform open at
+/// once.
+///
+/// An open still blocked at `DEVICE_OPEN_TIMEOUT` cannot be cancelled: its
+/// helper thread, and the platform call it is inside, end only when the
+/// wedged audio daemon answers. The worker opens the default device again for every
+/// later play, so a daemon that wedges every open would otherwise leave one
+/// abandoned thread (and its connection to the daemon) per play for the life
+/// of the process. Once this many are outstanding, another open is refused at
+/// once instead of adding another; the next slot frees when one of the stalled
+/// calls finally returns.
+const MAX_STALLED_DEVICE_OPENS: usize = 16;
+
+/// The process-wide count of device-open helpers still inside their open.
+static STALLED_DEVICE_OPENS: AtomicUsize = AtomicUsize::new(0);
 
 /// Reports the host's output device names, in enumeration order, from a helper
 /// thread under the caller's [`DEVICE_QUERY_TIMEOUT`](super::DEVICE_QUERY_TIMEOUT)
@@ -193,10 +210,57 @@ pub(in crate::audio) fn open_device_within<T: Send + 'static>(
     open: impl FnOnce() -> Result<T, String> + Send + 'static,
     spawn: impl FnOnce(Box<dyn FnOnce() + Send>) -> io::Result<()>,
 ) -> Result<T, String> {
+    open_device_within_with_cap(
+        timeout,
+        name,
+        open,
+        spawn,
+        MAX_STALLED_DEVICE_OPENS,
+        &STALLED_DEVICE_OPENS,
+    )
+}
+
+/// Frees one stalled-open slot when its helper ends, whether the platform call
+/// returns a sink, fails, or unwinds. The spawn-failure path drops the closure
+/// before any thread runs, and this guard with it.
+struct DeviceOpenSlot(&'static AtomicUsize);
+
+impl Drop for DeviceOpenSlot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// [`open_device_within`] with its stalled-helper cap and counter injected, so
+/// a test can spend the cap with blocked opens without leaving the process-wide
+/// counter nonzero for its siblings.
+///
+/// An open that finds every slot taken is refused immediately with the cap
+/// named, rather than spawning a helper that may never end; the caller reports
+/// it like a refused device open, leaving any current device playing. A slot is
+/// taken before the spawn and freed by [`DeviceOpenSlot`], so spawn failures and
+/// panics cannot leak it.
+pub(in crate::audio) fn open_device_within_with_cap<T: Send + 'static>(
+    timeout: Duration,
+    name: Option<&str>,
+    open: impl FnOnce() -> Result<T, String> + Send + 'static,
+    spawn: impl FnOnce(Box<dyn FnOnce() + Send>) -> io::Result<()>,
+    cap: usize,
+    active: &'static AtomicUsize,
+) -> Result<T, String> {
+    if active.fetch_add(1, Ordering::SeqCst) >= cap {
+        active.fetch_sub(1, Ordering::SeqCst);
+        return Err(format!(
+            "all {cap} output-device opens are still stalled; refusing another until one ends"
+        ));
+    }
+    let slot = DeviceOpenSlot(active);
     let (sender, receiver) = mpsc::channel();
-    if let Err(error) = spawn(Box::new(move || {
+    let work = Box::new(move || {
+        let _slot = slot;
         let _ = sender.send(open());
-    })) {
+    });
+    if let Err(error) = spawn(work) {
         return Err(format!(
             "starting the output-device open thread failed: {error}"
         ));
