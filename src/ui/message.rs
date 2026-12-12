@@ -249,6 +249,11 @@ pub(crate) enum Message {
     // From a press on an equalizer dB scale label; carries that label's gain.
     EqBandsSetAll(f32),
     EqPresetSelected(PresetChoice),
+    // A remote-only request to apply a preset by name, through the pick
+    // list's own path: a built-in name applies that built-in and records it as
+    // the selection, a saved custom name applies its curve and records the
+    // applied custom, and an unmatched name changes nothing.
+    ApplyNamedEqPreset(String),
     NextTrack,
     PreviousTrack,
     // The remote-control `next-album`/`prev-album` commands: step to the first

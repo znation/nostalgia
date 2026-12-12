@@ -842,7 +842,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--fade-stop`, `--next`, `--prev`, `--next-album`, `--prev-album`, `--first-track`,
 `--last-track`, `--back-10`, `--forward-10`, `--back`, `--reload-library`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
-`--eq-auto`, `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`,
+`--eq-auto`, `--eq-preset <name>`, `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`,
 `--remove-selected`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
 `--move-list-down`, `--move-selection-up`,
@@ -944,7 +944,13 @@ equalizer panel's ON button state — turning the filters on or off — and save
 leaves the equalizer section's shown/hidden state and the AUTO flag, curve, and preset alone.
 `eq-auto` flips the panel's AUTO button state, arming or disarming the genre-matched-preset flag,
 and saves it as `eq_auto=`; it schedules no backend work and changes no gain, curve, preset, or
-panel visibility. `options` and `sort-menu` open the
+panel visibility. `eq-preset` applies the built-in curve or saved custom curve whose name matches
+its argument after trimming, ignoring ASCII case: a built-in such as `Full Bass & Treble` or
+`rock` becomes the pick list's selection and persists like a pick-list pick — the curve and its
+name are saved, so a relaunch restores both — while a saved custom such as `My Studio` applies
+that custom's preamp and bands, leaves the closed pick-list label reading `Custom`, and is
+remembered only through the saved preamp and band values (the rename row still opens for it); a
+name matching neither changes no curve, preset, saved preset, or setting. `options` and `sort-menu` open the
 transient OPTIONS menu and Sort panel exactly like the LCD strip's `O`, the transport row's `≡`
 button, and a right-press on the player chrome for the former, and the browse button row's `Sort`
 button for the latter. Both open with every other transient panel closed, restore a shaded window
@@ -1048,7 +1054,12 @@ saved list name with no control characters: a missing or whitespace-only value, 
 embedded control character such as a newline (the socket carries one command per line), or a value
 followed by an extra argument prints the same usage error and exits with status 2 without
 contacting the player; surrounding whitespace is trimmed, so a quoted name with padding reaches the
-player as the name itself. `--seek-back`, `--seek-forward`, and
+player as the name itself. `--eq-preset` needs one non-blank preset name with no control
+characters: a missing or whitespace-only value, a value with an embedded control character such as
+a newline (the socket carries one command per line), or a value followed by an extra argument
+prints the same usage error and exits with status 2 without contacting the player; surrounding
+whitespace is trimmed, so a quoted name with padding reaches the player as the name itself.
+`--seek-back`, `--seek-forward`, and
 `--quit` need no value and follow
 the same no-argument rule as the toggle flags: a value after one prints the same usage error and
 exits with status 2 without contacting the player.

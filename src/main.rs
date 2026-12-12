@@ -127,6 +127,10 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::open_list_argument_text(&value));
             std::process::exit(2);
         }
+        cli::CliAction::EqPresetArgument(value) => {
+            eprintln!("{}", cli::eq_preset_argument_text(&value));
+            std::process::exit(2);
+        }
         cli::CliAction::SearchArgument { flag, value } => {
             eprintln!("{}", cli::search_argument_text(&flag, &value));
             std::process::exit(2);

@@ -277,6 +277,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::EqBandChange(band, gain) => handlers::mixer::eq_band_change(player, band, gain),
         Message::EqBandsSetAll(gain) => handlers::mixer::eq_bands_set_all(player, gain),
         Message::EqPresetSelected(preset) => handlers::mixer::eq_preset_selected(player, preset),
+        Message::ApplyNamedEqPreset(name) => handlers::mixer::apply_named_preset(player, &name),
         Message::NextTrack => handlers::playback::stepping::step_track(player, true),
         Message::PreviousTrack => handlers::playback::stepping::step_track(player, false),
         Message::NextAlbum => handlers::playback::stepping::step_album(player, true),

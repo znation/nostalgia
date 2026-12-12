@@ -12,7 +12,7 @@
 use iced::Task;
 
 use crate::apple_music::{AppleMusicError, AppleMusicService};
-use crate::equalizer::{BAND_COUNT, PresetChoice, preset_for_genre};
+use crate::equalizer::{BAND_COUNT, PresetChoice, preset_by_name, preset_for_genre};
 use crate::state::AppState;
 use crate::ui::player::MIXER_FLASH_TICKS;
 use crate::ui::views;
@@ -211,6 +211,34 @@ pub(in crate::ui) fn eq_band_change(
 /// has no release to clear an LCD readout.
 pub(in crate::ui) fn eq_bands_set_all(player: &mut WinampPlayer, gain: f32) -> Task<Message> {
     mutate_equalizer(player, |state| state.set_all_eq_bands(gain))
+}
+
+/// Applies the preset named `name`, or nothing when no built-in or saved
+/// custom carries that name.
+///
+/// This is the remote `--eq-preset` flag's handler. It trims and compares the
+/// name ignoring ASCII case, exactly as [`preset_by_name`] matches genres; a
+/// built-in match goes through [`eq_preset_selected`] with
+/// [`PresetChoice::BuiltIn`], and a saved custom match goes through it with
+/// [`PresetChoice::Custom`], so the stored curve, the pick list's selection or
+/// `Custom` label, the applied-custom record, and a running preview's filters
+/// all follow the pick-list path. Saved custom names cannot collide with
+/// built-in names because the save and rename paths refuse those names, so a
+/// built-in match is always the intended curve.
+pub(in crate::ui) fn apply_named_preset(player: &mut WinampPlayer, name: &str) -> Task<Message> {
+    if let Some(preset) = preset_by_name(name) {
+        return eq_preset_selected(player, PresetChoice::BuiltIn(preset));
+    }
+    let name = name.trim();
+    let custom = player
+        .custom_eq_presets
+        .iter()
+        .find(|preset| preset.name.eq_ignore_ascii_case(name))
+        .cloned();
+    match custom {
+        Some(preset) => eq_preset_selected(player, PresetChoice::Custom(preset)),
+        None => Task::none(),
+    }
 }
 
 /// A preset pick from the equalizer's preset list.

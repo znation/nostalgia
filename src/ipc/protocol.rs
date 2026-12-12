@@ -193,6 +193,11 @@ pub enum Command {
     /// Toggle the equalizer's AUTO flag, like the equalizer panel's AUTO
     /// button.
     EqAuto,
+    /// Apply the equalizer preset named after the trimmed argument, ignoring
+    /// ASCII case: a built-in name selects that built-in as the pick list
+    /// does, a saved custom name applies its curve and labels the pick list
+    /// `Custom`, and a name matching neither changes nothing.
+    EqPreset(String),
     /// Reverse the showing browse list's loaded rows, like Ctrl+R and the
     /// rebindable `reverse-browse` action: one-shot and local to that list.
     ReverseBrowse,
@@ -396,6 +401,7 @@ impl Command {
             Self::RemoveDuplicates => "remove-duplicates".to_string(),
             Self::EqProcessing => "eq-processing".to_string(),
             Self::EqAuto => "eq-auto".to_string(),
+            Self::EqPreset(name) => format!("eq-preset {name}"),
             Self::ReverseBrowse => "reverse-browse".to_string(),
             Self::RandomizeBrowse => "randomize-browse".to_string(),
             Self::MoveRowUp => "move-row-up".to_string(),
@@ -509,6 +515,7 @@ impl Command {
             Self::RemoveDuplicates => Message::RemoveDuplicatesBrowse,
             Self::EqProcessing => Message::ToggleEqualizer,
             Self::EqAuto => Message::ToggleEqAuto,
+            Self::EqPreset(name) => Message::ApplyNamedEqPreset(name.clone()),
             Self::ReverseBrowse => Message::ReverseBrowse,
             Self::RandomizeBrowse => Message::RandomizeBrowse,
             Self::MoveRowUp => Message::MoveSelectedRowUp,
@@ -587,10 +594,11 @@ fn remainder_argument(
 /// [`MIN_FADE_OUT_SECS`] to [`MAX_FADE_OUT_SECS`], for
 /// [`Command::Visualizer`] one of the three mode words, for [`Command::View`]
 /// one of the eight root-view words, and for
-/// [`Command::PlayUrl`], [`Command::Search`], [`Command::CatalogSearch`], and
-/// [`Command::OpenList`] the whole remainder of the line after the name,
-/// trimmed, so a URL's, query's, or saved-list name's own spaces and
-/// punctuation survive. The panel commands
+/// [`Command::PlayUrl`], [`Command::Search`], [`Command::CatalogSearch`],
+/// [`Command::OpenList`], and [`Command::EqPreset`] the whole remainder of the
+/// line after the name,
+/// trimmed, so a URL's, query's, saved-list name's, or preset name's own spaces
+/// and punctuation survive. The panel commands
 /// [`Command::EqualizerPanel`] and [`Command::LibraryPanel`],
 /// [`Command::OptionsMenu`], [`Command::SortMenu`], the naming panels
 /// [`Command::SaveList`] and [`Command::SavePreset`], the transient
@@ -624,6 +632,7 @@ fn remainder_argument(
 /// Returns the reason the line is not a command, ready to send back to the
 /// client: an empty line, an unknown command name, a `play-url` with no URL or
 /// a URL containing a control character, an `open-list` with no name or a name
+/// containing a control character, an `eq-preset` with no preset name or a name
 /// containing a control character, a `search` or `catalog-search` with no
 /// query or a query containing a control character, a volume or balance level that is not
 /// a whole number from 0 to 100, a seek position that is not a non-negative
@@ -650,6 +659,10 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
     }
     if let Some(result) =
         remainder_argument(trimmed, "open-list", "saved list name", Command::OpenList)
+    {
+        return result;
+    }
+    if let Some(result) = remainder_argument(trimmed, "eq-preset", "preset name", Command::EqPreset)
     {
         return result;
     }

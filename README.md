@@ -100,7 +100,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--next-album`, `--prev-album`, `--first-track`, `--last-track`, `--back-10`, `--forward-10`,
 `--back`, `--reload-library`,
 `--shade`, `--unshade`, `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`,
-`--eq-processing`, `--eq-auto`,
+`--eq-processing`, `--eq-auto`, `--eq-preset <name>`,
 `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`, `--preferences`,
 `--remove-selected`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`,
 `--move-row-up`, `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`,

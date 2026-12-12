@@ -53,6 +53,7 @@ mod mixer_readout_input_tests;
 mod mixer_tests;
 mod move_row_tests;
 mod move_selection_tests;
+mod named_preset_tests;
 mod options_menu_tests;
 mod overlay_tests;
 mod panels_tests;

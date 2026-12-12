@@ -5285,7 +5285,24 @@ as the equalizer panel's ON and AUTO buttons: `eq-processing` flips `AppState::e
 forwards the resulting curve through `mutate_equalizer`, while `eq-auto` flips only
 `AppState::eq_auto` and schedules no backend work; both persist through the existing settings
 snapshot, and neither changes the docked equalizer section's shown/hidden state, curve, or
-preset. An argument after either is refused by the same extra-argument check. The transient-menu commands `options` and `sort-menu` also take no
+preset. An argument after either is refused by the same extra-argument check. The `eq-preset`
+command carries a preset name: `parse_line` handles that name before the whitespace split and
+takes the whole trimmed remainder, so a name's own spaces and punctuation survive, while a bare or
+blank `eq-preset`, or a name containing a control character, is refused with `eq-preset needs a
+preset name` / `eq-preset takes a preset name with no control characters`. Its wire line is
+`eq-preset <name>` and it maps to `Message::ApplyNamedEqPreset(name)`, whose handler
+`handlers::mixer::apply_named_preset` compares the trimmed name ignoring ASCII case against the
+built-in `PRESETS` table through `equalizer::preset_by_name` and then the player's saved
+`custom_eq_presets`, and routes a match through the pick list's own `eq_preset_selected` with
+`PresetChoice::BuiltIn` or `PresetChoice::Custom`: a built-in match stores the whole curve and the
+selected preset and clears the applied custom (so a settings write records the built-in name), a
+saved custom match stores its clamped preamp and bands and the applied-custom name while leaving
+the selection `None` (so the closed pick list reads `Custom`), and a name matching neither changes
+no curve, selection, applied custom, saved preset, or setting and schedules no work. `--eq-preset`
+takes one non-blank preset name with surrounding whitespace trimmed and no control character
+(matching `parse_line` and the handler), so the client's `ok` comparison sees the same name the
+listener echoed: a missing or whitespace-only value, a value containing a control character, or a
+value followed by an extra argument exits with status 2 before the socket is resolved. The transient-menu commands `options` and `sort-menu` also take no
 argument, parse back from their wire lines, and map to `Message::ToggleOptions` and
 `Message::ToggleSortMenu`, so a remote toggle runs the local handler: it opens with every other
 transient panel closed, restores a shaded window first, and is not saved; an argument after either

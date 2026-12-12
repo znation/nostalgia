@@ -255,23 +255,36 @@ pub const PRESETS: [Preset; 19] = [
     },
 ];
 
+/// The built-in preset named `name`, or `None` when the trimmed name is blank
+/// or matches no [`PRESETS`] entry.
+///
+/// The comparison ignores surrounding whitespace and ASCII case, so `--eq-preset
+/// "  rock  "` selects the `Rock` curve. Both the genre-matched AUTO path and
+/// the remote `--eq-preset` flag go through this one function, so the two
+/// cannot drift on how a name is matched.
+#[must_use]
+pub fn preset_by_name(name: &str) -> Option<Preset> {
+    let name = name.trim();
+    if name.is_empty() {
+        return None;
+    }
+    PRESETS
+        .iter()
+        .find(|preset| preset.name.eq_ignore_ascii_case(name))
+        .copied()
+}
+
 /// The preset named after `genre`, or `None` when the trimmed genre is blank
 /// or matches no preset name.
 ///
 /// Winamp's AUTO button loads the preset whose name matches the playing
 /// track's primary genre. The comparison ignores surrounding whitespace and
 /// ASCII case, so a source's `" rock "` selects the `Rock` curve while an
-/// unmatched genre such as `Alternative` leaves the current curve alone.
+/// unmatched genre such as `Alternative` leaves the current curve alone. The
+/// matching rule itself lives in [`preset_by_name`].
 #[must_use]
 pub fn preset_for_genre(genre: &str) -> Option<Preset> {
-    let genre = genre.trim();
-    if genre.is_empty() {
-        return None;
-    }
-    PRESETS
-        .iter()
-        .find(|preset| preset.name.eq_ignore_ascii_case(genre))
-        .copied()
+    preset_by_name(genre)
 }
 
 /// Clamps an equalizer gain to the valid `[GAIN_MIN_DB, GAIN_MAX_DB]` range,

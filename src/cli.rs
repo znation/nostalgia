@@ -47,6 +47,10 @@ pub enum CliAction {
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
     OpenListArgument(Option<String>),
+    /// `--eq-preset` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed,
+    /// lossily rendered, or `None` when the flag ended the line.
+    EqPresetArgument(Option<String>),
     /// `--search` or `--catalog-search` without a usable query: missing,
     /// whitespace-only, or carrying a control character. `flag` is the spelling
     /// as typed, and `value` is the argument as typed, lossily rendered, or
@@ -95,7 +99,7 @@ Remote control (sent to the running player):
   --shade, --unshade
   --playlist-window, --visualization-window
   --equalizer, --library
-  --eq-processing, --eq-auto
+  --eq-processing, --eq-auto, --eq-preset <name>
   --options, --sort-menu
   --save-list, --save-preset
   --remove-selected, --play-next, --remove-all, --remove-duplicates
@@ -161,6 +165,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--equalizer" => CliAction::Remote(Command::EqualizerPanel),
         "--eq-processing" => CliAction::Remote(Command::EqProcessing),
         "--eq-auto" => CliAction::Remote(Command::EqAuto),
+        "--eq-preset" => return eq_preset_action(&first, args),
         "--reverse-browse" => CliAction::Remote(Command::ReverseBrowse),
         "--randomize-browse" => CliAction::Remote(Command::RandomizeBrowse),
         "--move-row-up" => CliAction::Remote(Command::MoveRowUp),
@@ -389,6 +394,26 @@ fn open_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> Cli
     )
 }
 
+/// Parses `--eq-preset` and the argument after it, with the same shape and
+/// rules as [`open_list_action`]: the trimmed name must be non-blank and free
+/// of control characters, and it rides the wire as the `eq-preset` command's
+/// whole remainder, so the listener's `ok` echo names the same preset.
+fn eq_preset_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::EqPresetArgument(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let name = value.trim();
+    if name.is_empty() || name.chars().any(char::is_control) {
+        return CliAction::EqPresetArgument(Some(value));
+    }
+    extra_or(
+        flag,
+        args,
+        CliAction::Remote(Command::EqPreset(name.to_string())),
+    )
+}
+
 /// Parses `--search` and `--catalog-search` and the argument after each: a
 /// non-blank value with no control character is a [`CliAction::Remote`]
 /// search or catalog-search command carrying the query with its surrounding
@@ -534,6 +559,17 @@ pub fn open_list_argument_text(value: &Option<String>) -> String {
         None => error_text("--open-list needs a saved list name"),
         Some(value) => error_text(&format!(
             "--open-list takes one non-blank saved list name with no control characters, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--eq-preset` without a usable preset name,
+/// with its typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn eq_preset_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--eq-preset needs a preset name"),
+        Some(value) => error_text(&format!(
+            "--eq-preset takes one non-blank preset name with no control characters, not {value:?}"
         )),
     }
 }
@@ -789,6 +825,10 @@ mod tests {
             CliAction::Remote(Command::EqProcessing)
         );
         assert_eq!(run(&["--eq-auto"]), CliAction::Remote(Command::EqAuto));
+        assert_eq!(
+            run(&["--eq-preset", "Full Bass & Treble"]),
+            CliAction::Remote(Command::EqPreset("Full Bass & Treble".to_string()))
+        );
         assert_eq!(
             run(&["--reverse-browse"]),
             CliAction::Remote(Command::ReverseBrowse)
@@ -1132,6 +1172,37 @@ mod tests {
     }
 
     #[test]
+    fn eq_preset_takes_one_non_blank_name() {
+        assert_eq!(
+            run(&["--eq-preset", "  Full Bass & Treble  "]),
+            CliAction::Remote(Command::EqPreset("Full Bass & Treble".to_string()))
+        );
+        assert_eq!(
+            run(&["--eq-preset", "rock"]),
+            CliAction::Remote(Command::EqPreset("rock".to_string()))
+        );
+        assert_eq!(run(&["--eq-preset"]), CliAction::EqPresetArgument(None));
+        for value in ["", "   ", "\t", "Rock\tPop", "Rock\nPop"] {
+            assert_eq!(
+                run(&["--eq-preset", value]),
+                CliAction::EqPresetArgument(Some(value.to_string())),
+                "{value:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn eq_preset_argument_text_names_the_rule_and_the_typed_value() {
+        let missing = eq_preset_argument_text(&None);
+        assert!(missing.contains("--eq-preset"));
+        assert!(missing.contains("preset name"), "{missing}");
+        let refused = eq_preset_argument_text(&Some("   ".to_string()));
+        assert!(refused.contains("--eq-preset"));
+        assert!(refused.contains("\"   \""), "{refused}");
+        assert_eq!(refused.lines().count(), 2, "{refused}");
+    }
+
+    #[test]
     fn open_list_takes_one_non_blank_name() {
         assert_eq!(
             run(&["--open-list", "  Morning Drive  "]),
@@ -1459,6 +1530,13 @@ mod tests {
             run(&["--open-list", "Morning Drive", "extra"]),
             CliAction::ExtraArgument {
                 flag: "--open-list".into(),
+                extra: "extra".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--eq-preset", "Rock", "extra"]),
+            CliAction::ExtraArgument {
+                flag: "--eq-preset".into(),
                 extra: "extra".into(),
             }
         );
