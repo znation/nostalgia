@@ -113,6 +113,8 @@ own plan).
 
 ### Re-base the main window's chrome — LCD, title bar and transport row — onto the pixel faces (part 2/4 of the pixel-font split, requires part 1/4 landed) (planned 2026-10-30 by the plan role)
 
+**Needs review 2026-12-11 by feature: plan defect — part 2/4 is already implemented on main and archived done.** Commit `5ce598c92` ("Put the main-window chrome's text on the vendored pixel faces (part 2/4)") landed this exact entry, and its done-stamped copy sits at `PLANS-DONE.md:10904`; reviewer commit `2a98acf5e` re-materialized the whole split after parts 1–4 had landed, so this entry is a stale duplicate, not work to build.
+
 **Goal.** The main window's every text — the LCD's elapsed readout, status row and
 indicator strip, the Now Playing line, the title-band label, the transport row's
 glyph and word buttons, the compact mini-transport strip — renders in the vendored
