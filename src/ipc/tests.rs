@@ -1832,13 +1832,8 @@ fn a_listener_created_socket_directory_is_owner_only() {
 #[cfg(unix)]
 #[test]
 fn a_listener_refuses_a_socket_directory_other_accounts_can_write() {
-    use std::os::unix::fs::PermissionsExt;
-
-    let path = test_socket_path();
+    let path = test_socket_path_with_dir_mode(0o777);
     let parent = path.parent().expect("the test path has a directory");
-    std::fs::create_dir_all(parent).expect("the test directory should be created");
-    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o777))
-        .expect("the test directory should become group- and world-writable");
 
     let error = spawn_listener(&path).expect_err("a shared directory must be refused");
     assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
@@ -1864,13 +1859,8 @@ fn a_listener_refuses_a_socket_directory_other_accounts_can_write() {
 #[cfg(unix)]
 #[test]
 fn a_listener_refuses_a_socket_directory_other_accounts_can_search() {
-    use std::os::unix::fs::PermissionsExt;
-
-    let path = test_socket_path();
+    let path = test_socket_path_with_dir_mode(0o755);
     let parent = path.parent().expect("the test path has a directory");
-    std::fs::create_dir_all(parent).expect("the test directory should be created");
-    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o755))
-        .expect("the test directory should become group- and world-searchable");
 
     let error = spawn_listener(&path).expect_err("a searchable directory must be refused");
     assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
@@ -1896,7 +1886,7 @@ fn a_listener_refuses_a_socket_directory_other_accounts_can_search() {
 #[cfg(unix)]
 #[test]
 fn a_listener_refuses_a_socket_path_through_a_group_writable_ancestor() {
-    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::os::unix::fs::symlink;
 
     let test_path = test_socket_path();
     let root = test_path
@@ -1908,12 +1898,7 @@ fn a_listener_refuses_a_socket_path_through_a_group_writable_ancestor() {
     std::fs::create_dir_all(&private).expect("the private directory should be created");
     std::fs::create_dir_all(&shared).expect("the shared directory should be created");
     for (directory, mode) in [(&root, 0o700), (&private, 0o700), (&shared, 0o775)] {
-        let mut permissions = std::fs::metadata(directory)
-            .expect("the test directory should exist")
-            .permissions();
-        permissions.set_mode(mode);
-        std::fs::set_permissions(directory, permissions)
-            .expect("the test directory mode should be set");
+        crate::test_support::set_mode(directory, mode);
     }
     let link = shared.join("config");
     symlink(&private, &link).expect("the directory link should be created");
@@ -1950,6 +1935,18 @@ fn test_socket_path() -> PathBuf {
             std::process::id()
         ))
         .join(SOCKET_FILE_NAME)
+}
+
+/// A fresh socket path whose directory is created with `mode`, for tests that
+/// start from an existing socket directory (a fake or stale player's, or one
+/// another account left writable) instead of letting the listener create it.
+#[cfg(unix)]
+fn test_socket_path_with_dir_mode(mode: u32) -> PathBuf {
+    let path = test_socket_path();
+    let parent = path.parent().expect("the test path has a directory");
+    std::fs::create_dir_all(parent).expect("the test directory should be created");
+    crate::test_support::set_mode(parent, mode);
+    path
 }
 
 #[cfg(unix)]
@@ -2042,15 +2039,11 @@ fn a_slow_client_is_bounded_by_one_deadline_for_the_whole_line() {
 #[test]
 fn a_byte_dripping_reply_is_bounded_by_one_client_deadline() {
     use std::io::Write;
-    use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::UnixListener;
     use std::time::{Duration, Instant};
 
-    let path = test_socket_path();
+    let path = test_socket_path_with_dir_mode(0o700);
     let parent = path.parent().expect("the test path has a directory");
-    std::fs::create_dir_all(parent).expect("the test directory should be created");
-    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))
-        .expect("the test directory should be owner-only");
     let listener = UnixListener::bind(&path).expect("the fake player should bind");
     let writer = std::thread::spawn(move || {
         let (mut stream, _) = listener.accept().expect("the client should connect");
@@ -2085,15 +2078,11 @@ fn a_byte_dripping_reply_is_bounded_by_one_client_deadline() {
 #[test]
 fn an_unreadable_reply_is_reported_as_unanswered_not_as_no_player() {
     use std::io::{Read, Write};
-    use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::UnixListener;
     use std::time::Duration;
 
-    let path = test_socket_path();
+    let path = test_socket_path_with_dir_mode(0o700);
     let parent = path.parent().expect("the test path has a directory");
-    std::fs::create_dir_all(parent).expect("the test directory should be created");
-    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))
-        .expect("the test directory should be owner-only");
     let listener = UnixListener::bind(&path).expect("the fake player should bind");
     let writer = std::thread::spawn(move || {
         let (mut stream, _) = listener.accept().expect("the client should connect");
@@ -2134,15 +2123,11 @@ fn an_unreadable_reply_is_reported_as_unanswered_not_as_no_player() {
 #[test]
 fn a_reply_that_fills_the_cap_without_a_newline_is_unanswered() {
     use std::io::{Read, Write};
-    use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::UnixListener;
     use std::time::Duration;
 
-    let path = test_socket_path();
+    let path = test_socket_path_with_dir_mode(0o700);
     let parent = path.parent().expect("the test path has a directory");
-    std::fs::create_dir_all(parent).expect("the test directory should be created");
-    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))
-        .expect("the test directory should be owner-only");
     let listener = UnixListener::bind(&path).expect("the fake player should bind");
     let writer = std::thread::spawn(move || {
         let (mut stream, _) = listener.accept().expect("the client should connect");
@@ -2185,15 +2170,11 @@ fn a_reply_that_fills_the_cap_without_a_newline_is_unanswered() {
 #[cfg(unix)]
 #[test]
 fn a_client_refuses_a_socket_in_a_directory_another_account_can_control() {
-    use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::UnixListener;
     use std::time::Duration;
 
-    let path = test_socket_path();
+    let path = test_socket_path_with_dir_mode(0o777);
     let parent = path.parent().expect("the test path has a directory");
-    std::fs::create_dir_all(parent).expect("the test directory should be created");
-    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o777))
-        .expect("the test directory should be shared");
     let listener = UnixListener::bind(&path).expect("the fake player should bind");
     listener
         .set_nonblocking(true)
@@ -2282,16 +2263,11 @@ fn sending_with_no_listener_is_an_error() {
 #[cfg(unix)]
 #[test]
 fn two_launches_replacing_the_same_stale_socket_leave_one_live_listener() {
-    use std::os::unix::fs::PermissionsExt;
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::sync::{Arc, Barrier};
     use std::time::Duration;
 
-    let path = test_socket_path();
-    let parent = path.parent().expect("the test path has a directory");
-    std::fs::create_dir_all(parent).expect("the test directory should be created");
-    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))
-        .expect("the test directory should be owner-only");
+    let path = test_socket_path_with_dir_mode(0o700);
     let stale = UnixListener::bind(&path).expect("the stale socket should bind");
     // Dropping the listener closes it but leaves the socket file behind, as a
     // player that exited without cleaning up does.
