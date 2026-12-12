@@ -557,6 +557,40 @@ fn album_durations_are_cached_until_the_artists_load_refreshes_them() {
     );
 }
 
+// The album running-time totals and the flat song lists build from the same
+// whole-library songs read: whichever loads first fills the cache, so the
+// other repeats no paginated request in either browsing order.
+#[test]
+fn album_durations_and_all_songs_share_one_whole_library_read() {
+    let body = r#"{"data":[{"id":"song-1","attributes":{"name":"Opening","artistName":"The Sample Band","albumName":"First Record","durationInMillis":210000}}]}"#;
+    let session = rest_session();
+
+    let stub = StubTransport::returning(body);
+    let library = library_over(&stub);
+    library.get_album_durations(&session).unwrap();
+    let songs = library.get_all_songs(&session).unwrap();
+    assert_eq!(songs.len(), 1);
+    assert_eq!(
+        stub.calls().len(),
+        1,
+        "the flat list reused the album load's songs read"
+    );
+
+    let stub = StubTransport::returning(body);
+    let library = library_over(&stub);
+    library.get_all_songs(&session).unwrap();
+    let durations = library.get_album_durations(&session).unwrap();
+    assert_eq!(
+        durations[&("First Record".to_string(), "The Sample Band".to_string())],
+        210_000
+    );
+    assert_eq!(
+        stub.calls().len(),
+        1,
+        "the album load reused the flat list's songs read"
+    );
+}
+
 // The album running-time request reads the same duration field. An unusable
 // value must count as zero for its album instead of failing the whole songs
 // response, which would also break both album lists.

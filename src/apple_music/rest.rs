@@ -58,10 +58,11 @@ pub struct RestLibrary {
     album_durations: Mutex<Option<Arc<AlbumDurations>>>,
     /// The last whole-library songs read this process made, shared so the All
     /// Songs, Genres, Years, and Composers levels do not each re-fetch and
-    /// re-parse the same paginated collection. [`Self::get_favorite_artists`]
-    /// drops it with the album totals: boot, Reload, and a new session are the
-    /// library refresh points. `None` until the first read or after a failed
-    /// one.
+    /// re-parse the same paginated collection, and so an album load's running
+    /// times derive from the same rows instead of walking it again.
+    /// [`Self::get_favorite_artists`] drops it with the album totals: boot,
+    /// Reload, and a new session are the library refresh points. `None` until
+    /// the first read or after a failed one.
     songs: Mutex<Option<Arc<Vec<Song>>>>,
 }
 
@@ -231,15 +232,18 @@ impl RestLibrary {
     /// The summed duration of each album in the signed-in user's library,
     /// keyed by its exact `(album title, artist display name)` pair.
     ///
-    /// This reads the whole-library songs collection through the same
-    /// paginated helper as [`RestLibrary::get_all_songs`], because a library
-    /// song carries its album's title in `attributes.albumName` rather than an
-    /// album id, and it groups the songs by that title and their
-    /// `attributes.artistName` (the `""` sentinel for a missing or blank
-    /// artist). Durations are summed with `saturating_add`. A resource without
-    /// a non-blank `albumName` cannot be attributed to an album and is skipped
-    /// rather than failing the request; an album with no matching song is
-    /// simply absent from the map, which callers read as `0`.
+    /// The totals are derived from [`Self::get_all_songs`]'s cached rows, so
+    /// an album load and a flat song list share one whole-library read instead
+    /// of each walking the collection: a library song carries its album's
+    /// title in `attributes.albumName` rather than an album id, and the totals
+    /// group the songs by that title and their `attributes.artistName` (the
+    /// `""` sentinel for a missing or blank artist). Durations are summed with
+    /// `saturating_add`. A song without a non-blank album name cannot be
+    /// attributed to an album and is skipped rather than failing the request;
+    /// an album with no matching song is simply absent from the map, which
+    /// callers read as `0`. Because the rows come from the songs read, a
+    /// resource that read rejects (a blank id or missing name) fails this
+    /// request too.
     ///
     /// The result is cached for this process: subsequent calls reuse the
     /// totals the last library walk produced, and [`Self::get_favorite_artists`]
@@ -249,8 +253,8 @@ impl RestLibrary {
     ///
     /// # Errors
     ///
-    /// Returns an [`AppleMusicError`] when the request fails or the response is
-    /// not valid JSON.
+    /// Returns an [`AppleMusicError`] when the songs read fails, its response
+    /// is not valid JSON, or a song carries a blank id or no name.
     pub fn get_album_durations(
         &self,
         session: &MusicKitSession,
@@ -284,20 +288,27 @@ impl RestLibrary {
         Ok(durations)
     }
 
-    /// Reads the whole-library songs collection and groups its durations by
-    /// exact `(album title, artist display name)`; the uncached body of
-    /// [`Self::get_album_durations`].
+    /// Groups the cached whole-library songs by exact `(album title, artist
+    /// display name)`; the uncached body of [`Self::get_album_durations`].
+    /// Reading through [`Self::cached_all_songs`] means an album load that runs
+    /// first also fills the flat lists' cache, and one that runs after a flat
+    /// list reuses its rows.
     fn read_album_durations(
         &self,
         session: &MusicKitSession,
     ) -> Result<AlbumDurations, AppleMusicError> {
-        let url = format!("{API_BASE}/me/library/songs");
-        let songs = self.fetch(&url, session, |resource| Ok(resource.into_album_duration()))?;
+        let songs = self.cached_all_songs(session)?;
         let mut durations: AlbumDurations = HashMap::new();
-        for song in songs.into_iter().flatten() {
-            let (album, artist, duration_ms) = song;
-            let total = durations.entry((album, artist)).or_insert(0);
-            *total = total.saturating_add(duration_ms);
+        for song in songs.iter() {
+            // A blank album name is the songs model's "source supplied none"
+            // sentinel; it cannot be attributed to an album.
+            if song.album.trim().is_empty() {
+                continue;
+            }
+            let total = durations
+                .entry((song.album.clone(), song.artist.clone()))
+                .or_insert(0);
+            *total = total.saturating_add(song.duration_ms);
         }
         Ok(durations)
     }

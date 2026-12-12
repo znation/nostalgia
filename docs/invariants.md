@@ -1612,16 +1612,18 @@ summed running time of the songs the library reports for that album at the right
 display data only — the row still selects the album by index and epoch, and Sort, Back, and
 selection are unchanged. A signed-out service answers from the sample library, whose derived
 totals are `10:30` for `First Record`, `1:35` for `Second Record`, and `3:20` for `Debut`. A
-signed-in service reads the album collection first and the whole-library songs collection second
-(one extra paginated request) on the first album load after a library refresh, groups the songs
-by exact `(album title, artist display name)`, and sums their durations with `saturating_add`;
-a song without a non-blank `albumName` is skipped, an album with no matching song is `0`, and a
-failure in either request surfaces as the existing album-load failure and its Retry path. Later
-album loads reuse those in-memory totals, so browsing between artists does not repeat the
-paginated songs read; the artists fetch that boot, Reload, and a new sign-in issue drops them, so
-the next album load reads fresh totals. The songs read is skipped entirely when the album
-collection came back empty, because there is nothing to fill; a non-empty collection pays the
-extra request on the first load after a refresh. An absent or unusable duration — negative,
+signed-in service reads the album collection first and derives the running times from the same
+cached whole-library songs read the flat song lists use (see `## Whole-library song reads`), so an
+album load and a flat list share one paginated walk per library refresh instead of each reading the
+collection. The totals group the songs by exact `(album title, artist display name)` and sum their
+durations with `saturating_add`; a song without a non-blank `albumName` is skipped, an album with no
+matching song is `0`, and a failure in either request surfaces as the existing album-load failure and
+its Retry path. Later album loads reuse those in-memory totals, so browsing between artists does not
+repeat the paginated songs read; the artists fetch that boot, Reload, and a new sign-in issue drops
+them, so the next album load reads fresh totals. The songs read is skipped entirely when the album
+collection came back empty, because there is nothing to fill; a non-empty collection pays for the
+shared songs read on the first load after a refresh if no flat list has already filled it. An absent
+or unusable duration — negative,
 fractional, or above `u64` — counts as `0` instead of failing the response. `Album::duration_ms`
 is derived data, not an Apple Music album field: it is skipped by serde and deserializes to `0`.
 When `Album::year` is known (from the album's `releaseDate`, or the sample albums' 2001, 2003 and
@@ -1677,23 +1679,27 @@ refresh does not re-join and reformat every row.
 ## Whole-library song reads
 
 **Guarantee.** A signed-in client reads the whole-library songs collection once per library refresh,
-not once per flat list. The All Songs, Genres, Years, and Composers levels all build from that
-collection, so after the first of them loads, the others reuse its rows instead of repeating the
+not once per flat list or album load. The All Songs, Genres, Years, and Composers levels all build
+from that collection, and the album running times derive from the same rows (see `## Browse album
+running times`), so after any one of them loads the others reuse its rows instead of repeating the
 paginated request and parse. The artists fetch that boot, Reload, and a new sign-in issue drops the
-cached songs, so the next flat list reads the library's current contents; the same fetch also drops
-the album-duration totals (see `## Browse album running times`). A failed songs read is not cached,
-so Retry reads the collection again rather than showing an empty library for the rest of the
-process. The other song queries — an album's tracks, a playlist's tracks, recently played, search,
-and one song by id — keep their own reads and are unaffected. The cached rows are the same mapped
-`Song` values a fetch returns, so a flat list's rows, labels, and order do not change.
+cached songs, so the next read sees the library's current contents; the same fetch also drops the
+album-duration totals. A failed songs read is not cached, so Retry reads the collection again rather
+than showing an empty library for the rest of the process. The other song queries — an album's
+tracks, a playlist's tracks, recently played, search, and one song by id — keep their own reads and
+are unaffected. The cached rows are the same mapped `Song` values a fetch returns, so a flat list's
+rows, labels, and order do not change; the album totals skip the rows whose album name is blank,
+as before.
 
 **Enforced by.** `RestLibrary::get_all_songs` in `src/apple_music/rest.rs` returns the cached rows
 through `cached_all_songs`, which fills the `songs` cache only after a successful paginated read;
-`RestLibrary::get_favorite_artists` calls `clear_library_caches` before its fetch.
+`RestLibrary::read_album_durations` groups those cached rows; `RestLibrary::get_favorite_artists`
+calls `clear_library_caches` before its fetch.
 
 **Pinned by.**
 - `all_songs_are_cached_until_the_artists_load_refreshes_them` (in `src/apple_music/rest/tests/library.rs`)
 - `a_failed_all_songs_read_is_not_cached` (in `src/apple_music/rest/tests/library.rs`)
+- `album_durations_and_all_songs_share_one_whole_library_read` (in `src/apple_music/rest/tests/library.rs`)
 
 ## UI layout
 

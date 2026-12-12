@@ -80,27 +80,6 @@ impl Resource {
         })
     }
 
-    /// Maps this resource to the `(album title, artist display name, duration)`
-    /// triple the whole-library duration map groups by, or `None` when it
-    /// carries no non-blank `albumName`.
-    ///
-    /// A resource without an album name cannot be attributed to an album, so
-    /// the caller skips it rather than failing the whole songs request. The
-    /// artist uses [`Album::artist`]'s `""` "source supplied no artist"
-    /// sentinel, and a missing duration is `0`, matching [`Self::into_song`].
-    pub(in crate::apple_music::rest) fn into_album_duration(self) -> Option<(String, String, u64)> {
-        let attributes = self.attributes?;
-        let album_name = attributes
-            .album_name
-            .filter(|name| !name.trim().is_empty())?;
-        let artist = artist_or_empty(attributes.artist_name);
-        Some((
-            album_name,
-            artist,
-            duration_millis(attributes.duration_in_millis),
-        ))
-    }
-
     /// Maps this resource to a [`Playlist`], moving its id and name into the
     /// model (see [`Self::into_artist`]).
     ///
@@ -269,8 +248,9 @@ fn positive_position(number: Option<serde_json::Number>) -> Option<u32> {
 /// An absent duration, a non-positive one, a fractional one, or one too large for `u64` is not a
 /// length any track can have, so it maps to `0` — the `Song::duration_ms` and `Album::duration_ms`
 /// "source supplied no duration" sentinel. One unusable value therefore never fails a whole
-/// collection response. Shared by [`Resource::into_song`] and [`Resource::into_album_duration`] so
-/// both drop a useless length the same way.
+/// collection response. Shared by [`Resource::into_song`], which stores it on
+/// both a song and the album total derived from it, so a useless length drops
+/// the same way.
 fn duration_millis(duration: Option<serde_json::Number>) -> u64 {
     duration.and_then(|number| number.as_u64()).unwrap_or(0)
 }
@@ -300,9 +280,8 @@ fn release_year(date: &str) -> Option<u16> {
 
 /// The artist display name an optional `artistName` carries, mapping an absent
 /// or whitespace-only name to `""` — [`Album::artist`]'s and [`Song::artist`]'s
-/// "source supplied no artist" sentinel. Shared by [`Resource::into_album`],
-/// [`Resource::into_album_duration`], and [`Resource::into_song`] so all three
-/// drop a useless name the same way.
+/// "source supplied no artist" sentinel. Shared by [`Resource::into_album`]
+/// and [`Resource::into_song`] so both drop a useless name the same way.
 fn artist_or_empty(name: Option<String>) -> String {
     name.filter(|name| !name.trim().is_empty())
         .unwrap_or_default()
