@@ -104,7 +104,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`, `--preferences`,
 `--remove-selected`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`,
 `--move-row-up`, `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`,
-`--move-list-up`, `--move-list-down`,
+`--move-list-up`, `--move-list-down`, `--delete-list`,
 `--move-selection-up`, `--move-selection-down`,
 `--open-selected`, `--open-browse-context`,
 `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`, `--scroll-page-down`,

@@ -845,7 +845,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--eq-auto`, `--eq-preset <name>`, `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`,
 `--remove-selected`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
-`--move-list-down`, `--move-selection-up`,
+`--move-list-down`, `--delete-list`, `--move-selection-up`,
 `--move-selection-down`, `--open-selected`,
 `--open-browse-context`, `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`,
 `--scroll-page-down`, `--view <name>`, `--preferences`,
@@ -898,7 +898,11 @@ saved list with its stored neighbour exactly like the Playlists context menu's `
 `Move list down` rows: one-shot and local, keeping the moved list selected at its new row and
 persisting the new `user_playlist=` order, and a no-op off the Playlists view, on a library
 playlist row, at the edge the move would pass, with a lone saved list, or when the Playlists
-rows are not in stored order, `move-selection-up`/`move-selection-down` step the
+rows are not in stored order, `delete-list` removes the selected saved list and its Playlists
+row exactly like the context menu's `Delete list`: one-shot and local, persisting the shortened
+`user_playlist=` lines and dropping the deleted list's recorded remote id, touching no Apple
+Music playlist, and a no-op off the Playlists view, on a library playlist row, with no
+selection, and on a stale sentinel whose saved list is gone, `move-selection-up`/`move-selection-down` step the
 showing list's selection bar one row up or down exactly like Ctrl+Up and Ctrl+Down: one-shot and
 local, keeping the rows and epoch as they were, revealing the landed row only as far as needed,
 and leaving the current view, the search state, the other lists, playback, and settings unchanged,
@@ -1021,7 +1025,7 @@ spaces and punctuation, so a query with spaces must be one quoted argument.
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
 `last-track`, `back-10`, `forward-10`, `remove-selected`, `play-next`, `remove-all`, `remove-duplicates`, `reverse-browse`,
 `randomize-browse`, `move-row-up`, `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
-`move-list-up`, `move-list-down`,
+`move-list-up`, `move-list-down`, `delete-list`,
 `move-selection-up`, `move-selection-down`, `volume-up`, `volume-down`, `balance-left`,
 `balance-right`, `open-selected`, `open-browse-context`, `scroll-top`, `scroll-bottom`,
 `scroll-page-up`, `scroll-page-down`, `back`, and

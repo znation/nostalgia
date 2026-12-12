@@ -105,7 +105,7 @@ Remote control (sent to the running player):
   --remove-selected, --play-next, --remove-all, --remove-duplicates
   --reverse-browse, --randomize-browse
   --move-row-up, --move-row-down, --move-row-to-top, --move-row-to-bottom
-  --move-list-up, --move-list-down
+  --move-list-up, --move-list-down, --delete-list
   --move-selection-up, --move-selection-down
   --open-selected, --open-browse-context
   --scroll-top, --scroll-bottom, --scroll-page-up, --scroll-page-down
@@ -174,6 +174,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--move-row-to-bottom" => CliAction::Remote(Command::MoveRowToBottom),
         "--move-list-up" => CliAction::Remote(Command::MoveListUp),
         "--move-list-down" => CliAction::Remote(Command::MoveListDown),
+        "--delete-list" => CliAction::Remote(Command::DeleteList),
         "--move-selection-up" => CliAction::Remote(Command::MoveSelectionUp),
         "--move-selection-down" => CliAction::Remote(Command::MoveSelectionDown),
         "--open-selected" => CliAction::Remote(Command::OpenSelected),
@@ -862,6 +863,10 @@ mod tests {
             CliAction::Remote(Command::MoveListDown)
         );
         assert_eq!(
+            run(&["--delete-list"]),
+            CliAction::Remote(Command::DeleteList)
+        );
+        assert_eq!(
             run(&["--move-selection-up"]),
             CliAction::Remote(Command::MoveSelectionUp)
         );
@@ -1369,6 +1374,13 @@ mod tests {
             run(&["--move-list-down", "now"]),
             CliAction::ExtraArgument {
                 flag: "--move-list-down".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--delete-list", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--delete-list".into(),
                 extra: "now".into(),
             }
         );

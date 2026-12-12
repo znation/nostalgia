@@ -1002,7 +1002,8 @@ same saved-row state and the stored-order gate, swaps the two `SavedPlaylist` en
 the sentinel rows through `refresh_saved_playlist_rows`, and re-selects the moved row at its new
 index. It schedules no fetch, Apple Music request, playback, or view change, and the shared
 persist sweep stores the new `user_playlist=` order. `Delete list`
-maps to `Message::DeleteSelectedSavedList`, whose handler re-checks the Playlists view, the
+maps to `Message::DeleteSelectedSavedList`, the same message the remote
+`delete-list` command delivers, whose handler re-checks the Playlists view, the
 selected row, its sentinel id, and that a saved list still carries the row's name, so a stale row
 or another view changes nothing. It removes exactly that saved list and its row through
 `BrowseList::remove_selected_row`, schedules no fetch or Apple Music request, and the shared
@@ -4759,7 +4760,8 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   songs buffer is stored empty and the songs generation moves on), so a reply that lands after
   the entry is gone cannot switch back to Songs and show the deleted list; a different saved
   list's pending resolution is left alone.
-- `delete_selected_saved_list` (the Playlists context menu's `Delete list` row) removes the saved
+- `delete_selected_saved_list` (the Playlists context menu's `Delete list` row and the remote
+  `delete-list` command) removes the saved
   list the selected sentinel row names, and that row, through
   `BrowseList::remove_selected_row`. It acts only while `CurrentView::Playlists` shows, the
   selected row exists, its id is `SAVED_PLAYLIST_ROW_ID`, and a saved list still carries the
@@ -5444,6 +5446,14 @@ guards, swapping the selected saved list with its stored neighbour, rebuilding t
 keeping the moved row selected, and persisting the new `user_playlist=` order; a library playlist
 row, an edge row, a lone saved list, another view, and a sorted or otherwise reordered Playlists
 list are no-ops. An argument after either is refused by the same extra-argument check. The
+`delete-list` command takes no argument, parses back from its wire line, and maps to
+`Message::DeleteSelectedSavedList` — the Playlists context menu's `Delete list` row's own
+message — so each remote press runs `handlers::save_list::delete_selected_saved_list` with the
+same selected-sentinel guard, removing exactly that saved list and its row, cancelling a pending
+resolution of its ids, dropping its recorded remote id, and persisting the shortened
+`user_playlist=` lines; another view, no selection, a library playlist row, and a stale sentinel
+whose saved list is gone are no-ops, and no Apple Music request is sent. An argument after it is
+refused by the same extra-argument check. The
 browse-scroll commands `scroll-top`,
 `scroll-bottom`, `scroll-page-up`, and `scroll-page-down` take no argument, parse back from their
 wire lines, and map to `Message::ScrollBrowseToTop`, `Message::ScrollBrowseToBottom`,

@@ -270,6 +270,9 @@ pub enum Command {
     /// Move the selected saved list one place down in stored order, like the
     /// Playlists context menu's `Move list down` row.
     MoveListDown,
+    /// Delete the selected saved list and its Playlists row, like the
+    /// Playlists context menu's `Delete list` row: one-shot and local.
+    DeleteList,
 }
 
 /// One of the browse view's eight root lists, as the remote `view` command
@@ -410,6 +413,7 @@ impl Command {
             Self::MoveRowToBottom => "move-row-to-bottom".to_string(),
             Self::MoveListUp => "move-list-up".to_string(),
             Self::MoveListDown => "move-list-down".to_string(),
+            Self::DeleteList => "delete-list".to_string(),
             Self::MoveSelectionUp => "move-selection-up".to_string(),
             Self::MoveSelectionDown => "move-selection-down".to_string(),
             Self::OpenSelected => "open-selected".to_string(),
@@ -524,6 +528,7 @@ impl Command {
             Self::MoveRowToBottom => Message::MoveSelectedRowToBottom,
             Self::MoveListUp => Message::MoveSelectedSavedListUp,
             Self::MoveListDown => Message::MoveSelectedSavedListDown,
+            Self::DeleteList => Message::DeleteSelectedSavedList,
             Self::MoveSelectionUp => Message::MoveBrowseSelectionUp,
             Self::MoveSelectionDown => Message::MoveBrowseSelectionDown,
             Self::OpenSelected => Message::OpenSelected,
@@ -609,7 +614,7 @@ fn remainder_argument(
 /// [`Command::RandomizeBrowse`], [`Command::MoveRowUp`],
 /// [`Command::MoveRowDown`], [`Command::MoveRowToTop`],
 /// [`Command::MoveRowToBottom`], [`Command::MoveListUp`],
-/// [`Command::MoveListDown`], [`Command::MoveSelectionUp`],
+/// [`Command::MoveListDown`], [`Command::DeleteList`], [`Command::MoveSelectionUp`],
 /// [`Command::MoveSelectionDown`], [`Command::OpenSelected`],
 /// [`Command::OpenBrowseContext`], [`Command::ScrollTop`],
 /// [`Command::ScrollBottom`], [`Command::ScrollPageUp`],
@@ -723,6 +728,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "move-row-to-bottom" => Command::MoveRowToBottom,
         "move-list-up" => Command::MoveListUp,
         "move-list-down" => Command::MoveListDown,
+        "delete-list" => Command::DeleteList,
         "move-selection-up" => Command::MoveSelectionUp,
         "move-selection-down" => Command::MoveSelectionDown,
         "open-selected" => Command::OpenSelected,
