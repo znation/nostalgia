@@ -603,10 +603,19 @@ fn playlist_launch_position_clamps_the_saved_point_or_uses_the_default() {
 #[test]
 fn launch_position_clamps_the_saved_point_or_uses_the_default() {
     use crate::ui::handlers::window::launch_position;
-    assert!(matches!(
-        launch_position(Some((10.0, 20.0))),
-        iced::window::Position::SpecificWith(_)
-    ));
+    // Exercise the callback iced actually calls, not just the variant, so a
+    // saved point that never reaches the clamp fails here.
+    match launch_position(Some((5000.0, 5000.0))) {
+        iced::window::Position::SpecificWith(clamped) => assert_eq!(
+            clamped(
+                iced::Size::new(200.0, 100.0),
+                iced::Size::new(1280.0, 720.0)
+            ),
+            iced::Point::new(1080.0, 620.0),
+            "the saved point must be clamped into the monitor the window opens on"
+        ),
+        other => panic!("a saved point must open through SpecificWith, got {other:?}"),
+    }
     assert!(matches!(
         launch_position(None),
         iced::window::Position::Default

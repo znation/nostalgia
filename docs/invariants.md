@@ -2676,8 +2676,10 @@ known. A missing line, or one that is not two finite numbers (`abc`, `10`, `NaN,
 leaves that position unset and the window opens where the window system puts it; a set value is
 passed through `launch_position` for the main window, `playlist_launch_position` for the playlist
 window, or `visualization_launch_position` for the visualization window as
-`Position::SpecificWith`, whose callback `clamp_into_monitor` clamps the point inside the monitor
-the window opens on at open time (each axis independently: beyond an edge snaps to monitor extent
+`Position::SpecificWith`, whose callbacks (`clamped_saved_position` for the main window,
+`clamped_playlist_position` for the playlist window, and `clamped_visualization_position` for the
+visualization window) clamp the point inside the monitor the window opens on at open time via
+`clamp_into_monitor` (each axis independently: beyond an edge snaps to monitor extent
 minus window extent, below zero snaps to zero, a monitor smaller than the window pins the axis at
 zero; the monitor's own origin is not queried). At boot `init_ui` batches
 `handlers::window::restore_playlist_window` and
