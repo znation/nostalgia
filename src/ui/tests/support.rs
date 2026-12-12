@@ -316,6 +316,12 @@ pub(super) fn song_ids(list: &BrowseList<Song>) -> Vec<&str> {
     list.items.iter().map(|song| song.id.as_str()).collect()
 }
 
+/// The ids of `list`'s rows in stored order, owned, so a captured order stays
+/// readable after the list is mutated.
+pub(super) fn song_ids_owned(list: &BrowseList<Song>) -> Vec<String> {
+    song_ids(list).into_iter().map(str::to_string).collect()
+}
+
 /// A saved-list fixture in stored order, for seeding `saved_playlists`.
 pub(super) fn saved_playlist(name: &str, ids: &[&str]) -> crate::settings::SavedPlaylist {
     crate::settings::SavedPlaylist {

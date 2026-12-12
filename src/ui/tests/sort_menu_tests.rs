@@ -35,20 +35,11 @@ fn seed_songs(player: &mut WinampPlayer) {
     player.songs.error = None;
 }
 
-fn song_ids(player: &WinampPlayer) -> Vec<String> {
-    player
-        .songs
-        .items
-        .iter()
-        .map(|song| song.id.clone())
-        .collect()
-}
-
 /// Sorts the seeded shared songs list through the panel's message and reports
 /// the row order.
 fn sort_songs(player: &mut WinampPlayer, field: SortField, order: SortOrder) -> Vec<String> {
     let _ = update(player, Message::SortFieldSelected(field, order));
-    song_ids(player)
+    song_ids_owned(&player.songs)
 }
 
 #[test]
@@ -239,14 +230,14 @@ fn sort_by_year_orders_albums_with_unknown_year_last() {
 fn a_sort_field_the_showing_level_does_not_offer_changes_nothing() {
     let (mut player, _state) = test_player();
     seed_songs(&mut player);
-    let before = song_ids(&player);
+    let before = song_ids_owned(&player.songs);
     let epoch = player.songs.epoch;
     // Year is an album-list field; a stale song-list press must not reorder.
     let _ = update(
         &mut player,
         Message::SortFieldSelected(SortField::Year, SortOrder::Ascending),
     );
-    assert_eq!(song_ids(&player), before);
+    assert_eq!(song_ids_owned(&player.songs), before);
     assert_eq!(
         player.songs.epoch, epoch,
         "a refused sort must not bump the epoch"
@@ -346,19 +337,19 @@ fn a_sort_bumps_the_epoch_so_a_pre_sort_press_is_rejected() {
 fn a_sort_restoring_library_order_is_one_step_after_descending() {
     let (mut player, _state) = test_player();
     seed_songs(&mut player);
-    let before = song_ids(&player);
+    let before = song_ids_owned(&player.songs);
     // Descending by artist: the library order is long/mid/short by ids, the
     // artist order Zulu/alpha/Mike, so this reorders rows.
     let _ = update(
         &mut player,
         Message::SortFieldSelected(SortField::Artist, SortOrder::Descending),
     );
-    assert_eq!(song_ids(&player), ["long", "short", "mid"]);
+    assert_eq!(song_ids_owned(&player.songs), ["long", "short", "mid"]);
     // The restore inverts the composed permutation in one step: a descending
     // sort applied inside the reorder (not a sort chained with a reversal)
     // leaves the saved library permutation intact.
     let _ = player.songs.restore_library_order();
-    assert_eq!(song_ids(&player), before);
+    assert_eq!(song_ids_owned(&player.songs), before);
 }
 
 #[test]
@@ -400,14 +391,14 @@ fn back_after_a_sorted_parent_selects_the_row_that_was_opened() {
 fn sort_button_opens_the_panel_without_reordering() {
     let (mut player, _state) = test_player();
     seed_songs(&mut player);
-    let before = song_ids(&player);
+    let before = song_ids_owned(&player.songs);
     let epoch = player.songs.epoch;
 
     let _ = update(&mut player, Message::ToggleSortMenu);
 
     assert!(player.sort_menu_open);
     assert_eq!(
-        song_ids(&player),
+        song_ids_owned(&player.songs),
         before,
         "opening the panel reordered rows"
     );
@@ -430,7 +421,7 @@ fn sort_button_opens_the_panel_without_reordering() {
     // Escape dismisses it and reorders nothing.
     let _ = update(&mut player, Message::EscapePressed);
     assert!(!player.sort_menu_open);
-    assert_eq!(song_ids(&player), before);
+    assert_eq!(song_ids_owned(&player.songs), before);
     assert_eq!(player.songs.epoch, epoch);
 }
 
@@ -447,5 +438,5 @@ fn a_sort_row_closes_the_panel() {
     );
 
     assert!(!player.sort_menu_open, "a Sort row left its panel open");
-    assert_eq!(song_ids(&player), ["mid", "long", "short"]);
+    assert_eq!(song_ids_owned(&player.songs), ["mid", "long", "short"]);
 }

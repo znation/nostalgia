@@ -1,9 +1,5 @@
 use super::*;
 
-fn song_ids(list: &[Song]) -> Vec<&str> {
-    list.iter().map(|song| song.id.as_str()).collect()
-}
-
 fn album(id: &str) -> Album {
     Album {
         id: id.to_string(),
@@ -49,14 +45,14 @@ fn reverse_flips_songs_and_keeps_their_cached_text_aligned() {
     titles.reverse();
     let mut labels = labels_before.clone();
     labels.reverse();
-    assert_eq!(song_ids(&player.songs.items), ids);
+    assert_eq!(song_ids(&player.songs), ids);
     assert_eq!(player.songs.titles, titles);
     assert_eq!(player.songs.labels, labels);
 
     let _ = update(&mut player, Message::AllSongsLoaded(stepping_songs()));
     player.current_view = CurrentView::AllSongs;
     let _ = update(&mut player, Message::ReverseBrowse);
-    assert_eq!(song_ids(&player.all_songs.items), ids);
+    assert_eq!(song_ids(&player.all_songs), ids);
     assert_eq!(player.all_songs.titles, titles);
     assert_eq!(player.all_songs.labels, labels);
 }

@@ -31,15 +31,6 @@ fn seed_songs(player: &mut WinampPlayer) {
     player.songs.error = None;
 }
 
-fn song_ids(player: &WinampPlayer) -> Vec<String> {
-    player
-        .songs
-        .items
-        .iter()
-        .map(|song| song.id.clone())
-        .collect()
-}
-
 #[test]
 fn remote_sort_reorders_the_showing_list_and_leaves_the_panel_alone() {
     let (mut player, _state) = test_player();
@@ -57,7 +48,7 @@ fn remote_sort_reorders_the_showing_list_and_leaves_the_panel_alone() {
         &mut player,
         Command::SortDescending(WireSortField::Artist).message(),
     );
-    assert_eq!(song_ids(&player), ["long", "short", "mid"]);
+    assert_eq!(song_ids(&player.songs), ["long", "short", "mid"]);
     assert_eq!(player.songs.selected(), None);
     assert_ne!(player.songs.epoch, epoch);
     assert!(
@@ -72,12 +63,12 @@ fn remote_sort_reorders_the_showing_list_and_leaves_the_panel_alone() {
         &mut player,
         Command::SortDescending(WireSortField::Name).message(),
     );
-    assert_eq!(song_ids(&player), ["long", "short", "mid"]);
+    assert_eq!(song_ids(&player.songs), ["long", "short", "mid"]);
     assert!(!player.sort_menu_open);
     assert_ne!(player.songs.epoch, closed_epoch);
 
     let _ = update(&mut player, Command::Sort(WireSortField::Artist).message());
-    assert_eq!(song_ids(&player), ["mid", "short", "long"]);
+    assert_eq!(song_ids(&player.songs), ["mid", "short", "long"]);
     assert!(!player.sort_menu_open);
 }
 
