@@ -1586,3 +1586,56 @@ fn a_device_open_timeout_error_names_the_device_or_the_default() {
         "opening the default output device timed out after 20ms"
     );
 }
+
+// A refused spawn must not fall back to running the platform enumeration on
+// the worker: the caller gets the spawn failure instead.
+#[test]
+fn a_device_enumeration_whose_helper_cannot_start_reports_the_spawn_error() {
+    let names = super::super::player::device::output_device_names_within(
+        Duration::from_secs(5),
+        || Ok(vec!["Speakers".to_string()]),
+        |_work| Err(std::io::Error::other("no threads")),
+    );
+
+    assert_eq!(
+        names,
+        Err(AppleMusicError::new(
+            "starting the output-device enumeration thread failed: no threads"
+        ))
+    );
+}
+
+// A helper that exits without sending a result (as a panic would) reports an
+// enumeration failure rather than leaving the caller waiting for the bound.
+#[test]
+fn a_device_enumeration_that_ends_without_a_result_reports_a_failure() {
+    let names = super::super::player::device::output_device_names_within(
+        Duration::from_secs(5),
+        || Ok(vec!["Speakers".to_string()]),
+        |_work| Ok(()),
+    );
+
+    assert_eq!(
+        names,
+        Err(AppleMusicError::new(
+            "the output-device enumeration thread ended without a result"
+        ))
+    );
+}
+
+// The open seam has the same contract: a helper that exits without sending a
+// result is an open failure, not an invitation to call the platform directly.
+#[test]
+fn a_device_open_that_ends_without_a_result_reports_a_failure() {
+    let opened = super::super::player::device::open_device_within(
+        Duration::from_secs(5),
+        Some("Speakers"),
+        || Ok("sink".to_string()),
+        |_work| Ok(()),
+    );
+
+    assert_eq!(
+        opened,
+        Err("the output-device open thread ended without a result".to_string())
+    );
+}
