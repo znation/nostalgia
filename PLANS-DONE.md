@@ -5,6 +5,89 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the session-changed reply tests out of `loading_tests.rs` into a focused `session_changed_reply_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/loading_tests.rs` (906 lines) mixes the `await_or_timeout` bound, the
+request-generation stale-reply guards, the session-changed reply guards, boot and artist-load
+retries, and the `fetch_into`/`play_into` mapping tests. The session-changed group is a distinct
+subject: a reply that outlives the account session it was issued under must stop its own list's
+loading and record the session-changed report without storing the old account's rows or clearing
+a newer request. Give that group a focused module so the guarantee reads in one place and
+`loading_tests.rs` keeps shrinking. No production code and no test-body changes.
+
+**Approach.**
+
+1. `src/ui/tests/loading_tests.rs`: cut the one contiguous block from the comment beginning
+   `// A browse reply is bound to the session it was issued under too.` through the closing brace
+   of `a_session_changed_reply_clears_the_list_its_variant_names`, immediately before the comment
+   beginning `// `BrowseReply` names every browse list in its own match arm`. It holds three
+   tests in source order: `a_browse_reply_mapped_after_a_session_replacement_clears_loading_without_storing`,
+   `a_session_changed_reply_does_not_clear_a_newer_request`, and
+   `a_session_changed_reply_clears_the_list_its_variant_names` (the last defines the local
+   `assert_reply_clears_its_list!` macro), with their comments. Leave every other test and
+   comment in place.
+2. `src/ui/tests/loading_tests.rs`: delete the now-unused
+   `use crate::ui::loading::SESSION_CHANGED_FETCH_REPORT;` line, since no remaining test in the
+   file names that constant. Keep the `use crate::apple_music::AppleMusicError;` line: the
+   `fetch_into` failure tests that stay still use it.
+3. New `src/ui/tests/session_changed_reply_tests.rs`: a one-line `//!` doc naming the subject (a
+   reply that outlives its session: it records the session-changed report and clears only its own
+   list's loading, without storing rows or clearing a newer request), then `use super::*;`, then
+   `use crate::ui::loading::SESSION_CHANGED_FETCH_REPORT;`, then the cut block verbatim. Every
+   other name the block uses (`test_player`, `update`, `Message`, `fetch_into`, `task_output`,
+   `sample_playlist`, `group_by_genre`, `group_by_year`, `group_by_composer`, `sample_song`)
+   resolves through the glob: `src/ui/tests/mod.rs` re-exports the support helpers with
+   `use support::*;`, and the block carries no `use` statements of its own.
+4. `src/ui/tests/mod.rs`: register `mod session_changed_reply_tests;` between
+   `mod select_row_tests;` and `mod session_token_tests;`, keeping the module list alphabetical.
+5. `docs/invariants.md`: under `## Browse reply freshness`, retarget the three Pinned-by lines
+   that name a moved test from `(in `src/ui/tests/loading_tests.rs`)` to
+   `(in `src/ui/tests/session_changed_reply_tests.rs`)`:
+   `a_browse_reply_mapped_after_a_session_replacement_clears_loading_without_storing`,
+   `a_session_changed_reply_does_not_clear_a_newer_request`, and
+   `a_session_changed_reply_clears_the_list_its_variant_names`. Every other
+   `loading_tests.rs` pin names a test that stays. The guarantee prose names functions and message
+   arms, not this file, so no prose changes.
+
+**Files touched.** `src/ui/tests/loading_tests.rs`,
+`src/ui/tests/session_changed_reply_tests.rs`, `src/ui/tests/mod.rs`, `docs/invariants.md`, and
+`PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/loading_tests.rs` defines none of the three named tests and no longer imports
+  `SESSION_CHANGED_FETCH_REPORT`, and `src/ui/tests/session_changed_reply_tests.rs` defines all
+  three with their comments, `#[test]`/`#[tokio::test]` attributes, names, inputs, and assertions
+  unchanged; the diff removes nothing else from `loading_tests.rs` beyond the moved block and
+  that one import line.
+- Test discovery lists each moved test once under `ui::tests::session_changed_reply_tests` with
+  its leaf name unchanged; `make test-one TEST=a_browse_reply_mapped_after_a_session_replacement`,
+  `make test-one TEST=a_session_changed_reply_does_not_clear_a_newer_request`, and
+  `make test-one TEST=a_session_changed_reply_clears_the_list_its_variant_names` each run the
+  moved test from the new home, and the suite stays green.
+- Behavior is unchanged: a reply mapped after a re-sign-in stored another session clears its
+  list's loading, stores no rows, and records `SESSION_CHANGED_FETCH_REPORT`; the same reply
+  leaves a list that a newer request has taken over loading and current with no error; and every
+  reply variant stops loading only its own named list with the session-changed report.
+- Every Pinned-by line in `docs/invariants.md` naming one of the moved tests cites
+  `src/ui/tests/session_changed_reply_tests.rs`; every other `loading_tests.rs` pin still cites
+  `src/ui/tests/loading_tests.rs`, and the guarantee wording of `## Browse reply freshness` is
+  unchanged.
+- `make check` exits 0; production code, support helpers, assertions, `docs/usage.md`, and
+  screenshots are unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/ui/tests/` for the three test names and
+`session_changed_reply_tests`: no plan moves these tests, and no such module exists. The pending
+plans (the window-title and saved-list remote-rename moves, and the root-view border/footer move
+from `screen_tests.rs`) touch other files. Out of scope: the `await_or_timeout`, request-generation
+stale-reply, boot/load/retry, and `fetch_into`/`play_into` tests that stay in `loading_tests.rs`,
+and production code.
+
+**Size.** Three tests plus their comments (about 165 lines) moved verbatim, one module
+registration, one module doc, one import moved between modules, and three documentation
+retargets — no production code and no test logic.
+
 ### Move the root window's border and library-footer tests out of `screen_tests.rs` into a focused `root_view_border_footer_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/screen_tests.rs` (951 lines) mixes every root-view concern: the About and
