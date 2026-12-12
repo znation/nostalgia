@@ -420,30 +420,15 @@ pub(in crate::audio) fn serve_commands_with<P, D, F>(
         );
         settle_finished_preload(&mut pending_preload, &mut preload);
 
-        let command = match queued.pop_front() {
-            Some(command) => command,
-            None if pending_preload.is_none() && pending_play.is_none() => {
-                match deferred.pop_front() {
-                    Some(command) => command,
-                    None => match receiver.recv() {
-                        Ok(command) => command,
-                        Err(_) => break,
-                    },
-                }
-            }
-            None => match receiver.recv_timeout(PRELOAD_RESULT_POLL_INTERVAL) {
-                Ok(command) => command,
-                Err(RecvTimeoutError::Timeout) => continue,
-                Err(RecvTimeoutError::Disconnected) => {
-                    // A download already committed must still install (or
-                    // fail) after the sender goes away, as it did while the
-                    // fetch ran on this thread. Keep polling its result.
-                    if pending_play.is_some() || pending_preload.is_some() {
-                        continue;
-                    }
-                    break;
-                }
-            },
+        let command = match next_command(
+            &receiver,
+            &mut queued,
+            &mut deferred,
+            pending_preload.is_some() || pending_play.is_some(),
+        ) {
+            NextCommand::Command(command) => command,
+            NextCommand::Poll => continue,
+            NextCommand::Stop => break,
         };
         // A download must not hold back the transport or the gain, so only
         // the player queries wait for it to settle. A `Preload` also waits
@@ -487,9 +472,7 @@ pub(in crate::audio) fn serve_commands_with<P, D, F>(
                     // download is not a failure, so it ends the failed run.
                     preload = None;
                     pending_preload = None;
-                    if pending_play.take().is_some() {
-                        failed_fetches = 0;
-                    }
+                    abandon_pending_play(&mut pending_play, &mut failed_fetches);
                     continue;
                 }
                 // A new selection supersedes any download still running: a
@@ -498,9 +481,7 @@ pub(in crate::audio) fn serve_commands_with<P, D, F>(
                 // name. Both are dropped unheard; abandoning the older
                 // selection's download ends any failed run it was part of.
                 pending_preload = None;
-                if pending_play.take().is_some() {
-                    failed_fetches = 0;
-                }
+                abandon_pending_play(&mut pending_play, &mut failed_fetches);
                 deferred.retain(|command| !matches!(command, Command::Preload(_)));
                 // A committed play starts a new selection playing, so a pause
                 // that applied to the previous one does not carry over.
@@ -512,27 +493,23 @@ pub(in crate::audio) fn serve_commands_with<P, D, F>(
                 // immediate. Any other `Play` supersedes the preload — a
                 // different URL or a missing one downloads normally.
                 let matched = preload.take().filter(|(held, _)| *held == url);
-                let failed = match matched {
-                    Some((_, preview)) => !install_preloaded(
+                let failed = if let Some((_, preview)) = matched {
+                    !install_preloaded(
                         &mut player,
                         settings,
                         &mut create_player,
                         device_name.as_deref(),
                         preview,
-                    ),
-                    None => {
-                        // Download on a helper thread so the transport, gain,
-                        // and seek stay live while the selection fetches. Its
-                        // result installs only while this handle is still the
-                        // pending selection (see `settle_finished_play`).
-                        match start_play(&url, &fetch) {
-                            Some(pending) => {
-                                pending_play = Some(pending);
-                                false
-                            }
-                            None => true,
-                        }
-                    }
+                    )
+                } else if let Some(pending) = start_play(&url, &fetch) {
+                    // Download on a helper thread so the transport, gain,
+                    // and seek stay live while the selection fetches. Its
+                    // result installs only while this handle is still the
+                    // pending selection (see `settle_finished_play`).
+                    pending_play = Some(pending);
+                    false
+                } else {
+                    true
                 };
                 if pending_play.is_none() {
                     current_url = (!failed).then(|| url.clone());
@@ -672,6 +649,53 @@ pub(in crate::audio) fn serve_commands_with<P, D, F>(
                 with_player(&player, |player| player.set_equalizer(settings.equalizer));
             }
         }
+    }
+}
+
+/// What the command loop should do next when it has not taken a command yet.
+enum NextCommand {
+    /// Handle this command.
+    Command(Command),
+    /// No command or download result arrived yet; poll again.
+    Poll,
+    /// The sender is gone and no download still needs settling.
+    Stop,
+}
+
+/// The next command for the worker's loop: queued work first, then a deferred
+/// player query when no download is in flight, then a new command from the
+/// receiver. While a download settles, a bounded `recv_timeout` lets the loop
+/// poll its result; a disconnected sender is polled too, because a download
+/// already committed must still install (or fail) before the loop stops.
+fn next_command(
+    receiver: &Receiver<Command>,
+    queued: &mut VecDeque<Command>,
+    deferred: &mut VecDeque<Command>,
+    download_in_flight: bool,
+) -> NextCommand {
+    if let Some(command) = queued.pop_front() {
+        return NextCommand::Command(command);
+    }
+    if !download_in_flight {
+        if let Some(command) = deferred.pop_front() {
+            return NextCommand::Command(command);
+        }
+        return match receiver.recv() {
+            Ok(command) => NextCommand::Command(command),
+            Err(_) => NextCommand::Stop,
+        };
+    }
+    match receiver.recv_timeout(PRELOAD_RESULT_POLL_INTERVAL) {
+        Ok(command) => NextCommand::Command(command),
+        Err(_) => NextCommand::Poll,
+    }
+}
+
+/// Drops the download in flight unheard. An abandoned download is not a
+/// failure, so it ends any failed run it was part of.
+fn abandon_pending_play<D>(pending_play: &mut Option<PendingPreload<D>>, failed_fetches: &mut u32) {
+    if pending_play.take().is_some() {
+        *failed_fetches = 0;
     }
 }
 
