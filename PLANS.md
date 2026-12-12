@@ -167,6 +167,82 @@ argument-error arm, one selection command that fetches without touching a `Brows
 that reuses the existing bulk append core, focused CLI/IPC/UI tests, and the doc updates —
 roughly two hundred changed lines including tests.
 
+### List the saved playlists in the `ADD TO LIST` panel and fill the box from one (planned 2026-12-12 by the plan role)
+
+**Goal.** The `ADD TO LIST` panel draws only an empty `Playlist name` box, so a user must remember
+an exact saved-list name and a typo surfaces only after `Save` as `No such playlist`. Draw every
+saved list's name beneath the box as a pick list in stored order; clicking one fills the box with
+that list's full stored name (clearing any earlier refusal note through the existing name-change
+handler), leaving `Save`/Enter to append exactly as typing does. No new submit path and no change
+to what an append does.
+
+**Approach.**
+
+- `src/ui/views/modal.rs`: add `pub(super) fn view_naming_panel_with<'a>(panel, base, name,
+  note, extra: Option<Element<'a, Message>>)` holding the current `view_naming_panel` body and
+  pushing `extra` after the note line and before the button row. Keep `view_naming_panel` as a
+  thin wrapper calling it with `None`, so the six other naming panels and their call sites stay
+  untouched.
+- `src/ui/views/add_to_list.rs`: give `view_add_to_list_overlay` a `saved_lists: &'a
+  [SavedPlaylist]` parameter and pass it to `view_naming_panel_with` as the extra content. When
+  the slice is non-empty, build a `Saved lists` label in `theme::text()` over a `Column` of chrome
+  buttons, one per saved list in stored order: `Button::new(Text::new(label).size(PANEL_TEXT_SIZE))`,
+  `width(Length::Fill)`, `.style(|_theme, status| style::chrome_button_style(status))`, publishing
+  `Message::AddToListNameChanged(list.name.clone())` with the full name. Put the rows in a
+  `Scrollable` with `width(Length::Fill)`, a fixed `height(Length::Fixed(ADD_TO_LIST_PICK_HEIGHT))`
+  and `style::playlist_scrollable_style()`, the same bounded shape the BOOKMARKS panel uses, so a
+  long saved-list set cannot push `Save`/`Close` off the panel. Draw nothing extra for an empty
+  slice. Add `ADD_TO_LIST_PICK_HEIGHT` and a `saved_list_pick_label(name) -> String` that clips a
+  name longer than 28 characters to 27 plus `…` (the `bookmarks::bookmark_label` rule) so a long
+  name cannot widen the panel while the click still carries the full stored name.
+- `src/ui/screen/overlay.rs`: pass `&player.saved_playlists` when it draws the panel.
+- `src/ui/views/tests/chrome.rs`: the fixture and the direct call in
+  `add_to_list_overlay_without_a_note_draws_no_note` gain the new argument (empty slice where the
+  test does not care). Add `add_to_list_overlay_lists_saved_lists_and_a_pick_fills_the_box` (two
+  saved lists, the label and both names drawn in stored order, clicking the second publishes
+  exactly `Message::AddToListNameChanged` with that name), and
+  `add_to_list_overlay_draws_no_pick_list_without_saved_lists` (no `Saved lists` label). Add
+  `a_long_saved_list_name_draws_clipped_and_a_pick_fills_the_full_name` (the clipped label is
+  drawn, the full name is not, and a click carries the full name). Leave the existing
+  heading/`Save`/`Close` test in place, updated only for the new argument.
+- Docs: `docs/usage.md`'s `ADD TO LIST` paragraph says the panel lists every saved list beneath the
+  box in stored order, that a click fills the box with its full name without appending, that long
+  names draw clipped, and that a long list scrolls while `Save` and `Close` stay put.
+  `docs/invariants.md` `## Saved playlists` gains a bullet for the pick list and its pinned test
+  names.
+
+**Files touched.** `src/ui/views/add_to_list.rs`, `src/ui/views/modal.rs`,
+`src/ui/screen/overlay.rs`, `src/ui/views/tests/chrome.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With saved lists `Commute`, `Mid`, and `Evening` in that stored order and the `ADD TO LIST` panel
+  open for a captured song, the panel draws the `Saved lists` label and those three names in that
+  order beneath the box; clicking `Mid` puts `Mid` in the box, clears any inline note, keeps the
+  panel open, and appends nothing. Pressing `Save` then appends the captured ids to `Mid` only.
+- A saved list whose name is longer than 28 characters draws clipped with a trailing `…`; clicking
+  its row fills the box with the full stored name, and `Save` then appends to that list.
+- With no saved list stored, the panel draws no `Saved lists` label or rows and otherwise behaves
+  as before (the box, note, `Save`, and `Close`).
+- The pick rows stay in a fixed-height scroller: a long saved-list set scrolls there while the
+  `Save` and `Close` row stays drawn below it.
+- Typing a name still replaces the picked one and submits as before; the pick list reflects the
+  current saved lists each time the panel draws.
+- `make check` passes.
+
+**Dedupe and scope.** Checked `PLANS.md` `## Planned` (the flat-list Retry entry), the pending
+`--add-album-to-list` plan branch, a grep of `PLANS-DONE.md` for "pick list" and "ADD TO LIST"
+(the equalizer preset pick-list rename/delete rows and the add-to-list/add-all/add-album append
+routes, none of which lists saved names inside the panel), and `BUGS.md`: none covers a saved-list
+pick list in `ADD TO LIST`. This plan changes only the panel view, the shared naming-panel wrapper,
+and the overlay call; it adds no CLI, IPC, message-arm, handler, or append-policy change, so it
+runs alongside the Retry and add-album work.
+
+**Size.** One shared view wrapper, one panel builder with a label and clipped-name helper, one
+overlay argument, focused view tests, and the two doc updates — roughly a hundred and fifty
+changed lines including tests.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
