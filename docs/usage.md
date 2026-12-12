@@ -329,9 +329,12 @@ ids keep their order, the new id is last, and a duplicate id adds a second copy,
 playlist editor does; every other saved list is untouched and the panel closes. An empty box shows
 `Type a name`, a name containing `:` shows `Use it without a colon`, a name carrying a line break
 shows `Use one line`, and a name no saved list carries shows `No such playlist`; each keeps the
-panel open and adds nothing. The append is local: it sends no Apple Music request and refetches
-nothing, so a list previously mirrored to the library keeps its remote contents until it is saved
-again, and the showing rows, selection, playback, and current view are untouched. `Close`, a click
+panel open and adds nothing. When you are signed in and the list has an Apple Music copy, the
+same append also adds the song to that playlist — without creating a second playlist, renaming
+it, or refetching anything; a failed addition is logged and leaves both copies as they were.
+Signed out, or for a list never saved to Apple Music, the append sends nothing, so that remote
+copy stays unchanged until the next save. The append refetches nothing, and the showing rows,
+selection, playback, and current view are untouched. `Close`, a click
 on the backdrop, or Escape closes it and clears its song, name, and note so the next open starts
 empty. The press saves the shared `Songs` list and the flat All Songs and Recently Played lists. It
 changes nothing on the other eight levels (Artists, Albums, All Albums, Recently Added,

@@ -26,8 +26,8 @@ mod wire;
 use paging::encode_path_segment;
 pub use transport::{HttpTransport, UreqTransport};
 use wire::{
-    Resource, create_playlist_body, parse_catalog_search_envelope, parse_created_playlist_id,
-    parse_search_envelope,
+    Resource, add_playlist_tracks_body, create_playlist_body, parse_catalog_search_envelope,
+    parse_created_playlist_id, parse_search_envelope,
 };
 
 /// The Apple Music REST API root. The library endpoints are storefront-free,
@@ -380,7 +380,7 @@ impl RestLibrary {
     /// holding `song_ids` in the order given, and returns the created
     /// playlist's id.
     ///
-    /// This is the client's one write: a `POST /me/library/playlists` whose
+    /// This is one of the client's two writes: a `POST /me/library/playlists` whose
     /// body ([`wire::create_playlist_body`]) carries the playlist's name and
     /// its tracks. The reply body is parsed by
     /// [`wire::parse_created_playlist_id`], so the caller can record which
@@ -430,6 +430,37 @@ impl RestLibrary {
             encode_path_segment(playlist_id)
         );
         self.transport.delete(&url, session)?;
+        Ok(())
+    }
+
+    /// Adds `song_ids` to the signed-in user's library playlist `playlist_id`,
+    /// keeping their order, without replacing the playlist.
+    ///
+    /// This is the append half of an `ADD TO LIST` on a mirrored saved list: a
+    /// `POST /me/library/playlists/{id}/tracks` whose body
+    /// ([`wire::add_playlist_tracks_body`]) carries the one `songs` entry per
+    /// id. The reply body is ignored — the endpoint's contract is the status,
+    /// and an `Ok` means the tracks were added. Apple Music rejects the request
+    /// with 401 or 403 when the developer token lacks the write scope; that
+    /// arrives as the `Auth` kind and is reported verbatim rather than retried.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when the request fails, including the
+    /// `Auth` kind above and the `Throttled` kind for a 429. The request is
+    /// never retried.
+    pub fn add_playlist_tracks(
+        &self,
+        session: &MusicKitSession,
+        playlist_id: &str,
+        song_ids: &[String],
+    ) -> Result<(), AppleMusicError> {
+        let url = format!(
+            "{API_BASE}/me/library/playlists/{}/tracks",
+            encode_path_segment(playlist_id)
+        );
+        let body = add_playlist_tracks_body(song_ids);
+        self.transport.post(&url, &body, session)?;
         Ok(())
     }
 }

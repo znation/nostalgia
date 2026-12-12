@@ -5,6 +5,108 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Update a mirrored saved list's Apple Music playlist when a song is appended (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** `ADD TO LIST` appends a song to a saved list locally but leaves that list's mirrored
+Apple Music copy stale until the user re-saves, which replaces the whole remote playlist. After
+this change, when the player is signed in and the appended-to saved list has a recorded remote
+id, the append also adds that one song to the same Apple Music playlist; when signed out or the
+list has no recorded remote id, the append stays local as today. The local list is committed and
+the panel closed before any request is issued, and neither is rolled back by a failed request.
+
+**Approach.**
+
+- `src/apple_music/rest/wire.rs`: add `pub(super) fn add_playlist_tracks_body(song_ids:
+  &[String]) -> String`, building `{"data":[{"id":<id>,"type":"songs"},…]}` in the order
+  given, the same `songs` resource type `create_playlist_body` uses. Update the module doc that
+  calls the create-playlist body "the one request body the client builds" so it names both
+  writes.
+- `src/apple_music/rest.rs`: add `pub fn add_playlist_tracks(&self, session: &MusicKitSession,
+  playlist_id: &str, song_ids: &[String]) -> Result<(), AppleMusicError>`. It POSTs the body to
+  `{API_BASE}/me/library/playlists/{playlist id}/tracks`, encoding the id with
+  `encode_path_segment`, through `self.transport.post`, and ignores the reply body: a successful
+  status is the whole contract. Document the endpoint, the 401/403 `Auth` and 429 `Throttled`
+  kinds, and that the request is never retried.
+- `src/apple_music.rs`: add `pub async fn add_playlist_tracks(&self, playlist_id: &str,
+  song_ids: &[String]) -> Result<(), AppleMusicError>` beside `create_playlist` and
+  `delete_playlist`: return the same no-session `Auth` error when `self.session()` is `None`,
+  clone the rest handle and arguments, and run `RestLibrary::add_playlist_tracks` through
+  `threads::off_thread`.
+- `src/ui/message.rs`: add `SavedListAppendSynced { name: String, song_id: String, result:
+  Result<(), crate::apple_music::AppleMusicError> }` after `SaveListOldCopyRemoved`. Document it
+  as the settled background append of `song_id` to the saved list `name`; the list already holds
+  the song, success changes no state, and a failure is logged. It carries no epoch because no
+  state is applied.
+- `src/ui/handlers/save_list.rs`: in `add_to_list_submitted`, before the push capture the target
+  list's stored name (`player.saved_playlists[index].name.clone()`) and the appended `song_id`.
+  Keep the existing push, `sync_saved_playlist_row_count`, and `close_add_to_list` so the local
+  append and panel close are unchanged. Then read `player.saved_playlist_remotes` by the stored
+  name (not the typed name, whose casing may differ) and, only when
+  `player.apple_music_service.session().is_some()` and that map holds an id, return
+  `append_into(&service, stored_name, remote_id, song_id)`; otherwise return the close task.
+  Add `pub(in crate::ui) fn append_into(service: &AppleMusicService, name: String, playlist_id:
+  String, song_id: String) -> Task<Message>` that calls `AppleMusicService::add_playlist_tracks`
+  with the one id and maps the outcome onto `SaveListAppendSynced`. Add `pub(in crate::ui) fn
+  saved_list_append_synced(name: &str, song_id: &str, result: Result<(), AppleMusicError>) ->
+  Task<Message>`: on `Err` print `append_failure_report(name, song_id, err)`, on either outcome
+  schedule nothing. Add `pub(in crate::ui) fn append_failure_report(name: &str, song_id: &str,
+  err: &AppleMusicError) -> String` returning `format!("appending song {song_id:?} to saved
+  playlist {name:?} failed: {err}")`, the testable twin of the other write reports.
+- `src/ui/mod.rs`: route `Message::SavedListAppendSynced` to
+  `handlers::save_list::saved_list_append_synced` beside the other save-list sync arms.
+- Tests. `src/apple_music/rest/tests/library.rs`: `add_playlist_tracks_body_carries_the_ids_in_order`
+  parses the body and checks the data array's ids and `"type": "songs"`; add
+  `add_playlist_tracks_posts_to_the_encoded_playlist_tracks_endpoint` (one stub POST, the
+  percent-encoded id in the path, the body's id and type), `add_playlist_tracks_reports_an_auth_failure_without_retrying`,
+  and `add_playlist_tracks_surfaces_a_transport_failure_verbatim`. `src/apple_music/tests/browse_rest.rs`:
+  add `add_playlist_tracks_posts_through_the_rest_library_when_signed_in` and
+  `add_playlist_tracks_without_a_session_is_an_auth_error_and_issues_no_request`, mirroring the
+  create/delete pairs beside them. `src/ui/tests/save_list_tests.rs`, using the existing
+  `signed_in_player_showing_songs` and selecting a row: `a_signed_in_append_to_a_mirrored_list_posts_the_song`
+  seeds `saved_playlist_remotes` under the stored name, drives `AddToListSelected`,
+  `AddToListNameChanged`, and `AddToListSubmitted`, then blocks on the returned task's output and
+  asserts one `SavedListAppendSynced` naming the list and song, one POST to the tracks endpoint,
+  and the local id appended; apply the message and assert it schedules no work.
+  `an_append_to_an_unmirrored_or_signed_out_list_sends_no_request` covers a signed-in list with no
+  remote id and a signed-out player with a remote id, each appending locally with no POST and no
+  sync task. `append_failure_report_names_the_song_list_and_cause` pins the exact report shape.
+- `docs/usage.md`: in the `ADD TO LIST` paragraph, replace the sentence that the append "is local:
+it sends no Apple Music request" with the mirrored case — signed in and the list has an Apple
+  Music copy, the same append also adds the song to that playlist, without creating a second
+  playlist, renaming it, or refetching anything, and a failed addition is logged and leaves both
+  copies as they were; signed out or a list never saved to Apple Music still sends nothing, so
+  that remote copy stays unchanged until the next save. `docs/invariants.md` `## Saved playlists`:
+  rewrite the add-to-list guarantee's last sentence and its `**Enforced by.**`/`**Pinned by.**`
+  lists to name `add_playlist_tracks` (REST and service), `append_into`,
+  `saved_list_append_synced`, `append_failure_report`, and the new tests; keep the download/upload
+  no-refetch and no-local-rollback guarantees explicit.
+
+**Files touched.** `src/apple_music/rest/wire.rs`, `src/apple_music/rest.rs`, `src/apple_music.rs`,
+`src/ui/message.rs`, `src/ui/handlers/save_list.rs`, `src/ui/mod.rs`,
+`src/apple_music/rest/tests/library.rs`, `src/apple_music/tests/browse_rest.rs`,
+`src/ui/tests/save_list_tests.rs`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- From a loaded `Songs`, `All Songs`, or `Recently Played` list, `Add to list` a song to a saved
+  list that is signed in and has a recorded Apple Music id: the local list gets the id at its end,
+  the panel closes, and exactly one POST goes to
+  `https://api.music.apple.com/v1/me/library/playlists/<encoded id>/tracks` whose body's `data` is
+  the one `{id, type: "songs"}` entry for that song.
+- Typing the saved list's name in different casing still finds the recorded remote id: the POST
+  targets that id and the local list's stored name, position, and kinds of ids are unchanged.
+- A signed-out player, or a signed-in player whose target list has no recorded remote id, appends
+  locally and closes the panel with no POST and no `SavedListAppendSynced` task.
+- A failed append request logs
+  `appending song "<id>" to saved playlist "<name>" failed: <cause>`, is not retried, and changes
+  no local state: the id stays appended, the panel stays closed, and the recorded remote id stays.
+  A success changes no state and schedules no follow-up.
+- The existing save path still creates or replaces a remote playlist as before, and re-saving a
+  mirrored list does not now append its ids a second time.
+- `make check` passes, and `docs/usage.md` plus `docs/invariants.md` no longer claim the append
+  sends no Apple Music request; they describe the mirrored append, its failure report, and the
+  signed-out/unmirrored no-request case.
+
 ### Nudge the stereo balance with Shift+Left and Shift+Right (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** The balance slider moves only by drag, by a wheel roll over it, or through the remote

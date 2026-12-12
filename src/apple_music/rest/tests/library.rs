@@ -1092,6 +1092,81 @@ fn create_playlist_surfaces_a_transport_failure_verbatim() {
     assert_eq!(error, "network down");
 }
 
+// The append write's body carries only the `data` entries, each the same
+// `songs` resource the create sends, in the order given.
+#[test]
+fn add_playlist_tracks_body_carries_the_ids_in_order() {
+    let body: serde_json::Value = serde_json::from_str(&add_playlist_tracks_body(&[
+        "song-1".to_string(),
+        "song-2".to_string(),
+    ]))
+    .unwrap();
+
+    assert_eq!(
+        body,
+        serde_json::json!({
+            "data": [
+                {"id": "song-1", "type": "songs"},
+                {"id": "song-2", "type": "songs"},
+            ],
+        })
+    );
+}
+
+// The append addresses the playlist by id as one percent-encoded path segment
+// and posts the one song's `songs` entry to the tracks endpoint. The reply body
+// is ignored: any successful status is the whole contract.
+#[test]
+fn add_playlist_tracks_posts_to_the_encoded_playlist_tracks_endpoint() {
+    let stub = StubTransport::returning("");
+    let library = library_over(&stub);
+
+    library
+        .add_playlist_tracks(&rest_session(), "a/b c?d#e", &["song-1".to_string()])
+        .expect("a successful append reply maps to Ok");
+
+    let posts = stub.posts();
+    assert_eq!(posts.len(), 1);
+    assert_eq!(
+        posts[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists/a%2Fb%20c%3Fd%23e/tracks"
+    );
+    let body: serde_json::Value = serde_json::from_str(&posts[0].1).unwrap();
+    assert_eq!(
+        body["data"],
+        serde_json::json!([{"id": "song-1", "type": "songs"}])
+    );
+    assert!(stub.calls().is_empty(), "an append is a write, not a read");
+}
+
+// A 401/403 answering a developer token without the write scope is the `Auth`
+// kind and is reported verbatim without a retry: exactly one POST reaches the
+// transport.
+#[test]
+fn add_playlist_tracks_reports_an_auth_failure_without_retrying() {
+    let stub =
+        StubTransport::returning_results(&[Err(AppleMusicError::new_auth("HTTP 403: Forbidden"))]);
+    let library = library_over(&stub);
+
+    let error = library
+        .add_playlist_tracks(&rest_session(), "p.1", &["song-1".to_string()])
+        .unwrap_err();
+
+    assert_eq!(error.to_string(), "HTTP 403: Forbidden");
+    assert_eq!(error.kind(), crate::music_error::AppleMusicErrorKind::Auth);
+    assert_eq!(stub.posts().len(), 1, "the failure must not be retried");
+}
+
+// A transport failure surfaces verbatim too: the caller only logs it.
+#[test]
+fn add_playlist_tracks_surfaces_a_transport_failure_verbatim() {
+    let error = transport_error_over(|library| {
+        library.add_playlist_tracks(&rest_session(), "p.1", &["song-1".to_string()])
+    });
+
+    assert_eq!(error, "network down");
+}
+
 // The delete half of a replacement save addresses the created playlist by id
 // as one percent-encoded path segment, so an id carrying a slash, space, or
 // query/fragment character cannot change the endpoint it reaches. It sends no

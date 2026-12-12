@@ -391,6 +391,62 @@ pub(in crate::ui) fn sync_failure_report(name: &str, err: &AppleMusicError) -> S
     format!("saving playlist {name:?} to Apple Music failed: {err}")
 }
 
+/// The mirrored append's Apple Music half as a task: add the one `song_id` to
+/// the remote playlist `playlist_id` through
+/// [`AppleMusicService::add_playlist_tracks`](crate::apple_music::AppleMusicService::add_playlist_tracks)
+/// and map the outcome onto [`Message::SavedListAppendSynced`] carrying the
+/// saved list's stored `name` and the appended id. The local list already
+/// holds the song and the panel is closed before this runs, so neither is
+/// rolled back by a failed request.
+pub(in crate::ui) fn append_into(
+    service: &crate::apple_music::AppleMusicService,
+    name: String,
+    playlist_id: String,
+    song_id: String,
+) -> Task<Message> {
+    let service = service.clone();
+    let request_song_id = song_id.clone();
+    Task::perform(
+        async move {
+            service
+                .add_playlist_tracks(&playlist_id, std::slice::from_ref(&request_song_id))
+                .await
+        },
+        move |result| Message::SavedListAppendSynced {
+            name,
+            song_id,
+            result,
+        },
+    )
+}
+
+/// The mirrored append settled: on `Err` log the failure through
+/// [`append_failure_report`]; on either outcome change no player state and
+/// schedule nothing. The local append and the recorded remote id stand, and a
+/// success needs only the log line's absence.
+pub(in crate::ui) fn saved_list_append_synced(
+    name: &str,
+    song_id: &str,
+    result: Result<(), AppleMusicError>,
+) -> Task<Message> {
+    if let Err(err) = result {
+        eprintln!("{}", append_failure_report(name, song_id, &err));
+    }
+    Task::none()
+}
+
+/// Formats the mirrored-append failure report: names the appended song, the
+/// saved list, and the underlying error, the append twin of
+/// [`sync_failure_report`]. Pure, so the contract is testable without
+/// capturing stderr.
+pub(in crate::ui) fn append_failure_report(
+    name: &str,
+    song_id: &str,
+    err: &AppleMusicError,
+) -> String {
+    format!("appending song {song_id:?} to saved playlist {name:?} failed: {err}")
+}
+
 /// The panel's `Delete` button: with the panel open, remove the saved song
 /// list matching the trimmed typed name and close the panel, mirroring
 /// [`save_list_submitted`]'s refusals and the Save preset panel's delete
@@ -575,9 +631,12 @@ pub(in crate::ui) fn add_to_list_name_changed(
 /// position, its earlier ids keep their order, the new id is last (a duplicate
 /// id adds another copy, as Winamp's playlist editor does), every other saved
 /// list is untouched, and the panel closes with its state cleared. Returns no
-/// task: the shared persist sweep stores the changed `user_playlist=` line,
-/// and the append is local — no Apple Music request or browse fetch is
-/// scheduled.
+/// task: the shared persist sweep stores the changed `user_playlist=` line.
+/// When the player is signed in and the list has a recorded Apple Music id,
+/// the same append also adds the one song to that remote playlist through
+/// [`append_into`]; a signed-out player or an unmirrored list schedules no
+/// request, and the local append and panel close are never rolled back by a
+/// failed request.
 pub(in crate::ui) fn add_to_list_submitted(player: &mut WinampPlayer) -> Task<Message> {
     if !player.add_to_list_open {
         return Task::none();
@@ -595,9 +654,25 @@ pub(in crate::ui) fn add_to_list_submitted(player: &mut WinampPlayer) -> Task<Me
         player.add_to_list_note = Some(SAVE_LIST_NO_SUCH_NOTE);
         return Task::none();
     };
-    player.saved_playlists[index].song_ids.push(song_id);
-    sync_saved_playlist_row_count(player, &name);
-    close_add_to_list(player)
+    // The remote id is keyed by the list's stored name, whose casing may differ
+    // from the typed name.
+    let stored_name = player.saved_playlists[index].name.clone();
+    let remote_id = player.saved_playlist_remotes.get(&stored_name).cloned();
+    player.saved_playlists[index].song_ids.push(song_id.clone());
+    sync_saved_playlist_row_count(player, &stored_name);
+    let _ = close_add_to_list(player);
+    if player.apple_music_service.session().is_some()
+        && let Some(playlist_id) = remote_id
+    {
+        append_into(
+            &player.apple_music_service,
+            stored_name,
+            playlist_id,
+            song_id,
+        )
+    } else {
+        Task::none()
+    }
 }
 
 /// The `ADD TO LIST` panel's `Close` button and its backdrop: close the panel

@@ -294,8 +294,8 @@ impl AppleMusicService {
     }
 
     /// Creates a playlist named `name` holding `song_ids` in the signed-in
-    /// user's Apple Music library — the one write the service offers — and
-    /// returns the created playlist's id.
+    /// user's Apple Music library — the create half of the service's writes —
+    /// and returns the created playlist's id.
     ///
     /// The UI's Save list panel calls this after it has already committed the
     /// save to the settings file, so a failure here changes no local state.
@@ -349,6 +349,38 @@ impl AppleMusicService {
         let rest = Arc::clone(&self.rest);
         let playlist_id = playlist_id.to_string();
         threads::off_thread(move || rest.delete_playlist(&session, &playlist_id)).await
+    }
+
+    /// Adds `song_ids` to the signed-in user's Apple Music playlist
+    /// `playlist_id`, keeping their order — the append half of a saved list's
+    /// mirrored copy, so an `ADD TO LIST` does not replace the whole remote
+    /// playlist.
+    ///
+    /// The UI calls this only when the target saved list has a recorded remote
+    /// id and a session is stored; a failure is logged and changes no local
+    /// state. Like the other writes, the blocking REST request runs on a
+    /// worker thread through [`threads::off_thread`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when no session is stored, when the
+    /// append request fails (including the `Auth` kind), or when the transport
+    /// reports a failure. The request is never retried.
+    pub async fn add_playlist_tracks(
+        &self,
+        playlist_id: &str,
+        song_ids: &[String],
+    ) -> Result<(), AppleMusicError> {
+        let Some(session) = self.session() else {
+            return Err(AppleMusicError::new_auth(
+                "no Apple Music session is stored; sign in first",
+            ));
+        };
+        let rest = Arc::clone(&self.rest);
+        let playlist_id = playlist_id.to_string();
+        let song_ids = song_ids.to_vec();
+        threads::off_thread(move || rest.add_playlist_tracks(&session, &playlist_id, &song_ids))
+            .await
     }
 }
 

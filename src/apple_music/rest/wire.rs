@@ -3,8 +3,8 @@
 //!
 //! [`mapping`] turns a decoded [`Resource`] into a library model value; this
 //! module owns the shapes the API sends and the reports for a body that fails
-//! to decode, plus the one request body the client builds — the
-//! create-playlist write.
+//! to decode, plus the request bodies the client builds — the create-playlist
+//! write and the append-tracks write.
 
 use serde::Deserialize;
 
@@ -330,4 +330,20 @@ pub(super) fn create_playlist_body(name: &str, song_ids: &[String]) -> String {
         "relationships": { "tracks": { "data": tracks } },
     })
     .to_string()
+}
+
+/// Builds the JSON body
+/// [`RestLibrary::add_playlist_tracks`](super::RestLibrary::add_playlist_tracks)
+/// POSTs to `/v1/me/library/playlists/{id}/tracks`: one `songs` entry per id
+/// under `data`, in the order given — the shape Apple's add-tracks endpoint
+/// documents. The entries use the same `songs` resource type as
+/// [`create_playlist_body`], so an appended track is indistinguishable from
+/// one the create wrote. `serde_json` orders object keys alphabetically, so
+/// the same id list always serializes to the same bytes.
+pub(super) fn add_playlist_tracks_body(song_ids: &[String]) -> String {
+    let tracks: Vec<serde_json::Value> = song_ids
+        .iter()
+        .map(|id| serde_json::json!({ "id": id, "type": "songs" }))
+        .collect();
+    serde_json::json!({ "data": tracks }).to_string()
 }

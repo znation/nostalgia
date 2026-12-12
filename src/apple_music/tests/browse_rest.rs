@@ -1352,3 +1352,47 @@ async fn delete_playlist_without_a_session_is_an_auth_error_and_issues_no_reques
     assert_eq!(stub.deletes().len(), 0);
     assert_eq!(stub.calls().len(), 0);
 }
+
+// The service's append write routes through the REST client's POST on a worker
+// thread; the URL pins the playlist-tracks endpoint through the stub's POST
+// recording.
+#[tokio::test]
+async fn add_playlist_tracks_posts_through_the_rest_library_when_signed_in() {
+    let stub = StubTransport::returning("");
+    let service = signed_in_service(&stub);
+
+    service
+        .add_playlist_tracks("p.1", &["song-1".to_string()])
+        .await
+        .expect("a successful append maps to Ok");
+
+    let posts = stub.posts();
+    assert_eq!(posts.len(), 1);
+    assert_eq!(
+        posts[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists/p.1/tracks"
+    );
+    let body: serde_json::Value = serde_json::from_str(&posts[0].1).unwrap();
+    assert_eq!(
+        body["data"],
+        serde_json::json!([{"id": "song-1", "type": "songs"}])
+    );
+}
+
+// A signed-out service has no library to write to; a direct append fails with
+// the `Auth` kind rather than silently succeeding — no request is issued.
+#[tokio::test]
+async fn add_playlist_tracks_without_a_session_is_an_auth_error_and_issues_no_request() {
+    let stub = StubTransport::returning("");
+    let state = Arc::new(tokio::sync::Mutex::new(AppState::default()));
+    let service = AppleMusicService::with_transport(state, Box::new(stub.clone()));
+
+    let error = service
+        .add_playlist_tracks("p.1", &["song-1".to_string()])
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.kind(), crate::music_error::AppleMusicErrorKind::Auth);
+    assert_eq!(stub.posts().len(), 0);
+    assert_eq!(stub.calls().len(), 0);
+}

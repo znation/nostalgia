@@ -842,6 +842,16 @@ pub(crate) enum Message {
         old_id: String,
         result: Result<(), crate::apple_music::AppleMusicError>,
     },
+    // The settled background append of `song_id` to the saved list `name`'s
+    // mirrored Apple Music playlist. The list already holds the song locally
+    // before this is scheduled, so success changes no state, and a failure is
+    // logged and leaves both copies as they were. Carries no epoch: no state is
+    // applied and nothing is rolled back.
+    SavedListAppendSynced {
+        name: String,
+        song_id: String,
+        result: Result<(), crate::apple_music::AppleMusicError>,
+    },
     // The panel's `Delete` button: removes the saved song list matching the
     // typed name (reprompting inline on an empty name or a colon, and showing
     // `No such playlist` for a name no saved list carries) and closes the

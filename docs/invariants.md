@@ -4367,10 +4367,20 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   open and change no list — and shows `No such playlist` for a name no saved list carries. On
   success it appends the captured id to exactly that list's `song_ids`, keeping the list's name
   and stored position, its earlier ids' order, and every other saved list untouched; a duplicate
-  id appends a second copy. The panel then closes and clears its song, name, and note. The append
-  is local: it schedules no Apple Music request and no browse fetch, and the shared persist sweep
-  stores the changed `user_playlist=` line. The showing rows, selection, playback, and current
-  view are untouched.
+  id appends a second copy. The panel then closes and clears its song, name, and note. The
+  target list's stored name (whose casing may differ from the typed name) keys the lookup in
+  `saved_playlist_remotes`: when a session is stored and that map holds an id,
+  `add_to_list_submitted` also schedules `append_into`, which calls
+  `AppleMusicService::add_playlist_tracks` and `RestLibrary::add_playlist_tracks` to send one
+  `POST /me/library/playlists/{id}/tracks` whose body
+  (`wire::add_playlist_tracks_body`) carries the one `songs` entry; the request is never
+  retried, and `SavedListAppendSynced` reports its outcome through
+  `saved_list_append_synced`, which logs a failure with `append_failure_report` and changes no
+  state. A signed-out player or a list with no recorded id sends no Apple Music request and
+  schedules no sync task, so that remote copy waits for the next save. Either way the local
+  append and panel close are committed first and are never rolled back by a failed request,
+  and no browse fetch is scheduled; the shared persist sweep stores the changed
+  `user_playlist=` line. The showing rows, selection, playback, and current view are untouched.
 - `delete_list_submitted` (the panel's `Delete` button) removes the saved list matching the
   trimmed typed name case-insensitively, exactly that entry in stored position, and persists via
   the shared persist sweep; it refuses like the save flow — an empty name shows `Type a name`, a
@@ -4479,10 +4489,12 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 (`parse_user_playlist`, `parse_user_playlist_remote`, capped by `parse_ids_capped`),
 `wire::parse_created_playlist_id`, `WinampPlayer::saved_playlist_remotes`,
 `AppleMusicService::delete_playlist`, `RestLibrary::delete_playlist`,
-`HttpTransport::delete`,
+`HttpTransport::delete`, `AppleMusicService::add_playlist_tracks`,
+`RestLibrary::add_playlist_tracks`, `wire::add_playlist_tracks_body`,
 `naming::checked_name`, `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
 sync_into, save_list_synced, save_list_old_copy_removed, remote_copy_removal_report,
-sync_failure_report, delete_list_submitted,
+sync_failure_report, append_into, saved_list_append_synced, append_failure_report,
+delete_list_submitted,
 delete_selected_saved_list, move_selected_saved_list, rename_list_selected,
 rename_list_submitted, open_add_to_list, add_to_list_name_changed, add_to_list_submitted,
 close_add_to_list,
@@ -4516,6 +4528,15 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `add_to_list_submitted_appends_a_second_copy_of_an_existing_id` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_to_list_submitted_refuses_blank_colon_line_break_and_unknown_names` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_to_list_submitted_is_a_noop_with_the_panel_closed_or_no_target` (in `src/ui/tests/add_to_list_tests.rs`)
+- `a_signed_in_append_to_a_mirrored_list_posts_the_song` (in `src/ui/tests/save_list_tests.rs`)
+- `an_append_to_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
+- `append_failure_report_names_the_song_list_and_cause` (in `src/ui/tests/save_list_tests.rs`)
+- `add_playlist_tracks_posts_through_the_rest_library_when_signed_in` (in `src/apple_music/tests/browse_rest.rs`)
+- `add_playlist_tracks_without_a_session_is_an_auth_error_and_issues_no_request` (in `src/apple_music/tests/browse_rest.rs`)
+- `add_playlist_tracks_body_carries_the_ids_in_order` (in `src/apple_music/rest/tests/library.rs`)
+- `add_playlist_tracks_posts_to_the_encoded_playlist_tracks_endpoint` (in `src/apple_music/rest/tests/library.rs`)
+- `add_playlist_tracks_reports_an_auth_failure_without_retrying` (in `src/apple_music/rest/tests/library.rs`)
+- `add_playlist_tracks_surfaces_a_transport_failure_verbatim` (in `src/apple_music/rest/tests/library.rs`)
 - `closing_the_panel_clears_its_song_name_and_note` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_to_list_overlay_draws_its_heading_note_and_buttons` (in `src/ui/views/tests/chrome.rs`)
 - `add_to_list_overlay_save_and_close_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
