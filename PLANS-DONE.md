@@ -5,6 +5,95 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the panel-opening shortcut tests out of `src/ui/shortcuts/tests.rs` into a focused `panel_shortcuts_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/shortcuts/tests.rs` (1,285 lines) still mixes the default binding table with
+several subjects. The panel-opening shortcuts are one contiguous block of ten tests: Ctrl+J for
+Jump to time, Ctrl+P for Preferences, Ctrl+Shift+E for the visualization window, Ctrl+L for Play
+URL, L for the library panel, Ctrl+S for Save list, Ctrl+D for Bookmarks, and the saved-chord
+overrides for save-list, the library panel, and bookmarks. Move them verbatim into
+`src/ui/shortcuts/tests/panel_shortcuts_tests.rs`, beside the existing `saved_keymap_tests.rs`, so
+the panel-opening bindings and their overrides read in one place. No production code and no
+test-body changes.
+
+**Ground truth verified this run.** The block is contiguous: it starts at the `#[test]`
+immediately above `message_for_maps_ctrl_j_to_jump_time` (after the closing brace of
+`ctrl_shift_1_needs_exactly_control_and_shift`) and ends at the closing brace of
+`a_saved_bookmarks_chord_replaces_ctrl_d`, immediately before the `#[test]` above
+`message_for_jump_file_maps_up_and_down_and_falls_back`. It holds ten tests in source order:
+`message_for_maps_ctrl_j_to_jump_time`, `a_saved_save_list_chord_replaces_ctrl_s`,
+`message_for_maps_ctrl_p_to_preferences`,
+`message_for_maps_ctrl_shift_e_to_the_visualization_window`,
+`message_for_maps_ctrl_l_to_play_url`, `message_for_maps_l_to_the_library_panel`,
+`a_saved_library_panel_chord_replaces_l`, `message_for_maps_ctrl_s_to_save_list`,
+`message_for_maps_ctrl_d_to_the_bookmarks_panel`, and
+`a_saved_bookmarks_chord_replaces_ctrl_d` (about 267 lines). The block has no local `use` and no
+helper function of its own (its only `fn` items are the ten tests). The names it uses — `Keymap`,
+`message_for`, `message_for_with`, `key_pressed`, `digit_pressed`, the `assert_maps!` and
+`assert_unbound!` macros, `Key`, `Modifiers`, `Message`, and `key` — all stay in `tests.rs` and
+reach a child module through `use super::*;`.
+
+**Approach and files.**
+
+1. `src/ui/shortcuts/tests.rs`: cut the one contiguous block from the `#[test]` above
+   `message_for_maps_ctrl_j_to_jump_time` through the closing brace of
+   `a_saved_bookmarks_chord_replaces_ctrl_d`, keeping every `#[test]` attribute and comment.
+   Leave every other test, helper, and macro in place.
+2. `src/ui/shortcuts/tests.rs`: insert `mod panel_shortcuts_tests;` immediately before the
+   existing `mod saved_keymap_tests;` declaration, keeping the declarations alphabetical and
+   after the `macro_rules!` definitions so the child module can call both assertion macros.
+3. Create `src/ui/shortcuts/tests/panel_shortcuts_tests.rs`: a `//!` doc naming the panel-opening
+   shortcuts (Jump to time, Preferences, the visualization window, Play URL, the library panel,
+   Save list, Bookmarks) and their saved-chord overrides, then `use super::*;`, then the moved
+   block verbatim in source order.
+4. `docs/invariants.md`: retarget the eleven Pinned-by bullets that name a moved test and cite
+   `src/ui/shortcuts/tests.rs` to cite `src/ui/shortcuts/tests/panel_shortcuts_tests.rs`: the
+   `message_for_maps_ctrl_j_to_jump_time` line (pinned in two sections), the
+   `a_saved_save_list_chord_replaces_ctrl_s` line, the `message_for_maps_ctrl_p_to_preferences`
+   line, the `message_for_maps_ctrl_shift_e_to_the_visualization_window` line, the
+   `message_for_maps_ctrl_l_to_play_url` line, the `message_for_maps_l_to_the_library_panel`
+   line, the `a_saved_library_panel_chord_replaces_l` line, the
+   `message_for_maps_ctrl_s_to_save_list` line, the
+   `message_for_maps_ctrl_d_to_the_bookmarks_panel` line, and the
+   `a_saved_bookmarks_chord_replaces_ctrl_d` line. The staying pins for
+   `every_configurable_default_chord_publishes_its_action` and every other test keep
+   `src/ui/shortcuts/tests.rs`; guarantee wording and section structure stay unchanged.
+
+**Acceptance criteria.**
+
+- `src/ui/shortcuts/tests.rs` defines none of the ten named tests, and its diff removes nothing
+  else; `saved_keymap_tests.rs` and every remaining test keep their bodies unchanged.
+- `src/ui/shortcuts/tests/panel_shortcuts_tests.rs` defines exactly those ten tests with their
+  `#[test]` attributes, names, inputs, and assertions unchanged.
+- Behavior is unchanged: on the default map Ctrl+J publishes `ToggleJumpTime`, Ctrl+P
+  `TogglePreferences`, Ctrl+Shift+E the visualization-window toggle, Ctrl+L `PlayUrl`, plain `L`
+  the library-panel toggle, Ctrl+S `ToggleSaveList`, and Ctrl+D the Bookmarks toggle; with a
+  saved `save-list`, `library-panel`, or `bookmarks` chord set, the new chord publishes that
+  action and the old default publishes nothing; an empty saved value unbinds the chord; and the
+  other modifier combinations those tests cover stay unbound.
+- Test discovery lists each moved test once under `ui::shortcuts::tests::panel_shortcuts_tests`
+  with its original leaf name, `make test-one TEST=panel_shortcuts` runs them from the new home,
+  and every remaining `shortcuts` test still runs.
+- The eleven moved Pinned-by lines in `docs/invariants.md` resolve to
+  `src/ui/shortcuts/tests/panel_shortcuts_tests.rs`, the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes, and no other Pinned-by line or
+  guarantee wording changes.
+- `make check` exits 0; production code, `docs/usage.md`, `src/ui/shortcuts/tests/saved_keymap_tests.rs`,
+  and other test modules are unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `docs/invariants.md`, and
+`src/ui/shortcuts/` for the ten test names and for `panel_shortcuts_tests`: no Planned entry, no
+pending plan, and no Done entry covers this cut. The landed saved-keymap split moved nine other
+shortcut tests into `saved_keymap_tests.rs` and explicitly left the default-map tests, including
+these, in `tests.rs`. The pending changes touch `src/ui/views/tests/chrome.rs` and
+`src/settings/file_store/tests.rs`, not this file. Out of scope: production code, the
+`saved_keymap_tests.rs` module, the staying default-map and Jump-to-File tests, and the helper
+macros and functions, which all remain in `tests.rs`.
+
+**Size.** Ten adjacent tests (about 267 lines) moved verbatim into a new sibling module, one
+module registration, one module doc, and eleven documentation retargets — no new production code
+and no test logic.
+
 ### Move the save-merge and merge-base tests out of `src/settings/file_store/tests.rs` into a focused `save_merge.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/settings/file_store/tests.rs` (1,385 lines) already delegates path resolution, read
