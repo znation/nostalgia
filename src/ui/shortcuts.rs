@@ -489,9 +489,9 @@ fn seek_percent_shortcut(key: &Key, location: Location, modifiers: Modifiers) ->
 /// (this project's binding, not Winamp's, while Ctrl+L remains the Play URL
 /// panel), Enter opens the selected browse row, Backspace steps the
 /// browse list back one level, Delete removes the showing songs list's
-/// selected row (plain only: Shift, like the chord modifiers, stays out so
-/// Delete cannot ride a chord the user meant for the window manager), Home and
-/// End snap it to its first and last rows, Page Up and Page Down scroll it one
+/// selected row (plain only: Shift+Delete is unbound, and Ctrl+Shift+Delete
+/// clears the list instead, see the Control block), Home and End
+/// snap it to its first and last rows, Page Up and Page Down scroll it one
 /// page at a time, F5 refetches the library and returns to the Artists list,
 /// Ctrl+F focuses the `Search library` box, the up/down arrows nudge the
 /// volume, the left/right arrows seek five seconds back or forward, and the

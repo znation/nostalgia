@@ -435,8 +435,8 @@ fn message_for_maps_backspace_to_back() {
 
 #[test]
 fn message_for_maps_delete_to_remove_selected() {
-    // Only plain Delete maps in the plain-key match: a Shift+Delete chord
-    // is the Control block's clear (see
+    // Only plain Delete maps in the plain-key match: Shift+Delete is
+    // unbound, Ctrl+Shift+Delete is the Control block's clear (see
     // `message_for_maps_ctrl_shift_delete_to_remove_all`), and every other
     // chord modifier is a window-manager key on this gate.
     assert_maps!(Key::Named(key::Named::Delete), Modifiers::NONE => Message::RemoveSelectedBrowse);
