@@ -282,8 +282,28 @@ fn stop_and_drop_player<P: WorkerPlayer>(player: &mut Option<P>) {
 /// download every selection the user has already moved past.
 pub(in crate::audio) fn serve_commands<P, D>(
     receiver: Receiver<Command>,
+    create_player: impl FnMut(Option<&str>) -> Result<P, String>,
+    fetch: impl Fn(&str) -> Result<D, AppleMusicError>,
+) where
+    P: WorkerPlayer<Preview = D>,
+{
+    serve_commands_with(
+        receiver,
+        create_player,
+        fetch,
+        super::device::output_device_names,
+    )
+}
+
+/// [`serve_commands`] with the output-device enumeration injected, so a test
+/// can make it hang and prove the worker still handles the commands behind it.
+/// Production passes the bounded [`super::device::output_device_names`], which
+/// runs the platform call on its own helper thread.
+pub(in crate::audio) fn serve_commands_with<P, D>(
+    receiver: Receiver<Command>,
     mut create_player: impl FnMut(Option<&str>) -> Result<P, String>,
     fetch: impl Fn(&str) -> Result<D, AppleMusicError>,
+    enumerate_devices: impl Fn() -> Result<Vec<String>, AppleMusicError>,
 ) where
     P: WorkerPlayer<Preview = D>,
 {
@@ -400,8 +420,7 @@ pub(in crate::audio) fn serve_commands<P, D>(
                 with_player(&player, |player| player.set_volume(settings.volume));
             }
             Command::OutputDevices(reply) => {
-                let _ = reply
-                    .send(super::device::output_device_names().map_err(|error| error.to_string()));
+                let _ = reply.send(enumerate_devices().map_err(|error| error.to_string()));
             }
             Command::SetDevice(name, reply) => {
                 let target = (!name.is_empty()).then_some(name.as_str());

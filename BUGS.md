@@ -36,6 +36,26 @@ The re-fire is structural, not chance: `applyStageFixUp` in `src/run/run-stage.t
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
+### A `SetDevice` whose named output-device open wedges leaves the audio worker stuck (found by the robustness role 2026-12-12)
+
+**Symptom.** Picking a device in Preferences (or applying a saved `audio_device=`) can block
+`open_named_device` in the platform audio daemon. The caller times out after
+`DEVICE_OPEN_TIMEOUT` (5s), but the worker thread is still inside the open, so every later Play,
+Stop, Pause, volume change, and playback query queues behind it and never runs for the rest of the
+session. The same worker implements the bounded device listing, which now runs on a helper thread;
+the named-open path does not have that escape because the opened `MixerDeviceSink` owns a platform
+stream and is not portable to move off the worker.
+
+**Reproduce.** Make the player's device factory block forever for a named device (or point it at a
+wedged audio daemon), send `Command::SetDevice("Speakers", reply)`, then send
+`Command::Play("…")` and `Command::Position(reply)`. The SetDevice caller observes its timeout,
+but the Play and Position commands never reach a reply because `serve_commands` is still inside
+the device open.
+
+**Suspected cause.** `serve_commands` calls `super::device::open_named_device(name)` directly in
+the single command loop. `RodioOutput::set_output_device` bounds only its own channel wait, not the
+worker's call, so a hung open has no cancellation and no way to return control to the loop.
+
 ## Fixed
 
 ### A play committed while the boot's signed-out Recently Played restore was in flight was saved as the list's oldest (found in the latent-bug hunt) — fixed 2026-12-11 by the bugfix role

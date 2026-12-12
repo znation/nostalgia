@@ -7138,7 +7138,13 @@ switch that never happened. A `Stop` clears the remembered URL, and a failed
 play clears it too. Opening the Preferences panel asks the backend for the device list on a task,
 not inside `update`: the query is bounded by `DEVICE_QUERY_TIMEOUT` and can sit behind a preview
 download for that whole bound, so the row shows `PREFERENCES_DEVICE_LIST_PENDING_NOTE` until the
-answer arrives instead of freezing the window. A failed enumeration clears the row and shows
+answer arrives instead of freezing the window. The worker runs the platform enumeration on its own
+named helper thread and waits for it at most `DEVICE_QUERY_TIMEOUT`, so a wedged audio daemon
+cannot leave the single worker thread stuck and every later Play, Stop, and query queued behind
+it; on the bound the enumeration reports its timeout and the worker handles the next command while
+the helper is abandoned (it exits when the platform call finally returns). A refused helper spawn
+or one that ends without a result is reported as an enumeration failure rather than falling back
+to the calling thread. A failed enumeration clears the row and shows
 `PREFERENCES_DEVICE_FAILURE_NOTE` with the backend's error, and a query that misses
 `DEVICE_QUERY_TIMEOUT` names the bound in its error and carries `AppleMusicErrorKind::Timeout`, so
 a deadline is not reported as an enumeration refusal. Each open, close, and refresh bumps
@@ -7164,9 +7170,10 @@ refused saved name is logged while the default keeps playing and the line stays 
 settings codec writes `audio_device=<name>` only when the value is set and reads it back verbatim
 with `non_empty`.
 
-**Enforced by.** `audio::player::device::{output_device_names, open_default_device,
-open_named_device, set_device_failure_report}`, `audio::player::worker::{Command::OutputDevices,
-Command::SetDevice}` and the device/current-URL state in `serve_commands`; `AudioOutput::
+**Enforced by.** `audio::player::device::{output_device_names, output_device_names_within,
+open_default_device, open_named_device, set_device_failure_report}`, `audio::player::worker::{
+Command::OutputDevices, Command::SetDevice}` and the device/current-URL state in
+`serve_commands`/`serve_commands_with`; `AudioOutput::
 {output_devices, set_output_device}` and its `RodioOutput` forwarding in `src/audio/player.rs`,
 plus `SilentOutput::set_output_device` in `src/audio/silent.rs`;
 `AppleMusicService::{output_devices, set_output_device}` in
@@ -7189,6 +7196,8 @@ preferences_devices_settled, preferences_device_picked, preferences_device_settl
 - `rodio_output_bounds_a_device_switch_that_is_never_answered` (in `src/audio/tests/rodio_output.rs`)
 - `a_device_open_that_never_reports_is_bounded_by_the_timeout` (in `src/audio/tests/rodio_output.rs`)
 - `an_output_device_query_timeout_names_its_bound_and_kind` (in `src/audio/tests/rodio_output.rs`)
+- `the_worker_reports_the_device_list_its_enumeration_returns` (in `src/audio/tests/worker.rs`)
+- `a_hung_device_enumeration_does_not_wedge_the_worker` (in `src/audio/tests/worker.rs`)
 - `preferences_lists_devices_and_a_pick_is_forwarded_and_saved` (in `src/ui/tests/preferences_tests.rs`)
 - `toggle_preferences_reports_a_failed_device_enumeration` (in `src/ui/tests/preferences_tests.rs`)
 - `refresh_preferences_devices_replaces_the_row_without_touching_the_saved_pick` (in `src/ui/tests/preferences_tests.rs`)

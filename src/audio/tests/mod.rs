@@ -14,7 +14,7 @@ use super::player::seek::{
 };
 use super::player::worker::{
     Command, WorkerPlayer, await_device_ready, playback_failure_report, preload_failure_report,
-    serve_commands as run_commands,
+    serve_commands as run_commands, serve_commands_with as run_commands_with,
 };
 use super::player::{
     DEVICE_OPEN_TIMEOUT, DEVICE_QUERY_TIMEOUT, WORKER_QUERY_TIMEOUT, output_devices_timeout_error,

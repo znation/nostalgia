@@ -1400,3 +1400,71 @@ fn a_refused_device_keeps_the_current_player_playing() {
         "a refused device must not restart the preview"
     );
 }
+
+// The Preferences list asks the worker for the host's output-device names;
+// the answer is whatever the enumeration seam returns, so a successful list
+// reaches the waiting caller intact.
+#[test]
+fn the_worker_reports_the_device_list_its_enumeration_returns() {
+    let (sender, receiver) = mpsc::channel();
+    let create_player = |_name: Option<&str>| -> Result<RecordingPlayer, String> {
+        panic!("listing devices must not create a player");
+    };
+    let fetch = |_url: &str| -> Result<(), AppleMusicError> { Ok(()) };
+    let enumerate = || Ok(vec!["Speakers".to_string(), "Headphones".to_string()]);
+    let (reply, replies) = mpsc::channel();
+
+    sender.send(Command::OutputDevices(reply)).unwrap();
+    drop(sender);
+    run_commands_with(receiver, create_player, fetch, enumerate);
+
+    assert_eq!(
+        replies.recv().unwrap(),
+        Ok(vec!["Speakers".to_string(), "Headphones".to_string()])
+    );
+}
+
+// The platform enumeration can wedge in the audio daemon. It must be bounded
+// on its own helper thread, not waited on by the worker, or every later Play,
+// Stop, and query would queue behind the hang. The query behind the hung
+// enumeration is still answered, and the enumeration itself reports a timeout.
+#[test]
+fn a_hung_device_enumeration_does_not_wedge_the_worker() {
+    let (sender, receiver) = mpsc::channel();
+    let create_player = |_name: Option<&str>| -> Result<RecordingPlayer, String> {
+        panic!("neither command should create a player");
+    };
+    let fetch = |_url: &str| -> Result<(), AppleMusicError> { Ok(()) };
+    let enumerate = || {
+        super::super::player::device::output_device_names_within(
+            Duration::from_millis(20),
+            || {
+                std::thread::sleep(Duration::from_millis(200));
+                Ok(vec!["Speakers".to_string()])
+            },
+            |work| {
+                std::thread::Builder::new()
+                    .name("nostalgia-device-list-test".to_string())
+                    .spawn(work)
+                    .map(|_| ())
+            },
+        )
+    };
+    let (devices_reply, devices_replies) = mpsc::channel();
+    let (position_reply, position_replies) = mpsc::channel();
+
+    sender.send(Command::OutputDevices(devices_reply)).unwrap();
+    sender.send(Command::Position(position_reply)).unwrap();
+    drop(sender);
+    run_commands_with(receiver, create_player, fetch, enumerate);
+
+    assert_eq!(
+        devices_replies.recv().unwrap(),
+        Err("listing the output devices timed out after 20ms".to_string())
+    );
+    assert_eq!(
+        position_replies.recv().unwrap(),
+        None,
+        "a command behind a hung enumeration must still be answered"
+    );
+}
