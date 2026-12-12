@@ -677,6 +677,7 @@ async fn a_failed_signed_in_replay_lookup_leaves_the_transport_stopped() {
         "a folded lookup failure must not start playback"
     );
 }
+
 // The transport row draws both Play and Pause in every playback state, so
 // the row is playback-independent. Lay out the whole root `view` while
 // stopped and while playing and assert the Play and Pause glyphs keep the
