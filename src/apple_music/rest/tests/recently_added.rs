@@ -55,12 +55,12 @@ fn get_recently_added_albums_keeps_apples_order_and_follows_a_next_page() {
     let albums = library.get_recently_added_albums(&rest_session()).unwrap();
 
     assert_ids(&albums, |album| album.id.as_str(), &["album-2", "album-1"]);
-    let calls = stub.calls();
-    assert_eq!(calls.len(), 2);
-    assert_eq!(calls[0].0, URL);
-    assert_eq!(
-        calls[1].0,
-        "https://api.music.apple.com/v1/me/library/recently-added?offset=10"
+    assert_call_urls(
+        &stub,
+        &[
+            URL,
+            "https://api.music.apple.com/v1/me/library/recently-added?offset=10",
+        ],
     );
 }
 

@@ -50,12 +50,12 @@ fn get_recently_played_songs_keeps_apples_order_and_follows_a_next_page() {
     let songs = library.get_recently_played_songs(&rest_session()).unwrap();
 
     assert_ids(&songs, |song| song.id.as_str(), &["s.2", "s.1"]);
-    let calls = stub.calls();
-    assert_eq!(calls.len(), 2);
-    assert_eq!(calls[0].0, URL);
-    assert_eq!(
-        calls[1].0,
-        "https://api.music.apple.com/v1/me/recent/played/tracks?offset=10"
+    assert_call_urls(
+        &stub,
+        &[
+            URL,
+            "https://api.music.apple.com/v1/me/recent/played/tracks?offset=10",
+        ],
     );
 }
 
