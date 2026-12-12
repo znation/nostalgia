@@ -14,6 +14,7 @@
 //! them together.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use super::AppleMusicError;
@@ -64,6 +65,11 @@ pub struct RestLibrary {
     /// Reload, and a new session are the library refresh points. `None` until
     /// the first read or after a failed one.
     songs: Mutex<Option<Arc<Vec<Song>>>>,
+    /// Incremented by every library refresh, before either cache is cleared.
+    /// A whole-library read snapshots this before it fetches and publishes its
+    /// result only while the snapshot is still current, so a read that started
+    /// before a refresh cannot repopulate a cache the refresh emptied.
+    library_generation: AtomicU64,
 }
 
 impl RestLibrary {
@@ -74,6 +80,7 @@ impl RestLibrary {
             transport,
             album_durations: Mutex::new(None),
             songs: Mutex::new(None),
+            library_generation: AtomicU64::new(0),
         }
     }
 
@@ -81,6 +88,10 @@ impl RestLibrary {
     /// reads the library's current contents. Shared by the artists refresh and
     /// kept in one place so the two caches cannot be invalidated apart.
     fn clear_library_caches(&self) {
+        // Invalidate before taking either cache lock: a read that is already
+        // publishing holds one of those locks, and bumping the generation
+        // first makes it see the refresh before it can store its older rows.
+        self.library_generation.fetch_add(1, Ordering::SeqCst);
         *self
             .album_durations
             .lock()
@@ -185,6 +196,7 @@ impl RestLibrary {
         &self,
         session: &MusicKitSession,
     ) -> Result<Arc<Vec<Song>>, AppleMusicError> {
+        let generation = self.library_generation.load(Ordering::SeqCst);
         let cached = self
             .songs
             .lock()
@@ -196,10 +208,17 @@ impl RestLibrary {
         }
         let url = format!("{API_BASE}/me/library/songs");
         let songs = Arc::new(self.fetch(&url, session, |resource| resource.into_song(""))?);
-        *self
+        let mut cache = self
             .songs
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::clone(&songs));
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // The check and the store happen under the cache lock, while a
+        // refresh bumps the generation before taking that lock, so either this
+        // read publishes before the refresh clears it or it sees the bump and
+        // leaves the empty cache alone.
+        if self.library_generation.load(Ordering::SeqCst) == generation {
+            *cache = Some(Arc::clone(&songs));
+        }
         Ok(songs)
     }
 
@@ -271,6 +290,7 @@ impl RestLibrary {
         &self,
         session: &MusicKitSession,
     ) -> Result<Arc<AlbumDurations>, AppleMusicError> {
+        let generation = self.library_generation.load(Ordering::SeqCst);
         let cached = self
             .album_durations
             .lock()
@@ -281,10 +301,13 @@ impl RestLibrary {
             return Ok(durations);
         }
         let durations = Arc::new(self.read_album_durations(session)?);
-        *self
+        let mut cache = self
             .album_durations
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::clone(&durations));
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if self.library_generation.load(Ordering::SeqCst) == generation {
+            *cache = Some(Arc::clone(&durations));
+        }
         Ok(durations)
     }
 

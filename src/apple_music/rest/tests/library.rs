@@ -422,6 +422,137 @@ fn a_failed_all_songs_read_is_not_cached() {
     );
 }
 
+/// A transport whose first whole-library songs request signals when it
+/// starts and then waits for the test to release it, so a refresh can land
+/// while that read is in flight. Later songs requests answer from `songs`;
+/// the artists request answers empty.
+#[derive(Clone)]
+struct GatedSongsTransport {
+    songs: std::sync::Arc<std::sync::Mutex<std::collections::VecDeque<&'static str>>>,
+    started: std::sync::Arc<std::sync::Mutex<Option<std::sync::mpsc::Sender<()>>>>,
+    release: std::sync::Arc<std::sync::Mutex<Option<std::sync::mpsc::Receiver<()>>>>,
+}
+
+impl GatedSongsTransport {
+    fn new(
+        songs: &[&'static str],
+        started: std::sync::mpsc::Sender<()>,
+        release: std::sync::mpsc::Receiver<()>,
+    ) -> Self {
+        Self {
+            songs: std::sync::Arc::new(std::sync::Mutex::new(songs.iter().copied().collect())),
+            started: std::sync::Arc::new(std::sync::Mutex::new(Some(started))),
+            release: std::sync::Arc::new(std::sync::Mutex::new(Some(release))),
+        }
+    }
+}
+
+impl HttpTransport for GatedSongsTransport {
+    fn get(
+        &self,
+        url: &str,
+        _session: &crate::music_kit_auth::MusicKitSession,
+    ) -> Result<String, AppleMusicError> {
+        if url.ends_with("/me/library/songs") {
+            let body = self
+                .songs
+                .lock()
+                .expect("the songs queue is not poisoned")
+                .pop_front()
+                .expect("the test queued a songs response");
+            let started = self
+                .started
+                .lock()
+                .expect("the start gate is not poisoned")
+                .take();
+            if let Some(started) = started {
+                started.send(()).expect("the test waits for the read");
+            }
+            let release = self
+                .release
+                .lock()
+                .expect("the release gate is not poisoned")
+                .take();
+            if let Some(release) = release {
+                release.recv().expect("the test releases the read");
+            }
+            return Ok(body.to_string());
+        }
+        if url.ends_with("/me/library/artists") {
+            return Ok(EMPTY_DATA_BODY.to_string());
+        }
+        Err(AppleMusicError::new(format!("unexpected URL {url}")))
+    }
+
+    fn post(
+        &self,
+        _url: &str,
+        _body: &str,
+        _session: &crate::music_kit_auth::MusicKitSession,
+    ) -> Result<String, AppleMusicError> {
+        Err(AppleMusicError::new("unexpected POST"))
+    }
+
+    fn delete(
+        &self,
+        _url: &str,
+        _session: &crate::music_kit_auth::MusicKitSession,
+    ) -> Result<String, AppleMusicError> {
+        Err(AppleMusicError::new("unexpected DELETE"))
+    }
+
+    fn patch(
+        &self,
+        _url: &str,
+        _body: &str,
+        _session: &crate::music_kit_auth::MusicKitSession,
+    ) -> Result<String, AppleMusicError> {
+        Err(AppleMusicError::new("unexpected PATCH"))
+    }
+}
+
+// A songs read that started before a library refresh must not repopulate the
+// cache that refresh cleared: the next flat list has to see the refreshed
+// library, not the rows the older read returned.
+#[test]
+fn a_songs_read_in_flight_when_the_artists_load_refreshes_is_not_cached() {
+    let old_song = r#"{"data":[{"id":"old-song","attributes":{"name":"Old","artistName":"Old Artist","albumName":"Old Album","durationInMillis":1000}}]}"#;
+    let new_song = r#"{"data":[{"id":"new-song","attributes":{"name":"New","artistName":"New Artist","albumName":"New Album","durationInMillis":2000}}]}"#;
+    let (started_sender, started_receiver) = std::sync::mpsc::channel();
+    let (release_sender, release_receiver) = std::sync::mpsc::channel();
+    let library = std::sync::Arc::new(RestLibrary::new(Box::new(GatedSongsTransport::new(
+        &[old_song, new_song],
+        started_sender,
+        release_receiver,
+    ))));
+
+    let in_flight = {
+        let library = std::sync::Arc::clone(&library);
+        std::thread::spawn(move || library.get_all_songs(&rest_session()))
+    };
+    started_receiver
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("the songs read should reach the transport");
+
+    library.get_favorite_artists(&rest_session()).unwrap();
+    release_sender.send(()).expect("the read is waiting");
+    let old = in_flight
+        .join()
+        .expect("the songs read should finish")
+        .unwrap();
+    assert_eq!(old[0].id, "old-song");
+
+    let refreshed = library.get_all_songs(&rest_session()).unwrap();
+    assert_eq!(
+        refreshed
+            .iter()
+            .map(|song| song.id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["new-song"],
+        "the pre-refresh read must not fill the cleared songs cache"
+    );
+}
+
 // One library song by id fetches the same `library-songs` resource shape at
 // the id-scoped endpoint: the URL pins the id in the path, and the mapped
 // song pins the fields the model reads, with the empty `album_id` a library
@@ -554,6 +685,48 @@ fn album_durations_are_cached_until_the_artists_load_refreshes_them() {
     assert_eq!(
         calls[2].0,
         "https://api.music.apple.com/v1/me/library/songs"
+    );
+}
+
+// Album totals derived from a songs read that started before a refresh must
+// not be cached either, even though that read's own songs are no longer
+// cached: the next album load has to read the refreshed library.
+#[test]
+fn an_album_durations_read_in_flight_when_the_artists_load_refreshes_is_not_cached() {
+    let old_song = r#"{"data":[{"id":"old-song","attributes":{"name":"Old","artistName":"Old Artist","albumName":"Old Album","durationInMillis":1000}}]}"#;
+    let new_song = r#"{"data":[{"id":"new-song","attributes":{"name":"New","artistName":"New Artist","albumName":"New Album","durationInMillis":2000}}]}"#;
+    let (started_sender, started_receiver) = std::sync::mpsc::channel();
+    let (release_sender, release_receiver) = std::sync::mpsc::channel();
+    let library = std::sync::Arc::new(RestLibrary::new(Box::new(GatedSongsTransport::new(
+        &[old_song, new_song],
+        started_sender,
+        release_receiver,
+    ))));
+
+    let in_flight = {
+        let library = std::sync::Arc::clone(&library);
+        std::thread::spawn(move || library.get_album_durations(&rest_session()))
+    };
+    started_receiver
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("the songs read should reach the transport");
+
+    library.get_favorite_artists(&rest_session()).unwrap();
+    release_sender.send(()).expect("the read is waiting");
+    in_flight
+        .join()
+        .expect("the album read should finish")
+        .unwrap();
+
+    let refreshed = library.get_album_durations(&rest_session()).unwrap();
+    assert_eq!(
+        refreshed[&("New Album".to_string(), "New Artist".to_string())],
+        2_000,
+        "the pre-refresh totals must not fill the cleared cache"
+    );
+    assert!(
+        !refreshed.contains_key(&("Old Album".to_string(), "Old Artist".to_string())),
+        "the refreshed totals must not still carry the old album"
     );
 }
 
