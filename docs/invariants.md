@@ -90,10 +90,10 @@ clears the search flag and view and calls `fetch_at_top(fetch::load_artists(play
 `Message::ReloadLibrary` after its Control/Alt/Logo chord guard.
 
 **Pinned by.**
-- `back_from_albums_returns_to_artists` (in `src/ui/tests/browse_tests.rs`)
-- `back_from_songs_returns_to_albums` (in `src/ui/tests/browse_tests.rs`)
+- `back_from_albums_returns_to_artists` (in `src/ui/tests/browse_navigation_tests.rs`)
+- `back_from_songs_returns_to_albums` (in `src/ui/tests/browse_navigation_tests.rs`)
 - `play_artist_loads_every_album_song_in_order_and_plays_the_first` (in `src/ui/tests/browse_tests.rs`)
-- `back_from_artists_is_a_noop` (in `src/ui/tests/browse_tests.rs`)
+- `back_from_artists_is_a_noop` (in `src/ui/tests/browse_navigation_tests.rs`)
 - `back_from_all_songs_returns_to_the_artists_list` (in `src/ui/tests/flat_lists_tests.rs`)
 - `back_from_all_albums_returns_to_the_artists_list` (in `src/ui/tests/flat_lists_tests.rs`)
 - `back_from_playlists_returns_to_the_artists_list` (in `src/ui/tests/flat_lists_tests.rs`)
@@ -358,12 +358,12 @@ playing/selected text. `views::browse::rows::scrollable_list` (and the productio
 - `select_row_rejects_a_stale_epoch_or_out_of_range_index` (in `src/ui/browse/tests.rs`)
 - `replacing_clearing_or_failing_rows_drops_the_selection` (in `src/ui/browse/tests.rs`)
 - `restore_library_order_keeps_the_selected_row_selected` (in `src/ui/browse/tests.rs`)
-- `a_single_row_press_selects_without_opening` (in `src/ui/tests/browse_tests.rs`)
-- `a_second_press_on_the_selected_row_opens_it` (in `src/ui/tests/browse_tests.rs`)
-- `open_selected_opens_the_selected_song` (in `src/ui/tests/browse_tests.rs`)
-- `open_selected_with_nothing_selected_is_a_noop` (in `src/ui/tests/browse_tests.rs`)
+- `a_single_row_press_selects_without_opening` (in `src/ui/tests/browse_navigation_tests.rs`)
+- `a_second_press_on_the_selected_row_opens_it` (in `src/ui/tests/browse_navigation_tests.rs`)
+- `open_selected_opens_the_selected_song` (in `src/ui/tests/browse_navigation_tests.rs`)
+- `open_selected_with_nothing_selected_is_a_noop` (in `src/ui/tests/browse_navigation_tests.rs`)
 - `enter_opens_the_selected_song` (in `src/ui/tests/shortcuts_tests.rs`)
-- `replacing_or_sorting_rows_clears_the_selection` (in `src/ui/tests/browse_tests.rs`)
+- `replacing_or_sorting_rows_clears_the_selection` (in `src/ui/tests/browse_navigation_tests.rs`)
 - `reverse_bumps_the_epoch_and_clears_the_selection` (in `src/ui/tests/reverse_tests.rs`)
 - `randomize_bumps_the_epoch_clears_the_selection_and_keeps_every_row` (in `src/ui/tests/randomize_tests.rs`)
 - `browse_open_button_sits_above_the_browse_list` (in `src/ui/tests/screen_tests.rs`)
@@ -438,7 +438,7 @@ no-op.
 - `a_saved_list_create_reply_mapped_after_a_session_replacement_is_ignored` (in `src/ui/tests/save_list_tests.rs`)
 - `a_browse_reply_that_started_before_a_re_sign_in_cannot_write_its_rows_after_it_finishes` (in `src/ui/tests/browse_cache_tests.rs`)
 - `storing_and_clearing_a_session_advance_the_session_generation` (in `src/apple_music/tests/threads_and_session.rs`)
-- `selection_messages_with_a_stale_epoch_or_index_do_nothing` (in `src/ui/tests/browse_tests.rs`)
+- `selection_messages_with_a_stale_epoch_or_index_do_nothing` (in `src/ui/tests/browse_navigation_tests.rs`)
 
 **History.** Reconstructed from "A browse reply is stored after a newer request was issued, so a
 navigation shows the previous level's rows" in `BUGS-FIXED.md`.
@@ -7040,8 +7040,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `remote_fade_stop_on_a_stopped_player_acts_as_stop` (in `src/ui/tests/fade_tests.rs`)
 - `remote_seek_steps_seek_like_the_arrows` (in `src/ui/tests/seek_message_tests.rs`)
 - `remote_first_and_last_track_jump_like_ctrl_z_and_ctrl_b` (in `src/ui/tests/stepping_tests.rs`)
-- `remote_back_steps_up_like_the_back_button` (in `src/ui/tests/browse_tests.rs`)
-- `remote_open_selected_opens_the_selected_song` (in `src/ui/tests/browse_tests.rs`)
+- `remote_back_steps_up_like_the_back_button` (in `src/ui/tests/browse_navigation_tests.rs`)
+- `remote_open_selected_opens_the_selected_song` (in `src/ui/tests/browse_navigation_tests.rs`)
 - `remote_open_browse_context_opens_the_menu_for_the_selected_row` (in `src/ui/tests/browse_context_open_tests.rs`)
 - `remote_reload_library_returns_to_artists_and_refetches` (in `src/ui/tests/flat_lists_tests.rs`)
 - `remote_reverse_flips_the_showing_list` (in `src/ui/tests/reverse_tests.rs`)
