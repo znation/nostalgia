@@ -200,6 +200,12 @@ pub fn add_to_list_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--add-to-list", "saved list name", value)
 }
 
+/// The two-line error printed for `--add-current-to-list` without a usable
+/// saved list name, in the shared free-text rule's wording.
+pub fn add_current_to_list_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--add-current-to-list", "saved list name", value)
+}
+
 /// The two-line error printed for `--add-all-to-list` without a usable saved
 /// list name, in the shared free-text rule's wording.
 pub fn add_all_to_list_argument_text(value: &Option<String>) -> String {

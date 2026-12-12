@@ -1049,6 +1049,17 @@ pub(crate) enum Message {
     // selection, and settings are untouched; the shared persist sweep stores
     // the changed saved list.
     AddAllToListRemote(String),
+    // A remote-control add-current-to-list command: appends the current track
+    // (`AppState::current_track`, playing, paused, or restored stopped) to the
+    // saved list whose stored name matches the given name ignoring ASCII case,
+    // exactly as the OPTIONS menu's `Add to list` row would after the `ADD TO
+    // LIST` panel's `Save` finds that list — the local append plus the mirrored
+    // Apple Music append when signed in. It never opens the panel, works
+    // whatever view is showing, and is a no-op with no current track, a
+    // synthetic `url:` current track, or an unknown name. The view, selection,
+    // showing rows, playback, and settings are untouched; the shared persist
+    // sweep stores the changed saved list.
+    AddCurrentToListRemote(String),
     // A remote-control add-album-to-list command: fetches the selected album
     // row on `Albums`, `All Albums`, or `Recently Added`, then appends every
     // fetched song id, in album order, to the saved list whose stored name

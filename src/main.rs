@@ -163,6 +163,10 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::add_to_list_argument_text(&value));
             std::process::exit(2);
         }
+        cli::CliAction::AddCurrentToListArgument(value) => {
+            eprintln!("{}", cli::add_current_to_list_argument_text(&value));
+            std::process::exit(2);
+        }
         cli::CliAction::AddAllToListArgument(value) => {
             eprintln!("{}", cli::add_all_to_list_argument_text(&value));
             std::process::exit(2);

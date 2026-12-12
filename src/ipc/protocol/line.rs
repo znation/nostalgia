@@ -62,6 +62,7 @@ impl Command {
             Self::PlayUrl(url) => format!("play-url {url}"),
             Self::OpenList(name) => format!("open-list {name}"),
             Self::AddToList(name) => format!("add-to-list {name}"),
+            Self::AddCurrentToList(name) => format!("add-current-to-list {name}"),
             Self::AddAllToList(name) => format!("add-all-to-list {name}"),
             Self::AddAlbumToList(name) => format!("add-album-to-list {name}"),
             Self::AddArtistToList(name) => format!("add-artist-to-list {name}"),

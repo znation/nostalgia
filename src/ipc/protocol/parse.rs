@@ -159,6 +159,14 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
     }
     if let Some(result) = remainder_argument(
         trimmed,
+        "add-current-to-list",
+        "saved list name",
+        Command::AddCurrentToList,
+    ) {
+        return result;
+    }
+    if let Some(result) = remainder_argument(
+        trimmed,
         "add-all-to-list",
         "saved list name",
         Command::AddAllToList,

@@ -181,7 +181,14 @@ pub enum Command {
     /// no-op off `Songs`, `All Songs`, and `Recently Played`, with no selected
     /// row, or with an unknown name.
     AddToList(String),
-    /// Append every song id the showing song level draws, in showing order, to
+    /// Append the current track (`AppState::current_track`) to the saved list
+    /// whose stored name matches the given name ignoring ASCII case, exactly
+    /// as the OPTIONS menu's `Add to list` row would after the `ADD TO LIST`
+    /// panel's `Save` finds that list: the local append plus the mirrored
+    /// Apple Music append when signed in. It never opens the panel, works
+    /// whatever view is showing, and is a no-op with no current track, a
+    /// synthetic `url:` current track, or an unknown name.
+    AddCurrentToList(String),
     /// the saved list whose stored name matches the given name ignoring ASCII
     /// case, through the same bulk append core the `ADD TO LIST` panel's `Save`
     /// uses: the local append plus one mirrored Apple Music append when signed

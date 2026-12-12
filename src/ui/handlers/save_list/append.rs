@@ -277,6 +277,28 @@ pub(in crate::ui) fn add_selected_to_list(player: &mut WinampPlayer, name: &str)
     append_song_at(player, index, song_id)
 }
 
+/// A remote-control `add-current-to-list` command: append the current track
+/// (`AppState::current_track`, whether it is playing, paused, or restored
+/// stopped) to the saved list whose stored name matches `name` ignoring ASCII
+/// case, through the same [`append_song_at`] core the OPTIONS menu's `Add to
+/// list` row feeds and the `ADD TO LIST` panel's `Save` uses, including its
+/// mirrored Apple Music append. It is a no-op with no current track, when the
+/// current track is a synthetic `url:` stream, or with an unknown name; the
+/// panel and view are left untouched (the panel stays closed), and it changes
+/// no view, selection, showing rows, or playback.
+pub(in crate::ui) fn add_current_to_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
+    let Some(song_id) = player.state.blocking_lock().current_track.clone() else {
+        return Task::none();
+    };
+    if song_id.starts_with("url:") {
+        return Task::none();
+    }
+    let Some(index) = saved_playlist_index(player, name) else {
+        return Task::none();
+    };
+    append_song_at(player, index, song_id)
+}
+
 /// A remote-control `add-all-to-list` command: append every song id the
 /// showing song level draws, in showing order, to the saved list whose stored
 /// name matches `name` ignoring ASCII case, through the same

@@ -424,7 +424,9 @@ The same naming chrome draws the `ADD TO LIST` panel: choosing `Add to list` on 
 it with an empty `Playlist name` box and only `Save` and `Close`, holding the right-clicked row's
 song rather than the playing track; the OPTIONS menu's `Add to list` row opens the same panel for
 the current track instead — playing, paused, or restored stopped — and opens nothing when no track
-is current, the current track is a stream URL, or no saved list exists. `Add album to list` on an
+is current, the current track is a stream URL, or no saved list exists; the remote-control
+`--add-current-to-list <name>` command appends that same track to a named saved list without
+opening the panel. `Add album to list` on an
 album row opens it with every song that album's fetch returns, in album order, and starts no
 playback. `Add artist to list` on an artist row opens it with every song of that artist's albums,
 in album order, and starts no playback. `Add genre to list`, `Add year to list`, and
@@ -1002,7 +1004,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--balance <0-100>`, `--balance-left`, `--balance-right`,
 `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
 `--visualizer <spectrum|scope|off>`, `--play-url <url>`, `--bookmark <url>`, `--open-list <name>`,
-`--add-to-list <name>`, `--add-all-to-list <name>`, `--add-album-to-list <name>`,
+`--add-to-list <name>`, `--add-current-to-list <name>`, `--add-all-to-list <name>`, `--add-album-to-list <name>`,
 `--add-artist-to-list <name>`, `--rename-list <name>`, `--search <query>`,
 `--catalog-search <query>`, and `--clear-search` each
 send one command and exit with status 0. `--quit` also takes no argument: it exits the
@@ -1225,7 +1227,14 @@ appends the showing song view's selected row to the saved list whose stored name
 ASCII case, exactly as the `ADD TO LIST` panel's `Save` does, without opening that panel: the selected song's id
 becomes the list's last id, and when signed in with a recorded Apple Music id for the list the same song is
 added to the remote playlist too. It is a no-op with an unknown name, no selected row, or a showing view other
-than Songs, All Songs, or Recently Played, and it changes no panel, view, selection, or setting. `add-all-to-list`
+than Songs, All Songs, or Recently Played, and it changes no panel, view, selection, or setting. `add-current-to-list`
+appends the current track — whatever is playing, paused, or restored stopped — to the saved list whose stored
+name matches its argument ignoring ASCII case, exactly as the OPTIONS menu's `Add to list` row would after the
+`ADD TO LIST` panel's `Save` finds that list, without opening the panel: the current track's id becomes the
+list's last id, and when signed in with a recorded Apple Music id for the list the same song is added to the
+remote playlist too. It is a no-op with no current track, a stream-URL current track, or an unknown name, it
+works whatever view is showing, and it changes no panel, view, selection, showing rows, playback, or setting.
+`add-all-to-list`
 appends every song id the showing view draws, in showing order, to the saved list whose stored name matches its
 argument ignoring ASCII case, through the same append core as the `ADD TO LIST` panel's bulk `Save`, without
 opening that panel: a duplicate id adds another copy, the Playlists row count follows, and when signed in with a
@@ -1362,6 +1371,9 @@ missing or whitespace-only value, a value with an embedded control character suc
 carries one command per line), or a value followed by an extra argument prints the same usage error and exits
 with status 2 without contacting the player; surrounding whitespace is trimmed, so a quoted name with padding
 reaches the player as the name itself.
+`--add-current-to-list` needs one non-blank saved list name with no control characters, with the same
+missing, whitespace-only, control-character, and extra-argument rules as `--add-to-list`: each prints the
+same usage error and exits with status 2 without contacting the player.
 `--add-all-to-list` needs one non-blank saved list name with no control characters, with the same
 missing, whitespace-only, control-character, and extra-argument rules as `--add-to-list`: each prints the
 same usage error and exits with status 2 without contacting the player. `--add-album-to-list` needs one
