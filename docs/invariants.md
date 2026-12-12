@@ -3396,7 +3396,8 @@ no-op behavior. `shortcuts::message_for` maps `A` and Ctrl+A to `Message::Toggle
 arm those controls press.
 
 **Pinned by.**
-- `settings_neutral_poll_messages_skip_the_save_point` (in `src/ui/tests/save_point_tests.rs`)
+- `settings_neutral_poll_and_drag_messages_skip_the_save_point` (in `src/ui/tests/save_point_tests.rs`)
+- `a_finished_reply_still_runs_the_save_point` (in `src/ui/tests/save_point_tests.rs`)
 - `a_marquee_tick_during_a_fade_still_runs_the_save_point` (in `src/ui/tests/save_point_tests.rs`)
 - `resume_position_lines_round_trip_and_skip_the_malformed_values` (in `src/settings/tests.rs`)
 - `bookmarks_round_trip_in_saved_order` (in `src/settings/tests.rs`)

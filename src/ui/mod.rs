@@ -231,14 +231,24 @@ fn boot(
 /// actions in `handlers::window`. The table carries no behavior of its own,
 /// so a change to one concern stays in that concern's module.
 fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
-    // The backend polls and the marquee's own ticks change no persisted value,
-    // so the save point skips them: it would otherwise rebuild the settings
-    // snapshot and compare the saved lists several times a second while a
-    // preview plays. A marquee tick during a fade is not neutral — its final
-    // tick stops the transport — so it keeps the save point.
+    // The backend polls, the marquee's own ticks, and the seek bar's drag moves
+    // change no persisted value, so the save point skips them: it would
+    // otherwise rebuild the settings snapshot and compare the saved lists and
+    // notes several times a second while a preview plays, and once per pointer
+    // move while the bar is scrubbed. A marquee tick during a fade is not
+    // neutral — its final tick stops the transport — so it keeps the save
+    // point, and so does a seek release, which stores the position the next
+    // save records as the resume line. A "still playing" finished reply is
+    // queried on every position tick and returns without touching any state, so
+    // it skips the save point too; a finished reply can remove the ended
+    // song's resume line and step the transport, so it keeps it.
     let skips_settings_persist = match &message {
         Message::SpectrumTick | Message::PositionTick | Message::Spectrum { .. } => true,
         Message::MarqueeTick => player.fade_out_ticks == 0,
+        Message::SeekPreviewChanged(_) => true,
+        Message::PlaybackFinished {
+            finished: false, ..
+        } => true,
         _ => false,
     };
     let task = match message {
