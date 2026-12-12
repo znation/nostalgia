@@ -376,3 +376,74 @@ fn a_panicking_cache_clear_keeps_the_writer_running_and_reads_gated() {
     assert_eq!(cache.read_level::<Song>(LEVEL_SONGS), None);
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+// Dropping the cache must not keep a quit waiting on a worker wedged in a
+// file operation, but it must still give that worker its bounded chance to
+// finish what is queued. The production bound is five seconds; the injected
+// one proves the same wait-then-give-up behavior without that delay. The
+// worker is left running by the timed-out drop, so it must still finish the
+// wedged job once it is released.
+#[test]
+fn dropping_a_wedged_cache_writer_returns_at_its_bound() {
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+
+    let cache = BrowseCache::disabled();
+    // The queued clear's completion decrements this gate; raise it so the
+    // disabled cache's counter lands back at zero instead of wrapping.
+    cache
+        .pending_clears
+        .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    let writer = super::writer::CacheWriter::new_with_close_wait(
+        cache.worker_driver(),
+        Duration::from_millis(100),
+    )
+    .expect("the cache writer thread must start");
+
+    let (started_sender, started) = mpsc::channel();
+    let (release_sender, release) = mpsc::channel();
+    let (finished_sender, finished) = mpsc::channel();
+    assert!(
+        writer.enqueue(super::writer::Job::Clear(Box::new(move |_cache| {
+            started_sender
+                .send(())
+                .expect("the test waits for the clear to start");
+            release.recv().expect("the test releases the wedged clear");
+            finished_sender
+                .send(())
+                .expect("the test waits for the clear to finish");
+        }))),
+        "the writer must accept the wedged clear"
+    );
+    started
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the wedged clear must start");
+
+    let (done_sender, done) = mpsc::channel();
+    let started_at = Instant::now();
+    let dropper = std::thread::spawn(move || {
+        drop(writer);
+        done_sender.send(()).expect("the test receiver is open");
+    });
+    let returned = done.recv_timeout(Duration::from_secs(2)).is_ok();
+    let elapsed = started_at.elapsed();
+
+    // Release the worker either way, so even a drop that wrongly waited out a
+    // longer bound ends with the worker exiting instead of leaking.
+    release_sender
+        .send(())
+        .expect("the wedged clear is still waiting");
+    dropper.join().expect("the dropping thread finishes");
+
+    assert!(
+        returned,
+        "dropping a wedged cache writer must not wait forever"
+    );
+    assert!(
+        elapsed >= Duration::from_millis(80),
+        "the drop must give the queued job its bound instead of abandoning it at once: {elapsed:?}"
+    );
+    finished
+        .recv_timeout(Duration::from_secs(2))
+        .expect("the worker the drop left running must finish the wedged job");
+}

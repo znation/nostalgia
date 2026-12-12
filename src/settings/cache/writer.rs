@@ -60,12 +60,32 @@ pub(super) enum Job {
 pub(super) struct CacheWriter {
     mailbox: Arc<Mailbox>,
     worker: Option<JoinHandle<()>>,
+    /// How long dropping the writer waits for the worker, normally
+    /// [`WRITER_CLOSE_WAIT`]. A test lowers it so a wedged job proves the
+    /// bound without waiting out the production deadline; the field is
+    /// private, so only this module's constructor sets it.
+    close_wait: Duration,
 }
 
 impl CacheWriter {
     /// Starts the worker for `driver`, a clone of the cache that shares its
     /// path, snapshot, and test counters but not this writer.
     pub(super) fn new(driver: BrowseCache) -> io::Result<Arc<Self>> {
+        Self::with_close_wait(driver, WRITER_CLOSE_WAIT)
+    }
+
+    /// [`Self::new`] with the drop bound injected, so a test can prove a
+    /// wedged worker does not hold shutdown past the production deadline
+    /// without waiting it out.
+    #[cfg(test)]
+    pub(super) fn new_with_close_wait(
+        driver: BrowseCache,
+        close_wait: Duration,
+    ) -> io::Result<Arc<Self>> {
+        Self::with_close_wait(driver, close_wait)
+    }
+
+    fn with_close_wait(driver: BrowseCache, close_wait: Duration) -> io::Result<Arc<Self>> {
         let mailbox = Arc::new(Mailbox::default());
         let worker_mailbox = Arc::clone(&mailbox);
         let worker = crate::threads::spawn_named_joined(WRITER_THREAD_NAME, move || {
@@ -74,6 +94,7 @@ impl CacheWriter {
         Ok(Arc::new(Self {
             mailbox,
             worker: Some(worker),
+            close_wait,
         }))
     }
 
@@ -127,10 +148,10 @@ impl Drop for CacheWriter {
         let Some(worker) = self.worker.take() else {
             return;
         };
-        if !finishes_within(&worker, WRITER_CLOSE_WAIT) {
+        if !finishes_within(&worker, self.close_wait) {
             eprintln!(
                 "{}",
-                super::reports::cache_writer_close_timeout_report(WRITER_CLOSE_WAIT)
+                super::reports::cache_writer_close_timeout_report(self.close_wait)
             );
             return;
         }
