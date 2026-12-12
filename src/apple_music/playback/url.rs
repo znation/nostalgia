@@ -38,6 +38,8 @@ impl AppleMusicService {
 
         let track_id = format!("url:{url}");
 
+        // Serialize with the transport transitions, so a Stop cannot land
+        // between this play's state commit and its backend call.
         let mut transport = self.transport.lock().await;
         let mut state = self.state.lock().await;
         if !is_current() {
@@ -64,6 +66,10 @@ impl AppleMusicService {
             .and_then(|()| self.set_output_equalizer(equalizer))
             .and_then(|()| self.audio.play(url));
         if let Err(error) = started {
+            // Roll the flag back only when no newer play has replaced this
+            // one: a newer play owns the state now, and clearing it here
+            // would make that track look stopped. `current_track` is left in
+            // place, as `stop` leaves it.
             let mut state = self.state.lock().await;
             if is_current() {
                 state.stop();

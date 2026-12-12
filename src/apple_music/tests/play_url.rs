@@ -147,3 +147,69 @@ async fn play_url_does_not_start_the_url_when_the_equalizer_cannot_be_set() {
         "the start chain must stop at the rejected equalizer"
     );
 }
+
+// A URL play commits the synthetic `url:<url>` track and hands exactly that
+// URL to the injected backend at the sliders' values, so a regression that
+// dropped the URL (or replayed a stale preview instead) fails here.
+#[tokio::test]
+async fn play_url_starts_the_url_through_the_audio_backend() {
+    let (service, state, recording) = recording_service();
+
+    service.play_url(PREVIEW_URL, || true).await.unwrap();
+
+    assert_preview_calls(&recording.calls(), &[]);
+    let expected = format!("url:{PREVIEW_URL}");
+    assert_playback_state(&state, Some(&expected), true).await;
+}
+
+// A cleartext URL must fail through the same preview seam `play_track` uses,
+// before shared state is touched: the playing preview keeps playing and the
+// backend records no second play.
+#[tokio::test]
+async fn play_url_rejects_a_cleartext_url_without_touching_state() {
+    let (service, state, recording) = recording_service_with_preview().await;
+
+    let error = service
+        .play_url("http://example.test/stream.mp3", || true)
+        .await
+        .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "preview URL must use the https scheme (got \"http://example.test/stream.mp3\")"
+    );
+    assert_preview_calls(&recording.calls(), &[]);
+    assert_playback_state(&state, Some("song-1"), true).await;
+}
+
+// An internal address literal is an SSRF target, so the URL must be refused
+// before the backend ever fetches it, leaving the playing preview alone.
+#[tokio::test]
+async fn play_url_rejects_an_internal_host_without_touching_state() {
+    let (service, state, recording) = recording_service_with_preview().await;
+
+    let error = service
+        .play_url("https://127.0.0.1/stream.mp3", || true)
+        .await
+        .unwrap_err();
+
+    assert_eq!(
+        error.to_string(),
+        "preview URL must not target an internal address (got \"https://127.0.0.1/stream.mp3\")"
+    );
+    assert_preview_calls(&recording.calls(), &[]);
+    assert_playback_state(&state, Some("song-1"), true).await;
+}
+
+// A URL play superseded before it commits — the user selected a track while
+// this one waited for the transport lock — must neither replace that track nor
+// start audio. The guard reports "superseded" once, at the commit.
+#[tokio::test]
+async fn play_url_superseded_before_commit_leaves_state_and_backend_alone() {
+    let (service, state, recording) = recording_service();
+
+    service.play_url(PREVIEW_URL, || false).await.unwrap();
+
+    assert!(recording.calls().is_empty());
+    assert_playback_state(&state, None, false).await;
+}
