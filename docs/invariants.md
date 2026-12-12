@@ -4428,7 +4428,7 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   persist sweep stores the renamed `user_playlist=` line. If the renamed list's ids are still
   resolving, the pending resolution is re-recorded under the new name, so deleting the renamed
   list still cancels that reply.
-- The persisted form is a `user_playlist=<name>:<id>,<id,…` line per saved list; the file is
+- The persisted form is a `user_playlist=<name>:<id>,<id>,…` line per saved list; the file is
   line-based, so the writer flattens `\r`/`\n` to spaces in both a saved list's name and its
   song ids (the naming panel refuses a line-break name outright; the ids are copied verbatim
   from the showing list with no panel to refuse at, so the writer guard is their only
