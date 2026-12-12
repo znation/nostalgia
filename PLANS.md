@@ -28,6 +28,100 @@ different parts, so nothing is left half-converted between merges.
 
 _None yet._
 
+### Retry a failed flat browse list in place with the panel's `Retry` button (planned 2026-12-12 by the plan role)
+
+**Goal.** Today only the Artists view offers `Retry`; on a failed `All Songs`, `All Albums`,
+`Recently Added`, `Recently Played`, `Playlists`, `Genres`, `Years`, or `Composers` fetch the user
+must press Back and reopen the list, and the throttled-query report's hint points at "the Artists
+view's Retry button". Show the same `Retry` button on those eight flat lists while their showing
+list has failed; pressing it re-issues that list's own fetch in place (clearing the failure,
+showing Loading, and replacing the rows) exactly as reopening the list does. `Artists` keeps its
+Retry and sends the same new message, so one button covers every retryable level. `Albums` and
+`Songs` keep the documented Back-and-reopen path: their fetch is issued through a parent row, so no
+Retry is drawn there.
+
+**Approach.**
+
+- `src/ui/views/browse.rs`: replace `can_retry_artists` with `can_retry_list(view, error)`, true
+  when `error.is_some()` and `view` is `Artists` or one of the eight flat root lists, false for
+  `Albums` and `Songs`. Document that the contextual levels recover by Back because their fetches
+  are issued through a parent row.
+- `src/ui/views/browse/controls.rs`: keep `view_retry_button` but send
+  `Message::RetryBrowseList`; update its doc to say it appears wherever `can_retry_list` is true.
+- `src/ui/views/mod.rs` and `src/ui/views/tests/mod.rs`: re-export and import `can_retry_list` in
+  place of `can_retry_artists`.
+- `src/ui/message.rs`: add `RetryBrowseList` beside `LoadArtists`, documented as the browse panel's
+  one Retry action: it re-runs only the showing list's fetch and changes no other list, selection,
+  search, playback, or setting. `LoadArtists` stays the boot and session-ready path.
+- `src/ui/handlers/browse/lists.rs`: add `retry_showing_list(player)`: match
+  `player.current_view` — `Artists` → `fetch::load_artists`, `AllSongs` → `show_all_songs`,
+  `AllAlbums` → `show_all_albums`, `RecentlyAdded` → `show_recently_added`, `RecentlyPlayed` →
+  `show_recently_played`, `Playlists` → `show_playlists`, `Genres` → `show_genres`, `Years` →
+  `show_years`, `Composers` → `show_composers`, and `Albums | Songs` → `Task::none()`. Each
+  `show_*` is the list button's own handler, so the cleared failure, loading flag, and replaced
+  rows are identical to reopening the list.
+- `src/ui/mod.rs`: dispatch `Message::RetryBrowseList` to
+  `handlers::browse::lists::retry_showing_list`.
+- `src/ui/screen/library.rs`: add a private `showing_list_error(player) -> Option<&str>` mapping
+  each `CurrentView` to that view's list `error.as_deref()`, and gate `views::view_retry_button()`
+  on `views::can_retry_list(&player.current_view, showing_list_error(player))`. Update the comments
+  that say Retry belongs only to the top-level fetch.
+- `src/ui/loading.rs`: update `THROTTLED_RECOVERY_HINT` to "the Retry button, or reopen the list"
+  and its doc, since the panel now draws Retry on the flat lists too.
+- Tests. `src/ui/views/tests/browse.rs`: replace
+  `retry_button_is_available_only_for_a_failed_artists_fetch` with
+  `retry_button_is_available_on_a_failed_flat_list_but_not_a_child_level`, iterating
+  `BROWSE_VIEWS`: with `Some("boom")` true for every view except `Albums` and `Songs`, false for
+  every view with `None`. `src/ui/views/tests/nav_buttons.rs`: Retry now publishes
+  `Message::RetryBrowseList`. `src/ui/tests/loading_tests.rs`:
+  `retry_browse_list_refetches_the_failed_flat_list_in_place` (for each of the eight flat views,
+  seed that list's `error` and an item, send `Message::RetryBrowseList`, assert that list is
+  `loading`, its error is `None`, its items are empty, and `current_view` is unchanged),
+  `retry_browse_list_clears_a_failed_artists_fetch`, and
+  `retry_browse_list_is_a_noop_on_an_album_or_song_list` (seed `albums` and `songs` errors and
+  items, assert both are untouched and the task is none). `src/ui/tests/screen_tests.rs`: extend
+  the root-view test so the whole root draws Retry over a failed `All Songs` list and draws none
+  over a failed `Albums` or `Songs` list, each from that level's own error rather than the artists
+  error.
+- Docs. `docs/usage.md`'s throttled-query paragraph says the Artists view and the eight flat lists
+  offer Retry in place, while an album's or song list's failure recovers by Back and reopening.
+  `docs/invariants.md` `## UI layout` changes the Retry bullet and its enforced-by and pinned-by
+  names from `can_retry_artists` to `can_retry_list` and `retry_showing_list`, and
+  `## REST rate limiting` updates the hint's text.
+
+**Files touched.** `src/ui/message.rs`, `src/ui/mod.rs`, `src/ui/handlers/browse/lists.rs`,
+`src/ui/screen/library.rs`, `src/ui/views/browse.rs`, `src/ui/views/browse/controls.rs`,
+`src/ui/views/mod.rs`, `src/ui/views/tests/mod.rs`, `src/ui/loading.rs`,
+`src/ui/views/tests/browse.rs`, `src/ui/views/tests/nav_buttons.rs`,
+`src/ui/tests/loading_tests.rs`, `src/ui/tests/screen_tests.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With any of `All Songs`, `All Albums`, `Recently Added`, `Recently Played`, `Playlists`,
+  `Genres`, `Years`, or `Composers` showing and its fetch failed, the panel draws `Retry` above
+  the list; pressing it clears that failure, shows the list's Loading placeholder, and re-issues
+  only that list's fetch. The current view, the typed search query, playback, and every other
+  browse list stay as they were.
+- With `Artists` showing and its fetch failed, `Retry` behaves as before: it clears the artists
+  failure and re-fetches the artists list.
+- With `Albums` or `Songs` showing and its fetch failed, no `Retry` is drawn; Back and reopening
+  the parent row still recovers. With no list failed, no level draws `Retry`.
+- A throttled (`HTTP 429`) flat-list failure's report ends with a hint naming the `Retry` button
+  rather than only the Artists view's.
+- `make check` passes.
+
+**Dedupe and scope.** Checked `PLANS.md` `## Planned`, the newly archived `Add album to list` and
+`Return to the row you opened when Back steps up` entries in `PLANS-DONE.md`, a grep of
+`PLANS-DONE.md` for "Retry", and `BUGS.md`: none covers a flat-list Retry or the 429 hint wording.
+The archived Back change touches `browse::lists::back` and `restore_library_order`; this plan adds
+a separate `retry_showing_list` and touches no `restore_library_order`, context-menu, append,
+equalizer, `ipc`, `cli`, or `apple_music` file, so it runs alongside other work.
+
+**Size.** One predicate rename, one message arm, one dispatch handler, a private error lookup, one
+hint-string change, focused tests, and the doc updates — roughly a hundred and fifty changed lines
+including tests.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
