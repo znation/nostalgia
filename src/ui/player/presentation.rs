@@ -319,37 +319,44 @@ pub(in crate::ui) fn format_track_text(format: &str, track: &views::KnownTrack) 
             text.push(c);
             continue;
         }
-        match chars.next() {
-            Some('a') => text.push_str(&track.artist),
-            Some('t') => text.push_str(&track.title),
-            Some('n') => text.push_str(&track.number),
-            Some('l') => text.push_str(&track.time),
-            Some('b') => text.push_str(&track.album),
-            Some('y') => {
-                if let Some(year) = track.year {
-                    text.push_str(&year.to_string());
-                }
-            }
-            Some('g') => text.push_str(&track.genre),
-            Some('c') => text.push_str(&track.composer),
-            Some('d') => {
-                if let Some(disc) = track.disc_number {
-                    text.push_str(&disc.to_string());
-                }
-            }
-            Some('r') => {
-                if let Some(rating) = track.content_rating {
-                    text.push_str(rating.label());
-                }
-            }
-            Some('%') => text.push('%'),
-            // An unknown token, or a trailing lone `%`, renders verbatim.
-            Some(other) => {
-                text.push('%');
-                text.push(other);
-            }
-            None => text.push('%'),
-        }
+        push_format_token(&mut text, chars.next(), track);
     }
     text
+}
+
+/// Appends one `%` token to `text`: `token` is the character after the
+/// percent, or `None` at the end of the format. An unknown token, and a
+/// trailing lone `%`, render verbatim.
+fn push_format_token(text: &mut String, token: Option<char>, track: &views::KnownTrack) {
+    match token {
+        Some('a') => text.push_str(&track.artist),
+        Some('t') => text.push_str(&track.title),
+        Some('n') => text.push_str(&track.number),
+        Some('l') => text.push_str(&track.time),
+        Some('b') => text.push_str(&track.album),
+        Some('y') => {
+            if let Some(year) = track.year {
+                text.push_str(&year.to_string());
+            }
+        }
+        Some('g') => text.push_str(&track.genre),
+        Some('c') => text.push_str(&track.composer),
+        Some('d') => {
+            if let Some(disc) = track.disc_number {
+                text.push_str(&disc.to_string());
+            }
+        }
+        Some('r') => {
+            if let Some(rating) = track.content_rating {
+                text.push_str(rating.label());
+            }
+        }
+        Some('%') => text.push('%'),
+        // An unknown token, or a trailing lone `%`, renders verbatim.
+        Some(other) => {
+            text.push('%');
+            text.push(other);
+        }
+        None => text.push('%'),
+    }
 }

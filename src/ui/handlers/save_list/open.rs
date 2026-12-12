@@ -164,33 +164,45 @@ fn resolve_into_with(
                 // browse fetch.
                 return Message::Ignored;
             }
-            let context = format!("opening saved song list {row_name:?}");
-            let reply = match resolution {
-                Some(Ok(songs)) => {
-                    let songs = songs.into_iter().flatten().collect();
-                    if play {
-                        Message::UserPlaylistPlaybackLoaded(songs)
-                    } else {
-                        Message::UserPlaylistLoaded(songs)
-                    }
-                }
-                Some(Err(error)) => {
-                    let report = fetch_failure_report(&context, &error);
-                    eprintln!("{report}");
-                    // The shared songs buffer is the one this resolution
-                    // cleared, so its failure message is the one that clears
-                    // the loading flag and shows the report in the panel.
-                    Message::SongsLoadFailed(report)
-                }
-                None => {
-                    let report = fetch_timeout_report(&context, timeout);
-                    eprintln!("{report}");
-                    Message::SongsLoadFailed(report)
-                }
-            };
+            let reply = resolution_reply(resolution, play, &row_name, timeout);
             generation.stamp(session, reply)
         },
     )
+}
+
+/// Maps one saved-list resolution outcome to the browse reply it publishes,
+/// echoing a failure or timeout report to stderr. `play` chooses the
+/// shown-and-started reply; a timeout still maps to the failed songs list.
+fn resolution_reply(
+    resolution: Option<Result<Vec<Option<Song>>, AppleMusicError>>,
+    play: bool,
+    row_name: &str,
+    timeout: Duration,
+) -> Message {
+    let context = format!("opening saved song list {row_name:?}");
+    match resolution {
+        Some(Ok(songs)) => {
+            let songs = songs.into_iter().flatten().collect();
+            if play {
+                Message::UserPlaylistPlaybackLoaded(songs)
+            } else {
+                Message::UserPlaylistLoaded(songs)
+            }
+        }
+        Some(Err(error)) => {
+            let report = fetch_failure_report(&context, &error);
+            eprintln!("{report}");
+            // The shared songs buffer is the one this resolution cleared, so
+            // its failure message is the one that clears the loading flag and
+            // shows the report in the panel.
+            Message::SongsLoadFailed(report)
+        }
+        None => {
+            let report = fetch_timeout_report(&context, timeout);
+            eprintln!("{report}");
+            Message::SongsLoadFailed(report)
+        }
+    }
 }
 
 /// A resolved saved song list is showing: store the songs in the shared

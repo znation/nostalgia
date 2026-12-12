@@ -12,7 +12,7 @@
 use iced::Task;
 
 use crate::apple_music::{AppleMusicError, AppleMusicService};
-use crate::equalizer::{BAND_COUNT, PresetChoice, preset_by_name, preset_for_genre};
+use crate::equalizer::{BAND_COUNT, CustomPreset, PresetChoice, preset_by_name, preset_for_genre};
 use crate::state::AppState;
 use crate::ui::player::MIXER_FLASH_TICKS;
 use crate::ui::views;
@@ -284,19 +284,24 @@ pub(in crate::ui) fn eq_preset_selected(
             player.applied_custom_preset = None;
             mutate_equalizer(player, |state| state.apply_eq_preset(preset))
         }
-        PresetChoice::Custom(preset) => {
-            player.applied_custom_preset = Some(preset.name.clone());
-            mutate_equalizer(player, |state| {
-                state.set_eq_preamp(preset.preamp);
-                for (band, gain) in preset.bands.iter().enumerate() {
-                    state.set_eq_band(band, *gain);
-                }
-            })
-        }
+        PresetChoice::Custom(preset) => apply_custom_preset(player, &preset),
         PresetChoice::Save => super::save_preset::toggle_save_preset(player),
         PresetChoice::Rename => super::save_preset::open_rename_preset(player),
         PresetChoice::Delete => super::save_preset::open_delete_preset(player),
     }
+}
+
+/// Applies `preset`'s stored curve through the shared clamped setters and
+/// records its name as the applied custom, so the closed pick-list label
+/// keeps reading `Custom` for it.
+fn apply_custom_preset(player: &mut WinampPlayer, preset: &CustomPreset) -> Task<Message> {
+    player.applied_custom_preset = Some(preset.name.clone());
+    mutate_equalizer(player, |state| {
+        state.set_eq_preamp(preset.preamp);
+        for (band, gain) in preset.bands.iter().enumerate() {
+            state.set_eq_band(band, *gain);
+        }
+    })
 }
 
 /// The shared-state setting a mixer handler writes and then forwards to the
