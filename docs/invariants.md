@@ -1411,9 +1411,9 @@ side.
 - `a_rename_list_row_opens_the_prefilled_naming_panel_and_closes_the_menu` (in `src/ui/tests/browse_context_saved_list_rows_tests.rs`)
 - `a_rename_list_row_changes_nothing_for_a_library_row_or_no_selection` (in `src/ui/tests/browse_context_saved_list_rows_tests.rs`)
 - `an_add_list_to_list_row_opens_the_panel_for_the_saved_lists_stored_ids` (in `src/ui/tests/browse_context_tests.rs`)
-- `add_list_to_list_submitted_appends_every_source_id_to_the_named_target` (in `src/ui/tests/add_to_list_tests.rs`)
-- `add_list_to_list_submitted_sends_one_bulk_append_for_a_mirrored_target` (in `src/ui/tests/add_to_list_tests.rs`)
-- `add_list_to_list_is_a_noop_off_playlists_on_a_library_row_with_no_selection_or_for_an_empty_list` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_list_to_list_submitted_appends_every_source_id_to_the_named_target` (in `src/ui/tests/add_list_to_list_tests.rs`)
+- `add_list_to_list_submitted_sends_one_bulk_append_for_a_mirrored_target` (in `src/ui/tests/add_list_to_list_tests.rs`)
+- `add_list_to_list_is_a_noop_off_playlists_on_a_library_row_with_no_selection_or_for_an_empty_list` (in `src/ui/tests/add_list_to_list_tests.rs`)
 - `a_selected_saved_playlist_draws_its_list_rows` (in `src/ui/views/tests/browse_context.rs`)
 - `move_selected_saved_list_swaps_neighbours_and_keeps_the_moved_row_selected` (in `src/ui/tests/saved_list_order_tests.rs`)
 - `move_selected_saved_list_to_edges_shifts_and_reselects` (in `src/ui/tests/saved_list_order_tests.rs`)
@@ -5665,7 +5665,7 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   or with an unknown name; it schedules no fetch. It opens no panel (the `ADD TO LIST` panel stays closed),
   changes no view, selection, showing rows, or playback, and a refused remote name changes no list and sends
   no Apple Music request. Pinned by the remote `add_list_to_list` tests in
-  `src/ui/tests/add_to_list_tests.rs`.
+  `src/ui/tests/add_list_to_list_tests.rs`.
 - `add_group_to_list` (a remote-control `add-group-to-list` command) appends every song id of the
   selected `Genres`, `Years`, or `Composers` row, in the group's stored order, to the saved list
   whose stored name matches the given name ignoring ASCII case. It resolves the row through the
@@ -6002,10 +6002,10 @@ playlist_songs, show_group_songs}, switch_view}`,
 - `add_all_to_list_remote_keeps_a_duplicate_and_the_showing_order` (in `src/ui/tests/add_to_list_all_tests.rs`)
 - `add_all_to_list_remote_is_a_noop_for_unknown_names_other_views_and_empty_lists` (in `src/ui/tests/add_to_list_all_tests.rs`)
 - `add_all_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out` (in `src/ui/tests/add_to_list_all_tests.rs`)
-- `add_list_to_list_remote_appends_every_source_id_with_the_panel_closed` (in `src/ui/tests/add_to_list_tests.rs`)
-- `add_list_to_list_remote_keeps_a_duplicate_and_appends_a_self_target_after_itself` (in `src/ui/tests/add_to_list_tests.rs`)
-- `add_list_to_list_remote_schedules_one_bulk_append_and_none_signed_out` (in `src/ui/tests/add_to_list_tests.rs`)
-- `add_list_to_list_remote_is_a_noop_off_playlists_on_a_library_row_with_no_selection_an_empty_source_or_an_unknown_target` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_list_to_list_remote_appends_every_source_id_with_the_panel_closed` (in `src/ui/tests/add_list_to_list_tests.rs`)
+- `add_list_to_list_remote_keeps_a_duplicate_and_appends_a_self_target_after_itself` (in `src/ui/tests/add_list_to_list_tests.rs`)
+- `add_list_to_list_remote_schedules_one_bulk_append_and_none_signed_out` (in `src/ui/tests/add_list_to_list_tests.rs`)
+- `add_list_to_list_remote_is_a_noop_off_playlists_on_a_library_row_with_no_selection_an_empty_source_or_an_unknown_target` (in `src/ui/tests/add_list_to_list_tests.rs`)
 - `a_remote_album_append_fetches_the_selected_album_without_changing_the_view` (in `src/ui/tests/browse_context_remote_append_tests.rs`)
 - `a_remote_album_append_is_a_no_op_off_the_album_levels_with_no_row_or_an_unknown_name` (in `src/ui/tests/browse_context_remote_append_tests.rs`)
 - `an_album_append_remote_reply_appends_every_album_id_in_order` (in `src/ui/tests/saved_list_bulk_append_tests.rs`)
