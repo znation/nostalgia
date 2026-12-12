@@ -937,6 +937,33 @@ pub(crate) mod inventory {
     }
 
     #[test]
+    fn wire_commands_in_reads_remainder_calls_wrapped_across_lines() {
+        let source = concat!(
+            "pub fn parse_line(line: &str) {\n",
+            "    if let Some(result) = remainder_argument(\n",
+            "        trimmed,\n",
+            "        \"add-to-list\",\n",
+            "        \"saved list name\",\n",
+            "        Command::AddToList,\n",
+            "    ) {\n",
+            "        return result;\n",
+            "    }\n",
+            "    if let Some(result) = remainder_argument(trimmed,\n",
+            "        \"rename-list\",\n",
+            "        \"saved list name\",\n",
+            "        Command::RenameList,\n",
+            "    ) {\n",
+            "        return result;\n",
+            "    }\n",
+            "}\n",
+        );
+        assert_eq!(
+            wire_commands_in(source).into_iter().collect::<Vec<_>>(),
+            vec!["add-to-list", "rename-list"]
+        );
+    }
+
+    #[test]
     fn the_parser_and_wire_protocol_name_the_same_commands() {
         let mut parser = accepted();
         for local_only in ["--help", "--version"] {

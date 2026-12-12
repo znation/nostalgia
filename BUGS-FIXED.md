@@ -5,6 +5,35 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### The remote-command inventory test fails on main because its scanner misses multi-line `remainder_argument` calls (found by the plan role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** `make check` fails on main's tip in
+`cli::inventory::the_parser_and_wire_protocol_name_the_same_commands`:
+`src/cli.rs accepts remote flags with no wire command: ["add-to-list", "rename-list"]`.
+The product commands themselves parse and work; only the new cross-check test is wrong.
+
+**Reproduce.** From a clean checkout of main, run `make check` (or
+`make test-one TEST=the_parser_and_wire_protocol_name_the_same_commands`); the test panics with
+the message above.
+
+**Cause.** The improve run's `wire_commands_in` (`src/cli.rs`, inventory test module) recognizes a
+`remainder_argument` command name only when the literal `remainder_argument(trimmed, "` appears on
+one source line. `src/ipc/protocol.rs`'s `add-to-list` and `rename-list` calls are split across
+lines (the name is on its own line), so `wire_accepted()` omits both, while the CLI accepts
+`--add-to-list` and `--rename-list`. The improve branch was green before its merge; the merge with
+the multi-line `rename-list` arm produced a tree whose cross-check was never run.
+
+**Fix.** `wire_commands_in` already remembers that a `remainder_argument(` call began without a
+quoted name on its marker line and takes the first quoted literal on the following lines; that
+scanner change reached main with `--delete-preset` in a8e45b7d9, so the cross-check passes on
+main's tip. This run adds the missing regression pin,
+`wire_commands_in_reads_remainder_calls_wrapped_across_lines`, which reads one call whose marker
+line ends after the open parenthesis and one whose marker line ends after `trimmed,`; it failed
+against the old one-line scanner (`left: []`) and passes against the current one.
+
+**Validation gap:** none — the cross-check test reproduced the missing commands on main, so
+confirmation needed no new coverage.
+
 ### Rebinding a configurable action leaves its old Shift+letter chord working (found by the improve role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** After a `key-<action>` row moves or unbinds a letter action —

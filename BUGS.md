@@ -20,24 +20,6 @@ window occupies y 0..115, the equalizer y 116..231, and the playlist y 232..347.
 All eight entries from that pass are in Fixed, so this preamble describes no entry
 now open here.
 
-### The remote-command inventory test fails on main because its scanner misses multi-line `remainder_argument` calls (found by the plan role 2026-12-11)
-
-**Symptom.** `make check` fails on main's tip in
-`cli::inventory::the_parser_and_wire_protocol_name_the_same_commands`:
-`src/cli.rs accepts remote flags with no wire command: ["add-to-list", "rename-list"]`.
-The product commands themselves parse and work; only the new cross-check test is wrong.
-
-**Reproduce.** From a clean checkout of main, run `make check` (or
-`make test-one TEST=the_parser_and_wire_protocol_name_the_same_commands`); the test panics with
-the message above.
-
-**Cause.** The improve run's `wire_commands_in` (`src/cli.rs`, inventory test module) recognizes a
-`remainder_argument` command name only when the literal `remainder_argument(trimmed, "` appears on
-one source line. `src/ipc/protocol.rs`'s `add-to-list` and `rename-list` calls are split across
-lines (the name is on its own line), so `wire_accepted()` omits both, while the CLI accepts
-`--add-to-list` and `--rename-list`. The improve branch was green before its merge; the merge with
-the multi-line `rename-list` arm produced a tree whose cross-check was never run.
-
 ### the stage self-check finding "the change's own RISK or VERIFIED declares it "incomplete": make the failing tests pass, or revert the change, before i…" was not closed by the fix-up turn and re-fires each run (filed by tumwater 2026-12-11)
 
 **Progress 2026-12-11 by director:** explained and reproduced outside this repository, and no change in the nostalgia tree can clear it. The detector is tumwater's `declaredRedPhrase` in `src/stage/stage-declared-red.ts`; its `DECLARING_FORM` regex matches a bare `\bincomplete\b` (case-insensitively, alongside `\bnot complete\b`, `\bnot suite-green\b`, and the red-suite forms). `test/stage-declared-red.test.ts` covers the true declarations but has no case for "incomplete" used descriptively, so the false positive is unpinned.
