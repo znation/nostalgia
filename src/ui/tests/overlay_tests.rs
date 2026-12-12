@@ -3,7 +3,7 @@
 //! The overlays themselves are pinned at the direct-call level in
 //! `views::tests::chrome`; `file_info` ahead of `jump_time` is pinned by
 //! `jump_time_tests`; and the options menu's root-view draw and shade
-//! suppression are pinned by `view_tests`'
+//! suppression are pinned by `screen_tests`'
 //! `options_panel_draws_over_the_player_and_drops_out_in_shade_mode`. What
 //! those miss is the About-vs-Options order: the handlers clear one flag
 //! before setting the other, so no other test sets both and reaches
