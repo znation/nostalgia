@@ -884,7 +884,9 @@ that song queued for Play; with Shuffle on and Repeat off it likewise stops once
 round has played, and Repeat on, Next, or Play after that stop starts a new round. A preview whose
 download fails counts as ended for that advance, so the player steps past an unreachable track
 instead of showing it as playing forever; after five failed downloads in a row, the next one holds
-on that song until Stop or a later preview loads. With Manual playlist advance on (the
+on that song until Stop or a later preview loads. A URL played through the `Play URL...` panel is
+not a row in that list, so its own natural end stops instead, leaving the URL named for Play like
+any other stopped track. With Manual playlist advance on (the
 options menu's `Manual playlist advance: On/Off` row, persisted in the settings file like Repeat and
 Shuffle), a song that plays to its end stops instead of advancing, whatever Repeat or Shuffle say;
 Repeat, Next, Previous, Ctrl+Z/Ctrl+B, and the jump rows still move you, and turning it off restores
