@@ -120,10 +120,11 @@ pub fn chrome_button_style(status: button::Status) -> button::Style {
 }
 
 /// The chrome style for a toggle button that reads as on: the sunken ([`button::Status::Pressed`])
-/// chrome while `on`, and the ordinary chrome for `status` while off. The title bar's `M`, the
-/// transport row's EQ and PL panel toggles, and the transport row's Repeat and Shuffle toggles all
-/// follow this one rule, so it lives here once. The LCD strip's A is a lit letter, not sunken
-/// chrome, so it does not. Pure, so the rule is testable without building a widget.
+/// chrome while `on`, and the ordinary chrome for `status` while off. The title bar's `M` and the
+/// transport row's EQ and PL panel toggles all follow this one rule, so it lives here once. The LCD
+/// strip's `A` is a lit letter, not sunken chrome, and the transport row's Repeat and Shuffle keep
+/// raised chrome at rest in either state and mark their state on a square LED, so neither follows
+/// this rule. Pure, so the rule is testable without building a widget.
 pub fn toggle_button_style(on: bool, status: button::Status) -> button::Style {
     if on {
         chrome_button_style(button::Status::Pressed)
