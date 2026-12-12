@@ -102,7 +102,10 @@ pub use now_playing::{
     seek_readout_text, view_now_playing, visible_spectrum,
 };
 pub use options::{OptionsState, view_options_overlay};
-pub use play_url::{PLAY_URL_EMPTY_NOTE, PLAY_URL_INPUT_ID, view_play_url_overlay};
+pub use play_url::{
+    BOOKMARK_DUPLICATE_NOTE, BOOKMARK_SAVED_NOTE, PLAY_URL_EMPTY_NOTE, PLAY_URL_INPUT_ID,
+    view_play_url_overlay,
+};
 pub use playlist::{view_playlist_resize_grip, view_playlist_shade_strip, view_playlist_title_bar};
 pub use preferences::{
     PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_LIST_PENDING_NOTE,

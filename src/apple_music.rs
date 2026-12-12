@@ -427,5 +427,18 @@ mod validation;
 pub(crate) use address::PublicAddressResolver;
 pub(crate) use validation::artwork_url_problem;
 
+/// The refusal a `play_url` call would report for `url`, or `None` when the
+/// seam would accept it. The Play URL panel's `Bookmark` button uses this so a
+/// saved stream URL is held to exactly the rule a play is: the same
+/// `ensure_preview_url_is_valid` call and the same `Display` wording a refused
+/// play shows. An empty URL is the panel's own blank-box case, not this
+/// seam's: `ensure_preview_url_is_valid(Some(""))` would refuse it with the
+/// seam's blank wording instead of the panel's `Type a URL` note.
+pub(crate) fn playable_url_refusal(url: &str) -> Option<String> {
+    validation::ensure_preview_url_is_valid(Some(url))
+        .err()
+        .map(|error| error.to_string())
+}
+
 #[cfg(test)]
 mod tests;

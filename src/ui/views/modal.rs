@@ -121,16 +121,21 @@ pub(super) struct NamingPanel {
     /// Both Save panels pass a message; Play URL and the Edit note box pass
     /// none.
     pub delete: Option<Message>,
+    /// An extra labelled button drawn between `Save` and `Delete`, or `None`
+    /// for the panels that need only the shared row. The Play URL panel uses
+    /// it for `Bookmark`.
+    pub extra: Option<(&'static str, Message)>,
     /// Publishes on `Close` and on the backdrop.
     pub close: Message,
 }
 
 /// Stacks the naming panel `panel` describes over `base`: the tape-colored
 /// heading, a name box holding `name`, the inline `note` (when present) a
-/// refused submit stored, and the `Save` / (`Delete`, when the panel carries
-/// one) / `Close` row, wrapped in [`modal_overlay`] closing with the panel's
-/// own `close`. None of the seven naming panels draws any of this itself; each
-/// only names its wording and messages.
+/// refused submit stored, and the `Save` / (`extra`, when the panel carries
+/// one) / (`Delete`, when the panel carries one) / `Close` row, wrapped in
+/// [`modal_overlay`] closing with the panel's own `close`. None of the seven
+/// naming panels draws any of this itself; each only names its wording and
+/// messages.
 pub(super) fn view_naming_panel<'a>(
     panel: NamingPanel,
     base: Element<'a, Message>,
@@ -144,6 +149,7 @@ pub(super) fn view_naming_panel<'a>(
         on_input,
         submit,
         delete,
+        extra,
         close,
     } = panel;
     let mut content = panel_column(heading).push(chrome_text_input(
@@ -157,6 +163,9 @@ pub(super) fn view_naming_panel<'a>(
         content = content.push(Text::new(note).color(theme::text()));
     }
     let mut row = Row::new().spacing(10).push(labeled_button("Save", submit));
+    if let Some((label, message)) = extra {
+        row = row.push(labeled_button(label, message));
+    }
     if let Some(delete) = delete {
         row = row.push(labeled_button("Delete", delete));
     }

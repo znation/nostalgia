@@ -584,6 +584,12 @@ pub(in crate::ui) struct WinampPlayer {
     /// from the settings file at boot and used to seed the panel; `None`
     /// before any URL succeeds.
     pub(in crate::ui) last_play_url: Option<String>,
+    /// The stream URLs saved from the Play URL panel, in saved order, oldest
+    /// first. The panel's `Bookmark` button appends one; the list seeds from
+    /// the settings file at boot and is persisted as one `bookmark=<url>` line
+    /// per entry. Layout-only state is not stored here: part 2/2 owns the
+    /// panel that opens and manages these URLs.
+    pub(in crate::ui) bookmarks: Vec<String>,
     /// The Play URL panel's inline message after a refused submit (`Type a
     /// URL` for a blank box, the service's `play_url` error text otherwise),
     /// cleared when the panel opens or the text changes. Layout-only and not
@@ -967,6 +973,7 @@ impl WinampPlayer {
             play_url_open: false,
             play_url_url: String::new(),
             last_play_url: None,
+            bookmarks: Vec::new(),
             play_url_note: None,
             play_url_epoch: 0,
             preferences_open: false,

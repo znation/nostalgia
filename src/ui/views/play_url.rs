@@ -16,9 +16,18 @@ pub const PLAY_URL_INPUT_ID: &str = "nostalgia-play-url";
 /// and asks for a URL instead of calling the service with nothing.
 pub const PLAY_URL_EMPTY_NOTE: &str = "Type a URL";
 
+/// The panel's note after `Bookmark` saved the box's URL. The URL is kept even
+/// when it has not been played; a relaunch restores it as a saved stream
+/// bookmark.
+pub const BOOKMARK_SAVED_NOTE: &str = "Bookmarked";
+
+/// The panel's note when `Bookmark` is pressed on a URL already saved. The
+/// list keeps one entry per URL, so nothing is written twice.
+pub const BOOKMARK_DUPLICATE_NOTE: &str = "Already bookmarked";
+
 /// The panel's wording and messages, as the shared naming panel draws them.
-/// No `Delete` message: a URL is played, never stored, so the row reads
-/// `Save` / `Close`.
+/// No `Delete` message: a URL is played, never deleted from here, so the row
+/// reads `Save` / `Bookmark` / `Close`.
 const NAMING: NamingPanel = NamingPanel {
     heading: "PLAY URL",
     placeholder: "https:// URL",
@@ -26,6 +35,7 @@ const NAMING: NamingPanel = NamingPanel {
     on_input: Message::PlayUrlChanged,
     submit: Message::PlayUrlSubmitted,
     delete: None,
+    extra: Some(("Bookmark", Message::BookmarkUrl)),
     close: Message::TogglePlayUrl,
 };
 
@@ -34,11 +44,13 @@ const NAMING: NamingPanel = NamingPanel {
 /// The panel is modal (see [`view_naming_panel`] and the
 /// [`super::modal::modal_overlay`] it wraps): `Close` and the backdrop each
 /// publish [`Message::TogglePlayUrl`], while `Save` and Enter in the box
-/// publish [`Message::PlayUrlSubmitted`]. The box shows the typed `url` and
-/// `note`, an inline message a refused submit stored — `Type a URL` for a
-/// blank box, the service's `play_url` error text otherwise; `None` draws no
-/// note, as on opening. No playback state is touched here; the submit
-/// handler plays the URL.
+/// publish [`Message::PlayUrlSubmitted`] and `Bookmark` publishes
+/// [`Message::BookmarkUrl`]. The box shows the typed `url` and `note`, an
+/// inline message a refused submit or bookmark stored — `Type a URL` for a
+/// blank box, the service's `play_url` error text for a URL the seam refuses,
+/// `Bookmarked` or `Already bookmarked` for the bookmark button; `None`
+/// draws no note, as on opening. No playback state is touched here; the
+/// handlers play or save the URL.
 pub fn view_play_url_overlay<'a>(
     base: Element<'a, Message>,
     url: &'a str,

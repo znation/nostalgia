@@ -4,9 +4,10 @@
 use super::*;
 
 impl Settings {
-    /// Returns whether every setting except the four player-owned list
+    /// Returns whether every setting except the five player-owned list
     /// fields (`eq_custom_presets`, `saved_playlists`,
-    /// `saved_playlist_remotes` and `recently_played`) matches `other`.
+    /// `saved_playlist_remotes`, `recently_played` and `bookmarks`) matches
+    /// `other`.
     ///
     /// The caller compares those lists by reference first, so a message that
     /// changes no scalar and no list decides without cloning any of them. The
@@ -44,6 +45,7 @@ impl Settings {
             saved_playlists: _,
             saved_playlist_remotes: _,
             recently_played: _,
+            bookmarks: _,
             time_display_remaining,
             visualizer_mode,
             autoscroll,
@@ -162,6 +164,7 @@ impl Settings {
                 &base.recently_played,
                 &theirs.recently_played,
             ),
+            bookmarks: merged_field(&self.bookmarks, &base.bookmarks, &theirs.bookmarks),
             time_display_remaining: merged_field(
                 &self.time_display_remaining,
                 &base.time_display_remaining,

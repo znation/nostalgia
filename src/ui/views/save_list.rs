@@ -53,6 +53,7 @@ const NAMING: NamingPanel = NamingPanel {
     on_input: Message::SaveListNameChanged,
     submit: Message::SaveListSubmitted,
     delete: Some(Message::DeleteListSubmitted),
+    extra: None,
     close: Message::ToggleSaveList,
 };
 
@@ -66,6 +67,7 @@ const RENAME_NAMING: NamingPanel = NamingPanel {
     on_input: Message::SaveListNameChanged,
     submit: Message::RenameListSubmitted,
     delete: None,
+    extra: None,
     close: Message::ToggleSaveList,
 };
 

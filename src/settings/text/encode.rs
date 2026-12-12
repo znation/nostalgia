@@ -31,8 +31,9 @@ pub(crate) fn render_count() -> usize {
 /// play and save seams' ids — and stays as defense in depth over those
 /// panels. The writer applies it to every free-text row it emits: the
 /// `eq_custom_preset=` and `user_playlist=` names, the `user_playlist=` and
-/// `recently_played=` id lists (through [`push_joined_ids`]), and
-/// `current_track=`. A value with no line break is returned borrowed, so the
+/// `recently_played=` id lists (through [`push_joined_ids`]), the
+/// `bookmark=` URLs, and `current_track=`. A value with no line break is
+/// returned borrowed, so the
 /// common case — every id row, name, and note — pays no allocation or copy.
 fn one_line(value: &str) -> Cow<'_, str> {
     if value
@@ -177,6 +178,16 @@ impl Settings {
             // like the `user_playlist=`/`current_track=` id rows around it
             // (the play seams have no naming panel to refuse at).
             push_joined_ids(&mut text, &self.recently_played);
+            text.push('\n');
+        }
+        // One whole row per saved stream URL, after the `recently_played=`
+        // row and in saved order (oldest first). A URL is free text typed in
+        // the Play URL box, so `one_line` keeps it on one whole row. A
+        // conditional row, like `recently_played=`: no saved URL writes no
+        // line, so its absence is the empty-bookmarks documentation.
+        for bookmark in &self.bookmarks {
+            text.push_str("bookmark=");
+            text.push_str(&one_line(bookmark));
             text.push('\n');
         }
         text.push_str(&format!(

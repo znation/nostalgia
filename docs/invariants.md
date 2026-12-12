@@ -2210,7 +2210,8 @@ elapsed/remaining choice, the visualizer's spectrum/scope/off mode, the equalize
 shown/hidden choices, the playlist and visualization windows' open states, the playlist window's
   rolled-up state, the LCD strip's always-on-top choice, the window's shade mode, the main and
   playlist windows' last screen positions, the last-played track, the last URL a Play URL call
-  succeeded with, the current track's whole-second resume position, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
+  succeeded with, the stream bookmarks saved from the Play URL panel (`bookmark=<url>` rows, oldest
+  first), the current track's whole-second resume position, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
 loaded once before the first view is drawn and rewritten after any update that changes their snapshot, with the newest
 queued snapshot written once the worker is free: a burst of changes, such as a slider drag or key
 repeat, may collapse to its newest value instead of writing every intermediate one. An update that leaves the snapshot
@@ -2641,6 +2642,14 @@ arm those controls press.
 - `settings_neutral_poll_messages_skip_the_save_point` (in `src/ui/tests/settings_tests.rs`)
 - `a_marquee_tick_during_a_fade_still_runs_the_save_point` (in `src/ui/tests/settings_tests.rs`)
 - `resume_position_lines_round_trip_and_skip_the_malformed_values` (in `src/settings/tests.rs`)
+- `bookmarks_round_trip_in_saved_order` (in `src/settings/tests.rs`)
+- `merged_with_keeps_the_bookmarks_this_process_added_and_takes_anothers` (in `src/settings/tests.rs`)
+- `bookmarking_the_box_url_stores_it_and_shows_the_note` (in `src/ui/tests/bookmark_tests.rs`)
+- `a_blank_bookmark_box_asks_for_a_url` (in `src/ui/tests/bookmark_tests.rs`)
+- `a_refused_bookmark_uses_the_play_seams_wording` (in `src/ui/tests/bookmark_tests.rs`)
+- `a_duplicate_bookmark_is_refused_without_a_second_entry` (in `src/ui/tests/bookmark_tests.rs`)
+- `a_saved_bookmark_seeds_the_player_and_the_next_snapshot` (in `src/ui/tests/bookmark_tests.rs`)
+- `bookmarking_is_a_no_op_while_the_panel_is_closed` (in `src/ui/tests/bookmark_tests.rs`)
 - `note_lines_round_trip_and_skip_the_malformed_values` (in `src/settings/tests.rs`)
 - `a_later_note_line_replaces_an_earlier_one_for_the_same_id` (in `src/settings/tests.rs`)
 - `note_edit_submit_refuses_a_line_break_and_saves_nothing` (in `src/ui/tests/file_info_tests.rs`)
@@ -4376,10 +4385,20 @@ library does not name, such as an internet radio stream:
   same toggle as the menu row.
 - The panel draws through the shared `views::modal::view_naming_panel` with no `Delete` message
   (`views::modal::NamingPanel`'s `delete` field is `Option<Message>`; the two Save panels wrap
-  theirs in `Some`), so its button row reads `Save`, `Close`. `Save` and Enter publish
-  `Message::PlayUrlSubmitted`; `Close` and the backdrop publish `Message::TogglePlayUrl`. The
-  heading is `PLAY URL`, the box's placeholder is `https:// URL`, and the box's widget id is
-  `views::play_url::PLAY_URL_INPUT_ID`.
+  theirs in `Some`) and an extra `Bookmark` button (`NamingPanel::extra`), so its button row
+  reads `Save`, `Bookmark`, `Close`. `Save` and Enter publish `Message::PlayUrlSubmitted`,
+  `Bookmark` publishes `Message::BookmarkUrl`, and `Close` and the backdrop publish
+  `Message::TogglePlayUrl`. The heading is `PLAY URL`, the box's placeholder is `https:// URL`,
+  and the box's widget id is `views::play_url::PLAY_URL_INPUT_ID`.
+- `handlers::play_url::bookmark_url` saves the box's trimmed URL as a stream bookmark without
+  playing it. It is a no-op while `play_url_open` is false. A blank box shows
+  `views::play_url::PLAY_URL_EMPTY_NOTE`; a URL `apple_music::playable_url_refusal` refuses shows
+  that seam's own `Display` wording, exactly as a refused play does; a URL already in
+  `WinampPlayer::bookmarks` shows `views::play_url::BOOKMARK_DUPLICATE_NOTE` and adds nothing;
+  otherwise the URL is appended in saved order and the panel shows
+  `views::play_url::BOOKMARK_SAVED_NOTE`. Every branch keeps the panel open and changes no
+  playback, window, or other panel state; the shared save point then writes the list as one
+  `bookmark=<url>` row per entry (see `## Settings persistence`).
 - `handlers::play_url::play_url_submitted` with a blank box keeps the panel open with the inline
   `views::play_url::PLAY_URL_EMPTY_NOTE` note (`Type a URL`), calls nothing, and schedules no
   work; a keystroke in the box (`Message::PlayUrlChanged`) stores the typed URL and clears the
@@ -4424,8 +4443,10 @@ library does not name, such as an internet radio stream:
   success records the last-played URL the same way.
 
 **Enforced by.** `handlers::play_url::{toggle_play_url, play_url_changed, play_url_submitted,
-play_url_remote, play_url_settled}`; `views::play_url::view_play_url_overlay` and the naming-panel generalization in
-`views::modal`; `WinampPlayer::{play_url_open, play_url_url, play_url_note, play_url_epoch}`;
+bookmark_url, play_url_remote, play_url_settled}`; `apple_music::playable_url_refusal`;
+`views::play_url::{view_play_url_overlay, BOOKMARK_SAVED_NOTE, BOOKMARK_DUPLICATE_NOTE}` and the
+naming-panel generalization in `views::modal`;
+`WinampPlayer::{play_url_open, play_url_url, play_url_note, play_url_epoch, bookmarks}`;
 `OptionsRow::PlayUrl`;
 and the overlay assembly in `src/ui/screen/overlay.rs`.
 
@@ -4450,6 +4471,12 @@ and the overlay assembly in `src/ui/screen/overlay.rs`.
 - `a_late_earlier_submit_does_not_override_the_newer_url` (in `src/ui/tests/play_url_tests.rs`)
 - `play_url_overlay_draws_its_heading_and_buttons_without_delete` (in `src/ui/views/tests/chrome.rs`)
 - `play_url_overlay_draws_a_stored_note` (in `src/ui/views/tests/chrome.rs`)
+- `bookmarking_the_box_url_stores_it_and_shows_the_note` (in `src/ui/tests/bookmark_tests.rs`)
+- `a_blank_bookmark_box_asks_for_a_url` (in `src/ui/tests/bookmark_tests.rs`)
+- `a_refused_bookmark_uses_the_play_seams_wording` (in `src/ui/tests/bookmark_tests.rs`)
+- `a_duplicate_bookmark_is_refused_without_a_second_entry` (in `src/ui/tests/bookmark_tests.rs`)
+- `a_saved_bookmark_seeds_the_player_and_the_next_snapshot` (in `src/ui/tests/bookmark_tests.rs`)
+- `bookmarking_is_a_no_op_while_the_panel_is_closed` (in `src/ui/tests/bookmark_tests.rs`)
 - `play_url_overlay_buttons_and_backdrop_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
 - `panel_headings_draw_in_tape_gold_not_the_chrome_text_color` (in `src/ui/views/tests/chrome.rs`)
 - `escape_closes_each_transient_panel_without_touching_anything_else` (in `src/ui/tests/panels_tests.rs`)

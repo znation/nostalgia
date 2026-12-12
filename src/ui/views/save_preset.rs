@@ -33,6 +33,7 @@ const NAMING: NamingPanel = NamingPanel {
     on_input: Message::SavePresetNameChanged,
     submit: Message::SavePresetSubmitted,
     delete: Some(Message::DeletePresetSubmitted),
+    extra: None,
     close: Message::ToggleSavePreset,
 };
 
@@ -46,6 +47,7 @@ const RENAME_NAMING: NamingPanel = NamingPanel {
     on_input: Message::SavePresetNameChanged,
     submit: Message::RenamePresetSubmitted,
     delete: None,
+    extra: None,
     close: Message::ToggleSavePreset,
 };
 

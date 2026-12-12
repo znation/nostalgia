@@ -670,6 +670,70 @@ fn a_full_recently_played_list_the_player_wrote_survives_the_parse() {
     );
 }
 
+// Stream bookmarks are one `bookmark=<url>` line each, in saved order. An
+// empty value is skipped and reported; the two written URLs round-trip in the
+// order the file carried, and a default snapshot writes no line at all.
+#[test]
+fn bookmarks_round_trip_in_saved_order() {
+    let text = "bookmark=https://one.example/live\n\
+                bookmark=   \n\
+                bookmark= https://two.example/stream \n";
+    let (settings, reports) = Settings::from_text_with_reports(text);
+
+    assert_eq!(
+        settings.bookmarks(),
+        &[
+            "https://one.example/live".to_string(),
+            "https://two.example/stream".to_string()
+        ]
+    );
+    assert_eq!(reports.len(), 1);
+    assert!(reports[0].contains("line 2"), "{:?}", reports[0]);
+    assert!(
+        reports[0].contains("'bookmark' value cannot be used"),
+        "{:?}",
+        reports[0]
+    );
+
+    let written = settings.to_text();
+    assert!(written.contains("bookmark=https://one.example/live\n"));
+    let first = written.find("bookmark=https://one.example/live").unwrap();
+    let second = written.find("bookmark=https://two.example/stream").unwrap();
+    assert!(
+        first < second,
+        "the saved order must survive the round trip"
+    );
+    assert_eq!(Settings::from_text(&written), settings);
+    assert!(!Settings::default().to_text().contains("bookmark="));
+}
+
+// A bookmark this process added merges like the other player-owned lists: it
+// stays on this process's save, and a bookmark another player added is taken
+// when this process left its own list alone.
+#[test]
+fn merged_with_keeps_the_bookmarks_this_process_added_and_takes_anothers() {
+    let base = Settings::default();
+    let mut ours = base.clone();
+    ours.set_bookmarks(vec!["https://ours.example/live".to_string()]);
+    let mut theirs = base.clone();
+    theirs.volume = 0.9;
+
+    let merged = ours.merged_with(&base, &theirs);
+    assert_eq!(
+        merged.bookmarks(),
+        &["https://ours.example/live".to_string()]
+    );
+    assert_eq!(merged.volume, 0.9);
+
+    let mut theirs_with_bookmark = base.clone();
+    theirs_with_bookmark.set_bookmarks(vec!["https://theirs.example/live".to_string()]);
+    let merged = base.merged_with(&base, &theirs_with_bookmark);
+    assert_eq!(
+        merged.bookmarks(),
+        &["https://theirs.example/live".to_string()]
+    );
+}
+
 #[test]
 fn eq_custom_preset_lines_round_trip_and_skip_the_malformed_ones() {
     let text = "eq_custom_preset=Very Fuzzed:2.5,1,2,3,4,5,6,7,8,9,10\n\
@@ -1652,8 +1716,9 @@ fn scalars_match_ignores_the_player_owned_lists() {
         song_ids: vec!["song-0".to_string(), "song-1".to_string()],
     }]);
     lists.set_recently_played(vec!["song-0".to_string()]);
+    lists.set_bookmarks(vec!["https://radio.example/live".to_string()]);
 
-    // The caller compares those three lists by reference before calling, so
+    // The caller compares those five lists by reference before calling, so
     // they must not decide the scalar compare.
     assert!(base.scalars_match(&lists));
     assert!(lists.scalars_match(&base));

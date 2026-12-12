@@ -52,6 +52,7 @@ impl Settings {
             saved_playlists: Arc::new(Vec::new()),
             saved_playlist_remotes: BTreeMap::new(),
             recently_played: Vec::new(),
+            bookmarks: Vec::new(),
             time_display_remaining: false,
             visualizer_mode: VisualizerMode::Spectrum,
             autoscroll: true,

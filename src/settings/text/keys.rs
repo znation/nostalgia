@@ -196,6 +196,21 @@ impl Settings {
         }
     }
 
+    /// Apply a `bookmark` line as one saved stream URL. The value is trimmed;
+    /// an empty value is skipped like the other malformed-value lines and the
+    /// return says so: `true` only when a URL was pushed, so the caller can
+    /// report the skipped form. Repeated lines each push one URL in file
+    /// order, and a repeated URL stays as written — the panel refuses a
+    /// duplicate bookmark, so a duplicate line is a hand-edited file's.
+    pub(super) fn parse_bookmark(&mut self, value: &str) -> bool {
+        let url = value.trim();
+        if url.is_empty() {
+            return false;
+        }
+        self.bookmarks.push(url.to_string());
+        true
+    }
+
     /// Apply a `key-<action>` line: the action between the prefix and the `=`
     /// names one of the mapper's configurable actions, and `value` is its
     /// keysym (`j`, `shift+alt+up`, …) or empty to unbind it. An unknown

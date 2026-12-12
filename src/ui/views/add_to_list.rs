@@ -20,6 +20,7 @@ const NAMING: NamingPanel = NamingPanel {
     on_input: Message::AddToListNameChanged,
     submit: Message::AddToListSubmitted,
     delete: None,
+    extra: None,
     close: Message::CloseAddToList,
 };
 

@@ -2,6 +2,16 @@
 
 use super::*;
 
+/// The player-owned list fields [`Settings::take_player_lists`] moves out:
+/// the equalizer presets, saved playlists, their remote ids, and the stream
+/// bookmarks.
+pub(crate) type PlayerLists = (
+    Vec<CustomPreset>,
+    Arc<Vec<SavedPlaylist>>,
+    BTreeMap<String, String>,
+    Vec<String>,
+);
+
 impl Settings {
     /// Whether the Now Playing readout shows the track's remaining time
     /// rather than its elapsed time. The player owns this value, so it reads
@@ -406,7 +416,7 @@ impl Settings {
         self.saved_playlist_remotes = remotes;
     }
 
-    /// Move the three player-owned list fields out of this snapshot.
+    /// Move the four player-owned list fields out of this snapshot.
     ///
     /// The persist path calls this when the saved lists already equal the
     /// player's, so the new snapshot can share the values instead of cloning
@@ -415,19 +425,14 @@ impl Settings {
     /// resume position) must not copy every such vector. The saved-playlist
     /// vector is behind an [`Arc`], so it is cloned by handle, not contents.
     /// A later save replaces this snapshot wholesale, so leaving the curves
-    /// and remotes empty here is not observable; `recently_played` is rebuilt
-    /// by the caller.
-    pub(crate) fn take_player_lists(
-        &mut self,
-    ) -> (
-        Vec<CustomPreset>,
-        Arc<Vec<SavedPlaylist>>,
-        BTreeMap<String, String>,
-    ) {
+    /// and remotes empty here is not observable; `recently_played` and
+    /// `bookmarks` are rebuilt by the caller.
+    pub(crate) fn take_player_lists(&mut self) -> PlayerLists {
         (
             std::mem::take(&mut self.eq_custom_presets),
             Arc::clone(&self.saved_playlists),
             std::mem::take(&mut self.saved_playlist_remotes),
+            std::mem::take(&mut self.bookmarks),
         )
     }
 
@@ -448,5 +453,21 @@ impl Settings {
     /// [`Self::apply_to`] deliberately leaves the list alone.
     pub fn set_recently_played(&mut self, ids: Vec<String>) {
         self.recently_played = ids;
+    }
+
+    /// The Play URL panel's saved stream URLs, in saved order, oldest first,
+    /// including URLs never played. Saved and restored by the player on its
+    /// snapshot like the other player-owned values; [`Self::apply_to`] leaves
+    /// it alone.
+    #[must_use]
+    pub fn bookmarks(&self) -> &[String] {
+        &self.bookmarks
+    }
+
+    /// Set the saved stream URLs, oldest first. The player calls this on its
+    /// fresh snapshot before saving; [`Self::apply_to`] deliberately leaves
+    /// the list alone.
+    pub fn set_bookmarks(&mut self, bookmarks: Vec<String>) {
+        self.bookmarks = bookmarks;
     }
 }

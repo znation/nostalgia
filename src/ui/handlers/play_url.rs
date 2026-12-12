@@ -16,9 +16,10 @@ use std::sync::atomic::Ordering;
 
 use iced::Task;
 
+use crate::apple_music::playable_url_refusal;
 use crate::ui::loading::{RequestGeneration, play_url_failure_report};
-use crate::ui::views::PLAY_URL_EMPTY_NOTE;
 use crate::ui::views::PLAY_URL_INPUT_ID;
+use crate::ui::views::{BOOKMARK_DUPLICATE_NOTE, BOOKMARK_SAVED_NOTE, PLAY_URL_EMPTY_NOTE};
 use crate::ui::{Message, WinampPlayer};
 
 use super::playback::{
@@ -49,6 +50,37 @@ pub(in crate::ui) fn toggle_play_url(player: &mut WinampPlayer) -> Task<Message>
 pub(in crate::ui) fn play_url_changed(player: &mut WinampPlayer, text: String) -> Task<Message> {
     player.play_url_url = text;
     player.play_url_note = None;
+    Task::none()
+}
+
+/// The Play URL panel's `Bookmark` button: save the box's trimmed URL as a
+/// stream bookmark without playing it. A no-op while the panel is closed. With
+/// a blank box the panel keeps its `Type a URL` note; a URL the play seam
+/// refuses shows that seam's own wording (so the button and a play agree); a
+/// URL already in [`WinampPlayer::bookmarks`] shows `Already bookmarked` and
+/// adds no second entry. Otherwise the URL is appended in saved order and the
+/// panel shows `Bookmarked`. Every branch keeps the panel open and changes no
+/// playback, window, or other panel state; the shared save point writes the
+/// new list as `bookmark=<url>` rows.
+pub(in crate::ui) fn bookmark_url(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.play_url_open {
+        return Task::none();
+    }
+    let url = player.play_url_url.trim().to_string();
+    if url.is_empty() {
+        player.play_url_note = Some(PLAY_URL_EMPTY_NOTE.to_string());
+        return Task::none();
+    }
+    if let Some(refusal) = playable_url_refusal(&url) {
+        player.play_url_note = Some(refusal);
+        return Task::none();
+    }
+    if player.bookmarks.contains(&url) {
+        player.play_url_note = Some(BOOKMARK_DUPLICATE_NOTE.to_string());
+        return Task::none();
+    }
+    player.bookmarks.push(url);
+    player.play_url_note = Some(BOOKMARK_SAVED_NOTE.to_string());
     Task::none()
 }
 

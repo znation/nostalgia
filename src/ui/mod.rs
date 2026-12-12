@@ -605,6 +605,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::TogglePlayUrl => handlers::play_url::toggle_play_url(player),
         Message::PlayUrlChanged(text) => handlers::play_url::play_url_changed(player, text),
         Message::PlayUrlSubmitted => handlers::play_url::play_url_submitted(player),
+        Message::BookmarkUrl => handlers::play_url::bookmark_url(player),
         Message::PlayUrlSettled {
             submission,
             generation,

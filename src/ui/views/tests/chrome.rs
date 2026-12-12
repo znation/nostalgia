@@ -404,14 +404,14 @@ fn save_list_overlay_buttons_and_backdrop_publish_their_messages() {
 }
 
 // The Play URL overlay draws its heading, box, and buttons through the same
-// modal script the Save naming panels use — with no `Delete`, since a URL is
-// played, never stored.
+// modal script the Save naming panels use — with a `Bookmark` button and no
+// `Delete`, since a URL is played or saved, never deleted here.
 #[test]
 fn play_url_overlay_draws_its_heading_and_buttons_without_delete() {
     let mut element = play_url_element();
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
     let texts: Vec<&str> = capture.texts().collect();
-    for expected in ["PLAY URL", "Save", "Close"] {
+    for expected in ["PLAY URL", "Save", "Bookmark", "Close"] {
         assert!(
             texts.contains(&expected),
             "the Play URL overlay must draw {expected:?}: {texts:?}"
@@ -442,20 +442,30 @@ fn play_url_overlay_draws_a_stored_note() {
 }
 
 // `Close` and the backdrop each publish one TogglePlayUrl, `Save` publishes
-// one PlayUrlSubmitted, and no `Delete` sits in the row: the same modal
-// script the other naming panels use, minus the delete.
+// one PlayUrlSubmitted, `Bookmark` publishes one BookmarkUrl, and no `Delete`
+// sits in the row: the same modal script the other naming panels use, minus
+// the delete.
 #[test]
 fn play_url_overlay_buttons_and_backdrop_publish_their_messages() {
     let mut renderer = layout_capture::headless_renderer();
-    let mut element = play_url_element();
-    let capture = layout_capture::capture_text(&mut element, &renderer);
-    let bounds = capture.find("Save");
-    let point = iced::Point::new(bounds.center_x(), bounds.center_y());
-    let messages = layout_capture::click_at(element, &mut renderer, point);
-    assert!(
-        matches!(messages.as_slice(), [Message::PlayUrlSubmitted]),
-        "Save must publish one PlayUrlSubmitted: {messages:?}"
-    );
+    for target in ["Save", "Bookmark"] {
+        let mut element = play_url_element();
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        let bounds = capture.find(target);
+        let point = iced::Point::new(bounds.center_x(), bounds.center_y());
+        let messages = layout_capture::click_at(element, &mut renderer, point);
+        match target {
+            "Save" => assert!(
+                matches!(messages.as_slice(), [Message::PlayUrlSubmitted]),
+                "Save must publish one PlayUrlSubmitted: {messages:?}"
+            ),
+            "Bookmark" => assert!(
+                matches!(messages.as_slice(), [Message::BookmarkUrl]),
+                "Bookmark must publish one BookmarkUrl: {messages:?}"
+            ),
+            _ => unreachable!(),
+        }
+    }
     for target in ["Close", "BACKDROP"] {
         let mut element = play_url_element();
         let capture = layout_capture::capture_text(&mut element, &renderer);

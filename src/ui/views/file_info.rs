@@ -78,6 +78,7 @@ const NOTE_EDIT_NAMING: NamingPanel = NamingPanel {
     on_input: Message::NoteEditChanged,
     submit: Message::NoteEditSubmitted,
     delete: None,
+    extra: None,
     close: Message::ToggleNoteEdit,
 };
 

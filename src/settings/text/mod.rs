@@ -165,6 +165,11 @@ impl Settings {
                 // kept. An empty or all-empty line leaves the default empty
                 // list.
                 "recently_played" => settings.parse_recently_played(value),
+                // One saved stream URL per line: trimmed, an empty value
+                // skipped and reported, and every surviving URL kept in file
+                // order. The panel refuses a duplicate, so the parse keeps a
+                // repeated line as written.
+                "bookmark" => reports.applied(settings.parse_bookmark(value), number, key),
                 // Only the two written words are recognized; any other value
                 // leaves the default elapsed mode.
                 "time_display" => match value {

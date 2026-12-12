@@ -31,6 +31,7 @@ mod add_to_list_tests;
 mod auto_preset_tests;
 mod balance_detent_tests;
 mod balance_input_tests;
+mod bookmark_tests;
 mod browse_cache_tests;
 mod browse_context_tests;
 mod browse_tests;

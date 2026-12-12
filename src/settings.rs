@@ -130,6 +130,12 @@ pub struct Settings {
     /// first — the order the Recently Played view shows — so a relaunch
     /// picks the list up where the last signed-out run left it.
     recently_played: Vec<String>,
+    /// The stream URLs saved from the Play URL panel, in saved order, oldest
+    /// first. A URL survives a relaunch even when it was never played. The
+    /// player owns this list, so it overwrites it on its fresh snapshot before
+    /// saving and restores it from the loaded snapshot at boot, like
+    /// [`Self::recently_played`].
+    bookmarks: Vec<String>,
     time_display_remaining: bool,
     visualizer_mode: VisualizerMode,
     autoscroll: bool,
@@ -261,6 +267,7 @@ impl Default for Settings {
             saved_playlists: Arc::new(Vec::new()),
             saved_playlist_remotes: BTreeMap::new(),
             recently_played: Vec::new(),
+            bookmarks: Vec::new(),
             time_display_remaining: false,
             visualizer_mode: VisualizerMode::Spectrum,
             autoscroll: true,

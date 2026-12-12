@@ -926,6 +926,13 @@ pub(crate) enum Message {
     // open with an inline `Type a URL` note; otherwise the trimmed URL is
     // played through `AppleMusicService::play_url` as a task.
     PlayUrlSubmitted,
+    // The Play URL panel's `Bookmark` button: saves the trimmed box URL to the
+    // settings file as a stream bookmark, whether or not it was played. The
+    // panel stays open with `Type a URL`, the play seam's refusal wording, or
+    // `Already bookmarked` when the box holds nothing, a URL the seam refuses,
+    // or one already saved; otherwise the URL is appended and the panel shows
+    // `Bookmarked`.
+    BookmarkUrl,
     // One settled `play_url` call: on `Ok` a current play closes the panel and
     // clears the box, and the URL the call played becomes the last-played URL;
     // on `Err` the panel stays open with the error's text as its inline note,
