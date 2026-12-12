@@ -108,6 +108,63 @@ duration, playlist-read, and validation tests that stay, the shared helpers in
 doc, one registration, one helper visibility change plus one import, and four documentation
 retargets — no production code and no test logic.
 
+### Move the remote-flag mapping test out of `src/cli/tests.rs` into a focused `remote_flags.rs` module (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/cli/tests.rs` (about 1,776 lines) still holds one 359-line test,
+`remote_flags_parse_to_their_commands`, that pins that each remote flag parses to its `Command`.
+It is the file's largest single block and its subject — the flag-to-command mapping — stands
+alone. Move it verbatim into a sibling `src/cli/tests/remote_flags.rs` so the parent shrinks by
+about a fifth and the mapping reads on its own. No production code and no test-body change.
+
+**Ground truth verified this run.** The block is one contiguous function: the `#[test]`
+immediately above `fn remote_flags_parse_to_their_commands`, through that function's closing
+brace, immediately before the `#[test]` above `fn quit_flag_parses_to_the_quit_command` (about
+359 lines). The function declares no helper, no local `use`, and no `let` binding: every
+statement is `assert_eq!(run(&[…]), CliAction::Remote(Command::…))`, using `run`, `CliAction`,
+and `Command` (plus string literals and `.to_string()`). All three resolve through the parent
+test module's `use super::*;` (with `Command` coming from the parent's
+`use crate::ipc::{Command, SortField, ViewName};`). The tests immediately around it,
+`version_text_names_the_package_version` and `quit_flag_parses_to_the_quit_command`, stay.
+
+**Approach and files.**
+
+1. `src/cli/tests.rs`: cut the block from the `#[test]` above
+   `fn remote_flags_parse_to_their_commands` through that function's closing brace, keeping the
+   attribute, name, and body. Leave `run`, the imports, and every other test in place.
+2. Create `src/cli/tests/remote_flags.rs`: a `//!` doc naming the subject (every remote flag
+   parses to its command), then `use super::*;`, then the cut block verbatim in source order.
+3. `src/cli/tests.rs`: register `mod remote_flags;` immediately after `mod extra_arguments;`,
+   keeping the declarations alphabetical.
+4. `docs/invariants.md`: no change. Grepped it for `remote_flags_parse_to_their_commands`: it is
+   pinned nowhere, and every pinned cli test keeps naming the file that defines it.
+
+**Acceptance criteria.**
+
+- `src/cli/tests/remote_flags.rs` defines exactly `remote_flags_parse_to_their_commands` with its
+  `#[test]` attribute, name, body, inputs, and expected commands unchanged; `src/cli/tests.rs`
+  defines it no more, and its diff removes nothing beyond the moved block.
+- Test discovery lists the test once under `cli::tests::remote_flags` with the original leaf
+  name; `make test-one TEST=remote_flags` runs it and passes; the staying tests, including
+  `version_text_names_the_package_version` and `quit_flag_parses_to_the_quit_command`, still run.
+- Behavior is unchanged: `run(&["--play"])` yields `CliAction::Remote(Command::Play)`; each flag
+  that takes a value (e.g. `--play-list "Morning Drive"`, `--search echo`, `--select-row 3`)
+  yields its command carrying that value; and the test's last case remains
+  `run(&["--catalog-search", "catalog hit"])` yielding
+  `Command::CatalogSearch("catalog hit".to_string())`.
+- `make check` exits 0; production code, `docs/usage.md`, the other test modules, and
+  screenshots are unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `docs/invariants.md`, and `src/cli/`
+for `remote_flags` and `remote_flags.rs`: no such module exists. The finished
+`extra_arguments.rs` split moved a different test out of this file and left this one; the
+finished entries that mention `remote_flags_parse_to_their_commands` only appended flag cases to
+it. No pending or finished entry moves it, and no pending change edits `src/cli/tests.rs`. Out
+of scope: splitting the one test into per-flag tests (a restructure, not a verbatim move), the
+per-flag validation tests that stay, `run`, and production parse code.
+
+**Size.** One 359-line test moved verbatim, one module registration, one module doc — no
+production code, no test logic, and no documentation pins.
+
 ### Move the cache writer-queue tests out of `src/settings/cache/tests.rs` into a focused `writer_queue.rs` module (planned 2026-12-12 by the plan role)
 
 **Goal.** `src/settings/cache/tests.rs` (1,530 lines) mixes the cache's writer queue — the
