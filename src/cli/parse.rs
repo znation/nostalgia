@@ -94,6 +94,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--clear-note" => CliAction::Remote(Command::ClearNote),
         "--set-title-format" => return set_title_format_action(&first, args),
         "--clear-title-format" => CliAction::Remote(Command::ClearTitleFormat),
+        "--set-output-device" => return set_output_device_action(&first, args),
+        "--clear-output-device" => CliAction::Remote(Command::ClearOutputDevice),
         "--preferences" => CliAction::Remote(Command::Preferences),
         "--jump-time" => CliAction::Remote(Command::JumpTime),
         "--jump-file" => CliAction::Remote(Command::JumpFile),
@@ -527,6 +529,24 @@ fn set_title_format_action(flag: &str, args: impl Iterator<Item = OsString>) -> 
         args,
         CliAction::SetTitleFormatArgument,
         Command::SetTitleFormat,
+    )
+}
+
+/// Parses `--set-output-device` and the argument after it: a non-blank value
+/// with no control character is a [`CliAction::Remote`] set-output-device
+/// command carrying the device name with its surrounding whitespace trimmed, a
+/// missing, whitespace-only, or control-character-bearing value is
+/// [`CliAction::SetOutputDeviceArgument`], and an argument after the name is
+/// the same extra-argument error every other flag reports. The trim matches
+/// the socket parser and the remote handler, both of which also trim and keep
+/// internal spaces, so the listener's `ok` echo names the same device the
+/// client sent.
+fn set_output_device_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(
+        flag,
+        args,
+        CliAction::SetOutputDeviceArgument,
+        Command::SetOutputDevice,
     )
 }
 

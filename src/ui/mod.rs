@@ -632,6 +632,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             handlers::preferences::set_title_format_remote(player, &text)
         }
         Message::ClearTitleFormatRemote => handlers::preferences::clear_title_format_remote(player),
+        Message::SetOutputDeviceRemote(name) => {
+            handlers::preferences::set_output_device_remote(player, &name)
+        }
         Message::ToggleJumpTime => handlers::jump::toggle_jump_time(player),
         Message::JumpTimeChanged(text) => handlers::jump::jump_time_changed(player, text),
         Message::JumpTimeSubmitted => handlers::jump::jump_time_submitted(player),

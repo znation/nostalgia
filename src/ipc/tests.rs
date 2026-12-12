@@ -57,6 +57,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::ClearNote,
         Command::SetTitleFormat("%a - %t".to_string()),
         Command::ClearTitleFormat,
+        Command::SetOutputDevice("Headphones".to_string()),
+        Command::ClearOutputDevice,
         Command::Preferences,
         Command::JumpTime,
         Command::JumpFile,
@@ -283,6 +285,15 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::ClearTitleFormat.message(),
         Message::ClearTitleFormatRemote
+    ));
+    let device = "Headphones".to_string();
+    match Command::SetOutputDevice(device.clone()).message() {
+        Message::SetOutputDeviceRemote(selected) => assert_eq!(selected, device),
+        other => panic!("set-output-device mapped to {other:?}"),
+    }
+    assert!(matches!(
+        Command::ClearOutputDevice.message(),
+        Message::SetOutputDeviceRemote(ref name) if name.is_empty()
     ));
     assert!(matches!(
         Command::Preferences.message(),
@@ -1062,6 +1073,53 @@ fn a_set_title_format_line_without_a_format_is_refused() {
     assert_eq!(
         parse_line("clear-title-format extra"),
         Err("unexpected argument \"extra\" after \"clear-title-format\"".to_string())
+    );
+}
+
+// `set-output-device` takes the whole remainder as the device name, trimmed,
+// so a name's internal spaces survive; a bare or blank one is refused rather
+// than selecting the host default, and a control character would split the
+// line. `clear-output-device` takes no argument.
+#[test]
+fn a_set_output_device_line_without_a_device_is_refused() {
+    for line in [
+        "set-output-device",
+        "set-output-device   ",
+        "set-output-device\t\r\n",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("set-output-device needs a device name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "set-output-device Head\tphones",
+        "set-output-device Head\rphones",
+        "set-output-device Head\u{7f}phones",
+        "set-output-device Head\0phones",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("set-output-device takes a device name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  set-output-device  Headphones \n"),
+        Ok(Command::SetOutputDevice("Headphones".to_string()))
+    );
+    assert_eq!(
+        parse_line("set-output-devicex"),
+        Err("unknown command \"set-output-devicex\"".to_string())
+    );
+    assert_eq!(
+        parse_line("clear-output-device"),
+        Ok(Command::ClearOutputDevice)
+    );
+    assert_eq!(
+        parse_line("clear-output-device extra"),
+        Err("unexpected argument \"extra\" after \"clear-output-device\"".to_string())
     );
 }
 
@@ -1875,6 +1933,17 @@ fn an_accepted_reply_is_not_a_refusal() {
     );
     assert_eq!(
         refusal("ok clear-title-format\n", &Command::ClearTitleFormat),
+        None
+    );
+    assert_eq!(
+        refusal(
+            "ok set-output-device Headphones\n",
+            &Command::SetOutputDevice("Headphones".to_string())
+        ),
+        None
+    );
+    assert_eq!(
+        refusal("ok clear-output-device\n", &Command::ClearOutputDevice),
         None
     );
     assert_eq!(

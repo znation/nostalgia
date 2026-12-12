@@ -336,6 +336,14 @@ fn remote_flags_parse_to_their_commands() {
         CliAction::Remote(Command::ClearTitleFormat)
     );
     assert_eq!(
+        run(&["--set-output-device", "Headphones"]),
+        CliAction::Remote(Command::SetOutputDevice("Headphones".to_string()))
+    );
+    assert_eq!(
+        run(&["--clear-output-device"]),
+        CliAction::Remote(Command::ClearOutputDevice)
+    );
+    assert_eq!(
         run(&["--preferences"]),
         CliAction::Remote(Command::Preferences)
     );
@@ -1450,6 +1458,40 @@ fn set_title_format_argument_text_names_the_rule_and_the_typed_value() {
 }
 
 #[test]
+fn set_output_device_takes_one_non_blank_name() {
+    assert_eq!(
+        run(&["--set-output-device", "  Headphones  "]),
+        CliAction::Remote(Command::SetOutputDevice("Headphones".to_string()))
+    );
+    assert_eq!(
+        run(&["--set-output-device", "Studio Monitors"]),
+        CliAction::Remote(Command::SetOutputDevice("Studio Monitors".to_string()))
+    );
+    assert_eq!(
+        run(&["--set-output-device"]),
+        CliAction::SetOutputDeviceArgument(None)
+    );
+    for value in ["", "   ", "\t", "Head\tphones", "Head\nphones"] {
+        assert_eq!(
+            run(&["--set-output-device", value]),
+            CliAction::SetOutputDeviceArgument(Some(value.to_string())),
+            "{value:?}"
+        );
+    }
+}
+
+#[test]
+fn set_output_device_argument_text_names_the_rule_and_the_typed_value() {
+    let missing = set_output_device_argument_text(&None);
+    assert!(missing.contains("--set-output-device"));
+    assert!(missing.contains("device name"), "{missing}");
+    let refused = set_output_device_argument_text(&Some("   ".to_string()));
+    assert!(refused.contains("--set-output-device"));
+    assert!(refused.contains("\"   \""), "{refused}");
+    assert_eq!(refused.lines().count(), 2, "{refused}");
+}
+
+#[test]
 fn search_flags_take_one_non_blank_query() {
     assert_eq!(
         run(&["--search", "  far away?  "]),
@@ -2062,6 +2104,20 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         run(&["--clear-title-format", "extra"]),
         CliAction::ExtraArgument {
             flag: "--clear-title-format".into(),
+            extra: "extra".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--set-output-device", "Headphones", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--set-output-device".into(),
+            extra: "extra".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--clear-output-device", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--clear-output-device".into(),
             extra: "extra".into(),
         }
     );

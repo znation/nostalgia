@@ -6375,7 +6375,21 @@ trimmed text carries `\n` or `\r` changes nothing, matching the box's refusal to
 break. Neither command opens, closes, or edits the Preferences panel or its box text and note;
 `--set-title-format` takes one non-blank format with surrounding whitespace trimmed and no
 control character, while `--clear-title-format` takes no value, and a missing or unusable value
-or an extra argument exits with status 2 before the socket is resolved. The transient-panel command
+or an extra argument exits with status 2 before the socket is resolved. The remote output-device commands
+`set-output-device` and `clear-output-device` write the same saved `audio_device=` setting the
+Preferences device row saves, with the panel closed: `parse_line` takes `set-output-device`'s whole
+trimmed remainder (refusing a bare, blank, or control-bearing line with `set-output-device needs a
+device name` / `set-output-device takes a device name with no control characters`) and accepts
+`clear-output-device` with no argument, mapping them to `Message::SetOutputDeviceRemote(name)`
+and `Message::SetOutputDeviceRemote(String::new())`. Their handler shares the row press's
+panel-independent request path, including the same-device no-op, the epoch bump, the pending
+note, and the backend forward, but omits the row's `preferences_open` gate; the settled reply is
+bound to its epoch, so a success saves the pick, a timeout saves it with the pending note, and a
+refusal keeps the old device exactly as a row press does. Neither command opens, closes, or edits
+the Preferences panel or its device row and note; `--set-output-device` takes one non-blank device
+name with surrounding whitespace trimmed and no control character, while `--clear-output-device`
+takes no value, and a missing or unusable value or an extra argument exits with status 2 before
+the socket is resolved. The transient-panel command
 `jump-time`, `jump-file`, `about`, and `bookmarks` take no argument, parse back from their wire
 lines, and map to `Message::ToggleJumpTime`, `Message::ToggleJumpFile`, `Message::ToggleAbout`,
 and `Message::ToggleBookmarks`, so each remote toggle runs the same handler as Ctrl+J, J, the
@@ -6911,6 +6925,10 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `set_title_format_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests.rs`)
 - `a_set_title_format_line_without_a_format_is_refused` (in `src/ipc/tests.rs`)
 - `remote_title_format_sets_and_clears_without_touching_the_panel` (in `src/ui/tests/preferences_tests.rs`)
+- `set_output_device_takes_one_non_blank_name` (in `src/cli/tests.rs`)
+- `set_output_device_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests.rs`)
+- `a_set_output_device_line_without_a_device_is_refused` (in `src/ipc/tests.rs`)
+- `remote_output_device_set_and_clear_work_with_the_panel_closed` (in `src/ui/tests/preferences_tests.rs`)
 - `remote_eq_commands_toggle_processing_and_auto` (in `src/ui/tests/mixer_tests.rs`)
 - `eq_preamp_takes_a_whole_number_of_decibels_from_minus_twelve_to_twelve` (in `src/cli/tests.rs`)
 - `eq_band_takes_a_one_based_band_and_a_whole_number_of_decibels` (in `src/cli/tests.rs`)

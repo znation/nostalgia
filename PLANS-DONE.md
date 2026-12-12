@@ -5,6 +5,128 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Set or clear the saved output device from the command line with `--set-output-device <name>` and `--clear-output-device` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** The Preferences panel's device row is the only way to change the
+saved `audio_device=`: a press forwards the name to the audio backend, saves
+the pick once the worker answers, and an empty pick selects the host default.
+A running player driven from a script cannot switch outputs; the finished
+title-format plan deliberately left the skin, output-device, and keymap
+routes out of scope. Add `set-output-device` /
+`--set-output-device <name>` and `clear-output-device` /
+`--clear-output-device` beside the remote note and title-format commands, so
+the same saved setting can be written and reset with the Preferences panel
+closed.
+
+**Approach and files.**
+
+- `src/ipc/protocol/mod.rs`: `Command::SetOutputDevice(String)` and
+  `Command::ClearOutputDevice` beside `SetTitleFormat`/`ClearTitleFormat`,
+  documented as changing only `WinampPlayer::audio_device` and the backend
+  switch that setting drives, never opening, closing, or editing the
+  Preferences panel or its device row.
+- `src/ipc/protocol/line.rs`: `format!("set-output-device {name}")` and
+  `"clear-output-device"`.
+- `src/ipc/protocol/parse.rs`: a
+  `remainder_argument(trimmed, "set-output-device", "device name",
+  Command::SetOutputDevice)` call before the one-word grammar, and a
+  `"clear-output-device" => Command::ClearOutputDevice` match arm; the CLI's
+  inventory scanner reads both shapes.
+- `src/ipc/protocol/dispatch.rs`: both map to
+  `Message::SetOutputDeviceRemote(...)`, with the clear carrying
+  `String::new()` — the blank value the title-format clear already uses for
+  "remove the setting".
+- `src/ui/message.rs`: `SetOutputDeviceRemote(String)` beside
+  `SetTitleFormatRemote`, documented as the panel's device pick without the
+  `preferences_open` gate.
+- `src/ui/handlers/preferences.rs`: factor the panel-independent part of
+  `preferences_device_picked` — the same-device no-op, the
+  `preferences_device_epoch` bump, the pending note, and the `query_into` call
+  on `set_output_device` — into a private request helper.
+  `preferences_device_picked` keeps its `preferences_open` gate and then
+  delegates; a new `set_output_device_remote(player, name)` trims the name,
+  maps a blank name to the host default, and calls the helper without the
+  panel gate. `preferences_device_settled` is unchanged, so a remote reply
+  applies only while its epoch is current, a success saves the pick, and a
+  timeout saves it with the pending note exactly as a row press does.
+- `src/ui/mod.rs`: route `Message::SetOutputDeviceRemote` to that handler.
+- `src/cli/mod.rs`, `src/cli/parse.rs`, `src/cli/errors.rs`, `src/cli/help.rs`,
+  and `src/main.rs`: a `SetOutputDeviceArgument(Option<String>)` action, a
+  `set_output_device_action` built on `free_text_action`, a
+  `set_output_device_argument_text` naming `--set-output-device`, the help
+  line, and the status-2 error arm; `--clear-output-device` is a plain
+  `CliAction::Remote` with the shared extra-argument guard. A set takes one
+  non-blank device name with surrounding whitespace trimmed and no control
+  character; a missing, blank, control-bearing, or extra value exits 2.
+- Tests: `src/cli/tests.rs` (a new `set_output_device_takes_one_non_blank_name`,
+  `set_output_device_argument_text_names_the_rule_and_the_typed_value`, and
+  cases in `remote_flags_parse_to_their_commands` and
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`);
+  `src/ipc/tests.rs` (a new
+  `a_set_output_device_line_without_a_device_is_refused`, both variants in
+  `every_command_parses_back_from_its_wire_line`, the dispatch cases in
+  `each_command_maps_to_its_player_message`, and the reply lines in the
+  client's refusal test); `src/ui/tests/preferences_tests.rs` (a new test that
+  drives a remote set and clear through `update`, the recording backend, and
+  the settings store with the panel closed, plus the same-device no-op and the
+  timeout arm).
+- Documentation: add both flags to the remote flag list in `README.md` and
+  `docs/usage.md`, the prose and argument rules there, and the command and
+  test names to `docs/invariants.md`'s `## Command line` guarantee and
+  `**Pinned by.**` list.
+
+**Acceptance criteria.**
+
+- With a player running and the Preferences panel closed,
+  `nostalgia --set-output-device "  Headphones  "` exits 0, sends
+  `set-output-device Headphones`, and the recording backend receives
+  `set_output_device("Headphones")`; once that reply is applied,
+  `WinampPlayer::audio_device` is `Some("Headphones")`, the next settings
+  snapshot carries `audio_device=Headphones`, and the panel is still closed.
+- `nostalgia --clear-output-device` sends `clear-output-device` and, once its
+  reply is applied, selects the host default: `audio_device` is `None` and the
+  next snapshot carries no `audio_device=` line. On a player already on the
+  default it calls no backend method and exits 0.
+- A remote set naming the device already selected calls no backend method and
+  changes nothing, as the row's own press does.
+- A pick the backend answers with its bounded-wait timeout still saves the
+  name and leaves the Preferences row's pending note, as a row press does; a
+  panel that was closed stays closed and shows no stale device note when it is
+  next opened.
+- On the wire, `set-output-device Headphones` parses to
+  `Command::SetOutputDevice("Headphones".to_string())` and round-trips through
+  `line()`, and `clear-output-device` parses to `Command::ClearOutputDevice`
+  and round-trips. A bare or blank `set-output-device` is refused with
+  `set-output-device needs a device name`; a name carrying a control character
+  is refused with `set-output-device takes a device name with no control
+  characters`; and `clear-output-device extra` is refused as an unexpected
+  argument. Dispatch reaches `Message::SetOutputDeviceRemote` for both.
+- A missing, whitespace-only, control-character-bearing, or extra
+  `--set-output-device` value prints the shared two-line usage error naming
+  `--set-output-device` and exits 2 before the socket is resolved; any value
+  after `--clear-output-device` does the same.
+- `--help`, `README.md`, and `docs/usage.md` name both flags; `docs/usage.md`
+  says a set trims its name, keeps internal spaces, works with the panel
+  closed, and that a clear selects the host default; `make check` exits 0 with
+  clippy's `-D warnings` clean.
+
+**Dedupe and scope.** Grepped `src`, `docs`, `README.md`, `PLANS.md`,
+`PLANS-DONE.md`, `BUGS.md`, and `BUGS-FIXED.md` for `set-output-device`,
+`clear-output-device`, `SetOutputDeviceRemote`, and `audio_device`: the
+setting exists as the saved `audio_device=` line, the Preferences device row,
+and the boot-time forward, with no flag, wire command, or message. The
+finished title-format entry names the output-device route as out of scope,
+and the pending plans are test-file moves that touch neither the CLI nor the
+Preferences handler. Out of scope: a device-list command (the names remain
+what the Preferences row shows), the skin-path and keymap remote routes, any
+change to how a pick is opened, timed, or persisted, and any Preferences
+layout or panel behavior.
+
+**Size.** Two wire commands, one message, one small handler plus a refactor
+of the row's request path, one CLI action and its error text, focused
+CLI/IPC/UI tests, and the doc lines — roughly 150 changed lines across a
+dozen files, with no audio, settings-schema, or view change.
+
 ### Move the settings parse-report tests out of `src/settings/tests.rs` into a focused `parse_reports.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/settings/tests.rs` (2,161 lines) has already given up its

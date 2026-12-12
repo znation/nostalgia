@@ -141,6 +141,19 @@ pub enum Command {
     /// title box does. It never opens, closes, or edits the Preferences panel
     /// or its title box and note.
     ClearTitleFormat,
+    /// Store `name` as `WinampPlayer::audio_device` and ask the audio backend
+    /// to switch to it, exactly as a press on the Preferences device row does
+    /// with the panel closed: the same-device no-op applies, a blank name
+    /// selects the host default, and the reply is bounded by the backend's
+    /// switch timeout. It changes only the saved device and the backend switch
+    /// that setting drives; it never opens, closes, or edits the Preferences
+    /// panel or its device row and note.
+    SetOutputDevice(String),
+    /// Clear `WinampPlayer::audio_device`, selecting the host default exactly
+    /// as the Preferences device row's `Default` pick does. It changes only the
+    /// saved device and the backend switch it drives, never opening, closing,
+    /// or editing the Preferences panel or its device row and note.
+    ClearOutputDevice,
     /// Toggle the transient Preferences panel, like Ctrl+P and the OPTIONS
     /// `Preferences...` row.
     Preferences,

@@ -948,6 +948,14 @@ pub(crate) enum Message {
     // Preferences title box does. It never opens, closes, or edits the panel;
     // the shared persist sweep drops the file's `title_format=` line.
     ClearTitleFormatRemote,
+    // The remote output-device pick: forwards the trimmed name to the audio
+    // backend and, once the reply lands, saves it as `audio_device` exactly as
+    // a press on the Preferences device row does, but without the
+    // `preferences_open` gate. A blank name selects the host default, and the
+    // current device is a no-op. It never opens, closes, or edits the
+    // Preferences panel or its device row and note; the shared persist sweep
+    // writes or drops the file's `audio_device=` line.
+    SetOutputDeviceRemote(String),
     // Ctrl+J: flips the transient Jump to time panel. Opening it needs a
     // loaded preview with a known length, closes every other transient panel,
     // and while shaded first restores the window. The flag is not persisted.

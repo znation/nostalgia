@@ -196,6 +196,27 @@ pub(in crate::ui) fn preferences_device_picked(
     if !player.preferences_open {
         return Task::none();
     }
+    request_device_switch(player, name)
+}
+
+/// The remote `set-output-device` command: forward the trimmed name to the
+/// audio backend and save it once the reply lands, exactly as a press on the
+/// Preferences device row does, but usable while the panel is closed. A blank
+/// name selects the host default, a name naming the current device changes
+/// nothing, and the reply is bound to its own epoch so an older switch cannot
+/// overwrite a newer one. It never opens, closes, or edits the Preferences
+/// panel or its device row and note.
+pub(in crate::ui) fn set_output_device_remote(
+    player: &mut WinampPlayer,
+    name: &str,
+) -> Task<Message> {
+    request_device_switch(player, name.trim().to_string())
+}
+
+/// The panel-independent part of a device pick: the same-device no-op, the
+/// epoch bump, the pending note, and the backend forward. Both the row's press
+/// and the remote command share it; the row keeps its own panel gate.
+fn request_device_switch(player: &mut WinampPlayer, name: String) -> Task<Message> {
     let target = (!name.is_empty()).then_some(name.clone());
     if player.audio_device == target {
         return Task::none();

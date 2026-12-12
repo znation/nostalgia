@@ -127,6 +127,14 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
     ) {
         return result;
     }
+    if let Some(result) = remainder_argument(
+        trimmed,
+        "set-output-device",
+        "device name",
+        Command::SetOutputDevice,
+    ) {
+        return result;
+    }
     if let Some(result) =
         remainder_argument(trimmed, "play-list", "saved list name", Command::PlayList)
     {
@@ -283,6 +291,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "file-info" => Command::FileInfo,
         "clear-note" => Command::ClearNote,
         "clear-title-format" => Command::ClearTitleFormat,
+        "clear-output-device" => Command::ClearOutputDevice,
         "preferences" => Command::Preferences,
         "jump-time" => Command::JumpTime,
         "jump-file" => Command::JumpFile,

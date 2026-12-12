@@ -1150,6 +1150,113 @@ fn a_timed_out_pick_is_saved_as_pending_instead_of_refused() {
     );
 }
 
+// A remote set or clear writes the same saved device the Preferences row does
+// with the panel closed: its reply applies only while its epoch is current, a
+// same-device pick is a no-op, and a timed-out switch still saves with the
+// pending note. Opening the panel afterwards starts from a fresh list query,
+// so the timed-out switch's note cannot linger as stale device text.
+#[test]
+fn remote_output_device_set_and_clear_work_with_the_panel_closed() {
+    let (recording, mut player, _state) = player_with_recording();
+    recording.set_output_devices(vec!["Headphones".to_string(), "Speakers".to_string()]);
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    assert!(!player.preferences_open);
+
+    let task = update(
+        &mut player,
+        Message::SetOutputDeviceRemote("  Headphones  ".to_string()),
+    );
+    assert!(!player.preferences_open);
+    assert_eq!(
+        player.audio_device, None,
+        "the saved device changes only when the reply lands"
+    );
+    assert_eq!(
+        player.preferences_device_note.as_deref(),
+        Some(PREFERENCES_DEVICE_PENDING_NOTE)
+    );
+    let reply = futures::executor::block_on(task_output(task, "remote device set"));
+    let _ = update(&mut player, reply);
+    assert_eq!(player.audio_device.as_deref(), Some("Headphones"));
+    assert!(player.preferences_device_note.is_none());
+    assert_eq!(
+        recording.calls(),
+        vec![AudioCall::SetDevice("Headphones".to_string())]
+    );
+    assert!(
+        store
+            .snapshots()
+            .iter()
+            .any(|saved| saved.audio_device() == Some("Headphones")),
+        "the remote pick must reach the settings snapshot"
+    );
+    assert!(!player.preferences_open);
+
+    assert_message_schedules_no_work(
+        &mut player,
+        Message::SetOutputDeviceRemote(" Headphones ".to_string()),
+    );
+    assert_eq!(
+        recording.calls().len(),
+        1,
+        "a remote pick naming the current device must not forward again"
+    );
+
+    let task = update(&mut player, Message::SetOutputDeviceRemote(String::new()));
+    let reply = futures::executor::block_on(task_output(task, "remote device clear"));
+    let _ = update(&mut player, reply);
+    assert_eq!(player.audio_device, None);
+    assert!(player.preferences_device_note.is_none());
+    assert_eq!(
+        recording.calls(),
+        vec![
+            AudioCall::SetDevice("Headphones".to_string()),
+            AudioCall::SetDevice(String::new()),
+        ],
+        "a remote clear must select the host default"
+    );
+    assert_eq!(
+        store.snapshots().last().unwrap().audio_device(),
+        None,
+        "the next snapshot must carry no audio_device line"
+    );
+    assert!(!player.preferences_open);
+    assert_message_schedules_no_work(&mut player, Message::SetOutputDeviceRemote(String::new()));
+    assert_eq!(recording.calls().len(), 2);
+
+    recording.set_device_timeout(true);
+    let task = update(
+        &mut player,
+        Message::SetOutputDeviceRemote("Speakers".to_string()),
+    );
+    let reply = futures::executor::block_on(task_output(task, "timed-out remote device set"));
+    let _ = update(&mut player, reply);
+    assert_eq!(player.audio_device.as_deref(), Some("Speakers"));
+    assert_eq!(
+        player.preferences_device_note.as_deref(),
+        Some(PREFERENCES_DEVICE_PENDING_NOTE),
+        "a remote timeout must read as a pending switch, not a refusal"
+    );
+    assert!(!player.preferences_open);
+
+    let open = update(&mut player, Message::TogglePreferences);
+    assert!(player.preferences_open);
+    assert_eq!(
+        player.preferences_device_note.as_deref(),
+        Some(PREFERENCES_DEVICE_LIST_PENDING_NOTE),
+        "opening the panel must start from a fresh list note"
+    );
+    for reply in task_outputs(open, "device enumeration") {
+        let _ = update(&mut player, reply);
+    }
+    assert_eq!(
+        player.preferences_devices,
+        vec!["Headphones".to_string(), "Speakers".to_string()]
+    );
+    assert!(player.preferences_device_note.is_none());
+}
+
 // The pick's backend call runs as a task, not on iced's update thread: the
 // arm returns while the backend has not been called, and only the reply
 // applies the saved device. A pick that waited for the backend inside `update`

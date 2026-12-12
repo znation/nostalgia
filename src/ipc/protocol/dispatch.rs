@@ -89,6 +89,8 @@ impl Command {
             Self::ClearNote => Message::ClearNoteRemote,
             Self::SetTitleFormat(text) => Message::SetTitleFormatRemote(text.clone()),
             Self::ClearTitleFormat => Message::ClearTitleFormatRemote,
+            Self::SetOutputDevice(name) => Message::SetOutputDeviceRemote(name.clone()),
+            Self::ClearOutputDevice => Message::SetOutputDeviceRemote(String::new()),
             Self::Preferences => Message::TogglePreferences,
             Self::JumpTime => Message::ToggleJumpTime,
             Self::JumpFile => Message::ToggleJumpFile,
