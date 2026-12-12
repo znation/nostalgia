@@ -5,7 +5,15 @@
 //! takes the fallible [`std::thread::Builder`] form rather than
 //! [`std::thread::spawn`], which panics when the OS refuses a thread. A caller
 //! that must wait for its worker (the settings writer) uses the joined form;
-//! every other caller detaches.
+//! every other caller detaches. A caller whose wait must be bounded at
+//! shutdown polls the handle through [`finishes_within`], since a
+//! [`std::thread::JoinHandle`] has no timed join.
+
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+/// How often [`finishes_within`] checks the worker while it waits.
+const FINISH_POLL_INTERVAL: Duration = Duration::from_millis(10);
 
 /// Spawns `work` on a new detached thread named `name`.
 ///
@@ -40,12 +48,27 @@ pub fn spawn_named_joined(
         .spawn(work)
 }
 
+/// Whether `worker` has ended within `wait`, polled because a `JoinHandle`
+/// cannot be joined with a deadline. A finished worker is joined by the
+/// caller, so this only reports the end; a panic still surfaces from the
+/// later `join`.
+pub(crate) fn finishes_within(worker: &JoinHandle<()>, wait: Duration) -> bool {
+    let deadline = Instant::now() + wait;
+    while !worker.is_finished() {
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(FINISH_POLL_INTERVAL);
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::mpsc;
     use std::time::Duration;
 
-    use super::{spawn_named, spawn_named_joined};
+    use super::{finishes_within, spawn_named, spawn_named_joined};
 
     #[test]
     fn spawn_named_runs_the_work_on_a_thread_with_that_name() {
@@ -66,6 +89,20 @@ mod tests {
         let handle = spawn_named_joined("nostalgia-joined-thread-test", || {})
             .expect("the test thread should start");
 
+        handle.join().expect("the test thread should finish");
+    }
+
+    #[test]
+    fn finishes_within_reports_a_blocked_worker_and_then_its_end() {
+        let (release, blocked) = mpsc::channel();
+        let handle = spawn_named_joined("nostalgia-bounded-wait-test", move || {
+            let _ = blocked.recv();
+        })
+        .expect("the test thread should start");
+
+        assert!(!finishes_within(&handle, Duration::from_millis(20)));
+        release.send(()).expect("the worker should still wait");
+        assert!(finishes_within(&handle, Duration::from_secs(5)));
         handle.join().expect("the test thread should finish");
     }
 }

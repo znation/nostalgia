@@ -15,9 +15,10 @@ use std::path::Path;
 use std::sync::mpsc;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::BrowseCache;
+use crate::threads::finishes_within;
 
 /// The worker thread's name, so a panic report attributes it.
 const WRITER_THREAD_NAME: &str = "nostalgia-browse-cache-writer";
@@ -27,9 +28,6 @@ const WRITER_THREAD_NAME: &str = "nostalgia-browse-cache-writer";
 /// bounded: the cache is best-effort and the atomic write leaves the previous
 /// file intact, but a quit must not keep the process alive.
 const WRITER_CLOSE_WAIT: Duration = Duration::from_secs(5);
-
-/// How often the drop checks whether the worker has finished.
-const WRITER_CLOSE_POLL: Duration = Duration::from_millis(10);
 
 /// The file write a job performs. Production passes [`super::write_atomically`];
 /// a test injects one that blocks so it can prove the caller does not wait.
@@ -119,7 +117,7 @@ impl Drop for CacheWriter {
         let Some(worker) = self.worker.take() else {
             return;
         };
-        if !worker_finishes_within(&worker, WRITER_CLOSE_WAIT) {
+        if !finishes_within(&worker, WRITER_CLOSE_WAIT) {
             eprintln!(
                 "{}",
                 super::reports::cache_writer_close_timeout_report(WRITER_CLOSE_WAIT)
@@ -180,17 +178,4 @@ fn persist_forever(mailbox: &Mailbox, driver: &BrowseCache) {
             }
         }
     }
-}
-
-/// Whether `worker` has ended within `wait`, polled because a `JoinHandle`
-/// cannot be joined with a deadline.
-fn worker_finishes_within(worker: &JoinHandle<()>, wait: Duration) -> bool {
-    let deadline = Instant::now() + wait;
-    while !worker.is_finished() {
-        if Instant::now() >= deadline {
-            return false;
-        }
-        std::thread::sleep(WRITER_CLOSE_POLL);
-    }
-    true
 }

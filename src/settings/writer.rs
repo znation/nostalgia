@@ -12,10 +12,11 @@ use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use super::Settings;
 use super::seam::SettingsWriter;
+use crate::threads::finishes_within;
 
 /// The name the worker thread carries, so a panic report attributes it.
 const WRITER_THREAD_NAME: &str = "nostalgia-settings-writer";
@@ -30,9 +31,6 @@ const WRITER_THREAD_NAME: &str = "nostalgia-settings-writer";
 /// above the save's own worst case (the 2s settings-lock wait plus its fsyncs)
 /// so a healthy but slow save still finishes.
 const WRITER_CLOSE_WAIT: Duration = Duration::from_secs(5);
-
-/// How often the drop checks whether the worker has finished.
-const WRITER_CLOSE_POLL: Duration = Duration::from_millis(10);
 
 /// Wraps a [`SettingsWriter`] so its blocking write runs on one background
 /// thread.
@@ -178,7 +176,7 @@ impl<W: SettingsWriter + Clone> Drop for BackgroundWriter<W> {
         // without it, and the atomic write leaves the previous file intact.
         self.mailbox.lock().closed = true;
         self.mailbox.ready.notify_all();
-        if !worker_finishes_within(&worker, self.close_wait) {
+        if !finishes_within(&worker, self.close_wait) {
             eprintln!("{}", writer_close_timeout_report(self.close_wait));
             return;
         }
@@ -210,21 +208,6 @@ pub(super) fn writer_spawn_failure_report(error: &impl std::fmt::Display) -> Str
         "starting the settings writer thread failed: {error}; later settings saves will \
          block the UI on the calling thread"
     )
-}
-
-/// Whether `worker` has ended within `wait`, polled because a `JoinHandle`
-/// cannot be joined with a deadline. A finished worker is joined by the
-/// caller, so this only reports the end; a panic still surfaces from the
-/// later `join`.
-fn worker_finishes_within(worker: &JoinHandle<()>, wait: Duration) -> bool {
-    let deadline = Instant::now() + wait;
-    while !worker.is_finished() {
-        if Instant::now() >= deadline {
-            return false;
-        }
-        std::thread::sleep(WRITER_CLOSE_POLL);
-    }
-    true
 }
 
 /// The line for a worker still saving past the drop's bound: it names the
