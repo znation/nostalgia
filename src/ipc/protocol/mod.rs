@@ -24,38 +24,11 @@ pub(crate) const MAX_COMMAND_BYTES: usize = 4096;
 pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 
 /// One remote-control command a second invocation can send to a running
-/// player. The set mirrors the transport and window controls Winamp 2.x's
-/// `/PLAY`, `/NEXT`, … switches drive; the two window commands toggle their
-/// separate window open or closed, the equalizer and library panel commands
-/// toggle their docked main-window sections, the options and sort-menu
-/// commands open their transient menus, the sort and sort-desc commands
-/// reorder the showing list like the Sort panel's ascending and descending
-/// rows without touching that panel, the file-info and preferences
-/// commands toggle their transient panels, the jump-time, jump-file, about,
-/// and bookmarks commands toggle their transient panels, the save-list and save-preset
-/// commands toggle their naming panels, the save-list-as command saves the
-/// showing song list under a name without opening that panel, the remove-selected, remove-all, and
-/// remove-duplicates commands run the Delete, Ctrl+Shift+Delete, and row menu's
-/// `Remove duplicates` row edits, the reverse-browse
-/// and randomize-browse commands reorder the showing list like Ctrl+R and
-/// Ctrl+Shift+R, the move-row commands move its selected row like Alt+Up,
-/// Alt+Down, Alt+Shift+Up, and Alt+Shift+Down, the search and
-/// catalog-search commands submit a browse query, the open-list command opens
-/// a saved song list by name, the rename-list command renames the selected one
-/// by name, the bookmark command appends a stream URL to the
-/// saved bookmarks like the Play URL panel's `Bookmark` button, and the
-/// repeat, shuffle,
-/// stop-after-current, manual-advance, always-on-top, time-display, and
-/// autoscroll commands toggle their flags, the eq-processing and eq-auto
-/// commands toggle the equalizer's processing and AUTO flags, the eq-preamp
-/// and eq-band commands set the equalizer's preamp and one band gain, the fade-stop command runs the
-/// player's graceful fade-out and stop, the fade-out command stores a chosen
-/// fade length and then runs that same stop, the seek-back and seek-forward
-/// commands step the preview by the arrows' five seconds, the back-ten and
-/// forward-ten commands jump the playing selection ten songs back or forward,
-/// the back and reload-library commands step up one browse level and
-/// refetch the artists list, and the view command opens one of the eight root
-/// browse lists, exactly as the local controls do.
+/// player. Beyond the transport and window controls Winamp 2.x's `/PLAY`,
+/// `/NEXT`, … switches drive, the set covers panel toggles, browse views and
+/// list edits, saved-list and equalizer-preset management, and settings flags.
+/// Each variant's doc states its effect; the canonical wire line is in
+/// [`mod@line`] and the message it delivers in [`dispatch`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// Start or resume playback.
