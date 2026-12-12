@@ -105,6 +105,86 @@ and all production code.
 module registration, and four documentation pins — no production code and no
 test logic.
 
+### Move the per-message save-point tests out of settings_tests.rs into a focused save_point_tests.rs (planned 2026-12-12 by the plan role)
+
+**Goal.** The first four tests of `src/ui/tests/settings_tests.rs` pin one
+mechanism: the save point every update runs. They cover a changed setting
+writing exactly one snapshot and an unchanged update writing none, backend poll
+and marquee ticks skipping the save point while a marquee tick during a fade
+still runs it, and a note change being saved once with an unchanged note saved
+again not at all. `src/ui/tests/` has no `save_point_tests.rs`, so moving them
+gives that behavior one home and keeps shrinking `settings_tests.rs`, independent
+of the queued saved-list and equalizer/preset extractions.
+
+**Approach and files.** In `src/ui/tests/settings_tests.rs`, cut the contiguous
+block from the `#[test]` line above
+`a_changed_setting_is_saved_once_and_unchanged_updates_are_not` through the
+closing `}` of `a_note_change_is_saved_and_an_unchanged_note_is_not`: those four
+tests and every comment between them, nothing else. The block follows the file's
+`use super::*;` and precedes the comment above
+`a_launch_skin_is_carried_into_the_saved_snapshot`, so cut by these names rather
+than by that neighbor, which the queued moves may leave elsewhere. Append the
+block verbatim — assertions, inputs, and comments unchanged — to a new
+`src/ui/tests/save_point_tests.rs` whose prologue is a one-line `//!` module
+comment naming the per-message save point, a blank line, then `use super::*;`.
+It needs no `use std::collections::BTreeMap;`: `test_player`,
+`MemorySettingsStore`, `Settings`, `Message`, and `update` are reachable from any
+child of `src/ui/tests`, and `persist_run_count` is re-exported
+`pub(in crate::ui)` through `src/ui/mod.rs`.
+
+Leave `src/ui/tests/settings_tests.rs`'s own prologue alone except for one case:
+if the file no longer names `BTreeMap` when this plan is implemented (the queued
+saved-list move removes its only two users), delete its now-unused
+`use std::collections::BTreeMap;` line in the same change, since the lint gate
+runs clippy with `-D warnings`.
+
+Register `mod save_point_tests;` in `src/ui/tests/mod.rs` in alphabetical order,
+between `mod save_list_tests;` and `mod save_preset_panel_tests;`.
+
+In `docs/invariants.md`, retarget the three `## Settings persistence` pins that
+name moved tests from `src/ui/tests/settings_tests.rs` to
+`src/ui/tests/save_point_tests.rs`:
+`a_changed_setting_is_saved_once_and_unchanged_updates_are_not`,
+`settings_neutral_poll_messages_skip_the_save_point`, and
+`a_marquee_tick_during_a_fade_still_runs_the_save_point`.
+`a_note_change_is_saved_and_an_unchanged_note_is_not` has no pin. No production
+code changes, and historical mentions in `PLANS-DONE.md` and `BUGS-FIXED.md`
+stay as they are.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/settings_tests.rs` no longer defines
+  `a_changed_setting_is_saved_once_and_unchanged_updates_are_not`,
+  `settings_neutral_poll_messages_skip_the_save_point`,
+  `a_marquee_tick_during_a_fade_still_runs_the_save_point`, or
+  `a_note_change_is_saved_and_an_unchanged_note_is_not`;
+  `src/ui/tests/save_point_tests.rs` defines all four with their bodies and
+  leading comments unchanged.
+- The test list (`cargo test --locked -- --list`) names the four tests under the
+  `ui::tests::save_point_tests` module, and running each by name with
+  `make test-one TEST=<test name>` passes.
+- Each of the three `docs/invariants.md` pins names
+  `src/ui/tests/save_point_tests.rs`, and the repo-hygiene check that every
+  pinned-by entry names a test its cited file defines (the
+  `every_pinned_by_entry_names_a_test_its_file_defines` test) passes.
+- `make check` exits 0 with clippy's `-D warnings` clean, including any removal
+  of an unused `BTreeMap` import the move leaves behind.
+- The change touches no files outside `src/ui/tests/settings_tests.rs`, the new
+  `src/ui/tests/save_point_tests.rs`, `src/ui/tests/mod.rs`,
+  `docs/invariants.md`, and `PLANS.md`.
+
+**Dedupe and scope.** Grepped `PLANS.md`, the pending-plan lines, `PLANS-DONE.md`,
+`BUGS-FIXED.md`, `src/ui/tests/`, and `docs/invariants.md` for the four test
+names and for `save_point_tests`: no planned, pending, or finished entry moves
+this block, and no `save_point_tests.rs` exists. The four tests move as one
+unit; the skin and current-track persistence tests that follow them stay in
+`settings_tests.rs`, as do every window, preset, note-and-skin, and saved-list
+test. Out of scope: all production code and every other test topic.
+
+**Size.** Four tests (about 80 lines) moved verbatim in one block, one module
+registration, up to one import-line deletion, and three documentation pins —
+no production code and no test logic.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
