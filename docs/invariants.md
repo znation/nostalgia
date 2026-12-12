@@ -1279,7 +1279,7 @@ commands.
 
 **Guarantee.** The settings file's `key-<action>=<keysym>` rows may move a configurable classic
 binding or, with an empty value, unbind it. The action names are the settings keymap's table
-(`previous`, `play`, `pause`, `stop`, `fade-out`, `next`, `repeat`, `shuffle`, `always-on-top`,
+(`previous`, `previous-album`, `play`, `pause`, `stop`, `fade-out`, `next`, `next-album`, `repeat`, `shuffle`, `always-on-top`,
 `time-display`, `equalizer-panel`, `library-panel`, `preferences`, `jump-file`, `play-url`, `save-list`, `bookmarks`, `visualization-window`, `open-selected`, `back`, `remove-selected`,
 `scroll-top`, `scroll-bottom`, `scroll-page-down`, `scroll-page-up`, `reload-library`,
 `volume-up`, `volume-down`, `balance-left`, `balance-right`, `seek-backward`, `seek-forward`, `search`, `first-track`,
@@ -1291,9 +1291,13 @@ character or a named key (`enter`, `backspace`, `delete`, `home`, `end`, `pageup
 prefixes; a character keysym is folded to ASCII lowercase, so `J` and `j` are the same chord and
 one cannot be claimed while the other is saved. An override wins a collision with another action's untouched default, and once an
 action is moved its old default chord publishes nothing — including the classic table's
-Shift-tolerant form of that chord (Shift+B after B, Ctrl+Shift+Up after Ctrl+Up), except where
+Shift-tolerant form of that chord (Shift+S after S, Ctrl+Shift+Up after Ctrl+Up), except where
 that shifted chord is itself another action's binding (Shift+V still fades out after Stop moves,
-and Ctrl+Shift+R still shuffles after Ctrl+R moves). With no rows, every classic binding
+and Ctrl+Shift+R still shuffles after Ctrl+R moves). The album steps are the case that proves the
+rule: Shift+B and Shift+Z are `next-album`'s and `previous-album`'s own exact defaults, extending
+plain B and Z with a step to the first song of the next or previous contiguous artist-and-album
+run, so moving or unbinding either album action stops its shifted chord instead of falling back
+to a one-track Next or Previous. With no rows, every classic binding
 stays exactly as before. An unknown action, malformed keysym, or keysym another override already
 claims leaves that action with the binding it already had — its classic one unless an earlier
 row moved it — and reports the line, like every other unusable settings value, with the report
@@ -1339,6 +1343,10 @@ changed table is a new subscription.
 - `a_saved_library_panel_chord_replaces_l` (in `src/ui/shortcuts/tests.rs`)
 - `a_saved_chord_replaces_its_actions_default` (in `src/ui/shortcuts/tests.rs`)
 - `a_moved_letter_action_swallows_its_shifted_default` (in `src/ui/shortcuts/tests.rs`)
+- `message_for_maps_shift_b_and_shift_z_to_the_album_steps` (in `src/ui/shortcuts/tests.rs`)
+- `a_moved_album_action_leaves_its_shifted_chord_unbound` (in `src/ui/shortcuts/tests.rs`)
+- `the_album_actions_render_their_defaults_and_round_trip_overrides` (in `src/settings/keymap.rs`)
+- `shift_b_and_shift_z_presses_step_between_albums` (in `src/ui/tests/stepping_tests.rs`)
 - `a_moved_named_key_action_swallows_its_shifted_default` (in `src/ui/shortcuts/tests.rs`)
 - `every_configurable_default_chord_publishes_its_action` (in `src/ui/shortcuts/tests.rs`)
 - `the_keymap_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)

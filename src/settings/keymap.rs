@@ -162,6 +162,14 @@ pub(crate) const ACTIONS: &[ActionDef] = &[
         name: "previous",
         defaults: &[chord(character('z'))],
     },
+    // Nostalgia's own album steps, beside the one-track Previous and Next
+    // they extend. Unlike the classic table's Shift tolerance, each is an
+    // exact shifted chord: moving or unbinding it stops that chord rather
+    // than leaving a one-track step behind.
+    ActionDef {
+        name: "previous-album",
+        defaults: &[shifted(character('z'))],
+    },
     ActionDef {
         name: "play",
         defaults: &[chord(character('x'))],
@@ -181,6 +189,10 @@ pub(crate) const ACTIONS: &[ActionDef] = &[
     ActionDef {
         name: "next",
         defaults: &[chord(character('b'))],
+    },
+    ActionDef {
+        name: "next-album",
+        defaults: &[shifted(character('b'))],
     },
     ActionDef {
         name: "repeat",
@@ -645,6 +657,24 @@ mod tests {
         assert_eq!(keymap.binding_text("play"), "Unbound");
 
         assert_eq!(keymap.binding_text("not-an-action"), "Unbound");
+    }
+
+    #[test]
+    fn the_album_actions_render_their_defaults_and_round_trip_overrides() {
+        let mut keymap = Keymap::default();
+        assert_eq!(keymap.binding_text("next-album"), "shift+b (default)");
+        assert_eq!(keymap.binding_text("previous-album"), "shift+z (default)");
+
+        assert!(keymap.set("next-album", "shift+j").is_ok());
+        assert_eq!(keymap.binding_text("next-album"), "shift+j");
+        assert_eq!(
+            keymap.override_for("next-album"),
+            Some(&Some(KeyChord::parse("shift+j").unwrap()))
+        );
+
+        assert!(keymap.set("previous-album", "").is_ok());
+        assert_eq!(keymap.binding_text("previous-album"), "Unbound");
+        assert_eq!(keymap.override_for("previous-album"), Some(&None));
     }
 
     #[test]

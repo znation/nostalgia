@@ -532,6 +532,10 @@ while stopped, like Winamp's taskbar title. It keeps the interrupted track's nam
 reads just `nostalgia` when no known track is current.
 With the window focused, the classic Winamp keys drive playback: Z and B step back and forward
 (a Z press restarts the loaded preview from its start once it has played at least three seconds),
+Shift+Z and Shift+B step to the first song of the previous or next contiguous artist-and-album
+run in the showing list (Nostalgia's own bindings extending Z and B: the album step ignores
+Shuffle, wraps at the list's ends only under Repeat, and does nothing when the list, the current
+track, or that direction has no album, while plain Z and B still step one track),
 X plays, C pauses (or resumes while paused), V stops, Shift+V fades the playing song out over the saved fade length (two seconds by default) and then stops (the volume setting is left unchanged; while paused or stopped it acts as Stop; a Shift-held click on the Stop button, in the transport row, the shade strip, or the library footer, and the options menu's `Stop with fadeout` row do the same, while a plain click stops at once), Ctrl+V arms (or disarms) Stop after current — the playing song then
 plays to its natural end and playback stops instead of advancing, once, shown only by the
 options-menu row (`Stop after current: On/Off`), R toggles Repeat and S toggles Shuffle, A (or Ctrl+A) toggles
@@ -751,7 +755,7 @@ from a list row and the artist only when the track has one). The skin pack is th
 read. The classic keyboard table is editable
 through `key-<action>=<keysym>` lines in the same file, or through the Preferences panel's key
 row, which writes the same lines:
-the action names follow the classic keys — `next`, `previous`, `play`, `pause`, `stop`, `fade-out`,
+the action names follow the classic keys — `next`, `previous`, `next-album`, `previous-album`, `play`, `pause`, `stop`, `fade-out`,
 `repeat`, `shuffle`, `always-on-top`, `time-display`, `equalizer-panel`, `library-panel`, `preferences`, `jump-file`,
 `play-url`, `save-list`, `bookmarks`,
 `visualization-window`,

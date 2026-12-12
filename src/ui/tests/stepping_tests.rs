@@ -70,6 +70,37 @@ fn previous_album_steps_to_the_first_song_of_the_previous_album() {
 }
 
 #[test]
+fn shift_b_and_shift_z_presses_step_between_albums() {
+    use iced::keyboard::{Event, Key, Modifiers, key};
+
+    let press = |character: &str, code: key::Code| Event::KeyPressed {
+        key: Key::Character(character.into()),
+        modified_key: Key::Character(character.into()),
+        physical_key: key::Physical::Code(code),
+        location: iced::keyboard::Location::Standard,
+        modifiers: Modifiers::SHIFT,
+        text: None,
+        repeat: false,
+    };
+
+    let (mut player, _state) = player_stepping_from(Some("a1"));
+    player.songs.items = album_stepping_songs();
+    let message = crate::ui::shortcuts::message_for(press("B", key::Code::KeyB))
+        .expect("Shift+B must map to a message");
+    assert!(matches!(message, Message::NextAlbum));
+    let task = update(&mut player, message);
+    assert_track_selected(task, 0, 2);
+
+    let (mut player, _state) = player_stepping_from(Some("b2"));
+    player.songs.items = album_stepping_songs();
+    let message = crate::ui::shortcuts::message_for(press("Z", key::Code::KeyZ))
+        .expect("Shift+Z must map to a message");
+    assert!(matches!(message, Message::PreviousAlbum));
+    let task = update(&mut player, message);
+    assert_track_selected(task, 0, 0);
+}
+
+#[test]
 fn an_album_step_with_no_album_in_that_direction_schedules_nothing() {
     let (mut player, _state) = player_stepping_from(Some("b2"));
     player.songs.items = album_stepping_songs();

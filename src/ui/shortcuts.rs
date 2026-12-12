@@ -222,8 +222,9 @@ fn bound_action(keymap: &Keymap, key: &Key, modifiers: Modifiers) -> Option<&'st
 
 /// Whether this event is one of an overridden or unbound action's old default
 /// chords, which must stop answering after the user moves that action. The
-/// classic table lets Shift ride on a letter or named key (Shift+Z steps back
-/// like Z, and Ctrl+Shift+Up moves the browse selection like Ctrl+Up), so the
+/// classic table lets Shift ride on a letter or named key (Shift+S toggles
+/// Shuffle like S, and Ctrl+Shift+Up moves the browse selection like Ctrl+Up),
+/// so the
 /// shifted form is swallowed with the default — but only when the classic
 /// table still sends that shifted chord to this action, which leaves Stop's
 /// Shift+V with the fade-out and Ctrl+R with Ctrl+Shift+R's shuffle. The
@@ -290,9 +291,9 @@ fn chord_matches(chord: &KeyChord, key: &Key, modifiers: Modifiers) -> bool {
 }
 
 /// Whether `chord` is the unshifted form of this `key` with `modifiers`: the
-/// extra Shift is the classic table's tolerance (Shift+Z steps back like Z),
-/// so the caller decides from the classic table whether that shifted chord
-/// still belongs to this action.
+/// extra Shift is the classic table's tolerance (Shift+S toggles Shuffle like
+/// S), so the caller decides from the classic table whether that shifted
+/// chord still belongs to this action.
 fn chord_matches_unshifted(chord: &KeyChord, key: &Key, modifiers: Modifiers) -> bool {
     !chord.shift
         && chord.control == modifiers.control()
@@ -335,11 +336,13 @@ fn named_matches(name: &str, named: &key::Named) -> bool {
 fn action_message(action: &str) -> Option<Message> {
     match action {
         "previous" => Some(Message::PreviousTrack),
+        "previous-album" => Some(Message::PreviousAlbum),
         "play" => Some(Message::Play),
         "pause" => Some(Message::Pause),
         "stop" => Some(Message::Stop),
         "fade-out" => Some(Message::FadeOutAndStop),
         "next" => Some(Message::NextTrack),
+        "next-album" => Some(Message::NextAlbum),
         "repeat" => Some(Message::ToggleRepeat),
         "shuffle" => Some(Message::ToggleShuffle),
         "always-on-top" => Some(Message::ToggleAlwaysOnTop),
@@ -549,8 +552,11 @@ fn seek_percent_shortcut(key: &Key, location: Location, modifiers: Modifiers) ->
 /// up or down over the showing list, like the playlist editor's selection
 /// keys), and Ctrl+F1 (open the About panel), a Control, Alt, or Logo chord is
 /// left to the OS and window manager, so those modifiers yield `None`; Shift
-/// is allowed, and the letter match ignores ASCII case, so Shift+Z steps back
-/// exactly like Z and Ctrl+Shift+F focuses the box too. Plain J opens the
+/// is allowed, and the letter match ignores ASCII case, so Shift+S toggles
+/// Shuffle exactly like S and Ctrl+Shift+F focuses the box too. Shift+Z and
+/// Shift+B are the album steps' own exact defaults, checked by the keymap
+/// before this tolerance applies, so they step to another album rather than
+/// one track. Plain J opens the
 /// transient Jump to File panel. Alt+F and Logo+F stay unbound because they are
 /// chords for the window manager, not the player. Keypad digits are handled by
 /// [`numpad_shortcut`] and top-row digits by [`seek_percent_shortcut`]

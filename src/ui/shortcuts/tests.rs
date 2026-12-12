@@ -239,15 +239,27 @@ fn a_saved_chord_replaces_its_actions_default() {
 #[test]
 fn a_moved_letter_action_swallows_its_shifted_default() {
     let mut keymap = Keymap::default();
-    assert!(keymap.set("next", "j").is_ok());
+    assert!(keymap.set("shuffle", "j").is_ok());
     assert!(
         message_for_with(
             &keymap,
-            key_pressed(Key::Character("b".into()), Modifiers::SHIFT)
+            key_pressed(Key::Character("s".into()), Modifiers::SHIFT)
         )
         .is_none(),
-        "Shift+B is the classic table's shifted form of Next, so it must stop with plain B"
+        "Shift+S is the classic table's shifted form of Shuffle, so it must stop with plain S"
     );
+
+    // Moving Next no longer takes Shift+B with it: that chord is next-album's
+    // own exact default, not the classic table's shifted form of Next.
+    let mut moved_next = Keymap::default();
+    assert!(moved_next.set("next", "j").is_ok());
+    assert!(matches!(
+        message_for_with(
+            &moved_next,
+            key_pressed(Key::Character("b".into()), Modifiers::SHIFT)
+        ),
+        Some(Message::NextAlbum)
+    ));
 
     // A shifted chord that the classic table sends to a different action is
     // not the moved action's old default: Shift+V still fades after Stop moves.
@@ -264,11 +276,89 @@ fn a_moved_letter_action_swallows_its_shifted_default() {
     // When the override itself is the shifted chord, it is the binding that
     // answers rather than a suppressed default.
     let mut shifted = Keymap::default();
-    assert!(shifted.set("next", "shift+b").is_ok());
+    assert!(shifted.set("next-album", "shift+b").is_ok());
     assert!(matches!(
         message_for_with(
             &shifted,
             key_pressed(Key::Character("b".into()), Modifiers::SHIFT)
+        ),
+        Some(Message::NextAlbum)
+    ));
+}
+
+#[test]
+fn message_for_maps_shift_b_and_shift_z_to_the_album_steps() {
+    for character in ["b", "B"] {
+        assert!(
+            matches!(
+                message_for(key_pressed(
+                    Key::Character(character.into()),
+                    Modifiers::SHIFT
+                )),
+                Some(Message::NextAlbum)
+            ),
+            "Shift+{character} must step to the next album"
+        );
+    }
+    for character in ["z", "Z"] {
+        assert!(
+            matches!(
+                message_for(key_pressed(
+                    Key::Character(character.into()),
+                    Modifiers::SHIFT
+                )),
+                Some(Message::PreviousAlbum)
+            ),
+            "Shift+{character} must step to the previous album"
+        );
+    }
+
+    // The unshifted letters keep stepping one track.
+    assert!(matches!(
+        message_for(key_pressed(Key::Character("b".into()), Modifiers::NONE)),
+        Some(Message::NextTrack)
+    ));
+    assert!(matches!(
+        message_for(key_pressed(Key::Character("z".into()), Modifiers::NONE)),
+        Some(Message::PreviousTrack)
+    ));
+}
+
+#[test]
+fn a_moved_album_action_leaves_its_shifted_chord_unbound() {
+    let mut moved = Keymap::default();
+    assert!(moved.set("next-album", "j").is_ok());
+    assert!(
+        message_for_with(
+            &moved,
+            key_pressed(Key::Character("b".into()), Modifiers::SHIFT)
+        )
+        .is_none(),
+        "the album step's old shifted chord must stop with the move"
+    );
+    assert!(matches!(
+        message_for_with(
+            &moved,
+            key_pressed(Key::Character("j".into()), Modifiers::NONE)
+        ),
+        Some(Message::NextAlbum)
+    ));
+
+    let mut unbound = Keymap::default();
+    assert!(unbound.set("next-album", "").is_ok());
+    assert!(
+        message_for_with(
+            &unbound,
+            key_pressed(Key::Character("b".into()), Modifiers::SHIFT)
+        )
+        .is_none(),
+        "an unbound album step's chord answers nothing"
+    );
+    // Plain B still steps one track rather than falling back to the album step.
+    assert!(matches!(
+        message_for_with(
+            &unbound,
+            key_pressed(Key::Character("b".into()), Modifiers::NONE)
         ),
         Some(Message::NextTrack)
     ));
