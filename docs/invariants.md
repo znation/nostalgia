@@ -7438,7 +7438,7 @@ limit and the decoded `take` and checks the decoded length; `read_capped_preview
 helper's `CappedBodyReadError::TooLong` to the cap message and `CappedBodyReadError::Io` to the
 read prefix, both naming the URL escaped by `escaped_url`, which every download and decode
 failure in that module uses. The failed-download stderr line is
-`playback_failure_report` in `src/audio/player/worker.rs`, a named pure helper like the seek and
+`playback_failure_report` in `src/audio/player/worker/download.rs`, a named pure helper like the seek and
 fade report helpers, pinned by `playback_failure_report_names_the_url_and_the_cause`; it echoes the
 URL with `Debug` so a hostile value reads as escaped text. `fetch_audio_cached`'s finite branch
 composes the request (`open_preview`, whose status check names the URL), the capped read, and the
@@ -7461,7 +7461,7 @@ past 10 MiB before decoding; the decoded-byte fix keeps the original wire cap al
 wire limit was later raised one byte above the cap so an exactly-at-cap preview is read instead
 of failing the limit on its last byte, the same boundary the REST transport raised. Added 2026-12-05 with the
 playback failure report helper: the failed-download stderr line is a named pure helper
-(`playback_failure_report` in `src/audio/player/worker.rs`) pinned by
+(`playback_failure_report` in `src/audio/player/worker/download.rs`) pinned by
 `playback_failure_report_names_the_url_and_the_cause`, like the seek and fade report helpers, so a
 failed play's stderr line says which asset failed and how. Updated 2026-12-11 by the security
 role: the download messages had echoed the URL raw on the claim that
@@ -7477,7 +7477,7 @@ one body, bounded by `MAX_PREVIEW_BYTES`, and a different URL replaces it, so it
 the tracks played. A download or decode that fails is not cached, so the next play tries again.
 
 **Enforced by.** `audio::preview::PreviewCache::get` and `store` in `src/audio/preview.rs`, used by
-`fetch_audio_cached` — the `run_worker` fetch closure in `src/audio/player/worker.rs` checks the
+`fetch_audio_cached` — the `run_worker` fetch closure in `src/audio/player/worker/mod.rs` checks the
 URL before it opens a request and stores a body only after it decoded. `DecodedPreview` carries
 the encoded body it decodes, so a cache miss stores the body the download produced; a streamed
 body (see Preview streaming) has no end to store and is never cached.
@@ -7584,9 +7584,10 @@ only until its own fetch returns; its result channel was dropped with the pendin
 reply can never install a preview.
 
 **Enforced by.** `audio::player::worker::Command::Preload` and the hold/supersede rules in
-`serve_commands`, with `PendingPreload`, `start_preload`, `settle_finished_preload`, and
-`observes_player`, plus `install_preloaded` and `preload_failure_report` in
-`src/audio/player/worker.rs` (the player factory is device-named and fallible, so a refused
+`serve_commands`, with `PendingPreload` and `observes_player` in
+`src/audio/player/worker/mod.rs`, plus `start_preload`, `settle_finished_preload`,
+`install_preloaded`, and `preload_failure_report` in
+`src/audio/player/worker/download.rs` (the player factory is device-named and fallible, so a refused
 device stops the previous player and leaves none rather than an unheard swap); `audio::AudioOutput::preload` in `src/audio.rs` defaults to a
 no-op, `RodioOutput::preload` sends the command, and `RodioPlayer`'s format and length cells in
 `src/audio/player/rodio_player.rs` are overwritten by every `append`, so a gapless advance's
@@ -7637,7 +7638,8 @@ when the user paused the download. A device switch that arrives while a `Play` d
 the new sink but does not restart the old URL, since the pending selection will install on that
 sink.
 
-**Enforced by.** `audio::player::worker::{start_download, start_play, settle_finished_play}` and the
+**Enforced by.** `start_download`, `start_play`, and `settle_finished_play` in
+`src/audio/player/worker/download.rs`, and the
 `pending_play`, `paused`, `deferred`, and `queued` state in `serve_commands_with`; a completed
 download is read only from its own handle, and `deferred.retain(observes_player)` on `Stop` keeps
 the waiting queries while dropping deferred plays.
