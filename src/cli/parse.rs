@@ -388,6 +388,24 @@ fn trimmed_remote_argument(
     Ok(trimmed.to_string())
 }
 
+/// Parses a flag's trimmed whole-remainder argument, then the same
+/// extra-argument guard every flag reports. `invalid` names the flag's own
+/// argument error and `command` wraps the accepted value, the free-text twin
+/// of [`level_action`]: [`trimmed_remote_argument`] has already trimmed the
+/// value and refused a blank or control-bearing one.
+fn free_text_action(
+    flag: &str,
+    mut args: impl Iterator<Item = OsString>,
+    invalid: impl FnOnce(Option<String>) -> CliAction,
+    command: impl FnOnce(String) -> Command,
+) -> CliAction {
+    let value = match trimmed_remote_argument(&mut args) {
+        Ok(value) => value,
+        Err(value) => return invalid(value),
+    };
+    extra_or(flag, args, CliAction::Remote(command(value)))
+}
+
 /// Parses `--play-url` and the argument after it: a non-blank value is a
 /// [`CliAction::Remote`] play-url command carrying the URL with its surrounding
 /// whitespace trimmed, a missing, whitespace-only, or control-character-bearing
@@ -399,12 +417,8 @@ fn trimmed_remote_argument(
 /// inside the trimmed value is refused too: the socket protocol carries one
 /// command per line, so an embedded newline would play only the part before it
 /// while the client called the reply a refusal.
-fn play_url_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let url = match trimmed_remote_argument(&mut args) {
-        Ok(url) => url,
-        Err(value) => return CliAction::PlayUrlArgument(value),
-    };
-    extra_or(flag, args, CliAction::Remote(Command::PlayUrl(url)))
+fn play_url_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(flag, args, CliAction::PlayUrlArgument, Command::PlayUrl)
 }
 
 /// Parses `--bookmark` and the argument after it: a non-blank value with no
@@ -415,12 +429,8 @@ fn play_url_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliA
 /// reports. The trim matches the socket parser and the shared save core, both
 /// of which trim, so the listener's `ok` echo names the same URL the client
 /// sent.
-fn bookmark_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let url = match trimmed_remote_argument(&mut args) {
-        Ok(url) => url,
-        Err(value) => return CliAction::BookmarkArgument(value),
-    };
-    extra_or(flag, args, CliAction::Remote(Command::Bookmark(url)))
+fn bookmark_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(flag, args, CliAction::BookmarkArgument, Command::Bookmark)
 }
 
 /// Parses `--delete-bookmark` and the argument after it: a non-blank value with
@@ -433,12 +443,13 @@ fn bookmark_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliA
 /// `ok` echo names the same URL the client sent; a control character inside
 /// the trimmed value is refused because the socket protocol carries one
 /// command per line.
-fn delete_bookmark_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let url = match trimmed_remote_argument(&mut args) {
-        Ok(url) => url,
-        Err(value) => return CliAction::DeleteBookmarkArgument(value),
-    };
-    extra_or(flag, args, CliAction::Remote(Command::DeleteBookmark(url)))
+fn delete_bookmark_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(
+        flag,
+        args,
+        CliAction::DeleteBookmarkArgument,
+        Command::DeleteBookmark,
+    )
 }
 /// Parses `--open-list` and the argument after it: a non-blank value with no
 /// control character is a [`CliAction::Remote`] open-list command carrying the
@@ -448,24 +459,21 @@ fn delete_bookmark_action(flag: &str, mut args: impl Iterator<Item = OsString>) 
 /// extra-argument error every other flag reports. The trim matches the socket
 /// parser and the saved-list lookup, both of which trim, so the listener's
 /// `ok` echo names the same name the client sent.
-fn open_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let name = match trimmed_remote_argument(&mut args) {
-        Ok(name) => name,
-        Err(value) => return CliAction::OpenListArgument(value),
-    };
-    extra_or(flag, args, CliAction::Remote(Command::OpenList(name)))
+fn open_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(flag, args, CliAction::OpenListArgument, Command::OpenList)
 }
 
 /// Parses `--save-list-as` and the argument after it, with the same shape and
 /// rules as [`open_list_action`]: the trimmed name must be non-blank and free
 /// of control characters, and it rides the wire as the `save-list-as`
 /// command's whole remainder, so the listener's `ok` echo names the same name.
-fn save_list_as_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let name = match trimmed_remote_argument(&mut args) {
-        Ok(name) => name,
-        Err(value) => return CliAction::SaveListAsArgument(value),
-    };
-    extra_or(flag, args, CliAction::Remote(Command::SaveListAs(name)))
+fn save_list_as_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(
+        flag,
+        args,
+        CliAction::SaveListAsArgument,
+        Command::SaveListAs,
+    )
 }
 
 /// Parses `--delete-preset` and the argument after it: a non-blank value with
@@ -476,12 +484,13 @@ fn save_list_as_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> 
 /// same extra-argument error every other flag reports. The trim matches the
 /// socket parser and the saved-custom lookup, both of which trim, so the
 /// listener's `ok` echo names the same preset the client sent.
-fn delete_preset_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let name = match trimmed_remote_argument(&mut args) {
-        Ok(name) => name,
-        Err(value) => return CliAction::DeletePresetArgument(value),
-    };
-    extra_or(flag, args, CliAction::Remote(Command::DeletePreset(name)))
+fn delete_preset_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(
+        flag,
+        args,
+        CliAction::DeletePresetArgument,
+        Command::DeletePreset,
+    )
 }
 
 /// Parses `--add-to-list` and the argument after it: a non-blank value with no
@@ -492,12 +501,8 @@ fn delete_preset_action(flag: &str, mut args: impl Iterator<Item = OsString>) ->
 /// extra-argument error every other flag reports. The trim matches the socket
 /// parser and the saved-list lookup, both of which trim, so the listener's
 /// `ok` echo names the same name the client sent.
-fn add_to_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let name = match trimmed_remote_argument(&mut args) {
-        Ok(name) => name,
-        Err(value) => return CliAction::AddToListArgument(value),
-    };
-    extra_or(flag, args, CliAction::Remote(Command::AddToList(name)))
+fn add_to_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(flag, args, CliAction::AddToListArgument, Command::AddToList)
 }
 
 /// Parses `--add-current-to-list` and the argument after it, with the same
@@ -509,15 +514,12 @@ fn add_to_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> C
 /// the same extra-argument error every other flag reports. The trim matches
 /// the socket parser and the saved-list lookup, both of which trim, so the
 /// listener's `ok` echo names the same name the client sent.
-fn add_current_to_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let name = match trimmed_remote_argument(&mut args) {
-        Ok(name) => name,
-        Err(value) => return CliAction::AddCurrentToListArgument(value),
-    };
-    extra_or(
+fn add_current_to_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(
         flag,
         args,
-        CliAction::Remote(Command::AddCurrentToList(name)),
+        CliAction::AddCurrentToListArgument,
+        Command::AddCurrentToList,
     )
 }
 
@@ -530,12 +532,13 @@ fn add_current_to_list_action(flag: &str, mut args: impl Iterator<Item = OsStrin
 /// same extra-argument error every other flag reports. The trim matches the
 /// socket parser and the saved-list lookup, both of which trim, so the
 /// listener's `ok` echo names the same name the client sent.
-fn add_all_to_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let name = match trimmed_remote_argument(&mut args) {
-        Ok(name) => name,
-        Err(value) => return CliAction::AddAllToListArgument(value),
-    };
-    extra_or(flag, args, CliAction::Remote(Command::AddAllToList(name)))
+fn add_all_to_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(
+        flag,
+        args,
+        CliAction::AddAllToListArgument,
+        Command::AddAllToList,
+    )
 }
 
 /// Parses `--add-album-to-list`, the CLI route to the browse context menu's
@@ -545,12 +548,13 @@ fn add_all_to_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) 
 /// command differs, so a missing, whitespace-only, or control-character-bearing
 /// value is [`CliAction::AddAlbumToListArgument`] and an argument after the name
 /// is the same extra-argument error every flag reports.
-fn add_album_to_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let name = match trimmed_remote_argument(&mut args) {
-        Ok(name) => name,
-        Err(value) => return CliAction::AddAlbumToListArgument(value),
-    };
-    extra_or(flag, args, CliAction::Remote(Command::AddAlbumToList(name)))
+fn add_album_to_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(
+        flag,
+        args,
+        CliAction::AddAlbumToListArgument,
+        Command::AddAlbumToList,
+    )
 }
 
 /// Parses `--add-artist-to-list`, the CLI route to the browse context menu's
@@ -560,15 +564,12 @@ fn add_album_to_list_action(flag: &str, mut args: impl Iterator<Item = OsString>
 /// command differs, so a missing, whitespace-only, or control-character-bearing
 /// value is [`CliAction::AddArtistToListArgument`] and an argument after the
 /// name is the same extra-argument error every flag reports.
-fn add_artist_to_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let name = match trimmed_remote_argument(&mut args) {
-        Ok(name) => name,
-        Err(value) => return CliAction::AddArtistToListArgument(value),
-    };
-    extra_or(
+fn add_artist_to_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(
         flag,
         args,
-        CliAction::Remote(Command::AddArtistToList(name)),
+        CliAction::AddArtistToListArgument,
+        Command::AddArtistToList,
     )
 }
 
@@ -576,24 +577,21 @@ fn add_artist_to_list_action(flag: &str, mut args: impl Iterator<Item = OsString
 /// rules as [`open_list_action`]: the trimmed name must be non-blank and free
 /// of control characters, and it rides the wire as the `rename-list` command's
 /// whole remainder, so the listener's `ok` echo names the same name.
-fn rename_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let name = match trimmed_remote_argument(&mut args) {
-        Ok(name) => name,
-        Err(value) => return CliAction::RenameListArgument(value),
-    };
-    extra_or(flag, args, CliAction::Remote(Command::RenameList(name)))
+fn rename_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(
+        flag,
+        args,
+        CliAction::RenameListArgument,
+        Command::RenameList,
+    )
 }
 
 /// Parses `--eq-preset` and the argument after it, with the same shape and
 /// rules as [`open_list_action`]: the trimmed name must be non-blank and free
 /// of control characters, and it rides the wire as the `eq-preset` command's
 /// whole remainder, so the listener's `ok` echo names the same preset.
-fn eq_preset_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let name = match trimmed_remote_argument(&mut args) {
-        Ok(name) => name,
-        Err(value) => return CliAction::EqPresetArgument(value),
-    };
-    extra_or(flag, args, CliAction::Remote(Command::EqPreset(name)))
+fn eq_preset_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(flag, args, CliAction::EqPresetArgument, Command::EqPreset)
 }
 
 /// Parses `--rename-preset` and the argument after it, with the same shape and
@@ -601,12 +599,13 @@ fn eq_preset_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> Cli
 /// of control characters, and it rides the wire as the `rename-preset`
 /// command's whole remainder, so the listener's `ok` echo names the same new
 /// preset name.
-fn rename_preset_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let name = match trimmed_remote_argument(&mut args) {
-        Ok(name) => name,
-        Err(value) => return CliAction::RenamePresetArgument(value),
-    };
-    extra_or(flag, args, CliAction::Remote(Command::RenamePreset(name)))
+fn rename_preset_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(
+        flag,
+        args,
+        CliAction::RenamePresetArgument,
+        Command::RenamePreset,
+    )
 }
 /// Parses `--search` and `--catalog-search` and the argument after each: a
 /// non-blank value with no control character is a [`CliAction::Remote`]
@@ -616,20 +615,20 @@ fn rename_preset_action(flag: &str, mut args: impl Iterator<Item = OsString>) ->
 /// after the query is the usual extra-argument error. The trim and control
 /// check match the socket parser and the search handlers, both of which trim,
 /// so the listener's `ok` echo names the query the client sent.
-fn search_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let query = match trimmed_remote_argument(&mut args) {
-        Ok(query) => query,
-        Err(value) => {
-            return CliAction::SearchArgument {
-                flag: flag.to_string(),
-                value,
-            };
-        }
-    };
-    let command = if flag == "--catalog-search" {
-        Command::CatalogSearch(query)
-    } else {
-        Command::Search(query)
-    };
-    extra_or(flag, args, CliAction::Remote(command))
+fn search_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(
+        flag,
+        args,
+        |value| CliAction::SearchArgument {
+            flag: flag.to_string(),
+            value,
+        },
+        |query| {
+            if flag == "--catalog-search" {
+                Command::CatalogSearch(query)
+            } else {
+                Command::Search(query)
+            }
+        },
+    )
 }
