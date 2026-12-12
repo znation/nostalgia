@@ -184,7 +184,9 @@ rows, view, selection, search-active flag, playback, fetch, or scroll change. Wh
 showing it leaves the search exactly as Back does — it empties the query, deactivates the search,
 returns to the Artists view, restores the artists list's library order, and snaps the browse list
 to its top — while leaving the search-result rows in the songs buffer and scheduling no fetch or
-playback. Shade mode builds no search row, so it has no Clear button.
+playback. Shade mode builds no search row, so it has no Clear button. The remote `clear-search`
+command delivers the same `Message::ClearSearch`, so it is the Clear button's behavior, not a
+reimplementation of it.
 
 **Enforced by.** `Message::ClearSearch` in `src/ui/message.rs` is routed by `src/ui/mod.rs` to
 `browse::search::clear_search` in `src/ui/handlers/browse/search.rs`; that handler empties
@@ -194,11 +196,15 @@ active case identical to the Back button. `views::browse::view_clear_search_butt
 button and `views::browse::view_search_row` places it after the search box; `view_search_row` is
 re-exported by `src/ui/views/mod.rs`, and the view tests import the button and box builders from
 `views::browse` directly. `src/ui/screen/library.rs` builds that row where the bare search box used to sit.
+The remote `clear-search` command maps to the same `Message::ClearSearch` in
+`src/ipc/protocol/dispatch.rs`.
 
 **Pinned by.**
 - `clear_search_without_an_active_search_clears_only_the_query` (in `src/ui/tests/search_tests.rs`)
 - `clear_search_with_an_empty_query_schedules_no_work` (in `src/ui/tests/search_tests.rs`)
 - `clear_search_while_a_search_is_active_returns_to_artists_and_clears_the_query` (in `src/ui/tests/search_tests.rs`)
+- `remote_clear_search_while_a_search_is_active_matches_the_clear_button` (in `src/ui/tests/search_tests.rs`)
+- `remote_clear_search_without_an_active_search_clears_only_the_query` (in `src/ui/tests/search_tests.rs`)
 - `view_clear_search_button_constructs` (in `src/ui/views/tests/browse.rs`)
 - `view_search_row_draws_clear_after_the_search_box` (in `src/ui/views/tests/browse.rs`)
 
@@ -6428,7 +6434,13 @@ query in `WinampPlayer::search_query` and submit through
 `handlers::browse::search::{search_submitted, catalog_search_submitted}`, so a remote search
 fetches the same rows, switches to the same Songs view, trims the query, sets the active-search
 flag, and reports a failure exactly as the box's Enter and the `Search catalog` button do. Neither
-opens a panel, changes playback, nor is saved. `--search` and `--catalog-search` each take one
+opens a panel, changes playback, nor is saved. The `clear-search` command takes no argument: its
+wire line is `clear-search`, it parses back from it, and it maps to `Message::ClearSearch`, the
+Clear button's own message, so the remote route runs `handlers::browse::search::clear_search` and
+cannot drift from the button. With a search showing it empties `search_query` and leaves the
+search exactly as `back` does; with none showing it changes only `search_query`, scheduling no
+fetch or scroll. `--clear-search` takes no argument, so one after it exits with status 2 before
+the socket is resolved. `--search` and `--catalog-search` each take one
 non-blank query with surrounding whitespace trimmed and no control character (matching `parse_line`
 and the handlers), so the client's `ok` comparison sees the same query the listener echoed: a
 missing or whitespace-only value, a value containing a control character, or a value followed by an
@@ -6591,6 +6603,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `a_search_line_without_a_query_is_refused` (in `src/ipc/tests.rs`)
 - `remote_search_submits_the_query_like_the_search_box` (in `src/ui/tests/search_tests.rs`)
 - `remote_catalog_search_submits_the_query_like_the_catalog_button` (in `src/ui/tests/search_tests.rs`)
+- `remote_clear_search_while_a_search_is_active_matches_the_clear_button` (in `src/ui/tests/search_tests.rs`)
+- `remote_clear_search_without_an_active_search_clears_only_the_query` (in `src/ui/tests/search_tests.rs`)
 - `the_parser_and_wire_protocol_name_the_same_commands` (in `src/cli/inventory.rs`)
 
 **History.** An extra argument after a recognized flag was reported as unrecognized until

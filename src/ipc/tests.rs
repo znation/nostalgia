@@ -86,6 +86,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::RenameList("Evening Drive".to_string()),
         Command::Search("echo".to_string()),
         Command::CatalogSearch("catalog hit".to_string()),
+        Command::ClearSearch,
         Command::SaveList,
         Command::SaveListAs("Morning Drive".to_string()),
         Command::SavePreset,
@@ -352,6 +353,10 @@ fn each_command_maps_to_its_player_message() {
         Message::CatalogSearchRemote(query) => assert_eq!(query, "catalog hit"),
         other => panic!("catalog-search mapped to {other:?}"),
     }
+    assert!(matches!(
+        Command::ClearSearch.message(),
+        Message::ClearSearch
+    ));
     assert!(matches!(
         Command::SaveList.message(),
         Message::ToggleSaveList
@@ -1334,6 +1339,7 @@ fn an_unknown_or_malformed_line_is_refused() {
         "back-10 now",
         "forward-10 3",
         "back now",
+        "clear-search now",
         "reload-library now",
         "save-list now",
         "save-preset now",
@@ -1400,6 +1406,7 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok back-10\n", &Command::BackTen), None);
     assert_eq!(refusal("ok forward-10\n", &Command::ForwardTen), None);
     assert_eq!(refusal("ok back\n", &Command::Back), None);
+    assert_eq!(refusal("ok clear-search\n", &Command::ClearSearch), None);
     assert_eq!(
         refusal("ok reload-library\n", &Command::ReloadLibrary),
         None

@@ -67,6 +67,7 @@ impl Command {
             Self::RenameList(name) => format!("rename-list {name}"),
             Self::Search(query) => format!("search {query}"),
             Self::CatalogSearch(query) => format!("catalog-search {query}"),
+            Self::ClearSearch => "clear-search".to_string(),
             Self::SaveList => "save-list".to_string(),
             Self::SaveListAs(name) => format!("save-list-as {name}"),
             Self::SavePreset => "save-preset".to_string(),

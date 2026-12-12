@@ -208,6 +208,11 @@ pub enum Command {
     /// Search the Apple Music catalog for a query and show the matches, like
     /// the `Search catalog` button.
     CatalogSearch(String),
+    /// Empty the library search box, like the `Clear` button beside it: with a
+    /// search showing it also leaves the search exactly as `Back` does, and
+    /// with none showing it changes only the box text. It fetches nothing and
+    /// touches no other list, selection, or playback.
+    ClearSearch,
     /// Toggle the Save list naming panel, like Ctrl+S, the browse row's
     /// `Save list` button, and the row context menu's `Save list`.
     SaveList,

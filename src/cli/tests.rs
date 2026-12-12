@@ -103,6 +103,10 @@ fn remote_flags_parse_to_their_commands() {
     );
     assert_eq!(run(&["--back"]), CliAction::Remote(Command::Back));
     assert_eq!(
+        run(&["--clear-search"]),
+        CliAction::Remote(Command::ClearSearch)
+    );
+    assert_eq!(
         run(&["--reload-library"]),
         CliAction::Remote(Command::ReloadLibrary)
     );
@@ -1389,6 +1393,13 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         run(&["--back", "artists"]),
         CliAction::ExtraArgument {
             flag: "--back".into(),
+            extra: "artists".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--clear-search", "artists"]),
+        CliAction::ExtraArgument {
+            flag: "--clear-search".into(),
             extra: "artists".into(),
         }
     );

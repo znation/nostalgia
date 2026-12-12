@@ -112,6 +112,7 @@ impl Command {
             Self::RenameList(name) => Message::RenameSelectedSavedListTo(name.clone()),
             Self::Search(query) => Message::SearchRemote(query.clone()),
             Self::CatalogSearch(query) => Message::CatalogSearchRemote(query.clone()),
+            Self::ClearSearch => Message::ClearSearch,
             Self::SaveList => Message::ToggleSaveList,
             Self::SaveListAs(name) => Message::SaveListAsRemote(name.clone()),
             Self::SavePreset => Message::ToggleSavePreset,

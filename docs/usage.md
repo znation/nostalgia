@@ -168,7 +168,9 @@ song you do not own can be found and played like any other row; it needs an Appl
 (signed out, it reports that instead of results). A `Clear` button beside the search box empties
 the typed query; when a search is showing it
 also returns to the artists list exactly as Back does, and otherwise it changes only the box's
-text. The Artists list also has `All Songs`, `All Albums`, `Playlists`, `Genres`, `Years`, `Composers`, `Recently Added`, and `Recently Played` buttons in one row: the first
+text. `nostalgia --clear-search` runs the same Clear from the command line: with a search
+showing it empties the query and returns to Artists exactly as Back and the Clear button do, and
+otherwise it changes only the box's text, fetching nothing and changing no other list or playback. The Artists list also has `All Songs`, `All Albums`, `Playlists`, `Genres`, `Years`, `Composers`, `Recently Added`, and `Recently Played` buttons in one row: the first
 opens a flat list of every song in the library, whose rows play like any other song row, the
 second opens a flat list of every album, sorted by album title then artist ignoring case, whose rows open that album's songs, the third opens a
 flat list of every playlist, whose rows open that playlist's songs (the song lists you saved with
@@ -980,8 +982,8 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--balance <0-100>`, `--balance-left`, `--balance-right`,
 `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
 `--visualizer <spectrum|scope|off>`, `--play-url <url>`, `--bookmark <url>`, `--open-list <name>`,
-`--add-to-list <name>`, `--add-all-to-list <name>`, `--add-album-to-list <name>`, `--rename-list <name>`, `--search <query>`, and
-`--catalog-search <query>` each
+`--add-to-list <name>`, `--add-all-to-list <name>`, `--add-album-to-list <name>`, `--rename-list <name>`, `--search <query>`,
+`--catalog-search <query>`, and `--clear-search` each
 send one command and exit with status 0. `--quit` also takes no argument: it exits the
 running player through the title bar's `✕` close path, after the player's `ok quit` reply
 is written, so a script that started a player can stop it without a PID. When no

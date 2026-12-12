@@ -200,6 +200,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "back-10" => Command::BackTen,
         "forward-10" => Command::ForwardTen,
         "back" => Command::Back,
+        "clear-search" => Command::ClearSearch,
         "reload-library" => Command::ReloadLibrary,
         "shade" => Command::Shade,
         "unshade" => Command::Unshade,

@@ -35,6 +35,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--back-10" => CliAction::Remote(Command::BackTen),
         "--forward-10" => CliAction::Remote(Command::ForwardTen),
         "--back" => CliAction::Remote(Command::Back),
+        "--clear-search" => CliAction::Remote(Command::ClearSearch),
         "--reload-library" => CliAction::Remote(Command::ReloadLibrary),
         "--shade" => CliAction::Remote(Command::Shade),
         "--unshade" => CliAction::Remote(Command::Unshade),

@@ -48,7 +48,7 @@ Remote control (sent to the running player):
   --add-all-to-list <name>
   --add-album-to-list <name>
   --rename-list <name>
-  --search <query>, --catalog-search <query>
+  --search <query>, --catalog-search <query>, --clear-search
 
 Environment:
   APPLE_MUSIC_DEVELOPER_TOKEN  Starts MusicKit sign-in when set
