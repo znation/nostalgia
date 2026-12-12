@@ -6024,8 +6024,8 @@ playlist_songs, show_group_songs}, switch_view}`,
 - `a_rename_success_for_a_removed_playlist_id_schedules_nothing` (in `src/ui/tests/saved_list_remote_rename_tests.rs`)
 - `a_rename_success_after_sign_out_schedules_nothing` (in `src/ui/tests/saved_list_remote_rename_tests.rs`)
 - `rename_failure_report_names_the_list_and_cause` (in `src/ui/tests/saved_list_remote_rename_tests.rs`)
-- `add_playlist_tracks_posts_through_the_rest_library_when_signed_in` (in `src/apple_music/tests/browse_rest.rs`)
-- `add_playlist_tracks_without_a_session_is_an_auth_error_and_issues_no_request` (in `src/apple_music/tests/browse_rest.rs`)
+- `add_playlist_tracks_posts_through_the_rest_library_when_signed_in` (in `src/apple_music/tests/browse_rest_playlist_writes.rs`)
+- `add_playlist_tracks_without_a_session_is_an_auth_error_and_issues_no_request` (in `src/apple_music/tests/browse_rest_playlist_writes.rs`)
 - `add_playlist_tracks_body_carries_the_ids_in_order` (in `src/apple_music/rest/tests/playlist_writes.rs`)
 - `add_playlist_tracks_posts_to_the_encoded_playlist_tracks_endpoint` (in `src/apple_music/rest/tests/playlist_writes.rs`)
 - `add_playlist_tracks_reports_an_auth_failure_without_retrying` (in `src/apple_music/rest/tests/playlist_writes.rs`)
@@ -6118,8 +6118,8 @@ playlist_songs, show_group_songs}, switch_view}`,
 - `delete_playlist_deletes_the_encoded_library_playlist_endpoint` (in `src/apple_music/rest/tests/playlist_writes.rs`)
 - `delete_playlist_reports_an_auth_failure_without_retrying` (in `src/apple_music/rest/tests/playlist_writes.rs`)
 - `delete_playlist_surfaces_a_transport_failure_verbatim` (in `src/apple_music/rest/tests/playlist_writes.rs`)
-- `delete_playlist_deletes_through_the_rest_library_when_signed_in` (in `src/apple_music/tests/browse_rest.rs`)
-- `delete_playlist_without_a_session_is_an_auth_error_and_issues_no_request` (in `src/apple_music/tests/browse_rest.rs`)
+- `delete_playlist_deletes_through_the_rest_library_when_signed_in` (in `src/apple_music/tests/browse_rest_playlist_writes.rs`)
+- `delete_playlist_without_a_session_is_an_auth_error_and_issues_no_request` (in `src/apple_music/tests/browse_rest_playlist_writes.rs`)
 - `a_delete_carries_the_tokens_and_no_body` (in `src/apple_music/rest/tests/transport.rs`)
 
 ## Transient panel dismissal
