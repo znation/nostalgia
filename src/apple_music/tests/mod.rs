@@ -445,6 +445,8 @@ mod browse_rest_playlist_writes;
 
 mod song_resolution;
 
+mod recently_added_and_played;
+
 mod play_track;
 
 mod play_url;
