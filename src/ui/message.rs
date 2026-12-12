@@ -863,6 +863,20 @@ pub(crate) enum Message {
         song_id: String,
         result: Result<(), crate::apple_music::AppleMusicError>,
     },
+    // The settled background replacement of the saved list `name`'s Apple
+    // Music copy after a song removal shortened it. The local removal already
+    // committed, and `ids` are the remaining stored ids the create carried.
+    // The handler records the reply's new id only while that list still holds
+    // exactly `ids` and `saved_playlist_remotes` still maps the name to
+    // `old_id`; a superseded reply stores nothing and removes the copy it
+    // created. Carries no epoch: the list's own contents and recorded id are
+    // the state the reply is checked against.
+    SavedListRemovalSynced {
+        name: String,
+        ids: Vec<String>,
+        old_id: String,
+        result: Result<String, crate::apple_music::AppleMusicError>,
+    },
     // The settled background rename of the saved list `name`'s Apple Music
     // copy, which named the remote playlist `playlist_id`. The local rename
     // already happened, the remote id already moved to the new name, and the

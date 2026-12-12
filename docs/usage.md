@@ -253,7 +253,12 @@ row, not a search result over it — the deletion also drops the song's first st
 saved list in place, keeping the list's name, stored position, and the order of its surviving ids,
 and the next settings save carries the shortened list, so reopening the list and the next launch
 show it shortened; a duplicated id loses one occurrence, and deleting the last song removes the
-now-empty saved list and its Playlists row. On every other source — an album's, a library
+now-empty saved list and its Playlists row. When signed in and that list has a recorded Apple
+Music copy, the deletion also replaces that remote copy with one holding the surviving ids in
+stored order: the replacement is created first and then the old copy is removed, so the list keeps
+one current copy. A failed request is logged and leaves the shortened local list and the old remote
+copy as they were, and deleting the list's last song removes the local list while leaving its remote
+copy untouched. On every other source — an album's, a library
 playlist's, a genre's, a year's, a composer's, search results, All Songs, Recently Played — the
 deletion touches only the showing list, and the sorted order composes with it so Back-style
 restores still return library order minus the deleted row; refetching or reopening such a list

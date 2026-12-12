@@ -378,3 +378,114 @@ pub(in crate::ui) fn remove_saved_list_duplicates(player: &mut WinampPlayer, nam
     sync_saved_playlist_row_count(player, name);
     true
 }
+
+/// The mirrored removal's Apple Music half as a task: replace the saved list
+/// `name`'s remote copy with one holding the surviving stored ids, the same
+/// create-then-delete sequence [`sync_into`] and [`save_list_synced`] use for
+/// a re-save. A removal that left the list empty removed the saved list, so
+/// there is no replacement to make. Signed out, a list the removal already
+/// dropped, and an unmirrored list (no recorded remote id) all schedule
+/// nothing; the local removal stands either way.
+pub(in crate::ui) fn resync_after_saved_list_removal(
+    player: &mut WinampPlayer,
+    name: &str,
+) -> Task<Message> {
+    if player.apple_music_service.session().is_none() {
+        return Task::none();
+    }
+    let Some(index) = saved_playlist_index(player, name) else {
+        return Task::none();
+    };
+    let stored = player.saved_playlists[index].name.clone();
+    let ids = player.saved_playlists[index].song_ids.clone();
+    if ids.is_empty() {
+        return Task::none();
+    }
+    let Some(old_id) = player.saved_playlist_remotes.get(&stored).cloned() else {
+        return Task::none();
+    };
+    let request_name = stored.clone();
+    let request_ids = ids.clone();
+    query_into(
+        &player.apple_music_service,
+        move |service| async move { service.create_playlist(&request_name, &request_ids).await },
+        move |result| Message::SavedListRemovalSynced {
+            name: stored,
+            ids,
+            old_id,
+            result,
+        },
+    )
+}
+
+/// The replacement removal's create settled: record the new id and remove the
+/// old copy, but only while the reply still describes the current list. A
+/// failure is logged through [`removal_sync_failure_report`] and changes no
+/// state, leaving the shortened local list and the old remote copy as they
+/// were. A success is applied only while a saved list still carries `name`
+/// with exactly `ids` and `saved_playlist_remotes` still maps that name to
+/// `old_id`: a list deleted, emptied by another removal, or renamed away, a
+/// later removal that changed the ids, and a save that replaced the recorded
+/// id all make the reply stale. A stale success stores nothing and removes the
+/// copy it created through the same [`Message::SaveListOldCopyRemoved`] report,
+/// so a superseded create leaves no extra copy behind; the new id is recorded
+/// before the old copy's delete runs, exactly like a re-save.
+pub(in crate::ui) fn saved_list_removal_synced(
+    player: &mut WinampPlayer,
+    name: &str,
+    ids: &[String],
+    old_id: &str,
+    result: Result<String, AppleMusicError>,
+) -> Task<Message> {
+    let new_id = match result {
+        Ok(id) => id,
+        Err(err) => {
+            eprintln!("{}", removal_sync_failure_report(name, &err));
+            return Task::none();
+        }
+    };
+    let still_current = saved_playlist_index(player, name)
+        .is_some_and(|index| player.saved_playlists[index].song_ids == ids)
+        && player.saved_playlist_remotes.get(name).map(String::as_str) == Some(old_id);
+    if !still_current {
+        let delete_id = new_id.clone();
+        let report_id = new_id;
+        let stored_name = name.to_string();
+        return query_into(
+            &player.apple_music_service,
+            move |service| async move { service.delete_playlist(&delete_id).await },
+            move |result| Message::SaveListOldCopyRemoved {
+                name: stored_name,
+                old_id: report_id,
+                result,
+            },
+        );
+    }
+    player
+        .saved_playlist_remotes
+        .insert(name.to_string(), new_id.clone());
+    if new_id == old_id {
+        return Task::none();
+    }
+    let delete_id = old_id.to_string();
+    let report_id = old_id.to_string();
+    let stored_name = name.to_string();
+    query_into(
+        &player.apple_music_service,
+        move |service| async move { service.delete_playlist(&delete_id).await },
+        move |result| Message::SaveListOldCopyRemoved {
+            name: stored_name,
+            old_id: report_id,
+            result,
+        },
+    )
+}
+
+/// Formats the removal sync's failure report: names the saved list and the
+/// underlying error, the removal twin of [`sync_failure_report`]. Pure, so the
+/// contract is testable without capturing stderr.
+pub(in crate::ui) fn removal_sync_failure_report(name: &str, err: &AppleMusicError) -> String {
+    format!(
+        "updating the Apple Music copy of saved playlist {name:?} after a removal failed: {err}"
+    )
+}

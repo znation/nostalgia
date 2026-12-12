@@ -790,7 +790,15 @@ position, and the order of its surviving ids; removing the list's last song remo
 saved list and its Playlists sentinel row, since an empty id list is not persisted. That is the
 one removal that persists: the shared persist sweep's next save carries the shortened
 `user_playlist=` line, so reopening the saved list and the next launch show the shortened list.
-Every other origin — an album's, a library playlist's, a genre's, a year's, a composer's, a
+When that list is signed in with a recorded Apple Music copy, the same Delete also replaces the
+remote copy through `save_list::resync_after_saved_list_removal`: it creates a playlist holding the
+surviving ids in stored order, and `save_list::saved_list_removal_synced` records the new id and
+removes the old copy only while the list still holds those ids and
+`saved_playlist_remotes` still maps it to the old id; a superseded reply stores nothing and removes
+the copy it created, so the list keeps one current copy. A failed create is logged through
+`save_list::removal_sync_failure_report` and leaves the shortened local list and the old remote copy
+as they were; a signed-out list, an unmirrored list, and removing the list's last song (which drops
+the list) send no request and leave the remote copy alone. Every other origin — an album's, a library playlist's, a genre's, a year's, a composer's, a
 search result over a saved list, All Songs, Recently Played — removes only the showing row and
 changes no `saved_playlists` entry. It is a no-op returning `false`: with no selection, on a
 loading or failed list, on an empty list (or a defensively out-of-range selection, which
@@ -838,6 +846,8 @@ showing rows and leaves every saved list's ids intact. Like Delete and Clear it 
 `src/ui/browse/ordering.rs`,
 `save_list::remove_saved_list_song` and `save_list::remove_saved_list_duplicates` in
 `src/ui/handlers/save_list/manage.rs`,
+`save_list::resync_after_saved_list_removal`, `save_list::saved_list_removal_synced`,
+and `save_list::removal_sync_failure_report` in `src/ui/handlers/save_list/manage.rs`,
 `browse::ordering::remove_selected`,
 `browse::ordering::remove_all`, and `browse::ordering::remove_duplicates` in
 `src/ui/handlers/browse/ordering.rs` (routed from
@@ -880,6 +890,12 @@ withholds the clear from every other modifier combination, Control without Shift
 - `deleting_the_last_song_removes_the_empty_saved_list_and_its_playlists_row` (in `src/ui/tests/removal_tests.rs`)
 - `clearing_a_saved_lists_songs_remains_one_shot` (in `src/ui/tests/removal_tests.rs`)
 - `deleting_a_row_outside_a_saved_list_leaves_saved_lists_untouched` (in `src/ui/tests/removal_tests.rs`)
+- `deleting_a_song_from_a_mirrored_saved_list_replaces_its_apple_music_copy` (in `src/ui/tests/save_list_tests.rs`)
+- `a_delete_on_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
+- `a_failed_removal_resync_keeps_the_old_remote_id` (in `src/ui/tests/save_list_tests.rs`)
+- `a_removal_resync_whose_remote_id_changed_removes_its_new_copy` (in `src/ui/tests/save_list_tests.rs`)
+- `deleting_a_lists_last_song_sends_no_apple_music_request` (in `src/ui/tests/save_list_tests.rs`)
+- `removal_sync_failure_report_names_the_list_and_cause` (in `src/ui/tests/save_list_tests.rs`)
 - `remove_duplicates_keeps_the_first_copy_and_drops_the_rest` (in `src/ui/tests/removal_tests.rs`)
 - `remove_duplicates_is_a_noop_outside_the_songs_view_and_without_duplicates` (in `src/ui/tests/removal_tests.rs`)
 - `remove_duplicates_of_a_saved_lists_songs_drops_the_repeated_ids` (in `src/ui/tests/removal_tests.rs`)
@@ -4778,13 +4794,22 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   the order of its surviving ids. A duplicated id loses one occurrence; removing the last song
   removes the whole saved list and its Playlists sentinel row, since an empty id list is not
   persisted. The shared persist sweep stores the shortened `user_playlist=` line, so reopening
-  the list and the next launch show the shortened list. A search result over the list, every
-  other origin, and Ctrl+Shift+Delete leave every saved list's ids untouched.
+  the list and the next launch show the shortened list. When the list is signed in with a
+  recorded Apple Music copy, the same Delete also replaces that remote copy through
+  `resync_after_saved_list_removal`: one create holds the surviving ids in stored order, and
+  `saved_list_removal_synced` records the reply's new id and removes the old copy only while the
+  list still holds those ids and `saved_playlist_remotes` still maps the name to the old id; a
+  superseded reply stores nothing and removes the copy it created, so the list keeps one current
+  copy. A failed create is logged through `removal_sync_failure_report` and leaves the shortened
+  local list and the old remote copy as they were; a signed-out list, an unmirrored list, and a
+  removal that drops the list send no request and leave the remote copy alone. A search result
+  over the list, every other origin, and Ctrl+Shift+Delete leave every saved list's ids untouched.
 
 **Enforced by.** `Settings::saved_playlists` and `Settings::saved_playlist_remotes` (with their
 `set_` setters) and `settings::text`'s `user_playlist` and `user_playlist_remote` line handling
 (`parse_user_playlist`, `parse_user_playlist_remote`, capped by `parse_ids_capped`),
 `wire::parse_created_playlist_id`, `WinampPlayer::saved_playlist_remotes`,
+`Message::SavedListRemovalSynced`,
 `AppleMusicService::delete_playlist`, `RestLibrary::delete_playlist`,
 `HttpTransport::delete`, `AppleMusicService::add_playlist_tracks`,
 `RestLibrary::add_playlist_tracks`, `wire::add_playlist_tracks_body`,
@@ -4793,6 +4818,7 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 `naming::checked_name`, `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
 sync_into, save_list_synced, save_list_old_copy_removed, remote_copy_removal_report,
 sync_failure_report, append_into, saved_list_append_synced, append_failure_report,
+resync_after_saved_list_removal, saved_list_removal_synced, removal_sync_failure_report,
 rename_remote, saved_list_renamed, rename_failure_report,
 delete_list_submitted,
 delete_selected_saved_list, move_selected_saved_list, rename_list_selected,
@@ -4887,6 +4913,12 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `deleting_the_last_song_removes_the_empty_saved_list_and_its_playlists_row` (in `src/ui/tests/removal_tests.rs`)
 - `clearing_a_saved_lists_songs_remains_one_shot` (in `src/ui/tests/removal_tests.rs`)
 - `deleting_a_row_outside_a_saved_list_leaves_saved_lists_untouched` (in `src/ui/tests/removal_tests.rs`)
+- `deleting_a_song_from_a_mirrored_saved_list_replaces_its_apple_music_copy` (in `src/ui/tests/save_list_tests.rs`)
+- `a_delete_on_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
+- `a_failed_removal_resync_keeps_the_old_remote_id` (in `src/ui/tests/save_list_tests.rs`)
+- `a_removal_resync_whose_remote_id_changed_removes_its_new_copy` (in `src/ui/tests/save_list_tests.rs`)
+- `deleting_a_lists_last_song_sends_no_apple_music_request` (in `src/ui/tests/save_list_tests.rs`)
+- `removal_sync_failure_report_names_the_list_and_cause` (in `src/ui/tests/save_list_tests.rs`)
 - `the_save_list_button_lays_out_in_the_nav_row` (in `src/ui/tests/save_list_tests.rs`)
 - `delete_list_submitted_removes_the_named_saved_list` (in `src/ui/tests/save_list_tests.rs`)
 - `delete_list_submitted_refuses_blank_colon_line_break_and_unknown_names` (in `src/ui/tests/save_list_tests.rs`)

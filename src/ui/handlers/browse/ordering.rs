@@ -20,7 +20,9 @@ use crate::ui::message::{SortField, SortOrder};
 use crate::ui::{CurrentView, Message, SongsOrigin, WinampPlayer};
 
 use super::super::restore_window_before;
-use super::super::save_list::{remove_saved_list_duplicates, remove_saved_list_song};
+use super::super::save_list::{
+    remove_saved_list_duplicates, remove_saved_list_song, resync_after_saved_list_removal,
+};
 use super::{ShowingList, scroll, showing_list};
 
 /// The Name row every browse level offers.
@@ -246,7 +248,11 @@ pub(in crate::ui) fn randomize_browse(player: &mut WinampPlayer) -> Task<Message
 /// the next launch show the shortened list. A search result over a saved list,
 /// and every other origin (an album's, a library playlist's, a genre's, a
 /// year's, a composer's, All Songs, Recently Played), removes only the showing
-/// row and leaves every saved list intact.
+/// row and leaves every saved list intact. A signed-in list with a recorded
+/// Apple Music copy also replaces that remote copy through
+/// [`resync_after_saved_list_removal`], so the list keeps one current copy
+/// after the delete; a signed-out, unmirrored, or last-song removal schedules
+/// no request.
 pub(in crate::ui) fn remove_selected(player: &mut WinampPlayer) -> Task<Message> {
     if player.current_view != CurrentView::Songs {
         return Task::none();
@@ -269,8 +275,10 @@ pub(in crate::ui) fn remove_selected(player: &mut WinampPlayer) -> Task<Message>
     if !player.songs.remove_selected_row() {
         return Task::none();
     }
-    if let (Some(name), Some(song_id)) = (saved_list, song_id) {
-        remove_saved_list_song(player, &name, &song_id);
+    if let (Some(name), Some(song_id)) = (saved_list, song_id)
+        && remove_saved_list_song(player, &name, &song_id)
+    {
+        return resync_after_saved_list_removal(player, &name);
     }
     Task::none()
 }
