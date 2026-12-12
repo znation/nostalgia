@@ -184,6 +184,38 @@ fn parse_http_request_rejects_a_malformed_content_length() {
     assert_eq!(error.to_string(), "the Content-Length is not a number");
 }
 
+// RFC 7230's `Content-Length` value is `1*DIGIT`, but Rust's integer parser
+// accepts a leading sign. A signed value must be refused as malformed rather
+// than parsed into a body boundary the sender did not write.
+#[test]
+fn parse_http_request_rejects_a_signed_content_length() {
+    for length in ["+4", "-1"] {
+        let raw = format!(
+            "POST /token HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: {length}\r\n\r\nbody"
+        );
+
+        let error = http::parse_http_request(raw.as_bytes())
+            .err()
+            .unwrap_or_else(|| panic!("a signed Content-Length {length:?} must be refused"));
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert_eq!(error.to_string(), "the Content-Length is not a number");
+    }
+}
+
+// A digit-only value too large for the platform's `usize` is malformed in a
+// different way from a non-number, so the report says which instead of calling
+// a numeric length "not a number".
+#[test]
+fn parse_http_request_reports_an_unrepresentable_content_length() {
+    let raw = b"POST /token HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 999999999999999999999999999999999999999999\r\n\r\n";
+
+    let error = http::parse_http_request(raw)
+        .err()
+        .expect("an unrepresentable Content-Length must be refused");
+    assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+    assert_eq!(error.to_string(), "the Content-Length is too large");
+}
+
 #[test]
 fn parse_http_request_rejects_conflicting_content_lengths() {
     let raw = b"POST /token HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 4\r\nContent-Length: 5\r\n\r\nhello";

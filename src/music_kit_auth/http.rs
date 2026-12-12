@@ -179,10 +179,17 @@ pub(super) fn parse_http_request(buffer: &[u8]) -> io::Result<Option<HttpRequest
             if name.eq_ignore_ascii_case("transfer-encoding") {
                 return Err(refused("Transfer-Encoding is not supported"));
             } else if name.eq_ignore_ascii_case("content-length") {
-                let parsed = value
-                    .trim()
+                // RFC 7230's field value is `1*DIGIT`: Rust's integer parser
+                // would also accept a leading `+`, so reject every non-digit
+                // before parsing instead of letting a signed length through as
+                // a body boundary the sender did not write.
+                let raw = value.trim();
+                if raw.is_empty() || !raw.bytes().all(|byte| byte.is_ascii_digit()) {
+                    return Err(refused("the Content-Length is not a number"));
+                }
+                let parsed = raw
                     .parse()
-                    .map_err(|_| refused("the Content-Length is not a number"))?;
+                    .map_err(|_| refused("the Content-Length is too large"))?;
                 content_length = Some(repeated_header(
                     content_length,
                     parsed,

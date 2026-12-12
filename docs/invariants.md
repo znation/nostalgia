@@ -6240,9 +6240,11 @@ and parses the request from the bytes received so far, so polling a silent peer 
 yet" instead of waiting for it; `serve_pending` drops a connection whose budget is spent.
 The request parser refuses any `Transfer-Encoding`, since it does not decode transfer codings
 and must not interpret the body using a competing `Content-Length` boundary. It refuses a
-malformed `Content-Length` instead of treating an ambiguous body boundary as an empty body, and
-refuses repeated `Content-Length` headers when they declare different body sizes while accepting
-identical trimmed values. Repeated `Host` headers are preserved when their trimmed values agree
+malformed `Content-Length` instead of treating an ambiguous body boundary as an empty body: the
+value must be one or more ASCII digits (a leading `+` is refused), and a digit-only value too
+large for `usize` is reported as too large. It also refuses repeated `Content-Length` headers
+when they declare different body sizes while accepting identical trimmed values. Repeated `Host`
+headers are preserved when their trimmed values agree
 and refused when they conflict, so the DNS-rebinding guard never depends on which conflicting
 value the parser happened to see last.
 The request-size cap (`http::MAX_REQUEST_BYTES`) bounds the bytes the server will buffer: the
@@ -6272,6 +6274,8 @@ control character.
 - `the_reader_preserves_a_partial_body_between_polls` (in `src/music_kit_auth/tests/http_request.rs`)
 - `the_reader_finds_a_header_terminator_split_across_polls` (in `src/music_kit_auth/tests/http_request.rs`)
 - `parse_http_request_rejects_a_malformed_content_length` (in `src/music_kit_auth/tests/http_request.rs`)
+- `parse_http_request_rejects_a_signed_content_length` (in `src/music_kit_auth/tests/http_request.rs`)
+- `parse_http_request_reports_an_unrepresentable_content_length` (in `src/music_kit_auth/tests/http_request.rs`)
 - `parse_http_request_rejects_conflicting_content_lengths` (in `src/music_kit_auth/tests/http_request.rs`)
 - `parse_http_request_accepts_identical_repeated_content_lengths` (in `src/music_kit_auth/tests/http_request.rs`)
 - `parse_http_request_rejects_conflicting_host_headers` (in `src/music_kit_auth/tests/http_request.rs`)
