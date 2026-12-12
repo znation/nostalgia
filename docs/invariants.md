@@ -5316,7 +5316,10 @@ reader to fix the wrong argument. Both messages echo the offending argument thro
 `unrecognized_text`, which `Debug`-escapes it, so a control character (a newline that would forge a
 second output line, an escape sequence) or a Unicode format character in an argument cannot
 rewrite the terminal or split the message, which stays two lines. A non-UTF-8 argument is reported lossily
-rather than panicking, because `main` reads `std::env::args_os()`. A remote-control command's
+rather than panicking, because `main` reads `std::env::args_os()`. The parser's flag vocabulary and
+`ipc::protocol::parse_line`'s command vocabulary are cross-checked: every long flag except
+`--help` and `--version` names a wire command, and every wire command names one of those flags, so
+a remote flag cannot be added to one side alone. A remote-control command's
 failure line distinguishes three cases: a socket path this account does not control (its directory
 is another account's or writable/searchable by group or other, or the socket file is a symlink or
 another account's), reported as a refusal to use the destination; a socket no player answered (the
@@ -5743,6 +5746,7 @@ no CLI flags.
 - `a_search_line_without_a_query_is_refused` (in `src/ipc/tests.rs`)
 - `remote_search_submits_the_query_like_the_search_box` (in `src/ui/tests/search_tests.rs`)
 - `remote_catalog_search_submits_the_query_like_the_catalog_button` (in `src/ui/tests/search_tests.rs`)
+- `the_parser_and_wire_protocol_name_the_same_commands` (in `src/cli.rs`)
 
 **History.** An extra argument after a recognized flag was reported as unrecognized until
 2026-12-04: `nostalgia --help --version` told the reader `--version` was an unrecognized argument

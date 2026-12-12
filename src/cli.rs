@@ -727,6 +727,48 @@ pub(crate) mod inventory {
         parser_flags(include_str!("cli.rs"))
     }
 
+    /// Every wire command name in `text`, read from the two shapes
+    /// `ipc::protocol::parse_line` spells one in: a match arm's leading
+    /// `"name" =>` literal, and a whole-remainder command's
+    /// `remainder_argument(trimmed, "name", …)` literal.
+    ///
+    /// The doc comment above the function and its error strings are prose, and
+    /// a remainder call's argument noun (such as `"query"`) is not a command,
+    /// so neither shape's other terms are read.
+    pub(crate) fn wire_commands_in(text: &str) -> BTreeSet<String> {
+        let remainder_marker = "remainder_argument(trimmed, \"";
+        let mut commands = BTreeSet::new();
+        for line in text.lines() {
+            let line = line.trim_start();
+            if let Some(rest) = line.split_once(remainder_marker).map(|(_, rest)| rest) {
+                if let Some((name, _)) = rest.split_once('"') {
+                    commands.insert(name.to_string());
+                }
+                continue;
+            }
+            let Some(rest) = line.strip_prefix('"') else {
+                continue;
+            };
+            if let Some((name, _)) = rest
+                .split_once('"')
+                .filter(|(_, tail)| tail.trim_start().starts_with("=>"))
+            {
+                commands.insert(name.to_string());
+            }
+        }
+        commands
+    }
+
+    /// The wire commands `ipc::protocol::parse_line` accepts, read from its
+    /// function body in `src/ipc/protocol.rs`.
+    pub(crate) fn wire_accepted() -> BTreeSet<String> {
+        let source = include_str!("ipc/protocol.rs");
+        let Some(start) = source.find("pub fn parse_line(") else {
+            return BTreeSet::new();
+        };
+        wire_commands_in(&source[start..])
+    }
+
     #[test]
     fn flags_in_reads_long_flags_once_each_and_skips_short_spellings() {
         let text = "  --play, --pause\n  -h, -V\n  --volume <0-100>\n  --play\n";
@@ -754,6 +796,54 @@ pub(crate) mod inventory {
         assert_eq!(
             parser_flags(source).into_iter().collect::<Vec<_>>(),
             vec!["--catalog-search", "--play", "--search"]
+        );
+    }
+
+    #[test]
+    fn wire_commands_in_reads_command_literals_and_skips_prose() {
+        let source = concat!(
+            "/// `doc-command` is only prose.\n",
+            "pub fn parse_line() {\n",
+            "    if let Some(result) = remainder_argument(trimmed, \"open-list\", \"saved list name\", Command::OpenList) {\n",
+            "        return result;\n",
+            "    }\n",
+            "    let command = match name {\n",
+            "        \"play\" => Command::Play,\n",
+            "        \"move-row-up\" => Command::MoveRowUp,\n",
+            "        other => return Err(format!(\"unknown command {other:?}\")),\n",
+            "    };\n",
+            "}\n",
+        );
+        assert_eq!(
+            wire_commands_in(source).into_iter().collect::<Vec<_>>(),
+            vec!["move-row-up", "open-list", "play"]
+        );
+    }
+
+    #[test]
+    fn the_parser_and_wire_protocol_name_the_same_commands() {
+        let mut parser = accepted();
+        for local_only in ["--help", "--version"] {
+            parser.remove(local_only);
+        }
+        let parser: BTreeSet<String> = parser
+            .into_iter()
+            .map(|flag| flag.trim_start_matches("--").to_string())
+            .collect();
+        let wire = wire_accepted();
+        assert!(
+            !wire.is_empty(),
+            "the wire scan found no commands in src/ipc/protocol.rs"
+        );
+        let flags_without_wire: Vec<String> = parser.difference(&wire).cloned().collect();
+        assert!(
+            flags_without_wire.is_empty(),
+            "src/cli.rs accepts remote flags with no wire command: {flags_without_wire:?}"
+        );
+        let wire_without_flags: Vec<String> = wire.difference(&parser).cloned().collect();
+        assert!(
+            wire_without_flags.is_empty(),
+            "src/ipc/protocol.rs accepts commands with no CLI flag: {wire_without_flags:?}"
         );
     }
 
