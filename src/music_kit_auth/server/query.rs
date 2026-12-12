@@ -98,3 +98,103 @@ fn hex_value(byte: u8) -> Option<u8> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The page query and the callback body share this split. A field without an
+    // `=` names nothing, so skipping it must not swallow the pairs after it.
+    #[test]
+    fn form_pairs_skips_a_pair_without_an_equals_sign() {
+        let pairs: Vec<_> = form_pairs("state=abc&broken&userToken=x.y.z&empty=").collect();
+        assert_eq!(
+            pairs,
+            vec![("state", "abc"), ("userToken", "x.y.z"), ("empty", "")]
+        );
+    }
+
+    // A form value may itself contain `=`, so only the first one separates the
+    // name from the value; splitting on every `=` would truncate it.
+    #[test]
+    fn form_pairs_keeps_every_character_after_the_first_equals_sign() {
+        let pairs: Vec<_> = form_pairs("token=a=b").collect();
+        assert_eq!(pairs, vec![("token", "a=b")]);
+    }
+
+    // The body and query use form-urlencoded syntax: `+` is a space, a `%XX`
+    // escape decodes through its hex pair, and a multi-byte UTF-8 value decodes
+    // from its escaped bytes as one character.
+    #[test]
+    fn percent_decode_turns_plus_into_space_and_decodes_hex_escapes() {
+        assert_eq!(percent_decode("hello+world"), "hello world");
+        assert_eq!(percent_decode("%41%42%43"), "ABC");
+        assert_eq!(percent_decode("%2b%2B"), "++");
+        assert_eq!(percent_decode("caf%C3%A9"), "café");
+    }
+
+    // An escape must be complete and hex; anything else is literal text, not a
+    // dropped byte, so a malformed value survives decoding unchanged.
+    #[test]
+    fn percent_decode_leaves_a_malformed_escape_verbatim() {
+        assert_eq!(percent_decode("100%"), "100%");
+        assert_eq!(percent_decode("%4"), "%4");
+        assert_eq!(percent_decode("%zz"), "%zz");
+    }
+
+    // The nonce is a secret compared against a value any local client can
+    // choose, so only an exact same-length match may pass; a prefix or an
+    // extension must not.
+    #[test]
+    fn nonce_matches_accepts_only_an_exact_same_length_match() {
+        assert!(nonce_matches("abc123", "abc123"));
+        assert!(!nonce_matches("abc124", "abc123"));
+        assert!(!nonce_matches("abc12", "abc123"));
+        assert!(!nonce_matches("abc1234", "abc123"));
+        assert!(!nonce_matches("", "abc123"));
+    }
+
+    // The DNS-rebinding guard compares the host with the port stripped, so the
+    // browser's `127.0.0.1:{port}` passes while a look-alike, another loopback
+    // spelling, or a missing header does not.
+    #[test]
+    fn is_loopback_host_accepts_only_the_loopback_literal_with_an_optional_port() {
+        assert!(is_loopback_host(Some("127.0.0.1")));
+        assert!(is_loopback_host(Some("127.0.0.1:8080")));
+        for host in [
+            None,
+            Some(""),
+            Some("localhost"),
+            Some("127.0.0.10"),
+            Some("::1"),
+            Some("[::1]:8080"),
+            Some("evil.example"),
+        ] {
+            assert!(
+                !is_loopback_host(host),
+                "{host:?} must not count as loopback"
+            );
+        }
+    }
+
+    // The page request is served only when its query carries the flow's state
+    // nonce, in any pair position and through form decoding. A different value,
+    // a missing state, or no query at all must refuse the page.
+    #[test]
+    fn page_query_carries_nonce_requires_a_matching_state_pair() {
+        assert!(page_query_carries_nonce(Some("state=abc123"), "abc123"));
+        assert!(page_query_carries_nonce(
+            Some("x=1&state=abc123&y=2"),
+            "abc123"
+        ));
+        assert!(page_query_carries_nonce(
+            Some("state=ab%63%31%32%33"),
+            "abc123"
+        ));
+        assert!(page_query_carries_nonce(Some("state=abc+123"), "abc 123"));
+        assert!(!page_query_carries_nonce(Some("state=abc124"), "abc123"));
+        assert!(!page_query_carries_nonce(Some("state="), "abc123"));
+        assert!(!page_query_carries_nonce(Some("x=1"), "abc123"));
+        assert!(!page_query_carries_nonce(None, "abc123"));
+    }
+}
