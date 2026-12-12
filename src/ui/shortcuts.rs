@@ -70,7 +70,7 @@ pub(super) fn message_for_with(keymap: &Keymap, event: Event) -> Option<Message>
     if let Some(action) = bound_action(keymap, key, *modifiers) {
         return action_message(action);
     }
-    if suppresses_default(keymap, key, *modifiers) {
+    if suppresses_default(keymap, &event) {
         return None;
     }
     classic_message_for(event)
@@ -220,8 +220,18 @@ fn bound_action(keymap: &Keymap, key: &Key, modifiers: Modifiers) -> Option<&'st
 }
 
 /// Whether this event is one of an overridden or unbound action's old default
-/// chords, which must stop answering after the user moves that action.
-fn suppresses_default(keymap: &Keymap, key: &Key, modifiers: Modifiers) -> bool {
+/// chords, which must stop answering after the user moves that action. The
+/// classic table lets Shift ride on a letter or named key (Shift+Z steps back
+/// like Z, and Ctrl+Shift+Up moves the browse selection like Ctrl+Up), so the
+/// shifted form is swallowed with the default — but only when the classic
+/// table still sends that shifted chord to this action, which leaves Stop's
+/// Shift+V with the fade-out and Ctrl+R with Ctrl+Shift+R's shuffle. The
+/// override's own chord is skipped: it is the binding that answers now.
+fn suppresses_default(keymap: &Keymap, event: &Event) -> bool {
+    let Event::KeyPressed { key, modifiers, .. } = event else {
+        return false;
+    };
+    let modifiers = *modifiers;
     for (action, binding) in keymap.overrides() {
         let Some(definition) = ACTIONS.iter().find(|entry| entry.name == *action) else {
             continue;
@@ -232,28 +242,31 @@ fn suppresses_default(keymap: &Keymap, key: &Key, modifiers: Modifiers) -> bool 
         {
             continue;
         }
-        if definition
+        let exact = definition
             .defaults
             .iter()
-            .any(|chord| chord_matches(chord, key, modifiers))
-        {
+            .any(|chord| chord_matches(chord, key, modifiers));
+        let shifted = modifiers.shift()
+            && definition
+                .defaults
+                .iter()
+                .any(|chord| chord_matches_unshifted(chord, key, modifiers))
+            && classic_message_for(event.clone()).is_some_and(|message| {
+                // `Message` carries no `PartialEq`; every configurable action's
+                // message is a unit variant, so the discriminant is the variant.
+                action_message(action).is_some_and(|expected| {
+                    std::mem::discriminant(&expected) == std::mem::discriminant(&message)
+                })
+            });
+        if exact || shifted {
             return true;
         }
     }
     false
 }
 
-/// Whether `key` with the exact `modifiers` matches `chord`. Characters
-/// compare ignoring ASCII case (Shift's own bit still has to match), and the
-/// named keys are the ones the keysym parser accepts.
-fn chord_matches(chord: &KeyChord, key: &Key, modifiers: Modifiers) -> bool {
-    if chord.shift != modifiers.shift()
-        || chord.control != modifiers.control()
-        || chord.alt != modifiers.alt()
-        || chord.logo != modifiers.logo()
-    {
-        return false;
-    }
+/// Whether the pressed `key` is `chord`'s key, ignoring the modifiers.
+fn key_matches(chord: &KeyChord, key: &Key) -> bool {
     match chord.key {
         ChordKey::Character(expected) => matches!(
             key,
@@ -262,6 +275,29 @@ fn chord_matches(chord: &KeyChord, key: &Key, modifiers: Modifiers) -> bool {
         ),
         ChordKey::Named(name) => matches!(key, Key::Named(named) if named_matches(name, named)),
     }
+}
+
+/// Whether `key` with the exact `modifiers` matches `chord`. Characters
+/// compare ignoring ASCII case (Shift's own bit still has to match), and the
+/// named keys are the ones the keysym parser accepts.
+fn chord_matches(chord: &KeyChord, key: &Key, modifiers: Modifiers) -> bool {
+    chord.shift == modifiers.shift()
+        && chord.control == modifiers.control()
+        && chord.alt == modifiers.alt()
+        && chord.logo == modifiers.logo()
+        && key_matches(chord, key)
+}
+
+/// Whether `chord` is the unshifted form of this `key` with `modifiers`: the
+/// extra Shift is the classic table's tolerance (Shift+Z steps back like Z),
+/// so the caller decides from the classic table whether that shifted chord
+/// still belongs to this action.
+fn chord_matches_unshifted(chord: &KeyChord, key: &Key, modifiers: Modifiers) -> bool {
+    !chord.shift
+        && chord.control == modifiers.control()
+        && chord.alt == modifiers.alt()
+        && chord.logo == modifiers.logo()
+        && key_matches(chord, key)
 }
 
 fn named_matches(name: &str, named: &key::Named) -> bool {

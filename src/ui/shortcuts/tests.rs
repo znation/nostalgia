@@ -237,6 +237,75 @@ fn a_saved_chord_replaces_its_actions_default() {
 }
 
 #[test]
+fn a_moved_letter_action_swallows_its_shifted_default() {
+    let mut keymap = Keymap::default();
+    assert!(keymap.set("next", "j").is_ok());
+    assert!(
+        message_for_with(
+            &keymap,
+            key_pressed(Key::Character("b".into()), Modifiers::SHIFT)
+        )
+        .is_none(),
+        "Shift+B is the classic table's shifted form of Next, so it must stop with plain B"
+    );
+
+    // A shifted chord that the classic table sends to a different action is
+    // not the moved action's old default: Shift+V still fades after Stop moves.
+    let mut moved_stop = Keymap::default();
+    assert!(moved_stop.set("stop", "j").is_ok());
+    assert!(matches!(
+        message_for_with(
+            &moved_stop,
+            key_pressed(Key::Character("v".into()), Modifiers::SHIFT)
+        ),
+        Some(Message::FadeOutAndStop)
+    ));
+
+    // When the override itself is the shifted chord, it is the binding that
+    // answers rather than a suppressed default.
+    let mut shifted = Keymap::default();
+    assert!(shifted.set("next", "shift+b").is_ok());
+    assert!(matches!(
+        message_for_with(
+            &shifted,
+            key_pressed(Key::Character("b".into()), Modifiers::SHIFT)
+        ),
+        Some(Message::NextTrack)
+    ));
+}
+
+#[test]
+fn a_moved_named_key_action_swallows_its_shifted_default() {
+    let mut keymap = Keymap::default();
+    assert!(keymap.set("move-browse-selection-up", "ctrl+k").is_ok());
+    assert!(
+        message_for_with(
+            &keymap,
+            key_pressed(
+                Key::Named(key::Named::ArrowUp),
+                Modifiers::CTRL | Modifiers::SHIFT
+            )
+        )
+        .is_none(),
+        "Ctrl+Shift+Up is the classic table's shifted form of MoveBrowseSelectionUp"
+    );
+
+    // Ctrl+Shift+R keeps its own RandomizeBrowse action after Ctrl+R moves.
+    let mut moved_reverse = Keymap::default();
+    assert!(moved_reverse.set("reverse-browse", "ctrl+k").is_ok());
+    assert!(matches!(
+        message_for_with(
+            &moved_reverse,
+            key_pressed(
+                Key::Character("r".into()),
+                Modifiers::CTRL | Modifiers::SHIFT
+            )
+        ),
+        Some(Message::RandomizeBrowse)
+    ));
+}
+
+#[test]
 fn a_saved_preferences_chord_replaces_ctrl_p() {
     let mut keymap = Keymap::default();
     assert!(keymap.set("preferences", "ctrl+shift+k").is_ok());

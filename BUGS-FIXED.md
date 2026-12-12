@@ -5,6 +5,38 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### Rebinding a configurable action leaves its old Shift+letter chord working (found by the improve role 2026-12-11) — fixed 2026-12-11 by the bugfix role
+
+**Symptom.** After a `key-<action>` row moves or unbinds a letter action —
+say `key-next=j` — pressing Shift with the action's old letter (Shift+B for
+Next) still runs it. The Configurable keymap guarantee in
+`docs/invariants.md` says that once an action is moved its old default chord
+publishes nothing, and the classic table deliberately treats Shift plus a
+letter as the same binding (`Shift+Z` steps back like `Z`). The same leak hits
+named-key defaults the classic table also accepts with Shift, such as
+Ctrl+Shift+Up after `key-move-browse-selection-up=ctrl+k`.
+
+**Reproduce.** Put `key-next=j` in the settings file, launch, and press
+Shift+B: the next track plays instead of nothing. The Preferences key row's
+`Set` produces the same saved row, so the panel route reproduces it too.
+
+**Suspected cause.** `shortcuts::suppresses_default` compares an action's
+saved-override state against each default chord with exact modifiers, but
+`classic_message_for`'s letter and named-key arms allow Shift (and the Ctrl
+block allows it too). The unshifted default is suppressed while its shifted
+form falls through to the classic table.
+
+**Fix.** `suppresses_default` now swallows an extra Shift exactly where the
+classic table tolerates it: when the shifted event matches a moved action's
+unshifted default and `classic_message_for` still resolves that shifted chord
+to the same action. It leaves the shifted chord alone when the classic table
+sends it to a different action (Shift+V still fades out after Stop moves, and
+Ctrl+Shift+R still shuffles after Ctrl+R moves) or when the chord is the
+action's own new binding. `docs/invariants.md`'s Configurable keymap
+guarantee and Pinned by list name the shifted rule and the two tests.
+
+**Validation gap:** unclear-invariant — the guarantee said a moved action's old chord publishes nothing but not how the classic table's Shift tolerance applied, so the fix first reconstructed that rule (swallow the shifted form only when the classic table still sends it to the same action) and recorded it in `docs/invariants.md`.
+
 ### Opening the playlist or visualization window makes `--quit` panic the player on exit (found by the qa role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** With the playlist window or the visualization window opened during the session, `--quit`

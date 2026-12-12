@@ -1180,7 +1180,10 @@ binding or, with an empty value, unbind it. The action names are the settings ke
 character or a named key (`enter`, `backspace`, `delete`, `home`, `end`, `pageup`, `pagedown`,
 `up`, `down`, `left`, `right`, `f1`–`f12`) with optional `ctrl+`, `shift+`, `alt+`, and `logo+`
 prefixes. An override wins a collision with another action's untouched default, and once an
-action is moved its old default chord publishes nothing. With no rows, every classic binding
+action is moved its old default chord publishes nothing — including the classic table's
+Shift-tolerant form of that chord (Shift+B after B, Ctrl+Shift+Up after Ctrl+Up), except where
+that shifted chord is itself another action's binding (Shift+V still fades out after Stop moves,
+and Ctrl+Shift+R still shuffles after Ctrl+R moves). With no rows, every classic binding
 stays exactly as before. An unknown action, malformed keysym, or keysym another override already
 claims leaves that action with the binding it already had — its classic one unless an earlier
 row moved it — and reports the line, like every other unusable settings value, with the report
@@ -1223,6 +1226,8 @@ changed table is a new subscription.
 - `message_for_maps_l_to_the_library_panel` (in `src/ui/shortcuts/tests.rs`)
 - `a_saved_library_panel_chord_replaces_l` (in `src/ui/shortcuts/tests.rs`)
 - `a_saved_chord_replaces_its_actions_default` (in `src/ui/shortcuts/tests.rs`)
+- `a_moved_letter_action_swallows_its_shifted_default` (in `src/ui/shortcuts/tests.rs`)
+- `a_moved_named_key_action_swallows_its_shifted_default` (in `src/ui/shortcuts/tests.rs`)
 - `every_configurable_default_chord_publishes_its_action` (in `src/ui/shortcuts/tests.rs`)
 - `the_keymap_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `saved_keymap_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
