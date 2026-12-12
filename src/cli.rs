@@ -375,9 +375,10 @@ fn view_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliActio
 }
 
 /// Takes a remote command's free-text argument and applies the rule shared by
-/// `--play-url`, `--open-list`, `--eq-preset`, `--search`, and
-/// `--catalog-search`: lossily render the next argument, trim its surrounding
-/// whitespace, and refuse a blank or control-character-bearing value.
+/// `--play-url`, `--open-list`, `--delete-preset`, `--add-to-list`,
+/// `--rename-list`, `--eq-preset`, `--search`, and `--catalog-search`:
+/// lossily render the next argument, trim its surrounding whitespace, and
+/// refuse a blank or control-character-bearing value.
 ///
 /// The trim matches the socket parser and the receiving handlers, so a padded
 /// value is echoed back as the same text that is acted on, while refusing a
@@ -427,19 +428,11 @@ fn play_url_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliA
 /// of which trim, so the listener's `ok` echo names the same URL the client
 /// sent.
 fn bookmark_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::BookmarkArgument(None);
+    let url = match trimmed_remote_argument(&mut args) {
+        Ok(url) => url,
+        Err(value) => return CliAction::BookmarkArgument(value),
     };
-    let value = value.to_string_lossy().into_owned();
-    let url = value.trim();
-    if url.is_empty() || url.chars().any(char::is_control) {
-        return CliAction::BookmarkArgument(Some(value));
-    }
-    extra_or(
-        flag,
-        args,
-        CliAction::Remote(Command::Bookmark(url.to_string())),
-    )
+    extra_or(flag, args, CliAction::Remote(Command::Bookmark(url)))
 }
 
 /// Parses `--delete-bookmark` and the argument after it: a non-blank value with
@@ -484,19 +477,11 @@ fn open_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> Cli
 /// socket parser and the saved-custom lookup, both of which trim, so the
 /// listener's `ok` echo names the same preset the client sent.
 fn delete_preset_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::DeletePresetArgument(None);
+    let name = match trimmed_remote_argument(&mut args) {
+        Ok(name) => name,
+        Err(value) => return CliAction::DeletePresetArgument(value),
     };
-    let value = value.to_string_lossy().into_owned();
-    let name = value.trim();
-    if name.is_empty() || name.chars().any(char::is_control) {
-        return CliAction::DeletePresetArgument(Some(value));
-    }
-    extra_or(
-        flag,
-        args,
-        CliAction::Remote(Command::DeletePreset(name.to_string())),
-    )
+    extra_or(flag, args, CliAction::Remote(Command::DeletePreset(name)))
 }
 
 /// Parses `--add-to-list` and the argument after it: a non-blank value with no
@@ -508,19 +493,11 @@ fn delete_preset_action(flag: &str, mut args: impl Iterator<Item = OsString>) ->
 /// parser and the saved-list lookup, both of which trim, so the listener's
 /// `ok` echo names the same name the client sent.
 fn add_to_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::AddToListArgument(None);
+    let name = match trimmed_remote_argument(&mut args) {
+        Ok(name) => name,
+        Err(value) => return CliAction::AddToListArgument(value),
     };
-    let value = value.to_string_lossy().into_owned();
-    let name = value.trim();
-    if name.is_empty() || name.chars().any(char::is_control) {
-        return CliAction::AddToListArgument(Some(value));
-    }
-    extra_or(
-        flag,
-        args,
-        CliAction::Remote(Command::AddToList(name.to_string())),
-    )
+    extra_or(flag, args, CliAction::Remote(Command::AddToList(name)))
 }
 
 /// Parses `--rename-list` and the argument after it, with the same shape and
@@ -528,19 +505,11 @@ fn add_to_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> C
 /// of control characters, and it rides the wire as the `rename-list` command's
 /// whole remainder, so the listener's `ok` echo names the same name.
 fn rename_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::RenameListArgument(None);
+    let name = match trimmed_remote_argument(&mut args) {
+        Ok(name) => name,
+        Err(value) => return CliAction::RenameListArgument(value),
     };
-    let value = value.to_string_lossy().into_owned();
-    let name = value.trim();
-    if name.is_empty() || name.chars().any(char::is_control) {
-        return CliAction::RenameListArgument(Some(value));
-    }
-    extra_or(
-        flag,
-        args,
-        CliAction::Remote(Command::RenameList(name.to_string())),
-    )
+    extra_or(flag, args, CliAction::Remote(Command::RenameList(name)))
 }
 
 /// Parses `--eq-preset` and the argument after it, with the same shape and
@@ -676,102 +645,74 @@ pub fn view_argument_text(value: &Option<String>) -> String {
     }
 }
 
-/// The two-line error printed for `--play-url` without a usable URL, with its
-/// typed value `Debug`-escaped like `volume_argument_text`'s.
-pub fn play_url_argument_text(value: &Option<String>) -> String {
+/// The two-line error printed for a free-text remote flag's unusable argument,
+/// shared by `--play-url`, `--open-list`, `--delete-preset`, `--add-to-list`,
+/// `--rename-list`, `--eq-preset`, and `--search`/`--catalog-search`: the
+/// missing form names `noun`, and the refused form names the no-blank,
+/// no-control rule and `Debug`-escapes the typed value for the same reason
+/// [`unrecognized_text`] does.
+fn free_text_argument_text(flag: &str, noun: &str, value: &Option<String>) -> String {
     match value {
-        None => error_text("--play-url needs a URL"),
+        None => error_text(&format!("{flag} needs a {noun}")),
         Some(value) => error_text(&format!(
-            "--play-url takes one non-blank URL with no control characters, not {value:?}"
+            "{flag} takes one non-blank {noun} with no control characters, not {value:?}"
         )),
     }
 }
 
-/// The two-line error printed for `--bookmark` without a usable URL, with its
-/// typed value `Debug`-escaped like `volume_argument_text`'s.
+/// The two-line error printed for `--play-url` without a usable URL, in the
+/// shared free-text rule's wording.
+pub fn play_url_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--play-url", "URL", value)
+}
+
+/// The two-line error printed for `--bookmark` without a usable URL, in the
+/// shared free-text rule's wording.
 pub fn bookmark_argument_text(value: &Option<String>) -> String {
-    match value {
-        None => error_text("--bookmark needs a URL"),
-        Some(value) => error_text(&format!(
-            "--bookmark takes one non-blank URL with no control characters, not {value:?}"
-        )),
-    }
+    free_text_argument_text("--bookmark", "URL", value)
 }
 
 /// The two-line error printed for `--delete-bookmark` without a usable URL,
-/// with its typed value `Debug`-escaped like `volume_argument_text`'s.
+/// in the shared free-text rule's wording.
 pub fn delete_bookmark_argument_text(value: &Option<String>) -> String {
-    match value {
-        None => error_text("--delete-bookmark needs a URL"),
-        Some(value) => error_text(&format!(
-            "--delete-bookmark takes one non-blank URL with no control characters, not {value:?}"
-        )),
-    }
+    free_text_argument_text("--delete-bookmark", "URL", value)
 }
+
 /// The two-line error printed for `--open-list` without a usable saved list
-/// name, with its typed value `Debug`-escaped like `volume_argument_text`'s.
+/// name, in the shared free-text rule's wording.
 pub fn open_list_argument_text(value: &Option<String>) -> String {
-    match value {
-        None => error_text("--open-list needs a saved list name"),
-        Some(value) => error_text(&format!(
-            "--open-list takes one non-blank saved list name with no control characters, not {value:?}"
-        )),
-    }
+    free_text_argument_text("--open-list", "saved list name", value)
 }
 
 /// The two-line error printed for `--delete-preset` without a usable preset
-/// name, with its typed value `Debug`-escaped like `volume_argument_text`'s.
+/// name, in the shared free-text rule's wording.
 pub fn delete_preset_argument_text(value: &Option<String>) -> String {
-    match value {
-        None => error_text("--delete-preset needs a preset name"),
-        Some(value) => error_text(&format!(
-            "--delete-preset takes one non-blank preset name with no control characters, not {value:?}"
-        )),
-    }
+    free_text_argument_text("--delete-preset", "preset name", value)
 }
 
 /// The two-line error printed for `--add-to-list` without a usable saved list
-/// name, with its typed value `Debug`-escaped like `volume_argument_text`'s.
+/// name, in the shared free-text rule's wording.
 pub fn add_to_list_argument_text(value: &Option<String>) -> String {
-    match value {
-        None => error_text("--add-to-list needs a saved list name"),
-        Some(value) => error_text(&format!(
-            "--add-to-list takes one non-blank saved list name with no control characters, not {value:?}"
-        )),
-    }
+    free_text_argument_text("--add-to-list", "saved list name", value)
 }
 
 /// The two-line error printed for `--rename-list` without a usable saved list
-/// name, with its typed value `Debug`-escaped like `volume_argument_text`'s.
+/// name, in the shared free-text rule's wording.
 pub fn rename_list_argument_text(value: &Option<String>) -> String {
-    match value {
-        None => error_text("--rename-list needs a saved list name"),
-        Some(value) => error_text(&format!(
-            "--rename-list takes one non-blank saved list name with no control characters, not {value:?}"
-        )),
-    }
+    free_text_argument_text("--rename-list", "saved list name", value)
 }
 
 /// The two-line error printed for `--eq-preset` without a usable preset name,
-/// with its typed value `Debug`-escaped like `volume_argument_text`'s.
+/// in the shared free-text rule's wording.
 pub fn eq_preset_argument_text(value: &Option<String>) -> String {
-    match value {
-        None => error_text("--eq-preset needs a preset name"),
-        Some(value) => error_text(&format!(
-            "--eq-preset takes one non-blank preset name with no control characters, not {value:?}"
-        )),
-    }
+    free_text_argument_text("--eq-preset", "preset name", value)
 }
+
 /// The two-line error printed for `--search` or `--catalog-search` without a
-/// usable query, with its typed value `Debug`-escaped like
-/// `volume_argument_text`'s and the offending flag named as typed.
+/// usable query, in the shared free-text rule's wording with the offending
+/// flag named as typed.
 pub fn search_argument_text(flag: &str, value: &Option<String>) -> String {
-    match value {
-        None => error_text(&format!("{flag} needs a query")),
-        Some(value) => error_text(&format!(
-            "{flag} takes one non-blank query with no control characters, not {value:?}"
-        )),
-    }
+    free_text_argument_text(flag, "query", value)
 }
 
 /// The shared shape of both argument errors: the offending text on the first
