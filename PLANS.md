@@ -148,6 +148,113 @@ key binding, or persisted field is added.
 command variant and three match arms, one CLI variant, parser, error text and help line, three
 handler tests plus the ipc and CLI test additions, and doc prose — a few dozen lines plus tests.
 
+### Sort the showing browse list from the command line with `--sort` and `--sort-desc` (planned 2026-12-11 by the plan role)
+
+**Goal.** The Sort panel's rows are the only way to reorder a browse list by a chosen field and
+direction: `--sort-menu` opens the panel, but no remote command picks a row. Add `--sort
+<field>` (wire `sort <field>`) and `--sort-desc <field>` (wire `sort-desc <field>`), where
+`<field>` is one of `name`, `artist`, `album`, `track`, `length`, and `year`. Each reorders the
+showing browse list exactly as the panel's row for that field and direction does — one-shot, that
+list's epoch bumped, its selection cleared, its cached titles and labels reordered with the rows,
+and every other list, the view, the search state, and playback unchanged — but without opening
+or closing the panel, and it leaves a closed panel closed. `name` is the panel's `Title` row on
+song and album lists and its `Name` row on the artist, playlist, genre, year, and composer
+lists. A field the showing level does not offer (`year` on Artists, `album` on an album list) is
+a silent no-op that exits 0. The CLI and listener refuse a missing or unknown field and an extra
+argument. No setting, key binding, persisted field, or panel flag is added or changed.
+
+**Approach.**
+
+- `src/ipc/protocol.rs`: beside `ViewName`, add the wire field vocabulary `pub enum SortField {
+  Name, Artist, Album, TrackNumber, Length, Year }` with docs on the enum, its variants, `pub
+  const ALL: [Self; 6]`, `#[must_use] pub fn key(self) -> &'static str` (`name`, `artist`,
+  `album`, `track`, `length`, `year`), and `#[must_use] pub fn from_key(key: &str) ->
+  Option<Self>`, mirroring `ViewName`'s shape (the crate denies `missing_docs`). Add
+  `Command::Sort(SortField)` and `Command::SortDescending(SortField)` after `SortMenu`, documented
+  as the panel's ascending/descending row for that field without touching the panel flag.
+  `line()` renders `sort <key>`/`sort-desc <key>`; `message()` maps the wire field to the UI
+  field and returns `Message::SortFieldRemote(field, SortOrder::Ascending)` for `Sort` and
+  `(field, SortOrder::Descending)` for `SortDescending` (below), importing the UI vocabulary
+  from `crate::ui` under `BrowseSortField`/`BrowseSortOrder` aliases so the wire enum keeps the
+  `SortField` name. `parse_line` gets two
+  separate match arms, `"sort" => …` and `"sort-desc" => …`, because
+  `cli::inventory::wire_commands_in` only reads a line-leading `"name" =>` arm; each reads the
+  next whitespace token through a shared helper and refuses a missing or unknown field with a
+  one-line reason naming the six accepted words, while the existing trailing-token check refuses
+  an extra.
+- `src/ipc/mod.rs`: re-export `SortField` in the `pub use protocol::{…}` line, because
+  `Command` carries it and is itself publicly re-exported.
+- `src/ui/message.rs`: add `SortFieldRemote(SortField, SortOrder)` beside `SortFieldSelected`,
+  documented as the remote-only reorder that never reads or writes `sort_menu_open`.
+- `src/ui/mod.rs`: re-export `message::{SortField, SortOrder}` for the protocol mapping and
+  dispatch `Message::SortFieldRemote(field, order)` to
+  `handlers::browse::ordering::sort_field_browse(player, field, order)` — the same function the
+  panel row uses, so the two routes cannot drift; extend that function's doc to name both
+  callers.
+- `src/cli.rs`: import `SortField` from `crate::ipc`; add the arms `"--sort" => return
+  sort_action(&first, args, Command::Sort)` and `"--sort-desc" => return sort_action(&first,
+  args, Command::SortDescending)`; write `sort_action` like `level_action`, reading one value,
+  mapping it through `SortField::from_key`, and otherwise returning
+  `CliAction::SortArgument { flag: … , value: … }`; add that variant and
+  `sort_argument_text(&flag, &value)` in `view_argument_text`'s two-line `error_text` shape,
+  naming the flag, the accepted field words, and the typed value; list both flags in
+  `HELP_TEXT` after the `--view` line.
+- `src/main.rs`: print `sort_argument_text` for `CliAction::SortArgument { flag, value }` and
+  exit 2, beside the `ViewArgument` arm.
+- Tests: `src/ipc/tests.rs` adds both commands to
+  `every_command_parses_back_from_its_wire_line`, a
+  `sort_fields_round_trip_and_refuse_unknown_words` test over every `SortField::ALL` in both
+  directions plus `sort`, `sort tempo`, `sort-desc tempo`, and `sort artist desc`, and the
+  `message()` matches in the message test. `src/cli.rs` tests add
+  `sort_flags_carry_the_field_and_direction` (every field on both flags, plus missing, unknown,
+  and extra-argument cases) and a `sort_argument_text` wording test; the existing help-text and
+  README inventory tests cover the documentation once `HELP_TEXT` and the README list the flags.
+  A new `src/ui/tests/remote_sort_tests.rs` (registered in `src/ui/tests/mod.rs`) adds
+  `remote_sort_reorders_the_showing_list_and_leaves_the_panel_alone` (seed the Songs list, open
+  the Sort panel, dispatch `Command::SortDescending(SortField::Artist).message()`, assert the row
+  order, cleared selection, bumped epoch, and still-open panel; then close the panel and assert
+  a second dispatch leaves it closed) and
+  `remote_sort_field_the_level_does_not_offer_is_a_noop` (Artists with `SortField::Year` leaves
+  rows and epoch unchanged).
+- Docs: `README.md`'s Usage flag list; `docs/usage.md`'s remote-control section (both flags,
+  the field words and the panel rows they stand for, level gating, the untouched panel, the
+  exit-2 rules, and the wire spellings); `docs/invariants.md`'s `## Browse row order` (the
+  remote route through `sort_field_browse` and the two new test names) and `## Command line`
+  (the sort commands beside the `sort-menu` paragraph).
+
+**Files touched.** `src/ipc/protocol.rs`, `src/ipc/mod.rs`, `src/ipc/tests.rs`,
+`src/ui/message.rs`, `src/ui/mod.rs`, `src/ui/handlers/browse/ordering.rs` (doc only),
+`src/ui/tests/mod.rs`, `src/ui/tests/remote_sort_tests.rs`, `src/cli.rs`, `src/main.rs`,
+`README.md`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With a player showing the Songs list in library order (`mid` by `alpha`, `short` by `Mike`,
+  `long` by `Zulu`), `nostalgia --sort artist` exits 0 and the list reads `mid`, `short`, `long`
+  — the order the panel's `Artist: Asc` row produces — with the selection cleared, that list's
+  epoch bumped, and the other lists, view, search state, and playback unchanged;
+  `nostalgia --sort-desc artist` reads `long`, `short`, `mid`.
+- On an album list, `--sort year` orders albums by release year with unknown-year albums last;
+  the same command on the Artists view, which offers only `name`, exits 0 and leaves its rows and
+  epoch unchanged.
+- `--sort name` and `--sort-desc name` reorder the list while the Sort panel is open and leave
+  that panel open; dispatched with the panel closed they leave it closed.
+- `nostalgia --sort`, `nostalgia --sort tempo`, and `nostalgia --sort-desc tempo` each print the
+  two-line usage error naming that flag and the six accepted field words and exit 2 before the
+  socket is resolved; `nostalgia --sort artist extra` reports `extra` as an unexpected argument
+  after `--sort` and exits 2.
+- A running player applies the wire lines `sort artist` and `sort-desc artist` to the showing list
+  and accepts them as `ok sort artist` / `ok sort-desc artist`; `sort`, `sort tempo`, and
+  `sort artist desc` are refused with an error naming the accepted words and change nothing;
+  `nostalgia --sort artist` sends exactly `sort artist`.
+- `nostalgia --help` lists `--sort <name|artist|album|track|length|year>` and the matching
+  `--sort-desc <…>` line; `README.md` and `docs/usage.md` name both; `docs/invariants.md`
+  records the remote route; `make check` passes.
+
+**Size.** One protocol field enum plus two command variants with their line, message, and parse
+arms, one CLI argument action and exit arm, one remote message variant, additions to the ipc,
+cli, and UI test modules, and doc prose — a few hundred lines including tests.
+
 ## Done
 
 ### Vendor and register the pixel faces the chrome's text will render in (part 1/4 of the pixel-font split) (planned 2026-10-30 by the plan role) — done 2026-10-30 by the feature role
