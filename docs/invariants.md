@@ -1637,7 +1637,8 @@ binding or, with an empty value, unbind it. The action names are the settings ke
 `stop-after-current`, `remove-all`, `move-browse-selection-up`, `move-browse-selection-down`,
 `about`, `move-row-up`, `move-row-down`, `move-row-to-top`, `move-row-to-bottom`); a keysym is one
 non-whitespace, non-control character or a named key (`enter`, `backspace`, `delete`, `home`, `end`,
-`pageup`, `pagedown`, `up`, `down`, `left`, `right`, `f1`–`f12`) with optional `ctrl+` (`control+`
+`pageup`, `pagedown`, `up` (`arrowup`), `down` (`arrowdown`), `left` (`arrowleft`),
+`right` (`arrowright`), `f1`–`f12`) with optional `ctrl+` (`control+`
 may spell it), `shift+`, `alt+`, and `logo+` (`cmd+` may spell it) prefixes, each at most once (a
 repeated modifier, including two spellings of the same one such as
 `ctrl+control`, is malformed); a character keysym is folded to ASCII lowercase, so `J` and `j` are the same chord and

@@ -910,7 +910,8 @@ the action names follow the classic keys — `next`, `previous`, `next-album`, `
 `move-browse-selection-down`, `about`, `move-row-up`, `move-row-down`, `move-row-to-top`, and
 `move-row-to-bottom` — and a keysym is one character that is neither whitespace nor a control
 character, or a named key (`enter`, `backspace`,
-`delete`, `home`, `end`, `pageup`, `pagedown`, `up`, `down`, `left`, `right`, `f1`–`f12`)
+`delete`, `home`, `end`, `pageup`, `pagedown`, `up` (`arrowup`), `down` (`arrowdown`),
+`left` (`arrowleft`), `right` (`arrowright`), `f1`–`f12`)
 optionally prefixed by `ctrl+`, `shift+`, `alt+`, and `logo+` (for example `key-next=j`,
 `key-volume-up=ctrl+shift+k`). `control+` may spell `ctrl+` and `cmd+` may spell `logo+`, in any
 order, and each modifier may appear at most once; a repeated modifier is malformed. A character
