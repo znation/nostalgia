@@ -45,6 +45,7 @@ fn transport_error_over<T>(
     query(&library).map(|_| ()).unwrap_err().to_string()
 }
 
+mod all_albums;
 mod library;
 mod paging;
 mod playlist_writes;
