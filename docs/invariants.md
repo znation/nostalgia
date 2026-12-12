@@ -2094,8 +2094,9 @@ change; the album totals skip the rows whose album name is blank, as before.
 
 **Enforced by.** `RestLibrary::get_all_songs` in `src/apple_music/rest.rs` returns the cached rows
 through `cached_all_songs`, and `RestLibrary::get_all_albums` returns the cached albums through
-`cached_all_albums`; each cache fills only after a successful paginated read and only while the
-library generation it started under is still current;
+`cached_all_albums`; all three whole-library caches go through the private `cached_read`, which
+fills a cache only after a successful load and only while the library generation it started under
+is still current;
 `RestLibrary::read_album_durations` groups the cached songs;
 `RestLibrary::get_favorite_artists` calls `clear_library_caches`, which bumps the generation before
 clearing the songs, albums, and album-duration caches, before its fetch, and

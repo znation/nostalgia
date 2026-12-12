@@ -116,6 +116,40 @@ impl RestLibrary {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
     }
 
+    /// Returns the cache's shared value, reading it through `load` on the
+    /// first call after a library refresh and publishing the result only
+    /// while the library generation it started under is still current.
+    ///
+    /// `cache` is one of this client's whole-library read caches. A failed
+    /// load leaves the cache empty, so a retry reads again.
+    fn cached_read<T>(
+        &self,
+        cache: &Mutex<Option<Arc<T>>>,
+        load: impl FnOnce() -> Result<T, AppleMusicError>,
+    ) -> Result<Arc<T>, AppleMusicError> {
+        let generation = self.library_generation.load(Ordering::SeqCst);
+        let cached = cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+            .map(Arc::clone);
+        if let Some(value) = cached {
+            return Ok(value);
+        }
+        let value = Arc::new(load()?);
+        let mut cache = cache
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // The check and the store happen under the cache lock, while a
+        // refresh bumps the generation before taking that lock, so either this
+        // read publishes before the refresh clears it or it sees the bump and
+        // leaves the empty cache alone.
+        if self.library_generation.load(Ordering::SeqCst) == generation {
+            *cache = Some(Arc::clone(&value));
+        }
+        Ok(value)
+    }
+
     /// All favorite artists in the signed-in user's library.
     ///
     /// Dropping the cached whole-library reads first (songs, albums, and album
@@ -211,30 +245,10 @@ impl RestLibrary {
         &self,
         session: &MusicKitSession,
     ) -> Result<Arc<Vec<Song>>, AppleMusicError> {
-        let generation = self.library_generation.load(Ordering::SeqCst);
-        let cached = self
-            .songs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .as_ref()
-            .map(Arc::clone);
-        if let Some(songs) = cached {
-            return Ok(songs);
-        }
-        let url = format!("{API_BASE}/me/library/songs");
-        let songs = Arc::new(self.fetch(&url, session, |resource| resource.into_song(""))?);
-        let mut cache = self
-            .songs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        // The check and the store happen under the cache lock, while a
-        // refresh bumps the generation before taking that lock, so either this
-        // read publishes before the refresh clears it or it sees the bump and
-        // leaves the empty cache alone.
-        if self.library_generation.load(Ordering::SeqCst) == generation {
-            *cache = Some(Arc::clone(&songs));
-        }
-        Ok(songs)
+        self.cached_read(&self.songs, || {
+            let url = format!("{API_BASE}/me/library/songs");
+            self.fetch(&url, session, |resource| resource.into_song(""))
+        })
     }
 
     /// One library song by id: the signed-in user's library song whose id is
@@ -305,25 +319,7 @@ impl RestLibrary {
         &self,
         session: &MusicKitSession,
     ) -> Result<Arc<AlbumDurations>, AppleMusicError> {
-        let generation = self.library_generation.load(Ordering::SeqCst);
-        let cached = self
-            .album_durations
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .as_ref()
-            .map(Arc::clone);
-        if let Some(durations) = cached {
-            return Ok(durations);
-        }
-        let durations = Arc::new(self.read_album_durations(session)?);
-        let mut cache = self
-            .album_durations
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if self.library_generation.load(Ordering::SeqCst) == generation {
-            *cache = Some(Arc::clone(&durations));
-        }
-        Ok(durations)
+        self.cached_read(&self.album_durations, || self.read_album_durations(session))
     }
 
     /// Groups the cached whole-library songs by exact `(album title, artist
@@ -395,30 +391,14 @@ impl RestLibrary {
         &self,
         session: &MusicKitSession,
     ) -> Result<Arc<Vec<Album>>, AppleMusicError> {
-        let generation = self.library_generation.load(Ordering::SeqCst);
-        let cached = self
-            .all_albums
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .as_ref()
-            .map(Arc::clone);
-        if let Some(albums) = cached {
-            return Ok(albums);
-        }
-        let url = format!("{API_BASE}/me/library/albums");
-        let mut albums = self.fetch(&url, session, |resource| resource.into_album(""))?;
-        albums
-            .sort_by_cached_key(|album| (album.title.to_lowercase(), album.artist.to_lowercase()));
-        let albums = Arc::new(albums);
-        let mut cache = self
-            .all_albums
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        // Same generation-guarded publish as `cached_all_songs`.
-        if self.library_generation.load(Ordering::SeqCst) == generation {
-            *cache = Some(Arc::clone(&albums));
-        }
-        Ok(albums)
+        self.cached_read(&self.all_albums, || {
+            let url = format!("{API_BASE}/me/library/albums");
+            let mut albums = self.fetch(&url, session, |resource| resource.into_album(""))?;
+            albums.sort_by_cached_key(|album| {
+                (album.title.to_lowercase(), album.artist.to_lowercase())
+            });
+            Ok(albums)
+        })
     }
 
     /// The signed-in user's recently added library albums, newest first as Apple orders them.
