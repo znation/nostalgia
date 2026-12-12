@@ -1,6 +1,6 @@
 //! The browse row-order edits: Sort, Reverse (Ctrl+R), Randomize
 //! (Ctrl+Shift+R), the Delete selected-row removal, the context menu's Remove
-//! duplicates, and the Alt+Up/Down
+//! duplicates and Crop, and the Alt+Up/Down
 //! selected-row move. Each is one-shot and local to the list the browse view
 //! shows: it bumps that list's epoch (a press rendered before the edit is
 //! rejected) and leaves every other list, the current view, the search state,
@@ -9,9 +9,10 @@
 //! persists — except Delete on a saved list's songs, which also drops the
 //! song's id from that saved list so the shortened list survives a reopen and
 //! the next launch, Remove duplicates, which does the same for every repeated
-//! id, and a row move in a saved list shown in stored order, which rewrites
-//! the stored ids in the new order. Every other removal is destructive only to
-//! the showing rows, which a refetch rebuilds from the library.
+//! id, Crop, which shortens it to the kept song, and a row move in a saved list
+//! shown in stored order, which rewrites the stored ids in the new order. Every
+//! other removal is destructive only to the showing rows, which a refetch
+//! rebuilds from the library.
 
 use iced::Task;
 
@@ -23,7 +24,7 @@ use crate::ui::{CurrentView, Message, SongsOrigin, WinampPlayer};
 use super::super::restore_window_before;
 use super::super::save_list::{
     remove_saved_list_duplicates, remove_saved_list_song, reorder_showing_saved_list,
-    resync_saved_list_copy, showing_saved_list_in_stored_order,
+    resync_saved_list_copy, retain_saved_list_song, showing_saved_list_in_stored_order,
 };
 use super::{ShowingList, scroll, showing_list};
 
@@ -342,6 +343,54 @@ pub(in crate::ui) fn remove_duplicates(player: &mut WinampPlayer) -> Task<Messag
     }
     if let Some(name) = saved_list
         && remove_saved_list_duplicates(player, &name)
+    {
+        return resync_saved_list_copy(player, &name);
+    }
+    Task::none()
+}
+
+/// The context menu's `Crop` row: keep only the selected row of the showing
+/// songs list and drop every other, with [`remove_selected`]'s guards and
+/// saved-list persistence.
+///
+/// Like `remove_selected`, `remove_all`, and `remove_duplicates` it is
+/// restricted to `CurrentView::Songs`, one-shot and local to the visible list,
+/// and leaves every other list, the current view, the search state, playback,
+/// the played history, and the settings it does not shorten alone. The kept row
+/// stays selected as the list's first row. When the rows came from a saved list
+/// (`SongsOrigin::UserPlaylist(name)`, with no search active), the same action
+/// shortens that saved list's stored ids to the kept song through
+/// [`retain_saved_list_song`], so reopening it and the next launch show the one
+/// song; a search result over a saved list, and every other origin, leaves the
+/// stored ids untouched. A signed-in list with a recorded Apple Music copy also
+/// replaces that remote copy through [`resync_saved_list_copy`], so the list
+/// keeps one current copy after the crop; a signed-out or unmirrored list
+/// schedules no request. With no selection, on a one-row list, on a loading or
+/// failed list, or on any other view, nothing changes, epoch included.
+pub(in crate::ui) fn crop_to_selected(player: &mut WinampPlayer) -> Task<Message> {
+    if player.current_view != CurrentView::Songs {
+        return Task::none();
+    }
+    // A search result over a saved list is not that saved list, so its crop
+    // stays one-shot and leaves the stored ids alone, exactly like Delete's.
+    let saved_list = if player.search_active {
+        None
+    } else {
+        match &player.songs_origin {
+            SongsOrigin::UserPlaylist(name) => Some(name.clone()),
+            _ => None,
+        }
+    };
+    let song_id = player
+        .songs
+        .selected()
+        .and_then(|index| player.songs.items.get(index))
+        .map(|song| song.id.clone());
+    if !player.songs.retain_selected_row() {
+        return Task::none();
+    }
+    if let (Some(name), Some(song_id)) = (saved_list, song_id)
+        && retain_saved_list_song(player, &name, &song_id)
     {
         return resync_saved_list_copy(player, &name);
     }

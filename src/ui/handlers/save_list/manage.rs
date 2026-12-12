@@ -435,7 +435,35 @@ pub(in crate::ui) fn remove_saved_list_duplicates(player: &mut WinampPlayer, nam
     true
 }
 
-/// The saved list whose songs are showing in exactly their stored order, if
+/// Shorten the saved list named `name` to the single song `song_id`, keeping
+/// the list's name and stored position: when the list holds `song_id` and has
+/// more than that one id, its `song_ids` becomes just `song_id`, its Playlists
+/// row count is refreshed through `sync_saved_playlist_row_count`, and this
+/// returns `true`. A name with no saved list, a list without `song_id`, and a
+/// list already holding only `song_id` change nothing and return `false`. The
+/// kept id is the argument's, so a list storing the same id twice keeps one
+/// copy; unlike [`remove_saved_list_song`] this never removes the list — one
+/// id always survives.
+///
+/// Like the other saved-list edits, the shortened ids persist through the
+/// shared settings sweep, so reopening the saved list and the next launch show
+/// the one song.
+pub(in crate::ui) fn retain_saved_list_song(
+    player: &mut WinampPlayer,
+    name: &str,
+    song_id: &str,
+) -> bool {
+    let Some(index) = saved_playlist_index(player, name) else {
+        return false;
+    };
+    let ids = &player.saved_playlists[index].song_ids;
+    if ids.len() <= 1 || !ids.iter().any(|id| id == song_id) {
+        return false;
+    }
+    player.saved_playlists[index].song_ids = vec![song_id.to_string()];
+    sync_saved_playlist_row_count(player, name);
+    true
+}
 /// any: `None` unless the Songs view shows a saved list's songs
 /// (`SongsOrigin::UserPlaylist`) with no search active and the list's stored
 /// ids equal the showing rows' ids one-for-one in order. The stored name is

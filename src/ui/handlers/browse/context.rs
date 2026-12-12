@@ -137,9 +137,12 @@ pub(in crate::ui) fn row_move_actions(player: &WinampPlayer) -> Option<RowMoveAc
 /// every song in the row's in-memory group. The song lists also get `File info`
 /// for the row the menu
 /// was opened on. Only the shared songs buffer (`CurrentView::Songs`) gets
-/// `Remove`, `Clear`, and `Remove duplicates` — the same levels
-/// `handlers::browse::ordering::remove_selected`, `remove_all`, and
-/// `remove_duplicates` restrict those actions to. `Save list` follows the save guard
+/// `Remove`, `Crop`, `Clear`, and `Remove duplicates` — the same levels
+/// `handlers::browse::ordering::remove_selected`, `crop_to_selected`,
+/// `remove_all`, and `remove_duplicates` restrict those actions to. `Crop`
+/// directly follows `Remove` and keeps only the selected row, shortening the
+/// showing saved list to that song when the rows came from one. `Save list`
+/// follows the save guard
 /// (`save_list::can_save_showing_list`) on all three song levels, so a menu
 /// row is never drawn where its message would be a no-op. When `saved_lists_exist`
 /// says at least one saved list exists, `Add to list` follows it on those same
@@ -219,6 +222,7 @@ pub(in crate::ui) fn context_rows_for(
         rows.extend(
             [
                 ("Remove", BrowseContextAction::Remove),
+                ("Crop", BrowseContextAction::Crop),
                 ("Clear", BrowseContextAction::Clear),
                 ("Remove duplicates", BrowseContextAction::RemoveDuplicates),
             ]
@@ -370,6 +374,7 @@ pub(in crate::ui) fn browse_context_action(
         BrowseContextAction::FileInfo => Message::ToggleFileInfo,
         BrowseContextAction::PlayNext => Message::PlayNextSelected,
         BrowseContextAction::Remove => Message::RemoveSelectedBrowse,
+        BrowseContextAction::Crop => Message::CropBrowse,
         BrowseContextAction::Clear => Message::RemoveAllBrowse,
         BrowseContextAction::RemoveDuplicates => Message::RemoveDuplicatesBrowse,
         BrowseContextAction::RenameList => Message::RenameSelectedSavedList,

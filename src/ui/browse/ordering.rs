@@ -1,8 +1,9 @@
 //! The row-order operations of a [`BrowseList`]: Sort, reverse, shuffle, move all the way to an
 //! edge, and the restore to library order, plus the permutation helpers they share — and the
-//! destructive siblings [`BrowseList::remove_selected_row`], [`BrowseList::remove_all_rows`], and
-//! [`BrowseList::remove_duplicate_rows`], which drop the selected row, empty the list, or keep only
-//! the first copy of each row instead of moving its rows.
+//! destructive siblings [`BrowseList::remove_selected_row`], [`BrowseList::remove_all_rows`],
+//! [`BrowseList::remove_duplicate_rows`], and [`BrowseList::retain_selected_row`], which drop the
+//! selected row, empty the list, keep only the first copy of each row, or keep only the selected
+//! row instead of moving its rows.
 //!
 //! Each reorder is one-shot over the loaded rows and their cached titles and
 //! labels: it bumps the list's epoch because a rendered row's index now names
@@ -390,6 +391,42 @@ impl<T> BrowseList<T> {
         self.selected = None;
         // A rendered row's index now names an entry that no longer exists.
         self.epoch = self.epoch.wrapping_add(1);
+        true
+    }
+
+    /// Keeps only the showing list's selected row, Winamp's playlist editor's
+    /// `Crop` beside [`Self::remove_selected_row`]'s "Remove selected" and
+    /// [`Self::remove_all_rows`]'s "Remove all": every other row drops in one
+    /// pass through [`Self::remove_rows_at`], so the survivors keep their
+    /// order (there is exactly one), the cached titles and labels and the
+    /// `library_positions` bijection follow the same rules as repeated
+    /// [`Self::remove_row_at`] calls, and the epoch bumps once per dropped row,
+    /// so a press rendered before the crop is rejected. The surviving row is
+    /// now the first row, so the selection is set to `Some(0)` and stays
+    /// selected at the top, unlike the other removals, which drop the
+    /// selection.
+    ///
+    /// Returns whether anything changed, like [`Self::remove_selected_row`]'s
+    /// observable change: `false` with no selection, on a loading or failed
+    /// list, on a list with fewer than two rows, or on a defensively
+    /// out-of-range selection, with the epoch untouched. The crop is local to
+    /// this list: the other lists, the current view, and playback are the
+    /// caller's concerns.
+    pub(in crate::ui) fn retain_selected_row(&mut self) -> bool {
+        let Some(keep) = self.selected else {
+            return false;
+        };
+        if self.loading || self.error.is_some() || self.items.len() < 2 || keep >= self.items.len()
+        {
+            return false;
+        }
+        let removed: Vec<usize> = (0..self.items.len())
+            .filter(|&index| index != keep)
+            .collect();
+        self.remove_rows_at(&removed);
+        // The crop leaves one row, now at the top; keep it selected so the
+        // user can act on it again.
+        self.selected = Some(0);
         true
     }
 

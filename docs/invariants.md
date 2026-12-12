@@ -983,20 +983,42 @@ that saved list, and every other origin, deduplicates only the showing rows, lea
 list's ids intact, and sends no request. Like Delete and Clear it is a no-op outside
 `CurrentView::Songs`.
 
+The context menu's `Crop` row directly after `Remove` is the fourth sibling, on the same shared
+**Songs** buffer only. It keeps only the selected row through `BrowseList::retain_selected_row`:
+every other row drops in one pass through `remove_rows_at`, so the survivors keep their order (there
+is exactly one), the cached titles, labels, and `library_positions` bijection follow the same rules
+as repeated single removals, and the epoch bumps once per dropped row so a press rendered before the
+crop is rejected. The kept row becomes the first row and is set selected (`Some(0)`), unlike Delete
+and Clear, which drop the selection. A list with no selection, fewer than two rows, a loading or
+failed state, or a defensively out-of-range selection changes nothing, epoch included. When the
+showing rows came from a saved list (`SongsOrigin::UserPlaylist(name)`, with no search active), the
+same action shortens that saved list in place through `save_list::retain_saved_list_song`, which
+keeps the list's name and stored position, replaces its ids with just the kept song when the list
+stores more than that one id, and re-syncs its Playlists row count; the list always survives, so
+unlike Delete this never removes a saved list or its row, and the shortened ids persist through the
+shared settings sweep's next save. When that list is signed in with a recorded Apple Music copy,
+the same action also replaces the remote copy through `save_list::resync_saved_list_copy`, the same
+create-then-record-then-delete sequence Delete uses; a signed-out list, an unmirrored list, a
+search result over the saved list, and every other origin change only the showing rows and send no
+request. Like Delete and Clear it is a no-op outside `CurrentView::Songs`.
+
 **Enforced by.** `BrowseList::remove_selected_row`, `BrowseList::remove_row_at`,
-`BrowseList::remove_all_rows`, and `BrowseList::remove_duplicate_rows` in
+`BrowseList::remove_all_rows`, `BrowseList::remove_duplicate_rows`, and
+`BrowseList::retain_selected_row` in
 `src/ui/browse/ordering.rs`,
-`save_list::remove_saved_list_song` and `save_list::remove_saved_list_duplicates` in
+`save_list::remove_saved_list_song`, `save_list::remove_saved_list_duplicates`, and
+`save_list::retain_saved_list_song` in
 `src/ui/handlers/save_list/manage.rs`,
 `save_list::resync_saved_list_copy`, `save_list::saved_list_copy_resynced`,
 and `save_list::saved_list_copy_failure_report` in `src/ui/handlers/save_list/manage.rs`,
 `save_list::showing_saved_list_in_stored_order` and `save_list::reorder_showing_saved_list` in
 `src/ui/handlers/save_list/manage.rs`,
 `browse::ordering::remove_selected`,
-`browse::ordering::remove_all`, and `browse::ordering::remove_duplicates` in
+`browse::ordering::remove_all`, `browse::ordering::remove_duplicates`, and
+`browse::ordering::crop_to_selected` in
 `src/ui/handlers/browse/ordering.rs` (routed from
-`Message::RemoveSelectedBrowse`, `Message::RemoveAllBrowse`, and
-`Message::RemoveDuplicatesBrowse` in the `update` dispatch table,
+`Message::RemoveSelectedBrowse`, `Message::RemoveAllBrowse`,
+`Message::RemoveDuplicatesBrowse`, and `Message::CropBrowse` in the `update` dispatch table,
 guarding on `CurrentView::Songs`), the remote-control `remove-selected`, `remove-all`, and
 `remove-duplicates` commands
 in `src/ipc/protocol/dispatch.rs` (which dispatch the same messages, so the guard and epoch bump are
@@ -1050,6 +1072,14 @@ withholds the clear from every other modifier combination, Control without Shift
 - `remove_duplicates_is_a_noop_outside_the_songs_view_and_without_duplicates` (in `src/ui/tests/removal_tests.rs`)
 - `remove_duplicates_of_a_saved_lists_songs_drops_the_repeated_ids` (in `src/ui/tests/removal_tests.rs`)
 - `removing_duplicates_from_a_search_over_a_saved_list_leaves_its_ids_alone` (in `src/ui/tests/removal_tests.rs`)
+- `crop_keeps_only_the_selected_row_at_the_top_and_selected` (in `src/ui/tests/crop_tests.rs`)
+- `the_context_menu_lists_crop_after_remove_and_choosing_it_crops` (in `src/ui/tests/crop_tests.rs`)
+- `crop_leaves_playback_and_the_played_history_alone` (in `src/ui/tests/crop_tests.rs`)
+- `crop_of_a_saved_lists_songs_shortens_and_reopens_that_list` (in `src/ui/tests/crop_tests.rs`)
+- `crop_of_a_duplicated_saved_id_stores_a_single_id` (in `src/ui/tests/crop_tests.rs`)
+- `crop_outside_a_saved_list_keeps_every_saved_lists_ids` (in `src/ui/tests/crop_tests.rs`)
+- `crop_without_a_selection_on_one_row_or_while_loading_or_failed_is_a_noop` (in `src/ui/tests/crop_tests.rs`)
+- `crop_is_a_noop_on_every_view_but_the_shared_songs_buffer` (in `src/ui/tests/crop_tests.rs`)
 - `every_command_parses_back_from_its_wire_line` (in `src/ipc/tests.rs`)
 - `each_command_maps_to_its_player_message` (in `src/ipc/tests.rs`)
 - `an_unknown_or_malformed_line_is_refused` (in `src/ipc/tests.rs`)
@@ -1131,10 +1161,11 @@ song from — and maps to the Alt+3 toggle `Message::ToggleFileInfo` , so it ope
 row the menu was opened on and leaves playback unchanged. On those same three song levels
 `Play next` follows `File info` ; it queues the selected row for the next forward step and is
 labelled `Cancel play next` when that row is already queued (see [Play next queue](#play-next-queue)
-). Note that `Remove` , `Clear` , and `Remove duplicates` appear only on the shared **Songs**
+). Note that `Remove` , `Crop` , `Clear` , and `Remove duplicates` appear only on the shared **Songs**
 buffer, the same `CurrentView::Songs` restriction `handlers::browse::ordering::remove_selected` ,
-`remove_all` , and `remove_duplicates` put on the browse button row's own buttons, with
-`Remove duplicates` drawn directly after `Clear` . `Save list` follows
+`crop_to_selected` , `remove_all` , and `remove_duplicates` put on the browse button row's own
+buttons, with
+`Crop` drawn directly after `Remove` and `Remove duplicates` drawn directly after `Clear` . `Save list` follows
 `save_list::can_save_showing_list` and so appears on all three song levels. `Add to list` follows
 `Save list` on those same song levels only while at least one saved list exists (
 `!player.saved_playlists.is_empty()` ); with none the row is absent, so the menu never offers an
@@ -5488,7 +5519,11 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   recorded Apple Music copy, it replaces the remote copy through the same
   `resync_saved_list_copy` create-then-record-then-delete sequence and stale-reply guard;
   a signed-out list, an unmirrored list, a list with no duplicate, and a search result over the
-  list send no request.
+  list send no request. `Crop` on the same saved list's songs is Delete's sibling too: when
+  `retain_saved_list_song` actually shortens the stored ids and the list is signed in with a
+  recorded Apple Music copy, it replaces the remote copy through the same
+  `resync_saved_list_copy` sequence and stale-reply guard; a signed-out list, an unmirrored list,
+  a list already holding only that song, and a search result over the list send no request.
 - A row move on a saved list's songs keeps the move: with the list showing in stored order
   (`CurrentView::Songs`, no search active, `SongsOrigin::UserPlaylist(name)`, and its `song_ids`
   equal to the showing rows' ids one-for-one in order),

@@ -232,7 +232,7 @@ current` and Manual playlist advance still stop a natural end and leave the row 
 Next, Previous ignores it, and the queue is not saved. A view change, reload, sort, reverse, delete,
 or a different song at the queued row drops it unplayed and draws no marker, so the next step
 follows the ordinary rule. `Save list` appears on all three song lists (`Songs`,
-`All Songs`, and `Recently Played`), while `Remove`, `Clear`, and `Remove duplicates` remain
+`All Songs`, and `Recently Played`), while `Remove`, `Crop`, `Clear`, and `Remove duplicates` remain
 the shared `Songs` list's alone, and no other level draws them. When at least one saved list exists, `Add to list` follows
 `Save list` on those same three song levels and opens the append panel described below, and `Add all
 to list` follows `Add to list`; with no saved list both rows are absent, so the menu never offers an
@@ -258,7 +258,7 @@ every song in album order without starting playback, `File info` opens the File 
 `Sort` opens the Sort panel over the same list without reordering anything, `Save list` opens the
 naming panel, `Add to list` opens the append panel for the row you right-clicked, `Add all to list`
 opens it with every song the list draws in showing order, `Rename list` opens that panel prefilled with the saved list's name, `Move list up` and `Move list down` swap the saved list with its stored neighbour, `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom` move the selected row like their Alt chords, `Delete list`
-removes that saved list and its row, `Remove` drops the right-clicked row, `Clear` empties the list, `Remove duplicates` keeps the first copy of each song, `Reload`
+removes that saved list and its row, `Remove` drops the right-clicked row, `Crop` keeps only the right-clicked row, `Clear` empties the list, `Remove duplicates` keeps the first copy of each song, `Reload`
 refetches the library and returns to Artists — and each action keeps its own rules, so `Save list` over
 a loading list opens nothing. The right press itself plays and fetches nothing and changes no view: it
 selects the row and opens the menu, and a press rendered before the list was replaced selects nothing
@@ -314,7 +314,18 @@ created first and then the old copy is removed, and a failed request is logged a
 shortened local list and the old remote copy as they were — while a signed-out list, an unmirrored
 list, a search result over the saved list, and every other source deduplicate only the showing rows
 and send no Apple Music request. It drops the selection and is a no-op when the list has
-no duplicate song or on any list the shared songs buffer does not show. Alt+3 opens a transient File info panel naming the showing song list's
+no duplicate song or on any list the shared songs buffer does not show. `Crop` directly after
+`Remove` in that same shared `Songs` list's context menu keeps only the right-clicked song: every
+other row drops, the kept song becomes the list's first row and stays selected, and playback, the
+played history, and every other list are untouched, while a press rendered before the crop selects
+nothing. On a saved list's songs — opened from its Playlists row, not a search result over it — it
+also shortens that saved list to the kept song in place when the list stores more than that one id,
+so its Playlists row counts one song and reopening the list and the next launch show it, and when
+signed in with a recorded Apple Music copy it replaces that remote copy with one holding the kept
+song under the same create-then-remove, failed-request-logged rules as Delete; a signed-out list,
+an unmirrored list, a search result over the saved list, and every other source crop only the
+showing rows and send no Apple Music request. It is a no-op with no selection, on a one-row list, on
+a loading or failed list, and on any list the shared songs buffer does not show. Alt+3 opens a transient File info panel naming the showing song list's
 selected row's song when one is picked (the browsed album's or playlist's songs, a search-result
 list sharing that song list, All Songs, or Recently Played — the selection decides, not the
 playing track) and the current track otherwise — its title, artist, album, year, genre, track

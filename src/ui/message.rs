@@ -500,6 +500,19 @@ pub(crate) enum Message {
     // played history, and every other setting alone; a list with no duplicate
     // id changes nothing.
     RemoveDuplicatesBrowse,
+    // The browse context menu's `Crop` row: keep only the selected row of the
+    // showing songs list and drop every other, one-shot like
+    // `RemoveDuplicatesBrowse`. The handler is a no-op outside the shared songs
+    // buffer, with no selection, on a one-row list, or on a loading or failed
+    // list. It bumps that list's epoch once per dropped row so a press rendered
+    // before the crop is rejected, but keeps the surviving row selected at
+    // index 0, unlike the other removals. When the rows came from a saved list
+    // (not a search result over it) it also shortens that saved list to the
+    // kept song so a reopen keeps it, and resyncs its Apple Music copy; every
+    // other origin changes the showing rows alone. It leaves the other lists,
+    // the current view, the search state, playback, the played history, and
+    // every other setting alone.
+    CropBrowse,
     // Ctrl+Shift+R: shuffle the showing list's order, one-shot like Sort. The
     // handler bumps that list's epoch and leaves every other list and the
     // playback state alone.

@@ -99,7 +99,7 @@ fn context_menu_draws_the_heading_and_the_levels_rows() {
     }
     // The songs level is the only one offering the list edits, so the levels'
     // row lists differ and the menu is not one fixed list.
-    assert_eq!(expected_labels(&CurrentView::Songs, false, false).len(), 9);
+    assert_eq!(expected_labels(&CurrentView::Songs, false, false).len(), 10);
     assert_eq!(
         expected_labels(&CurrentView::Artists, false, false),
         ["Open", "Play artist", "Sort", "Reload"]

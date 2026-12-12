@@ -38,6 +38,7 @@ mod browse_context_tests;
 mod browse_tests;
 mod composers_tests;
 mod count_footer_tests;
+mod crop_tests;
 mod ctrl_click_tests;
 mod delete_preset_tests;
 mod fade_tests;

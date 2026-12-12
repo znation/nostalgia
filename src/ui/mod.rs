@@ -395,6 +395,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         }
         Message::ReverseBrowse => handlers::browse::ordering::reverse_browse(player),
         Message::RemoveAllBrowse => handlers::browse::ordering::remove_all(player),
+        Message::CropBrowse => handlers::browse::ordering::crop_to_selected(player),
         Message::RemoveDuplicatesBrowse => handlers::browse::ordering::remove_duplicates(player),
         Message::RandomizeBrowse => handlers::browse::ordering::randomize_browse(player),
         Message::RemoveSelectedBrowse => handlers::browse::ordering::remove_selected(player),
