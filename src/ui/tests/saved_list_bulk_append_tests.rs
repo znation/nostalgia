@@ -1,4 +1,5 @@
-//! The `ADD TO LIST` panel's whole-list submit, its one mirrored request, and the failure repair.
+//! The `ADD TO LIST` panel's whole-list submit, its one mirrored request, the failure repair,
+//! and the album- and artist-append remote replies that append the fetched ids.
 
 use super::*;
 
@@ -334,5 +335,483 @@ fn a_failed_bulk_append_resyncs_the_mirrored_lists_copy_once() {
         stub.posts().len(),
         1,
         "one create makes the replacement, so the failure resyncs once"
+    );
+}
+
+// A remote album append's reply appends every fetched id, in album order,
+// after the list's earlier ids, without opening the panel or touching the
+// showing view, its rows, or another saved list.
+#[test]
+fn an_album_append_remote_reply_appends_every_album_id_in_order() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![
+        crate::settings::SavedPlaylist {
+            name: "Commute".to_string(),
+            song_ids: vec!["song-9".to_string()],
+        },
+        crate::settings::SavedPlaylist {
+            name: "Other".to_string(),
+            song_ids: vec!["song-8".to_string()],
+        },
+    ];
+    player.current_view = CurrentView::Songs;
+    player.songs.items = second_album_songs();
+    let before_view = player.current_view;
+    let before_songs = player.songs.items.clone();
+    let before_other = player.saved_playlists[1].clone();
+    let session = player.apple_music_service.session();
+
+    let task = update(
+        &mut player,
+        Message::AlbumSongsToAddRemoteLoaded {
+            name: "commute".to_string(),
+            session,
+            songs: stepping_songs(),
+        },
+    );
+
+    assert_no_task(task);
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-9", "song-1", "song-2", "song-3"],
+        "the earlier id keeps its place and the album ids follow in album order"
+    );
+    assert_eq!(player.saved_playlists[0].name, "Commute");
+    assert_eq!(
+        player.saved_playlists[1], before_other,
+        "another saved list changed"
+    );
+    assert!(!player.add_to_list_open, "the panel must stay closed");
+    assert_eq!(player.current_view, before_view, "the view changed");
+    assert_eq!(player.songs.items, before_songs, "the showing rows changed");
+}
+
+// A song already in the list appends another copy, exactly as the panel's bulk
+// append does; an empty reply changes nothing.
+#[test]
+fn an_album_append_remote_reply_keeps_a_duplicate_and_appends_nothing_when_empty() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Commute".to_string(),
+        song_ids: vec!["song-2".to_string()],
+    }];
+    let session = player.apple_music_service.session();
+
+    let task = update(
+        &mut player,
+        Message::AlbumSongsToAddRemoteLoaded {
+            name: "Commute".to_string(),
+            session: session.clone(),
+            songs: stepping_songs(),
+        },
+    );
+
+    assert_no_task(task);
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-2", "song-1", "song-2", "song-3"],
+        "an id already in the list must append another copy in album order"
+    );
+
+    let task = update(
+        &mut player,
+        Message::AlbumSongsToAddRemoteLoaded {
+            name: "Commute".to_string(),
+            session,
+            songs: Vec::new(),
+        },
+    );
+
+    assert_no_task(task);
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-2", "song-1", "song-2", "song-3"],
+        "an empty reply appended something"
+    );
+}
+
+// A reply whose named list was renamed away, or whose session no longer
+// matches the player's, appends nothing: both are checked at reply time.
+#[test]
+fn an_album_append_remote_reply_drops_a_renamed_list_or_a_changed_session() {
+    // The list was renamed while the fetch was in flight, so the reply's old
+    // name matches nothing.
+    let (mut player, _state, _stub) = signed_in_player_with(StubTransport::returning(""));
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Drive".to_string(),
+        song_ids: vec!["song-9".to_string()],
+    }];
+    let session = player.apple_music_service.session();
+
+    let task = update(
+        &mut player,
+        Message::AlbumSongsToAddRemoteLoaded {
+            name: "Commute".to_string(),
+            session: session.clone(),
+            songs: stepping_songs(),
+        },
+    );
+
+    assert_no_task(task);
+    assert_eq!(player.saved_playlists[0].song_ids, ["song-9"]);
+
+    // The player signed out while the fetch was in flight.
+    player.saved_playlists[0].name = "Commute".to_string();
+    player.apple_music_service.sign_out();
+
+    let task = update(
+        &mut player,
+        Message::AlbumSongsToAddRemoteLoaded {
+            name: "Commute".to_string(),
+            session,
+            songs: stepping_songs(),
+        },
+    );
+
+    assert_no_task(task);
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-9"],
+        "a reply from a superseded session appended something"
+    );
+}
+
+// A signed-in mirrored list receives one bulk append carrying every album id;
+// a signed-out player or an unmirrored list schedules no request.
+#[test]
+fn an_album_append_remote_reply_mirrors_one_bulk_request() {
+    let (mut player, _state, stub) = signed_in_player_with(StubTransport::returning(""));
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: vec!["song-9".to_string()],
+    }];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    let session = player.apple_music_service.session();
+
+    let task = update(
+        &mut player,
+        Message::AlbumSongsToAddRemoteLoaded {
+            name: "mIX".to_string(),
+            session,
+            songs: stepping_songs(),
+        },
+    );
+
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-9", "song-1", "song-2", "song-3"],
+        "the local append must land before the request"
+    );
+    let reply = futures::executor::block_on(task_output(task, "saved list bulk append sync"));
+    let Message::SavedListBulkAppendSynced {
+        name,
+        appended,
+        result,
+    } = &reply
+    else {
+        panic!("the album append must map onto SavedListBulkAppendSynced, got {reply:?}");
+    };
+    assert_eq!(name, "Mix", "the reply names the list by its stored casing");
+    assert_eq!(*appended, 3, "the reply counts every album id");
+    result.as_ref().expect("the fake transport answers success");
+    let posts = stub.posts();
+    assert_eq!(posts.len(), 1, "exactly one bulk append POST");
+    let body: serde_json::Value = serde_json::from_str(&posts[0].1).unwrap();
+    assert_eq!(
+        body["data"],
+        serde_json::json!([
+            {"id": "song-1", "type": "songs"},
+            {"id": "song-2", "type": "songs"},
+            {"id": "song-3", "type": "songs"}
+        ]),
+        "the one request must list the album ids in order"
+    );
+
+    // Signed out with a recorded id: the local append lands, no request runs.
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: Vec::new(),
+    }];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    let session = player.apple_music_service.session();
+    let task = update(
+        &mut player,
+        Message::AlbumSongsToAddRemoteLoaded {
+            name: "Mix".to_string(),
+            session,
+            songs: stepping_songs(),
+        },
+    );
+    assert_no_task(task);
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-1", "song-2", "song-3"]
+    );
+
+    // Signed in but unmirrored: the local append lands, no request runs.
+    let (mut player, _state, stub) = signed_in_player_with(StubTransport::returning(""));
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: Vec::new(),
+    }];
+    let session = player.apple_music_service.session();
+    let task = update(
+        &mut player,
+        Message::AlbumSongsToAddRemoteLoaded {
+            name: "Mix".to_string(),
+            session,
+            songs: stepping_songs(),
+        },
+    );
+    assert_no_task(task);
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-1", "song-2", "song-3"]
+    );
+    assert!(
+        stub.posts().is_empty(),
+        "an unmirrored list sent a remote append"
+    );
+}
+
+// A remote artist append's reply appends every fetched id, in the artist
+// fetch's album order, after the list's earlier ids, without opening the panel
+// or touching the showing view, its rows, or another saved list.
+#[test]
+fn an_artist_append_remote_reply_appends_every_artist_id_in_order() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![
+        crate::settings::SavedPlaylist {
+            name: "Morning Drive".to_string(),
+            song_ids: vec!["song-9".to_string()],
+        },
+        crate::settings::SavedPlaylist {
+            name: "Other".to_string(),
+            song_ids: vec!["song-8".to_string()],
+        },
+    ];
+    player.current_view = CurrentView::Songs;
+    player.songs.items = second_album_songs();
+    let before_view = player.current_view;
+    let before_songs = player.songs.items.clone();
+    let before_other = player.saved_playlists[1].clone();
+    let session = player.apple_music_service.session();
+
+    let task = update(
+        &mut player,
+        Message::ArtistSongsToAddRemoteLoaded {
+            name: "morning drive".to_string(),
+            session,
+            songs: stepping_songs(),
+        },
+    );
+
+    assert_no_task(task);
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-9", "song-1", "song-2", "song-3"],
+        "the earlier id keeps its place and the fetched ids follow in order"
+    );
+    assert_eq!(player.saved_playlists[0].name, "Morning Drive");
+    assert_eq!(
+        player.saved_playlists[1], before_other,
+        "another saved list changed"
+    );
+    assert!(!player.add_to_list_open, "the panel must stay closed");
+    assert_eq!(player.current_view, before_view, "the view changed");
+    assert_eq!(player.songs.items, before_songs, "the showing rows changed");
+}
+
+// An artist id already in the list appends another copy, preserving the
+// artist fetch's order; an empty reply changes nothing.
+#[test]
+fn an_artist_append_remote_reply_keeps_a_duplicate_and_appends_nothing_when_empty() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-2".to_string()],
+    }];
+    let session = player.apple_music_service.session();
+
+    let task = update(
+        &mut player,
+        Message::ArtistSongsToAddRemoteLoaded {
+            name: "Morning Drive".to_string(),
+            session: session.clone(),
+            songs: stepping_songs(),
+        },
+    );
+
+    assert_no_task(task);
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-2", "song-1", "song-2", "song-3"],
+        "an id already in the list must append another copy in order"
+    );
+
+    let task = update(
+        &mut player,
+        Message::ArtistSongsToAddRemoteLoaded {
+            name: "Morning Drive".to_string(),
+            session,
+            songs: Vec::new(),
+        },
+    );
+
+    assert_no_task(task);
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-2", "song-1", "song-2", "song-3"],
+        "an empty reply appended something"
+    );
+}
+
+// An artist reply whose named list was renamed away, or whose session no
+// longer matches the player's, appends nothing: both are checked at reply time.
+#[test]
+fn an_artist_append_remote_reply_drops_a_renamed_list_or_a_changed_session() {
+    // The list was renamed while the fetch was in flight, so the reply's old
+    // name matches nothing.
+    let (mut player, _state, _stub) = signed_in_player_with(StubTransport::returning(""));
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Drive".to_string(),
+        song_ids: vec!["song-9".to_string()],
+    }];
+    let session = player.apple_music_service.session();
+
+    let task = update(
+        &mut player,
+        Message::ArtistSongsToAddRemoteLoaded {
+            name: "Morning Drive".to_string(),
+            session: session.clone(),
+            songs: stepping_songs(),
+        },
+    );
+
+    assert_no_task(task);
+    assert_eq!(player.saved_playlists[0].song_ids, ["song-9"]);
+
+    // The player signed out while the fetch was in flight.
+    player.saved_playlists[0].name = "Morning Drive".to_string();
+    player.apple_music_service.sign_out();
+
+    let task = update(
+        &mut player,
+        Message::ArtistSongsToAddRemoteLoaded {
+            name: "Morning Drive".to_string(),
+            session,
+            songs: stepping_songs(),
+        },
+    );
+
+    assert_no_task(task);
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-9"],
+        "a reply from a superseded session appended something"
+    );
+}
+
+// A signed-in mirrored list receives one bulk append carrying every artist id;
+// a signed-out player or an unmirrored list schedules no request.
+#[test]
+fn an_artist_append_remote_reply_mirrors_one_bulk_request() {
+    let (mut player, _state, stub) = signed_in_player_with(StubTransport::returning(""));
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: vec!["song-9".to_string()],
+    }];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    let session = player.apple_music_service.session();
+
+    let task = update(
+        &mut player,
+        Message::ArtistSongsToAddRemoteLoaded {
+            name: "mIX".to_string(),
+            session,
+            songs: stepping_songs(),
+        },
+    );
+
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-9", "song-1", "song-2", "song-3"],
+        "the local append must land before the request"
+    );
+    let reply = futures::executor::block_on(task_output(task, "saved list bulk append sync"));
+    let Message::SavedListBulkAppendSynced {
+        name,
+        appended,
+        result,
+    } = &reply
+    else {
+        panic!("the artist append must map onto SavedListBulkAppendSynced, got {reply:?}");
+    };
+    assert_eq!(name, "Mix", "the reply names the list by its stored casing");
+    assert_eq!(*appended, 3, "the reply counts every fetched id");
+    result.as_ref().expect("the fake transport answers success");
+    let posts = stub.posts();
+    assert_eq!(posts.len(), 1, "exactly one bulk append POST");
+    let body: serde_json::Value = serde_json::from_str(&posts[0].1).unwrap();
+    assert_eq!(
+        body["data"],
+        serde_json::json!([
+            {"id": "song-1", "type": "songs"},
+            {"id": "song-2", "type": "songs"},
+            {"id": "song-3", "type": "songs"}
+        ]),
+        "the one request must list the fetched ids in order"
+    );
+
+    // Signed out with a recorded id: the local append lands, no request runs.
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: Vec::new(),
+    }];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    let session = player.apple_music_service.session();
+    let task = update(
+        &mut player,
+        Message::ArtistSongsToAddRemoteLoaded {
+            name: "Mix".to_string(),
+            session,
+            songs: stepping_songs(),
+        },
+    );
+    assert_no_task(task);
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-1", "song-2", "song-3"]
+    );
+
+    // Signed in but unmirrored: the local append lands, no request runs.
+    let (mut player, _state, stub) = signed_in_player_with(StubTransport::returning(""));
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: Vec::new(),
+    }];
+    let session = player.apple_music_service.session();
+    let task = update(
+        &mut player,
+        Message::ArtistSongsToAddRemoteLoaded {
+            name: "Mix".to_string(),
+            session,
+            songs: stepping_songs(),
+        },
+    );
+    assert_no_task(task);
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-1", "song-2", "song-3"]
+    );
+    assert!(
+        stub.posts().is_empty(),
+        "an unmirrored list sent a remote append"
     );
 }

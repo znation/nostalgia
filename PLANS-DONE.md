@@ -5,6 +5,76 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Bulk-append split, part 2/2: Move the album- and artist-append remote-reply tests out of `save_list_tests.rs` into `saved_list_bulk_append_tests.rs` (planned 2026-12-12 by the plan role; part 1/2 landed in commit `46330ae8`) — done 2026-12-12 by the feature role
+
+**Goal.** The last subject still mixed into `src/ui/tests/save_list_tests.rs` is the remote
+reply half of adding an album's or an artist's songs to a saved list: what happens when the
+fetched ids arrive. Eight tests pin it — four for album replies and four for artist replies.
+Move them verbatim into `src/ui/tests/saved_list_bulk_append_tests.rs`, the module part 1/2
+landed for the bulk append, so the whole append subject reads in one place. No production
+code and no test-body changes.
+
+**Approach and files.**
+
+- `src/ui/tests/save_list_tests.rs`: cut the contiguous tail block from the comment immediately
+  above `an_album_append_remote_reply_appends_every_album_id_in_order` through the closing brace
+  of `an_artist_append_remote_reply_mirrors_one_bulk_request`, which ends the file. It holds
+  these eight tests in source order: `an_album_append_remote_reply_appends_every_album_id_in_order`,
+  `an_album_append_remote_reply_keeps_a_duplicate_and_appends_nothing_when_empty`,
+  `an_album_append_remote_reply_drops_a_renamed_list_or_a_changed_session`,
+  `an_album_append_remote_reply_mirrors_one_bulk_request`,
+  `an_artist_append_remote_reply_appends_every_artist_id_in_order`,
+  `an_artist_append_remote_reply_keeps_a_duplicate_and_appends_nothing_when_empty`,
+  `an_artist_append_remote_reply_drops_a_renamed_list_or_a_changed_session`, and
+  `an_artist_append_remote_reply_mirrors_one_bulk_request`.
+- `src/ui/tests/saved_list_bulk_append_tests.rs`: append the moved block after part 1/2's six
+  tests, keeping the existing `use super::*;`; every name the block uses (`test_player`,
+  `signed_in_player_with`, `second_album_songs`, `stepping_songs`, `StubTransport`, `Message`,
+  `update`, `task_output`, and `futures::executor::block_on`) resolves through it. Widen the
+  module's `//!` doc so it names the album- and artist-level remote replies as well as the
+  panel's bulk submit and failure repair.
+- `docs/invariants.md`: retarget the four `an_album_append_remote_reply_*`
+  `(in `src/ui/tests/save_list_tests.rs`)` pin lines under `## Saved playlists` to
+  `(in `src/ui/tests/saved_list_bulk_append_tests.rs`)`. The four artist tests carry no pin line,
+  and the surrounding guarantee prose stays unchanged.
+- No `src/ui/tests/mod.rs` change: part 1/2 registered the module. No fixture moves: all the
+  shared helpers the block calls already live in `support.rs` or `crate::test_support`.
+
+**Files touched.** `src/ui/tests/save_list_tests.rs`, `src/ui/tests/saved_list_bulk_append_tests.rs`,
+`docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/save_list_tests.rs` defines none of the eight listed tests, and
+  `src/ui/tests/saved_list_bulk_append_tests.rs` defines all eight with their comments, `#[test]`
+  attributes, inputs, and assertions unchanged; the diff removes nothing else from
+  `save_list_tests.rs`.
+- Test discovery lists the eight tests under `ui::tests::saved_list_bulk_append_tests`;
+  `make test-one TEST=album_append_remote_reply` and
+  `make test-one TEST=artist_append_remote_reply` each run and pass their four tests; the suite
+  stays green.
+- Behavior is unchanged: an album reply appends every fetched id, in album order, after the
+  list's earlier ids, without opening the panel or touching the view, its rows, or another saved
+  list; a duplicate id appends another copy and an empty reply changes nothing; a reply naming a
+  list renamed away or carrying a superseded session appends nothing; a signed-in mirrored list
+  receives exactly one bulk POST of the album ids in order while a signed-out or unmirrored list
+  appends locally and sends no request; and the artist replies do the same for the artist fetch's
+  album order.
+- Every pinned-by line naming a moved test in `docs/invariants.md` cites
+  `src/ui/tests/saved_list_bulk_append_tests.rs`, so the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`src/ui/tests/`, and `docs/invariants.md` for the eight test names and
+`saved_list_bulk_append_tests`: the original bulk-append feature plan in `PLANS-DONE.md` added
+all eight but no entry moves them; the retired part 1/2 named these eight as its out-of-scope part 2/2; no
+other plan or module covers them. Out of scope: production code, every other saved-list test,
+and the module's existing six tests.
+
+**Size.** Eight tests (about 477 lines) moved verbatim, one module-doc line widened, and four
+documentation pins — no production code and no test logic.
+
 ### Move the file-store report-text tests out of `src/settings/file_store/tests.rs` into a focused `report_text.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/settings/file_store/tests.rs` (2,067 lines) mixes four subjects: where the

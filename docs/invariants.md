@@ -5605,7 +5605,7 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   (`fetch::artist_songs_to_add_remote_loaded`) shares the same append and session/name checks
   through `fetch::append_remote_songs_to_saved_list`, so a sign-in, sign-out, rename, or delete
   during either fetch appends nothing. Pinned by the remote album and artist append tests in
-  `src/ui/tests/browse_context_tests.rs` and `src/ui/tests/save_list_tests.rs`.
+  `src/ui/tests/browse_context_tests.rs` and `src/ui/tests/saved_list_bulk_append_tests.rs`.
 - The recorded remote playlist ids are account-bound. Boot adoption restores
   `saved_playlist_remotes` only when the stored session's user token equals the saved
   `music_kit_user_token=` line — the saved-token reseed, the one arrival path that names the
@@ -5910,10 +5910,10 @@ playlist_songs, show_group_songs}, switch_view}`,
 - `add_list_to_list_remote_is_a_noop_off_playlists_on_a_library_row_with_no_selection_an_empty_source_or_an_unknown_target` (in `src/ui/tests/add_to_list_tests.rs`)
 - `a_remote_album_append_fetches_the_selected_album_without_changing_the_view` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_remote_album_append_is_a_no_op_off_the_album_levels_with_no_row_or_an_unknown_name` (in `src/ui/tests/browse_context_tests.rs`)
-- `an_album_append_remote_reply_appends_every_album_id_in_order` (in `src/ui/tests/save_list_tests.rs`)
-- `an_album_append_remote_reply_keeps_a_duplicate_and_appends_nothing_when_empty` (in `src/ui/tests/save_list_tests.rs`)
-- `an_album_append_remote_reply_drops_a_renamed_list_or_a_changed_session` (in `src/ui/tests/save_list_tests.rs`)
-- `an_album_append_remote_reply_mirrors_one_bulk_request` (in `src/ui/tests/save_list_tests.rs`)
+- `an_album_append_remote_reply_appends_every_album_id_in_order` (in `src/ui/tests/saved_list_bulk_append_tests.rs`)
+- `an_album_append_remote_reply_keeps_a_duplicate_and_appends_nothing_when_empty` (in `src/ui/tests/saved_list_bulk_append_tests.rs`)
+- `an_album_append_remote_reply_drops_a_renamed_list_or_a_changed_session` (in `src/ui/tests/saved_list_bulk_append_tests.rs`)
+- `an_album_append_remote_reply_mirrors_one_bulk_request` (in `src/ui/tests/saved_list_bulk_append_tests.rs`)
 - `a_signed_in_append_to_a_mirrored_list_posts_the_song` (in `src/ui/tests/save_list_tests.rs`)
 - `adopting_saved_settings_restores_the_remote_ids` (in `src/ui/tests/save_list_tests.rs`)
 - `adopting_saved_settings_drops_remote_ids_the_stored_session_does_not_own` (in `src/ui/tests/save_list_tests.rs`)
