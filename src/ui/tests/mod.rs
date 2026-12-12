@@ -92,6 +92,7 @@ mod rename_preset_tests;
 mod resume_position_tests;
 mod reverse_tests;
 mod root_view_border_footer_tests;
+mod root_view_levels_tests;
 mod row_pitch_tests;
 mod save_list_tests;
 mod save_point_tests;
