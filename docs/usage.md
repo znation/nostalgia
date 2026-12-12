@@ -206,7 +206,9 @@ transient context menu over the list; Shift+F10 opens the same menu for the row 
 already has selected, on every browse level, and does nothing when no row is selected — Winamp's
 playlist right-click, on Nostalgia's lists: the menu
 headings read `BROWSE`, and its rows are the browse button row's own actions. Every level offers
-`Open`, `Sort`, and `Reload`; the album levels (`Albums`, `All Albums`, and Recently Added) also
+`Open`, `Sort`, and `Reload`; the `Artists` level also offers `Play artist` directly after `Open`,
+which loads every song of that artist's albums in album order into the Songs view and starts the
+first one; the album levels (`Albums`, `All Albums`, and Recently Added) also
 offer `Play album` directly after `Open`, which loads that album's songs and starts its first one;
 when at least one saved list exists they also offer `Add album to list` directly after `Play album`,
 which loads that album's songs and opens the append panel for all of them without starting playback.
@@ -237,7 +239,9 @@ absent at the first and last saved list, with a lone saved list, and while the P
 sorted, reversed, shuffled, or row-moved. None of these sends anything to Apple Music, and a row
 whose list is not saved locally is offered none of them; a saved list's row keeps its `Move list up`/`Move list down` rows and draws none of the generic row moves. Choosing a row closes the menu and does exactly what pressing that
 button does — `Open` opens the row you right-clicked (playing the song on a song list, drilling in
-elsewhere), `Play album` on an album level loads that album's songs into the Songs view and starts
+elsewhere), `Play artist` on `Artists` loads every song of that artist's albums in album order into
+the Songs view and starts its first song; Back returns to `Artists` with that artist's row still
+selected, and an artist with no albums shows an empty Songs list and starts nothing, `Play album` on an album level loads that album's songs into the Songs view and starts
 its first song exactly as opening the album and opening its first row do, `Add album to list` on an
 album level loads that album's songs into the Songs view and opens the `ADD TO LIST` panel with
 every song in album order without starting playback, `File info` opens the File info panel for that row's song with playback unchanged,
@@ -934,7 +938,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
 `--eq-auto`, `--eq-bands <db>`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
 `--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--file-info`,
-`--remove-selected`, `--play-album`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
+`--remove-selected`, `--play-album`, `--play-artist`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
 `--move-list-down`, `--delete-list`, `--move-selection-up`,
 `--move-selection-down`, `--open-selected`,
@@ -975,7 +979,10 @@ with no selection or duplicate, an empty, loading, or failed list, or any other 
 ids like the menu row (Clear leaves every saved list's ids intact), `play-album` plays the selected
 row on `Albums`, `All Albums`, or `Recently Added` exactly like the context row's `Play album`,
 loading that album's songs into the Songs view and starting its first one, and does nothing on every
-other level, with no selected row, or on a loading or failed list, `play-next` queues the selected row on `Songs`,
+other level, with no selected row, or on a loading or failed list, `play-artist` plays the selected
+row on `Artists` exactly like the context row's `Play artist`, loading every song of that artist's
+albums in album order and starting the first one, and does nothing on every other level, with no
+selected row, or on a loading or failed list, `play-next` queues the selected row on `Songs`,
 `All Songs`, or `Recently Played` exactly like the context menu's `Play next`, and running it again
 while that row is queued clears the queue: one-shot and local, changing no selection, view, or
 setting, never persisted, and a no-op with no selection, off those views, or on a loading or failed
@@ -1196,7 +1203,7 @@ spaces and punctuation, so a query with spaces must be one quoted argument.
 `jump-time`, `jump-file`, `about`, `bookmarks`, `clear-bookmarks`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
 `autoscroll`, `eq-processing`, `eq-auto`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
-`last-track`, `back-10`, `forward-10`, `remove-selected`, `play-album`, `play-next`, `remove-all`, `remove-duplicates`, `reverse-browse`,
+`last-track`, `back-10`, `forward-10`, `remove-selected`, `play-album`, `play-artist`, `play-next`, `remove-all`, `remove-duplicates`, `reverse-browse`,
 `randomize-browse`, `move-row-up`, `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
 `move-list-up`, `move-list-down`, `delete-list`,
 `move-selection-up`, `move-selection-down`, `volume-up`, `volume-down`, `balance-left`,

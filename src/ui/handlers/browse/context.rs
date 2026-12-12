@@ -102,11 +102,13 @@ pub(in crate::ui) fn row_move_actions(player: &WinampPlayer) -> Option<RowMoveAc
 
 /// The context menu's rows for the browse level `view`: `Open` and `Reload` on
 /// every level, plus the edits that only make sense on the list the user can
-/// reorder or empty. The three album levels (`Albums`, `All Albums`, and
-/// `RecentlyAdded`) add `Play album` directly after `Open`, the direct play of
-/// the row the menu was opened on; when `saved_lists_exist` says at least one
-/// saved list exists, `Add album to list` follows `Play album` there, loading
-/// that album's songs and opening the `ADD TO LIST` panel instead of playing.
+/// reorder or empty. `Artists` adds `Play artist` directly after `Open`, the
+/// direct play of every song on the artist's albums. The three album levels
+/// (`Albums`, `All Albums`, and `RecentlyAdded`) add `Play album` directly
+/// after `Open`, the direct play of the row the menu was opened on; when
+/// `saved_lists_exist` says at least one saved list exists,
+/// `Add album to list` follows `Play album` there, loading that album's songs
+/// and opening the `ADD TO LIST` panel instead of playing.
 /// The song lists also get `File info` for the row the menu
 /// was opened on. Only the shared songs buffer (`CurrentView::Songs`) gets
 /// `Remove`, `Clear`, and `Remove duplicates` — the same levels
@@ -143,6 +145,12 @@ pub(in crate::ui) fn context_rows_for(
         label: "Open",
         action: BrowseContextAction::Open,
     }];
+    if matches!(view, CurrentView::Artists) {
+        rows.push(BrowseContextRow {
+            label: "Play artist",
+            action: BrowseContextAction::PlayArtist,
+        });
+    }
     if rows_are_albums(view) {
         rows.push(BrowseContextRow {
             label: "Play album",
@@ -317,6 +325,7 @@ pub(in crate::ui) fn browse_context_action(
     let message = match action {
         BrowseContextAction::Open => Message::OpenSelected,
         BrowseContextAction::PlayAlbum => Message::PlayAlbumSelected,
+        BrowseContextAction::PlayArtist => Message::PlayArtistSelected,
         BrowseContextAction::AddAlbumToList => Message::AddAlbumToListSelected,
         BrowseContextAction::FileInfo => Message::ToggleFileInfo,
         BrowseContextAction::PlayNext => Message::PlayNextSelected,

@@ -336,8 +336,16 @@ fn context_rows_for_lists_each_levels_actions() {
     // that work on any list and no File info. With saved lists they draw
     // `Add album to list` directly after `Play album`; without them there is
     // nowhere to append, so the row is absent.
+    assert_eq!(
+        actions(&CurrentView::Artists, false),
+        [
+            BrowseContextAction::Open,
+            BrowseContextAction::PlayArtist,
+            BrowseContextAction::Sort,
+            BrowseContextAction::Reload,
+        ]
+    );
     let other_levels = [
-        CurrentView::Artists,
         CurrentView::Playlists,
         CurrentView::Genres,
         CurrentView::Years,
@@ -389,6 +397,23 @@ fn context_rows_for_lists_each_levels_actions() {
             "{view:?} must draw no Add album to list"
         );
     }
+    for view in [
+        CurrentView::Songs,
+        CurrentView::AllSongs,
+        CurrentView::RecentlyPlayed,
+        CurrentView::Albums,
+        CurrentView::AllAlbums,
+        CurrentView::RecentlyAdded,
+        CurrentView::Playlists,
+        CurrentView::Genres,
+        CurrentView::Years,
+        CurrentView::Composers,
+    ] {
+        assert!(
+            !actions_with_lists(&view, false).contains(&BrowseContextAction::PlayArtist),
+            "{view:?} must draw no Play artist"
+        );
+    }
     // The row moves follow Add all to list and precede Sort, in the same order
     // on every level, and only when the caller offers them.
     let all_row_moves = Some(handlers::browse::context::RowMoveActions {
@@ -433,6 +458,7 @@ fn context_rows_for_lists_each_levels_actions() {
         row_move_actions(&CurrentView::Artists, false),
         [
             BrowseContextAction::Open,
+            BrowseContextAction::PlayArtist,
             BrowseContextAction::MoveRowUp,
             BrowseContextAction::MoveRowDown,
             BrowseContextAction::MoveRowToTop,
@@ -827,6 +853,32 @@ fn a_play_album_row_closes_the_menu_and_switches_to_songs() {
     assert_eq!(player.songs_origin, SongsOrigin::Album);
     // The album fetch replaces the songs list before its reply lands, so the
     // previous album's rows cannot be shown or pressed.
+    assert!(player.songs.items.is_empty());
+    assert!(player.songs.loading);
+}
+
+#[test]
+fn a_play_artist_row_closes_the_menu_and_switches_to_songs() {
+    let (mut player, _state) = test_player();
+    player.current_view = CurrentView::Artists;
+    player.artists.items = vec![sample_artist()];
+    let epoch = player.artists.epoch;
+    let _ = right_press(&mut player, epoch, 0);
+
+    let _task = run_context_action(
+        &mut player,
+        BrowseContextAction::PlayArtist,
+        "PlayArtistSelected",
+    );
+
+    assert!(
+        !player.browse_context_open,
+        "a Play artist row left the menu open"
+    );
+    assert_view(&player, CurrentView::Songs);
+    assert_eq!(player.songs_origin, SongsOrigin::Artist);
+    // The artist fetch replaces the songs list before its reply lands, so the
+    // previous songs cannot be shown or pressed.
     assert!(player.songs.items.is_empty());
     assert!(player.songs.loading);
 }

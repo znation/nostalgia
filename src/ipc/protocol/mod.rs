@@ -231,6 +231,12 @@ pub enum Command {
     /// views, or on a loading or failed list, and changes no setting or saved
     /// data, never persisted.
     PlayAlbum,
+    /// Play the showing **Artists** list's selected artist, like the row
+    /// context menu's `Play artist`: loading every song of that artist's
+    /// albums into the Songs view in album order and starting the first one.
+    /// It is a no-op with no selection, on every other view, or on a loading
+    /// or failed list, and changes no setting or saved data, never persisted.
+    PlayArtist,
     /// Queue the showing song list's selected row to play on the next forward
     /// step, like the row context menu's `Play next` and Jump to File's
     /// `Enqueue`: the three song views **Songs**, **All Songs**, and

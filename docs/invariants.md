@@ -30,6 +30,7 @@ exactly one level up, and Back never falls through to the wrong level:
 
 - Albums → Artists.
 - Songs → Albums when the songs were opened from an artist's album list.
+- Songs → Artists when the songs were loaded by `Play artist`.
 - Songs → All Albums when the songs were opened from the All Albums list.
 - Songs → Recently Added when the songs were opened from the Recently Added list.
 - Songs → Playlists when the songs were opened from a playlist.
@@ -76,6 +77,8 @@ matches on `current_view` and `songs_origin` to pick the one level up. `views::c
 `src/ui/views/browse.rs` (re-exported by `src/ui/views/mod.rs`) decides whether the Back button is
 shown; it returns false only for `CurrentView::Artists`. `shortcuts::message_for` in
 `src/ui/shortcuts.rs` maps Backspace to `Message::Back`, after its Control/Alt/Logo chord guard.
+`SongsOrigin::Artist`, set by `browse::selection::play_selected_artist` in
+`src/ui/handlers/browse/selection.rs`, is the origin that maps that play back to Artists.
 `BrowseList::restore_library_order` in `src/ui/browse/ordering.rs` remaps the selected index through
 the pending permutation and returns the row to reveal, which `back` passes to
 `scroll::reveal_browse_row` in `src/ui/handlers/browse/scroll.rs`; it falls back to
@@ -89,6 +92,7 @@ clears the search flag and view and calls `fetch_at_top(fetch::load_artists(play
 **Pinned by.**
 - `back_from_albums_returns_to_artists` (in `src/ui/tests/browse_tests.rs`)
 - `back_from_songs_returns_to_albums` (in `src/ui/tests/browse_tests.rs`)
+- `play_artist_loads_every_album_song_in_order_and_plays_the_first` (in `src/ui/tests/browse_tests.rs`)
 - `back_from_artists_is_a_noop` (in `src/ui/tests/browse_tests.rs`)
 - `back_from_all_songs_returns_to_the_artists_list` (in `src/ui/tests/flat_lists_tests.rs`)
 - `back_from_all_albums_returns_to_the_artists_list` (in `src/ui/tests/flat_lists_tests.rs`)
@@ -1070,7 +1074,15 @@ draws.
 
 The rows it lists come from `handlers::browse::context::context_rows_for` and the panel draws
 exactly that list through the same function, so a row on screen is always an action that does
-something for the showing level. `Open` , `Sort` , and `Reload` appear on every level. On the
+something for the showing level. `Open` , `Sort` , and `Reload` appear on every level. On
+`CurrentView::Artists` , `Play artist` follows `Open` and maps to `Message::PlayArtistSelected` ,
+which loads every song of the selected artist's albums in album order into the Songs view and
+starts the first one; the remote-control `play-artist` command maps to the same message, so it
+runs the same selected-row action; a non-Artists view or no selected row schedules nothing. Its
+fetch replies through `Message::ArtistPlaybackLoaded` , guarded like the album play's reply, and
+sets `SongsOrigin::Artist` so Back returns to Artists with the row still selected. An artist with
+no albums stores an empty Songs list and starts nothing, and a failed fetch takes the usual
+`SongsLoadFailed` path. On the
 three album levels — `CurrentView::Albums` , `CurrentView::AllAlbums` , and
 `CurrentView::RecentlyAdded` — `Play album` follows `Open` and maps to `Message::PlayAlbumSelected` ,
 which runs the same album fetch as `Open` and then starts the album's first row; the remote-control
@@ -1157,8 +1169,9 @@ the left press still reaches the `Button` and the area sees the right press.
 `browse_context_action` , `close_browse_context` ) and `context_rows_for` ; `row_move_actions` ,
 `row_move_actions_for` , and `RowMoveActions` supply the selected row's move rows to that list;
 `handlers::browse::selection::play_selected_album` and `album_songs` are the `Play album` row's
-selection and shared fetch, and `handlers::browse::fetch::album_playback_loaded` stores and starts
-the replied songs; `handlers::browse::selection::add_selected_album_to_list` is the
+selection and shared fetch, `handlers::browse::selection::play_selected_artist` is the `Play
+artist` row's selection, and `handlers::browse::fetch::songs_playback_loaded` stores and starts
+the replied songs for both plays; `handlers::browse::selection::add_selected_album_to_list` is the
 `Add album to list` row's selection and `handlers::browse::fetch::album_songs_to_add_loaded`
 stores the replied songs and opens the panel through `handlers::save_list::open_add_all_to_list` ;
 `views::browse_context::view_browse_context_overlay` draws the panel through
@@ -1223,6 +1236,11 @@ side.
 - `context_rows_publish_their_action_and_close_from_close_and_backdrop` (in `src/ui/views/tests/browse_context.rs`)
 - `play_next_draws_after_file_info_on_song_levels_and_flips_to_cancel` (in `src/ui/views/tests/browse_context.rs`)
 - `a_play_album_row_closes_the_menu_and_switches_to_songs` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_play_artist_row_closes_the_menu_and_switches_to_songs` (in `src/ui/tests/browse_context_tests.rs`)
+- `play_artist_loads_every_album_song_in_order_and_plays_the_first` (in `src/ui/tests/browse_tests.rs`)
+- `play_artist_is_a_no_op_off_artists_or_with_no_selected_row` (in `src/ui/tests/browse_tests.rs`)
+- `play_artist_with_no_songs_plays_nothing` (in `src/ui/tests/browse_tests.rs`)
+- `an_artist_playback_reply_after_leaving_songs_is_dropped` (in `src/ui/tests/browse_tests.rs`)
 - `play_album_loads_the_albums_songs_and_plays_the_first` (in `src/ui/tests/browse_tests.rs`)
 - `play_album_from_each_album_list_fetches_that_albums_songs` (in `src/ui/tests/browse_tests.rs`)
 - `play_album_with_no_songs_plays_nothing` (in `src/ui/tests/browse_tests.rs`)
@@ -5988,7 +6006,12 @@ parses back from its wire line, and maps to `Message::PlayAlbumSelected`, the me
 menu's `Play album` row publishes, so a remote press plays the selected row on `Albums`,
 `All Albums`, or `Recently Added` exactly like that row and does nothing on every other level, with
 no selected row, or on a loading or failed list, changing no setting or saved data; an argument
-after it is refused by the same extra-argument check. The `play-next` command takes no argument,
+after it is refused by the same extra-argument check. The `play-artist` command takes no argument,
+parses back from its wire line, and maps to `Message::PlayArtistSelected`, the message the row
+context menu's `Play artist` row publishes, so a remote press plays the selected row on `Artists`
+exactly like that row and does nothing on every other level, with no selected row, or on a loading
+or failed list, changing no setting or saved data; an argument after it is refused by the same
+extra-argument check. The `play-next` command takes no argument,
 parses back from its wire line, and maps to `Message::PlayNextSelected`, which the update dispatch
 routes to `handlers::browse::context::play_next_selected` — the handler the row context menu's
 `Play next` row calls — so a remote press queues or clears the showing song list's selected row on

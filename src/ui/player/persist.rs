@@ -264,6 +264,7 @@ impl WinampPlayer {
             CurrentView::Composers => LibraryView::Composers,
             CurrentView::Songs => match self.songs_origin {
                 SongsOrigin::Album => LibraryView::Artists,
+                SongsOrigin::Artist => LibraryView::Artists,
                 SongsOrigin::AllAlbums => LibraryView::AllAlbums,
                 SongsOrigin::RecentlyAdded => LibraryView::RecentlyAdded,
                 SongsOrigin::Playlist => LibraryView::Playlists,

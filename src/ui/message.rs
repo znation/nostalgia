@@ -345,6 +345,11 @@ pub(crate) enum Message {
     // album` row publishes this; it is the same fetch as `AlbumSelected`,
     // followed by row 0's play.
     PlayAlbumSelected,
+    // The Artists level's direct play: load every song of the selected
+    // artist's albums into the shared Songs list and start the first one. The
+    // context menu's `Play artist` row publishes this; it is a different
+    // fetch from the artist open, followed by row 0's play.
+    PlayArtistSelected,
     // The album levels' append: load the selected album's songs into the
     // shared Songs list and open the `ADD TO LIST` panel for every fetched id
     // in album order, instead of playing. The context menu's `Add album to
@@ -356,6 +361,12 @@ pub(crate) enum Message {
     // list still holds the request's generation, so a reply after Back or
     // another view is dropped without storing or playing anything.
     AlbumPlaybackLoaded(Vec<Song>),
+    // The artist play's fetch landed: store every song of the artist's albums
+    // in album order, then start the first row. Applied only while the Songs
+    // view is showing and the songs list still holds the request's generation,
+    // so a reply after Back or another view is dropped without storing or
+    // playing anything.
+    ArtistPlaybackLoaded(Vec<Song>),
     // The album append's fetch landed: store the album's songs, then open the
     // `ADD TO LIST` panel carrying every fetched id in album order with an
     // empty, focused name box. Applied only while the Songs view is showing

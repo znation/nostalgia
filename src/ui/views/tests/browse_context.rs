@@ -101,8 +101,8 @@ fn context_menu_draws_the_heading_and_the_levels_rows() {
     // row lists differ and the menu is not one fixed list.
     assert_eq!(expected_labels(&CurrentView::Songs, false, false).len(), 9);
     assert_eq!(
-        expected_labels(&CurrentView::Artists, false, false).len(),
-        3
+        expected_labels(&CurrentView::Artists, false, false),
+        ["Open", "Play artist", "Sort", "Reload"]
     );
     assert_eq!(
         expected_labels(&CurrentView::Albums, false, false),

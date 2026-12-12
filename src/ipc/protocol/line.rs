@@ -72,6 +72,7 @@ impl Command {
             Self::SavePreset => "save-preset".to_string(),
             Self::RemoveSelected => "remove-selected".to_string(),
             Self::PlayAlbum => "play-album".to_string(),
+            Self::PlayArtist => "play-artist".to_string(),
             Self::PlayNext => "play-next".to_string(),
             Self::RemoveAll => "remove-all".to_string(),
             Self::RemoveDuplicates => "remove-duplicates".to_string(),

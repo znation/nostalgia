@@ -117,6 +117,7 @@ impl Command {
             Self::SavePreset => Message::ToggleSavePreset,
             Self::RemoveSelected => Message::RemoveSelectedBrowse,
             Self::PlayAlbum => Message::PlayAlbumSelected,
+            Self::PlayArtist => Message::PlayArtistSelected,
             Self::PlayNext => Message::PlayNextSelected,
             Self::RemoveAll => Message::RemoveAllBrowse,
             Self::RemoveDuplicates => Message::RemoveDuplicatesBrowse,

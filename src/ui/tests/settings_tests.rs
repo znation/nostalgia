@@ -901,6 +901,14 @@ fn library_view_reaches_the_saved_snapshot() {
     let _ = update(&mut player, Message::Ignored);
     assert_eq!(saved_library_view(&store), LibraryView::Artists);
 
+    // Leave Artists first so the artist-owned songs view writes a changed
+    // value rather than passing on an unchanged snapshot.
+    let _ = update(&mut player, Message::ShowAllSongs);
+    player.current_view = CurrentView::Songs;
+    player.songs_origin = SongsOrigin::Artist;
+    let _ = update(&mut player, Message::Ignored);
+    assert_eq!(saved_library_view(&store), LibraryView::Artists);
+
     let _ = update(&mut player, Message::ShowAllAlbums);
     assert_eq!(saved_library_view(&store), LibraryView::AllAlbums);
     player.search_active = true;

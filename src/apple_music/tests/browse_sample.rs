@@ -168,6 +168,42 @@ async fn get_songs_from_album_returns_single_song_albums_song() {
     assert_ids(&songs, |song| song.id.as_str(), &["song-4"]);
 }
 
+// The artist query concatenates each of the artist's albums in album order
+// and each album's own order: a naive `song.artist == name` filter would lose
+// the grouping and an album-map walk would shuffle the two albums.
+#[tokio::test]
+async fn get_songs_by_artist_returns_the_artists_albums_songs_in_album_order() {
+    let songs = test_service()
+        .get_songs_by_artist("artist-1")
+        .await
+        .unwrap();
+    assert_ids(
+        &songs,
+        |song| song.id.as_str(),
+        &["song-1", "song-2", "song-3", "song-4"],
+    );
+}
+
+#[tokio::test]
+async fn get_songs_by_artist_with_no_albums_is_empty() {
+    // artist-3 exists in the sample library but has no album, so the walk must
+    // return nothing rather than the whole library's songs.
+    let songs = test_service()
+        .get_songs_by_artist("artist-3")
+        .await
+        .unwrap();
+    assert!(songs.is_empty());
+}
+
+#[tokio::test]
+async fn get_songs_by_artist_unknown_id_is_empty() {
+    let songs = test_service()
+        .get_songs_by_artist("no-such-artist")
+        .await
+        .unwrap();
+    assert!(songs.is_empty());
+}
+
 #[tokio::test]
 async fn get_playlists_returns_the_sample_playlists_in_order() {
     let playlists = test_service().get_playlists().await.unwrap();

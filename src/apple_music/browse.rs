@@ -154,6 +154,47 @@ impl AppleMusicService {
         .await
     }
 
+    /// Every song on the given artist's albums, in album order and then each
+    /// album's own order: the signed-in user's library songs when a session is
+    /// stored, and the sample library's matching songs otherwise (unknown
+    /// artists yield an empty list).
+    ///
+    /// A signed-in load reads the artist's album list once, then each album's
+    /// tracks in the order the album list returned them, concatenating the
+    /// results; the album read is the only request beyond one per album. Any
+    /// album's failure fails the whole call, so a partial artist play is never
+    /// reported as complete. A blank `artist_id` — empty or only whitespace —
+    /// or one carrying a terminal control character is rejected with an
+    /// [`AppleMusicError`], the same artist id guard
+    /// [`AppleMusicService::get_albums_by_artist`] applies.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when `artist_id` is blank (empty or only
+    /// whitespace), carries a control character, or any signed-in request
+    /// fails.
+    pub async fn get_songs_by_artist(&self, artist_id: &str) -> Result<Vec<Song>, AppleMusicError> {
+        ensure_id_is_valid(artist_id, IdKind::Artist)?;
+        let id = artist_id.to_string();
+        self.browse(
+            move |rest, session| {
+                let mut songs = Vec::new();
+                for album in rest.get_albums_by_artist(session, &id)? {
+                    songs.extend(rest.get_songs_from_album(session, &album.id)?);
+                }
+                Ok(songs)
+            },
+            || {
+                let library = sample_library();
+                lookup(&library.albums_by_artist, artist_id)
+                    .iter()
+                    .flat_map(|album| lookup(&library.songs_by_album, &album.id))
+                    .collect()
+            },
+        )
+        .await
+    }
+
     /// Every playlist in the library: the signed-in user's whole Apple Music
     /// library when a session is stored, and every sample-library playlist
     /// otherwise.

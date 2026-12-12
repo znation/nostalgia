@@ -230,6 +230,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "save-preset" => Command::SavePreset,
         "remove-selected" => Command::RemoveSelected,
         "play-album" => Command::PlayAlbum,
+        "play-artist" => Command::PlayArtist,
         "play-next" => Command::PlayNext,
         "remove-all" => Command::RemoveAll,
         "remove-duplicates" => Command::RemoveDuplicates,

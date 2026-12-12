@@ -860,6 +860,9 @@ pub(in crate::ui) enum CurrentView {
 pub(in crate::ui) enum SongsOrigin {
     /// The per-artist Albums view: Back returns to `CurrentView::Albums`.
     Album,
+    /// Every song of one artist's albums, loaded by `Play artist`: Back
+    /// returns to `CurrentView::Artists`.
+    Artist,
     /// The flat whole-library All Albums view: Back returns to
     /// `CurrentView::AllAlbums`.
     AllAlbums,

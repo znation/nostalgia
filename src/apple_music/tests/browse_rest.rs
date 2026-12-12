@@ -416,6 +416,60 @@ async fn get_songs_from_album_fails_when_the_tracks_request_fails() {
     );
 }
 
+// An artist play reads the artist's album list once, then each album's
+// tracks in that list's order, concatenating them. The request paths pin that
+// the album ids come from the album reply, not the artist id, and the song
+// order pins the concatenation.
+#[tokio::test]
+async fn get_songs_by_artist_concatenates_each_albums_tracks_in_album_order() {
+    let stub = StubTransport::returning_bodies(&[
+        r#"{"data":[{"id":"album-1","attributes":{"name":"First Record","artistName":"The Sample Band"}},{"id":"album-2","attributes":{"name":"Second Record","artistName":"The Sample Band"}}]}"#,
+        r#"{"data":[{"id":"song-1","attributes":{"name":"Opening","artistName":"The Sample Band","durationInMillis":210000}},{"id":"song-2","attributes":{"name":"Middle","artistName":"The Sample Band","durationInMillis":240000}}]}"#,
+        r#"{"data":[{"id":"song-4","attributes":{"name":"B-side","artistName":"The Sample Band","durationInMillis":95000}}]}"#,
+    ]);
+    let service = signed_in_service(&stub);
+
+    let songs = service.get_songs_by_artist("artist-9").await.unwrap();
+
+    assert_ids(
+        &songs,
+        |song| song.id.as_str(),
+        &["song-1", "song-2", "song-4"],
+    );
+    assert_call_urls(
+        &stub,
+        &[
+            "https://api.music.apple.com/v1/me/library/artists/artist-9/albums",
+            "https://api.music.apple.com/v1/me/library/albums/album-1/tracks",
+            "https://api.music.apple.com/v1/me/library/albums/album-2/tracks",
+        ],
+    );
+}
+
+// Any album's tracks failure fails the whole artist load rather than
+// returning the albums read so far; the third request is not attempted.
+#[tokio::test]
+async fn get_songs_by_artist_fails_when_an_albums_tracks_request_fails() {
+    let stub = StubTransport::returning_results(&[
+        Ok(
+            r#"{"data":[{"id":"album-1","attributes":{"name":"First Record","artistName":"The Sample Band"}},{"id":"album-2","attributes":{"name":"Second Record","artistName":"The Sample Band"}}]}"#
+                .to_string(),
+        ),
+        Err(AppleMusicError::new("tracks down")),
+        Ok(r#"{"data":[]}"#.to_string()),
+    ]);
+    let service = signed_in_service(&stub);
+
+    let error = service.get_songs_by_artist("artist-9").await.unwrap_err();
+
+    assert_eq!(error.to_string(), "tracks down");
+    assert!(
+        stub.calls().len() == 2,
+        "no album read follows a failed tracks request: {:?}",
+        stub.calls()
+    );
+}
+
 // The search box's backend routes through the REST client when a session is
 // stored, so a signed-in user searches the real library rather than the
 // sample one. The stub returns a song whose id is not a sample id, so the

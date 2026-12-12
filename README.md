@@ -104,7 +104,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--eq-processing`, `--eq-auto`, `--eq-bands <db>`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
 `--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`,
 `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--file-info`, `--preferences`,
-`--remove-selected`, `--play-album`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`,
+`--remove-selected`, `--play-album`, `--play-artist`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`,
 `--move-row-up`, `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`,
 `--move-list-up`, `--move-list-down`, `--delete-list`,
 `--move-selection-up`, `--move-selection-down`,

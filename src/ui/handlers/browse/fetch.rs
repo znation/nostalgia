@@ -107,13 +107,14 @@ pub(in crate::ui) fn songs_loaded(player: &mut WinampPlayer, songs: Vec<Song>) -
     Task::none()
 }
 
-/// The album play's fetch landed: store the album's songs through the same
-/// cache path [`songs_loaded`] uses, then start the first row through the
-/// playback handler a row press goes through, so the play, preview URL, and
-/// Now Playing recording stay on that one path. An empty album stores no rows
-/// and starts nothing; a reply that arrives after Back or another view is
-/// dropped by [`browse_reply`]'s guard before this runs.
-pub(in crate::ui) fn album_playback_loaded(
+/// A direct play's fetch landed: store the album's or artist's songs through
+/// the same cache path [`songs_loaded`] uses, then start the first row through
+/// the playback handler a row press goes through, so the play, preview URL,
+/// and Now Playing recording stay on that one path. Shared by the album and
+/// artist plays. Empty songs store no rows and start nothing; a reply that
+/// arrives after Back or another view is dropped by [`browse_reply`]'s guard
+/// before this runs.
+pub(in crate::ui) fn songs_playback_loaded(
     player: &mut WinampPlayer,
     songs: Vec<Song>,
 ) -> Task<Message> {
@@ -169,7 +170,7 @@ pub(in crate::ui) fn album_songs_to_add_remote_loaded(
 /// Store a loaded song list, caching each row's display title and formatted
 /// length once (see `BrowseList::store_with_row_text`). Shared by
 /// [`songs_loaded`], [`all_songs_loaded`], [`recently_played_loaded`], and
-/// [`album_playback_loaded`] so they stay in
+/// [`songs_playback_loaded`] so they stay in
 /// sync, and by the same levels' cached serve in the failure handlers.
 pub(super) fn store_songs(list: &mut BrowseList<Song>, songs: Vec<Song>) {
     list.store_with_row_text(
@@ -499,7 +500,7 @@ pub(in crate::ui) fn browse_reply(
         // The album play's reply must also still be showing the Songs view:
         // a reply that lands after Back, or after another level replaced it,
         // must not store the album's rows or start its first song.
-        Message::AlbumPlaybackLoaded(_) => {
+        Message::AlbumPlaybackLoaded(_) | Message::ArtistPlaybackLoaded(_) => {
             player.songs.is_current(issued) && player.current_view == CurrentView::Songs
         }
         // The album append's reply needs the same guard: a reply after Back or

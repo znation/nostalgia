@@ -91,6 +91,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::SavePreset,
         Command::RemoveSelected,
         Command::PlayAlbum,
+        Command::PlayArtist,
         Command::PlayNext,
         Command::RemoveAll,
         Command::RemoveDuplicates,
@@ -371,6 +372,10 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::PlayAlbum.message(),
         Message::PlayAlbumSelected
+    ));
+    assert!(matches!(
+        Command::PlayArtist.message(),
+        Message::PlayArtistSelected
     ));
     assert!(matches!(
         Command::PlayNext.message(),
@@ -1334,6 +1339,7 @@ fn an_unknown_or_malformed_line_is_refused() {
         "save-preset now",
         "remove-selected now",
         "play-album now",
+        "play-artist now",
         "play-next now",
         "remove-all now",
         "remove-duplicates now",

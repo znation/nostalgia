@@ -155,6 +155,42 @@ pub(in crate::ui) fn add_selected_album_to_list_remote(
     )
 }
 
+/// The Artists level's direct play: play every song of the selected artist's
+/// albums in album order. A non-Artists view or no selected row schedules
+/// nothing. Otherwise it captures the selected row's id, records
+/// [`SongsOrigin::Artist`] so Back returns to Artists, clears and fetches the
+/// shared Songs list, and starts row 0 once the songs land through the shared
+/// [`songs_playback_loaded`](super::fetch::songs_playback_loaded) reply.
+/// An artist with no albums stores an empty Songs list and starts nothing,
+/// and the reply's generation guard drops one that arrives after Back.
+pub(in crate::ui) fn play_selected_artist(player: &mut WinampPlayer) -> Task<Message> {
+    if player.current_view != CurrentView::Artists {
+        return Task::none();
+    }
+    let Some(index) = player.artists.selected() else {
+        return Task::none();
+    };
+    let epoch = player.artists.epoch;
+    let Some(artist) = player.artists.select(epoch, index) else {
+        return Task::none();
+    };
+    let context = fetch_context("loading songs from artist", &artist.name, &artist.id);
+    let artist_id = artist.id.clone();
+    player.songs_origin = SongsOrigin::Artist;
+    switch_view(player, CurrentView::Songs);
+    // As with the album play, clear the previous rows before the fetch lands
+    // so they cannot be shown or pressed while this artist's fetch is in
+    // flight.
+    fetch_level_at_top(
+        &mut player.songs,
+        &player.apple_music_service,
+        context,
+        move |service| async move { service.get_songs_by_artist(&artist_id).await },
+        Message::ArtistPlaybackLoaded,
+        Message::SongsLoadFailed,
+    )
+}
+
 /// The album levels' direct play: play the selected row of the showing album
 /// list. A non-album view or no selected row schedules nothing. Otherwise it
 /// runs the same album fetch and Songs transition [`album_selected`] does,
