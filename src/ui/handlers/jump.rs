@@ -90,6 +90,21 @@ fn current_matches(player: &mut WinampPlayer) -> Option<(u64, &[usize])> {
     Some((epoch, matches))
 }
 
+/// The row the Jump to File panel's current highlight names: the showing song
+/// list's epoch and the highlighted match's source index, or `None` when the
+/// panel is closed, no song list is showing, or nothing matches. The view
+/// resolves the same highlight through [`views::jump_file_highlighted`], so
+/// Enter, `Enqueue`, and a row press all act on the row drawn.
+fn jump_file_target(player: &mut WinampPlayer) -> Option<(u64, usize)> {
+    if !player.jump_file_visible {
+        return None;
+    }
+    let selected = player.jump_file_selected;
+    current_matches(player).and_then(|(epoch, matches)| {
+        views::jump_file_highlighted(matches, selected).map(|index| (epoch, index))
+    })
+}
+
 /// Refreshes the panel's cached match list after an update that may have
 /// changed the showing list or the typed query, so the view draws from it and
 /// the next highlight move reuses it instead of filtering again. A closed
@@ -277,14 +292,7 @@ fn reveal_jump_file_row(position: usize) -> Task<Message> {
 /// before. No match leaves the panel and the query alone, so a typo does not
 /// dismiss it.
 pub(in crate::ui) fn jump_file_submitted(player: &mut WinampPlayer) -> Task<Message> {
-    if !player.jump_file_visible {
-        return Task::none();
-    }
-    let selected = player.jump_file_selected;
-    let target = current_matches(player).and_then(|(epoch, matches)| {
-        views::jump_file_highlighted(matches, selected).map(|index| (epoch, index))
-    });
-    let Some((epoch, index)) = target else {
+    let Some((epoch, index)) = jump_file_target(player) else {
         return Task::none();
     };
     close_jump_file(player);
@@ -298,14 +306,7 @@ pub(in crate::ui) fn jump_file_submitted(player: &mut WinampPlayer) -> Task<Mess
 /// any prior queue alone. It plays nothing now, changes no selection or view,
 /// and schedules no work.
 pub(in crate::ui) fn jump_file_enqueued(player: &mut WinampPlayer) -> Task<Message> {
-    if !player.jump_file_visible {
-        return Task::none();
-    }
-    let selected = player.jump_file_selected;
-    let target = current_matches(player).and_then(|(epoch, matches)| {
-        views::jump_file_highlighted(matches, selected).map(|index| (epoch, index))
-    });
-    let Some((epoch, index)) = target else {
+    let Some((epoch, index)) = jump_file_target(player) else {
         return Task::none();
     };
     if queue_play_next(player, epoch, index) {
