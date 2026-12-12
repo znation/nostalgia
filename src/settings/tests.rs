@@ -23,6 +23,14 @@ fn state_with_every_field_set() -> AppState {
 }
 
 #[test]
+fn from_state_of_a_default_state_is_the_default_snapshot() {
+    assert_eq!(
+        Settings::from_state(&AppState::default()),
+        Settings::default()
+    );
+}
+
+#[test]
 fn to_text_round_trips_every_field() {
     let mut state = state_with_every_field_set();
     let rock = *equalizer::PRESETS

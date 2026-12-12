@@ -43,44 +43,15 @@ impl Settings {
             eq_preamp: state.eq_preamp(),
             eq_bands: state.eq_bands(),
             eq_preset: state.eq_preset(),
-            // The player's own saved list: `AppState` does not hold it, so the
-            // player overwrites it before saving, like the UI-owned flags
-            // below.
-            eq_custom_presets: Vec::new(),
-            // The player's saved song lists and played ids: same UI-owned
-            // rule as the saved curves above.
-            saved_playlists: Arc::new(Vec::new()),
-            saved_playlist_remotes: BTreeMap::new(),
-            recently_played: Vec::new(),
-            bookmarks: Vec::new(),
-            time_display_remaining: false,
-            visualizer_mode: VisualizerMode::Spectrum,
-            autoscroll: true,
-            eq_panel_visible: true,
-            library_panel_visible: true,
-            playlist_window_visible: false,
-            playlist_window_shaded: false,
-            visualization_window_visible: false,
-            always_on_top: false,
-            shade: false,
-            window_position: None,
-            playlist_window_position: None,
-            playlist_window_size: None,
-            visualization_window_position: None,
-            visualization_window_size: None,
-            library_view: LibraryView::Artists,
+            // Every remaining field is UI- or player-owned and deliberately
+            // not read from `AppState`: the saved lists and played ids, the
+            // readout mode, visualizer, panel and window choices, the title
+            // format, keymap, fade length, skin, and last URL all start at
+            // [`Self::default`]'s values, and `apply_to` leaves them alone.
+            // The two state-owned maps are carried in explicitly.
             resume_positions,
             notes,
-            // The player's title format, keyboard overrides, and fade length:
-            // same UI-owned rule as the flags below, `apply_to` deliberately
-            // leaves them alone.
-            title_format: None,
-            keymap: Keymap::default(),
-            fade_out_secs: DEFAULT_FADE_OUT_SECS,
-            audio_device: None,
-            skin: None,
-            last_play_url: None,
-            music_kit_user_token: Secret::none(),
+            ..Self::default()
         }
     }
 
