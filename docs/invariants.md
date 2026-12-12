@@ -7685,7 +7685,9 @@ selection: its handle is dropped with the receiver, so a late reply can never in
 the newer selection's name. A `Play` that arrives while a player query is already waiting for the
 pending selection is held behind that query whether the worker read it before the download settled
 or only drained it from the channel while settling, so the download finishes and the query is
-answered before the newer selection starts. Player queries are deferred until the download settles; a failed
+answered before the newer selection starts. A `Stop` still supersedes a query-waiting selection:
+its preview is dropped, and the deferred queries answer the stopped state. Player queries are
+deferred until the download settles; a failed
 download then stops and drops the previous player, logs the URL and cause, and counts in
 `failed_fetches`, so the finished query reports the committed selection as ended as it does for any
 failed play. A successful install applies the remembered gain, balance, and equalizer and is paused
@@ -7698,13 +7700,15 @@ sink.
 `pending_play`, `paused`, `deferred`, and `queued` state in `serve_commands_with`; a completed
 download is read only from its own handle, and `deferred.retain(observes_player)` on `Stop` keeps
 the waiting queries while dropping deferred plays; `settle_finished_play` checks the deferred
-queries before treating a newly drained `Play` as superseding the finished selection.
+queries before treating a newly drained `Play` as superseding the finished selection, and treats a
+drained `Stop` as superseding it regardless.
 
 **Pinned by.**
 - `a_stop_is_served_during_a_play_download` (in `src/audio/tests/worker.rs`)
 - `a_device_switch_during_a_play_download_keeps_the_pending_selection` (in `src/audio/tests/worker.rs`)
 - `a_play_behind_a_deferred_query_waits_for_the_pending_download` (in `src/audio/tests/worker.rs`)
 - `a_play_drained_when_the_download_settles_still_waits_for_the_deferred_query` (in `src/audio/tests/worker.rs`)
+- `a_stop_drained_when_the_download_settles_drops_the_preview_and_answers_the_query_stopped` (in `src/audio/tests/worker.rs`)
 - `controls_sent_during_a_play_download_reach_the_sounding_player` (in `src/audio/tests/worker.rs`)
 - `a_preview_superseded_during_its_download_is_not_installed` (in `src/audio/tests/worker.rs`)
 - `a_preview_superseded_by_stop_during_its_download_is_not_installed` (in `src/audio/tests/worker.rs`)
