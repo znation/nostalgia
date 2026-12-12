@@ -913,6 +913,20 @@ pub(in crate::ui) const SAVED_LIST_RESOLVE_TIMEOUT: Duration = FETCH_TIMEOUT;
 /// answers dropped. The whole resolution is bounded by
 /// [`SAVED_LIST_RESOLVE_TIMEOUT`], so a network that never answers reports a
 /// failed songs list rather than leaving it loading forever.
+/// The remote `open-list` command's handler: open the saved song list whose
+/// stored name matches `name` ignoring ASCII case, through the Playlists row's
+/// own [`user_playlist_selected`] path, so the clear-then-issue fetch, saved
+/// order, stored-name origin, pending resolution, timeout, and Back
+/// destination are the row's. An unknown name touches no view, songs buffer,
+/// search state, or selection and schedules no work.
+pub(in crate::ui) fn open_saved_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
+    let Some(index) = saved_playlist_index(player, name) else {
+        return Task::none();
+    };
+    let stored_name = player.saved_playlists[index].name.clone();
+    user_playlist_selected(player, &stored_name)
+}
+
 pub(in crate::ui) fn user_playlist_selected(
     player: &mut WinampPlayer,
     row_name: &str,

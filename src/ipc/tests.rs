@@ -63,6 +63,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::Visualizer(VisualizerMode::Scope),
         Command::Visualizer(VisualizerMode::Off),
         Command::PlayUrl("https://example.com/live.mp3?token=a&format=%20raw".to_string()),
+        Command::OpenList("Morning Drive".to_string()),
         Command::Search("echo".to_string()),
         Command::CatalogSearch("catalog hit".to_string()),
         Command::SaveList,
@@ -253,6 +254,11 @@ fn each_command_maps_to_its_player_message() {
         Message::PlayUrlRemote(selected) => assert_eq!(selected, url),
         other => panic!("play-url mapped to {other:?}"),
     }
+    let name = "Morning Drive".to_string();
+    match Command::OpenList(name.clone()).message() {
+        Message::OpenSavedList(selected) => assert_eq!(selected, name),
+        other => panic!("open-list mapped to {other:?}"),
+    }
     match Command::Search("echo".to_string()).message() {
         Message::SearchRemote(query) => assert_eq!(query, "echo"),
         other => panic!("search mapped to {other:?}"),
@@ -432,6 +438,40 @@ fn a_play_url_line_without_a_url_is_refused() {
     assert_eq!(
         parse_line("play-urlx"),
         Err("unknown command \"play-urlx\"".to_string())
+    );
+}
+
+// `open-list` takes the whole remainder as the saved list's name, trimmed, so
+// a name with spaces and punctuation survives; a bare or blank one is refused
+// rather than opening nothing, and a control character would split the line.
+#[test]
+fn an_open_list_line_without_a_name_is_refused() {
+    for line in ["open-list", "open-list   ", "open-list\t\r\n"] {
+        assert_eq!(
+            parse_line(line),
+            Err("open-list needs a saved list name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "open-list Morning\tDrive",
+        "open-list Morning\rDrive",
+        "open-list Morning\u{7f}Drive",
+        "open-list Morning\0Drive",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("open-list takes a saved list name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  open-list  Morning Drive? \n"),
+        Ok(Command::OpenList("Morning Drive?".to_string()))
+    );
+    assert_eq!(
+        parse_line("open-listx"),
+        Err("unknown command \"open-listx\"".to_string())
     );
 }
 
@@ -830,6 +870,13 @@ fn an_accepted_reply_is_not_a_refusal() {
         refusal(
             "ok play-url https://example.com/live?x=1\n",
             &Command::PlayUrl("https://example.com/live?x=1".to_string())
+        ),
+        None
+    );
+    assert_eq!(
+        refusal(
+            "ok open-list Morning Drive\n",
+            &Command::OpenList("Morning Drive".to_string())
         ),
         None
     );

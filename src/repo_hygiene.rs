@@ -214,6 +214,7 @@ mod tests {
             "--visualizer",
             "--view",
             "--play-url",
+            "--open-list",
             "--search",
             "--catalog-search",
         ] {

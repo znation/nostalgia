@@ -43,6 +43,10 @@ pub enum CliAction {
     /// the argument as typed, lossily rendered, or `None` when the flag ended
     /// the line.
     PlayUrlArgument(Option<String>),
+    /// `--open-list` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed,
+    /// lossily rendered, or `None` when the flag ended the line.
+    OpenListArgument(Option<String>),
     /// `--search` or `--catalog-search` without a usable query: missing,
     /// whitespace-only, or carrying a control character. `flag` is the spelling
     /// as typed, and `value` is the argument as typed, lossily rendered, or
@@ -114,6 +118,7 @@ Remote control (sent to the running player):
   --fade-out <seconds>
   --visualizer <spectrum|scope|off>
   --play-url <url>
+  --open-list <name>
   --search <query>, --catalog-search <query>
 
 Environment:
@@ -204,6 +209,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--visualizer" => return visualizer_action(&first, args),
         "--view" => return view_action(&first, args),
         "--play-url" => return play_url_action(&first, args),
+        "--open-list" => return open_list_action(&first, args),
         "--search" | "--catalog-search" => return search_action(&first, args),
         _ => return CliAction::Unrecognized(first),
     };
@@ -356,6 +362,30 @@ fn play_url_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliA
     )
 }
 
+/// Parses `--open-list` and the argument after it: a non-blank value with no
+/// control character is a [`CliAction::Remote`] open-list command carrying the
+/// saved list name with its surrounding whitespace trimmed, a missing,
+/// whitespace-only, or control-character-bearing value is
+/// [`CliAction::OpenListArgument`], and an argument after the name is the same
+/// extra-argument error every other flag reports. The trim matches the socket
+/// parser and the saved-list lookup, both of which trim, so the listener's
+/// `ok` echo names the same name the client sent.
+fn open_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::OpenListArgument(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let name = value.trim();
+    if name.is_empty() || name.chars().any(char::is_control) {
+        return CliAction::OpenListArgument(Some(value));
+    }
+    extra_or(
+        flag,
+        args,
+        CliAction::Remote(Command::OpenList(name.to_string())),
+    )
+}
+
 /// Parses `--search` and `--catalog-search` and the argument after each: a
 /// non-blank value with no control character is a [`CliAction::Remote`]
 /// search or catalog-search command carrying the query with its surrounding
@@ -490,6 +520,17 @@ pub fn play_url_argument_text(value: &Option<String>) -> String {
         None => error_text("--play-url needs a URL"),
         Some(value) => error_text(&format!(
             "--play-url takes one non-blank URL with no control characters, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--open-list` without a usable saved list
+/// name, with its typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn open_list_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--open-list needs a saved list name"),
+        Some(value) => error_text(&format!(
+            "--open-list takes one non-blank saved list name with no control characters, not {value:?}"
         )),
     }
 }
@@ -973,6 +1014,37 @@ mod tests {
     }
 
     #[test]
+    fn open_list_takes_one_non_blank_name() {
+        assert_eq!(
+            run(&["--open-list", "  Morning Drive  "]),
+            CliAction::Remote(Command::OpenList("Morning Drive".to_string()))
+        );
+        assert_eq!(
+            run(&["--open-list", "Morning Drive?"]),
+            CliAction::Remote(Command::OpenList("Morning Drive?".to_string()))
+        );
+        assert_eq!(run(&["--open-list"]), CliAction::OpenListArgument(None));
+        for value in ["", "   ", "\t", "Morning\tDrive", "Morning\nDrive"] {
+            assert_eq!(
+                run(&["--open-list", value]),
+                CliAction::OpenListArgument(Some(value.to_string())),
+                "{value:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn open_list_argument_text_names_the_rule_and_the_typed_value() {
+        let missing = open_list_argument_text(&None);
+        assert!(missing.contains("--open-list"));
+        assert!(missing.contains("saved list name"), "{missing}");
+        let refused = open_list_argument_text(&Some("   ".to_string()));
+        assert!(refused.contains("--open-list"));
+        assert!(refused.contains("\"   \""), "{refused}");
+        assert_eq!(refused.lines().count(), 2, "{refused}");
+    }
+
+    #[test]
     fn search_flags_take_one_non_blank_query() {
         assert_eq!(
             run(&["--search", "  far away?  "]),
@@ -1262,6 +1334,13 @@ mod tests {
             run(&["--play-url", "https://example.com/live", "extra"]),
             CliAction::ExtraArgument {
                 flag: "--play-url".into(),
+                extra: "extra".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--open-list", "Morning Drive", "extra"]),
+            CliAction::ExtraArgument {
+                flag: "--open-list".into(),
                 extra: "extra".into(),
             }
         );
@@ -1580,6 +1659,7 @@ mod tests {
             "--visualizer",
             "--view",
             "--play-url",
+            "--open-list",
             "--search",
             "--catalog-search",
             "APPLE_MUSIC_DEVELOPER_TOKEN",

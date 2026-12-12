@@ -914,6 +914,12 @@ pub(crate) enum Message {
     // in `BrowseReply` like every fetch reply, so a newer songs request
     // supersedes it.
     UserPlaylistLoaded(Vec<Song>),
+    // A remote-control open-list command: opens the saved song list whose
+    // stored name matches the given name ignoring ASCII case, exactly as
+    // choosing its Playlists row does. The stored casing becomes the songs
+    // origin, so Back returns to Playlists. An unknown name changes nothing
+    // and schedules no work.
+    OpenSavedList(String),
     // The OPTIONS menu's `Play URL...` row: flips the transient Play URL
     // panel. Opening it closes every other transient panel, and while shaded
     // first restores the window, exactly like the other panel toggles. The

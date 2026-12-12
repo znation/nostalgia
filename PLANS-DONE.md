@@ -5,6 +5,80 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Remote control: open a saved list by name with `--open-list <name>` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** A script can open one of the player's saved song lists without first switching the browse
+view to Playlists and choosing its row. `--open-list <name>` sends one command to the running
+player; it shows the saved list's songs exactly as choosing that list's Playlists row does —
+resolved in stored order through the service seam under the Songs view with the saved-list origin,
+so Back returns to Playlists. The name matches the stored name ignoring ASCII case, like the
+other by-name saved-list actions; a name no saved list carries changes nothing. It changes no
+other list, selection, playback, or setting, and a missing, blank, or control-character name is
+refused before any command is sent.
+
+**Approach.**
+
+- Wire. `src/ipc/protocol.rs`: add `Command::OpenList(String)` with `line()` →
+  `open-list <name>` and `message()` → `Message::OpenSavedList(name.clone())`. Parse it like
+  `play-url` and `search`: take the whole remainder of the line after `open-list`, trimmed, so a
+  name with spaces survives rather than being split; refuse a missing, blank, or
+  control-character-bearing value (the socket carries one command per line). Extend the enum,
+  `line`, `message`, and `parse_line` doc comments, including the argument-taking command list.
+- CLI. `src/cli.rs`: add `CliAction::OpenListArgument(Option<String>)` and `open_list_action`
+  mirroring `play_url_action`/`search_action` (trim; refuse empty or control-bearing), dispatch
+  `--open-list`, add `--open-list <name>` to `HELP_TEXT`'s remote list, and add
+  `open_list_argument_text` with the same two-line, `Debug`-escaped error shape. `src/main.rs`:
+  print that error and exit 2, beside the other argument errors.
+- UI route. `src/ui/message.rs`: add `Message::OpenSavedList(String)` beside the saved-list
+  messages, documented as the remote command's message. `src/ui/mod.rs`: route it to
+  `handlers::save_list::open_saved_list(player, &name)`.
+- Handler. `src/ui/handlers/save_list.rs`: add `pub(in crate::ui) fn open_saved_list(player,
+  name) -> Task<Message>` beside `user_playlist_selected`. Resolve `name` through the existing
+  `saved_playlist_index` (ASCII-case-insensitive, as the other by-name saved-list actions do),
+  clone that entry's stored name, and hand it to `user_playlist_selected`, so the clear-then-issue
+  fetch, `SongsOrigin::UserPlaylist(stored name)`, pending-resolution recording, timeout, and Back
+  destination are the Playlists row's own. An unknown name returns `Task::none()` without touching
+  the view, songs buffer, search state, or selection.
+- Tests. `src/ipc/tests.rs`: add `OpenList` to the line/message round-trip coverage; parse `open-list
+  Morning Drive` and a name with punctuation; refuse `open-list` alone, `open-list   `, a
+  control-bearing name, and an unknown command; add its `ok open-list <name>` refusal echo.
+  `src/cli.rs` tests: `--open-list "Morning Drive"` parses to the command with the name trimmed;
+  a missing, blank, or control-bearing value is `OpenListArgument`; a second argument is the usual
+  extra-argument error; add `--open-list` to the `HELP_TEXT` flag check. `src/ui/tests/save_list_tests.rs`:
+  `remote_open_list_opens_the_named_saved_list` (a player with a saved list whose ids resolve in
+  saved order: update `Command::OpenList("Morning Drive".into()).message()`, assert the Songs view
+  and the saved-list origin, drain the task and assert the row ids are the saved order, then Back →
+  Playlists) and `remote_open_list_matches_ignoring_case_and_is_a_noop_unknown` (a lower-case name
+  opens the list and records its stored casing; an unknown name leaves the view, search state,
+  origin, rows, and selection untouched and schedules no task).
+- Docs. `README.md`'s remote flag sentence gains `--open-list <name>`, and
+  `src/repo_hygiene.rs`'s README flag list gains `--open-list`. `docs/usage.md` lists the command
+  and describes its match/no-op/Back behavior beside the other saved-list commands.
+  `docs/invariants.md`: `## Command line` gains the `open-list` paragraph (whole-remainder parse,
+  trim/control refusal, case-insensitive name lookup, saved-row behavior, unknown-name no-op), and
+  `## Saved playlists` gains the same guarantee with the new tests in **Pinned by**.
+
+**Files touched.** `src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`, `src/main.rs`,
+`src/ui/message.rs`, `src/ui/mod.rs`, `src/ui/handlers/save_list.rs`,
+`src/ui/tests/save_list_tests.rs`, `src/repo_hygiene.rs`, `README.md`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With a saved list `Morning Drive` storing `[song-2, song-1]`, `nostalgia --open-list "Morning
+  Drive"` exits 0 and the running player switches to the Songs view, shows those two rows in saved
+  order under that saved-list origin, and Back returns to Playlists; no other list, the selection,
+  playback, and settings are unchanged.
+- `nostalgia --open-list "morning drive"` opens the same list and records the stored name `Morning
+  Drive` as its origin, so a later delete of that list still finds the pending resolution by name.
+- A name no saved list carries leaves the current view, search state, showing rows, selection,
+  origin, and pending resolution unchanged and schedules no task.
+- `nostalgia --open-list` with no value, a blank value, or a value with a control character prints
+  the two-line argument error naming `--open-list` and exits 2 without resolving the socket; a
+  value after the name is the usual unexpected-argument error.
+- `README.md`, the `HELP_TEXT` flags, `docs/usage.md`, and the two `docs/invariants.md` sections
+  describe the command, the repo_hygiene README check passes, and `make check` passes.
+
 ### Remove duplicate songs from the shared playlist with a context-menu row (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** A showing song list can hold the same `Song::id` more than once: an append to a saved list

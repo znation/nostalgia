@@ -4669,7 +4669,10 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   id in saved order through `resolve_songs`, drops the ids the library no longer answers, and
   stores the songs through the group path under `SongsOrigin::UserPlaylist(name)`, where `name`
   is the saved list's stored name, wrapped in
-  `BrowseReply` so a newer songs request supersedes the reply. The list's name and that
+  `BrowseReply` so a newer songs request supersedes the reply. The remote `open-list` command
+  reaches this same path through `handlers::save_list::open_saved_list`, matching the stored name
+  ignoring ASCII case and using the stored casing as the origin; a name no saved list carries
+  changes nothing and schedules no task. The list's name and that
   generation are recorded as the pending resolution while it runs and cleared when its reply is
   stored, so deleting the list can invalidate exactly that reply; renaming the list updates the
   recorded name once the stored list is renamed, so the delete check still matches after a rename. The whole resolution is bounded by
@@ -4769,6 +4772,8 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `a_moved_saved_list_persists_its_new_order` (in `src/ui/tests/settings_tests.rs`)
 - `a_hung_saved_list_resolution_reports_a_failed_songs_list` (in `src/ui/tests/save_list_tests.rs`)
 - `the_saved_list_resolution_shares_the_browse_fetch_bound` (in `src/ui/tests/save_list_tests.rs`)
+- `remote_open_list_opens_the_named_saved_list` (in `src/ui/tests/save_list_tests.rs`)
+- `remote_open_list_matches_ignoring_case_and_is_a_noop_unknown` (in `src/ui/tests/save_list_tests.rs`)
 - `user_playlist_lines_round_trip_and_skip_the_malformed_ones` (in `src/settings/tests.rs`)
 - `user_playlist_remote_lines_round_trip_and_skip_the_malformed_ones` (in `src/settings/tests.rs`)
 - `parse_created_playlist_id_reads_the_created_playlists_id` (in `src/apple_music/rest/tests/library.rs`)
@@ -5231,7 +5236,21 @@ bounded, and a line over the command cap is refused by the listener. `--play-url
 non-blank URL with surrounding whitespace trimmed and no control character (matching `parse_line`
 and the panel's submit), so the client's `ok` comparison sees the same URL the listener echoed: a
 missing or whitespace-only value, a value containing a control character, or a value followed by an
-extra argument exits with status 2 before the socket is resolved. The `search` and
+extra argument exits with status 2 before the socket is resolved. The `open-list` command carries a
+saved list's name: `parse_line` handles that name before the whitespace split and takes the whole
+trimmed remainder, so a name's own spaces and punctuation survive, while a bare or blank
+`open-list`, or a name containing a control character, is refused with `open-list needs a saved
+list name` / `open-list takes a saved list name with no control characters`. Its wire line is
+`open-list <name>` and it maps to `Message::OpenSavedList(name)`, whose handler
+`handlers::save_list::open_saved_list` finds the saved list whose stored name matches ignoring
+ASCII case and hands that entry's stored name to `user_playlist_selected`, so the clear-then-issue
+fetch, saved-order resolution, stored-name origin, pending-resolution record, timeout, and Back
+destination are the Playlists row's; a name no saved list carries touches no view, songs buffer,
+search state, or selection and schedules no task. `--open-list` takes one non-blank saved list
+name with surrounding whitespace trimmed and no control character (matching `parse_line` and the
+handler), so the client's `ok` comparison sees the same name the listener echoed: a missing or
+whitespace-only value, a value containing a control character, or a value followed by an extra
+argument exits with status 2 before the socket is resolved. The `search` and
 `catalog-search` commands carry a query: `parse_line` handles both names before the whitespace
 split and takes the whole trimmed remainder, so a query's own spaces and punctuation survive,
 while a bare or blank name, or a query containing a control character, is refused with `search
@@ -5365,6 +5384,11 @@ CLI flags.
 - `a_quit_command_is_acknowledged_and_reaches_the_player` (in `src/ipc/tests.rs`)
 - `remote_play_url_opens_the_panel_and_plays_it` (in `src/ui/tests/play_url_tests.rs`)
 - `remote_play_url_with_an_invalid_scheme_keeps_the_panel_open_with_the_report` (in `src/ui/tests/play_url_tests.rs`)
+- `open_list_takes_one_non_blank_name` (in `src/cli.rs`)
+- `open_list_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
+- `an_open_list_line_without_a_name_is_refused` (in `src/ipc/tests.rs`)
+- `remote_open_list_opens_the_named_saved_list` (in `src/ui/tests/save_list_tests.rs`)
+- `remote_open_list_matches_ignoring_case_and_is_a_noop_unknown` (in `src/ui/tests/save_list_tests.rs`)
 - `search_flags_take_one_non_blank_query` (in `src/cli.rs`)
 - `search_argument_text_names_the_flag_and_the_typed_value` (in `src/cli.rs`)
 - `a_search_line_without_a_query_is_refused` (in `src/ipc/tests.rs`)

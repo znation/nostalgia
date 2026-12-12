@@ -1212,6 +1212,90 @@ fn a_sentinel_row_press_opens_the_saved_lists_songs() {
     assert_eq!(player.current_view, CurrentView::Playlists);
 }
 
+// The remote `open-list` command opens the named saved list through the
+// Playlists row's own path: the Songs view shows the ids in saved order under
+// the saved-list origin, and Back returns to Playlists.
+#[test]
+fn remote_open_list_opens_the_named_saved_list() {
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive"]);
+    player.saved_playlists[0].song_ids = vec!["song-2".to_string(), "song-1".to_string()];
+
+    let task = update(
+        &mut player,
+        crate::ipc::Command::OpenList("Morning Drive".to_string()).message(),
+    );
+    assert_eq!(player.current_view, CurrentView::Songs);
+    assert!(matches!(
+        &player.songs_origin,
+        SongsOrigin::UserPlaylist(name) if name == "Morning Drive"
+    ));
+    let reply = futures::executor::block_on(task_output(task, "remote open list"));
+    let _ = update(&mut player, reply);
+    assert_eq!(
+        player
+            .songs
+            .items
+            .iter()
+            .map(|song| song.id.clone())
+            .collect::<Vec<_>>(),
+        vec!["song-2".to_string(), "song-1".to_string()]
+    );
+    let _ = update(&mut player, Message::Back);
+    assert_eq!(player.current_view, CurrentView::Playlists);
+}
+
+// A name matches a saved list ignoring ASCII case and the stored casing becomes
+// the origin; a name no saved list carries changes nothing and schedules no
+// task.
+#[test]
+fn remote_open_list_matches_ignoring_case_and_is_a_noop_unknown() {
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive"]);
+    player.saved_playlists[0].song_ids = vec!["song-2".to_string(), "song-1".to_string()];
+    let task = update(
+        &mut player,
+        crate::ipc::Command::OpenList("morning drive".to_string()).message(),
+    );
+    assert!(matches!(
+        &player.songs_origin,
+        SongsOrigin::UserPlaylist(name) if name == "Morning Drive"
+    ));
+    let reply = futures::executor::block_on(task_output(task, "remote open list lower case"));
+    let _ = update(&mut player, reply);
+    assert_eq!(
+        player
+            .songs
+            .items
+            .iter()
+            .map(|song| song.id.clone())
+            .collect::<Vec<_>>(),
+        vec!["song-2".to_string(), "song-1".to_string()]
+    );
+
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive"]);
+    player.search_query = "moon".to_string();
+    player.search_active = true;
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let view = player.current_view;
+    let origin = format!("{:?}", player.songs_origin);
+    let songs = player.songs.items.clone();
+    let pending = player.resolving_saved_list.clone();
+    let selection = player.playlists.selected();
+
+    let task = update(
+        &mut player,
+        crate::ipc::Command::OpenList("Evening Drive".to_string()).message(),
+    );
+    assert_no_task(task);
+    assert_eq!(player.current_view, view);
+    assert_eq!(format!("{:?}", player.songs_origin), origin);
+    assert_eq!(player.songs.items, songs);
+    assert_eq!(player.resolving_saved_list, pending);
+    assert_eq!(player.playlists.selected(), selection);
+    assert_eq!(player.search_query, "moon");
+    assert!(player.search_active);
+}
+
 // A saved list's Playlists row counts the ids it stores, and the cached row
 // follows an append, a removal, and a re-save without a refetch.
 #[test]

@@ -29,7 +29,8 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// and randomize-browse commands reorder the showing list like Ctrl+R and
 /// Ctrl+Shift+R, the move-row commands move its selected row like Alt+Up,
 /// Alt+Down, Alt+Shift+Up, and Alt+Shift+Down, the search and
-/// catalog-search commands submit a browse query, and the repeat, shuffle,
+/// catalog-search commands submit a browse query, the open-list command opens
+/// a saved song list by name, and the repeat, shuffle,
 /// stop-after-current, manual-advance, always-on-top, time-display, and
 /// autoscroll commands toggle their flags, the eq-processing and eq-auto
 /// commands toggle the equalizer's processing and AUTO flags, the fade-stop command runs the
@@ -149,6 +150,11 @@ pub enum Command {
     /// Open the Play URL panel seeded with a URL and play it through the same
     /// `AppleMusicService::play_url` path the panel's `Save` uses.
     PlayUrl(String),
+    /// Open one of the saved song lists by name, exactly as choosing its
+    /// Playlists row does: resolve its ids in saved order under the Songs view
+    /// with the saved list's stored name as the origin, so Back returns to
+    /// Playlists.
+    OpenList(String),
     /// Search the library for a query and show the matches, like typing into
     /// the `Search library` box and pressing Enter.
     Search(String),
@@ -314,7 +320,8 @@ impl Command {
     /// `move-selection-down`, `open-selected`,
     /// `open-browse-context`, `scroll-top`, `scroll-bottom`, `scroll-page-up`,
     /// `scroll-page-down`, `volume-up`, `volume-down`, `balance-left`,
-    /// `balance-right`, or `view <name>`), so a client never sends a form the
+    /// `balance-right`, `open-list <name>`, or `view <name>`), so a client never
+    /// sends a form the
     /// listener would reject.
     #[must_use]
     pub fn line(&self) -> String {
@@ -362,6 +369,7 @@ impl Command {
             Self::FadeOut(seconds) => format!("fade-out {seconds}"),
             Self::Visualizer(mode) => format!("visualizer {}", mode.key()),
             Self::PlayUrl(url) => format!("play-url {url}"),
+            Self::OpenList(name) => format!("open-list {name}"),
             Self::Search(query) => format!("search {query}"),
             Self::CatalogSearch(query) => format!("catalog-search {query}"),
             Self::SaveList => "save-list".to_string(),
@@ -471,6 +479,7 @@ impl Command {
             Self::FadeOut(seconds) => Message::RemoteFadeOut(*seconds),
             Self::Visualizer(mode) => Message::SetVisualizerMode(*mode),
             Self::PlayUrl(url) => Message::PlayUrlRemote(url.clone()),
+            Self::OpenList(name) => Message::OpenSavedList(name.clone()),
             Self::Search(query) => Message::SearchRemote(query.clone()),
             Self::CatalogSearch(query) => Message::CatalogSearchRemote(query.clone()),
             Self::SaveList => Message::ToggleSaveList,
@@ -522,9 +531,10 @@ impl Command {
 /// [`MIN_FADE_OUT_SECS`] to [`MAX_FADE_OUT_SECS`], for
 /// [`Command::Visualizer`] one of the three mode words, for [`Command::View`]
 /// one of the eight root-view words, and for
-/// [`Command::PlayUrl`], [`Command::Search`], and [`Command::CatalogSearch`]
-/// the whole remainder of the line after the name, trimmed, so a URL's or
-/// query's own spaces and punctuation survive. The panel commands
+/// [`Command::PlayUrl`], [`Command::Search`], [`Command::CatalogSearch`], and
+/// [`Command::OpenList`] the whole remainder of the line after the name,
+/// trimmed, so a URL's, query's, or saved-list name's own spaces and
+/// punctuation survive. The panel commands
 /// [`Command::EqualizerPanel`] and [`Command::LibraryPanel`],
 /// [`Command::OptionsMenu`], [`Command::SortMenu`], the naming panels
 /// [`Command::SaveList`] and [`Command::SavePreset`], the transient
@@ -555,7 +565,8 @@ impl Command {
 ///
 /// Returns the reason the line is not a command, ready to send back to the
 /// client: an empty line, an unknown command name, a `play-url` with no URL or
-/// a URL containing a control character, a `search` or `catalog-search` with no
+/// a URL containing a control character, an `open-list` with no name or a name
+/// containing a control character, a `search` or `catalog-search` with no
 /// query or a query containing a control character, a volume or balance level that is not
 /// a whole number from 0 to 100, a seek position that is not a non-negative
 /// whole number of seconds, a fade-out length that is not a whole number from
@@ -608,6 +619,20 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             return Err("catalog-search takes a query with no control characters".to_string());
         }
         return Ok(Command::CatalogSearch(query.to_string()));
+    }
+    // A saved list's name carries spaces and punctuation too, so `open-list`
+    // takes the whole remainder rather than the next word.
+    if trimmed == "open-list" {
+        return Err("open-list needs a saved list name".to_string());
+    }
+    if let Some(rest) = trimmed.strip_prefix("open-list")
+        && rest.starts_with(char::is_whitespace)
+    {
+        let name = rest.trim();
+        if name.chars().any(char::is_control) {
+            return Err("open-list takes a saved list name with no control characters".to_string());
+        }
+        return Ok(Command::OpenList(name.to_string()));
     }
     let mut parts = line.split_whitespace();
     let Some(name) = parts.next() else {
