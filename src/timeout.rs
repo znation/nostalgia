@@ -172,18 +172,22 @@ mod tests {
     }
 
     // When the future is ready and the timer has already fired, the future's
-    // output wins (the select is biased toward it).
+    // output wins (the select is biased toward it). Run the race repeatedly:
+    // without `biased`, `tokio::select!` picks a random starting branch each
+    // time, so one round would let a missing bias pass half the time.
     #[test]
     fn with_timeout_prefers_a_ready_future_over_a_fired_timer() {
-        let output = futures::executor::block_on(with_timeout_with(
-            Duration::from_millis(1),
-            async { 7 },
-            |_timeout, _finished, fired| {
-                let _ = fired.send(());
-                Ok(())
-            },
-        ));
-        assert_eq!(output, Some(7));
+        for _ in 0..64 {
+            let output = futures::executor::block_on(with_timeout_with(
+                Duration::from_millis(1),
+                async { 7 },
+                |_timeout, _finished, fired| {
+                    let _ = fired.send(());
+                    Ok(())
+                },
+            ));
+            assert_eq!(output, Some(7));
+        }
     }
 
     // A refused timer thread's report must name the cause as well as the
