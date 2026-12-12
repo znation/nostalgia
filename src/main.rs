@@ -244,26 +244,7 @@ fn main() -> iced::Result {
             std::process::exit(2);
         }
         cli::CliAction::Remote(command) => {
-            // `--set-skin` reads and decodes the pack here, before the socket
-            // path is resolved, so a missing, unreadable, or malformed pack is
-            // refused with status 2 instead of being saved and only failing at
-            // the next launch. The saved path is the canonical absolute path
-            // the load read, so a relative path typed from another directory
-            // still names the same file at launch.
-            let command = match command {
-                crate::ipc::Command::SetSkin(path) => {
-                    match crate::skin::canonical_pack_path(std::path::Path::new(&path)) {
-                        Ok(canonical) => {
-                            crate::ipc::Command::SetSkin(canonical.to_string_lossy().into_owned())
-                        }
-                        Err(error) => {
-                            eprintln!("{}", cli::set_skin_pack_text(&path, &error.to_string()));
-                            std::process::exit(2);
-                        }
-                    }
-                }
-                other => other,
-            };
+            let command = canonical_skin_command(command);
             let settings_path = settings::file_store::FileStore::environment_path();
             let Some(path) = ipc::socket_path(
                 std::env::var_os("XDG_RUNTIME_DIR"),
@@ -305,4 +286,27 @@ fn main() -> iced::Result {
 
     // Run the UI; blocks until the window is closed.
     ui::init_ui(state, service, store, saved)
+}
+
+/// [`ipc::Command::SetSkin`] with its path replaced by the canonical absolute
+/// path the next launch can reopen; every other command is returned unchanged.
+///
+/// The pack is read and decoded here, before the socket path is resolved, so a
+/// missing, unreadable, or malformed pack is refused with status 2 instead of
+/// being saved and only failing at the next launch. The saved path is the
+/// canonical absolute path the load read, so a relative path typed from another
+/// directory still names the same file at launch.
+fn canonical_skin_command(command: ipc::Command) -> ipc::Command {
+    match command {
+        ipc::Command::SetSkin(path) => {
+            match crate::skin::canonical_pack_path(std::path::Path::new(&path)) {
+                Ok(canonical) => ipc::Command::SetSkin(canonical.to_string_lossy().into_owned()),
+                Err(error) => {
+                    eprintln!("{}", cli::set_skin_pack_text(&path, &error.to_string()));
+                    std::process::exit(2);
+                }
+            }
+        }
+        other => other,
+    }
 }

@@ -151,24 +151,27 @@ impl Mailbox {
     }
 }
 
+/// The next queued job, waiting for one to arrive; `None` once the mailbox
+/// closes with nothing queued.
+fn next_job(mailbox: &Mailbox) -> Option<Job> {
+    let mut state = mailbox.lock();
+    loop {
+        if let Some(job) = state.queued.pop_front() {
+            return Some(job);
+        }
+        if state.closed {
+            return None;
+        }
+        state = mailbox
+            .ready
+            .wait(state)
+            .unwrap_or_else(PoisonError::into_inner);
+    }
+}
+
 /// Writes each queued job until the mailbox closes with nothing pending.
 fn persist_forever(mailbox: &Mailbox, driver: &BrowseCache) {
-    loop {
-        let job = {
-            let mut state = mailbox.lock();
-            loop {
-                if let Some(job) = state.queued.pop_front() {
-                    break job;
-                }
-                if state.closed {
-                    return;
-                }
-                state = mailbox
-                    .ready
-                    .wait(state)
-                    .unwrap_or_else(PoisonError::into_inner);
-            }
-        };
+    while let Some(job) = next_job(mailbox) {
         match job {
             Job::Write { level, rows, write } => {
                 driver.write_level_queued(&level, rows.as_ref(), write);
