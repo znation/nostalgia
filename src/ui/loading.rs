@@ -138,6 +138,35 @@ where
     })
 }
 
+/// [`query_into`] for a call whose reply may only be applied while the
+/// session it was issued under is still the stored one: a saved-list Apple
+/// Music create, append, rename, or delete. The session generation is captured
+/// when the task is built, before the request starts, and re-checked when the
+/// reply is mapped; a reply that lands after [`AppleMusicService::store_session`]
+/// or [`AppleMusicService::sign_out`] replaced the session maps to
+/// [`Message::Ignored`], so it cannot record a playlist id created in the old
+/// account or schedule a cleanup under the next account's credentials.
+pub(super) fn session_query_into<T, Fut>(
+    service: &AppleMusicService,
+    query: impl FnOnce(AppleMusicService) -> Fut + Send + 'static,
+    reply: impl FnOnce(T) -> Message + Send + 'static,
+) -> Task<Message>
+where
+    T: Send + 'static,
+    Fut: Future<Output = T> + Send + 'static,
+{
+    let service = service.clone();
+    let reply_service = service.clone();
+    let session = service.session_generation();
+    Task::perform(async move { query(service).await }, move |value| {
+        if reply_service.session_is_current(session) {
+            reply(value)
+        } else {
+            Message::Ignored
+        }
+    })
+}
+
 /// The recovery hint the browse failure report appends when the fetch's
 /// error is an auth rejection — Apple Music answered a signed-in request with
 /// HTTP 401 or 403, meaning the stored `MusicKit` token has gone stale or

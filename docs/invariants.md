@@ -383,6 +383,11 @@ current: a press that outlived its list is a no-op.
   bump the generation, and both `loading::fetch_into` and the saved-list `resolve_into` in
   `src/ui/handlers/save_list/open.rs` capture it with the request generation and re-check it at
   mapping and at the store, before any `*Loaded` handler can write rows or the cache.
+- Every saved-list Apple Music write reply — create, append, rename, resync, and cleanup delete —
+  goes through `loading::session_query_into`, which captures the session generation when the task
+  is built and maps a reply that lands after `store_session` or `sign_out` to `Message::Ignored`.
+  A reply from the previous account therefore records no playlist id and schedules no cleanup
+  under the next account's session.
 - `BrowseList::select` rejects a selection whose epoch no longer matches the list's epoch (the
   list was replaced after the row rendered) or whose index no longer names a row.
   `store`/`store_with_row_text` bump the epoch on replacement; `clear` deliberately leaves it alone,
@@ -397,6 +402,7 @@ current: a press that outlived its list is a no-op.
 - `a_stale_albums_reply_superseded_before_update_is_not_stored` (in `src/ui/tests/loading_tests.rs`)
 - `stale_flat_list_replies_superseded_before_update_are_not_stored` (in `src/ui/tests/loading_tests.rs`)
 - `a_browse_reply_mapped_after_a_session_replacement_is_ignored` (in `src/ui/tests/loading_tests.rs`)
+- `a_saved_list_create_reply_mapped_after_a_session_replacement_is_ignored` (in `src/ui/tests/save_list_tests.rs`)
 - `a_browse_reply_that_started_before_a_re_sign_in_cannot_write_its_rows_after_it_finishes` (in `src/ui/tests/browse_cache_tests.rs`)
 - `storing_and_clearing_a_session_advance_the_session_generation` (in `src/apple_music/tests/threads_and_session.rs`)
 - `selection_messages_with_a_stale_epoch_or_index_do_nothing` (in `src/ui/tests/browse_tests.rs`)

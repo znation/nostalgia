@@ -191,7 +191,7 @@ pub(in crate::ui) fn sync_into(
     song_ids: Vec<String>,
 ) -> Task<Message> {
     let request_name = name.clone();
-    query_into(
+    session_query_into(
         service,
         move |service| async move { service.create_playlist(&request_name, &song_ids).await },
         move |result| Message::SaveListSynced {
@@ -303,7 +303,7 @@ pub(in crate::ui) fn remove_remote_copy(
     old_id: String,
 ) -> Task<Message> {
     let delete_id = old_id.clone();
-    query_into(
+    session_query_into(
         &player.apple_music_service,
         move |service| async move { service.delete_playlist(&delete_id).await },
         move |result| Message::SaveListOldCopyRemoved {

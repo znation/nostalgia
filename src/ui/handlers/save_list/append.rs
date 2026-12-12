@@ -249,7 +249,7 @@ pub(in crate::ui) fn append_into(
     song_id: String,
 ) -> Task<Message> {
     let request_song_id = song_id.clone();
-    query_into(
+    session_query_into(
         service,
         move |service| async move {
             service
@@ -278,7 +278,7 @@ pub(in crate::ui) fn append_songs_into(
     song_ids: Vec<String>,
 ) -> Task<Message> {
     let appended = song_ids.len();
-    query_into(
+    session_query_into(
         service,
         move |service| async move { service.add_playlist_tracks(&playlist_id, &song_ids).await },
         move |result| Message::SavedListBulkAppendSynced {

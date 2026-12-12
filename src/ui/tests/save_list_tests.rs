@@ -2596,6 +2596,51 @@ fn adopting_saved_settings_restores_the_remote_ids() {
     );
 }
 
+// A saved-list Apple Music write is bound to the session it was issued under
+// too. A create that answered after a re-sign-in stored another session must
+// map to `Message::Ignored`, not to `SaveListSynced` carrying the old
+// account's new playlist id; recording that id under the new account would
+// point later appends, renames, and deletes at the old account's copy.
+#[test]
+fn a_saved_list_create_reply_mapped_after_a_session_replacement_is_ignored() {
+    let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
+        crate::test_support::CREATED_PLAYLIST_BODY,
+    ));
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: vec!["song-0".to_string()],
+    }];
+    let task = handlers::save_list::sync_into(
+        &player.apple_music_service,
+        player.save_list_sync_epoch,
+        "Mix".to_string(),
+        vec!["song-0".to_string()],
+    );
+
+    player
+        .apple_music_service
+        .seed_session("ey2.dev.ey", "ey2.user.ey")
+        .unwrap();
+
+    let reply = futures::executor::block_on(task_output(
+        task,
+        "save list sync across a session replacement",
+    ));
+    assert!(
+        matches!(reply, Message::Ignored),
+        "a reply from before the stored session must be dropped, got {reply:?}"
+    );
+    let cleanup = update(&mut player, reply);
+    assert!(
+        iced_runtime::task::into_stream(cleanup).is_none(),
+        "a dropped reply must schedule no cleanup"
+    );
+    assert!(
+        player.saved_playlist_remotes.is_empty(),
+        "the old account's playlist id must not be recorded against the new session"
+    );
+}
+
 // A sync reply from a panel session that was closed and reopened names no
 // save in the fresh panel, so it must not write its note there. The list it
 // did create still exists and has no other remote copy, so the id is adopted

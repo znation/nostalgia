@@ -227,7 +227,7 @@ pub(in crate::ui) fn rename_remote(
     new_name: String,
 ) -> Task<Message> {
     let remote_id = playlist_id.clone();
-    query_into(
+    session_query_into(
         service,
         move |service| async move { service.rename_playlist(&playlist_id, &new_name).await },
         move |result| Message::SavedListRenamed {
@@ -506,7 +506,7 @@ pub(in crate::ui) fn resync_saved_list_copy(
     };
     let request_name = stored.clone();
     let request_ids = ids.clone();
-    query_into(
+    session_query_into(
         &player.apple_music_service,
         move |service| async move { service.create_playlist(&request_name, &request_ids).await },
         move |result| Message::SavedListCopyResynced {

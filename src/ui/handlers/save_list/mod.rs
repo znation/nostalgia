@@ -25,7 +25,9 @@ use crate::music_error::AppleMusicErrorKind;
 use crate::settings::SavedPlaylist;
 use crate::timeout::with_timeout;
 use crate::ui::browse::BrowseList;
-use crate::ui::loading::{FETCH_TIMEOUT, RequestGeneration, fetch_timeout_report, query_into};
+use crate::ui::loading::{
+    FETCH_TIMEOUT, RequestGeneration, fetch_timeout_report, session_query_into,
+};
 use crate::ui::naming;
 use crate::ui::views::{
     ADD_TO_LIST_INPUT_ID, SAVE_LIST_INPUT_ID, SAVE_LIST_NO_SUCH_NOTE, SAVE_LIST_SYNC_AUTH_NOTE,
