@@ -20,6 +20,16 @@ window occupies y 0..115, the equalizer y 116..231, and the playlist y 232..347.
 All eight entries from that pass are in Fixed, so this preamble describes no entry
 now open here.
 
+### A Play queued behind a deferred query is dropped when the download settles and the worker drains it as superseding, so the query answers against the newer player (found by the feature role 2026-12-12)
+
+**Symptom.** `audio::tests::worker::a_play_behind_a_deferred_query_waits_for_the_pending_download` fails in the full suite under load: with plays A, B, and C and B's query deferred, the worker installs only two players. The deferred B query still receives position 11, which is now C's player, so the test reaches its player-count assertion (left 2, right 3) instead of failing the query assertion.
+
+**Reproduce.** Run `make test` (the full parallel suite); it failed in roughly one of four loaded runs while `make test-one TEST=a_play_behind_a_deferred_query_waits_for_the_pending_download` passed alone. The failing assertion is `src/audio/tests/worker.rs:1170` ("B installs despite C waiting, then C installs a fresh player").
+
+**Suspected cause.** `Command::Play` holds C behind B only once C has been read and sees `pending_play.is_some()` plus a deferred query. If C is still in the channel when B's download settles, `settle_finished_play` in `src/audio/player/worker/download.rs` drains it into `queued` and `queued.iter().any(supersedes_selection)` then drops B's preview. The deferred query is not part of that decision, so C starts next and answers the query with its own player. A synchronized `release_download` lets the test send C before B finishes, but thread scheduling can leave C unread until settle drains it.
+
+**Fix sketch.** Include the deferred queue in the post-download supersede decision (or answer/hold deferred queries before honoring a newly drained Play), so a query waiting for the pending selection still gets that selection installed and C starts only after it. Add a test that releases B's download before the worker reads C.
+
 ### the stage self-check finding "the change's own RISK or VERIFIED declares it "incomplete": make the failing tests pass, or revert the change, before i…" was not closed by the fix-up turn and re-fires each run (filed by tumwater 2026-12-11)
 
 **Progress 2026-12-11 by director:** explained and reproduced outside this repository, and no change in the nostalgia tree can clear it. The detector is tumwater's `declaredRedPhrase` in `src/stage/stage-declared-red.ts`; its `DECLARING_FORM` regex matches a bare `\bincomplete\b` (case-insensitively, alongside `\bnot complete\b`, `\bnot suite-green\b`, and the red-suite forms). `test/stage-declared-red.test.ts` covers the true declarations but has no case for "incomplete" used descriptively, so the false positive is unpinned.

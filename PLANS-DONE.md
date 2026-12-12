@@ -5,6 +5,91 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the saved-list one-song append and its mirroring tests out of `save_list_tests.rs` into a focused `saved_list_song_append_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/save_list_tests.rs` (2,431 lines) mixes the save panel, signed-in save
+sync, one-song appends, song moves, and renames. The one-song append is one contiguous block of
+four tests: an append to a mirrored saved list posts the one song after the local append and
+panel close, an unmirrored or signed-out append stays local, the failure report names the song
+and list, and a failed mirrored append repairs the list's Apple Music copy through the same
+create-then-delete resync. Move them verbatim into a focused module beside `save_list_tests.rs`,
+paired with the existing `saved_list_song_removal_tests.rs`, so the append subject reads in one
+place. No production code and no test-body changes.
+
+**Approach and files.**
+
+- `src/ui/tests/save_list_tests.rs`: cut the one contiguous block from the comment that begins
+  "An append to a signed-in list with a recorded Apple Music id also adds the" immediately above
+  `fn a_signed_in_append_to_a_mirrored_list_posts_the_song` through the closing brace of
+  `a_failed_append_replaces_the_mirrored_lists_apple_music_copy`, which is immediately followed
+  by the comment that begins "A move in a signed-out saved list's songs, shown in stored order,"
+  above `moving_a_saved_lists_song_rewrites_its_stored_order`. The block holds these four tests
+  in source order: `a_signed_in_append_to_a_mirrored_list_posts_the_song`,
+  `an_append_to_an_unmirrored_or_signed_out_list_sends_no_request`,
+  `append_failure_report_names_the_song_list_and_cause`, and
+  `a_failed_append_replaces_the_mirrored_lists_apple_music_copy`. Nothing from the block stays
+  behind, and it calls no helper defined in `save_list_tests.rs`: `signed_in_player_showing_songs`
+  lives in `src/ui/tests/support.rs`.
+- New `src/ui/tests/saved_list_song_append_tests.rs`: a `//!` doc naming the `ADD TO LIST` panel's
+  one-song append to a saved list, its one mirrored request when the list has a recorded Apple
+  Music id, and the failure repair, then `use super::*;`, followed by the moved block in source
+  order. Every name the block uses — `StubTransport`, `signed_in_player_showing_songs`, `Message`,
+  `update`, `task_output`, `assert_no_task`, `AppleMusicService`, `AppState`, `WinampPlayer`,
+  `numbered_songs`, `CurrentView`, `Arc`, `Mutex`, and `handlers` — reaches it through
+  `ui::tests`' own imports as it does in `saved_list_bulk_append_tests.rs`; the block's
+  `crate::settings::SavedPlaylist`, `std::collections::BTreeMap`, and
+  `crate::apple_music::AppleMusicError` paths are already fully qualified. The new file needs no
+  further import.
+- `src/ui/tests/mod.rs`: register `mod saved_list_song_append_tests;` between
+  `mod saved_list_resolution_tests;` and `mod saved_list_song_removal_tests;`.
+- `docs/invariants.md`: retarget the four pinned-by lines naming a moved test from
+  `(in `src/ui/tests/save_list_tests.rs`)` to
+  `(in `src/ui/tests/saved_list_song_append_tests.rs`)`:
+  `a_signed_in_append_to_a_mirrored_list_posts_the_song`,
+  `an_append_to_an_unmirrored_or_signed_out_list_sends_no_request`,
+  `append_failure_report_names_the_song_list_and_cause`, and
+  `a_failed_append_replaces_the_mirrored_lists_apple_music_copy`. The append guarantee prose
+  names functions, not this file, so no prose changes.
+
+**Files touched.** `src/ui/tests/save_list_tests.rs`, `src/ui/tests/saved_list_song_append_tests.rs`,
+`src/ui/tests/mod.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/save_list_tests.rs` defines none of the four listed tests, and
+  `src/ui/tests/saved_list_song_append_tests.rs` defines all four with their comments, `#[test]`
+  attributes, names, inputs, and assertions unchanged; the diff removes nothing else from
+  `save_list_tests.rs`.
+- Test discovery lists the four tests under `ui::tests::saved_list_song_append_tests`;
+  `make test-one TEST=saved_list_song_append` runs all four and passes; the suite stays green.
+- Behavior is unchanged: with a signed-in player showing songs and a saved list `Mix` holding
+  `song-9` with remote id `p.7`, selecting row 0 and submitting `mIX` closes the panel, appends
+  `song-0` to `Mix` before the request, schedules `SavedListAppendSynced` naming `Mix` and
+  `song-0`, and sends exactly one POST to
+  `https://api.music.apple.com/v1/me/library/playlists/p.7/tracks` whose body is
+  `{"data":[{"id":"song-0","type":"songs"}]}`; an unmirrored or signed-out append sends no
+  POST; `append_failure_report("Mix", "song-0", auth error)` returns
+  `appending song "song-0" to saved playlist "Mix" failed: HTTP 403: Forbidden`; and a failed
+  mirrored append creates replacement `p.9` with the stored ids, records the new id before the
+  cleanup removes old copy `p.7`.
+- Every pinned-by line naming a moved test in `docs/invariants.md` cites
+  `src/ui/tests/saved_list_song_append_tests.rs`, so the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/ui/tests/` for the four test names, `saved_list_song_append`, and
+`saved_list_append_tests`: no plan moves these tests, and no such module exists. `PLANS-DONE.md`'s
+bulk-append split explicitly lists "the one-song append tests" as out of scope, and the
+song-removal split moved removal tests, not these. The pending plans (saved-keymap in
+`src/ui/shortcuts/tests.rs`, read-refusal guards in `src/settings/file_store/tests.rs`, and
+add-group in `add_to_list_tests.rs`) touch other files. Out of scope: production code, the
+save-panel, signed-in save-sync, song-move, and rename blocks, and the shared
+`signed_in_player_showing_songs` helper, which stays in `support.rs`.
+
+**Size.** Four tests (about 203 lines) moved verbatim, one module registration, one module doc,
+and four documentation retargets — no production code and no test logic.
+
 ### Move the `add-all-to-list` route tests out of `add_to_list_tests.rs` into a focused `add_to_list_all_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/add_to_list_tests.rs` (1,363 lines) still mixes the `ADD TO LIST` panel
