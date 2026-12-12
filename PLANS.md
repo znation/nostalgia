@@ -102,6 +102,84 @@ test. Out of scope: all production code and every other test topic.
 registration, up to one import-line deletion, and three documentation pins —
 no production code and no test logic.
 
+### Move the minimized-window move tests from settings_tests.rs into window_tests.rs (planned 2026-12-12 by the plan role)
+
+**Goal.** The earlier window-position extraction moved the window's saved
+position, launch clamping, and always-on-top tests from
+`src/ui/tests/settings_tests.rs` into `src/ui/tests/window_tests.rs`, but it
+explicitly left every other test in place, so two window-behavior tests remain
+in the persistence file: a minimized window's reported move is not a placement
+and must not be saved, and a resolved window id checks whether the window is
+minimized before recording a move. `window_tests.rs` already owns window
+position and window-level behavior, so moving these two gives the minimized
+check that home and leaves `settings_tests.rs` holding only persistence
+topics. This is independent of the queued equalizer/preset, saved-list, and
+save-point extractions, which cut other test names from the same file.
+
+**Approach and files.** In `src/ui/tests/settings_tests.rs`, cut the block
+beginning at the comment above `a_minimized_window_move_is_not_saved` and
+ending at the closing brace of
+`a_resolved_window_id_checks_for_minimized_before_recording_a_move` — the two
+contiguous tests and every comment between them, nothing else — and paste it
+verbatim, assertions and comments unchanged, at the end of
+`src/ui/tests/window_tests.rs`. Identify the block by those test names rather
+than by its neighbors: the equalizer/preset extraction is moving the
+`saving_a_preset_reaches_the_saved_snapshot` and
+`the_saved_custom_presets_are_adopted_at_launch` tests that currently bracket
+it. No module registration change: `src/ui/tests/mod.rs` already lists
+`mod window_tests;`, and both files open with `use super::*;`;
+`player_with_window_id`, `MemorySettingsStore`, `assert_message_schedules_work`,
+`update`, and `Message` are reachable from any child of `src/ui/tests`.
+
+In `docs/invariants.md`, retarget the two `## Settings persistence` pins that
+name these tests from `src/ui/tests/settings_tests.rs` to
+`src/ui/tests/window_tests.rs`: `a_minimized_window_move_is_not_saved` and
+`a_resolved_window_id_checks_for_minimized_before_recording_a_move`. The
+guarantee wording and every other invariant section stay unchanged. No
+production code changes, and historical mentions in `PLANS-DONE.md` and
+`BUGS-FIXED.md` stay as they are.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/settings_tests.rs` no longer defines
+  `a_minimized_window_move_is_not_saved` or
+  `a_resolved_window_id_checks_for_minimized_before_recording_a_move`;
+  `src/ui/tests/window_tests.rs` defines both with their bodies and leading
+  comments unchanged.
+- Test discovery lists both tests under `ui::tests::window_tests` with their
+  original names, and `make test-one TEST=a_minimized_window_move` and
+  `make test-one TEST=a_resolved_window_id` each run the moved test from the
+  new home.
+- Behavior is unchanged: a `WindowMoveChecked` for the main window at
+  `(-32000.0, -32000.0)` with `minimized: Some(true)` leaves
+  `player.window_position` as `None` and writes no snapshot, while the same
+  message at `(300.0, 200.0)` with `minimized: Some(false)` sets
+  `Some((300.0, 200.0))` and writes exactly one snapshot carrying that
+  position; a `WindowMoved` for the main window at `(300.0, 200.0)` schedules
+  work and leaves `player.window_position` as `None` until the minimized
+  check replies.
+- Both `docs/invariants.md` pins name `src/ui/tests/window_tests.rs`, and the
+  repo-hygiene check that every pinned-by entry names a test its cited file
+  defines (the `every_pinned_by_entry_names_a_test_its_file_defines` test)
+  passes.
+- `make check` exits 0.
+- The change touches no files outside `src/ui/tests/settings_tests.rs`,
+  `src/ui/tests/window_tests.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS-FIXED.md`,
+`src/ui/tests/`, and `docs/invariants.md` for both test names: the only
+planned or finished mention is the done window-position extraction, which left
+these two tests in place, and no planned or pending entry moves them. The
+pending saved-list, equalizer/preset, and save-point plans cut other test names
+from `settings_tests.rs`, and the done extraction's own scope names window
+position and clamping as its subject, so none of them claims this block. Out
+of scope: the skin, current-track, repeat-and-equalizer, fresh-sort, and
+save-point tests, `window_tests.rs`'s existing tests, and all production code.
+
+**Size.** Two tests (about 40 lines) moved verbatim with their comments and two
+documentation pins — no production code, no module registration, and no test
+logic.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
