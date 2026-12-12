@@ -10,18 +10,15 @@
 //! `fail`, `begin_fetch`)
 //! instead of spelling out the parallel-field bookkeeping at each site.
 //!
-//! The `update` arms go through
-//! `store`/`store_with_row_text`/`store_with_labels`/`clear`/`fail`: the
-//! Artists `*Loaded` arm calls `store_with_labels`, the Playlists arm calls
-//! `store`, and the Songs, All Songs, Albums, and All Albums `*Loaded` arms
-//! call `store_with_row_text` so each row's display title and formatted length
-//! or running time are composed once per load, every `*LoadFailed` arm calls
-//! `fail`, and
-//! the navigation arms, `LoadArtists`, `ReloadLibrary`, the flat-list/Playlists
-//! buttons, and `SearchSubmitted` start their fetch through the event loop's
-//! `fetch_level`,
-//! which calls `clear` before `begin_fetch`. `select` resolves all four
-//! selection arms' presses (track, artist, album, and playlist).
+//! A loaded list reaches `store`, `store_with_row_text`, or
+//! `store_with_labels` — whichever cached text its rows draw — so each row's
+//! display title and formatted length or running time are composed once per
+//! load. A failed fetch records its report through `fail_serving_cache`, which
+//! serves cached rows when it can and otherwise calls `fail`. The navigation
+//! arms and `SearchSubmitted` start their fetch through the event loop's
+//! `fetch_level`, which calls `clear` before `begin_fetch`. Every row-press
+//! selection message resolves through `select`/`select_row`, so a stale epoch
+//! cannot select the wrong row.
 //!
 //! The row-order operations (Sort, reverse, shuffle, move one place, and the
 //! restore to library order) and the permutation helpers they share live in

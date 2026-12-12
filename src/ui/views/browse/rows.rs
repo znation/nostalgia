@@ -23,7 +23,7 @@ use super::super::spacer;
 mod lazy;
 pub(in crate::ui::views) mod text;
 
-// Shared with the Jump to File panel's match list, so both heavy row lists use
+// Shared by the row and strip elements that build once per key, so each uses
 // the same build-on-key-change cache.
 pub(in crate::ui::views) use self::lazy::LazyRow;
 #[cfg(test)]

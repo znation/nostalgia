@@ -2,26 +2,14 @@
 //! concern.
 //!
 //! `crate::ui`'s dispatch table routes each `Message` variant to the handler
-//! that owns it: the transport buttons and keys, the play request and its
-//! completion, the elapsed/remaining toggle, the marquee tick in `playback`;
-//! the track stepping and the edge and ten-song jumps in
-//! `playback::stepping`; the seek drag and release and the backend polls in
-//! `playback::preview`; the track-id-to-song resolutions through the service
-//! seam in `playback::resolve`; the volume, balance, seek nudges, and equalizer audio
-//! controls in `mixer`; the Save preset naming panel in `save_preset`; the
-//! File info panel's Edit note box and its note write in `file_info`; the
-//! OPTIONS menu's `Play URL...` row and its panel in `play_url`; the
-//! `Bookmarks...` row and its panel in `bookmarks`; the
-//! Preferences panel in `preferences`; the browse row presses in `browse::selection`, the
-//! Artist-view lists and the Back/Reload navigation in `browse::lists`, and
-//! the row-order edits in `browse::ordering`; the library search with its
-//! Clear button in `browse::search`; the list's scroll
-//! operations in `browse::scroll`; the initial load and the fetch results in
-//! `browse::fetch`; and
-//! the custom title bar's window actions and panel visibility in `window`.
-//! Each handler owns its message's whole behavior, so a change to one concern
-//! never reaches into another's code. The shade-first open path and text-box
-//! focus that the transient panels share live here, next to the modules.
+//! that owns it: playback, transport, and mixer controls; the browse hierarchy
+//! with its order edits, search, and scroll; the transient bookmarks, URL,
+//! preferences, file-info, jump, saved-list, and preset panels; and the custom
+//! title bar's window actions and panel visibility. Each child module's own
+//! overview names the messages it owns, and each handler owns its message's
+//! whole behavior, so a change to one concern never reaches into another's
+//! code. The shade-first open path and text-box focus that the transient panels
+//! share live here, next to the modules.
 
 use iced::Task;
 

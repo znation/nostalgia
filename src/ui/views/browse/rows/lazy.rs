@@ -11,14 +11,11 @@
 //! it while its dependency is unchanged.
 //!
 //! This is a small non-overlay copy of iced's `lazy` widget, which the crate
-//! does not enable. Two row lists share it — the browse list, whose rows are
-//! buttons with text, and the Jump to File panel's match list (see
-//! `views::jump_file`), whose element is a `Column` of such buttons — as does
-//! the LCD's visualizer row (see `views::now_playing::visualizer`), whose
-//! element is a fixed-height `Row` that changes only when the spectrum does.
-//! None of them opens an overlay, so the `overlay` method returns `None` and
-//! documents that restriction rather than carrying iced's self-referencing
-//! overlay support.
+//! does not enable. Callers share it for row and strip elements that change
+//! only when a key changes; each supplies a key that captures everything its
+//! element draws. None of them opens an overlay, so the `overlay` method
+//! returns `None` and documents that restriction rather than carrying iced's
+//! self-referencing overlay support.
 
 use std::cell::RefCell;
 use std::marker::PhantomData;

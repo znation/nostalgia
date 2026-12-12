@@ -196,14 +196,12 @@ impl ArtworkCache {
 /// supplementary, so a failed fetch leaves the panel's text unchanged.
 pub(crate) async fn load(url: String) -> Result<Handle, ArtworkFailure> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
-    std::thread::Builder::new()
-        .name(ARTWORK_THREAD_NAME.to_string())
-        .spawn(move || {
-            let _ = sender.send(fetch(&url));
-        })
-        .map_err(|error| {
-            ArtworkFailure::transient(format!("could not start the artwork thread: {error}"))
-        })?;
+    crate::threads::spawn_named(ARTWORK_THREAD_NAME, move || {
+        let _ = sender.send(fetch(&url));
+    })
+    .map_err(|error| {
+        ArtworkFailure::transient(format!("could not start the artwork thread: {error}"))
+    })?;
     receiver.await.map_err(|_| {
         ArtworkFailure::transient("the artwork thread ended without a result".to_string())
     })?

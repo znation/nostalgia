@@ -1,12 +1,11 @@
 //! The crate-wide named-thread spawner.
 //!
-//! Every background worker the player starts — the audio worker, the sign-in
-//! and REST threads, the marquee, position, and spectrum timers, the request
-//! timeout timer in [`crate::timeout`], the browser-opener reaper, and the
-//! settings writer — goes through [`spawn_named`] or [`spawn_named_joined`],
-//! so each gets a name for panic attribution and each takes the fallible
-//! [`std::thread::Builder`] form rather than [`std::thread::spawn`], which
-//! panics when the OS refuses a thread.
+//! Every background worker the player starts goes through [`spawn_named`] or
+//! [`spawn_named_joined`], so each gets a name for panic attribution and each
+//! takes the fallible [`std::thread::Builder`] form rather than
+//! [`std::thread::spawn`], which panics when the OS refuses a thread. A caller
+//! that must wait for its worker (the settings writer) uses the joined form;
+//! every other caller detaches.
 
 /// Spawns `work` on a new detached thread named `name`.
 ///
