@@ -8,13 +8,14 @@ use super::*;
 
 /// The longest a saved list's whole id resolution may run before the UI
 /// gives up on it: the browse fetches' [`FETCH_TIMEOUT`], because a saved
-/// list is one browse request even though it resolves its ids one by one.
+/// list is one browse operation — a whole-library read plus a lookup per id
+/// it omits for a large batch, or a lookup per id for a small one.
 ///
-/// Each `resolve_song` is bounded on its own (the REST client's own request
-/// timeout), but the loop is not: a saved list of a few hundred ids against a
+/// Each request is bounded on its own (the REST client's own request
+/// timeout), but the walk is not: a saved list of a few hundred ids against a
 /// stalled network would keep the songs panel on "Loading…" for the whole
 /// list — minutes or more — with no report and no way back. One bound over
-/// the loop turns that into the same reported failure a browse fetch shows.
+/// the walk turns that into the same reported failure a browse fetch shows.
 pub(in crate::ui) const SAVED_LIST_RESOLVE_TIMEOUT: Duration = FETCH_TIMEOUT;
 
 /// The remote `open-list` command's handler: open the saved song list whose

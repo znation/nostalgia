@@ -73,7 +73,7 @@ struct Counts {
 }
 
 /// One JSON file holding every browse level's last successful fetch, with the
-/// serialized levels kept in memory after the first write.
+/// serialized levels kept in memory after the first write or read.
 ///
 /// The file holds a JSON object mapping each level's key to that level's row
 /// array; `write_level` rewrites it atomically through

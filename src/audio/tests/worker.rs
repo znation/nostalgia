@@ -1432,13 +1432,13 @@ fn a_preview_superseded_by_stop_during_its_download_is_not_installed() {
 }
 
 // A queued Play whose selection a newer queued Play already superseded can
-// never be heard: `handle_play` drops the preview it downloads once a newer
-// Play is waiting. Fetching it anyway spends a whole download — up to
+// never be heard: `settle_finished_play` drops the preview it downloads once
+// a newer Play is waiting. Fetching it anyway spends a whole download — up to
 // PREVIEW_TIMEOUT when the CDN stalls — on audio nobody hears, and makes the
 // newest selection wait behind every older one. The worker must skip straight
 // to the newest queued selection. A worker that only checks for supersession
-// after the fetch (as `handle_play` does) runs all three downloads here, so
-// this pins the check before the fetch.
+// after the fetch (as `settle_finished_play` does) runs all three downloads
+// here, so this pins the check before the fetch.
 #[test]
 fn a_superseded_queued_play_is_never_downloaded() {
     let (sender, receiver) = mpsc::channel();
