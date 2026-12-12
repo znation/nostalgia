@@ -70,9 +70,10 @@ pub(super) fn auto_label(auto: bool) -> &'static str {
     if auto { "AUTO: On" } else { "AUTO: Off" }
 }
 
-/// The AUTO button's fixed width, pinned wide enough for `AUTO: Off` so swapping the label cannot
-/// reflow the preset pick list beside it.
-pub(super) const AUTO_BUTTON_WIDTH: f32 = 96.0;
+/// The AUTO button's fixed width, pinned wide enough for `AUTO: Off` in the
+/// letterform face at 16 (92 px of text plus the button's 20 px horizontal
+/// padding) so swapping the label cannot reflow the preset pick list beside it.
+pub(super) const AUTO_BUTTON_WIDTH: f32 = 112.0;
 
 /// The on-grid size the equalizer's dB-scale and band/preamp labels hand iced,
 /// in pixels: the out-of-grid 12 they replaced, rebased onto the 8-px grid the

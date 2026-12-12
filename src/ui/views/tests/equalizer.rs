@@ -470,6 +470,12 @@ fn auto_button_draws_its_state_and_publishes_toggle_eq_auto() {
             layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
         let button = capture.find(expected);
         assert!(button.width > 0.0, "the {expected} button must be laid out");
+        // Silkscreen's `AUTO: Off` advances 92.0 at 16; a narrower fixed box
+        // wraps the label onto two lines, which the width pin catches.
+        assert!(
+            (button.width - 92.0).abs() < 0.01,
+            "the {expected} label must draw one unwrapped line in the fixed button: {button:?}"
+        );
 
         if auto {
             let mut renderer = layout_capture::headless_renderer();
