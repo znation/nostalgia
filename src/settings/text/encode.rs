@@ -26,7 +26,7 @@ pub(crate) fn render_count() -> usize {
 /// `key=value` row in two and let the value's tail be read as settings lines
 /// of its own (`song-7\neq_auto=on` would even flip a visible setting), so
 /// the writer flattens every line break and the value keeps one whole row.
-/// The naming panels (`save_preset.rs`, `save_list.rs`) refuse a line-broken
+/// The naming panels (`save_preset.rs`, `save_list/save.rs`) refuse a line-broken
 /// name outright; this guard covers the producers that have no panel — the
 /// play and save seams' ids — and stays as defense in depth over those
 /// panels. The writer applies it to every free-text row it emits: the

@@ -837,7 +837,7 @@ showing rows and leaves every saved list's ids intact. Like Delete and Clear it 
 `BrowseList::remove_all_rows`, and `BrowseList::remove_duplicate_rows` in
 `src/ui/browse/ordering.rs`,
 `save_list::remove_saved_list_song` and `save_list::remove_saved_list_duplicates` in
-`src/ui/handlers/save_list.rs`,
+`src/ui/handlers/save_list/manage.rs`,
 `browse::ordering::remove_selected`,
 `browse::ordering::remove_all`, and `browse::ordering::remove_duplicates` in
 `src/ui/handlers/browse/ordering.rs` (routed from

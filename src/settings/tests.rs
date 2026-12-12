@@ -877,7 +877,7 @@ fn a_line_broken_played_id_writes_one_whole_settings_line() {
 
 // The same line-based file shape holds for a saved list's ids at the
 // writer: the save flow copies them verbatim from the showing list
-// (`save_list.rs`), and an id is seam text like a played id, so one
+// (`save_list/save.rs`), and an id is seam text like a played id, so one
 // carrying a line break would split the list's `user_playlist=` row in
 // two and let the id's tail be read as settings lines of its own (an id
 // like `song-7\neq_auto=on` would even flip a visible setting), so the

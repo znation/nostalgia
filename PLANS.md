@@ -108,7 +108,7 @@ and its Playlists row and leaves the remote copy alone.
   `Task::none()`. Every other branch, the row removal, epoch bump, selection drop, and persist
   sweep are unchanged; when the removed song was the list's last, the saved list is gone, so the
   new helper no-ops and no request is sent.
-- `src/ui/handlers/save_list.rs`: add
+- `src/ui/handlers/save_list/manage.rs`: add
   `pub(in crate::ui) fn resync_after_saved_list_removal(player: &mut WinampPlayer, name: &str) ->
   Task<Message>`. It returns `Task::none()` when no session is stored, when
   `saved_playlist_index` no longer finds the list, when its `song_ids` are empty, or when
@@ -153,7 +153,7 @@ and its Playlists row and leaves the remote copy alone.
   `saved_list_removal_synced`, `removal_sync_failure_report`, the new message, and the new tests
   under **Enforced by**/**Pinned by**.
 
-**Files touched.** `src/ui/handlers/browse/ordering.rs`, `src/ui/handlers/save_list.rs`,
+**Files touched.** `src/ui/handlers/browse/ordering.rs`, `src/ui/handlers/save_list/manage.rs`,
 `src/ui/message.rs`, `src/ui/mod.rs`, `src/ui/tests/save_list_tests.rs`, `docs/usage.md`,
 `docs/invariants.md`.
 
