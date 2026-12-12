@@ -66,22 +66,11 @@ fn preferences_key_row_draws_its_labels_and_buttons_publish_their_messages() {
         let base: Element<'_, Message> = fill_base();
         super::super::view_preferences_overlay(
             base,
-            super::super::PreferencesState {
-                fade_text: "2",
-                title_text: "%a - %t",
+            PreferencesState {
                 title_preview: String::new(),
-                skin_text: "",
                 devices: &devices,
-                audio_device: None,
-                signed_in: false,
-                signed_out: false,
-                sign_in_available: false,
-                note: None,
-                skin_note: None,
-                key_action: "next",
-                key_binding: "b (default)".to_string(),
-                key_text: "",
                 key_note: Some(super::super::preferences::PREFERENCES_KEY_EMPTY_NOTE),
+                ..preferences_state()
             },
         )
     };
@@ -150,22 +139,10 @@ fn preferences_overlay_omits_the_preview_line_without_preview_text() {
     let base: Element<'static, Message> = fill_base();
     let mut element = super::super::view_preferences_overlay(
         base,
-        super::super::PreferencesState {
-            fade_text: "2",
+        PreferencesState {
             title_text: "",
             title_preview: String::new(),
-            skin_text: "",
-            key_action: "next",
-            key_binding: "b (default)".to_string(),
-            key_text: "",
-            key_note: None,
-            devices: &[],
-            audio_device: None,
-            signed_in: false,
-            signed_out: false,
-            sign_in_available: false,
-            note: None,
-            skin_note: None,
+            ..preferences_state()
         },
     );
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
@@ -186,22 +163,10 @@ fn preferences_overlay_draws_device_names_and_publishes_a_pick() {
     let base: Element<'static, Message> = fill_base();
     let mut element = super::super::view_preferences_overlay(
         base,
-        super::super::PreferencesState {
-            fade_text: "2",
-            title_text: "%a - %t",
-            title_preview: "The Sample Band - Opening".to_string(),
-            skin_text: "",
-            key_action: "next",
-            key_binding: "b (default)".to_string(),
-            key_text: "",
-            key_note: None,
+        PreferencesState {
             devices: &devices,
             audio_device: Some("Headphones"),
-            signed_in: false,
-            signed_out: false,
-            sign_in_available: false,
-            note: None,
-            skin_note: None,
+            ..preferences_state()
         },
     );
     let mut renderer = layout_capture::headless_renderer();
@@ -232,22 +197,10 @@ fn preferences_overlay_draws_the_skin_row_and_its_note() {
     let base: Element<'static, Message> = fill_base();
     let mut element = super::super::view_preferences_overlay(
         base,
-        super::super::PreferencesState {
-            fade_text: "2",
-            title_text: "%a - %t",
-            title_preview: "The Sample Band - Opening".to_string(),
+        PreferencesState {
             skin_text: "/packs/classic.wsz",
-            key_action: "next",
-            key_binding: "b (default)".to_string(),
-            key_text: "",
-            key_note: None,
-            devices: &[],
-            audio_device: None,
-            signed_in: false,
-            signed_out: false,
-            sign_in_available: false,
-            note: None,
             skin_note: Some(super::super::preferences::PREFERENCES_SKIN_RESTART_NOTE),
+            ..preferences_state()
         },
     );
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
@@ -271,22 +224,9 @@ fn preferences_overlay_draws_sign_out_only_when_signed_in() {
         let base: Element<'_, Message> = fill_base();
         super::super::view_preferences_overlay(
             base,
-            super::super::PreferencesState {
-                fade_text: "2",
-                title_text: "%a - %t",
-                title_preview: "The Sample Band - Opening".to_string(),
-                skin_text: "",
-                key_action: "next",
-                key_binding: "b (default)".to_string(),
-                key_text: "",
-                key_note: None,
-                devices: &[],
-                audio_device: None,
+            PreferencesState {
                 signed_in,
-                signed_out: false,
-                sign_in_available: false,
-                note: None,
-                skin_note: None,
+                ..preferences_state()
             },
         )
     }
@@ -325,22 +265,10 @@ fn preferences_overlay_draws_sign_in_again_only_after_signing_out() {
         let base: Element<'_, Message> = fill_base();
         super::super::view_preferences_overlay(
             base,
-            super::super::PreferencesState {
-                fade_text: "2",
-                title_text: "%a - %t",
-                title_preview: "The Sample Band - Opening".to_string(),
-                skin_text: "",
-                key_action: "next",
-                key_binding: "b (default)".to_string(),
-                key_text: "",
-                key_note: None,
-                devices: &[],
-                audio_device: None,
+            PreferencesState {
                 signed_in,
                 signed_out,
-                sign_in_available: false,
-                note: None,
-                skin_note: None,
+                ..preferences_state()
             },
         )
     }
@@ -398,22 +326,11 @@ fn preferences_overlay_draws_sign_in_for_a_retained_launch_token() {
         let base: Element<'_, Message> = fill_base();
         super::super::view_preferences_overlay(
             base,
-            super::super::PreferencesState {
-                fade_text: "2",
-                title_text: "%a - %t",
-                title_preview: "The Sample Band - Opening".to_string(),
-                skin_text: "",
-                key_action: "next",
-                key_binding: "b (default)".to_string(),
-                key_text: "",
-                key_note: None,
-                devices: &[],
-                audio_device: None,
+            PreferencesState {
                 signed_in,
                 signed_out,
                 sign_in_available,
-                note: None,
-                skin_note: None,
+                ..preferences_state()
             },
         )
     }
@@ -475,22 +392,10 @@ fn preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop() 
     let base: Element<'static, Message> = fill_base();
     let mut element = super::super::view_preferences_overlay(
         base,
-        super::super::PreferencesState {
+        PreferencesState {
             fade_text: "11",
-            title_text: "%a - %t",
-            title_preview: "The Sample Band - Opening".to_string(),
-            skin_text: "",
-            key_action: "next",
-            key_binding: "b (default)".to_string(),
-            key_text: "",
-            key_note: None,
-            devices: &[],
-            audio_device: None,
-            signed_in: false,
-            signed_out: false,
-            sign_in_available: false,
             note: Some(super::super::preferences::PREFERENCES_INVALID_NOTE),
-            skin_note: None,
+            ..preferences_state()
         },
     );
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());

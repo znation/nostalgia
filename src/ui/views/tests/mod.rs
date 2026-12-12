@@ -56,12 +56,12 @@ use super::visualization::{
     view_visualization_resize_grip,
 };
 use super::{
-    BALANCE_MAX, BALANCE_MIN, BALANCE_STEP, EQ_STEP, PANEL_TEXT_SIZE, TITLE_BAR_HEIGHT, VOLUME_MAX,
-    VOLUME_MIN, VOLUME_STEP, balance_wheel_message, can_go_back, can_retry_list,
-    eq_band_wheel_message, eq_preamp_wheel_message, fixed_width_button, format_track_time,
-    labeled_button, seek_bar_value, spacer, toggle_button, view_albums, view_all_albums,
-    view_all_albums_button, view_all_songs, view_all_songs_button, view_artists, view_back_button,
-    view_browse_nav_buttons, view_equalizer, view_now_playing, view_open_button,
+    BALANCE_MAX, BALANCE_MIN, BALANCE_STEP, EQ_STEP, PANEL_TEXT_SIZE, PreferencesState,
+    TITLE_BAR_HEIGHT, VOLUME_MAX, VOLUME_MIN, VOLUME_STEP, balance_wheel_message, can_go_back,
+    can_retry_list, eq_band_wheel_message, eq_preamp_wheel_message, fixed_width_button,
+    format_track_time, labeled_button, seek_bar_value, spacer, toggle_button, view_albums,
+    view_all_albums, view_all_albums_button, view_all_songs, view_all_songs_button, view_artists,
+    view_back_button, view_browse_nav_buttons, view_equalizer, view_now_playing, view_open_button,
     view_playlist_resize_grip, view_playlist_shade_strip, view_playlist_title_bar, view_playlists,
     view_playlists_button, view_retry_button, view_seek_bar, view_songs, view_title_band,
     view_title_bar, view_transport_controls, volume_wheel_message,
@@ -115,6 +115,31 @@ fn fill_space() -> iced::widget::Space {
 /// overlay, and its bounds are the overlay's backdrop.
 fn fill_base<'a>() -> Element<'a, Message> {
     fill_space().into()
+}
+
+/// The Preferences panel's baseline state: a saved fade of `2`, the default
+/// title format and its sample preview, no skin, no devices, no notes, and no
+/// account. Overlay tests start from this and override only the fields they
+/// pin, so a new [`PreferencesState`] field lands here instead of in every
+/// test's literal.
+fn preferences_state<'a>() -> PreferencesState<'a> {
+    PreferencesState {
+        fade_text: "2",
+        title_text: "%a - %t",
+        title_preview: "The Sample Band - Opening".to_string(),
+        skin_text: "",
+        devices: &[],
+        audio_device: None,
+        signed_in: false,
+        signed_out: false,
+        sign_in_available: false,
+        note: None,
+        skin_note: None,
+        key_action: "next",
+        key_binding: "b (default)".to_string(),
+        key_text: "",
+        key_note: None,
+    }
 }
 
 /// Lays out the Now Playing row for `elapsed`, `label`, `artist`, and the

@@ -313,22 +313,8 @@ pub(super) fn preferences_element() -> Element<'static, Message> {
     let base: Element<'_, Message> = fill_base();
     super::super::view_preferences_overlay(
         base,
-        super::super::PreferencesState {
-            fade_text: "2",
-            title_text: "%a - %t",
-            title_preview: "The Sample Band - Opening".to_string(),
-            skin_text: "",
-            key_action: "next",
-            key_binding: "b (default)".to_string(),
-            key_text: "",
-            key_note: None,
-            devices: &[],
-            audio_device: None,
-            signed_in: false,
-            signed_out: false,
-            sign_in_available: false,
-            note: None,
-            skin_note: None,
+        PreferencesState {
+            ..preferences_state()
         },
     )
 }
