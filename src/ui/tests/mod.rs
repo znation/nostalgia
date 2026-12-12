@@ -102,6 +102,7 @@ mod save_preset_panel_tests;
 mod save_preset_validation_tests;
 mod saved_list_bulk_append_tests;
 mod saved_list_delete_tests;
+mod saved_list_move_tests;
 mod saved_list_open_tests;
 mod saved_list_order_tests;
 mod saved_list_persist_tests;
