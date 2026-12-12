@@ -2955,14 +2955,14 @@ settings keep each other's changes (`FileStore`'s `merged_for_save` and
 `Settings::merged_with`; tests
 `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` and
 `a_save_keeps_a_visualization_window_size_another_store_changed_since_this_store_loaded` in
-`src/settings/file_store/tests.rs`), and the last-played URL merges as one more field
+`src/settings/file_store/tests/save_merge.rs`), and the last-played URL merges as one more field
 (`a_save_keeps_a_last_play_url_another_store_changed_since_this_store_loaded`). The whole
 read-merge-rename runs under an advisory lock on a sibling `<settings file>.lock`
 (`SettingsLock` in `src/settings/file_store/lock.rs`, opened and polled through `crate::flock` in
 `src/flock.rs`), created
 owner-only and never followed through a symlink, so two players saving at the same instant cannot
 each compute a merge from the old file and then publish a snapshot that drops the other's change
-(`a_save_racing_another_save_keeps_both_values` in `src/settings/file_store/tests.rs`). A lock
+(`a_save_racing_another_save_keeps_both_values` in `src/settings/file_store/tests/save_merge.rs`). A lock
 still held after a bounded wait does not discard this process's save: it proceeds without the lock
 and prints `settings_lock_failure_report`, so the setting is still written while a possible
 concurrent loss is reported rather than silent. The base starts as the loaded snapshot and advances to the
@@ -2970,25 +2970,25 @@ merged snapshot every successful save writes, so a field changed back to the val
 loaded — after an intervening save wrote the changed one — is this process's edit again and
 keeps its reverted value instead of taking the file's earlier one
 (`a_value_changed_back_to_its_loaded_value_after_a_save_is_saved` in
-`src/settings/file_store/tests.rs`); a write that fails before its rename leaves the base alone,
+`src/settings/file_store/tests/save_merge.rs`); a write that fails before its rename leaves the base alone,
 since the file did not take that snapshot, while a write whose rename published the new file and
 then failed the directory sync still advances it, because the new file is already in place
 (`the_merge_base_advances_when_a_published_write_fails_its_directory_sync` in
-`src/settings/file_store/tests.rs`). An unknown key — a newer player's setting, or a typo — does
+`src/settings/file_store/tests/save_merge.rs`). An unknown key — a newer player's setting, or a typo — does
 not skip the merge: every recognized field still parsed, so the newer player's known values merge
 instead of reverting to this process's stale copy
 (`a_save_keeps_a_known_setting_when_the_file_has_an_unknown_key` in
-`src/settings/file_store/tests.rs`). A save whose existing file cannot be read for the merge — any error other than
+`src/settings/file_store/tests/save_merge.rs`). A save whose existing file cannot be read for the merge — any error other than
 the file being absent — is refused and reported with `settings_merge_read_report`, leaving the
 file byte for byte, because writing this process's whole snapshot would silently drop whatever
 the other player wrote (`a_save_refuses_to_overwrite_a_file_it_cannot_read_for_the_merge` and
 `settings_merge_read_report_names_the_file_cause_and_loss` in
-`src/settings/file_store/tests.rs`). A save whose existing file holds a recognized line that cannot be
+`src/settings/file_store/tests/save_merge.rs`). A save whose existing file holds a recognized line that cannot be
 applied — a line without an `=`, a value its field cannot use, or a refused key binding — skips
 the merge instead, keeping this process's whole snapshot, because that field could read as a
 default and replace a value this process kept
 (`a_save_with_a_damaged_known_line_does_not_merge_the_files_other_values` in
-`src/settings/file_store/tests.rs`). A save whose merge leaves the snapshot unchanged — the
+`src/settings/file_store/tests/save_merge.rs`). A save whose merge leaves the snapshot unchanged — the
 steady state, where the file still holds this process's own last save — writes the text already
 rendered for the cap check instead of rendering the same snapshot again, so a snapshot carrying
 large saved lists is not encoded twice per save
@@ -3385,7 +3385,7 @@ arm those controls press.
 - `resume_seek_failure_report_names_the_track_the_position_and_the_cause` (in `src/apple_music/tests/play_track.rs`)
 - `a_saved_position_for_another_song_seeks_nothing` (in `src/apple_music/tests/play_track.rs`)
 - `a_selection_without_a_preview_never_seeks` (in `src/apple_music/tests/play_track.rs`)
-- `a_save_racing_another_save_keeps_both_values` (in `src/settings/file_store/tests.rs`)
+- `a_save_racing_another_save_keeps_both_values` (in `src/settings/file_store/tests/save_merge.rs`)
 - `the_playing_position_reaches_the_saved_snapshot` (in `src/ui/tests/resume_position_tests.rs`)
 - `a_position_under_one_second_records_no_resume_line` (in `src/ui/tests/resume_position_tests.rs`)
 - `a_new_current_track_replaces_the_saved_resume_position` (in `src/ui/tests/resume_position_tests.rs`)
@@ -3453,11 +3453,11 @@ arm those controls press.
 - `settings_path_ignores_a_relative_xdg_config_home` (in `src/settings/file_store/tests/path_resolution.rs`)
 - `file_store_save_then_load_returns_the_same_settings` (in `src/settings/file_store/tests.rs`)
 - `file_store_tightens_a_group_or_world_readable_settings_file_on_load` (in `src/settings/file_store/tests.rs`)
-- `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` (in `src/settings/file_store/tests.rs`)
-- `a_save_keeps_a_known_setting_when_the_file_has_an_unknown_key` (in `src/settings/file_store/tests.rs`)
-- `a_save_with_a_damaged_known_line_does_not_merge_the_files_other_values` (in `src/settings/file_store/tests.rs`)
-- `a_save_refuses_to_overwrite_a_file_it_cannot_read_for_the_merge` (in `src/settings/file_store/tests.rs`)
-- `settings_merge_read_report_names_the_file_cause_and_loss` (in `src/settings/file_store/tests.rs`)
+- `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` (in `src/settings/file_store/tests/save_merge.rs`)
+- `a_save_keeps_a_known_setting_when_the_file_has_an_unknown_key` (in `src/settings/file_store/tests/save_merge.rs`)
+- `a_save_with_a_damaged_known_line_does_not_merge_the_files_other_values` (in `src/settings/file_store/tests/save_merge.rs`)
+- `a_save_refuses_to_overwrite_a_file_it_cannot_read_for_the_merge` (in `src/settings/file_store/tests/save_merge.rs`)
+- `settings_merge_read_report_names_the_file_cause_and_loss` (in `src/settings/file_store/tests/save_merge.rs`)
 - `file_store_saves_and_loads_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store/tests.rs`)
 - `file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged` (in `src/settings/file_store/tests.rs`)
 - `file_store_refuses_a_group_writable_settings_directory` (in `src/settings/file_store/tests.rs`)
@@ -3490,9 +3490,9 @@ arm those controls press.
 - `a_settings_file_that_could_not_be_read_is_not_overwritten` (in `src/settings/file_store/tests/read_guards.rs`)
 - `a_writer_clone_shares_the_failed_read_and_refuses_to_overwrite` (in `src/settings/file_store/tests/read_guards.rs`)
 - `a_missing_settings_file_still_allows_the_first_save` (in `src/settings/file_store/tests/read_guards.rs`)
-- `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` (in `src/settings/file_store/tests.rs`)
-- `a_value_changed_back_to_its_loaded_value_after_a_save_is_saved` (in `src/settings/file_store/tests.rs`)
-- `the_merge_base_advances_when_a_published_write_fails_its_directory_sync` (in `src/settings/file_store/tests.rs`)
+- `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` (in `src/settings/file_store/tests/save_merge.rs`)
+- `a_value_changed_back_to_its_loaded_value_after_a_save_is_saved` (in `src/settings/file_store/tests/save_merge.rs`)
+- `the_merge_base_advances_when_a_published_write_fails_its_directory_sync` (in `src/settings/file_store/tests/save_merge.rs`)
 - `an_oversized_settings_file_is_refused_without_being_read_or_overwritten` (in `src/settings/file_store/tests/read_guards.rs`)
 - `a_save_over_the_read_cap_is_refused_and_leaves_the_file_alone` (in `src/settings/file_store/tests/read_guards.rs`)
 - `oversized_settings_save_report_names_the_file_the_size_and_the_cap` (in `src/settings/file_store/tests/read_guards.rs`)
