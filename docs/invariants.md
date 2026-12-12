@@ -527,9 +527,15 @@ file unchanged so the levels it still holds are not dropped; only an absent file
 parses as no JSON object, is rewritten from an empty snapshot. A write that fails for another
 reason is reported with the level whose rows were being written, the OS error, and the
 consequence — that level may keep its older cached rows — so a cache that stops refreshing is
-diagnosable. Both cache reads — `read_level`,
-and each read `write_level` does to load or reload the file's existing levels — apply those
-guards and go through one bounded regular-file reader: the file is opened nonblocking and
+diagnosable. `read_level` serves a level from the in-memory snapshot the write path keeps
+whenever that snapshot is already loaded and its file stamp still names the file on disk, and
+parses only that level's own text; a level the current snapshot lacks reads as no cache. The
+snapshot lock is only tried, never waited on, so a read cannot stall iced's update thread behind
+the writer's file write and sync. When the snapshot cannot answer — not loaded, a read error, a
+busy lock, or a removed or rewritten file — `read_level` reads the file itself. Every actual file
+read by `read_level` or by each read `write_level` does to load or reload the file's existing
+levels applies the same guards and goes through one bounded regular-file reader: the file is
+opened nonblocking and
 must be a regular file on the opened handle, and both its reported and actual lengths are capped
 at 16 MiB, because these reads run on iced's update thread and a FIFO or device planted at the
 cache path (which a legacy group-writable directory allows, and which can outlive a later
@@ -620,6 +626,8 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `the_startup_browser_flow_drops_the_cached_rows_before_it_starts` (in `src/apple_music/tests/threads_and_session.rs`)
 - `a_reused_saved_sign_in_keeps_the_cached_rows` (in `src/apple_music/tests/threads_and_session.rs`)
 - `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write` (in `src/settings/cache/tests.rs`)
+- `read_level_serves_a_written_level_without_rereading_the_file` (in `src/settings/cache/tests.rs`)
+- `a_read_after_another_cache_rewrote_the_file_serves_the_new_rows` (in `src/settings/cache/tests.rs`)
 - `read_level_refuses_a_cache_file_larger_than_the_cap` (in `src/settings/cache/tests.rs`)
 - `a_write_over_the_read_cap_is_refused_and_keeps_the_previous_file` (in `src/settings/cache/tests.rs`)
 - `a_write_over_an_unreadable_cache_file_keeps_the_levels_it_holds` (in `src/settings/cache/tests.rs`)

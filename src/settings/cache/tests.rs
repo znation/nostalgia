@@ -1321,3 +1321,69 @@ fn a_finished_cache_writer_falls_back_to_the_calling_thread() {
     );
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+// The offline read path serves a level this process already wrote from its
+// in-memory snapshot instead of re-reading and re-parsing the whole file,
+// which is hundreds of milliseconds on a large library and runs once per
+// level opened while offline.
+#[test]
+fn read_level_serves_a_written_level_without_rereading_the_file() {
+    let root = scratch_dir("snapshot-read");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    cache.write_level_blocking(LEVEL_SONGS, &songs());
+    let reads_before = cache.file_read_count();
+
+    let read: Vec<Song> = cache.read_level(LEVEL_SONGS).expect("songs cached");
+    assert_eq!(read, songs());
+    assert_eq!(
+        cache.file_read_count(),
+        reads_before,
+        "a level the snapshot holds must be served without a file read"
+    );
+    assert_eq!(
+        cache.read_level::<Artist>(LEVEL_ARTISTS),
+        None,
+        "a level the snapshot lacks reads as no cache"
+    );
+    assert_eq!(
+        cache.file_read_count(),
+        reads_before,
+        "an absent level must not force a file read either"
+    );
+
+    // A removed file is not served from a snapshot that still holds it: the
+    // file read is retried and finds nothing, as before the snapshot path.
+    std::fs::remove_file(root.join(CACHE_FILE_NAME)).unwrap();
+    assert_eq!(cache.read_level::<Song>(LEVEL_SONGS), None);
+    assert_eq!(
+        cache.file_read_count(),
+        reads_before + 1,
+        "a removed file must fall back to the direct read"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// Two players share the cache file. One rewrites it; the other's snapshot no
+// longer names the file, so its next read must serve the new rows from the
+// file rather than the snapshot's older text.
+#[test]
+fn a_read_after_another_cache_rewrote_the_file_serves_the_new_rows() {
+    let root = scratch_dir("snapshot-read-rewrite");
+    let settings = root.join("settings.ini");
+    let reader = BrowseCache::beside_settings(Some(&settings));
+    reader.write_level_blocking(LEVEL_ARTISTS, &artists());
+
+    let writer = BrowseCache::beside_settings(Some(&settings));
+    let mut album = sample_album();
+    album.title = "Second".to_string();
+    writer.write_level_blocking(LEVEL_ALBUMS, &[album]);
+
+    let read: Vec<Album> = reader
+        .read_level(LEVEL_ALBUMS)
+        .expect("the rewritten file's albums");
+    assert_eq!(
+        read.iter().map(|a| a.title.as_str()).collect::<Vec<_>>(),
+        ["Second"]
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}

@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
-use serde::{Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 use crate::regular_file::{open_regular_file, read_bounded};
 
@@ -79,6 +79,7 @@ pub const LEVEL_COMPOSERS: &str = "composers";
 struct Counts {
     writes: std::sync::atomic::AtomicUsize,
     serializations: std::sync::atomic::AtomicUsize,
+    file_reads: std::sync::atomic::AtomicUsize,
 }
 
 /// One JSON file holding every browse level's last successful fetch, with the
@@ -86,7 +87,9 @@ struct Counts {
 ///
 /// The file holds a JSON object mapping each level's key to that level's row
 /// array; `write_level` rewrites it atomically through
-/// [`write_atomically`], and `read_level` parses one level back out. Every
+/// [`write_atomically`], and `read_level` parses that level back out — from the
+/// in-memory snapshot while it still names the file on disk, and from a direct
+/// file read otherwise. Every
 /// operation is best-effort: the cache never reports to the caller, and a
 /// missing, corrupt, or unwritable file degrades to no cache — the failure
 /// report the fetch would otherwise show is the fallback. Tests and the
@@ -267,6 +270,15 @@ impl BrowseCache {
     fn serialize_count(&self) -> usize {
         self.counts
             .serializations
+            .load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// How many times [`Self::read_level`] fell back to reading the file
+    /// instead of its in-memory snapshot. Test-only.
+    #[cfg(test)]
+    fn file_read_count(&self) -> usize {
+        self.counts
+            .file_reads
             .load(std::sync::atomic::Ordering::SeqCst)
     }
 
@@ -725,16 +737,55 @@ impl BrowseCache {
     /// The rows cached for `level`, or `None` when the cache is disabled,
     /// the file is missing or corrupt, the level is absent, or its rows do
     /// not parse as the expected type.
+    ///
+    /// The in-memory snapshot the write path keeps is the fast path: when it
+    /// is loaded and its file stamp still names the file on disk, the level's
+    /// own serialized text is parsed instead of re-reading and re-parsing the
+    /// whole file (which also deep-copied this level's JSON value before
+    /// deserializing it). A session that has written any level holds the whole
+    /// file's snapshot, so its later offline navigation parses only the level
+    /// it opens; a cache the process has never written through keeps the
+    /// direct read below.
+    ///
+    /// The snapshot lock is only tried, never waited on: the writer holds it
+    /// across its file write and sync, and a read must not stall iced's update
+    /// thread behind that. A busy or stat-mismatched snapshot falls through to
+    /// the direct read, which sees whatever the file holds now.
     #[must_use]
     pub fn read_level<T: DeserializeOwned>(&self, level: &str) -> Option<Vec<T>> {
         if self.pending_clears.load(Ordering::SeqCst) > 0 {
             return None;
         }
         let path = self.path.as_ref()?;
+        if let Some(text) = self.fresh_level_text(level) {
+            return text.and_then(|text| serde_json::from_str(&text).ok());
+        }
+        #[cfg(test)]
+        self.counts
+            .file_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let (bytes, _) = read_cache_file(path).ok()?;
         let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
         let rows = value.get(level)?;
-        serde_json::from_value(rows.clone()).ok()
+        Vec::<T>::deserialize(rows).ok()
+    }
+
+    /// `level`'s serialized rows from the in-memory snapshot, when that
+    /// snapshot still describes the file on disk: `None` means the snapshot
+    /// cannot answer (not loaded, a read error, a busy lock, or a file that
+    /// was removed or rewritten since) and the caller must read the file;
+    /// `Some(None)` means the snapshot is current and the level is absent.
+    fn fresh_level_text(&self, level: &str) -> Option<Option<String>> {
+        let levels = self.levels.try_lock().ok()?;
+        let current = levels.as_ref()?;
+        if current.read_error.is_some() {
+            return None;
+        }
+        let on_disk = self.file_stamp();
+        if on_disk.is_none() || on_disk != current.file {
+            return None;
+        }
+        Some(current.texts.get(level).cloned())
     }
 }
 
