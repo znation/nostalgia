@@ -856,7 +856,8 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--manual-advance`, `--volume <0-100>`, `--volume-up`, `--volume-down`,
 `--balance <0-100>`, `--balance-left`, `--balance-right`,
 `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
-`--visualizer <spectrum|scope|off>`, `--play-url <url>`, `--open-list <name>`, `--add-to-list <name>`, `--search <query>`, and
+`--visualizer <spectrum|scope|off>`, `--play-url <url>`, `--open-list <name>`,
+`--add-to-list <name>`, `--rename-list <name>`, `--search <query>`, and
 `--catalog-search <query>` each
 send one command and exit with status 0. `--quit` also takes no argument: it exits the
 running player through the title bar's `✕` close path, after the player's `ok quit` reply
@@ -904,7 +905,15 @@ rows are not in stored order, `delete-list` removes the selected saved list and 
 row exactly like the context menu's `Delete list`: one-shot and local, persisting the shortened
 `user_playlist=` lines and dropping the deleted list's recorded remote id, touching no Apple
 Music playlist, and a no-op off the Playlists view, on a library playlist row, with no
-selection, and on a stale sentinel whose saved list is gone, `move-selection-up`/`move-selection-down` step the
+selection, and on a stale sentinel whose saved list is gone, `rename-list` renames the selected saved
+list directly to its trimmed argument exactly like the context menu's `Rename list` row, but without
+opening or prefilling the naming panel: the list keeps its song ids and stored position, its
+Playlists row and recorded remote id take the new name, a casing-only rename is accepted, and a
+name another saved list carries, a colon-bearing or blank name, another view, no selection, a
+library playlist row, and a stale sentinel all change nothing without drawing a note. Signed in
+with a mirrored list it also renames the Apple Music copy through the same `rename_remote` path
+the panel uses; signed out or unmirrored it renames only locally. It opens no panel and schedules
+no fetch, `move-selection-up`/`move-selection-down` step the
 showing list's selection bar one row up or down exactly like Ctrl+Up and Ctrl+Down: one-shot and
 local, keeping the rows and epoch as they were, revealing the landed row only as far as needed,
 and leaving the current view, the search state, the other lists, playback, and settings unchanged,
@@ -1060,12 +1069,12 @@ a quoted URL with padding reaches the player as the URL itself. `--search` and
 whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument prints the same usage
 error and exits with status 2 without contacting the player. Surrounding whitespace is trimmed, so
-a quoted query with padding reaches the player as the query itself. `--open-list` needs one non-blank
-saved list name with no control characters: a missing or whitespace-only value, a value with an
-embedded control character such as a newline (the socket carries one command per line), or a value
-followed by an extra argument prints the same usage error and exits with status 2 without
-contacting the player; surrounding whitespace is trimmed, so a quoted name with padding reaches the
-player as the name itself. `--eq-preset` needs one non-blank preset name with no control
+a quoted query with padding reaches the player as the query itself. `--open-list` and
+`--rename-list` each need one non-blank saved list name with no control characters: a missing or
+whitespace-only value, a value with an embedded control character such as a newline (the socket
+carries one command per line), or a value followed by an extra argument prints the same usage error
+and exits with status 2 without contacting the player; surrounding whitespace is trimmed, so a
+quoted name with padding reaches the player as the name itself. `--eq-preset` needs one non-blank preset name with no control
 characters: a missing or whitespace-only value, a value with an embedded control character such as
 a newline (the socket carries one command per line), or a value followed by an extra argument
 prints the same usage error and exits with status 2 without contacting the player; surrounding

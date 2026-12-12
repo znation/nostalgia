@@ -984,6 +984,164 @@ fn rename_list_submitted_is_a_noop_with_the_panel_closed_or_a_stale_target() {
     assert_eq!(player.playlists.items, rows);
 }
 
+// The remote `rename-list` command renames the selected saved list directly:
+// the list keeps its stored position and song ids, its sentinel row and
+// recorded remote id take the trimmed new name, and the selection and view
+// stay put. No panel opens, and its state is left untouched.
+#[test]
+fn rename_selected_saved_list_renames_in_place_without_the_panel() {
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive", "Evening Drive"]);
+    player.saved_playlists[0].song_ids = vec!["song-a".to_string(), "song-b".to_string()];
+    player.saved_playlists[1].song_ids = vec!["song-c".to_string()];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.1".to_string())]);
+    let library_row = player.playlists.items[0].clone();
+    let evening_row = player.playlists.items[2].clone();
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+
+    let task = update(
+        &mut player,
+        Message::RenameSelectedSavedListTo("  Commute  ".to_string()),
+    );
+    assert_no_task(task);
+
+    assert_eq!(player.saved_playlists.len(), 2);
+    assert_eq!(player.saved_playlists[0].name, "Commute");
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        vec!["song-a".to_string(), "song-b".to_string()]
+    );
+    assert_eq!(player.saved_playlists[1].name, "Evening Drive");
+    assert_eq!(
+        player.saved_playlists[1].song_ids,
+        vec!["song-c".to_string()]
+    );
+    assert_eq!(player.playlists.items[0], library_row);
+    assert_eq!(player.playlists.items[1].id, SAVED_PLAYLIST_ROW_ID);
+    assert_eq!(player.playlists.items[1].name, "Commute");
+    assert_eq!(player.playlists.items[2], evening_row);
+    assert_eq!(player.current_view, CurrentView::Playlists);
+    assert_eq!(player.playlists.selected(), Some(1));
+    assert!(!player.save_list_open);
+    assert_eq!(player.save_list_name, "");
+    assert_eq!(player.save_list_note, None);
+    assert_eq!(player.rename_list_target, None);
+    assert_eq!(
+        player.saved_playlist_remotes,
+        std::collections::BTreeMap::from([("Commute".to_string(), "p.1".to_string())])
+    );
+}
+
+// A remote rename to the target's own name in another casing stores the new
+// casing without creating a second saved list or a second remote id.
+#[test]
+fn rename_selected_saved_list_changes_only_its_own_name_case() {
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive", "Evening Drive"]);
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.1".to_string())]);
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+
+    let task = update(
+        &mut player,
+        Message::RenameSelectedSavedListTo("morning drive".to_string()),
+    );
+    assert_no_task(task);
+
+    assert_eq!(player.saved_playlists.len(), 2);
+    assert_eq!(player.saved_playlists[0].name, "morning drive");
+    assert_eq!(player.saved_playlists[1].name, "Evening Drive");
+    assert_eq!(player.playlists.items[1].name, "morning drive");
+    assert_eq!(
+        player.saved_playlist_remotes,
+        std::collections::BTreeMap::from([("morning drive".to_string(), "p.1".to_string())])
+    );
+}
+
+// A taken name and each refused name shape change nothing and draw no note:
+// the remote command is a no-op, not the panel's inline refusal.
+#[test]
+fn rename_selected_saved_list_refuses_taken_and_invalid_names() {
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive", "Evening Drive"]);
+    player.saved_playlist_remotes = std::collections::BTreeMap::from([
+        ("Morning Drive".to_string(), "p.1".to_string()),
+        ("Evening Drive".to_string(), "p.2".to_string()),
+    ]);
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+
+    for name in ["Evening Drive", "Com:mute", "   ", "Com\nmute"] {
+        let saved = player.saved_playlists.clone();
+        let rows = player.playlists.items.clone();
+        let remotes = player.saved_playlist_remotes.clone();
+        let task = update(
+            &mut player,
+            Message::RenameSelectedSavedListTo(name.to_string()),
+        );
+        assert_no_task(task);
+        assert_eq!(player.saved_playlists, saved, "{name:?}");
+        assert_eq!(player.playlists.items, rows, "{name:?}");
+        assert_eq!(player.saved_playlist_remotes, remotes, "{name:?}");
+        assert!(!player.save_list_open, "{name:?}");
+        assert_eq!(player.save_list_note, None, "{name:?}");
+        assert_eq!(player.rename_list_target, None, "{name:?}");
+    }
+}
+
+// The remote command is a no-op with no selection, on a library playlist row,
+// on another view, and on a stale sentinel whose saved list is gone.
+#[test]
+fn rename_selected_saved_list_is_a_noop_off_a_live_saved_sentinel() {
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive"]);
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.1".to_string())]);
+    let saved = player.saved_playlists.clone();
+    let rows = player.playlists.items.clone();
+    let remotes = player.saved_playlist_remotes.clone();
+    let task = update(
+        &mut player,
+        Message::RenameSelectedSavedListTo("Commute".to_string()),
+    );
+    assert_no_task(task);
+    assert_eq!(player.saved_playlists, saved);
+    assert_eq!(player.playlists.items, rows);
+    assert_eq!(player.saved_playlist_remotes, remotes);
+
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    let task = update(
+        &mut player,
+        Message::RenameSelectedSavedListTo("Commute".to_string()),
+    );
+    assert_no_task(task);
+    assert_eq!(player.saved_playlists, saved);
+    assert_eq!(player.playlists.items, rows);
+
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    player.current_view = CurrentView::Songs;
+    let task = update(
+        &mut player,
+        Message::RenameSelectedSavedListTo("Commute".to_string()),
+    );
+    assert_no_task(task);
+    assert_eq!(player.saved_playlists, saved);
+    assert_eq!(player.playlists.items, rows);
+
+    player.current_view = CurrentView::Playlists;
+    player.saved_playlists.clear();
+    let task = update(
+        &mut player,
+        Message::RenameSelectedSavedListTo("Commute".to_string()),
+    );
+    assert_no_task(task);
+    assert!(player.saved_playlists.is_empty());
+    assert_eq!(player.playlists.items, rows);
+    assert!(!player.save_list_open);
+    assert_eq!(player.save_list_note, None);
+    assert_eq!(player.rename_list_target, None);
+}
+
 // Closing the rename panel drops rename mode, and the browse button then
 // opens save mode with its own empty box.
 #[test]
@@ -3537,6 +3695,114 @@ fn a_signed_in_rename_of_a_mirrored_list_renames_the_remote_playlist() {
     );
     let body: serde_json::Value = serde_json::from_str(&patches[0].1).unwrap();
     assert_eq!(body["attributes"]["name"], "Commute");
+}
+
+// The remote `rename-list` command drives the same mirrored rename as the
+// panel: one PATCH to the recorded id with the new name, while the local
+// rename and the moved remote id commit first and no panel state changes.
+#[test]
+fn a_signed_in_remote_rename_of_a_mirrored_list_renames_the_remote_playlist() {
+    let (mut player, stub) =
+        signed_in_player_showing_playlists(StubTransport::returning(""), &["Morning Drive"]);
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+
+    let task = update(
+        &mut player,
+        Message::RenameSelectedSavedListTo("Commute".to_string()),
+    );
+
+    assert_eq!(player.saved_playlists[0].name, "Commute");
+    assert_eq!(player.saved_playlists[0].song_ids, ["song-1"]);
+    assert_eq!(
+        player.saved_playlist_remotes,
+        std::collections::BTreeMap::from([("Commute".to_string(), "p.7".to_string())]),
+        "the remote id must follow the local rename"
+    );
+    assert_eq!(player.playlists.items[1].name, "Commute");
+    assert!(!player.save_list_open);
+    assert_eq!(player.save_list_note, None);
+    assert_eq!(player.rename_list_target, None);
+
+    let reply = futures::executor::block_on(task_output(task, "saved list rename sync"));
+    let Message::SavedListRenamed {
+        name,
+        playlist_id,
+        result,
+    } = &reply
+    else {
+        panic!("the rename task must map onto SavedListRenamed, got {reply:?}");
+    };
+    assert_eq!(name, "Commute");
+    assert_eq!(playlist_id, "p.7");
+    result.as_ref().expect("the fake transport answers success");
+    assert_no_task(update(&mut player, reply));
+
+    let patches = stub.patches();
+    assert_eq!(patches.len(), 1, "exactly one rename request");
+    assert_eq!(
+        patches[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists/p.7"
+    );
+    let body: serde_json::Value = serde_json::from_str(&patches[0].1).unwrap();
+    assert_eq!(body["attributes"]["name"], "Commute");
+}
+
+// A remote rename of a signed-in unmirrored list, and of a signed-out mirrored
+// list, renames locally and schedules or sends nothing.
+#[test]
+fn a_remote_rename_of_an_unmirrored_or_signed_out_list_sends_no_request() {
+    let (mut player, stub) =
+        signed_in_player_showing_playlists(StubTransport::returning(""), &["Morning Drive"]);
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let task = update(
+        &mut player,
+        Message::RenameSelectedSavedListTo("Commute".to_string()),
+    );
+    assert_no_task(task);
+    assert_eq!(player.saved_playlists[0].name, "Commute");
+    assert!(player.saved_playlist_remotes.is_empty());
+    assert!(
+        stub.patches().is_empty(),
+        "an unmirrored list sends nothing"
+    );
+
+    let state = Arc::new(Mutex::new(AppState::default()));
+    let stub = StubTransport::returning("");
+    let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
+    let mut player = WinampPlayer::new(state.clone(), service);
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-1".to_string()],
+    }];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
+    player.current_view = CurrentView::Playlists;
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let task = update(
+        &mut player,
+        Message::RenameSelectedSavedListTo("Commute".to_string()),
+    );
+
+    assert_no_task(task);
+    assert_eq!(player.saved_playlists[0].name, "Commute");
+    assert_eq!(
+        player.saved_playlist_remotes,
+        std::collections::BTreeMap::from([("Commute".to_string(), "p.7".to_string())]),
+        "the signed-out local rename still moves the recorded id"
+    );
+    assert!(
+        stub.patches().is_empty(),
+        "a signed-out player sends nothing"
+    );
 }
 
 // Submitting the prefilled stored name unchanged commits nothing new and

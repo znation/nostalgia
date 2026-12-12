@@ -1029,7 +1029,9 @@ holds the four arms (`browse_row_context`, `open_browse_context`, `browse_contex
 is the `Delete list` row's handler, `handlers::save_list::move_selected_saved_list` is the move
 rows' handler, `handlers::save_list::selected_saved_list` and `BrowseList::in_library_order` feed
 its `SavedListActions`, `handlers::save_list::rename_list_selected` is the
-`Rename list` row's handler, and `handlers::save_list::open_add_to_list` is the `Add to list`
+`Rename list` row's handler, `handlers::save_list::rename_selected_saved_list`
+performs the remote `rename-list` command's direct rename, and
+`handlers::save_list::open_add_to_list` is the `Add to list`
 row's handler; `WinampPlayer::browse_context_open` is the flag
 `screen::overlay::apply_overlays` reads (and skips while shaded), and `close_transient_panels` and
 `transient_panel_open` are its closer and its read side.
@@ -4854,6 +4856,18 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   `user_playlist=` line. If the renamed list's ids are still
   resolving, the pending resolution is re-recorded under the new name, so deleting the renamed
   list still cancels that reply.
+- `rename_selected_saved_list` (the remote `rename-list` command) renames the saved list the
+  selected Playlists sentinel row names to its trimmed argument through the same commit as
+  `rename_list_submitted`, but without opening or prefilling the naming panel. It acts only
+  while `CurrentView::Playlists` shows, the selected row's id is `SAVED_PLAYLIST_ROW_ID`, and a
+  saved list still carries the row's name; another view, no selection, a library playlist row,
+  and a stale sentinel change nothing. The entry keeps its song ids and stored position, its
+  sentinel row and `saved_playlist_remotes` id move to the new name, and a pending resolution is
+  re-recorded under it. A casing-only change to the target's own name is accepted; an empty,
+  colon-bearing, or line-break-bearing name and a name another saved list carries change nothing
+  and draw no note. Signed in with a recorded remote id and a changed name it schedules the same
+  `rename_remote` request; signed out or unmirrored it renames only locally. It opens no panel,
+  schedules no fetch, and leaves the panel's box, note, target, and sync epoch untouched.
 - The persisted form is a `user_playlist=<name>:<id>,<id>,…` line per saved list; the file is
   line-based, so the writer flattens `\r`/`\n` to spaces in both a saved list's name and its
   song ids (the naming panel refuses a line-break name outright; the ids are copied verbatim
@@ -4949,7 +4963,8 @@ showing_saved_list_in_stored_order, reorder_showing_saved_list,
 rename_remote, saved_list_renamed, rename_failure_report,
 delete_list_submitted,
 delete_selected_saved_list, move_selected_saved_list, rename_list_selected,
-rename_list_submitted, open_add_to_list, add_to_list_name_changed, add_to_list_submitted,
+rename_list_submitted, rename_selected_saved_list, open_add_to_list,
+add_to_list_name_changed, add_to_list_submitted,
 close_add_to_list, add_selected_to_list, append_song_at,
 saved_playlist_index, user_playlist_selected,
 user_playlist_loaded, remove_saved_list_song,
@@ -4976,6 +4991,12 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `rename_list_submitted_changes_only_its_own_name_case` (in `src/ui/tests/save_list_tests.rs`)
 - `rename_list_submitted_refuses_blank_colon_line_break_and_taken_names` (in `src/ui/tests/save_list_tests.rs`)
 - `rename_list_submitted_is_a_noop_with_the_panel_closed_or_a_stale_target` (in `src/ui/tests/save_list_tests.rs`)
+- `rename_selected_saved_list_renames_in_place_without_the_panel` (in `src/ui/tests/save_list_tests.rs`)
+- `rename_selected_saved_list_changes_only_its_own_name_case` (in `src/ui/tests/save_list_tests.rs`)
+- `rename_selected_saved_list_refuses_taken_and_invalid_names` (in `src/ui/tests/save_list_tests.rs`)
+- `rename_selected_saved_list_is_a_noop_off_a_live_saved_sentinel` (in `src/ui/tests/save_list_tests.rs`)
+- `a_signed_in_remote_rename_of_a_mirrored_list_renames_the_remote_playlist` (in `src/ui/tests/save_list_tests.rs`)
+- `a_remote_rename_of_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
 - `the_add_to_list_row_opens_the_panel_for_the_selected_song` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_to_list_selected_is_a_noop_on_other_views_or_without_a_selection` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_to_list_submitted_appends_the_id_keeping_name_and_order` (in `src/ui/tests/add_to_list_tests.rs`)
@@ -5554,7 +5575,23 @@ search state, or selection and schedules no task. `--open-list` takes one non-bl
 name with surrounding whitespace trimmed and no control character (matching `parse_line` and the
 handler), so the client's `ok` comparison sees the same name the listener echoed: a missing or
 whitespace-only value, a value containing a control character, or a value followed by an extra
-argument exits with status 2 before the socket is resolved. The `search` and
+argument exits with status 2 before the socket is resolved. The `rename-list` command carries a
+saved list's new name the same way: `parse_line` takes the whole trimmed remainder, so a name's
+spaces and punctuation survive, while a bare or blank `rename-list`, or a name containing a
+control character, is refused with `rename-list needs a saved list name` / `rename-list takes a
+saved list name with no control characters`. Its wire line is `rename-list <name>` and it maps to
+`Message::RenameSelectedSavedListTo(name)`, whose handler
+`handlers::save_list::rename_selected_saved_list` re-checks the Playlists view, the selected
+sentinel row, and that a saved list still carries the row's name, then performs the same in-place
+rename, remote-id move, pending-resolution rename, and sentinel-row rename as
+`rename_list_submitted`, including the signed-in mirrored `rename_remote` request; a casing-only
+change to the target's own name is accepted, while a taken name, a colon-bearing name, another
+view, no selection, a library playlist row, and a stale sentinel are no-ops, and it opens no
+panel. `--rename-list` takes one non-blank saved list name with surrounding whitespace trimmed and
+no control character (matching `parse_line` and the handler), so the client's `ok` comparison sees
+the same name the listener echoed: a missing or whitespace-only value, a value containing a
+control character, or a value followed by an extra argument exits with status 2 before the socket
+is resolved. The `search` and
 `catalog-search` commands carry a query: `parse_line` handles both names before the whitespace
 split and takes the whole trimmed remainder, so a query's own spaces and punctuation survive,
 while a bare or blank name, or a query containing a control character, is refused with `search
@@ -5698,6 +5735,9 @@ no CLI flags.
 - `an_open_list_line_without_a_name_is_refused` (in `src/ipc/tests.rs`)
 - `remote_open_list_opens_the_named_saved_list` (in `src/ui/tests/save_list_tests.rs`)
 - `remote_open_list_matches_ignoring_case_and_is_a_noop_unknown` (in `src/ui/tests/save_list_tests.rs`)
+- `rename_list_takes_one_non_blank_name` (in `src/cli.rs`)
+- `rename_list_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
+- `a_rename_list_line_without_a_name_is_refused` (in `src/ipc/tests.rs`)
 - `search_flags_take_one_non_blank_query` (in `src/cli.rs`)
 - `search_argument_text_names_the_flag_and_the_typed_value` (in `src/cli.rs`)
 - `a_search_line_without_a_query_is_refused` (in `src/ipc/tests.rs`)

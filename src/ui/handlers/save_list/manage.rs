@@ -98,21 +98,71 @@ pub(in crate::ui) fn rename_list_submitted(player: &mut WinampPlayer) -> Task<Me
     let Some(target) = player.rename_list_target.clone() else {
         return Task::none();
     };
-    let Some(name) =
-        naming::checked_name_or_note(&player.save_list_name, &mut player.save_list_note)
-    else {
+    let typed = player.save_list_name.clone();
+    match rename_saved_list(player, &target, &typed) {
+        RenameOutcome::Renamed(task) => {
+            player.save_list_open = false;
+            player.save_list_note = None;
+            player.rename_list_target = None;
+            task
+        }
+        RenameOutcome::Refused(note) => {
+            player.save_list_note = Some(note);
+            Task::none()
+        }
+        RenameOutcome::Stale => {
+            player.save_list_open = false;
+            player.save_list_note = None;
+            player.rename_list_target = None;
+            Task::none()
+        }
+    }
+}
+
+/// The remote `rename-list` command: rename the saved song list the selected
+/// Playlists sentinel row names to `name`, through the same commit the panel's
+/// rename mode uses. A refusal (an empty, colon-, or line-break-bearing name,
+/// or a name another saved list carries) and a stale sentinel change nothing
+/// and draw no note. Another view, no selection, and a library playlist row
+/// are no-ops too. It opens no panel and leaves `save_list_open`,
+/// `save_list_name`, `save_list_note`, `rename_list_target`, and
+/// `save_list_sync_epoch` untouched; only a rename schedules the mirrored
+/// [`rename_remote`] task.
+pub(in crate::ui) fn rename_selected_saved_list(
+    player: &mut WinampPlayer,
+    name: &str,
+) -> Task<Message> {
+    let Some((_, target)) = selected_saved_list(player) else {
         return Task::none();
     };
-    let name = name.to_string();
-    let Some(target_index) = saved_playlist_index(player, &target) else {
-        player.save_list_open = false;
-        player.save_list_note = None;
-        player.rename_list_target = None;
-        return Task::none();
+    match rename_saved_list(player, &target, name) {
+        RenameOutcome::Renamed(task) => task,
+        RenameOutcome::Refused(_) | RenameOutcome::Stale => Task::none(),
+    }
+}
+
+/// The commit half of a saved-list rename, shared by the panel's rename mode
+/// and the remote `rename-list` command. Validates the raw typed name, finds
+/// the target by its stored name, refuses a name another saved list carries,
+/// and performs the local rename plus the optional mirrored rename. The caller
+/// owns the panel state: a refusal's note, and whether a renamed or stale
+/// target closes an open panel.
+enum RenameOutcome {
+    Renamed(Task<Message>),
+    Refused(&'static str),
+    Stale,
+}
+
+fn rename_saved_list(player: &mut WinampPlayer, target: &str, raw_name: &str) -> RenameOutcome {
+    let name = match naming::checked_name(raw_name) {
+        Ok(name) => name.to_string(),
+        Err(note) => return RenameOutcome::Refused(note),
+    };
+    let Some(target_index) = saved_playlist_index(player, target) else {
+        return RenameOutcome::Stale;
     };
     if saved_playlist_index(player, &name).is_some_and(|index| index != target_index) {
-        player.save_list_note = Some(SAVE_LIST_TAKEN_NAME_NOTE);
-        return Task::none();
+        return RenameOutcome::Refused(SAVE_LIST_TAKEN_NAME_NOTE);
     }
     // Capture the stored name before the entry takes the typed name: the
     // remote id is keyed by that name, and only a name that actually changes
@@ -122,7 +172,7 @@ pub(in crate::ui) fn rename_list_submitted(player: &mut WinampPlayer) -> Task<Me
     player.saved_playlists[target_index].name = name.clone();
     // The list's remote Apple Music id follows it to the new name, so the
     // `user_playlist_remote=` line keeps naming a list that exists.
-    if let Some(remote) = player.saved_playlist_remotes.remove(&target) {
+    if let Some(remote) = player.saved_playlist_remotes.remove(target) {
         player.saved_playlist_remotes.insert(name.clone(), remote);
     }
     // The pending resolution, if any, is recorded under the list's name so
@@ -130,7 +180,7 @@ pub(in crate::ui) fn rename_list_submitted(player: &mut WinampPlayer) -> Task<Me
     // the list it resolves, or a delete after this rename would miss it and
     // the late reply would reopen the deleted list.
     if let Some((resolving, _)) = player.resolving_saved_list.as_mut()
-        && resolving == &target
+        && resolving == target
     {
         *resolving = name.clone();
     }
@@ -138,21 +188,19 @@ pub(in crate::ui) fn rename_list_submitted(player: &mut WinampPlayer) -> Task<Me
         .playlists
         .items
         .iter_mut()
-        .find(|row| is_saved_list_row(row, &target))
+        .find(|row| is_saved_list_row(row, target))
     {
         row.name = name.clone();
     }
-    player.save_list_open = false;
-    player.save_list_note = None;
-    player.rename_list_target = None;
-    if name != stored_name
+    let task = if name != stored_name
         && player.apple_music_service.session().is_some()
         && let Some(playlist_id) = remote_id
     {
         rename_remote(&player.apple_music_service, name.clone(), playlist_id, name)
     } else {
         Task::none()
-    }
+    };
+    RenameOutcome::Renamed(task)
 }
 
 /// The mirrored rename's Apple Music half as a task: rename the remote

@@ -927,6 +927,13 @@ pub(crate) enum Message {
     // a library playlist row is never renamed. The target is kept only while
     // the panel is open.
     RenameSelectedSavedList,
+    // A remote-control rename-list command: renames the saved list the
+    // selected Playlists sentinel row names to the carrying name, directly and
+    // without opening or prefilling the naming panel. The name is trimmed and
+    // may change only the list's casing; a taken name, a colon-bearing name,
+    // and a stale sentinel change nothing. A no-op without a selected sentinel
+    // on the Playlists view, and it leaves the panel's state untouched.
+    RenameSelectedSavedListTo(String),
     // The Playlists context menu's `Move list up` row: swaps the selected saved
     // list with the one before it in stored order, rebuilds the sentinel rows,
     // and keeps the moved row selected. A no-op unless the Playlists view shows

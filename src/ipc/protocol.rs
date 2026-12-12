@@ -31,7 +31,8 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// Ctrl+Shift+R, the move-row commands move its selected row like Alt+Up,
 /// Alt+Down, Alt+Shift+Up, and Alt+Shift+Down, the search and
 /// catalog-search commands submit a browse query, the open-list command opens
-/// a saved song list by name, and the repeat, shuffle,
+/// a saved song list by name, the rename-list command renames the selected one
+/// by name, and the repeat, shuffle,
 /// stop-after-current, manual-advance, always-on-top, time-display, and
 /// autoscroll commands toggle their flags, the eq-processing and eq-auto
 /// commands toggle the equalizer's processing and AUTO flags, the fade-stop command runs the
@@ -166,6 +167,10 @@ pub enum Command {
     /// no-op off `Songs`, `All Songs`, and `Recently Played`, with no selected
     /// row, or with an unknown name.
     AddToList(String),
+    /// Rename the selected saved song list to the whole remainder after the
+    /// command name, like the Playlists context menu's `Rename list` row but
+    /// without opening the naming panel.
+    RenameList(String),
     /// Search the library for a query and show the matches, like typing into
     /// the `Search library` box and pressing Enter.
     Search(String),
@@ -403,6 +408,7 @@ impl Command {
             Self::PlayUrl(url) => format!("play-url {url}"),
             Self::OpenList(name) => format!("open-list {name}"),
             Self::AddToList(name) => format!("add-to-list {name}"),
+            Self::RenameList(name) => format!("rename-list {name}"),
             Self::Search(query) => format!("search {query}"),
             Self::CatalogSearch(query) => format!("catalog-search {query}"),
             Self::SaveList => "save-list".to_string(),
@@ -519,6 +525,7 @@ impl Command {
             Self::PlayUrl(url) => Message::PlayUrlRemote(url.clone()),
             Self::OpenList(name) => Message::OpenSavedList(name.clone()),
             Self::AddToList(name) => Message::AddSelectedToList(name.clone()),
+            Self::RenameList(name) => Message::RenameSelectedSavedListTo(name.clone()),
             Self::Search(query) => Message::SearchRemote(query.clone()),
             Self::CatalogSearch(query) => Message::CatalogSearchRemote(query.clone()),
             Self::SaveList => Message::ToggleSaveList,
@@ -567,10 +574,9 @@ impl Command {
 
 /// Parses one command whose value is the whole remainder of the line after
 /// `name`, trimmed: `play-url`'s URL, `search`'s and `catalog-search`'s query,
-/// and `open-list`'s and `add-to-list`'s saved-list name all carry spaces and
-/// punctuation, so they
-/// cannot use the one-word grammar [`parse_line`] applies to the other
-/// commands.
+/// and `open-list`'s, `add-to-list`'s, and `rename-list`'s saved-list names
+/// all carry spaces and punctuation, so they cannot use the one-word grammar
+/// [`parse_line`] applies to the other commands.
 ///
 /// Returns `None` when `trimmed` does not start with `name`, or when the text
 /// after it does not start with whitespace, so a longer word is not mistaken
@@ -611,8 +617,8 @@ fn remainder_argument(
 /// [`Command::Visualizer`] one of the three mode words, for [`Command::View`]
 /// one of the eight root-view words, and for
 /// [`Command::PlayUrl`], [`Command::Search`], [`Command::CatalogSearch`],
-/// [`Command::OpenList`], [`Command::EqPreset`], and [`Command::AddToList`]
-/// the whole remainder of the line after the name,
+/// [`Command::OpenList`], [`Command::RenameList`], [`Command::EqPreset`], and
+/// [`Command::AddToList`] the whole remainder of the line after the name,
 /// trimmed, so a URL's, query's, saved-list name's, or preset name's own spaces
 /// and punctuation survive. The panel commands
 /// [`Command::EqualizerPanel`] and [`Command::LibraryPanel`],
@@ -647,9 +653,9 @@ fn remainder_argument(
 ///
 /// Returns the reason the line is not a command, ready to send back to the
 /// client: an empty line, an unknown command name, a `play-url` with no URL or
-/// a URL containing a control character, an `open-list` with no name or a name
-/// containing a control character, an `eq-preset` with no preset name or a name
-/// containing a control character, an `add-to-list` with no name or a name
+/// a URL containing a control character, an `open-list`, `rename-list`, or
+/// `add-to-list` with no name or a name containing a control character, an
+/// `eq-preset` with no preset name or a name
 /// containing a control character, a `search` or `catalog-search` with no
 /// query or a query containing a control character, a volume or balance level that is not
 /// a whole number from 0 to 100, a seek position that is not a non-negative
@@ -660,9 +666,9 @@ fn remainder_argument(
 pub fn parse_line(line: &str) -> Result<Command, String> {
     let trimmed = line.trim();
     // A URL, a search query, and a saved list's name all carry their own
-    // spaces and punctuation, so the five commands below take the whole
-    // remainder rather than the next whitespace-delimited word. Any other
-    // name still falls through to the one-word grammar below.
+    // spaces and punctuation, so the commands below take the whole remainder
+    // rather than the next whitespace-delimited word. Any other name still
+    // falls through to the one-word grammar below.
     if let Some(result) = remainder_argument(trimmed, "play-url", "URL", Command::PlayUrl) {
         return result;
     }
@@ -677,6 +683,14 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
     if let Some(result) =
         remainder_argument(trimmed, "open-list", "saved list name", Command::OpenList)
     {
+        return result;
+    }
+    if let Some(result) = remainder_argument(
+        trimmed,
+        "rename-list",
+        "saved list name",
+        Command::RenameList,
+    ) {
         return result;
     }
     if let Some(result) = remainder_argument(trimmed, "eq-preset", "preset name", Command::EqPreset)
