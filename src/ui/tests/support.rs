@@ -231,6 +231,17 @@ pub(super) fn player_showing_songs() -> (WinampPlayer, Arc<Mutex<AppState>>) {
     (player, state)
 }
 
+// The signed-in save's Apple Music half. The stub is the shared recording
+// stub, so the test keeps a handle and reads the POSTs it saw.
+
+/// A signed-in player showing two loaded song rows, over `stub`.
+pub(super) fn signed_in_player_showing_songs(stub: StubTransport) -> (WinampPlayer, StubTransport) {
+    let (mut player, _state, stub) = signed_in_player_with(stub);
+    let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
+    player.current_view = CurrentView::Songs;
+    (player, stub)
+}
+
 /// Rolls `player` up into window-shade mode with its pre-shade size known, so
 /// a toggle message sent from the shaded window has a size to restore to.
 pub(super) fn shade_with_known_size(player: &mut WinampPlayer) {

@@ -1422,7 +1422,7 @@ side.
 - `an_add_album_to_list_row_fetches_the_album_and_opens_the_panel_for_its_songs` (in `src/ui/tests/browse_context_tests.rs`)
 - `an_add_album_to_list_row_is_a_no_op_off_the_album_levels_and_with_no_selection` (in `src/ui/tests/browse_context_tests.rs`)
 - `an_album_append_reply_after_back_or_another_view_opens_no_panel` (in `src/ui/tests/browse_context_tests.rs`)
-- `an_album_append_panel_submits_every_album_id_in_order` (in `src/ui/tests/save_list_tests.rs`)
+- `an_album_append_panel_submits_every_album_id_in_order` (in `src/ui/tests/saved_list_bulk_append_tests.rs`)
 
 ## Play next queue
 
@@ -5915,10 +5915,10 @@ playlist_songs, show_group_songs}, switch_view}`,
 - `an_append_to_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
 - `append_failure_report_names_the_song_list_and_cause` (in `src/ui/tests/save_list_tests.rs`)
 - `a_failed_append_replaces_the_mirrored_lists_apple_music_copy` (in `src/ui/tests/save_list_tests.rs`)
-- `a_signed_in_bulk_append_posts_every_id_in_one_request` (in `src/ui/tests/save_list_tests.rs`)
-- `a_bulk_append_to_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
-- `bulk_append_failure_report_names_the_list_count_and_cause` (in `src/ui/tests/save_list_tests.rs`)
-- `a_failed_bulk_append_resyncs_the_mirrored_lists_copy_once` (in `src/ui/tests/save_list_tests.rs`)
+- `a_signed_in_bulk_append_posts_every_id_in_one_request` (in `src/ui/tests/saved_list_bulk_append_tests.rs`)
+- `a_bulk_append_to_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/saved_list_bulk_append_tests.rs`)
+- `bulk_append_failure_report_names_the_list_count_and_cause` (in `src/ui/tests/saved_list_bulk_append_tests.rs`)
+- `a_failed_bulk_append_resyncs_the_mirrored_lists_copy_once` (in `src/ui/tests/saved_list_bulk_append_tests.rs`)
 - `a_signed_in_rename_of_a_mirrored_list_renames_the_remote_playlist` (in `src/ui/tests/save_list_tests.rs`)
 - `a_rename_to_the_same_name_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
 - `a_rename_of_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
