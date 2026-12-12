@@ -55,6 +55,22 @@ fn crop_keeps_only_the_selected_row_at_the_top_and_selected() {
 }
 
 #[test]
+fn the_remote_crop_command_crops_like_the_context_menu_row() {
+    let (mut player, _state) = test_player();
+    player.current_view = CurrentView::Songs;
+    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+    let epoch = player.songs.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+
+    let _ = update(&mut player, crate::ipc::Command::Crop.message());
+
+    assert_eq!(song_ids(&player.songs), ["song-2"]);
+    assert_eq!(player.songs.selected(), Some(0));
+    assert_ne!(player.songs.epoch, epoch);
+    assert_eq!(player.current_view, CurrentView::Songs);
+}
+
+#[test]
 fn the_context_menu_lists_crop_after_remove_and_choosing_it_crops() {
     let (mut player, _state) = test_player();
     player.current_view = CurrentView::Songs;

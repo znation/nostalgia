@@ -235,6 +235,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "play-next" => Command::PlayNext,
         "remove-all" => Command::RemoveAll,
         "remove-duplicates" => Command::RemoveDuplicates,
+        "crop" => Command::Crop,
         "repeat" => Command::Repeat,
         "shuffle" => Command::Shuffle,
         "stop-after-current" => Command::StopAfterCurrent,

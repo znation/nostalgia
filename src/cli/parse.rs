@@ -79,6 +79,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--play-next" => CliAction::Remote(Command::PlayNext),
         "--remove-all" => CliAction::Remote(Command::RemoveAll),
         "--remove-duplicates" => CliAction::Remote(Command::RemoveDuplicates),
+        "--crop" => CliAction::Remote(Command::Crop),
         "--file-info" => CliAction::Remote(Command::FileInfo),
         "--preferences" => CliAction::Remote(Command::Preferences),
         "--jump-time" => CliAction::Remote(Command::JumpTime),

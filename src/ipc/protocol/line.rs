@@ -77,6 +77,7 @@ impl Command {
             Self::PlayNext => "play-next".to_string(),
             Self::RemoveAll => "remove-all".to_string(),
             Self::RemoveDuplicates => "remove-duplicates".to_string(),
+            Self::Crop => "crop".to_string(),
             Self::EqProcessing => "eq-processing".to_string(),
             Self::EqAuto => "eq-auto".to_string(),
             Self::EqPreamp(gain) => format!("eq-preamp {gain}"),

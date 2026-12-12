@@ -122,6 +122,7 @@ impl Command {
             Self::PlayNext => Message::PlayNextSelected,
             Self::RemoveAll => Message::RemoveAllBrowse,
             Self::RemoveDuplicates => Message::RemoveDuplicatesBrowse,
+            Self::Crop => Message::CropBrowse,
             Self::EqProcessing => Message::ToggleEqualizer,
             Self::EqAuto => Message::ToggleEqAuto,
             Self::EqPreamp(gain) => Message::EqPreampRemote(f32::from(*gain)),

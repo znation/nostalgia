@@ -265,6 +265,7 @@ fn remote_flags_parse_to_their_commands() {
         run(&["--remove-duplicates"]),
         CliAction::Remote(Command::RemoveDuplicates)
     );
+    assert_eq!(run(&["--crop"]), CliAction::Remote(Command::Crop));
     assert_eq!(run(&["--file-info"]), CliAction::Remote(Command::FileInfo));
     assert_eq!(
         run(&["--preferences"]),
@@ -1624,6 +1625,13 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         run(&["--remove-duplicates", "now"]),
         CliAction::ExtraArgument {
             flag: "--remove-duplicates".into(),
+            extra: "now".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--crop", "now"]),
+        CliAction::ExtraArgument {
+            flag: "--crop".into(),
             extra: "now".into(),
         }
     );

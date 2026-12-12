@@ -96,6 +96,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::PlayNext,
         Command::RemoveAll,
         Command::RemoveDuplicates,
+        Command::Crop,
         Command::EqProcessing,
         Command::EqAuto,
         Command::EqPreamp(-12),
@@ -394,6 +395,7 @@ fn each_command_maps_to_its_player_message() {
         Command::RemoveDuplicates.message(),
         Message::RemoveDuplicatesBrowse
     ));
+    assert!(matches!(Command::Crop.message(), Message::CropBrowse));
     assert!(matches!(
         Command::EqProcessing.message(),
         Message::ToggleEqualizer
@@ -1349,6 +1351,7 @@ fn an_unknown_or_malformed_line_is_refused() {
         "play-next now",
         "remove-all now",
         "remove-duplicates now",
+        "crop now",
         "reverse-browse now",
         "randomize-browse now",
         "move-row-up now",
@@ -1441,6 +1444,7 @@ fn an_accepted_reply_is_not_a_refusal() {
         refusal("ok remove-duplicates\n", &Command::RemoveDuplicates),
         None
     );
+    assert_eq!(refusal("ok crop\n", &Command::Crop), None);
     assert_eq!(refusal("ok eq-processing\n", &Command::EqProcessing), None);
     assert_eq!(refusal("ok eq-auto\n", &Command::EqAuto), None);
     assert_eq!(

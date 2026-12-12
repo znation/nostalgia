@@ -971,7 +971,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
 `--eq-auto`, `--eq-bands <db>`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
 `--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--file-info`,
-`--remove-selected`, `--play-album`, `--play-artist`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
+`--remove-selected`, `--play-album`, `--play-artist`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--crop`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
 `--move-list-down`, `--delete-list`, `--move-selection-up`,
 `--move-selection-down`, `--open-selected`,
@@ -1003,13 +1003,14 @@ play the first/last song of the showing list exactly like Ctrl+Z/Ctrl+B and the 
 `Start of list`/`End of list` rows, changing nothing when no song list is showing,
 `back-10`/`forward-10` jump ten songs back or forward in the showing list exactly like keypad 1
 and 3 and the OPTIONS `10 songs back` and `10 songs forward` rows, clamping at the list ends and
-doing nothing when no song list is showing, `remove-selected`/`remove-all`/`remove-duplicates`
-remove the selected row, clear the showing shared `Songs` list, or drop every later copy of a
-repeated song keeping the first, exactly like Delete, Ctrl+Shift+Delete, and the row context
-menu's `Remove duplicates`: one-shot and local, with no persisted setting of its own, and a no-op
-with no selection or duplicate, an empty, loading, or failed list, or any other view,
-`remove-selected` and `remove-duplicates` on a saved list's songs also shorten that list's stored
-ids like the menu row (Clear leaves every saved list's ids intact), `play-album` plays the selected
+doing nothing when no song list is showing, `remove-selected`/`remove-all`/`remove-duplicates`/`crop`
+remove the selected row, clear the showing shared `Songs` list, drop every later copy of a
+repeated song keeping the first, or keep only the selected row at the top and selected, exactly
+like Delete, Ctrl+Shift+Delete, the row context menu's `Remove duplicates`, and the row context
+menu's `Crop`: one-shot and local, with no persisted setting of its own, and a no-op
+with no selection, no duplicate or second row, an empty, loading, or failed list, or any other view,
+`remove-selected`, `remove-duplicates`, and `crop` on a saved list's songs also shorten that list's
+stored ids like the menu row (Clear leaves every saved list's ids intact), `play-album` plays the selected
 row on `Albums`, `All Albums`, or `Recently Added` exactly like the context row's `Play album`,
 loading that album's songs into the Songs view and starting its first one, and does nothing on every
 other level, with no selected row, or on a loading or failed list, `play-artist` plays the selected

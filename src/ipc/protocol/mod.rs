@@ -255,6 +255,11 @@ pub enum Command {
     /// Remove every later copy of a repeated song from the showing **Songs**
     /// list, keeping the first, like the row context menu's `Remove duplicates`.
     RemoveDuplicates,
+    /// Keep only the showing **Songs** list's selected row, at the top and
+    /// selected, like the row context menu's `Crop`. A no-op off
+    /// `CurrentView::Songs`, with no selection, with fewer than two rows, or on
+    /// a loading or failed list.
+    Crop,
     /// Toggle the equalizer's on/off processing flag, like the equalizer
     /// panel's ON button.
     EqProcessing,

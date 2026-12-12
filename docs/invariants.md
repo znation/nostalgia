@@ -1037,8 +1037,8 @@ and `save_list::saved_list_copy_failure_report` in `src/ui/handlers/save_list/ma
 `src/ui/handlers/browse/ordering.rs` (routed from
 `Message::RemoveSelectedBrowse`, `Message::RemoveAllBrowse`,
 `Message::RemoveDuplicatesBrowse`, and `Message::CropBrowse` in the `update` dispatch table,
-guarding on `CurrentView::Songs`), the remote-control `remove-selected`, `remove-all`, and
-`remove-duplicates` commands
+guarding on `CurrentView::Songs`), the remote-control `remove-selected`, `remove-all`,
+`remove-duplicates`, and `crop` commands
 in `src/ipc/protocol/dispatch.rs` (which dispatch the same messages, so the guard and epoch bump are
 shared, not duplicated), the plain-Delete arm of `shortcut` in `src/ui/shortcuts.rs`
 (which withholds the mapping from any modifier chord, Shift included, unlike the other named-key
