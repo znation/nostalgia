@@ -374,8 +374,13 @@ playing/selected text. `views::browse::rows::scrollable_list` puts
 has been issued for that list and no newer session has been stored. A slow reply from an abandoned
 request must not overwrite the newer list or record its error over it, and a reply issued before a
 re-sign-in or sign-out must not store its rows or write them to the offline cache after the session
-changed. A selection press likewise resolves a row only while the list that rendered it is still
-current: a press that outlived its list is a no-op.
+changed. That session-stale reply does not leave its list loading forever, though: the list whose
+fetch it came from is failed with the session-changed report, so the panel says the session changed
+and asks the user to reopen the list instead of showing "Loading…" with no reply coming. The
+failure applies only while that list is still loading the request's generation, so a newer request
+issued after the session change keeps its own loading state. A selection press likewise resolves a
+row only while the list that rendered it is still current: a press that outlived its list is a
+no-op.
 
 **Enforced by.** Two checks on `RequestGeneration` in `src/ui/loading.rs` and `BrowseList` in
 `src/ui/browse.rs`:
@@ -393,6 +398,11 @@ current: a press that outlived its list is a no-op.
   bump the generation, and both `loading::fetch_into` and the saved-list `resolve_into` in
   `src/ui/handlers/save_list/open.rs` capture it with the request generation and re-check it at
   mapping and at the store, before any `*Loaded` handler can write rows or the cache.
+  `loading::fetch_into` maps a session-stale browse result to the list's own `*LoadFailed`
+  variant carrying `SESSION_CHANGED_FETCH_REPORT`; `browse::fetch::browse_reply` sees the stale
+  session stamp and calls `fail_session_changed_reply`, which clears only the list named by that
+  variant through `BrowseList::fail_superseded_fetch` (loading on the same generation), never
+  serving rows or the offline cache.
 - Every saved-list Apple Music write reply — create, append, rename, resync, and cleanup delete —
   goes through `loading::session_query_into`, which captures the session generation when the task
   is built and maps a reply that lands after `store_session` or `sign_out` to `Message::Ignored`.
@@ -411,7 +421,8 @@ current: a press that outlived its list is a no-op.
 - `a_stale_songs_reply_superseded_before_update_is_not_stored` (in `src/ui/tests/loading_tests.rs`)
 - `a_stale_albums_reply_superseded_before_update_is_not_stored` (in `src/ui/tests/loading_tests.rs`)
 - `stale_flat_list_replies_superseded_before_update_are_not_stored` (in `src/ui/tests/loading_tests.rs`)
-- `a_browse_reply_mapped_after_a_session_replacement_is_ignored` (in `src/ui/tests/loading_tests.rs`)
+- `a_browse_reply_mapped_after_a_session_replacement_clears_loading_without_storing` (in `src/ui/tests/loading_tests.rs`)
+- `a_session_changed_reply_does_not_clear_a_newer_request` (in `src/ui/tests/loading_tests.rs`)
 - `a_saved_list_create_reply_mapped_after_a_session_replacement_is_ignored` (in `src/ui/tests/save_list_tests.rs`)
 - `a_browse_reply_that_started_before_a_re_sign_in_cannot_write_its_rows_after_it_finishes` (in `src/ui/tests/browse_cache_tests.rs`)
 - `storing_and_clearing_a_session_advance_the_session_generation` (in `src/apple_music/tests/threads_and_session.rs`)
@@ -517,8 +528,9 @@ before `init_ui` attaches the cache. The panel flow clears again when it finishe
 that lands during the flow writes its rows back after the press-time clear, and those rows belong
 to the account that was signed in when the fetch started. A reply that started before the flow is
 bound to the session generation it was issued under, so one that lands after the finished flow
-stored the next session is dropped before it stores rows or writes the cache, even when its list
-was not among the levels the finished flow refetches. The startup saved-token reseed does not
+stored the next session is not stored: its list is failed with the session-changed report instead,
+and neither its rows nor the cache are touched, even when its list was not among the levels the
+finished flow refetches. The startup saved-token reseed does not
 clear: it stores the
 session the saved token names, so the cache belongs to the same account. A launch with
 `APPLE_MUSIC_DEVELOPER_TOKEN` unset or blank starts no flow and keeps the cache too.

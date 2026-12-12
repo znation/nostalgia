@@ -1,5 +1,6 @@
 use super::*;
 use crate::apple_music::AppleMusicError;
+use crate::ui::loading::SESSION_CHANGED_FETCH_REPORT;
 
 #[test]
 fn await_or_timeout_returns_the_output_when_the_future_completes() {
@@ -204,14 +205,16 @@ async fn a_stale_albums_reply_superseded_before_update_is_not_stored() {
 }
 
 // A browse reply is bound to the session it was issued under too. A fetch
-// that started before a re-sign-in stored another session must map to
-// `Message::Ignored`, not to a `*Loaded` message that would write the old
-// account's rows after `SignInAgainFinished`. Replace the session after the
-// fetch is issued but before its task is driven, which is the completion
-// order a slow backend produces.
+// that started before a re-sign-in stored another session must not store the
+// old account's rows or error after `SignInAgainFinished`, but the loading
+// flag it left behind must still clear: otherwise the panel sits on
+// "Loading…" with no reply ever coming. Replace the session after the fetch
+// is issued but before its task is driven, which is the completion order a
+// slow backend produces.
 #[tokio::test]
-async fn a_browse_reply_mapped_after_a_session_replacement_is_ignored() {
+async fn a_browse_reply_mapped_after_a_session_replacement_clears_loading_without_storing() {
     let (mut player, _state) = test_player();
+    player.albums.clear();
     let generation = player.albums.begin_fetch();
     let task = fetch_into(
         &player.apple_music_service,
@@ -230,9 +233,54 @@ async fn a_browse_reply_mapped_after_a_session_replacement_is_ignored() {
 
     let reply = task_output(task, "albums fetch across a session replacement").await;
     assert!(
-        matches!(reply, Message::Ignored),
-        "a reply from before the stored session must be dropped, got {reply:?}"
+        matches!(&reply, Message::BrowseReply { reply, .. } if matches!(reply.as_ref(), Message::AlbumsLoadFailed(_))),
+        "the mapped reply must still name its list, got {reply:?}"
     );
+
+    let _ = update(&mut player, reply);
+    assert!(player.albums.items.is_empty());
+    assert!(!player.albums.loading, "the stale fetch must clear loading");
+    assert_eq!(
+        player.albums.error.as_deref(),
+        Some(SESSION_CHANGED_FETCH_REPORT)
+    );
+}
+
+// The session-changed reply must not clear a list that a newer request has
+// already taken over: its own reply is still coming, and this stale one must
+// leave that request loading. Issue a newer albums request after the session
+// change, then deliver the old session's mapped reply.
+#[tokio::test]
+async fn a_session_changed_reply_does_not_clear_a_newer_request() {
+    let (mut player, _state) = test_player();
+    player.albums.clear();
+    let generation = player.albums.begin_fetch();
+    let task = fetch_into(
+        &player.apple_music_service,
+        "loading albums for artist \"artist-1\"".to_string(),
+        generation,
+        std::time::Duration::from_secs(1),
+        |service| async move { service.get_albums_by_artist("artist-1").await },
+        Message::AlbumsLoaded,
+        Message::AlbumsLoadFailed,
+    );
+
+    player
+        .apple_music_service
+        .seed_session("ey2.dev.ey", "ey2.user.ey")
+        .unwrap();
+    let newer = player.albums.begin_fetch();
+
+    let reply = task_output(task, "albums fetch across a session replacement").await;
+    let _ = update(&mut player, reply);
+
+    assert!(player.albums.items.is_empty());
+    assert!(
+        player.albums.loading,
+        "a newer request must keep its own loading state"
+    );
+    assert!(player.albums.error.is_none());
+    assert!(player.albums.is_current(newer.issued()));
 }
 
 // `BrowseReply` names every browse list in its own match arm, but only the

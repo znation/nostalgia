@@ -328,6 +328,17 @@ impl<T> BrowseList<T> {
         self.error = Some(report);
         self.note = None;
     }
+
+    /// Records `report` for a fetch that was superseded by a stored-session
+    /// change, clearing the loading flag it left behind without touching a
+    /// list that has since moved on. A newer request for this level, or a
+    /// reply that already completed, must keep its own state, so only a list
+    /// still loading on `issued` is failed.
+    pub(super) fn fail_superseded_fetch(&mut self, issued: u64, report: &str) {
+        if self.loading && self.is_current(issued) {
+            self.fail(report.to_string());
+        }
+    }
 }
 
 #[cfg(test)]

@@ -15,7 +15,7 @@ use crate::settings::cache::{BrowseCache, CACHED_LIBRARY_NOTE};
 use crate::ui::browse::BrowseList;
 use crate::ui::composers::Composer;
 use crate::ui::genres::Genre;
-use crate::ui::loading::fetch_level;
+use crate::ui::loading::{SESSION_CHANGED_FETCH_REPORT, fetch_level};
 use crate::ui::song_groups::{SongGroup, group_row_label};
 use crate::ui::views;
 use crate::ui::years::Year;
@@ -519,6 +519,7 @@ pub(in crate::ui) fn browse_reply(
     reply: Box<Message>,
 ) -> Task<Message> {
     if !player.apple_music_service.session_is_current(session) {
+        fail_session_changed_reply(player, issued, reply.as_ref());
         return Task::none();
     }
     let current = match reply.as_ref() {
@@ -574,6 +575,80 @@ pub(in crate::ui) fn browse_reply(
         crate::ui::update(player, *reply)
     } else {
         Task::none()
+    }
+}
+
+/// Clears the loading flag a browse fetch left behind when a stored-session
+/// change made its reply stale. The reply's own rows, error, and offline
+/// cache serve are never applied: they belong to the replaced session. The
+/// message variant still names the list that made the request, so only that
+/// list is failed (and only while it is still loading this request's
+/// generation), with the session-changed report.
+fn fail_session_changed_reply(player: &mut WinampPlayer, issued: u64, reply: &Message) {
+    match reply {
+        Message::ArtistsLoaded(_) | Message::ArtistsLoadFailed(_) => {
+            player
+                .artists
+                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
+        }
+        Message::AlbumsLoaded(_) | Message::AlbumsLoadFailed(_) => {
+            player
+                .albums
+                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
+        }
+        Message::SongsLoaded(_)
+        | Message::SongsLoadFailed(_)
+        | Message::AlbumPlaybackLoaded(_)
+        | Message::ArtistPlaybackLoaded(_)
+        | Message::PlaylistPlaybackLoaded(_)
+        | Message::UserPlaylistLoaded(_)
+        | Message::UserPlaylistPlaybackLoaded(_)
+        | Message::AlbumSongsToAddLoaded(_) => {
+            player
+                .songs
+                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
+        }
+        Message::AllSongsLoaded(_) | Message::AllSongsLoadFailed(_) => {
+            player
+                .all_songs
+                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
+        }
+        Message::AllAlbumsLoaded(_) | Message::AllAlbumsLoadFailed(_) => {
+            player
+                .all_albums
+                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
+        }
+        Message::RecentlyAddedLoaded(_) | Message::RecentlyAddedLoadFailed(_) => {
+            player
+                .recently_added
+                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
+        }
+        Message::RecentlyPlayedLoaded(_) | Message::RecentlyPlayedLoadFailed(_) => {
+            player
+                .recently_played
+                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
+        }
+        Message::PlaylistsLoaded(_) | Message::PlaylistsLoadFailed(_) => {
+            player
+                .playlists
+                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
+        }
+        Message::GenresLoaded(_) | Message::GenresLoadFailed(_) => {
+            player
+                .genres
+                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
+        }
+        Message::YearsLoaded(_) | Message::YearsLoadFailed(_) => {
+            player
+                .years
+                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
+        }
+        Message::ComposersLoaded(_) | Message::ComposersLoadFailed(_) => {
+            player
+                .composers
+                .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
+        }
+        _ => {}
     }
 }
 

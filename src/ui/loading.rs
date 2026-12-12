@@ -235,6 +235,14 @@ impl RequestGeneration {
 /// returned error does.
 pub(super) const FETCH_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// The report a browse list records when a stored-session change superseded
+/// its in-flight fetch. The old reply's rows and error are not stored (they
+/// belong to the replaced account or the signed-out state), but the loading
+/// flag it left behind must still clear, or the panel would sit on
+/// "Loading…" with no reply ever coming.
+pub(super) const SESSION_CHANGED_FETCH_REPORT: &str =
+    "the music library session changed while this list was loading; open it again";
+
 /// The longest a playback call may run before the UI gives up on it.
 ///
 /// The play path has no loading flag to strand, but a backend that never
@@ -289,21 +297,30 @@ where
     Task::perform(
         async move { with_timeout(timeout, fetch(service)).await },
         move |result| {
-            if !generation.is_current() || !reply_service.session_is_current(session) {
+            if !generation.is_current() {
                 return Message::Ignored;
             }
-            let reply = match result {
-                Some(Ok(items)) => loaded(items),
-                Some(Err(err)) => {
-                    let report = fetch_failure_report(&context, &err);
-                    eprintln!("{report}");
-                    failed(report)
+            let reply = if reply_service.session_is_current(session) {
+                match result {
+                    Some(Ok(items)) => loaded(items),
+                    Some(Err(err)) => {
+                        let report = fetch_failure_report(&context, &err);
+                        eprintln!("{report}");
+                        failed(report)
+                    }
+                    None => {
+                        let report = fetch_timeout_report(&context, timeout);
+                        eprintln!("{report}");
+                        failed(report)
+                    }
                 }
-                None => {
-                    let report = fetch_timeout_report(&context, timeout);
-                    eprintln!("{report}");
-                    failed(report)
-                }
+            } else {
+                // Still build this list's own failure variant, but never the
+                // old result: `browse_reply` uses the variant to identify the
+                // list whose loading flag the superseded fetch stranded, and
+                // applies a session-changed report instead of the rows, error,
+                // or offline cache the old account's reply would carry.
+                failed(SESSION_CHANGED_FETCH_REPORT.to_string())
             };
             Message::BrowseReply {
                 issued: generation.issued(),
