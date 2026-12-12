@@ -162,10 +162,11 @@ pub(in crate::ui) fn report_names_auth_failure(report: &str) -> bool {
 /// error is a rate limit — Apple Music answered a signed-in request with
 /// HTTP 429, meaning it counted too many requests from this token and asks
 /// the client to back off. The failure is transient, so the recovery is a
-/// retry rather than a fresh sign-in: the Artists view's Retry button for the
-/// top-level fetch, or reopening any other list (navigation re-issues its
-/// fetch). Wording pinned by a test, like [`AUTH_RECOVERY_HINT`].
-const THROTTLED_RECOVERY_HINT: &str = "; Apple Music is rate-limiting these requests — wait a bit, then retry (the Artists view's Retry button, or reopen the list)";
+/// retry rather than a fresh sign-in: the browse panel's Retry button on
+/// Artists or a flat list, or reopening a list that has no Retry (an album's
+/// or song list, whose fetch is issued through a parent row). Wording pinned
+/// by a test, like [`AUTH_RECOVERY_HINT`].
+const THROTTLED_RECOVERY_HINT: &str = "; Apple Music is rate-limiting these requests — wait a bit, then retry (the Retry button, or reopen the list)";
 
 /// Formats the browse-fetch failure report: names the fetch that failed
 /// (e.g. "loading albums for artist \"The Sample Band\" (id \"artist-1\")")

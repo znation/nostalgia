@@ -242,6 +242,28 @@ pub(in crate::ui) fn show_genres(player: &mut WinampPlayer) -> Task<Message> {
     )
 }
 
+/// The browse panel's Retry button was pressed: re-run only the showing
+/// list's own fetch, leaving the current view, search, selection, playback,
+/// and every other list untouched. Each flat list goes through its own
+/// `show_*` button handler, so the cleared failure, loading flag, replaced
+/// rows, and top snap are exactly what reopening that list does. Artists
+/// re-runs the startup fetch directly. Albums and Songs are fetched through
+/// a parent row, so their failures recover by Back and reopening instead.
+pub(in crate::ui) fn retry_showing_list(player: &mut WinampPlayer) -> Task<Message> {
+    match player.current_view {
+        CurrentView::Artists => fetch::load_artists(player),
+        CurrentView::AllSongs => show_all_songs(player),
+        CurrentView::AllAlbums => show_all_albums(player),
+        CurrentView::RecentlyAdded => show_recently_added(player),
+        CurrentView::RecentlyPlayed => show_recently_played(player),
+        CurrentView::Playlists => show_playlists(player),
+        CurrentView::Genres => show_genres(player),
+        CurrentView::Years => show_years(player),
+        CurrentView::Composers => show_composers(player),
+        CurrentView::Albums | CurrentView::Songs => Task::none(),
+    }
+}
+
 /// The Reload button was pressed: refetch the top-level artists list and show
 /// it under the Artists view. Clearing an active search and returning to
 /// Artists make the reloaded list the one the user sees; the search box's

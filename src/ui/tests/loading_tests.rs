@@ -446,10 +446,10 @@ async fn load_artists_fetches_favorite_artists_into_the_player() {
 }
 
 // A failed artists fetch is a dead end: `boot` issues `LoadArtists` once and
-// no navigation re-issues it, so the Artists view's Retry button sends
-// `LoadArtists` again. The arm must clear the stored failure before the
-// re-fetch, or the view would keep showing the old error (and never
-// "Loading…") while the retry is in flight. Pin the clear alongside the
+// no navigation re-issues it, so the browse panel's Retry reaches the same
+// fetch through `RetryBrowseList`. The arm must clear the stored failure
+// before the re-fetch, or the view would keep showing the old error (and
+// never "Loading…") while the retry is in flight. Pin the clear alongside the
 // empty buffer and the loading flag.
 #[test]
 fn load_artists_clears_a_prior_failure_before_refetching() {
@@ -464,6 +464,165 @@ fn load_artists_clears_a_prior_failure_before_refetching() {
     assert!(player.artists.items.is_empty());
     assert!(player.artists.loading);
     assert!(player.artists.error.is_none());
+}
+
+// Retry on a flat list must behave exactly like reopening that list: clear
+// only that list's failure and rows, mark it loading, issue its own fetch,
+// and leave the current view alone. Seed each of the eight flat views with an
+// error and a row, press Retry, and read that level's own buffer.
+#[test]
+fn retry_browse_list_refetches_the_failed_flat_list_in_place() {
+    for view in [
+        CurrentView::AllSongs,
+        CurrentView::AllAlbums,
+        CurrentView::RecentlyAdded,
+        CurrentView::RecentlyPlayed,
+        CurrentView::Playlists,
+        CurrentView::Genres,
+        CurrentView::Years,
+        CurrentView::Composers,
+    ] {
+        let level = format!("{view:?}");
+        let (mut player, _state) = test_player();
+        player.current_view = view;
+        match view {
+            CurrentView::AllSongs => {
+                player.all_songs.items = vec![sample_song()];
+                player.all_songs.error = Some("all songs failed".to_string());
+            }
+            CurrentView::AllAlbums => {
+                player.all_albums.items = vec![sample_album()];
+                player.all_albums.error = Some("all albums failed".to_string());
+            }
+            CurrentView::RecentlyAdded => {
+                player.recently_added.items = vec![sample_album()];
+                player.recently_added.error = Some("recently added failed".to_string());
+            }
+            CurrentView::RecentlyPlayed => {
+                player.recently_played.items = vec![sample_song()];
+                player.recently_played.error = Some("recently played failed".to_string());
+            }
+            CurrentView::Playlists => {
+                player.playlists.items = vec![sample_playlist()];
+                player.playlists.error = Some("playlists failed".to_string());
+            }
+            CurrentView::Genres => {
+                player.genres.items = group_by_genre(vec![sample_song()]);
+                player.genres.error = Some("genres failed".to_string());
+            }
+            CurrentView::Years => {
+                player.years.items = group_by_year(vec![sample_song()]);
+                player.years.error = Some("years failed".to_string());
+            }
+            CurrentView::Composers => {
+                player.composers.items = group_by_composer(vec![sample_song()]);
+                player.composers.error = Some("composers failed".to_string());
+            }
+            _ => unreachable!("{level} is not a flat list"),
+        }
+
+        let task = update(&mut player, Message::RetryBrowseList);
+
+        assert_eq!(player.current_view, view, "{level} must stay showing");
+        assert!(
+            iced_runtime::task::into_stream(task).is_some(),
+            "{level} Retry must issue that list's fetch"
+        );
+        match view {
+            CurrentView::AllSongs => {
+                assert!(player.all_songs.loading, "{level} must show Loading");
+                assert!(player.all_songs.error.is_none());
+                assert!(player.all_songs.items.is_empty());
+            }
+            CurrentView::AllAlbums => {
+                assert!(player.all_albums.loading, "{level} must show Loading");
+                assert!(player.all_albums.error.is_none());
+                assert!(player.all_albums.items.is_empty());
+            }
+            CurrentView::RecentlyAdded => {
+                assert!(player.recently_added.loading, "{level} must show Loading");
+                assert!(player.recently_added.error.is_none());
+                assert!(player.recently_added.items.is_empty());
+            }
+            CurrentView::RecentlyPlayed => {
+                assert!(player.recently_played.loading, "{level} must show Loading");
+                assert!(player.recently_played.error.is_none());
+                assert!(player.recently_played.items.is_empty());
+            }
+            CurrentView::Playlists => {
+                assert!(player.playlists.loading, "{level} must show Loading");
+                assert!(player.playlists.error.is_none());
+                assert!(player.playlists.items.is_empty());
+            }
+            CurrentView::Genres => {
+                assert!(player.genres.loading, "{level} must show Loading");
+                assert!(player.genres.error.is_none());
+                assert!(player.genres.items.is_empty());
+            }
+            CurrentView::Years => {
+                assert!(player.years.loading, "{level} must show Loading");
+                assert!(player.years.error.is_none());
+                assert!(player.years.items.is_empty());
+            }
+            CurrentView::Composers => {
+                assert!(player.composers.loading, "{level} must show Loading");
+                assert!(player.composers.error.is_none());
+                assert!(player.composers.items.is_empty());
+            }
+            _ => unreachable!("{level} is not a flat list"),
+        }
+    }
+}
+
+// Retry retains its Artists behavior: it clears the stored failure and
+// re-fetches the artists list without changing the current view.
+#[test]
+fn retry_browse_list_clears_a_failed_artists_fetch() {
+    let (mut player, _state) = test_player();
+    player.artists.items = vec![sample_artist()];
+    player.artists.error =
+        Some("music-library fetch failed (loading favorite artists): boom".to_string());
+    player.artists.loading = false;
+
+    let task = update(&mut player, Message::RetryBrowseList);
+
+    assert_eq!(player.current_view, CurrentView::Artists);
+    assert!(player.artists.items.is_empty());
+    assert!(player.artists.loading);
+    assert!(player.artists.error.is_none());
+    assert!(iced_runtime::task::into_stream(task).is_some());
+}
+
+// Albums and Songs are fetched through a parent row, so their failures
+// recover by Back and reopening and Retry must leave both buffers untouched.
+#[test]
+fn retry_browse_list_is_a_noop_on_an_album_or_song_list() {
+    for view in [CurrentView::Albums, CurrentView::Songs] {
+        let level = format!("{view:?}");
+        let (mut player, _state) = test_player();
+        player.current_view = view;
+        player.albums.items = vec![sample_album()];
+        player.albums.error = Some("albums failed".to_string());
+        player.songs.items = vec![sample_song()];
+        player.songs.error = Some("songs failed".to_string());
+
+        let task = update(&mut player, Message::RetryBrowseList);
+
+        assert_eq!(player.current_view, view, "{level} must stay showing");
+        assert_eq!(player.albums.items.len(), 1, "{level} must keep albums");
+        assert_eq!(
+            player.albums.error.as_deref(),
+            Some("albums failed"),
+            "{level} must keep the albums error"
+        );
+        assert_eq!(player.songs.items.len(), 1, "{level} must keep songs");
+        assert_eq!(
+            player.songs.error.as_deref(),
+            Some("songs failed"),
+            "{level} must keep the songs error"
+        );
+        assert_no_task(task);
+    }
 }
 
 // `fetch_into` schedules the fetch as an iced `Task`; the arm itself only

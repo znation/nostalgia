@@ -56,8 +56,8 @@ Artists, and refetches the artists list through the same clear-then-issue fetch 
 so previous artists rows and any previous failure are dropped and the loading placeholder shows
 until the reply lands; the reloaded list snaps to its first row. It leaves playback, the search
 box's typed text, and the other browse buffers (Songs, All Songs, All Albums, Genres, Playlists) alone.
-`Message::LoadArtists` keeps its boot and Retry behavior and does not change the current browse
-level; the startup sign-in's refetch goes through `Message::SessionReady` (see `## Settings
+`Message::LoadArtists` keeps its boot behavior and does not change the current browse level;
+the startup sign-in's refetch goes through `Message::SessionReady` (see `## Settings
 persistence`). A plain or Shift-held F5 key press takes the same `Message::ReloadLibrary`
 path as the Reload button, so it performs the same refresh; Ctrl/Alt/Logo chords with F5 stay
 unbound. The eight root-list buttons on Artists also have a remote route: the `view <name>`
@@ -1980,8 +1980,12 @@ new session visible.
 - The root `view` draws the browse level named by `CurrentView` from that level's own buffer and
   cached row text, with its loading, failure, or empty-search placeholder chosen from that same
   level's flags, and marks the playing row only in the Songs, All Songs, and Recently Played lists.
-- The root `view` draws Back on every level below Artists, Retry only on Artists while its fetch
-  has failed, and the All Songs, All Albums, Playlists, Genres, Years, Composers, Recently Added, and Recently Played buttons only on Artists, in one row. That row, the three first-launch sample artist rows, their footer, and the library transport strip all fit the fixed 1024×768 main window while the equalizer is open.
+- The root `view` draws Back on every level below Artists and Retry while the showing list's
+  fetch has failed on Artists or one of the eight flat root lists (All Songs, All Albums,
+  Recently Added, Recently Played, Playlists, Genres, Years, Composers). It draws no Retry for a
+  failed album's or song list, whose fetch is issued through a parent row and recovers by Back
+  and reopening. The All Songs, All Albums, Playlists, Genres, Years, Composers, Recently Added,
+  and Recently Played buttons appear only on Artists, in one row. That row, the three first-launch sample artist rows, their footer, and the library transport strip all fit the fixed 1024×768 main window while the equalizer is open.
 - The app bar and the two section bands are `TITLE_BAR_HEIGHT` tall. The app bar centers
   `NOSTALGIA` between gold tapes with its M and shade/minimize/close controls pinned at the
   edges. Normal mode draws `NOSTALGIA EQUALIZER` immediately above the equalizer and
@@ -2019,8 +2023,11 @@ placeholder, which `style::chrome_pick_list_style` in `src/ui/style.rs` draws in
 and transport layout tests lay out the whole root `view` through the test-only
 `src/ui/layout_capture.rs` harness; the equalizer layout test lays out `view_equalizer` directly.
 `view_library` in `src/ui/screen/library.rs` matches on `CurrentView` and passes each arm that level's buffer, caches,
-and current-track id, and gates its Back, Retry, and flat-list buttons on `can_go_back`,
-`can_retry_artists`, and a `CurrentView::Artists` match. `views::view_title_band` and
+and current-track id, reads the showing level's own failure with `showing_list_error`, and gates
+its Back, Retry, and flat-list buttons on `can_go_back`, `can_retry_list`, and a
+`CurrentView::Artists` match; `handlers::browse::lists::retry_showing_list` re-issues only the
+showing direct-fetch list's own fetch (Artists or a flat root list) and is a no-op on an album's
+or song list, which recovers by Back and reopening. `views::view_title_band` and
 `views::title_bar::title_tape` in `src/ui/views/title_bar.rs` build the
 section bands and the app bar's tape/label row from `theme::title_tape()` and
 `theme::title_tape_shadow()`; the modal panels' headings — including the Rename list, Rename preset,
@@ -2041,7 +2048,9 @@ tiny-skia renderer.
 - `browse_nav_buttons_place_reload_beside_sort` (in `src/ui/tests/screen_tests.rs`)
 - `transport_row_keeps_play_and_pause_glyphs_fixed_across_playback_states` (in `src/ui/tests/transport_tests.rs`)
 - `root_view_draws_the_transport_glyph_row` (in `src/ui/tests/transport_tests.rs`)
+- `retry_button_is_available_on_a_failed_flat_list_but_not_a_child_level` (in `src/ui/views/tests/browse.rs`)
 - `root_view_offers_back_retry_and_flat_list_buttons_only_where_they_belong` (in `src/ui/tests/screen_tests.rs`)
+- `retry_browse_list_refetches_the_failed_flat_list_in_place` (in `src/ui/tests/loading_tests.rs`)
 - `first_launch_artists_view_fits_its_rows_footer_and_transport_in_the_window` (in `src/ui/tests/screen_tests.rs`)
 - `root_view_draws_the_current_browse_levels_own_rows` (in `src/ui/tests/screen_tests.rs`)
 - `root_view_draws_each_browse_levels_own_placeholder` (in `src/ui/tests/screen_tests.rs`)
@@ -6617,8 +6626,8 @@ that a `Retry-After` header naming a whole number of seconds is echoed into it a
 ` (retry after N s)`; an absent, blank, or unparseable `Retry-After` (HTTP dates included) is
 ignored and leaves the message bare. Every other non-success status keeps its classification
 (401/403 → `Auth`, the rest → `Other`). The browse failure report appends the recovery hint
-naming the wait-and-retry recovery (the Artists view's Retry button, or reopening the failed
-list); non-throttled failures report
+naming the wait-and-retry recovery (the Retry button, or reopening the failed list);
+non-throttled failures report
 byte-identically to a plain failure's format, and the auth hint is not appended on top.
 
 **Enforced by.** `UreqTransport::request`'s non-success branch in

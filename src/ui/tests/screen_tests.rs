@@ -448,13 +448,13 @@ fn root_view_draws_the_equalizer_and_library_title_bands_in_order() {
 }
 
 // The root `view` decides which chrome the current level offers: Back below
-// the top of the hierarchy, Retry only for a failed top-level artists fetch,
-// and the All Songs/All Albums/Playlists buttons only on Artists. The
-// `can_go_back` and `can_retry_artists` unit tests check the predicates, and
-// the per-level view tests build single panels, so a root mistake — the wrong
-// predicate, a missing `matches!`, or a stale error checked on every level —
-// would pass them. Lay out the whole root for each level and read what it
-// draws.
+// the top of the hierarchy, Retry for a failed direct-fetch level (Artists or
+// a flat root list), and the All Songs/All Albums/Playlists buttons only on
+// Artists. The `can_go_back` and `can_retry_list` unit tests check the
+// predicates, and the per-level view tests build single panels, so a root
+// mistake — the wrong predicate, a missing `matches!`, or a stale error
+// checked on every level — would pass them. Lay out the whole root for each
+// level and read what it draws.
 #[test]
 fn root_view_offers_back_retry_and_flat_list_buttons_only_where_they_belong() {
     let (mut player, _state) = test_player();
@@ -471,9 +471,25 @@ fn root_view_offers_back_retry_and_flat_list_buttons_only_where_they_belong() {
         "Recently Added",
         "Recently Played",
     ];
+    let set_error = |player: &mut WinampPlayer, view: CurrentView, error: Option<&str>| {
+        let error = error.map(str::to_string);
+        match view {
+            CurrentView::Artists => player.artists.error = error,
+            CurrentView::Albums => player.albums.error = error,
+            CurrentView::Songs => player.songs.error = error,
+            CurrentView::AllSongs => player.all_songs.error = error,
+            CurrentView::AllAlbums => player.all_albums.error = error,
+            CurrentView::RecentlyAdded => player.recently_added.error = error,
+            CurrentView::RecentlyPlayed => player.recently_played.error = error,
+            CurrentView::Playlists => player.playlists.error = error,
+            CurrentView::Genres => player.genres.error = error,
+            CurrentView::Years => player.years.error = error,
+            CurrentView::Composers => player.composers.error = error,
+        }
+    };
 
-    // Artists with a healthy fetch: the three flat-list entry points, but no
-    // Back (nothing above it) and no Retry (nothing failed).
+    // Artists with a healthy fetch: the flat-list entry points, but no Back
+    // (nothing above it) and no Retry (nothing failed).
     for label in flat_list_buttons {
         assert!(
             shows(&player, label),
@@ -499,28 +515,45 @@ fn root_view_offers_back_retry_and_flat_list_buttons_only_where_they_belong() {
     }
 
     // Every level below Artists offers Back and drops the flat-list entry
-    // points. The stale artists error stays set to prove Retry is gated on the
-    // level as well as the error, not on the error alone.
-    for view in [
-        CurrentView::Albums,
-        CurrentView::Songs,
-        CurrentView::AllSongs,
-        CurrentView::AllAlbums,
-        CurrentView::RecentlyAdded,
-        CurrentView::RecentlyPlayed,
-        CurrentView::Playlists,
-        CurrentView::Genres,
-    ] {
+    // points, and a healthy level draws no Retry from any other level's error.
+    player.artists.error = None;
+    for view in BROWSE_VIEWS {
+        if view == CurrentView::Artists {
+            continue;
+        }
         let level = format!("{view:?}");
         player.current_view = view;
+        set_error(&mut player, view, None);
         assert!(shows(&player, "Back"), "{level} must draw Back");
-        assert!(!shows(&player, "Retry"), "{level} must not draw Retry");
+        assert!(
+            !shows(&player, "Retry"),
+            "a healthy {level} must not draw Retry"
+        );
         for label in flat_list_buttons {
             assert!(
                 !shows(&player, label),
                 "{level} must not draw the {label:?} button"
             );
         }
+    }
+
+    // Each level's own failure draws Retry on Artists and the eight flat root
+    // lists. Albums and Songs are fetched through a parent row, so their own
+    // errors draw no Retry; Back and reopening recover them.
+    for view in BROWSE_VIEWS {
+        if view == CurrentView::Artists {
+            continue;
+        }
+        let level = format!("{view:?}");
+        player.current_view = view;
+        set_error(&mut player, view, Some("boom"));
+        let retryable = !matches!(view, CurrentView::Albums | CurrentView::Songs);
+        assert_eq!(
+            shows(&player, "Retry"),
+            retryable,
+            "Retry visibility for a failed {level}"
+        );
+        set_error(&mut player, view, None);
     }
 }
 

@@ -155,13 +155,13 @@ pub fn view_flat_list_buttons() -> Element<'static, Message> {
         .into()
 }
 
-/// The Artists view's Retry button, re-running the top-level artists fetch
-/// after it failed. Rendered only where [`super::can_retry_artists`] is true; the
-/// update loop's `LoadArtists` arm clears the failure and re-issues the
-/// fetch, so the button turns the otherwise unrecoverable failed startup
-/// fetch — no navigation re-issues it — into a retry.
+/// The browse panel's Retry button, re-running the showing list's own fetch
+/// after it failed. Rendered only where [`super::can_retry_list`] is true; the
+/// update loop's `RetryBrowseList` arm clears that list's failure and
+/// re-issues its fetch, so the button turns a failed flat list — including
+/// the startup artists fetch — into an in-place retry.
 pub fn view_retry_button() -> Element<'static, Message> {
-    labeled_button("Retry", Message::LoadArtists).into()
+    labeled_button("Retry", Message::RetryBrowseList).into()
 }
 
 /// The stable id of the library search box's text input, so

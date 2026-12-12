@@ -727,10 +727,11 @@ which refetches against the fresh session), so a stale token no longer means qui
 relaunching, and a failure leaves the report and the button in place to try again. a throttled
 query (Apple Music answering HTTP 429 after too
 many requests from your token — its report names the wait, `Apple Music is rate-limiting these
-requests — wait a bit, then retry (the Artists view's Retry button, or reopen the list)`, and
+requests — wait a bit, then retry (the Retry button, or reopen the list)`, and
 echoes `Retry-After` when the reply carries one) stays signed in and only needs the failed
-fetch retried once the wait is over: the Artists view offers Retry, and every other list
-retries when you reopen it. A user who wants a fresh flow
+fetch retried once the wait is over: the Artists view and the eight flat root lists offer
+Retry in place, while an album's or song list's failure recovers by pressing Back and
+reopening it. A user who wants a fresh flow
 anyway presses the Preferences panel's `Sign out` row — the only control that clears the saved
 line, on the next settings save; the panel's `Sign in again` row that then appears reopens the
 browser flow with the same developer token — or, without the row, deletes the

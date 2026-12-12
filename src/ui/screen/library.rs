@@ -159,11 +159,11 @@ pub(super) fn view_library<'a>(
     if views::can_go_back(&player.current_view) {
         library = library.push(views::view_back_button());
     }
-    // A failed top-level artists fetch is a dead end: no navigation re-issues
-    // it, so the Artists view offers a Retry that re-runs `LoadArtists`.
-    // Every other browse level recovers by navigating back into it, so those
-    // failures need no button.
-    if views::can_retry_artists(&player.current_view, player.artists.error.as_deref()) {
+    // The showing list's own failure offers Retry on Artists and the eight
+    // flat root lists, whose fetches are issued directly; an album's or song
+    // list's failure recovers by pressing Back and reopening its parent row,
+    // so those levels draw no Retry.
+    if views::can_retry_list(&player.current_view, showing_list_error(player)) {
         library = library.push(views::view_retry_button());
     }
     // The Top, Sort, Reload, and Save list buttons share one row, so the
@@ -187,4 +187,24 @@ pub(super) fn view_library<'a>(
     // query can be typed from (and cleared at) any level of the hierarchy.
     library = library.push(views::view_search_row(&player.search_query));
     library.push(main_content).push(footer).into()
+}
+
+/// The failure report of the browse list [`WinampPlayer::current_view`]
+/// shows, or `None` while that list has not failed. Retry reads the showing
+/// level's own error, not the artists error, so a failed flat list offers the
+/// button even while another list is healthy (and vice versa).
+fn showing_list_error(player: &WinampPlayer) -> Option<&str> {
+    match &player.current_view {
+        CurrentView::Artists => player.artists.error.as_deref(),
+        CurrentView::Albums => player.albums.error.as_deref(),
+        CurrentView::Songs => player.songs.error.as_deref(),
+        CurrentView::AllSongs => player.all_songs.error.as_deref(),
+        CurrentView::AllAlbums => player.all_albums.error.as_deref(),
+        CurrentView::RecentlyAdded => player.recently_added.error.as_deref(),
+        CurrentView::RecentlyPlayed => player.recently_played.error.as_deref(),
+        CurrentView::Playlists => player.playlists.error.as_deref(),
+        CurrentView::Genres => player.genres.error.as_deref(),
+        CurrentView::Years => player.years.error.as_deref(),
+        CurrentView::Composers => player.composers.error.as_deref(),
+    }
 }

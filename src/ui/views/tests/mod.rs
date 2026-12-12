@@ -56,7 +56,7 @@ use super::visualization::{
 };
 use super::{
     BALANCE_MAX, BALANCE_MIN, BALANCE_STEP, EQ_STEP, PANEL_TEXT_SIZE, TITLE_BAR_HEIGHT, VOLUME_MAX,
-    VOLUME_MIN, VOLUME_STEP, balance_wheel_message, can_go_back, can_retry_artists,
+    VOLUME_MIN, VOLUME_STEP, balance_wheel_message, can_go_back, can_retry_list,
     eq_band_wheel_message, eq_preamp_wheel_message, fixed_width_button, format_track_time,
     labeled_button, seek_bar_value, spacer, toggle_button, view_albums, view_all_albums,
     view_all_albums_button, view_all_songs, view_all_songs_button, view_artists, view_back_button,

@@ -446,6 +446,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::FocusSearch => handlers::browse::search::focus_search(),
         Message::ClearSearch => handlers::browse::search::clear_search(player),
         Message::LoadArtists => handlers::browse::fetch::load_artists(player),
+        Message::RetryBrowseList => handlers::browse::lists::retry_showing_list(player),
         Message::SessionReady => handlers::browse::lists::session_ready(player),
         Message::SignInAgain => handlers::browse::sign_in::sign_in_again(player),
         Message::SignInAgainFinished(result) => {

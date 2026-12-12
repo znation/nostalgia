@@ -541,6 +541,14 @@ pub(crate) enum Message {
     CatalogSearchSubmitted,
     FocusSearch,
     ClearSearch,
+    // The browse panel's one Retry action: re-runs only the showing list's
+    // fetch after that list failed, clearing its failure and showing its
+    // loading placeholder. It changes no other list, the current view, the
+    // selected row, the typed search query, playback, or a setting. Artists,
+    // All Songs, All Albums, Recently Added, Recently Played, Playlists,
+    // Genres, Years, and Composers re-fetch; an album's or song list's
+    // failure recovers by Back and reopening instead.
+    RetryBrowseList,
     LoadArtists,
     // The startup sign-in stored a session: refetch the artists list and any
     // flat list showing, replacing sample rows with the signed-in library.

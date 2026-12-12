@@ -121,7 +121,8 @@ fn a_sign_in_flow_drops_the_previous_accounts_cached_rows() {
 // only stored when the flow finishes. Its rows therefore write the cache
 // after the press cleared it, and a fetch that fails after the new account
 // signs in would serve them as that account's library. The successful reply
-// must drop them before its refetch, not leave them for the next failure.
+// must drop them before its refetch, not leave them for the next failure;
+// the clear publishes an empty file rather than removing it.
 #[test]
 fn a_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_rows_cached() {
     let root = scratch_root("sign-in-mid-flow");

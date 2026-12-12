@@ -59,7 +59,7 @@ fn every_browse_toolbar_button_publishes_its_message() {
             matches!(m, Message::OpenSelected)
         }),
         ("Retry", view_retry_button(), |m| {
-            matches!(m, Message::LoadArtists)
+            matches!(m, Message::RetryBrowseList)
         }),
         ("Clear", view_clear_search_button(), |m| {
             matches!(m, Message::ClearSearch)

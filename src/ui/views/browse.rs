@@ -417,17 +417,19 @@ pub fn can_go_back(view: &CurrentView) -> bool {
     !matches!(view, CurrentView::Artists)
 }
 
-/// Whether the Artists view should offer its Retry button. Only the
-/// top-level artists fetch is unrecoverable by navigation, so Retry belongs
-/// to the Artists view and only while that fetch has failed; every other
-/// browse level recovers by navigating back into it. The update loop's
-/// `LoadArtists` arm clears the failure and re-issues the fetch.
+/// Whether the browse panel should offer its Retry button for `view` while
+/// that level's fetch carries `error`. Artists and the eight flat root lists
+/// fetch directly from a button, so their failures recover in place; Albums
+/// and Songs are fetched through a parent row, so their failures recover by
+/// pressing Back and reopening that row. The update loop's
+/// `RetryBrowseList` arm clears the showing flat list's failure and re-issues
+/// its own fetch.
 ///
 /// `#[must_use]`: a discarded result is a logic bug — the caller that decides
 /// whether to show the Retry button would silently never show it.
 #[must_use]
-pub fn can_retry_artists(view: &CurrentView, error: Option<&str>) -> bool {
-    matches!(view, CurrentView::Artists) && error.is_some()
+pub fn can_retry_list(view: &CurrentView, error: Option<&str>) -> bool {
+    !matches!(view, CurrentView::Albums | CurrentView::Songs) && error.is_some()
 }
 
 /// The Composers browse view: one row per composer, in the order given, each

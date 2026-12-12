@@ -545,15 +545,24 @@ fn back_button_is_available_only_below_the_artist_list() {
     }
 }
 
-// Retry exists only for the one failed fetch navigation cannot re-issue:
-// the top-level artists fetch. The predicate is pinned alongside the other
-// pure browse helpers.
+// Retry exists for Artists and the eight flat root lists, whose fetches are
+// issued directly, but not for the album and song levels, whose fetches come
+// from a parent row and recover by Back and reopening. The predicate is
+// pinned alongside the other pure browse helpers.
 #[test]
-fn retry_button_is_available_only_for_a_failed_artists_fetch() {
-    assert!(can_retry_artists(&CurrentView::Artists, Some("boom")));
-    assert!(!can_retry_artists(&CurrentView::Artists, None));
-    assert!(!can_retry_artists(&CurrentView::Albums, Some("boom")));
-    assert!(!can_retry_artists(&CurrentView::Songs, Some("boom")));
+fn retry_button_is_available_on_a_failed_flat_list_but_not_a_child_level() {
+    for view in BROWSE_VIEWS {
+        let retryable = !matches!(view, CurrentView::Albums | CurrentView::Songs);
+        assert_eq!(
+            can_retry_list(&view, Some("boom")),
+            retryable,
+            "Retry visibility for a failed {view:?}"
+        );
+        assert!(
+            !can_retry_list(&view, None),
+            "Retry must stay hidden on a healthy {view:?}"
+        );
+    }
 }
 
 // The Now Playing bar and transport controls are built in this module

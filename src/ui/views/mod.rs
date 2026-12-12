@@ -70,7 +70,7 @@ pub use bookmarks::view_bookmarks_overlay;
 pub(crate) use browse::artist_album_count_label;
 pub use browse::{
     BROWSE_LIST_ID, BROWSE_LIST_PADDING, BROWSE_PAGE_HEIGHT, BROWSE_ROW_HEIGHT, BROWSE_SEARCH_ID,
-    can_go_back, can_retry_artists, view_albums, view_all_albums, view_all_songs, view_artists,
+    can_go_back, can_retry_list, view_albums, view_all_albums, view_all_songs, view_artists,
     view_back_button, view_browse_nav_buttons, view_composers, view_flat_list_buttons, view_genres,
     view_open_button, view_playlists, view_recently_added, view_recently_played, view_retry_button,
     view_search_row, view_songs, view_years,
