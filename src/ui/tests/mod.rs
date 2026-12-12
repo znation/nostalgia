@@ -39,6 +39,7 @@ mod balance_input_tests;
 mod bookmark_tests;
 mod bookmarks_tests;
 mod browse_cache_tests;
+mod browse_context_level_rows_tests;
 mod browse_context_move_row_tests;
 mod browse_context_open_tests;
 mod browse_context_play_add_tests;
