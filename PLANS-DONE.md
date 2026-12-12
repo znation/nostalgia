@@ -5,6 +5,79 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the cache read-guard tests out of `src/settings/cache/tests.rs` into a focused `read_guards.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/settings/cache/tests.rs` (1,521 lines) mixes the cache's write, stamp, locking, report,
+and symlink behavior with one self-contained family: the guards that keep `read_level` safe on a
+hostile or wedged settings directory — a cache file over the read cap, a non-regular file at the
+cache path, and a stalled read that spends the one helper slot. Its sibling
+`src/settings/file_store/tests/read_guards.rs` already gives the settings store's read guards their
+own module; give the cache's the same. No production code and no test-body changes.
+
+**Ground truth verified this run.** The block is contiguous. It starts with the comment "// Both
+cache reads run on the UI thread, and the cache can sit in a …" immediately after the closing
+brace of `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write`, and ends at
+the closing brace of `read_level_abandons_a_stalled_read_and_refuses_another_when_the_cap_is_spent`,
+immediately before the comment above `a_first_launch_cache_write_creates_the_settings_tree_owner_only`.
+Three tests in source order: `read_level_refuses_a_cache_file_larger_than_the_cap`,
+`read_level_refuses_a_non_regular_cache_file_without_blocking` (carries `#[cfg(unix)]`),
+and `read_level_abandons_a_stalled_read_and_refuses_another_when_the_cap_is_spent`.
+They define no helper and no module-level `use`; the local `use` statements inside two of the test
+bodies (`std::io::Write`, `std::sync::atomic`, `std::time`) travel with their tests. Everything else
+they use — `BrowseCache`, `CACHE_FILE_NAME`, `MAX_CACHE_BYTES`, `LEVEL_ARTISTS`, `scratch_dir`, and
+the `artists()` fixture — is in scope in the parent `tests` module, and the sibling
+`src/settings/file_store/tests/read_guards.rs` shows that a child reaching them through
+`use super::*;` compiles.
+
+**Approach and files.**
+
+- `src/settings/cache/tests.rs`: cut from the comment above the first test through the closing brace
+  of the third; the file keeps `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write`
+  followed by the comment above `a_first_launch_cache_write_creates_the_settings_tree_owner_only`.
+- New `src/settings/cache/tests/read_guards.rs`: a `//!` doc naming the three guards (an oversized
+  file, a non-regular file at the cache path, and a stalled read past its deadline with the single
+  helper slot spent), then `use super::*;`, then the block verbatim with every comment, the
+  `#[cfg(unix)]`, `#[test]`, inputs, and assertions unchanged.
+- `src/settings/cache/tests.rs`: register `mod read_guards;` as the file's first line, before its
+  existing `use` lines, matching `src/settings/file_store/tests.rs`.
+- `docs/invariants.md`: retarget the three pinned-by bullets that name a moved test from
+  `(in `src/settings/cache/tests.rs`)` to
+  `(in `src/settings/cache/tests/read_guards.rs`)`: the
+  `read_level_refuses_a_cache_file_larger_than_the_cap`,
+  `read_level_refuses_a_non_regular_cache_file_without_blocking`, and
+  `read_level_abandons_a_stalled_read_and_refuses_another_when_the_cap_is_spent` bullets. The prose
+  citations of `src/settings/cache/tests.rs` name tests that stay
+  (`a_cache_link_into_a_group_writable_target_directory_is_refused` and
+  `a_cache_write_sweeps_a_stale_temp_left_by_a_killed_write`) and are untouched.
+
+**Acceptance criteria.**
+
+- `src/settings/cache/tests.rs` defines none of the three listed tests and follows
+  `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write` with the comment
+  above `a_first_launch_cache_write_creates_the_settings_tree_owner_only`;
+  `src/settings/cache/tests/read_guards.rs` defines all three with their comments,
+  `#[cfg(unix)]`, `#[test]` attributes, inputs, and assertions unchanged.
+- Test discovery lists them under `settings::cache::tests::read_guards`;
+  `make test-one TEST=read_guards` runs and passes them; `make check` exits 0.
+- The read contracts still hold: a cache file larger than the 16 MiB cap reads as `None`; a FIFO at
+  the cache path is refused without waiting for a writer; and a read past its deadline serves no
+  rows, a second read while the only helper slot is stuck starts no helper and is refused, and a
+  read after the slot frees serves the cached rows.
+- The three pinned-by bullets in `docs/invariants.md` cite `src/settings/cache/tests/read_guards.rs`,
+  so `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- Production code, `docs/usage.md`, other test modules, and screenshots are unchanged.
+
+**Dedupe and scope.** grep over PLANS.md `## Planned` (the song-resolution plan splits
+`src/apple_music/tests/browse_rest.rs`; the playlist-write plan splits
+`src/apple_music/rest/tests/library.rs`), the pending plans (the window-state plan splits
+`src/settings/tests.rs`), and PLANS-DONE.md (grep for `cache/tests` and `read_level` finds no
+finished plan; the done `read_guards.rs` split is in `src/settings/file_store/`, a different file)
+finds no entry covering `src/settings/cache/tests.rs`. Out of scope: production code, the write,
+stamp, lock, report, and symlink tests that stay, and any assertion or wording change.
+
+**Size.** Three adjacent tests plus their comments (about 130 lines) moved verbatim, one module
+registration and three documentation retargets — no production code and no test logic.
+
 ### Move the window-state round-trip and merge tests out of `src/settings/tests.rs` into a focused `window_state.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/settings/tests.rs` (1,883 lines) still mixes eight tests of one subject into its
