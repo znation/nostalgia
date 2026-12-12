@@ -174,10 +174,10 @@ async fn get_all_albums_reuses_the_artists_loads_whole_library_read() {
 // A signed-in account with an empty library is an ordinary empty result, not
 // the sample fallback: the sample library answers only when no session is
 // stored, so a regression that treated "no artists came back" as "fall back
-// to the samples" would show a signed-in user music they do not own. The
-// second call pins that the albums collection is still read for the count,
-// and both empty bodies prove the load answers with an empty list rather
-// than an error.
+// to the samples" would show a signed-in user music they do not own. With no
+// artists there is nothing to count, so the albums collection is not read;
+// the pinned single call and empty body prove the load answers with an empty
+// list rather than an error.
 #[tokio::test]
 async fn get_favorite_artists_returns_no_artists_for_an_empty_signed_in_library() {
     let stub = StubTransport::returning(EMPTY_DATA_BODY);

@@ -1852,11 +1852,12 @@ artist at the right: `1 album` for one, `N albums` for more, and no label at all
 with none. The count is display data only — the row still selects the artist by index and epoch,
 and Sort still orders artists by name. A signed-out service answers from the sample library,
 whose counts are `2`, `1`, and `0` in artist order. A signed-in service reads the artist list
-first and the whole albums collection second (one extra paginated request), counts albums by
-exact `Album::artist` display name (skipping albums whose artist name is empty), and matches an
-artist by `Artist::name`; a failure in either request surfaces as the existing artists load
-failure and its Retry path. `Artist::album_count` is derived data, not an Apple Music field: it
-is skipped by serde and deserializes to `0`. The loaded Artists list caches each row's
+first and, when it is non-empty, the whole albums collection second (one extra paginated
+request), counts albums by exact `Album::artist` display name (skipping albums whose artist name
+is empty), and matches an artist by `Artist::name`; an empty artist list skips the albums
+read because there is nothing to count, and a failure in either request surfaces as the
+existing artists load failure and its Retry path. `Artist::album_count` is derived data,
+not an Apple Music field: it is skipped by serde and deserializes to `0`. The loaded Artists list caches each row's
 album-count label at store time through `BrowseList::store_with_labels` (`artists_loaded` in
 `src/ui/handlers/browse/fetch.rs`), and `artist_row` borrows it, falling back to composing the
 label for an index without a cached value, so a view refresh does not reformat every count. The
@@ -1877,7 +1878,8 @@ or playback behavior.
 **Enforced by.** `Artist::album_count` in `src/library.rs`;
 `library::album_counts_by_artist` counts non-empty `Album::artist` names;
 `AppleMusicService::get_favorite_artists` in `src/apple_music/browse.rs` fills the counts from
-the sample library or from the two signed-in requests; and
+the sample library or from the signed-in requests, skipping the albums read when the artist
+list is empty; and
 `views::browse::rows::text::album_count_label` in `src/ui/views/browse/rows/text.rs` renders the
 singular, plural, and empty labels that `artist_row` uses as its secondary text, and
 `scrollable_list` pins every row's secondary label to the right edge. The artists fetch stores
