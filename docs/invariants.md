@@ -2370,7 +2370,13 @@ the umask's mode and only then chmods it to `0600`, so a directory group or othe
 search would let one of them connect during that window and keep the descriptor after the chmod.
 The listener therefore refuses a directory with any group or other execute bit as well
 (`socket_directory_is_private`; test
-`a_listener_refuses_a_socket_directory_other_accounts_can_search` in `src/ipc/tests.rs`). An
+`a_listener_refuses_a_socket_directory_other_accounts_can_search` in `src/ipc/tests.rs`). A
+client applies the same directory rule before it connects
+(`trusted_socket_destination` in `src/ipc/unix.rs`), so a `--flag` invocation started with a
+different `XDG_RUNTIME_DIR` cannot hand its command to a socket another account bound at the same
+path or believe that account's forged `ok`; it also refuses a symlink at the socket path, which
+`bind` never creates, and a socket file owned by another account (test
+`a_client_refuses_a_socket_in_a_directory_another_account_can_control` in `src/ipc/tests.rs`). An
 existing directory's mode is left untouched, but a
 save whose parent directory is owned by another account or is writable by group
 or other accounts is refused before anything is staged and prints one stderr
@@ -2752,6 +2758,7 @@ arm those controls press.
 - `a_listener_refuses_a_socket_directory_other_accounts_can_write` (in `src/ipc/tests.rs`)
 - `a_listener_refuses_a_socket_directory_other_accounts_can_search` (in `src/ipc/tests.rs`)
 - `a_listener_refuses_a_socket_path_through_a_group_writable_ancestor` (in `src/ipc/tests.rs`)
+- `a_client_refuses_a_socket_in_a_directory_another_account_can_control` (in `src/ipc/tests.rs`)
 - `two_launches_replacing_the_same_stale_socket_leave_one_live_listener` (in `src/ipc/tests.rs`)
 - `file_store_still_saves_through_a_symlink_its_owner_created` (in `src/settings/file_store/tests.rs`)
 - `a_settings_symlink_is_foreign_only_when_another_account_owns_it` (in `src/settings/file_store/tests.rs`)
@@ -5088,8 +5095,11 @@ reader to fix the wrong argument. Both messages echo the offending argument thro
 second output line, an escape sequence) or a Unicode format character in an argument cannot
 rewrite the terminal or split the message, which stays two lines. A non-UTF-8 argument is reported lossily
 rather than panicking, because `main` reads `std::env::args_os()`. A remote-control command's
-failure line distinguishes the two cases: a socket no player answered (the connection error is
-named) from a player that answered and refused the command (the listener's reason is named). A
+failure line distinguishes three cases: a socket path this account does not control (its directory
+is another account's or writable/searchable by group or other, or the socket file is a symlink or
+another account's), reported as a refusal to use the destination; a socket no player answered (the
+connection error is named); and a player that answered and refused the command (the listener's
+reason is named). A
 refusal is never reported as an absent player, and an empty or unexpected reply is a refusal with
 an unexpected reply `Debug`-escaped. A listener's `error:` reason is escaped the same way: a
 control or Unicode format character in it cannot reach the terminal raw, while printable text

@@ -18,6 +18,11 @@ pub(crate) enum SendFailure {
     Unreachable(io::Error),
     /// A player answered, but did not accept the command; this is its reason.
     Refused(String),
+    /// The socket destination is not one this program can trust: its directory
+    /// is owned by another account or writable/searchable by group or other
+    /// accounts, the socket file is a symlink, or the socket belongs to
+    /// another account.
+    Unsafe(io::Error),
 }
 
 impl SendFailure {
@@ -31,6 +36,10 @@ impl SendFailure {
             ),
             Self::Refused(reason) => format!(
                 "nostalgia: the player at {} did not accept the command: {reason}",
+                path.display()
+            ),
+            Self::Unsafe(error) => format!(
+                "nostalgia: refusing to send a command to {}: {error}",
                 path.display()
             ),
         }

@@ -809,7 +809,12 @@ could replace the socket; it also stays off when that directory is searchable by
 accounts, because `bind` creates the socket with the umask's mode before it is made owner-only, so
 another account could connect during that window and keep the connection. One stderr line names
 the condition. Only your user can connect
-to it. A second invocation that cannot resolve a socket path at all reports that no player is
+to it. A second invocation applies the same directory rule before it connects and refuses a socket
+path whose directory is another account's or writable or searchable by group or other accounts, or
+whose socket file is a symlink or another account's, with one line naming the path and the
+condition; that keeps a client started with a different `XDG_RUNTIME_DIR` from handing its command
+to, and believing a reply from, a socket another account bound at the same path. A second
+invocation that cannot resolve a socket path at all reports that no player is
 reachable and names the variables to set instead of claiming no player is running — the player may
 be running with an environment this shell does not share — and exits with status 1.
 

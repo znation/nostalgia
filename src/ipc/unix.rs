@@ -7,7 +7,7 @@
 #[cfg(unix)]
 mod transport {
     use std::io::{self, Read, Write};
-    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::fs::{FileTypeExt, MetadataExt, PermissionsExt};
     use std::os::unix::net::{UnixListener, UnixStream};
     use std::path::Path;
     use std::sync::mpsc::{Receiver, Sender};
@@ -433,13 +433,76 @@ mod transport {
     ///
     /// # Errors
     ///
-    /// Returns [`SendFailure::Unreachable`] with the connection or write
-    /// error when no player answers (the usual `ConnectionRefused`/`NotFound`
-    /// when none is running), when the reply is not whole within the
-    /// deadline, or when the reply is not UTF-8, or [`SendFailure::Refused`]
-    /// carrying the listener's reason when it rejects the command.
+    /// Returns [`SendFailure::Unsafe`] when the socket destination is not one
+    /// this account controls, [`SendFailure::Unreachable`] with the connection
+    /// or write error when no player answers (the usual
+    /// `ConnectionRefused`/`NotFound` when none is running), when the reply is
+    /// not whole within the deadline, or when the reply is not UTF-8, or
+    /// [`SendFailure::Refused`] carrying the listener's reason when it rejects
+    /// the command.
     pub(crate) fn send(path: &Path, command: Command) -> Result<(), SendFailure> {
         send_within(path, command, IO_TIMEOUT)
+    }
+
+    /// Refuses a socket destination another account can control, before a
+    /// command is written to it.
+    ///
+    /// The client resolves the socket path from this process's environment and
+    /// then trusts whatever is bound there, while the listener refuses to bind
+    /// in a directory another account can write or search. A client started
+    /// with a different `XDG_RUNTIME_DIR` — a shared directory, or one another
+    /// account owns — could therefore connect to a socket that account bound
+    /// at the same path, hand it the command, and believe its forged `ok`. The
+    /// same directory rule the listener applies keeps the client on a socket
+    /// directory this program would have bound in. A symlink at the socket
+    /// path is refused too, since `bind` never creates one, and a socket file
+    /// owned by another account is refused even if its directory passed.
+    ///
+    /// A missing directory or socket file is not a refusal: no player could
+    /// have bound there, and the connect reports it as the ordinary
+    /// unreachable case.
+    fn trusted_socket_destination(path: &Path) -> Result<(), SendFailure> {
+        let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        else {
+            return Ok(());
+        };
+        match crate::settings::file_store::socket_directory_is_private(parent) {
+            Ok(true) => {}
+            Ok(false) => {
+                return Err(SendFailure::Unsafe(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "the socket path's directory is owned by another account or is writable \
+                     or searchable by group or other accounts, so another account could \
+                     replace the socket; make every directory on that path owner-only \
+                     (chmod 700)",
+                )));
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(SendFailure::Unreachable(error)),
+        }
+        let metadata = match std::fs::symlink_metadata(path) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(SendFailure::Unreachable(error)),
+        };
+        let problem = if metadata.file_type().is_symlink() {
+            Some("the socket path is a symbolic link, which the listener never creates")
+        } else if metadata.file_type().is_socket()
+            && metadata.uid() != rustix::process::geteuid().as_raw()
+        {
+            Some("the socket file is owned by another account")
+        } else {
+            None
+        };
+        match problem {
+            Some(problem) => Err(SendFailure::Unsafe(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                problem,
+            ))),
+            None => Ok(()),
+        }
     }
 
     /// [`send`] with an injectable reply deadline, so a test can prove a
@@ -454,6 +517,7 @@ mod transport {
         command: Command,
         budget: Duration,
     ) -> Result<(), SendFailure> {
+        trusted_socket_destination(path)?;
         let mut stream = UnixStream::connect(path).map_err(SendFailure::Unreachable)?;
         stream
             .set_write_timeout(Some(IO_TIMEOUT))

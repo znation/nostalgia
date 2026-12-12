@@ -923,6 +923,22 @@ fn a_refusal_report_does_not_claim_no_player_answered() {
 }
 
 #[test]
+fn an_unsafe_destination_report_does_not_claim_no_player_answered() {
+    let path = Path::new("/tmp/shared/nostalgia.sock");
+    let report = SendFailure::Unsafe(std::io::Error::new(
+        std::io::ErrorKind::PermissionDenied,
+        "the socket path's directory is writable by another account",
+    ))
+    .report(path);
+    assert!(report.contains("refusing to send a command"), "{report}");
+    assert!(
+        report.contains(path.to_str().expect("a UTF-8 path")),
+        "{report}"
+    );
+    assert!(!report.contains("no running player"), "{report}");
+}
+
+#[test]
 fn an_unreachable_report_names_the_socket_and_the_io_error() {
     let path = Path::new("/run/user/1000/nostalgia.sock");
     let report = SendFailure::Unreachable(std::io::Error::new(
@@ -1276,6 +1292,48 @@ fn a_byte_dripping_reply_is_bounded_by_one_client_deadline() {
         "the whole reply must be bounded by its deadline, not by each read"
     );
     writer.join().expect("the slow writer should finish");
+
+    let _ = std::fs::remove_dir_all(parent);
+}
+
+// The listener refuses to bind in a directory another account can write or
+// search, but a client started with a different `XDG_RUNTIME_DIR` could still
+// connect to a socket bound there and hand its command to that account. The
+// client must apply the listener's directory rule before it connects: refuse
+// the destination and leave the foreign listener's accept queue empty. The
+// nonblocking accept is what proves no connection was made, so a check that
+// ran after `connect` (too late) would fail here.
+#[cfg(unix)]
+#[test]
+fn a_client_refuses_a_socket_in_a_directory_another_account_can_control() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::net::UnixListener;
+    use std::time::Duration;
+
+    let path = test_socket_path();
+    let parent = path.parent().expect("the test path has a directory");
+    std::fs::create_dir_all(parent).expect("the test directory should be created");
+    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o777))
+        .expect("the test directory should be shared");
+    let listener = UnixListener::bind(&path).expect("the fake player should bind");
+    listener
+        .set_nonblocking(true)
+        .expect("the fake player should poll for connections");
+
+    let failure = crate::ipc::unix::send_within(&path, Command::Play, Duration::from_millis(100))
+        .expect_err("a socket in a shared directory must be refused");
+    match &failure {
+        SendFailure::Unsafe(error) => assert_eq!(error.kind(), io::ErrorKind::PermissionDenied),
+        other => panic!("expected an unsafe-destination refusal, got {other:?}"),
+    }
+    match listener.accept() {
+        Err(error) => assert_eq!(
+            error.kind(),
+            io::ErrorKind::WouldBlock,
+            "the shared listener must see no connection"
+        ),
+        Ok(_) => panic!("the client must not connect to a socket in a shared directory"),
+    }
 
     let _ = std::fs::remove_dir_all(parent);
 }
