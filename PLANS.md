@@ -112,6 +112,84 @@ info panel toggles, the playlist and visualization shade/resize tests, and the w
 positions, levels, docking, and quit deferral tests. It edits no file the two waiting plans touch,
 so it runs independently of the browse-context and Preferences splits.
 
+### Move the root view's per-level rows and placeholder tests out of `screen_tests.rs` into a focused `root_view_levels_tests.rs` (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ui/tests/screen_tests.rs` still mixes every root-view concern: the About and
+title-bar builders, the whole-tree construction smoke test, the browse controls' placement, the
+per-level rows and placeholders, the options overlay, the sign-in retry button, and the library
+footer. Two adjacent tests pin one visible subject — the root `view` draws each browse level from
+that level's own buffer and cached rows, and chooses each level's placeholder from that level's
+own loading, error, and search flags — so give them a focused module and keep shrinking
+`screen_tests.rs`. No production code and no test-body changes.
+
+**Approach and files.**
+
+- `src/ui/tests/screen_tests.rs`: cut the one contiguous block from the comment beginning "The
+  root `view` chooses the browse list to draw from `current_view`" above
+  `root_view_draws_the_current_browse_levels_own_rows` through the closing brace of
+  `root_view_draws_each_browse_levels_own_placeholder`, ending immediately before the comment
+  beginning "The options menu draws over the normal-mode player". The block holds those two tests
+  in source order, each with its leading comment (the second's begins "Every browse level's
+  placeholder is chosen by `browse_placeholder`"). It sits between
+  `root_view_offers_back_retry_and_flat_list_buttons_only_where_they_belong` and
+  `options_panel_draws_over_the_player_and_drops_out_in_shade_mode`. Nothing else is cut.
+- New `src/ui/tests/root_view_levels_tests.rs`: a `//!` doc naming the subject (the root view's
+  per-level rows and each level's own placeholder), then `use super::*;`, then the cut block
+  verbatim. No helper moves: `screen_tests.rs`'s prologue is only `use super::*;`, and the block
+  calls only `test_player`, `captured_root_view_text_bounds`, `sample_artist`, `sample_album`,
+  `sample_song`, and `sample_playlist`, which the support module already makes reachable from
+  every child of `src/ui/tests` through `use super::*;`; it defines no helper of its own.
+- `src/ui/tests/mod.rs`: register `mod root_view_levels_tests;` between
+  `mod root_view_border_footer_tests;` and `mod row_pitch_tests;` (module declarations are
+  alphabetical there).
+- `docs/invariants.md`: retarget the two Pinned-by lines under `## UI layout` that name
+  `root_view_draws_the_current_browse_levels_own_rows` and
+  `root_view_draws_each_browse_levels_own_placeholder` from
+  `(in `src/ui/tests/screen_tests.rs`)` to `(in `src/ui/tests/root_view_levels_tests.rs`)`. Each is
+  pinned once; the guarantee prose names the root `view` and the level flags, not this file, so no
+  prose changes.
+- `src/ui/tests/flat_lists_tests.rs`: the doc comment above `assert_view_footer_counts_and_totals`
+  cites `screen_tests::root_view_draws_the_current_browse_levels_own_rows`; retarget it to
+  `root_view_levels_tests::root_view_draws_the_current_browse_levels_own_rows` so the cross-
+  reference names the test's new module.
+
+**Files touched.** `src/ui/tests/screen_tests.rs`, `src/ui/tests/root_view_levels_tests.rs`,
+`src/ui/tests/mod.rs`, `src/ui/tests/flat_lists_tests.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/screen_tests.rs` defines neither named test, and
+  `src/ui/tests/root_view_levels_tests.rs` defines both with their comments, `#[test]`
+  attributes, names, fixtures, inputs, and assertions unchanged; the diff removes nothing else
+  from `screen_tests.rs` beyond the moved block.
+- Test discovery lists each moved test once under `ui::tests::root_view_levels_tests` with its leaf
+  name unchanged; `make test-one TEST=root_view_draws_the_current_browse_levels_own_rows` and
+  `make test-one TEST=root_view_draws_each_browse_levels_own_placeholder` each run the moved test
+  from the new home, and the suite stays green.
+- Behavior is unchanged: laying out the root once per level still draws that level's own row text,
+  labels, playing marker, and footer totals, and giving one level at a time a loading flag, a
+  failed report, or an empty search still draws that level's own placeholder, including
+  `No songs match your search` for the empty search.
+- Every Pinned-by line in `docs/invariants.md` naming a moved test cites
+  `src/ui/tests/root_view_levels_tests.rs`, so the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes; no line naming a test that stays in
+  `screen_tests.rs` changes.
+- `make check` exits 0; production code, support helpers, assertions, `docs/usage.md`, and
+  screenshots are unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/ui/tests/` for the two test names and `root_view_levels`: no
+Planned entry moves these tests, no such module exists, and no finished plan carries this move.
+The landed border/footer split's own scope expressly leaves "the rows/placeholder" tests in
+`screen_tests.rs`, and the active plans touch other files (the in-flight Preferences device-pick
+split edits `preferences_tests.rs`; the pending shade-state split edits `window_tests.rs`), so
+this split conflicts with neither. Out of scope: the About/title-bar, construction,
+browse-controls placement, options-overlay, and sign-in tests that remain in `screen_tests.rs`,
+and all production code.
+
+**Size.** Two adjacent tests plus their comments (about 280 lines) moved verbatim, one module
+registration, two invariant pins, and one cross-reference comment.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
