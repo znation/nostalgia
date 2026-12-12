@@ -2925,7 +2925,8 @@ snapshot, bounded by `WRITER_COALESCE_LONGEST` (500 ms) so a continuous stream s
 than holding every change until the gesture ends. A burst therefore costs one whole-file rewrite instead of one
 per change, and dropping the writer flushes the pending snapshot at once without waiting out the window
 (`a_settling_burst_stays_queued_until_the_window_ends`, `a_lone_save_is_written_without_dropping_the_writer`,
-and `a_burst_of_saves_collapses_to_the_latest_snapshot` in `src/settings/writer/tests.rs`), so intermediate
+`a_burst_of_saves_collapses_to_the_latest_snapshot`, and
+`a_continuous_stream_of_saves_still_writes_periodically` in `src/settings/writer/tests.rs`), so intermediate
 snapshots may be skipped and only the newest written. An update that leaves the snapshot
 unchanged writes nothing. Reads and writes go through the state's clamped
 setters, so out-of-range values from a file cannot push shared state outside its documented ranges.
@@ -3538,6 +3539,7 @@ arm those controls press.
 - `a_burst_of_saves_collapses_to_the_latest_snapshot` (in `src/settings/writer/tests.rs`)
 - `a_settling_burst_stays_queued_until_the_window_ends` (in `src/settings/writer/tests.rs`)
 - `a_lone_save_is_written_without_dropping_the_writer` (in `src/settings/writer/tests.rs`)
+- `a_continuous_stream_of_saves_still_writes_periodically` (in `src/settings/writer/tests.rs`)
 - `dropping_the_writer_flushes_the_pending_snapshot` (in `src/settings/writer/tests.rs`)
 - `a_refused_writer_thread_falls_back_to_saving_on_the_caller` (in `src/settings/writer/tests.rs`)
 - `the_settings_writer_thread_is_named_nostalgia_settings_writer` (in `src/settings/writer/tests.rs`)

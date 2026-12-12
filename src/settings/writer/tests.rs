@@ -515,3 +515,43 @@ fn a_lone_save_is_written_without_dropping_the_writer() {
     assert_eq!(store.snapshots(), vec![settings]);
     drop(writer);
 }
+
+// A continuous stream of changes — a long drag or key repeat — never leaves the
+// quiet window, so the longest bound must still write periodically. Without it
+// the writer would hold every snapshot until the gesture ended, and a crash
+// during the gesture would lose all of them.
+#[test]
+fn a_continuous_stream_of_saves_still_writes_periodically() {
+    let store = RecordingStore::default();
+    let writer = BackgroundWriter::with_spawn(
+        store.clone(),
+        CoalesceWindow {
+            quiet: Duration::from_millis(50),
+            longest: Duration::from_millis(100),
+        },
+        |work| crate::threads::spawn_named_joined(super::WRITER_THREAD_NAME, work),
+    );
+
+    let stop = AtomicBool::new(false);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let mut step = 0_u32;
+            while !stop.load(Ordering::SeqCst) {
+                writer.save(&with_volume((step % 100) as f32 / 100.0));
+                step += 1;
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        });
+        while store.snapshots().len() < 2 && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        stop.store(true, Ordering::SeqCst);
+    });
+
+    assert!(
+        store.snapshots().len() >= 2,
+        "a continuous stream must still write periodically, not only at shutdown"
+    );
+    drop(writer);
+}
