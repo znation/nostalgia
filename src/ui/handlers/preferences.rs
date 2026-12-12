@@ -29,7 +29,8 @@ use crate::ui::views::{
     PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_FADE_INPUT_ID, PREFERENCES_INVALID_NOTE,
     PREFERENCES_KEY_CLAIMED_NOTE, PREFERENCES_KEY_EMPTY_NOTE, PREFERENCES_KEY_MALFORMED_NOTE,
     PREFERENCES_SIGNED_OUT_NOTE, PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_PENDING_NOTE,
-    PREFERENCES_SKIN_RESTART_NOTE, PREFERENCES_TITLE_LINE_BREAK_NOTE,
+    PREFERENCES_SKIN_RESTART_NOTE, PREFERENCES_TITLE_CONTROL_NOTE,
+    PREFERENCES_TITLE_LINE_BREAK_NOTE,
 };
 use crate::ui::{Message, WinampPlayer};
 
@@ -515,8 +516,11 @@ pub(in crate::ui) fn preferences_keymap_reset(player: &mut WinampPlayer) -> Task
 /// trimmed format carrying a `\n` or `\r` keeps the panel open with
 /// [`PREFERENCES_TITLE_LINE_BREAK_NOTE`] instead: the settings file stores the
 /// format on one row, and letting the writer flatten the break would make the
-/// saved format differ from the one this box accepted. No token is validated,
-/// since `presentation::format_track_text` renders an unknown token verbatim.
+/// saved format differ from the one this box accepted. Any other control
+/// character keeps the panel open with [`PREFERENCES_TITLE_CONTROL_NOTE`],
+/// since the settings codec and the remote commands refuse one too. No token
+/// is validated, since `presentation::format_track_text` renders an unknown
+/// token verbatim.
 pub(in crate::ui) fn preferences_title_submitted(player: &mut WinampPlayer) -> Task<Message> {
     if !player.preferences_open {
         return Task::none();
@@ -524,6 +528,10 @@ pub(in crate::ui) fn preferences_title_submitted(player: &mut WinampPlayer) -> T
     let trimmed = player.preferences_title_text.trim();
     if trimmed.contains(['\n', '\r']) {
         player.preferences_note = Some(PREFERENCES_TITLE_LINE_BREAK_NOTE.to_string());
+        return Task::none();
+    }
+    if trimmed.chars().any(char::is_control) {
+        player.preferences_note = Some(PREFERENCES_TITLE_CONTROL_NOTE.to_string());
         return Task::none();
     }
     player.title_format = if trimmed.is_empty() {
@@ -540,17 +548,17 @@ pub(in crate::ui) fn preferences_title_submitted(player: &mut WinampPlayer) -> T
 /// The remote `set-title-format` command: store the trimmed text as the
 /// player's track-name format, or clear it when the trimmed text is empty,
 /// exactly as the Preferences title box's Enter does. A trimmed format
-/// carrying a `\n` or `\r` changes nothing, matching the box's refusal to save
-/// a line break rather than letting the writer flatten it. It never opens,
-/// closes, or edits the Preferences panel or any other panel, leaves the
-/// panel's box text and note as they are, and lets the shared persist sweep
-/// write the changed `title_format=` line.
+/// carrying a control character changes nothing, matching the box's refusal
+/// rather than letting the writer flatten a line break or save a character the
+/// settings codec refuses. It never opens, closes, or edits the Preferences
+/// panel or any other panel, leaves the panel's box text and note as they are,
+/// and lets the shared persist sweep write the changed `title_format=` line.
 pub(in crate::ui) fn set_title_format_remote(
     player: &mut WinampPlayer,
     text: &str,
 ) -> Task<Message> {
     let trimmed = text.trim();
-    if trimmed.contains(['\n', '\r']) {
+    if trimmed.chars().any(char::is_control) {
         return Task::none();
     }
     player.title_format = if trimmed.is_empty() {

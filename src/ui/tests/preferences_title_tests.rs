@@ -4,7 +4,7 @@
 use super::*;
 
 use super::window_tests::make_current_track_known;
-use crate::ui::views::PREFERENCES_TITLE_LINE_BREAK_NOTE;
+use crate::ui::views::{PREFERENCES_TITLE_CONTROL_NOTE, PREFERENCES_TITLE_LINE_BREAK_NOTE};
 
 // Opening the panel seeds the title box from the saved format; a keystroke
 // stores the typed text and clears a stale inline note.
@@ -122,6 +122,45 @@ fn preferences_title_submit_refuses_a_line_break_and_saves_nothing() {
         assert_eq!(
             player.preferences_note.as_deref(),
             Some(PREFERENCES_TITLE_LINE_BREAK_NOTE),
+            "{typed:?}"
+        );
+        assert_eq!(
+            store.snapshots().len(),
+            saves_before,
+            "{typed:?} must not reach the saved snapshot"
+        );
+        assert_eq!(player.preferences_title_text, typed);
+        let _ = update(&mut player, Message::TogglePreferences);
+    }
+}
+
+// A control character other than a line break is refused like a line break:
+// the settings codec and the remote commands refuse one too, so the box stays
+// open with its own note and saves nothing.
+#[test]
+fn preferences_title_submit_refuses_a_control_character_and_saves_nothing() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    state.blocking_lock().play();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    for typed in ["  %a\t%t  ", "  %a\u{1b}[1m%t  "] {
+        let _ = update(&mut player, Message::TogglePreferences);
+        let _ = update(
+            &mut player,
+            Message::PreferencesTitleChanged(typed.to_string()),
+        );
+        let saves_before = store.snapshots().len();
+        let _ = update(&mut player, Message::PreferencesTitleSubmitted);
+        assert!(
+            player.preferences_open,
+            "{typed:?} must keep the panel open"
+        );
+        assert_eq!(player.title_format, None, "{typed:?} must save nothing");
+        assert_eq!(
+            player.preferences_note.as_deref(),
+            Some(PREFERENCES_TITLE_CONTROL_NOTE),
             "{typed:?}"
         );
         assert_eq!(

@@ -880,6 +880,15 @@ fn title_format_round_trips_and_defaults_to_none() {
         Some("%% %x"),
         "an escaped or unknown token must survive the round trip"
     );
+    // The Preferences box and the remote commands refuse a control character,
+    // so a hand-edited line carrying one must not seed a format either.
+    for value in ["title_format=%a\t%t", "title_format=%a\u{1b}[1m%t"] {
+        assert_eq!(
+            Settings::from_text(value).title_format(),
+            None,
+            "{value:?} must not seed a format"
+        );
+    }
 }
 
 // The `skin=` line round-trips like the other free-text rows: an unset path

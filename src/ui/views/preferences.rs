@@ -74,6 +74,11 @@ pub const PREFERENCES_INVALID_NOTE: &str = "Enter a whole number of seconds (1-1
 /// differently).
 pub const PREFERENCES_TITLE_LINE_BREAK_NOTE: &str = "Use one line";
 
+/// The title box's note for a format carrying another control character. The
+/// settings codec and the remote commands refuse such a format too, so the
+/// box does not mint a value neither route can load or send.
+pub const PREFERENCES_TITLE_CONTROL_NOTE: &str = "Use plain text";
+
 /// The tokens the track-name formatter reads, drawn beneath the title box:
 /// `%a`, `%t`, `%n`, `%l`, `%b`, `%y`, `%g`, `%c`, `%d`, `%r`, and `%%`.
 pub const PREFERENCES_TITLE_HINT: &str = "%a artist  %t title  %n number  %l length  %b album  %y year  %g genre  %c composer  %d disc  %r rating  %% percent";

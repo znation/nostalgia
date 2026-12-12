@@ -6,6 +6,7 @@ use std::sync::Arc;
 use super::RECENTLY_PLAYED_LIMIT;
 use super::SAVED_PLAYLIST_ID_LIMIT;
 use super::Settings;
+use super::carries_control;
 use super::parse_number_into;
 use crate::equalizer::{self, CustomPreset};
 use crate::settings::SavedPlaylist;
@@ -25,15 +26,6 @@ fn parse_ids_capped(value: &str, limit: usize) -> Vec<String> {
         .take(limit)
         .map(str::to_string)
         .collect()
-}
-
-/// Whether `text` carries a control character. A saved list or preset name
-/// and a saved list's remote playlist id come from the naming panels or the
-/// remote commands, which both refuse control characters, so a hand-edited
-/// line carrying one is skipped like any other malformed value instead of
-/// smuggling a name or id neither route would create.
-fn carries_control(text: &str) -> bool {
-    text.chars().any(char::is_control)
 }
 
 /// Parses a custom curve's comma-separated gains into its preamp and bands.

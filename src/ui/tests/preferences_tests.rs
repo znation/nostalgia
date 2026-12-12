@@ -189,12 +189,18 @@ fn remote_title_format_sets_and_clears_without_touching_the_panel() {
     assert_eq!(snapshots.last().unwrap().title_format(), Some("%a - %t"));
 
     let saves_before = snapshots.len();
-    let _ = update(
-        &mut player,
-        Message::SetTitleFormatRemote("%t\nsecond line".to_string()),
-    );
-    assert_eq!(player.title_format.as_deref(), Some("%a - %t"));
-    assert_eq!(store.snapshots().len(), saves_before);
+    for refused in ["%t\nsecond line", "%a\t- %t"] {
+        let _ = update(
+            &mut player,
+            Message::SetTitleFormatRemote(refused.to_string()),
+        );
+        assert_eq!(
+            player.title_format.as_deref(),
+            Some("%a - %t"),
+            "{refused:?} must save nothing"
+        );
+        assert_eq!(store.snapshots().len(), saves_before, "{refused:?}");
+    }
 
     let _ = update(&mut player, Message::ClearTitleFormatRemote);
     assert!(player.preferences_open);

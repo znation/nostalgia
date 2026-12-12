@@ -328,9 +328,17 @@ impl Settings {
                 // An empty value leaves no format; any other text is the
                 // format verbatim (`split_once` stops at the first `=`), so
                 // a literal `%%` or an unknown token survives the round trip
-                // for the presentation layer to render or ignore.
+                // for the presentation layer to render or ignore. A control
+                // character is refused like a saved list or preset name: the
+                // Preferences box and the remote commands refuse one too, so
+                // a hand-edited line must not seed a format neither route can
+                // create.
                 "title_format" => {
-                    settings.title_format = non_empty(value);
+                    if carries_control(value) {
+                        reports.unusable(number, key, value);
+                    } else {
+                        settings.title_format = non_empty(value);
+                    }
                 }
                 // An empty value leaves the base skin; any other text is the
                 // pack path verbatim (`split_once` stops at the first `=`),
@@ -416,6 +424,15 @@ impl Settings {
 #[must_use]
 fn non_empty(value: &str) -> Option<String> {
     (!value.is_empty()).then(|| value.to_string())
+}
+
+/// Whether `text` carries a control character. A saved list or preset name, a
+/// saved list's remote playlist id, and the track-name format come from fields
+/// whose other producers refuse control characters, so a hand-edited line
+/// carrying one is skipped like any other malformed value instead of smuggling
+/// a value neither route would create.
+pub(super) fn carries_control(text: &str) -> bool {
+    text.chars().any(char::is_control)
 }
 
 /// Assign `value`'s parsed form to `slot`, or leave `slot` unchanged when the

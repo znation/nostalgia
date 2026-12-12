@@ -550,7 +550,8 @@ percent sign) and press
 Enter to save it — the window title and the scrolling Now Playing title use it, and an unknown
 token or a trailing `%` is shown verbatim rather than refused, while an empty box restores the
 built-in naming. A format carrying a line break keeps the panel open with `Use one line`, since
-the settings file stores the format on one row. A token whose source supplies no value renders empty. The token hint beneath the box is followed by a `Preview:` line that renders the
+the settings file stores the format on one row; any other control character keeps it open with
+`Use plain text`, matching the settings loader and the remote commands. A token whose source supplies no value renders empty. The token hint beneath the box is followed by a `Preview:` line that renders the
 box text against the playing track — or the sample library's first song when nothing is playing —
 so it updates as you type; an empty or all-spaces box previews the built-in naming against the
 same track. The preview saves nothing: Enter still saves the trimmed box text as before.
@@ -1229,7 +1230,8 @@ untouched. `set-note` keeps a note's internal spaces and punctuation, so a note 
 be one quoted argument. `set-title-format` stores its trimmed argument as the track-name format —
 the same setting the Preferences `Title format:` box saves — so its internal spaces and tokens
 survive, the next window title, Now Playing bar, and marquee render through it, and the settings
-file's next write carries the `title_format=` line; it opens no panel and leaves an open
+file's next write carries the `title_format=` line; a format carrying a control character changes
+nothing, like the box's refusal. It opens no panel and leaves an open
 Preferences panel's flag, box, and note alone. `clear-title-format` removes the saved format and
 restores the built-in `<number><artist> - <title>` naming, again without touching the panel.
 `set-output-device` stores its trimmed argument as the saved output device — the same setting
