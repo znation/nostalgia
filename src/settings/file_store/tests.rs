@@ -1402,6 +1402,67 @@ fn settings_directory_is_private_refuses_a_directory_owned_by_another_account() 
     assert!(!settings_directory_is_private(directory).unwrap());
 }
 
+// The final directory can be private and owned by this account while the
+// path to it runs through an ancestor another account can write. Such an
+// account can replace the next component with a link to a directory of its
+// choosing, so the save must refuse the path even though the link's target
+// itself looks private.
+#[cfg(unix)]
+#[test]
+fn file_store_refuses_a_settings_path_through_a_group_writable_ancestor() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let root = temporary_root("ancestor-link");
+    let private = root.join("private");
+    let shared = root.join("shared");
+    std::fs::create_dir_all(&private).unwrap();
+    std::fs::create_dir_all(&shared).unwrap();
+    for (directory, mode) in [(&private, 0o700), (&shared, 0o775)] {
+        let mut permissions = std::fs::metadata(directory).unwrap().permissions();
+        permissions.set_mode(mode);
+        std::fs::set_permissions(directory, permissions).unwrap();
+    }
+    std::fs::write(private.join("settings.ini"), "volume=0.9\n").unwrap();
+    let link = shared.join("config");
+    symlink(&private, &link).unwrap();
+    let path = link.join("settings.ini");
+
+    FileStore::at(path.clone()).save(&varied_settings());
+
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "volume=0.9\n",
+        "a save through a writable ancestor must leave the target alone"
+    );
+    assert_eq!(FileStore::at(path).load(), None);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A link its owner created on purpose is followed when every component is
+// safe, including a directory link, which the ancestor walk must not reject.
+#[cfg(unix)]
+#[test]
+fn an_owner_created_directory_link_in_a_private_tree_is_still_private() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let root = temporary_root("owner-dir-link");
+    let config = root.join("config");
+    let dotfiles = root.join("dotfiles");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::create_dir_all(&dotfiles).unwrap();
+    let mut permissions = std::fs::metadata(&config).unwrap().permissions();
+    permissions.set_mode(0o700);
+    std::fs::set_permissions(&config, permissions).unwrap();
+    let mut permissions = std::fs::metadata(&dotfiles).unwrap().permissions();
+    permissions.set_mode(0o700);
+    std::fs::set_permissions(&dotfiles, permissions).unwrap();
+    let link = config.join("nostalgia");
+    symlink(&dotfiles, &link).unwrap();
+
+    assert!(settings_directory_is_private(&link).unwrap());
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // The directory privacy rule needs both properties: no group or other write
 // bit, and an owner that is this process's effective user. A foreign-owned
 // 0755 directory has no write bit for group or other, yet its owner can plant

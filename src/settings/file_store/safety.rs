@@ -3,7 +3,7 @@
 //! account owns, so the token-bearing file cannot be planted or redirected.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Creates `directory`, including any component above it that does not yet
 /// exist, owner-only on Unix: each directory it creates is made with `0o700`
@@ -72,6 +72,9 @@ pub(crate) fn settings_directory_is_private(directory: &Path) -> io::Result<bool
     use std::os::unix::fs::MetadataExt;
 
     let metadata = std::fs::metadata(directory)?;
+    if !path_is_private(directory)? {
+        return Ok(false);
+    }
     Ok(directory_is_private(
         metadata.is_dir(),
         metadata.mode(),
@@ -100,6 +103,9 @@ pub(crate) fn socket_directory_is_private(directory: &Path) -> io::Result<bool> 
     use std::os::unix::fs::MetadataExt;
 
     let metadata = std::fs::metadata(directory)?;
+    if !path_is_private(directory)? {
+        return Ok(false);
+    }
     Ok(directory_is_private(
         metadata.is_dir(),
         metadata.mode(),
@@ -113,6 +119,75 @@ pub(crate) fn socket_directory_is_private(directory: &Path) -> io::Result<bool> 
 #[cfg(not(unix))]
 pub(crate) fn socket_directory_is_private(_directory: &Path) -> io::Result<bool> {
     Ok(true)
+}
+
+/// Whether every component of `directory`'s path can be trusted not to
+/// redirect it, on Unix. The final directory's own metadata can be private
+/// while an ancestor is writable by another account, which can then replace a
+/// component with a symlink to a directory it chooses. Checking only the final
+/// directory would follow that link and accept the target because it is
+/// private too, so the save or load would write into, or read from, a path the
+/// other account picked.
+///
+/// Two walks cover both halves of that path: the textual ancestors catch a
+/// symlink component planted in a writable ancestor (the link's own metadata,
+/// as `metadata` would follow it and hide the writable ancestor), and the
+/// canonical target's ancestors catch a writable ancestor above whatever a
+/// trusted symlink points at. A component is trusted when it is owned by this
+/// process's effective user or root and is not writable by group or other
+/// accounts, or when it is sticky and so not replaceable by those accounts. A
+/// symlink is trusted by its owner alone here; its target is covered by the
+/// canonical walk.
+#[cfg(unix)]
+fn path_is_private(directory: &Path) -> io::Result<bool> {
+    let absolute: PathBuf = if directory.is_absolute() {
+        directory.to_path_buf()
+    } else {
+        std::env::current_dir()?.join(directory)
+    };
+    if !ancestors_are_trusted(&absolute)? {
+        return Ok(false);
+    }
+    ancestors_are_trusted(&std::fs::canonicalize(&absolute)?)
+}
+
+/// Whether every ancestor of `path` is a component another account cannot
+/// replace. See [`path_is_private`].
+#[cfg(unix)]
+fn ancestors_are_trusted(path: &Path) -> io::Result<bool> {
+    for component in path.ancestors() {
+        if component.as_os_str().is_empty() {
+            continue;
+        }
+        if !component_is_trusted(component)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Whether one path component is owned by this process's effective user or
+/// root and cannot be replaced by another account. See [`path_is_private`].
+#[cfg(unix)]
+fn component_is_trusted(component: &Path) -> io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
+
+    let metadata = std::fs::symlink_metadata(component)?;
+    let owner = metadata.uid();
+    if owner != effective_uid() && owner != 0 {
+        return Ok(false);
+    }
+    if metadata.file_type().is_symlink() {
+        return Ok(true);
+    }
+    if !metadata.is_dir() {
+        return Ok(false);
+    }
+    let mode = metadata.mode();
+    // A sticky directory only lets its owner (already trusted) rename or
+    // remove entries, so group and other write bits there cannot redirect a
+    // component; a non-sticky one lets them replace it.
+    Ok(mode & 0o1000 != 0 || mode & 0o022 == 0)
 }
 
 /// Whether a directory with `is_directory`, `mode`, and `owner` belongs to

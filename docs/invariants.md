@@ -2270,7 +2270,18 @@ owned by another account is writable by that account even with mode `0755`
 `settings_directory_is_private_refuses_a_directory_owned_by_another_account`,
 `directory_privacy_requires_the_effective_owner_and_no_group_or_other_write`, and
 `unsafe_settings_dir_report_names_the_directory_and_the_recovery` in
-`src/settings/file_store/tests.rs`). A bare relative settings name with no
+`src/settings/file_store/tests.rs`). The check covers the whole path, not just the final
+directory: the textual ancestors must each be owned by this process's effective user or root and
+be unwritable by group or other accounts (or sticky, so those accounts cannot replace their
+entries), and the canonical target's ancestors must pass the same rule. A private final directory
+reached through a group-writable ancestor would otherwise let another account replace a component
+with a link to a directory of its choosing, and the final directory's own mode would not reveal
+that redirection; a link this account created through a safe tree is still followed
+(`path_is_private` in `src/settings/file_store/safety.rs`; tests
+`file_store_refuses_a_settings_path_through_a_group_writable_ancestor` and
+`an_owner_created_directory_link_in_a_private_tree_is_still_private` in
+`src/settings/file_store/tests.rs`). The listener's directory guard applies the same path check
+before it binds. A bare relative settings name with no
 directory component — `NOSTALGIA_SETTINGS_PATH=settings.ini`, say — lives in
 the process's current directory, so that directory is checked exactly like an
 explicit parent rather than skipped as an empty one: a load or save in a
@@ -2597,6 +2608,8 @@ arm those controls press.
 - `file_store_saves_and_loads_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store/tests.rs`)
 - `file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged` (in `src/settings/file_store/tests.rs`)
 - `file_store_refuses_a_group_writable_settings_directory` (in `src/settings/file_store/tests.rs`)
+- `file_store_refuses_a_settings_path_through_a_group_writable_ancestor` (in `src/settings/file_store/tests.rs`)
+- `an_owner_created_directory_link_in_a_private_tree_is_still_private` (in `src/settings/file_store/tests.rs`)
 - `a_listener_created_socket_directory_is_owner_only` (in `src/ipc/tests.rs`)
 - `a_listener_refuses_a_socket_directory_other_accounts_can_write` (in `src/ipc/tests.rs`)
 - `a_listener_refuses_a_socket_directory_other_accounts_can_search` (in `src/ipc/tests.rs`)

@@ -72,15 +72,16 @@ pub(super) fn settings_dir_create_report(dir: &Path, error: &std::io::Error) -> 
 }
 
 /// The diagnostic for a load refused because an existing settings file sits in
-/// a directory writable by group or other accounts: names the file and the
-/// directory, why the read stopped, and the recovery, so a launch running on
-/// defaults says what to change.
+/// a directory, or under a directory, writable by group or other accounts:
+/// names the file and the directory, why the read stopped, and the recovery,
+/// so a launch running on defaults says what to change.
 #[must_use]
 pub(super) fn unsafe_settings_load_report(directory: &Path, path: &Path) -> String {
     format!(
-        "refusing to read the settings file {}: its directory {} is writable by group or other \
-         accounts, which could replace it with a file they control; using defaults instead (make \
-         that directory owner-only, for example chmod 700 {}, and restart to load settings again)",
+        "refusing to read the settings file {}: its directory {} or a directory above it is \
+         writable by group or other accounts, which could replace it with a file they control; \
+         using defaults instead (make every directory on that path owner-only, for example chmod \
+         700 {}, and restart to load settings again)",
         path.display(),
         directory.display(),
         directory.display()
@@ -100,17 +101,18 @@ pub(super) fn foreign_settings_load_report(path: &Path) -> String {
     )
 }
 
-/// The diagnostic for a save refused because an existing settings directory is
-/// writable by group or other accounts: names the directory, why the save
-/// stopped (another account could redirect the token-bearing file), and the
-/// recovery, so a launch whose settings stop saving says what to change.
+/// The diagnostic for a save refused because an existing settings directory, or
+/// a directory above it, is writable by group or other accounts: names the
+/// directory, why the save stopped (another account could redirect the
+/// token-bearing file), and the recovery, so a launch whose settings stop
+/// saving says what to change.
 #[must_use]
 pub(super) fn unsafe_settings_dir_report(directory: &Path, path: &Path) -> String {
     format!(
-        "refusing to save the settings file {}: its directory {} is writable by group or other \
-         accounts, which could replace the settings file with a link and publish the stored MusicKit \
-         token into a file they can read; make that directory owner-only (for example chmod 700 {}) \
-         and restart to save settings again",
+        "refusing to save the settings file {}: its directory {} or a directory above it is \
+         writable by group or other accounts, which could replace the settings file with a link \
+         and publish the stored MusicKit token into a file they can read; make every directory on \
+         that path owner-only (for example chmod 700 {}) and restart to save settings again",
         path.display(),
         directory.display(),
         directory.display()
