@@ -112,6 +112,88 @@ preamp).
 error text, and exit arm; doc-comment updates; one focused UI test module; and the ipc and CLI
 test additions — a few dozen changed lines plus tests.
 
+### Skip to the next or previous album from the keyboard with configurable `next-album` and `previous-album` actions (planned 2026-12-12 by the plan role)
+
+**Goal.** The remote commands `--next-album` and `--prev-album` are the only route to
+`Message::NextAlbum` and `Message::PreviousAlbum`, which step to the first song of the next or
+previous contiguous artist-and-album run in the showing list; no local key reaches them. Add two
+configurable actions named `next-album` and `previous-album`, defaulting to Shift+B and Shift+Z
+(Nostalgia's own bindings, extending B and Z, not Winamp's), so a press maps to the existing
+messages and behaves exactly like the remote commands: it lands on the next/previous album's
+first song, ignores Shuffle, wraps at the list's ends only under Repeat, and schedules nothing
+when the list, current track, or direction has no album. Plain B and Z keep stepping one track.
+Both actions join the Preferences `Key action:` row and the `key-<action>=<keysym>` settings rows,
+so they can be moved, unbound, defaulted, and reset like every other action. This changes the
+user-facing meaning of Shift+B and Shift+Z: the classic table's Shift tolerance sends them to
+Next and Previous today, while after this change they are the album actions' exact defaults; a
+moved `next` no longer leaves Shift+B answering nothing, because Shift+B belongs to
+`next-album` (the same precedence that keeps Shift+V on the fade-out after Stop moves).
+
+**Approach.**
+
+- `src/settings/keymap.rs`: add an `ActionDef` named `previous-album` with `defaults:
+  &[shifted(character('z'))]` beside `previous`, and one named `next-album` with
+  `shifted(character('b'))` beside `next`, each documented as an exact shifted chord rather than
+the classic table's Shift tolerance.
+- `src/ui/shortcuts.rs`: add `"previous-album" => Some(Message::PreviousAlbum)` and
+  `"next-album" => Some(Message::NextAlbum)` arms to `action_message`; `bound_action` already
+  checks every `ACTIONS` default before `classic_message_for`, so no new mapper or handler is
+  needed. Update the comments in `suppresses_default`, `chord_matches_unshifted`, and
+  `shortcut` that use `Shift+Z`/`Shift+B` as the shifted-form example (use `Shift+S` for
+  `shuffle` instead), and the module docs that say Shift+Z steps back exactly like Z, so they
+  describe the album bindings and the tolerance still left for unclaimed letters.
+- `docs/usage.md`: add the two chords and their album-step behavior to the classic keyboard
+  paragraph, append `next-album` and `previous-album` to the `key-<action>=` action-name run, and
+  correct the "Shift+Z steps back exactly like Z" sentence.
+- `docs/invariants.md` `## Configurable keymap`: add the two action names, replace the `Shift+B`
+  shifted-form example with `Shift+S`, state that Shift+B and Shift+Z are the album actions'
+  defaults and that moving or unbinding one stops its chord without falling back to a one-track
+  step, and add the new tests to **Pinned by**.
+
+**Tests.**
+
+- `src/ui/shortcuts/tests.rs`: add `message_for_maps_shift_b_and_shift_z_to_the_album_steps`
+  (lower- and upper-case characters; plain B and Z still map to Next and Previous) and
+  `a_moved_album_action_leaves_its_shifted_chord_unbound` (set `next-album` to `j`: Shift+B maps
+  to nothing and `j` maps to `Message::NextAlbum`; unbind it: Shift+B maps to nothing). Update
+  `a_moved_letter_action_swallows_its_shifted_default` to use `shuffle` and Shift+S for the
+  tolerance guarantee, and add a check there that moving `next` leaves Shift+B with
+  `next-album`.
+- `src/ui/tests/stepping_tests.rs`: add an integration test that builds a Shift+B (and a
+  Shift+Z) `KeyPressed`, maps it through `crate::ui::shortcuts::message_for`, dispatches the
+  result through `update`, and asserts the first song of the next (or previous) album is
+  selected, reusing `player_stepping_from`, `album_stepping_songs`, and `assert_track_selected`.
+- `src/settings/keymap.rs` tests: pin `binding_text` for both actions as `shift+b (default)` and
+  `shift+z (default)`, and that a saved override or empty value for either action round-trips.
+
+**Files touched.** `src/settings/keymap.rs`, `src/ui/shortcuts.rs`, `src/ui/shortcuts/tests.rs`,
+`src/ui/tests/stepping_tests.rs`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With no key overrides and a song from one album loaded, a Shift+B press maps through the
+  keyboard mapper to `NextAlbum` and the first song of the next album in the showing list becomes
+  current and plays, with that row revealed; a Shift+Z press lands on the previous album's first
+  song the same way. Plain B and Z still step exactly one track and leave the album step alone.
+- With Repeat off on the last album, Shift+B schedules nothing and playback is unchanged; with
+  Repeat on it wraps to the first album's first song. Shuffle on does not change which album an
+  album step lands on, and an empty list or a current track whose album is absent from the
+  showing list schedules nothing.
+- The Preferences `Key action:` list names `previous-album` and `next-album`; `Current:` reads
+  `shift+z (default)` and `shift+b (default)`; `Set` to another chord moves the binding and the
+  old shifted chord stops stepping albums, `Clear` unbinds it and that chord does nothing,
+  `Default` and `Reset all` restore the default, and a `key-next-album=` or
+  `key-previous-album=` line parses, saves, and applies at the next launch.
+- Moving `next` to another chord leaves Shift+B mapping to `next-album`, and moving `previous`
+  leaves Shift+Z mapping to `previous-album`; the existing shifted-default suppression still
+  holds for an action whose shifted chord no other action claims (`shuffle` with Shift+S).
+- `docs/usage.md` and `docs/invariants.md` name both actions, their default chords, and the
+  album-step behavior; `make check` passes.
+
+**Size.** Two `ACTIONS` entries and two `action_message` arms, the comment and documentation
+updates, two new mapper tests, one updated mapper test, one integration test, and the keymap
+pins — under a hundred changed lines plus tests.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
