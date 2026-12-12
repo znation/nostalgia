@@ -62,6 +62,63 @@ fn a_loaded_artists_fetch_writes_the_cache_and_a_later_failure_serves_it() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// Signing out drops the previous account's cached rows too. A signed-out
+// fetch that fails (the catalog search is the deterministic one, because it
+// has no sample fallback) must report the missing sign-in instead of serving
+// the account that just signed out; without the sign-out clear,
+// `fail_serving_cache` finds A's last songs level and shows it.
+#[tokio::test]
+async fn signing_out_drops_the_previous_accounts_cached_rows() {
+    let root = scratch_root("sign-out");
+    let mut player = player_cached_at(&root);
+    player
+        .apple_music_service
+        .seed_session("ey1.dev.ey", "ey1.user.ey")
+        .unwrap();
+    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+    player.browse_cache.flush();
+    assert_eq!(
+        player
+            .browse_cache
+            .read_level::<crate::library::Song>(cache::LEVEL_SONGS)
+            .map(|rows| rows.len()),
+        Some(3),
+        "the signed-in songs fetch wrote the cache"
+    );
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(&mut player, Message::SignOut);
+    player.browse_cache.flush();
+    assert_eq!(
+        player
+            .browse_cache
+            .read_level::<crate::library::Song>(cache::LEVEL_SONGS),
+        None,
+        "a sign-out must drop the previous account's cached rows"
+    );
+
+    // A catalog search needs a session, so it fails while signed out. Its
+    // failure must keep the sign-in report and no rows, not A's cached songs.
+    let _ = update(&mut player, Message::SearchChanged("hit".to_string()));
+    let task = update(&mut player, Message::CatalogSearchSubmitted);
+    let message = task_output(task, "catalog search after a sign-out").await;
+    let _ = update(&mut player, message);
+    assert!(
+        player.songs.items.is_empty(),
+        "a signed-out search must not serve the signed-in account's cached songs"
+    );
+    assert!(
+        player
+            .songs
+            .error
+            .as_deref()
+            .is_some_and(|report| report.contains("catalog search needs an Apple Music sign-in")),
+        "the signed-out search must report the sign-in need, got {:?}",
+        player.songs.error
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // A sign-in flow (the panel's `Sign in`/`Sign in again`, offered after a
 // sign-out, after a failed launch sign-in, or to replace a stale session)
 // drops the previous account's cached rows, so a fetch that fails after

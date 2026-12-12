@@ -166,13 +166,17 @@ pub(in crate::ui) fn refresh_preferences_devices(player: &mut WinampPlayer) -> T
 /// state; switching the browse to Artists and refetching it replaces the
 /// signed-in rows with the sample library's. The recorded remote playlist ids
 /// go too: they name playlists in the account just signed out of, and a later
-/// sign-in may reach a different account.
+/// sign-in may reach a different account. The offline browse cache is cleared
+/// for the same reason: a signed-out fetch that fails (the catalog search,
+/// which needs a session) must report the sign-in need rather than serve the
+/// previous account's rows out of the cache.
 pub(in crate::ui) fn sign_out(player: &mut WinampPlayer) -> Task<Message> {
     if !player.preferences_open || player.sign_in_pending {
         return Task::none();
     }
     player.apple_music_service.sign_out();
     player.saved_playlist_remotes.clear();
+    player.browse_cache.clear();
     player.signed_out = true;
     player.preferences_note = Some(PREFERENCES_SIGNED_OUT_NOTE.to_string());
     super::browse::lists::reload_library(player)

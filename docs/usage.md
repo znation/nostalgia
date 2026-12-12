@@ -600,7 +600,8 @@ and the saved `music_kit_user_token=` line (even one this launch reused), shows
 `Signed out; using the sample library`, and switches the browse behind the panel to the sample
 library's artists while leaving the panel open and playback, volume, equalizer, and the current
 preview untouched. It also forgets which Apple Music playlist each saved list mirrored, because
-those ids belong to the account just signed out of; the local saved lists stay. After that
+those ids belong to the account just signed out of; the local saved lists stay. Its cached library
+rows go too, so a signed-out fetch that fails cannot show the previous account's songs. After that
 sign-out the `Sign out` row is replaced by a `Sign in again` row:
 pressing it reopens the browser sign-in with the same developer token the cleared session
 carried and marks the flow pending, so a second press while it runs does nothing. The press

@@ -585,7 +585,10 @@ and neither its rows nor the cache are touched, even when its list was not among
 finished flow refetches. The finished flow also drops the rows already stored in the shared child
 buffers and returns a showing child level (`Albums`, `Songs`) or an active search to Artists:
 those rows were loaded under the previous account, and `session_ready` refetches only the artists
-and root flat lists. Reopening a level fetches it under the fresh session. The startup saved-token reseed does not
+and root flat lists. Reopening a level fetches it under the fresh session. A sign-out
+(`handlers::preferences::sign_out`) clears the cache for the same reason: a signed-out fetch that
+fails — the catalog search, which needs a session and has no sample fallback — must report the
+missing sign-in rather than serve the account that just signed out. The startup saved-token reseed does not
 clear: it stores the
 session the saved token names, so the cache belongs to the same account. A launch with
 `APPLE_MUSIC_DEVELOPER_TOKEN` unset or blank starts no flow and keeps the cache too.
@@ -613,7 +616,9 @@ along with a generic write failure by `cache_write_failure_report`, an unreadabl
 through the same store closure the success handler uses — setting `BrowseList::note` in
 `src/ui/browse.rs` — or calls `BrowseList::fail` as before. `handlers::browse::sign_in::sign_in_again`
 calls `BrowseCache::clear` before starting the panel's flow, and
-`sign_in_again_finished` calls it again on `Ok` before the refetch; the cache's writer
+`sign_in_again_finished` calls it again on `Ok` before the refetch; `handlers::preferences::sign_out`
+calls it before reloading the sample library, so a signed-out failure cannot serve the account that
+just signed out; the cache's writer
 queue (`src/settings/cache/writer.rs`) runs the file work, including the panel flow's queued
 clear, and contains a panicking write or clear so the jobs behind it still run; the launch flow uses `clear_blocking`, which publishes the empty file before
 `apple_music::init_service` starts the browser. `apple_music::init_service` builds the
@@ -649,6 +654,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `dropping_a_wedged_cache_writer_returns_at_its_bound` (in `src/settings/cache/tests/writer_queue.rs`)
 - `cache_clear_lock_failure_report_names_the_file_the_cost_and_the_still_clear` (in `src/settings/cache/tests.rs`)
 - `a_sign_in_flow_drops_the_previous_accounts_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
+- `signing_out_drops_the_previous_accounts_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
 - `a_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_rows_cached` (in `src/ui/tests/browse_cache_tests.rs`)
 - `a_finished_re_sign_in_drops_a_showing_child_level_and_returns_to_artists` (in `src/ui/tests/sign_in_tests.rs`)
 - `the_startup_browser_flow_drops_the_cached_rows_before_it_starts` (in `src/apple_music/tests/startup_browser_flow.rs`)
