@@ -466,3 +466,402 @@ fn a_set_output_device_line_without_a_device_is_refused() {
         Err("unexpected argument \"extra\" after \"clear-output-device\"".to_string())
     );
 }
+
+// `eq-preset` takes the whole remainder as the preset name, trimmed, so a
+// built-in name with spaces and punctuation survives; a bare or blank one is
+// refused rather than applying nothing, and a control character would split
+// the line.
+#[test]
+fn an_eq_preset_line_without_a_name_is_refused() {
+    for line in ["eq-preset", "eq-preset   ", "eq-preset\t\r\n"] {
+        assert_eq!(
+            parse_line(line),
+            Err("eq-preset needs a preset name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "eq-preset Rock\tPop",
+        "eq-preset Rock\rPop",
+        "eq-preset Rock\u{7f}Pop",
+        "eq-preset Rock\0Pop",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("eq-preset takes a preset name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  eq-preset  Full Bass & Treble \n"),
+        Ok(Command::EqPreset("Full Bass & Treble".to_string()))
+    );
+    assert_eq!(
+        parse_line("eq-presetx"),
+        Err("unknown command \"eq-presetx\"".to_string())
+    );
+}
+
+// `rename-preset` takes the whole remainder as the new preset name, trimmed,
+// so a name with spaces and punctuation survives; a bare or blank one is
+// refused rather than renaming to nothing, and a control character would split
+// the line.
+#[test]
+fn a_rename_preset_line_without_a_name_is_refused() {
+    for line in ["rename-preset", "rename-preset   ", "rename-preset\t\r\n"] {
+        assert_eq!(
+            parse_line(line),
+            Err("rename-preset needs a preset name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "rename-preset Fuzz\tSupreme",
+        "rename-preset Fuzz\rSupreme",
+        "rename-preset Fuzz\u{7f}Supreme",
+        "rename-preset Fuzz\0Supreme",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("rename-preset takes a preset name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  rename-preset  Fuzz Supreme \n"),
+        Ok(Command::RenamePreset("Fuzz Supreme".to_string()))
+    );
+    assert_eq!(
+        parse_line("rename-presetx"),
+        Err("unknown command \"rename-presetx\"".to_string())
+    );
+}
+
+// `delete-preset` takes the whole remainder as the preset name, trimmed, so a
+// saved custom's name with spaces and punctuation survives; a bare or blank
+// one is refused rather than deleting nothing, and a control character would
+// split the line.
+#[test]
+fn a_delete_preset_line_without_a_name_is_refused() {
+    for line in ["delete-preset", "delete-preset   ", "delete-preset\t\r\n"] {
+        assert_eq!(
+            parse_line(line),
+            Err("delete-preset needs a preset name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "delete-preset My\tStudio",
+        "delete-preset My\rStudio",
+        "delete-preset My\u{7f}Studio",
+        "delete-preset My\0Studio",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("delete-preset takes a preset name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  delete-preset  My Studio \n"),
+        Ok(Command::DeletePreset("My Studio".to_string()))
+    );
+    assert_eq!(
+        parse_line("delete-presetx"),
+        Err("unknown command \"delete-presetx\"".to_string())
+    );
+}
+
+// `add-to-list` takes the whole remainder as the saved list's name, trimmed,
+// so a name with spaces and punctuation survives; a bare or blank one is
+// refused rather than appending nothing, and a control character would split
+// the line.
+#[test]
+fn an_add_to_list_line_without_a_name_is_refused() {
+    for line in ["add-to-list", "add-to-list   ", "add-to-list\t\r\n"] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-to-list needs a saved list name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "add-to-list Morning\tDrive",
+        "add-to-list Morning\rDrive",
+        "add-to-list Morning\u{7f}Drive",
+        "add-to-list Morning\0Drive",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-to-list takes a saved list name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  add-to-list  Morning Drive? \n"),
+        Ok(Command::AddToList("Morning Drive?".to_string()))
+    );
+    assert_eq!(
+        parse_line("add-to-listx"),
+        Err("unknown command \"add-to-listx\"".to_string())
+    );
+}
+// `add-current-to-list` follows `add-to-list`'s remainder rule: the whole
+// trimmed remainder is the saved list's name, so spaces and punctuation
+// survive; a bare or blank name, or one with a control character, is refused.
+#[test]
+fn an_add_current_to_list_line_without_a_name_is_refused() {
+    for line in [
+        "add-current-to-list",
+        "add-current-to-list   ",
+        "add-current-to-list\t\r\n",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-current-to-list needs a saved list name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "add-current-to-list Morning\tDrive",
+        "add-current-to-list Morning\rDrive",
+        "add-current-to-list Morning\u{7f}Drive",
+        "add-current-to-list Morning\0Drive",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err(
+                "add-current-to-list takes a saved list name with no control characters"
+                    .to_string()
+            ),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  add-current-to-list  Morning Drive? \n"),
+        Ok(Command::AddCurrentToList("Morning Drive?".to_string()))
+    );
+    assert_eq!(
+        parse_line("add-current-to-listx"),
+        Err("unknown command \"add-current-to-listx\"".to_string())
+    );
+}
+// `add-all-to-list` takes the whole remainder as the saved list's name,
+// trimmed, exactly like `add-to-list`; a bare or blank one is refused rather
+// than appending nothing, and a control character would split the line.
+#[test]
+fn an_add_all_to_list_line_without_a_name_is_refused() {
+    for line in [
+        "add-all-to-list",
+        "add-all-to-list   ",
+        "add-all-to-list\t\r\n",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-all-to-list needs a saved list name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "add-all-to-list Morning\tDrive",
+        "add-all-to-list Morning\rDrive",
+        "add-all-to-list Morning\u{7f}Drive",
+        "add-all-to-list Morning\0Drive",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-all-to-list takes a saved list name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  add-all-to-list  Morning Drive? \n"),
+        Ok(Command::AddAllToList("Morning Drive?".to_string()))
+    );
+    assert_eq!(
+        parse_line("add-all-to-listx"),
+        Err("unknown command \"add-all-to-listx\"".to_string())
+    );
+}
+// `add-album-to-list` takes the whole remainder as the saved list's name,
+// trimmed, exactly like `add-all-to-list`; a bare or blank one is refused
+// rather than appending nothing, and a control character would split the line.
+#[test]
+fn an_add_album_to_list_line_without_a_name_is_refused() {
+    for line in [
+        "add-album-to-list",
+        "add-album-to-list   ",
+        "add-album-to-list\t\r\n",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-album-to-list needs a saved list name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "add-album-to-list Morning\tDrive",
+        "add-album-to-list Morning\rDrive",
+        "add-album-to-list Morning\u{7f}Drive",
+        "add-album-to-list Morning\0Drive",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-album-to-list takes a saved list name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  add-album-to-list  Morning Drive? \n"),
+        Ok(Command::AddAlbumToList("Morning Drive?".to_string()))
+    );
+    assert_eq!(
+        parse_line("add-album-to-listx"),
+        Err("unknown command \"add-album-to-listx\"".to_string())
+    );
+}
+// `add-artist-to-list` takes the whole remainder as the saved list's name,
+// trimmed, exactly like `add-album-to-list`; a bare or blank one is refused
+// rather than appending nothing, and a control character would split the line.
+#[test]
+fn an_add_artist_to_list_line_without_a_name_is_refused() {
+    for line in [
+        "add-artist-to-list",
+        "add-artist-to-list   ",
+        "add-artist-to-list\t\r\n",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-artist-to-list needs a saved list name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "add-artist-to-list Morning\tDrive",
+        "add-artist-to-list Morning\rDrive",
+        "add-artist-to-list Morning\u{7f}Drive",
+        "add-artist-to-list Morning\0Drive",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err(
+                "add-artist-to-list takes a saved list name with no control characters".to_string()
+            ),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  add-artist-to-list  Morning Drive? \n"),
+        Ok(Command::AddArtistToList("Morning Drive?".to_string()))
+    );
+    assert_eq!(
+        parse_line("add-artist-to-listx"),
+        Err("unknown command \"add-artist-to-listx\"".to_string())
+    );
+}
+// `add-list-to-list` likewise treats the whole trimmed remainder as the saved
+// list's name: a bare or blank one is refused rather than appending nothing,
+// and a control character would split the line.
+#[test]
+fn an_add_list_to_list_line_without_a_name_is_refused() {
+    for line in [
+        "add-list-to-list",
+        "add-list-to-list   ",
+        "add-list-to-list\t\r\n",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-list-to-list needs a saved list name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "add-list-to-list Morning\tDrive",
+        "add-list-to-list Morning\rDrive",
+        "add-list-to-list Morning\u{7f}Drive",
+        "add-list-to-list Morning\0Drive",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-list-to-list takes a saved list name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  add-list-to-list  Morning Drive? \n"),
+        Ok(Command::AddListToList("Morning Drive?".to_string()))
+    );
+    assert_eq!(
+        parse_line("add-list-to-listx"),
+        Err("unknown command \"add-list-to-listx\"".to_string())
+    );
+}
+// `add-group-to-list` takes the whole remainder as the saved list's name,
+// trimmed, exactly like `add-artist-to-list`; a bare or blank one is refused
+// rather than appending nothing, and a control character would split the line.
+#[test]
+fn an_add_group_to_list_line_without_a_name_is_refused() {
+    for line in [
+        "add-group-to-list",
+        "add-group-to-list   ",
+        "add-group-to-list\t\r\n",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-group-to-list needs a saved list name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "add-group-to-list Morning\tDrive",
+        "add-group-to-list Morning\rDrive",
+        "add-group-to-list Morning\u{7f}Drive",
+        "add-group-to-list Morning\0Drive",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-group-to-list takes a saved list name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  add-group-to-list  Morning Drive? \n"),
+        Ok(Command::AddGroupToList("Morning Drive?".to_string()))
+    );
+    assert_eq!(
+        parse_line("add-group-to-listx"),
+        Err("unknown command \"add-group-to-listx\"".to_string())
+    );
+}
+// A search query takes the whole remainder, trimmed, so its internal spaces
+// and punctuation survive; a bare or blank one is refused rather than
+// submitting an empty box, and a control character would split the line.
+#[test]
+fn a_search_line_without_a_query_is_refused() {
+    for line in [
+        "search",
+        "search   ",
+        "search\t\r\n",
+        "catalog-search",
+        "catalog-search   ",
+        "catalog-search\t\r\n",
+        "search echo\tart",
+        "search echo\nart",
+        "search echo\u{7f}art",
+        "search echo\0art",
+        "catalog-search echo\tart",
+        "catalog-search echo\nart",
+        "catalog-search echo\u{7f}art",
+        "catalog-search echo\0art",
+    ] {
+        assert!(parse_line(line).is_err(), "{line:?} must be refused");
+    }
+    assert_eq!(
+        parse_line("  search  far away? \n"),
+        Ok(Command::Search("far away?".to_string()))
+    );
+    assert_eq!(
+        parse_line("catalog-search  catalog hit\r\n"),
+        Ok(Command::CatalogSearch("catalog hit".to_string()))
+    );
+}

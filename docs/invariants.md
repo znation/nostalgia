@@ -7114,7 +7114,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `a_rename_list_line_without_a_name_is_refused` (in `src/ipc/tests/remainder_commands.rs`)
 - `search_flags_take_one_non_blank_query` (in `src/cli/tests.rs`)
 - `search_argument_text_names_the_flag_and_the_typed_value` (in `src/cli/tests.rs`)
-- `a_search_line_without_a_query_is_refused` (in `src/ipc/tests.rs`)
+- `a_search_line_without_a_query_is_refused` (in `src/ipc/tests/remainder_commands.rs`)
 - `remote_search_submits_the_query_like_the_search_box` (in `src/ui/tests/search_tests.rs`)
 - `remote_catalog_search_submits_the_query_like_the_catalog_button` (in `src/ui/tests/search_tests.rs`)
 - `remote_clear_search_while_a_search_is_active_matches_the_clear_button` (in `src/ui/tests/search_tests.rs`)
