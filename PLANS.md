@@ -99,6 +99,65 @@ launch/clamp, shade, resize, close-request, and position tests that remain in
 doc, one module registration, and six documentation retargets — no production code, no test
 logic, and no helper visibility change.
 
+### Move the known-tracks index tests out of `browse_tests.rs` into a focused `browse_known_tracks_tests.rs` (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ui/tests/browse_tests.rs` (1,375 lines) mixes the browse hierarchy (drilling
+Artists → Albums → Songs, Back, the two-press open), the Play album / Play artist / Add artist
+actions, the `*Loaded` buffer arms, the failure reports, and one self-contained subject: the
+`known_tracks` index behind the Now Playing bar's title/time lookup and the File info panel's
+fields — what populates it, when an update prunes it, and what a stale press or completion may
+not do to it. Give that last group a focused module so its guarantee reads in one place and
+`browse_tests.rs` keeps shrinking. No production code and no test-body changes.
+
+**Ground truth verified this run.** The block is contiguous: after the
+`browse_list_clear_clears_the_buffer_loading_and_error` test, a comment beginning
+``// The `known_tracks` index backs the Now Playing bar's title and time`` introduces four
+tests — `songs_loaded_does_not_populate_the_known_tracks_index`,
+`track_selected_stale_press_leaves_known_tracks_untouched`,
+`a_stale_play_completion_does_not_prune_a_pending_selection`, and
+`a_failed_play_completion_clears_the_index_when_nothing_committed` — and the block ends at the
+closing brace of the fourth, immediately before the `// Browsing to a new album must *replace*`
+comment for `songs_loaded_replaces_the_previous_albums_songs`. All four use only helpers that
+reach them today through `mod.rs`: `test_player` and `task_output` from `support.rs`, and
+`stepping_songs`, `second_album_songs`, `sample_song`, `update` through the file's existing
+`use super::*;`. `grep` finds no `docs/invariants.md` pin for any of the four names, so no
+documentation retarget is needed. No `browse_known_tracks_tests` module exists, and no entry in
+`PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, or `BUGS-FIXED.md` covers this split.
+
+**Approach and files.**
+
+1. `src/ui/tests/browse_tests.rs`: cut the one contiguous block from the comment beginning
+   ``// The `known_tracks` index backs the Now Playing bar's title and time`` through the
+   closing brace of `a_failed_play_completion_clears_the_index_when_nothing_committed`
+   (about 131 lines, comments included), leaving the neighbouring tests and their comments
+   intact.
+2. Create `src/ui/tests/browse_known_tracks_tests.rs` holding the cut block verbatim, with a
+   single `use super::*;` preamble and no local helpers.
+3. `src/ui/tests/mod.rs`: register `mod browse_known_tracks_tests;` between
+   `mod browse_context_tests;` and `mod browse_tests;`, keeping the declarations alphabetical.
+
+**Files touched.** `src/ui/tests/browse_tests.rs`,
+`src/ui/tests/browse_known_tracks_tests.rs`, `src/ui/tests/mod.rs`. Nothing else.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/browse_tests.rs` defines none of the four named tests, and its diff removes
+  nothing else; every remaining test keeps its body and assertion.
+- `src/ui/tests/browse_known_tracks_tests.rs` defines exactly those four tests with their
+  comments, bodies, and assertions unchanged; the stale-press case still asserts the surviving
+  `One` title and a one-entry index, the stale-completion case still ends with only `Three`,
+  and the failed-play case still ends with `current_track` `None` and an empty index.
+- Test discovery lists each of the four once under `ui::tests::browse_known_tracks_tests` with
+  its original leaf name, `make test-one TEST=browse_known_tracks` runs all four, and every
+  other `browse_tests` test still runs.
+- `docs/invariants.md` and `docs/usage.md` are unchanged; no `(in …)` pin names a moved test.
+- `make check` passes, and no production code or helper visibility changes.
+
+**Size.** Four adjacent tests plus their comments (about 131 lines) moved verbatim, one module
+registration, and nothing else. Out of scope: the Play album / Play artist / Add artist groups,
+`browse_list_clear_*`, the failure-report tests and their `failing_rest_player` /
+`assert_failure_names` helpers, and all production code.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
