@@ -28,6 +28,89 @@ different parts, so nothing is left half-converted between merges.
 
 _None yet._
 
+### Add the right-clicked genre, year, or composer to a saved list from its context menu (planned 2026-12-12 by the plan role)
+
+**Goal.** The `Genres`, `Years`, and `Composers` levels offer a direct play row but no way to
+append the selected group to a saved list, while `Artists` and the album levels offer both. Once at
+least one saved list exists, add `Add genre to list`, `Add year to list`, and
+`Add composer to list` to those three context menus: choosing one opens the `ADD TO LIST` panel
+carrying every song of the right-clicked group in that group's song order, without fetching,
+switching view, changing the selection, or starting playback. The panel's existing `Save` then
+appends those ids to the named list exactly as its other append routes do.
+
+**Approach.** The group's songs are already in memory, so this is the in-memory twin of
+`Add all to list`, not a fetch path.
+
+- `src/ui/message/context.rs`: add `BrowseContextAction::AddGroupToList` beside `PlayGroup`,
+documented as appending the selected genre's, year's, or composer's songs to a saved list through
+the `ADD TO LIST` panel, drawn only on those three levels and only while a saved list exists, and
+publishing `Message::AddGroupToListSelected`.
+- `src/ui/handlers/browse/context.rs`: add `add_group_label(view)` returning `"Add genre to
+list"`, `"Add year to list"`, or `"Add composer to list"` (only called for the levels
+`rows_are_groups` names), push that labelled row directly after the `PlayGroup` row in
+`context_rows_for` under `saved_lists_exist`, and map the action to
+`Message::AddGroupToListSelected` in `browse_context_action`.
+- `src/ui/message.rs`: add `AddGroupToListSelected` beside `PlayGroupSelected`, documented as
+opening the `ADD TO LIST` panel for the selected group's already-loaded songs without changing the
+view, selection, rows, or playback, and as a no-op off the three group levels, with no selected
+row, or for a group with no songs.
+- `src/ui/mod.rs`: dispatch `Message::AddGroupToListSelected` to
+`handlers::save_list::open_add_group_to_list`.
+- `src/ui/handlers/save_list/append.rs`: add `open_add_group_to_list(player)`: for
+`CurrentView::Genres`, `CurrentView::Years`, or `CurrentView::Composers`, read that list's epoch and
+selected index, resolve the row through its `select`, collect that group's `songs` ids in order,
+and open the panel through the existing private `open_add_to_list_for`; return `Task::none()` off
+those views, with no selected row, on a stale epoch, or when the group has no songs. It schedules
+no fetch and no Apple Music request, exactly like `open_add_all_to_list`.
+- Tests. `src/ui/tests/browse_context_tests.rs`: extend
+`context_rows_for_lists_each_levels_actions` to expect the level's add row directly after
+`PlayGroup` only with saved lists and the matching label, and add
+`an_add_group_to_list_row_opens_the_panel_for_the_selected_groups_songs`: right-press a two-song
+genre row, choose the action, and assert the menu closes, the panel opens with both ids in group
+order and an empty name box, while the view, selection, songs list, and playback stay unchanged;
+add no-op cases off a group view, with no selection, and for a group with no songs. In
+`src/ui/tests/save_list_tests.rs`, add a test that submitting a panel opened from a group appends
+every captured id to the named list in order (keeping an existing copy) and schedules one mirrored
+bulk Apple Music append for a signed-in list.
+- Docs. `docs/usage.md`: extend the `Genres`, `Years`, and `Composers` sentences and the
+context-menu paragraph to name the new rows, their saved-list gate, and that they open the append
+panel without playing or switching view. `docs/invariants.md` `## Browse row context menu`: record
+the `AddGroupToList` row, its labels, gate, message, and no-fetch/no-play behavior on the group
+levels, and name the new tests beside the existing group-play test list.
+
+**Files touched.** `src/ui/message/context.rs`, `src/ui/handlers/browse/context.rs`,
+`src/ui/message.rs`, `src/ui/mod.rs`, `src/ui/handlers/save_list/append.rs`,
+`src/ui/tests/browse_context_tests.rs`, `src/ui/tests/save_list_tests.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With `Genres`, `Years`, or `Composers` showing, a saved list existing, and a group row
+right-clicked, the menu lists `Add genre to list`, `Add year to list`, or `Add composer to list`
+directly after that level's `Play genre`/`Play year`/`Play composer` row; with no saved list the
+row is absent.
+- Choosing the row closes the menu and opens `ADD TO LIST` with every song id of the selected
+group in that group's stored order, the typed name cleared, and the name box focused; the showing
+view, selected row, showing rows, shared `Songs` list, and playback are unchanged, and no fetch or
+Apple Music request is scheduled by opening the row.
+- Saving a name appends those ids to the named saved list in that order (a duplicate already in
+the list adds another copy), the Playlists row's count follows, and a signed-in mirrored list
+receives one Apple Music bulk append carrying the same ids.
+- The row is a no-op off the three group levels, with no selected row, or for a group with no
+songs; `docs/usage.md` and `docs/invariants.md` name the rows, and `make check` passes.
+
+**Dedupe and scope.** Grepped `src`, `docs`, `README.md`, `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`,
+and `BUGS-FIXED.md` for `Add genre to list`, `Add year to list`, `Add composer to list`,
+`AddGroupToList`, and `add_group_to_list`: no match, so no existing row, message, or planned entry
+covers this. The landed group-play plan drew only the group play rows, and the pending
+`--play-group` plan adds a remote command, not a context row or a saved-list append. Out of scope:
+a remote `--add-group-to-list` flag, changing the group play/open rows, and fetching anything for a
+group.
+
+**Size.** One action variant with its label helper and menu row, one message with its dispatch,
+one in-memory panel opener beside `open_add_all_to_list`, focused context-menu and append tests, and
+two documentation updates — a small change that reuses the panel's existing submit and mirroring.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
