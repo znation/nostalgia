@@ -1237,6 +1237,119 @@ fn a_play_behind_a_deferred_query_waits_for_the_pending_download() {
     );
 }
 
+// The test above can read C before B's download settles and hold it behind
+// the query. This one keeps C in the channel until the settle drains it: the
+// worker is parked inside a device enumeration (which is not a player query)
+// while B's download is released and C is sent. The deferred query must still
+// be answered against B, and C must start only after it.
+#[test]
+fn a_play_drained_when_the_download_settles_still_waits_for_the_deferred_query() {
+    let (sender, receiver) = mpsc::channel();
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    let next_position = Arc::new(Mutex::new(10_u64));
+    let create_player = move |_device: Option<&str>| {
+        let player = RecordingPlayer::default();
+        *player.position.lock().unwrap() = Duration::from_secs(*next_position.lock().unwrap());
+        *next_position.lock().unwrap() += 1;
+        recorded.lock().unwrap().push(player.clone());
+        Ok::<RecordingPlayer, String>(player)
+    };
+    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&fetched);
+    let (download_started, starts) = mpsc::channel();
+    let (release_download, releases) = mpsc::channel::<()>();
+    let download_started = Arc::new(Mutex::new(download_started));
+    let releases = Arc::new(Mutex::new(releases));
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        seen.lock().unwrap().push(url.to_string());
+        if url == "B" {
+            let _ = download_started.lock().unwrap().send(());
+            let _ = releases.lock().unwrap().recv();
+        }
+        Ok(())
+    };
+    // Park the worker in a command that is served during a download but is
+    // not a player query, so C can be sent while it is guaranteed unread.
+    let (enumeration_started, enumerations) = mpsc::channel();
+    let (release_enumeration, enumeration_releases) = mpsc::channel::<()>();
+    let enumeration_started = Arc::new(Mutex::new(enumeration_started));
+    let enumeration_releases = Arc::new(Mutex::new(enumeration_releases));
+    let enumerate = move || -> Result<Vec<String>, AppleMusicError> {
+        let _ = enumeration_started.lock().unwrap().send(());
+        let _ = enumeration_releases.lock().unwrap().recv();
+        Ok(Vec::new())
+    };
+    let worker =
+        std::thread::spawn(move || run_commands_with(receiver, create_player, fetch, enumerate));
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    let (a_reply, a_replies) = mpsc::channel();
+    sender.send(Command::Position(a_reply)).unwrap();
+    assert_eq!(
+        a_replies.recv_timeout(Duration::from_secs(5)).unwrap(),
+        Some(Duration::from_secs(10)),
+        "A must install before B's download starts"
+    );
+
+    sender.send(Command::Play("B".to_string())).unwrap();
+    starts
+        .recv_timeout(Duration::from_secs(5))
+        .expect("B's download must start");
+
+    let (b_reply, b_replies) = mpsc::channel();
+    sender.send(Command::Position(b_reply)).unwrap();
+    let (devices_reply, devices_replies) = mpsc::channel();
+    sender.send(Command::OutputDevices(devices_reply)).unwrap();
+    enumerations
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the worker must reach the device enumeration");
+
+    // The worker is blocked in the enumeration, so C stays in the channel
+    // until the settle after B's download finishes drains it.
+    release_download.send(()).unwrap();
+    sender.send(Command::Play("C".to_string())).unwrap();
+    release_enumeration.send(()).unwrap();
+
+    assert_eq!(
+        b_replies.recv_timeout(Duration::from_secs(5)).unwrap(),
+        Some(Duration::from_secs(11)),
+        "the deferred query must be answered against the pending B player"
+    );
+    assert_eq!(
+        devices_replies
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap(),
+        Ok(Vec::new()),
+        "the enumeration answer reaches its caller"
+    );
+
+    drop(sender);
+    worker.join().unwrap();
+
+    assert_eq!(
+        fetched.lock().unwrap().as_slice(),
+        ["A", "B", "C"],
+        "both committed selections download once"
+    );
+    let players = players.lock().unwrap();
+    assert_eq!(
+        players.len(),
+        3,
+        "B installs despite the drained C, then C installs a fresh player"
+    );
+    assert_eq!(
+        players[1].appended.load(Ordering::SeqCst),
+        1,
+        "B's downloaded preview must be appended to its player"
+    );
+    assert_eq!(
+        players[2].appended.load(Ordering::SeqCst),
+        1,
+        "C must start only after B's query is answered"
+    );
+}
+
 // The supersession check above names `Command::Stop` as well as
 // `Command::Play`: a Stop that arrives while a Play is downloading means
 // the user has already silenced playback, so installing the

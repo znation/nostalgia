@@ -320,7 +320,9 @@ pub(super) fn stop_and_drop_player<P: WorkerPlayer>(player: &mut Option<P>) {
 /// worker drains the commands already waiting before installing: if a later
 /// `Play` or a `Stop` is among them, the just-downloaded selection is already
 /// superseded, and installing it would play the old audio under the newer
-/// committed track's name. A queued `Play` that a still-newer queued `Play`
+/// committed track's name — unless a player query is already deferred for
+/// the finished selection, which is answered against it before that `Play`
+/// starts. A queued `Play` that a still-newer queued `Play`
 /// supersedes is dropped before it is fetched, so one slow download cannot
 /// make the worker download every selection the user has already moved past.
 /// A `Pause` issued while a `Play` downloads is remembered and applied to the
@@ -407,6 +409,7 @@ pub(in crate::audio) fn serve_commands_with<P, D, F>(
             &receiver,
             &mut pending_play,
             &mut queued,
+            &mut deferred,
             &mut player,
             settings,
             &mut create_player,

@@ -5,6 +5,16 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A Play queued behind a deferred query is dropped when the download settles and the worker drains it as superseding, so the query answers against the newer player (found by the feature role 2026-12-12) — fixed 2026-12-12 by the bugfix role
+
+**Symptom.** `audio::tests::worker::a_play_behind_a_deferred_query_waits_for_the_pending_download` fails in the full suite under load: with plays A, B, and C and B's query deferred, the worker installs only two players. The deferred B query still receives position 11, which is now C's player, so the test reaches its player-count assertion (left 2, right 3) instead of failing the query assertion.
+
+**Cause.** `Command::Play` held C behind B only once C had been read and saw `pending_play.is_some()` plus a deferred query. If C was still in the channel when B's download settled, `settle_finished_play` drained it into `queued` and `queued.iter().any(supersedes_selection)` dropped B's preview without consulting the deferred query, so C started and answered that query with its own player.
+
+**Fix.** `settle_finished_play` now also sees the deferred queue: when a player query is already waiting, a newly drained `Play` does not supersede the finished selection, while a `Stop` still does. The older deferred commands are moved ahead of the newly drained batch, so the waiting query is answered against the installed selection before the newer `Play` starts. The new test `a_play_drained_when_the_download_settles_still_waits_for_the_deferred_query` parks the worker inside the injected device enumeration, releases B's download, and sends C while C is therefore guaranteed unread at settle; it failed in the player count before the fix (left 2, right 3). `docs/invariants.md`'s Play download guarantee and Pinned by list name the behavior.
+
+**Validation gap:** no-repro — the original failure depended on thread scheduling and reproduced only under load, so the regression test uses the existing injected device enumeration to make C unread at settle deterministically.
+
 ### A Stop, Pause, or volume change is not handled while a Play or device-switch preview download is in flight (found by the bugfix role 2026-12-12) — fixed 2026-12-12 by the bugfix role
 
 **Symptom.** A `Command::Play`, and a `Command::SetDevice`'s restart of the loaded URL, still

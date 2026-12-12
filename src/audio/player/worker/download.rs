@@ -16,8 +16,8 @@ use crate::music_error::AppleMusicError;
 use crate::threads::spawn_named;
 
 use super::{
-    Command, PendingPreload, PlaybackSettings, WorkerPlayer, drain_pending, stop_and_drop_player,
-    supersedes_selection,
+    Command, PendingPreload, PlaybackSettings, WorkerPlayer, drain_pending, observes_player,
+    stop_and_drop_player, supersedes_selection,
 };
 
 /// Starts `url`'s download on a named helper thread and returns the pending
@@ -203,6 +203,7 @@ pub(super) fn settle_finished_play<P, D>(
     receiver: &Receiver<Command>,
     pending: &mut Option<PendingPreload<D>>,
     queued: &mut VecDeque<Command>,
+    deferred: &mut VecDeque<Command>,
     player: &mut Option<P>,
     settings: PlaybackSettings,
     create_player: &mut impl FnMut(Option<&str>) -> Result<P, String>,
@@ -250,9 +251,23 @@ pub(super) fn settle_finished_play<P, D>(
     // state, so playing this one would be the wrong audio under the right
     // title. The successful download still ends the failed run.
     drain_pending(receiver, queued);
-    if queued.iter().any(supersedes_selection) {
+    // A deferred query is waiting for the selection this download produced, so
+    // a newer `Play` the drain just collected must not supersede it: the query
+    // has to be answered against this selection before the newer one starts.
+    // A `Stop` still supersedes, since the waiting queries answer the stopped
+    // state. The deferred commands arrived before the drained batch, so move
+    // them ahead of it and let the outer loop serve the waiting query first.
+    let query_waits = deferred.iter().any(observes_player);
+    let superseded = queued.iter().any(|command| {
+        matches!(command, Command::Stop) || (!query_waits && supersedes_selection(command))
+    });
+    if superseded {
         *failed_fetches = 0;
         return;
+    }
+    if query_waits && !queued.is_empty() {
+        deferred.extend(queued.drain(..));
+        std::mem::swap(deferred, queued);
     }
 
     // A fresh player per track replaces the previous one, so a new selection
