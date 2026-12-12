@@ -28,6 +28,7 @@ mod support;
 use support::*;
 
 mod add_to_list_current_tests;
+mod add_to_list_group_tests;
 mod add_to_list_tests;
 mod auto_preset_tests;
 mod balance_detent_tests;
