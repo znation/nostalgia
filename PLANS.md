@@ -86,6 +86,94 @@ and restored-id replay behavior whenever a track or preview is already available
 **Size.** One small helper, one branch in `replay_from_stopped`, four focused tests, and the two
 doc updates — well under a couple hundred changed lines.
 
+### Append every song in the showing list to a saved list with an `Add all to list` context row (planned 2026-12-12 by the plan role)
+
+**Goal.** The browse row context menu's `Add to list` appends one row's song, so adding an
+album's songs — or any other showing list's — to an existing saved list means opening the
+`ADD TO LIST` panel once per song. Add an `Add all to list` row beside it: on `Songs`, `All
+Songs`, and `Recently Played`, choosing it opens the same panel carrying every showing song id
+in showing order, and naming a saved list appends all of them to exactly that list — earlier
+ids keep their order, the appended ids follow in showing order, a duplicate id adds a second
+copy, and the list's Playlists row count follows once. A signed-in list with a recorded Apple
+Music copy receives one append carrying every id, in order. The single-row `Add to list`, the
+remote `--add-to-list` command, and every other saved-list operation keep their current
+behavior.
+
+**Approach.**
+
+- `src/ui/player.rs`: replace `add_to_list_song: Option<String>` with
+  `add_to_list_songs: Vec<String>` (empty means no target), documented as the panel's captured
+  ids in showing order; clear it with the rest in `close_transient_panels`.
+- `src/ui/handlers/save_list/append.rs`: keep `open_add_to_list` capturing the selected row as
+  a one-element Vec. Add `pub(in crate::ui) fn open_add_all_to_list(player) -> Task<Message>`:
+  from `saveable_songs(player)`, return `Task::none()` while the list is loading, failed, or
+  empty; otherwise capture every `song.id` in row order, close every transient panel, open
+  `add_to_list_open`, clear the name and note, and focus/select the box exactly like the
+  single-row opener. `add_to_list_submitted` appends the whole Vec through a new
+  `append_songs_at(player, index, song_ids)`, which extends
+  `saved_playlists[index].song_ids` with the ids in order, calls
+  `sync_saved_playlist_row_count` once, and schedules the remote half: for exactly one id keep
+  the existing `append_song_at`/`append_into`/`SavedListAppendSynced` path unchanged; for more,
+  add `append_songs_into`, which calls `AppleMusicService::add_playlist_tracks` once with the
+  whole slice and maps the result onto the new reply. Keep `add_selected_to_list` on the one-id
+  path.
+- `src/ui/handlers/save_list/append.rs`: add `saved_list_bulk_append_synced` — a failure logs
+  `bulk_append_failure_report` naming the saved list and appended count, then calls
+  `resync_saved_list_copy` once through the same stale-reply guard; a success changes no state
+  — and the pure `bulk_append_failure_report` beside `append_failure_report`.
+- `src/ui/message.rs`: add `AddAllToListSelected` beside `AddToListSelected`, and
+  `SavedListBulkAppendSynced { name: String, appended: usize, result:
+  Result<(), AppleMusicError> }` beside `SavedListAppendSynced`, both documented with the
+  behavior above.
+- `src/ui/mod.rs`: dispatch `AddAllToListSelected` to
+  `handlers::save_list::open_add_all_to_list` and the new reply to
+  `saved_list_bulk_append_synced`.
+- `src/ui/message/context.rs`: add `BrowseContextAction::AddAllToList`, documented as drawn only
+  on the three song levels and only while a saved list exists.
+- `src/ui/handlers/browse/context.rs`: in `context_rows_for`, push `("Add all to list",
+  BrowseContextAction::AddAllToList)` directly after `Add to list` under the same
+  `rows_are_songs(view) && saved_lists_exist` gates; map it in `browse_context_action` to
+  `Message::AddAllToListSelected`. Update the function's doc list.
+- `src/ui/views/add_to_list.rs`: update the module and panel docs to say the captured payload is
+  one or more song ids in showing order; the drawn panel does not change.
+- Tests: `src/ui/tests/add_to_list_tests.rs` updates the `add_to_list_songs` references and adds
+  cases that the row opens the panel carrying every showing id on each of the three song levels,
+  that no selection is needed, that a loading, failed, or empty list opens nothing, that
+  submitting appends every id in showing order while keeping earlier ids and refreshing the
+  sentinel count and saved snapshot, and that a duplicate id appends a copy.
+  `src/ui/tests/browse_context_tests.rs` extends the `context_rows_for` cases with the row's
+  presence, position, and absence off the song levels or with no saved list.
+  `src/ui/tests/save_list_tests.rs` adds a signed-in mirrored bulk append pinning the single
+  `POST /v1/me/library/playlists/{id}/tracks` and the body's ids in order, plus the bulk failure
+  report.
+- Docs: `docs/usage.md`'s `ADD TO LIST` paragraph adds what `Add all to list` does (every showing
+  id, showing order, one panel, one Apple Music append); `docs/invariants.md` `## Browse row
+  context menu` names the row and `## Saved playlists` records the bulk capture, local append,
+  single-request remote append, failure resync, and the new tests.
+
+**Acceptance criteria.**
+
+- With `Songs` showing three songs and a saved list `Mix` holding `old`, choosing `Add all to
+  list`, typing `mix`, and submitting leaves `Mix` holding `old`, `song-0`, `song-1`, `song-2` in
+  that order, closes the panel, and makes the next settings snapshot store the four ids; doing it
+  with an id already in the list adds a second copy. The same row works from `All Songs` and
+  `Recently Played`, with no row selected, and adds their rows in showing order.
+- `Add all to list` is drawn after `Add to list` only on `Songs`, `All Songs`, and `Recently
+  Played` while at least one saved list exists; it is absent on every other level and with no
+  saved list. Choosing it on a loading, failed, or empty list opens no panel and changes no list.
+- Signed in with `Mix` mirrored to playlist `p.7`, submitting a three-id bulk append sends exactly
+  one `POST /v1/me/library/playlists/p.7/tracks` whose body lists the three appended ids in order;
+  a failed request logs one line naming `Mix` and the count and then resyncs that list's copy once;
+  a signed-out player or an unmirrored list sends nothing.
+- A single-row `Add to list`, including the remote `--add-to-list` command, still captures one id,
+  appends it last, and settles through `SavedListAppendSynced` with its current report.
+- `docs/usage.md` and `docs/invariants.md` describe the row and the bulk append; `make check`
+  passes.
+
+**Size.** One player field replacement, one message pair, one context row and its match arm, one
+opener, a bulk append core and reply handler, test updates, and docs — a few hundred changed
+lines including tests.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
