@@ -3120,11 +3120,13 @@ cannot stop the redirection. Ownership matters as well as the mode: a directory
 owned by another account is writable by that account even with mode `0755`
 (`settings_directory_is_private` in `src/settings/file_store/safety.rs` and
 `unsafe_settings_dir_report` in `src/settings/file_store/reports.rs`; tests
-`file_store_refuses_a_group_writable_settings_directory`,
-`settings_directory_is_private_refuses_a_directory_owned_by_another_account`,
-`directory_privacy_requires_the_effective_owner_and_no_group_or_other_write`, and
+`file_store_refuses_a_group_writable_settings_directory` in
+`src/settings/file_store/tests.rs`,
+`settings_directory_is_private_refuses_a_directory_owned_by_another_account` and
+`directory_privacy_requires_the_effective_owner_and_no_group_or_other_write` in
+`src/settings/file_store/tests/privacy.rs`, and
 `unsafe_settings_dir_report_names_the_directory_and_the_recovery` in
-`src/settings/file_store/tests.rs`). The check covers the whole path, not just the final
+`src/settings/file_store/tests/report_text.rs`). The check covers the whole path, not just the final
 directory: the textual ancestors must each be owned by this process's effective user or root and
 be unwritable by group or other accounts (or sticky, so those accounts cannot replace their
 entries), and the canonical target's ancestors must pass the same rule. A private final directory
@@ -3134,7 +3136,7 @@ that redirection; a link this account created through a safe tree is still follo
 (`path_is_private` in `src/settings/file_store/safety.rs`; tests
 `file_store_refuses_a_settings_path_through_a_group_writable_ancestor` and
 `an_owner_created_directory_link_in_a_private_tree_is_still_private` in
-`src/settings/file_store/tests.rs`). The listener's directory guard applies the same path check
+`src/settings/file_store/tests/privacy.rs`). The listener's directory guard applies the same path check
 before it binds. A bare relative settings name with no
 directory component — `NOSTALGIA_SETTINGS_PATH=settings.ini`, say — lives in
 the process's current directory, so that directory is checked exactly like an
@@ -3152,10 +3154,11 @@ directory but not this process — cannot redirect a later save; a link this
 account created is still followed (`settings_symlink_is_foreign` in `src/settings/file_store/safety.rs` and
 `foreign_settings_symlink_report` in `src/settings/file_store/reports.rs`; tests
 `a_settings_symlink_is_foreign_only_when_another_account_owns_it`,
-`a_settings_symlink_owned_by_a_foreign_directory_owner_is_still_foreign`,
-`file_store_still_saves_through_a_symlink_its_owner_created`, and
+`a_settings_symlink_owned_by_a_foreign_directory_owner_is_still_foreign`, and
+`file_store_still_saves_through_a_symlink_its_owner_created` in
+`src/settings/file_store/tests/privacy.rs`, and
 `foreign_settings_symlink_report_names_the_link_and_the_recovery` in
-`src/settings/file_store/tests.rs`). The follow stays inside the private tree
+`src/settings/file_store/tests/report_text.rs`). The follow stays inside the private tree
 the directory guard checked: a link this account created is followed one hop
 at a time, each relative target resolved against the directory holding the
 link that names it, and a target whose containing directory is not private is
@@ -3169,7 +3172,7 @@ the guard's hop cap is refused as invalid input rather than walked forever
 tests `file_store_refuses_a_settings_link_into_a_group_writable_target_directory`,
 `settings_link_target_directory_if_unsafe_resolves_relative_link_targets`, and
 `settings_link_target_directory_if_unsafe_refuses_a_chain_past_the_hop_cap`
-in `src/settings/file_store/tests.rs`). The load applies the same two guards
+in `src/settings/file_store/tests/privacy.rs`). The load applies the same two guards
 before it sweeps or reads, and checks the directory whether or not the file
 exists: a settings file (or one another account creates after a missing-file
 check) in a directory owned by another account or writable by group or other
@@ -3517,20 +3520,20 @@ arm those controls press.
 - `file_store_saves_and_loads_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store/tests.rs`)
 - `file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged` (in `src/settings/file_store/tests.rs`)
 - `file_store_refuses_a_group_writable_settings_directory` (in `src/settings/file_store/tests.rs`)
-- `file_store_refuses_a_settings_path_through_a_group_writable_ancestor` (in `src/settings/file_store/tests.rs`)
-- `file_store_refuses_a_settings_link_into_a_group_writable_target_directory` (in `src/settings/file_store/tests.rs`)
-- `an_owner_created_directory_link_in_a_private_tree_is_still_private` (in `src/settings/file_store/tests.rs`)
+- `file_store_refuses_a_settings_path_through_a_group_writable_ancestor` (in `src/settings/file_store/tests/privacy.rs`)
+- `file_store_refuses_a_settings_link_into_a_group_writable_target_directory` (in `src/settings/file_store/tests/privacy.rs`)
+- `an_owner_created_directory_link_in_a_private_tree_is_still_private` (in `src/settings/file_store/tests/privacy.rs`)
 - `a_listener_created_socket_directory_is_owner_only` (in `src/ipc/tests/socket_path.rs`)
 - `a_listener_refuses_a_socket_directory_other_accounts_can_write` (in `src/ipc/tests/socket_path.rs`)
 - `a_listener_refuses_a_socket_directory_other_accounts_can_search` (in `src/ipc/tests/socket_path.rs`)
 - `a_listener_refuses_a_socket_path_through_a_group_writable_ancestor` (in `src/ipc/tests/socket_path.rs`)
 - `a_client_refuses_a_socket_in_a_directory_another_account_can_control` (in `src/ipc/tests.rs`)
 - `two_launches_replacing_the_same_stale_socket_leave_one_live_listener` (in `src/ipc/tests.rs`)
-- `file_store_still_saves_through_a_symlink_its_owner_created` (in `src/settings/file_store/tests.rs`)
-- `a_settings_symlink_is_foreign_only_when_another_account_owns_it` (in `src/settings/file_store/tests.rs`)
-- `a_settings_symlink_owned_by_a_foreign_directory_owner_is_still_foreign` (in `src/settings/file_store/tests.rs`)
-- `settings_directory_is_private_refuses_a_directory_owned_by_another_account` (in `src/settings/file_store/tests.rs`)
-- `directory_privacy_requires_the_effective_owner_and_no_group_or_other_write` (in `src/settings/file_store/tests.rs`)
+- `file_store_still_saves_through_a_symlink_its_owner_created` (in `src/settings/file_store/tests/privacy.rs`)
+- `a_settings_symlink_is_foreign_only_when_another_account_owns_it` (in `src/settings/file_store/tests/privacy.rs`)
+- `a_settings_symlink_owned_by_a_foreign_directory_owner_is_still_foreign` (in `src/settings/file_store/tests/privacy.rs`)
+- `settings_directory_is_private_refuses_a_directory_owned_by_another_account` (in `src/settings/file_store/tests/privacy.rs`)
+- `directory_privacy_requires_the_effective_owner_and_no_group_or_other_write` (in `src/settings/file_store/tests/privacy.rs`)
 - `file_store_sweeps_a_stale_temp_file_left_by_a_killed_save` (in `src/settings/file_store/tests.rs`)
 - `the_sweep_covers_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store/tests.rs`)
 - `the_sweep_follows_a_symlink_to_the_targets_directory` (in `src/settings/file_store/tests.rs`)
