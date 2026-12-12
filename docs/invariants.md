@@ -268,10 +268,10 @@ base64url-decodes its canonical padding-free payload segment and takes the
 `results.songs` through `wire`'s `parse_catalog_search_envelope`.
 
 **Pinned by.**
-- `search_catalog_names_the_storefront_and_maps_the_catalog_envelope` (in `src/apple_music/rest/tests/library.rs`)
-- `search_catalog_returns_no_songs_when_the_results_carry_no_songs` (in `src/apple_music/rest/tests/library.rs`)
-- `valid_catalog_json_that_is_not_the_search_envelope_names_the_search_envelope` (in `src/apple_music/rest/tests/library.rs`)
-- `search_catalog_reports_a_transport_error_bare` (in `src/apple_music/rest/tests/library.rs`)
+- `search_catalog_names_the_storefront_and_maps_the_catalog_envelope` (in `src/apple_music/rest/tests/search.rs`)
+- `search_catalog_returns_no_songs_when_the_results_carry_no_songs` (in `src/apple_music/rest/tests/search.rs`)
+- `valid_catalog_json_that_is_not_the_search_envelope_names_the_search_envelope` (in `src/apple_music/rest/tests/search.rs`)
+- `search_catalog_reports_a_transport_error_bare` (in `src/apple_music/rest/tests/search.rs`)
 - `search_catalog_songs_queries_the_storefront_the_user_token_names` (in `src/apple_music/tests/browse_rest.rs`)
 - `search_catalog_songs_fails_without_a_session_and_never_touches_the_transport` (in `src/apple_music/tests/browse_rest.rs`)
 - `search_catalog_songs_fails_when_the_user_token_has_no_storefront_claim` (in `src/apple_music/tests/browse_rest.rs`)

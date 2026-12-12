@@ -53,5 +53,6 @@ mod playlist_reads;
 mod playlist_writes;
 mod recently_added;
 mod recently_played;
+mod search;
 mod song_attributes;
 mod transport;
