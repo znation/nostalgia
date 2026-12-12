@@ -493,14 +493,24 @@ async fn has_remembered_preview_answers_true_while_a_transition_holds_the_lock()
 // The backend refused the preview, so nothing may be left looking restartable:
 // `play_track` rolls `last_url` back alongside the state rollback, and a Play
 // afterwards goes through the library seam instead of replaying a URL that was
-// never loaded.
+// never loaded. The refusal follows a preview that was successfully remembered,
+// so the rollback must clear the previous URL too, not just the refused one.
 #[tokio::test]
 async fn a_rejected_preview_load_forgets_the_remembered_url() {
-    let (service, _state) =
-        service_with_audio(Arc::new(FailingAudio::failing_play()) as Arc<dyn AudioOutput>);
+    let audio = Arc::new(RejectingAudio::new(RejectedCommand::PlayAfterFirst));
+    let (service, _state) = service_with_audio(Arc::clone(&audio) as Arc<dyn AudioOutput>);
 
     service
         .play_track("song-1", Some(PREVIEW_URL), || true)
+        .await
+        .unwrap();
+    assert!(
+        service.has_remembered_preview(),
+        "the first preview is remembered before the refused one replaces it"
+    );
+
+    service
+        .play_track("song-2", Some(PREVIEW_URL), || true)
         .await
         .unwrap_err();
 
