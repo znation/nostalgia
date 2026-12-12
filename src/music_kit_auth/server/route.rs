@@ -99,11 +99,33 @@ fn handle_token(
     let mut state = None;
     let mut user_token = None;
     for (key, value) in form_pairs(&form) {
-        match key {
-            "state" => state = Some(percent_decode(value)),
-            "userToken" => user_token = Some(percent_decode(value)),
-            _ => {}
+        let (slot, field) = match key {
+            "state" => (&mut state, "state"),
+            "userToken" => (&mut user_token, "userToken"),
+            _ => continue,
+        };
+        let decoded = percent_decode(value);
+        // An identical repeat is the same field restated, like an identical
+        // repeated `Content-Length` header, and changes nothing. A conflicting
+        // repeat would make the callback's meaning depend on which copy came
+        // last, so it is refused like a wrong state: answered 400 and ignored,
+        // leaving the real callback to finish on a later connection.
+        if let Some(previous) = slot.as_ref() {
+            if *previous != decoded {
+                let _ = write_response(
+                    stream,
+                    400,
+                    "Bad Request",
+                    "text/plain; charset=utf-8",
+                    &format!(
+                        "The sign-in callback repeated the {field} field with different values."
+                    ),
+                );
+                return Connection::Continue;
+            }
+            continue;
         }
+        *slot = Some(decoded);
     }
 
     let matches = state

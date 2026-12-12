@@ -7225,6 +7225,10 @@ browser's `POST /token` callback behind it:
   platform chooses which kind to report) — does not end the flow: the accept loop retries it within
   the pass, up to `MAX_ACCEPTS_PER_PASS`, instead of returning it. Only a failure of the listener
   itself is returned.
+- A callback body that repeats `state` or `userToken` with a different value is answered 400 and
+  ignored, like a wrong state: an ambiguous repeat cannot decide whether the sign-in succeeds, and
+  a local client cannot end a flow by racing a second copy into it. An identical repeat is
+  accepted, like an identical repeated `Content-Length` header.
 - The loopback listener the flow binds is only ever bound by the browser sign-in flow
   (`authorize`), and the seeded relaunch never reaches it: `init_service`'s reseed arm validates
   the saved token pair and stores the session outright, so a launch that reuses its saved
@@ -7241,6 +7245,10 @@ failure; its `accept_error_is_transient` check retries `Interrupted`, `Connectio
 `ConnectionReset` and returns every other error. `http::RequestReader` owns a non-blocking socket
 and parses the request from the bytes received so far, so polling a silent peer reports "nothing
 yet" instead of waiting for it; `serve_pending` drops a connection whose budget is spent.
+`handle_token` in `src/music_kit_auth/server/route.rs` decodes each callback field once and
+compares it with an earlier copy before the nonce check: an identical repeat is skipped, while a
+differing repeat is answered 400 and returns `Connection::Continue`, the same non-terminal path a
+wrong state takes.
 The request parser refuses any `Transfer-Encoding`, since it does not decode transfer codings
 and must not interpret the body using a competing `Content-Length` boundary. It refuses a
 malformed `Content-Length` instead of treating an ambiguous body boundary as an empty body: the
@@ -7272,6 +7280,9 @@ control character.
 - `an_expired_connection_is_dropped_even_when_its_request_has_arrived` (in `src/music_kit_auth/tests/server.rs`)
 - `a_transient_accept_failure_is_retried_instead_of_ending_the_flow` (in `src/music_kit_auth/tests/server.rs`)
 - `a_listener_failure_is_returned_instead_of_being_retried` (in `src/music_kit_auth/tests/server.rs`)
+- `authorize_ignores_a_callback_that_repeats_state_with_conflicting_values` (in `src/music_kit_auth/tests/authorize.rs`)
+- `authorize_ignores_a_callback_that_repeats_user_token_with_conflicting_values` (in `src/music_kit_auth/tests/authorize.rs`)
+- `authorize_accepts_identical_repeats_of_a_callback_field` (in `src/music_kit_auth/tests/authorize.rs`)
 - `the_reader_reports_a_partial_request_as_incomplete` (in `src/music_kit_auth/tests/http_request.rs`)
 - `the_reader_preserves_a_partial_body_between_polls` (in `src/music_kit_auth/tests/http_request.rs`)
 - `the_reader_finds_a_header_terminator_split_across_polls` (in `src/music_kit_auth/tests/http_request.rs`)

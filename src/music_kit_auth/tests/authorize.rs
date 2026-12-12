@@ -219,6 +219,76 @@ fn authorize_ignores_a_callback_with_the_wrong_state() {
 }
 
 #[test]
+fn authorize_ignores_a_callback_that_repeats_state_with_conflicting_values() {
+    // A conflicting second `state` must not make the callback depend on which
+    // copy came last: a wrong-state copy after the correct one would otherwise
+    // be refused, and a correct copy after a wrong one would otherwise sign in.
+    // The ambiguous request is answered 400 and ignored like a wrong state, so
+    // the real callback still completes the flow.
+    let repeated = response_to_probe(|_port, state| {
+        callback_request(&format!(
+            "state=not-the-nonce&state={state}&userToken={SAMPLE_USER_TOKEN}"
+        ))
+    });
+    assert!(
+        repeated.starts_with("HTTP/1.1 400"),
+        "a conflicting repeated state should be rejected with 400, got: {repeated}"
+    );
+    assert!(
+        repeated.contains("repeated the state field"),
+        "the body should name the repeated field, got: {repeated}"
+    );
+}
+
+#[test]
+fn authorize_ignores_a_callback_that_repeats_user_token_with_conflicting_values() {
+    // A second, different `userToken` must not turn the callback's outcome
+    // into whichever copy came last (which the old last-wins parse would have
+    // made terminal). It is answered 400 and ignored, so the real callback
+    // still completes the flow.
+    let repeated = response_to_probe(|_port, state| {
+        callback_request(&format!(
+            "state={state}&userToken={SAMPLE_USER_TOKEN}&userToken=aaa.bbb.cc!"
+        ))
+    });
+    assert!(
+        repeated.starts_with("HTTP/1.1 400"),
+        "a conflicting repeated user token should be rejected with 400, got: {repeated}"
+    );
+    assert!(
+        repeated.contains("repeated the userToken field"),
+        "the body should name the repeated field, got: {repeated}"
+    );
+}
+
+#[test]
+fn authorize_accepts_identical_repeats_of_a_callback_field() {
+    // An identical repeat restates the same value, like an identical repeated
+    // Content-Length header, so it is accepted rather than refused.
+    let observed = Arc::new(Mutex::new(String::new()));
+    let observed_for_flow = Arc::clone(&observed);
+    let (opener, handles) = background(move |port, state| {
+        *observed_for_flow.lock().expect("observed lock") = request(
+            port,
+            &callback_request(&format!(
+                "state={state}&state={state}&userToken={SAMPLE_USER_TOKEN}&userToken={SAMPLE_USER_TOKEN}"
+            )),
+        );
+    });
+
+    let session = authorize_with_timeout(SAMPLE_DEVELOPER_TOKEN, &opener, Duration::from_secs(5))
+        .expect("identical repeated fields are accepted");
+    join_all(&handles);
+
+    assert_eq!(session.user_token, SAMPLE_USER_TOKEN);
+    let response = observed.lock().expect("observed lock").clone();
+    assert!(
+        response.starts_with("HTTP/1.1 200"),
+        "an identical repeated field should not be refused, got: {response}"
+    );
+}
+
+#[test]
 fn authorize_rejects_a_callback_with_an_empty_user_token() {
     let error = authorize_with_flow(|port, state| {
         let _ = request(port, &token_request(&state, ""));

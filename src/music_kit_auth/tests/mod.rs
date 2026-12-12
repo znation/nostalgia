@@ -127,7 +127,11 @@ fn join_all(handles: &OpenerHandles) {
 
 /// A `POST /token` request carrying `state` and `userToken`.
 fn token_request(state: &str, user_token: &str) -> String {
-    let body = format!("state={state}&userToken={user_token}");
+    callback_request(&format!("state={state}&userToken={user_token}"))
+}
+
+/// A `POST /token` request carrying `body` as its form-urlencoded body.
+fn callback_request(body: &str) -> String {
     format!(
         "POST /token HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\n\r\n{body}",
         body.len()
