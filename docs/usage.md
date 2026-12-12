@@ -604,14 +604,13 @@ queries then read your Apple Music library through the REST API, and fall back t
 sample library when it is unset. The settings file also saves the last successful sign-in's token
 in a `music_kit_user_token=` line, and a later launch that has a saved token plus the environment
 variable reuses that sign-in — no browser, no sign-in page, and the first library fetch is already
-the signed-in one. A blank, malformed, or stale saved token (one Apple Music has stopped
-answering) is ignored or fails over exactly like the unset case: the sign-in page opens again on a
-stale or malformed one, and the saved line is left alone until a fresh browser sign-in overwrites
+the signed-in one. A blank or malformed saved token is ignored exactly like the unset case: the
+sign-in page opens again, and the saved line is left alone until a fresh browser sign-in overwrites
 it or the Preferences panel's `Sign out` row clears it. When the saved line is the one at fault the launch says so on stdout — `Apple Music could not
 reuse the saved sign-in: the user token must be a three-segment base64url JWT, but ...; the sign-in
 page will open again` — so a relaunch that suddenly shows the sign-in page again names the
 `music_kit_user_token=` line instead of looking like a first run (a token Apple Music merely
-rejects is well-formed, so that case still prints no line). Once a stale token does seed a session, its queries are not answered by the sample library — 
+rejects is well-formed, so that case still prints no line). A stale-but-well-formed one (Apple Music has stopped answering it) seeds a session instead, so its queries are not answered by the sample library —
 they reach Apple Music and fail with a browse-panel failure report naming the rejected sign-in
 ("Apple Music rejected the signed-in request — use the Sign in again button to re-authenticate")
 together with a `Sign in again` button drawn under that report on every browse level. Pressing

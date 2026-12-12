@@ -509,6 +509,10 @@ mod tests {
     // recovery — signing in again — because the message alone reads like any
     // other REST failure with no hint the stored token went stale. The full
     // format is pinned here so the hint's wording and placement cannot drift.
+    // The hint is spelled out as a literal rather than interpolating
+    // `AUTH_RECOVERY_HINT`: expecting the production constant would pass no
+    // matter how the user-visible sentence was reworded, leaving the wording
+    // free to drift.
     #[test]
     fn an_auth_error_report_appends_the_sign_in_hint() {
         let report = fetch_failure_report(
@@ -517,11 +521,9 @@ mod tests {
         );
         assert_eq!(
             report,
-            format!(
-                "music-library fetch failed (loading favorite artists): \
-                 HTTP 401 Unauthorized: Invalid developer token\
-                 {AUTH_RECOVERY_HINT}"
-            )
+            "music-library fetch failed (loading favorite artists): \
+             HTTP 401 Unauthorized: Invalid developer token; Apple Music rejected the \
+             signed-in request — sign in again and restart the player"
         );
     }
 
