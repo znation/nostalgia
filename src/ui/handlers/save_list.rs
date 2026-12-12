@@ -22,7 +22,7 @@ use crate::music_error::AppleMusicErrorKind;
 use crate::settings::SavedPlaylist;
 use crate::timeout::with_timeout;
 use crate::ui::browse::BrowseList;
-use crate::ui::loading::{FETCH_TIMEOUT, RequestGeneration, fetch_timeout_report};
+use crate::ui::loading::{FETCH_TIMEOUT, RequestGeneration, fetch_timeout_report, query_into};
 use crate::ui::naming;
 use crate::ui::views::{
     ADD_TO_LIST_INPUT_ID, SAVE_LIST_INPUT_ID, SAVE_LIST_NO_SUCH_NOTE, SAVE_LIST_SYNC_AUTH_NOTE,
@@ -262,10 +262,10 @@ pub(in crate::ui) fn sync_into(
     name: String,
     song_ids: Vec<String>,
 ) -> Task<Message> {
-    let service = service.clone();
     let request_name = name.clone();
-    Task::perform(
-        async move { service.create_playlist(&request_name, &song_ids).await },
+    query_into(
+        service,
+        move |service| async move { service.create_playlist(&request_name, &song_ids).await },
         move |result| Message::SaveListSynced {
             epoch,
             name,
@@ -337,10 +337,10 @@ pub(in crate::ui) fn save_list_synced(
     }
     match replacement {
         Some((name, old_id)) => {
-            let service = player.apple_music_service.clone();
             let delete_id = old_id.clone();
-            Task::perform(
-                async move { service.delete_playlist(&delete_id).await },
+            query_into(
+                &player.apple_music_service,
+                move |service| async move { service.delete_playlist(&delete_id).await },
                 move |result| Message::SaveListOldCopyRemoved {
                     name,
                     old_id,
@@ -404,10 +404,10 @@ pub(in crate::ui) fn append_into(
     playlist_id: String,
     song_id: String,
 ) -> Task<Message> {
-    let service = service.clone();
     let request_song_id = song_id.clone();
-    Task::perform(
-        async move {
+    query_into(
+        service,
+        move |service| async move {
             service
                 .add_playlist_tracks(&playlist_id, std::slice::from_ref(&request_song_id))
                 .await
@@ -460,9 +460,9 @@ pub(in crate::ui) fn rename_remote(
     playlist_id: String,
     new_name: String,
 ) -> Task<Message> {
-    let service = service.clone();
-    Task::perform(
-        async move { service.rename_playlist(&playlist_id, &new_name).await },
+    query_into(
+        service,
+        move |service| async move { service.rename_playlist(&playlist_id, &new_name).await },
         move |result| Message::SavedListRenamed { name, result },
     )
 }
