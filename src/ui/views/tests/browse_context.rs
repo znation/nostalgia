@@ -31,6 +31,8 @@ fn context_element(
         saved_playlist_selected.then_some(SavedListActions {
             can_move_up: true,
             can_move_down: true,
+            can_move_to_top: true,
+            can_move_to_bottom: true,
         }),
         saved_lists_exist,
     )
@@ -60,6 +62,8 @@ fn expected_labels(
         saved_playlist_selected.then_some(SavedListActions {
             can_move_up: true,
             can_move_down: true,
+            can_move_to_top: true,
+            can_move_to_bottom: true,
         }),
         saved_lists_exist,
     )
@@ -158,6 +162,8 @@ fn a_selected_saved_playlist_draws_its_list_rows() {
             "Rename list",
             "Move list up",
             "Move list down",
+            "Move list to top",
+            "Move list to bottom",
             "Delete list",
             "Sort",
             "Reload",
@@ -171,6 +177,8 @@ fn a_selected_saved_playlist_draws_its_list_rows() {
         "Rename list",
         "Move list up",
         "Move list down",
+        "Move list to top",
+        "Move list to bottom",
         "Delete list",
     ] {
         assert_eq!(
@@ -196,7 +204,12 @@ fn a_selected_saved_playlist_draws_its_list_rows() {
         !capture.texts().any(|text| text == "Delete list"),
         "a library playlist row must draw no Delete list row"
     );
-    for label in ["Move list up", "Move list down"] {
+    for label in [
+        "Move list up",
+        "Move list down",
+        "Move list to top",
+        "Move list to bottom",
+    ] {
         assert!(
             !capture.texts().any(|text| text == label),
             "a library playlist row must draw no {label} row"
@@ -211,6 +224,8 @@ fn move_rows_draw_only_for_a_side_with_a_stored_neighbour() {
         Some(SavedListActions {
             can_move_up,
             can_move_down,
+            can_move_to_top: false,
+            can_move_to_bottom: false,
         })
     };
     for (can_move_up, can_move_down, expected) in [

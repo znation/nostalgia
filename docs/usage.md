@@ -252,15 +252,20 @@ follows the ordinary rule. `Save list` appears on all three song lists (`Songs`,
 the shared `Songs` list's alone, and no other level draws them. When at least one saved list exists, `Add to list` follows
 `Save list` on those same three song levels and opens the append panel described below, and `Add all
 to list` follows `Add to list`; with no saved list both rows are absent, so the menu never offers an
-append with nowhere to go. The selected row itself also offers `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom` between `Add all to list` and `Sort`: each row appears only when that move would change the row order, so a to-edge row is absent when the one-place row already reaches the same edge. Choosing one closes the menu and moves the selected row exactly like Alt+Up, Alt+Down, Alt+Shift+Up, or Alt+Shift+Down — keeping the row selected and revealed, reordering no other list, and leaving the view, search, and playback unchanged; a move in a saved list's songs shown in stored order also rewrites that list's stored order, as the row-move rules below describe. The Playlists level also offers `Rename list`, `Move list up`, `Move list down`, and `Delete
-list` on a saved list's row — one of the saved lists below the library's playlists — and not on a
-library playlist row: `Rename list` opens the naming panel prefilled with that list's stored name,
-`Move list up` and `Move list down` swap it with the neighbouring saved list in stored order,
-keep it selected, and persist the new order, while `Delete list` closes the menu and removes
-exactly that saved list and its Playlists row and persists the shortened list; the move rows are
-absent at the first and last saved list, with a lone saved list, and while the Playlists rows are
-sorted, reversed, shuffled, or row-moved. None of these sends anything to Apple Music, and a row
-whose list is not saved locally is offered none of them; a saved list's row keeps its `Move list up`/`Move list down` rows and draws none of the generic row moves. Choosing a row closes the menu and does exactly what pressing that
+append with nowhere to go. The selected row itself also offers `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom` between `Add all to list` and `Sort`: each row appears only when that move would change the row order, so a to-edge row is absent when the one-place row already reaches the same edge. Choosing one closes the menu and moves the selected row exactly like Alt+Up, Alt+Down, Alt+Shift+Up, or Alt+Shift+Down — keeping the row selected and revealed, reordering no other list, and leaving the view, search, and playback unchanged; a move in a saved list's songs shown in stored order also rewrites that list's stored order, as the row-move rules below describe. The Playlists level also offers `Rename list`, `Move list up`, `Move list down`, `Move list to
+top`, `Move list to bottom`, and `Delete list` on a saved list's row — one of the saved lists below
+the library's playlists — and not on a library playlist row: `Rename list` opens the naming panel
+prefilled with that list's stored name, `Move list up` and `Move list down` swap it with the
+neighbouring saved list in stored order and keep it selected, `Move list to top` and `Move list to
+bottom` move it to the first or last stored position, shift the lists they pass one place the other
+way, and keep it selected, and each move persists the new order, while `Delete list` closes the
+menu and removes exactly that saved list and its Playlists row and persists the shortened list;
+these rows appear only while the Playlists rows are in stored order, the one-place rows are absent
+at the first and last saved list, and a to-edge row is absent when the one-place row already
+reaches that edge, so a lone saved list draws none of the four moves and all are absent while the
+Playlists rows are sorted, reversed, shuffled, or row-moved. None of these sends anything to Apple
+Music, and a row whose list is not saved locally is offered none of them; a saved list's row keeps
+its move-list rows and draws none of the generic row moves. Choosing a row closes the menu and does exactly what pressing that
 button does — `Open` opens the row you right-clicked (playing the song on a song list, drilling in
 elsewhere, and loading a playlist without starting playback), `Play artist` on `Artists` loads every
 song of that artist's albums in album order into the Songs view and starts its first song; Back
@@ -277,7 +282,7 @@ album level loads that album's songs into the Songs view and opens the `ADD TO L
 every song in album order without starting playback, `File info` opens the File info panel for that row's song with playback unchanged,
 `Sort` opens the Sort panel over the same list without reordering anything, `Save list` opens the
 naming panel, `Add to list` opens the append panel for the row you right-clicked, `Add all to list`
-opens it with every song the list draws in showing order, `Rename list` opens that panel prefilled with the saved list's name, `Move list up` and `Move list down` swap the saved list with its stored neighbour, `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom` move the selected row like their Alt chords, `Delete list`
+opens it with every song the list draws in showing order, `Rename list` opens that panel prefilled with the saved list's name, `Move list up` and `Move list down` swap the saved list with its stored neighbour, `Move list to top` and `Move list to bottom` move it to the first or last stored position, `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom` move the selected row like their Alt chords, `Delete list`
 removes that saved list and its row, `Remove` drops the right-clicked row, `Crop` keeps only the right-clicked row, `Clear` empties the list, `Remove duplicates` keeps the first copy of each song, `Reload`
 refetches the library and returns to Artists — and each action keeps its own rules, so `Save list` over
 a loading list opens nothing. The right press itself plays and fetches nothing and changes no view: it
@@ -994,7 +999,8 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--file-info`,
 `--remove-selected`, `--play-album`, `--play-artist`, `--play-group`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--crop`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
-`--move-list-down`, `--delete-list`, `--move-selection-up`,
+`--move-list-down`, `--move-list-to-top`, `--move-list-to-bottom`, `--delete-list`,
+`--move-selection-up`,
 `--move-selection-down`, `--select-row <row>`, `--open-selected`,
 `--open-browse-context`, `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`,
 `--scroll-page-down`, `--view <name>`, `--preferences`,
@@ -1059,10 +1065,13 @@ list's stored order and, when mirrored, replaces its Apple Music copy, exactly a
 rules above describe, and a no-op without a selection, at the edge the
 move would pass, or on a loading or failed list, `move-list-up`/`move-list-down` swap the selected
 saved list with its stored neighbour exactly like the Playlists context menu's `Move list up` and
-`Move list down` rows: one-shot and local, keeping the moved list selected at its new row and
-persisting the new `user_playlist=` order, and a no-op off the Playlists view, on a library
-playlist row, at the edge the move would pass, with a lone saved list, or when the Playlists
-rows are not in stored order, `delete-list` removes the selected saved list and its Playlists
+`Move list down` rows, and `move-list-to-top`/`move-list-to-bottom` move it to the first or last
+stored position, shift the lists they pass, and keep it selected like the menu's matching rows:
+one-shot and local, keeping the moved list selected at its new row and persisting the new
+`user_playlist=` order, and a no-op off the Playlists view, on a library playlist row, already at
+the requested edge, with a lone saved list, or when the Playlists rows are not in stored order
+(though a to-top move from index 1 and a to-bottom move from the next-to-last position still
+change the order, because only a one-place move already reaches those edges), `delete-list` removes the selected saved list and its Playlists
 row exactly like the context menu's `Delete list`: one-shot and local, persisting the shortened
 `user_playlist=` lines and dropping the deleted list's recorded remote id, touching no Apple
 Music playlist, and a no-op off the Playlists view, on a library playlist row, with no
@@ -1284,7 +1293,7 @@ spaces and punctuation, so a query with spaces must be one quoted argument.
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
 `last-track`, `back-10`, `forward-10`, `remove-selected`, `play-album`, `play-artist`, `play-group`, `play-next`, `remove-all`, `remove-duplicates`, `crop`, `reverse-browse`,
 `randomize-browse`, `move-row-up`, `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
-`move-list-up`, `move-list-down`, `delete-list`,
+`move-list-up`, `move-list-down`, `move-list-to-top`, `move-list-to-bottom`, `delete-list`,
 `move-selection-up`, `move-selection-down`, `volume-up`, `volume-down`, `balance-left`,
 `balance-right`, `open-selected`, `open-browse-context`, `scroll-top`, `scroll-bottom`,
 `scroll-page-up`, `scroll-page-down`, `back`, and

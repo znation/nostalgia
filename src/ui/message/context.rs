@@ -103,6 +103,17 @@ pub(crate) enum BrowseContextAction {
     /// Only drawn for a saved-list row that has a later neighbour while the
     /// Playlists rows are in stored order.
     MoveListDown,
+    /// Move the saved song list the menu was opened on to the first stored
+    /// position: publishes [`super::Message::MoveSelectedSavedListToTop`]. Only
+    /// drawn for a saved-list row more than one place from that edge while the
+    /// Playlists rows are in stored order, because the one-place row already
+    /// reaches an adjacent edge.
+    MoveListToTop,
+    /// Move the saved song list the menu was opened on to the last stored
+    /// position: publishes [`super::Message::MoveSelectedSavedListToBottom`].
+    /// Only drawn for a saved-list row more than one place from that edge while
+    /// the Playlists rows are in stored order.
+    MoveListToBottom,
     /// Remove the saved song list the menu was opened on, and its Playlists
     /// row: publishes [`super::Message::DeleteSelectedSavedList`]. Only drawn
     /// for a selected saved-list sentinel row.

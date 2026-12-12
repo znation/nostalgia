@@ -157,6 +157,8 @@ pub(super) fn apply_overlays<'a>(
                 SavedListActions {
                     can_move_up: in_order && index > 0,
                     can_move_down: in_order && index + 1 < player.saved_playlists.len(),
+                    can_move_to_top: in_order && index > 1,
+                    can_move_to_bottom: in_order && index + 2 < player.saved_playlists.len(),
                 }
             });
         let row_move = if saved_list.is_some() {

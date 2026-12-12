@@ -213,16 +213,25 @@ fn the_close_row_and_escape_close_the_menu_without_running_an_action() {
 
 #[test]
 fn context_rows_for_lists_each_levels_actions() {
-    let saved_list = |can_move_up: bool, can_move_down: bool| {
+    let saved_list = |can_move_up: bool,
+                      can_move_down: bool,
+                      can_move_to_top: bool,
+                      can_move_to_bottom: bool| {
         Some(handlers::browse::context::SavedListActions {
             can_move_up,
             can_move_down,
+            can_move_to_top,
+            can_move_to_bottom,
         })
     };
     let actions = |view: &CurrentView, saved: bool| -> Vec<BrowseContextAction> {
         handlers::browse::context::context_rows_for(
             view,
-            if saved { saved_list(true, true) } else { None },
+            if saved {
+                saved_list(true, true, true, true)
+            } else {
+                None
+            },
             false,
             false,
             None,
@@ -271,7 +280,11 @@ fn context_rows_for_lists_each_levels_actions() {
     let actions_with_lists = |view: &CurrentView, saved: bool| -> Vec<BrowseContextAction> {
         handlers::browse::context::context_rows_for(
             view,
-            if saved { saved_list(true, true) } else { None },
+            if saved {
+                saved_list(true, true, true, true)
+            } else {
+                None
+            },
             true,
             false,
             None,
@@ -614,6 +627,8 @@ fn row_move_rows_follow_the_selection_and_edges() {
     let saved_list = Some(handlers::browse::context::SavedListActions {
         can_move_up: true,
         can_move_down: true,
+        can_move_to_top: true,
+        can_move_to_bottom: true,
     });
     let rows = handlers::browse::context::context_rows_for(
         &CurrentView::Playlists,
@@ -910,14 +925,36 @@ fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
         .map(|row| row.action)
         .collect()
     };
-    let saved_list = |can_move_up: bool, can_move_down: bool| {
+    let saved_list = |can_move_up: bool,
+                      can_move_down: bool,
+                      can_move_to_top: bool,
+                      can_move_to_bottom: bool| {
         Some(handlers::browse::context::SavedListActions {
             can_move_up,
             can_move_down,
+            can_move_to_top,
+            can_move_to_bottom,
         })
     };
+    // Alpha (index 0 of four) reaches neither earlier edge; Beta has an earlier
+    // neighbour and two later lists; Gamma has a later neighbour and two
+    // earlier lists; Delta (index 3) reaches neither later edge.
     assert_eq!(
-        actions(saved_list(true, true)),
+        actions(saved_list(false, true, false, true)),
+        [
+            BrowseContextAction::Open,
+            BrowseContextAction::PlayList,
+            BrowseContextAction::AddListToList,
+            BrowseContextAction::RenameList,
+            BrowseContextAction::MoveListDown,
+            BrowseContextAction::MoveListToBottom,
+            BrowseContextAction::DeleteList,
+            BrowseContextAction::Sort,
+            BrowseContextAction::Reload,
+        ]
+    );
+    assert_eq!(
+        actions(saved_list(true, true, false, true)),
         [
             BrowseContextAction::Open,
             BrowseContextAction::PlayList,
@@ -925,39 +962,43 @@ fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
             BrowseContextAction::RenameList,
             BrowseContextAction::MoveListUp,
             BrowseContextAction::MoveListDown,
+            BrowseContextAction::MoveListToBottom,
             BrowseContextAction::DeleteList,
             BrowseContextAction::Sort,
             BrowseContextAction::Reload,
         ]
     );
     assert_eq!(
-        actions(saved_list(false, true)),
-        [
-            BrowseContextAction::Open,
-            BrowseContextAction::PlayList,
-            BrowseContextAction::AddListToList,
-            BrowseContextAction::RenameList,
-            BrowseContextAction::MoveListDown,
-            BrowseContextAction::DeleteList,
-            BrowseContextAction::Sort,
-            BrowseContextAction::Reload,
-        ]
-    );
-    assert_eq!(
-        actions(saved_list(true, false)),
+        actions(saved_list(true, true, true, false)),
         [
             BrowseContextAction::Open,
             BrowseContextAction::PlayList,
             BrowseContextAction::AddListToList,
             BrowseContextAction::RenameList,
             BrowseContextAction::MoveListUp,
+            BrowseContextAction::MoveListDown,
+            BrowseContextAction::MoveListToTop,
             BrowseContextAction::DeleteList,
             BrowseContextAction::Sort,
             BrowseContextAction::Reload,
         ]
     );
     assert_eq!(
-        actions(saved_list(false, false)),
+        actions(saved_list(true, false, true, false)),
+        [
+            BrowseContextAction::Open,
+            BrowseContextAction::PlayList,
+            BrowseContextAction::AddListToList,
+            BrowseContextAction::RenameList,
+            BrowseContextAction::MoveListUp,
+            BrowseContextAction::MoveListToTop,
+            BrowseContextAction::DeleteList,
+            BrowseContextAction::Sort,
+            BrowseContextAction::Reload,
+        ]
+    );
+    assert_eq!(
+        actions(saved_list(false, false, false, false)),
         [
             BrowseContextAction::Open,
             BrowseContextAction::PlayList,
@@ -995,7 +1036,7 @@ fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
     ] {
         let rows: Vec<BrowseContextAction> = handlers::browse::context::context_rows_for(
             &view,
-            saved_list(true, true),
+            saved_list(true, true, true, true),
             false,
             false,
             None,
@@ -1007,6 +1048,14 @@ fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
         assert!(!rows.contains(&BrowseContextAction::MoveListUp), "{view:?}");
         assert!(
             !rows.contains(&BrowseContextAction::MoveListDown),
+            "{view:?}"
+        );
+        assert!(
+            !rows.contains(&BrowseContextAction::MoveListToTop),
+            "{view:?}"
+        );
+        assert!(
+            !rows.contains(&BrowseContextAction::MoveListToBottom),
             "{view:?}"
         );
         assert!(!rows.contains(&BrowseContextAction::DeleteList), "{view:?}");

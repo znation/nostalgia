@@ -123,6 +123,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::MoveRowToBottom,
         Command::MoveListUp,
         Command::MoveListDown,
+        Command::MoveListToTop,
+        Command::MoveListToBottom,
         Command::DeleteList,
         Command::MoveSelectionUp,
         Command::MoveSelectionDown,
@@ -478,6 +480,14 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::MoveListDown.message(),
         Message::MoveSelectedSavedListDown
+    ));
+    assert!(matches!(
+        Command::MoveListToTop.message(),
+        Message::MoveSelectedSavedListToTop
+    ));
+    assert!(matches!(
+        Command::MoveListToBottom.message(),
+        Message::MoveSelectedSavedListToBottom
     ));
     assert!(matches!(
         Command::DeleteList.message(),
@@ -1463,6 +1473,8 @@ fn an_unknown_or_malformed_line_is_refused() {
         "move-row-to-bottom now",
         "move-list-up now",
         "move-list-down now",
+        "move-list-to-top now",
+        "move-list-to-bottom now",
         "delete-list now",
         "move-selection-up now",
         "move-selection-down now",
@@ -1577,6 +1589,14 @@ fn an_accepted_reply_is_not_a_refusal() {
     );
     assert_eq!(refusal("ok move-list-up\n", &Command::MoveListUp), None);
     assert_eq!(refusal("ok move-list-down\n", &Command::MoveListDown), None);
+    assert_eq!(
+        refusal("ok move-list-to-top\n", &Command::MoveListToTop),
+        None
+    );
+    assert_eq!(
+        refusal("ok move-list-to-bottom\n", &Command::MoveListToBottom),
+        None
+    );
     assert_eq!(refusal("ok delete-list\n", &Command::DeleteList), None);
     assert_eq!(refusal("ok open-selected\n", &Command::OpenSelected), None);
     assert_eq!(

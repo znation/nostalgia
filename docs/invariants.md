@@ -1244,23 +1244,32 @@ row already reaches that edge. They map to `Message::MoveSelectedRowUp` ,
 commands publish. `screen::overlay::apply_overlays` passes `None` for them when
 `selected_saved_list` names a saved-list sentinel, so its persistent `Move list up` /
 `Move list down` rows never share the menu with the generic row moves. `Rename list` ,
-`Move list up` , `Move list down` , and `Delete list` appear only on the Playlists level when the
-right-pressed row is a saved list's sentinel ( `row.id == SAVED_PLAYLIST_ROW_ID` ); a library
-playlist row and every other level draw no such row. `screen::overlay::apply_overlays` builds the
-menu's `SavedListActions` from `handlers::save_list::selected_saved_list` and
-`BrowseList::in_library_order` : `Rename list` and `Delete list` always appear for that sentinel,
-`Move list up` only while the rows are in stored order and the list has an earlier neighbour, and
-`Move list down` only while they are in stored order and it has a later neighbour. `Rename list`
+`Move list up` , `Move list down` , `Move list to top` , `Move list to bottom` , and `Delete list`
+appear only on the Playlists level when the right-pressed row is a saved list's sentinel
+( `row.id == SAVED_PLAYLIST_ROW_ID` ); a library playlist row and every other level draw no such
+row. `screen::overlay::apply_overlays` builds the menu's `SavedListActions` from
+`handlers::save_list::selected_saved_list` and `BrowseList::in_library_order` : `Rename list` and
+`Delete list` always appear for that sentinel, `Move list up` only while the rows are in stored
+order and the list has an earlier neighbour, `Move list down` only while they are in stored order
+and it has a later neighbour, `Move list to top` only while they are in stored order and the list
+is more than one place from the start ( `index > 1` ), and `Move list to bottom` only while they
+are in stored order and it is more than one place from the end ( `index + 2 < len` ), because the
+one-place row already reaches an adjacent edge. `Rename list`
 maps to `Message::RenameSelectedSavedList` , which opens the naming panel in rename mode prefilled
 with that list's stored name; its handler re-checks the Playlists view, the selected row, its
 sentinel id, and that a saved list still carries the row's name, so a stale row or another view
-changes nothing. `Move list up` and `Move list down` map to `Message::MoveSelectedSavedListUp` and
-`Message::MoveSelectedSavedListDown` , the same messages the remote `move-list-up` and
-`move-list-down` commands deliver; `handlers::save_list::move_selected_saved_list` re-checks the
-same saved-row state and the stored-order gate, swaps the two `SavedPlaylist` entries, rebuilds the
-sentinel rows through `refresh_saved_playlist_rows` , and re-selects the moved row at its new index.
-It schedules no fetch, Apple Music request, playback, or view change, and the shared persist sweep
-stores the new `user_playlist=` order. `Delete list` maps to `Message::DeleteSelectedSavedList` ,
+changes nothing. `Move list up` , `Move list down` , `Move list to top` , and `Move list to bottom`
+map to `Message::MoveSelectedSavedListUp` , `Message::MoveSelectedSavedListDown` ,
+`Message::MoveSelectedSavedListToTop` , and `Message::MoveSelectedSavedListToBottom` , the same
+messages the remote `move-list-up` , `move-list-down` , `move-list-to-top` , and
+`move-list-to-bottom` commands deliver; `handlers::save_list::move_selected_saved_list` re-checks
+the same saved-row state and the stored-order gate, takes its `SavedListMove` destination (the
+neighbouring index for `Up`/`Down`, `0` for `Top`, `len - 1` for `Bottom`), no-ops when that
+destination is the current index, rotates the stored slice between the two positions one step so
+the lists it passes keep their relative order, rebuilds the sentinel rows through
+`refresh_saved_playlist_rows` , and re-selects the moved row at its new index. It schedules no
+fetch, Apple Music request, playback, or view change, and the shared persist sweep stores the new
+`user_playlist=` order. `Delete list` maps to `Message::DeleteSelectedSavedList` ,
 the same message the remote `delete-list` command delivers, whose handler re-checks the Playlists
 view, the selected row, its sentinel id, and that a saved list still carries the row's name, so a
 stale row or another view changes nothing. It removes exactly that saved list and its row through
@@ -1340,6 +1349,9 @@ side.
 - `add_list_to_list_is_a_noop_off_playlists_on_a_library_row_with_no_selection_or_for_an_empty_list` (in `src/ui/tests/add_to_list_tests.rs`)
 - `a_selected_saved_playlist_draws_its_list_rows` (in `src/ui/views/tests/browse_context.rs`)
 - `move_selected_saved_list_swaps_neighbours_and_keeps_the_moved_row_selected` (in `src/ui/tests/save_list_tests.rs`)
+- `move_selected_saved_list_to_edges_shifts_and_reselects` (in `src/ui/tests/save_list_tests.rs`)
+- `remote_move_list_to_edge_commands_shift_and_reselect` (in `src/ui/tests/save_list_tests.rs`)
+- `remote_move_list_to_edge_commands_are_noops_off_playlists_at_edges_and_out_of_order` (in `src/ui/tests/save_list_tests.rs`)
 - `move_selected_saved_list_is_a_noop_without_a_neighbour_or_in_stored_order` (in `src/ui/tests/save_list_tests.rs`)
 - `delete_selected_saved_list_removes_the_row_and_the_saved_entry` (in `src/ui/tests/save_list_tests.rs`)
 - `delete_selected_saved_list_is_a_noop_off_the_playlists_view_or_without_a_saved_selection` (in `src/ui/tests/save_list_tests.rs`)
@@ -5490,14 +5502,19 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   selected row exists, its id is `SAVED_PLAYLIST_ROW_ID`, and a saved list still carries the
   row's name; a library playlist row, no selection, or another view changes nothing. It
   schedules no work and opens no panel, and the shared persist sweep stores the shortened list.
-- `move_selected_saved_list` (the Playlists context menu's `Move list up` and `Move list down`
-  rows) swaps the selected saved list with its stored neighbour, rebuilds the sentinel rows, and
-  re-selects the moved row at its new position. It acts only under the same selected-sentinel
-  gate as `delete_selected_saved_list`, only while `BrowseList::in_library_order` is true, and
-  only when a neighbour exists on the requested side; a library playlist row, an edge row, a
-  lone saved list, another view, or a sorted/reversed/shuffled/row-moved Playlists list changes
-  nothing. Remote ids and pending resolutions are keyed by name, so the swap leaves them alone,
-  and the shared persist sweep stores the new `user_playlist=` order.
+- `move_selected_saved_list` (the Playlists context menu's `Move list up`, `Move list down`,
+  `Move list to top`, and `Move list to bottom` rows, and the remote `move-list-up`,
+  `move-list-down`, `move-list-to-top`, and `move-list-to-bottom` commands) moves the selected
+  saved list to its `SavedListMove` destination: the neighbouring stored position for `Up`/`Down`,
+  `0` for `Top`, or `len - 1` for `Bottom`. It rebuilds the sentinel rows and re-selects the moved
+  row at its new position, rotating the stored slice between the current and destination
+  positions so every other saved list keeps its relative order. It acts only under the same
+  selected-sentinel gate as `delete_selected_saved_list`, only while
+  `BrowseList::in_library_order` is true, and only when the destination differs from the current
+  index; a library playlist row, an edge row, a lone saved list, another view, or a
+  sorted/reversed/shuffled/row-moved Playlists list changes nothing. Remote ids and pending
+  resolutions are keyed by name, so the move leaves them alone, and the shared persist sweep
+  stores the new `user_playlist=` order.
   When the deleted list's ids are still resolving, `cancel_pending_resolution` invalidates that
   resolution (the shared songs list's generation moves on and its hidden buffer is stored
   empty), so a reply that lands after the row is gone cannot switch back to Songs and show the
@@ -5791,9 +5808,12 @@ playlist_songs, show_group_songs}, switch_view}`,
 - `a_delete_list_row_changes_nothing_for_a_library_row_or_no_selection` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_selected_saved_playlist_draws_its_list_rows` (in `src/ui/views/tests/browse_context.rs`)
 - `move_selected_saved_list_swaps_neighbours_and_keeps_the_moved_row_selected` (in `src/ui/tests/save_list_tests.rs`)
+- `move_selected_saved_list_to_edges_shifts_and_reselects` (in `src/ui/tests/save_list_tests.rs`)
 - `move_selected_saved_list_is_a_noop_without_a_neighbour_or_in_stored_order` (in `src/ui/tests/save_list_tests.rs`)
 - `remote_move_list_commands_reorder_the_selected_saved_list` (in `src/ui/tests/save_list_tests.rs`)
+- `remote_move_list_to_edge_commands_shift_and_reselect` (in `src/ui/tests/save_list_tests.rs`)
 - `remote_move_list_commands_are_noops_without_a_saved_neighbour` (in `src/ui/tests/save_list_tests.rs`)
+- `remote_move_list_to_edge_commands_are_noops_off_playlists_at_edges_and_out_of_order` (in `src/ui/tests/save_list_tests.rs`)
 - `a_moved_saved_list_persists_its_new_order` (in `src/ui/tests/settings_tests.rs`)
 - `a_hung_saved_list_resolution_reports_a_failed_songs_list` (in `src/ui/tests/save_list_tests.rs`)
 - `the_saved_list_resolution_shares_the_browse_fetch_bound` (in `src/ui/tests/save_list_tests.rs`)
@@ -6329,15 +6349,18 @@ album, playlist, genre, year, or composer or playing a song and doing nothing wi
 while `open-browse-context` opens the selected row's menu through
 `browse::context::open_browse_context`, changing no view or playback, closing another transient
 panel first, restoring a shaded window, and opening nothing without a selection. An argument
-after either is refused by the same extra-argument check. The `move-list-up` and `move-list-down`
-commands take no argument, parse back from their wire lines, and map to
-`Message::MoveSelectedSavedListUp` and `Message::MoveSelectedSavedListDown` — the Playlists move
-rows' own messages — so each remote press runs
-`handlers::save_list::move_selected_saved_list` with the same selected-sentinel and stored-order
-guards, swapping the selected saved list with its stored neighbour, rebuilding the sentinel rows,
-keeping the moved row selected, and persisting the new `user_playlist=` order; a library playlist
-row, an edge row, a lone saved list, another view, and a sorted or otherwise reordered Playlists
-list are no-ops. An argument after either is refused by the same extra-argument check. The
+after either is refused by the same extra-argument check. The `move-list-up`, `move-list-down`,
+`move-list-to-top`, and `move-list-to-bottom` commands take no argument, parse back from their
+wire lines, and map to `Message::MoveSelectedSavedListUp`,
+`Message::MoveSelectedSavedListDown`, `Message::MoveSelectedSavedListToTop`, and
+`Message::MoveSelectedSavedListToBottom` — the Playlists move rows' own messages — so each remote
+press runs `handlers::save_list::move_selected_saved_list` with the same selected-sentinel and
+stored-order guards, moving the selected saved list to the requested neighbour or edge, rebuilding
+the sentinel rows, keeping the moved row selected, and persisting the new `user_playlist=` order;
+a library playlist row, an edge row, a lone saved list, another view, and a sorted or otherwise
+reordered Playlists list are no-ops, while a to-top move from index 1 and a to-bottom move from the
+next-to-last position still change the order because only a one-place row already reaches those
+edges. An argument after any of them is refused by the same extra-argument check. The
 `delete-list` command takes no argument, parses back from its wire line, and maps to
 `Message::DeleteSelectedSavedList` — the Playlists context menu's `Delete list` row's own
 message — so each remote press runs `handlers::save_list::delete_selected_saved_list` with the

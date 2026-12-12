@@ -99,6 +99,8 @@ impl Command {
             Self::MoveRowToBottom => "move-row-to-bottom".to_string(),
             Self::MoveListUp => "move-list-up".to_string(),
             Self::MoveListDown => "move-list-down".to_string(),
+            Self::MoveListToTop => "move-list-to-top".to_string(),
+            Self::MoveListToBottom => "move-list-to-bottom".to_string(),
             Self::DeleteList => "delete-list".to_string(),
             Self::MoveSelectionUp => "move-selection-up".to_string(),
             Self::MoveSelectionDown => "move-selection-down".to_string(),

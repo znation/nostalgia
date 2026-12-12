@@ -24,9 +24,12 @@ impl Command {
     /// row-move messages [`Message::MoveSelectedRowUp`],
     /// [`Message::MoveSelectedRowDown`], [`Message::MoveSelectedRowToTop`], and
     /// [`Message::MoveSelectedRowToBottom`] are the Alt chords' own messages,
-    /// and the `move-list-up` and `move-list-down` commands map to the
-    /// Playlists menu's own [`Message::MoveSelectedSavedListUp`] and
-    /// [`Message::MoveSelectedSavedListDown`] messages.
+    /// and the `move-list-up`, `move-list-down`, `move-list-to-top`, and
+    /// `move-list-to-bottom` commands map to the Playlists menu's own
+    /// [`Message::MoveSelectedSavedListUp`],
+    /// [`Message::MoveSelectedSavedListDown`],
+    /// [`Message::MoveSelectedSavedListToTop`], and
+    /// [`Message::MoveSelectedSavedListToBottom`] messages.
     /// The selection-step messages [`Message::MoveBrowseSelectionUp`] and
     /// [`Message::MoveBrowseSelectionDown`] are the Ctrl chords' own messages,
     /// and the scroll messages [`Message::ScrollBrowseToTop`],
@@ -144,6 +147,8 @@ impl Command {
             Self::MoveRowToBottom => Message::MoveSelectedRowToBottom,
             Self::MoveListUp => Message::MoveSelectedSavedListUp,
             Self::MoveListDown => Message::MoveSelectedSavedListDown,
+            Self::MoveListToTop => Message::MoveSelectedSavedListToTop,
+            Self::MoveListToBottom => Message::MoveSelectedSavedListToBottom,
             Self::DeleteList => Message::DeleteSelectedSavedList,
             Self::MoveSelectionUp => Message::MoveBrowseSelectionUp,
             Self::MoveSelectionDown => Message::MoveBrowseSelectionDown,

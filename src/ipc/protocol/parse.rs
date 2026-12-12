@@ -327,6 +327,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "move-row-to-bottom" => Command::MoveRowToBottom,
         "move-list-up" => Command::MoveListUp,
         "move-list-down" => Command::MoveListDown,
+        "move-list-to-top" => Command::MoveListToTop,
+        "move-list-to-bottom" => Command::MoveListToBottom,
         "delete-list" => Command::DeleteList,
         "move-selection-up" => Command::MoveSelectionUp,
         "move-selection-down" => Command::MoveSelectionDown,

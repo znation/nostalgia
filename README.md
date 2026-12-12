@@ -106,7 +106,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--file-info`, `--preferences`,
 `--remove-selected`, `--play-album`, `--play-artist`, `--play-group`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--crop`, `--reverse-browse`, `--randomize-browse`,
 `--move-row-up`, `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`,
-`--move-list-up`, `--move-list-down`, `--delete-list`,
+`--move-list-up`, `--move-list-down`, `--move-list-to-top`, `--move-list-to-bottom`, `--delete-list`,
 `--move-selection-up`, `--move-selection-down`, `--select-row <row>`,
 `--open-selected`, `--open-browse-context`,
 `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`, `--scroll-page-down`,

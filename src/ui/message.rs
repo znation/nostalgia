@@ -1197,6 +1197,24 @@ pub(crate) enum Message {
     // and a later saved list exists. It schedules no work — the shared persist
     // sweep stores the new list order — and the flag is not persisted.
     MoveSelectedSavedListDown,
+    // The Playlists context menu's `Move list to top` row and the remote
+    // `move-list-to-top` command: moves the selected saved list to the first
+    // stored position, shifting every list it passes one place toward the end,
+    // rebuilds the sentinel rows, and keeps the moved row selected. A no-op
+    // unless the Playlists view shows a selected saved-list sentinel row, the
+    // rows are in stored order, and the list is not already first. It schedules
+    // no work — the shared persist sweep stores the new list order — and the
+    // flag is not persisted.
+    MoveSelectedSavedListToTop,
+    // The Playlists context menu's `Move list to bottom` row and the remote
+    // `move-list-to-bottom` command: moves the selected saved list to the last
+    // stored position, shifting every list it passes one place toward the
+    // start, rebuilds the sentinel rows, and keeps the moved row selected. A
+    // no-op unless the Playlists view shows a selected saved-list sentinel row,
+    // the rows are in stored order, and the list is not already last. It
+    // schedules no work — the shared persist sweep stores the new list order —
+    // and the flag is not persisted.
+    MoveSelectedSavedListToBottom,
     // One resolved saved song list: the ids were resolved to songs through
     // `resolve_song` (ids the library no longer answers are already dropped)
     // and the songs are to be shown in the shared songs list under

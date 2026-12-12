@@ -71,13 +71,18 @@ fn add_group_label(view: &CurrentView) -> &'static str {
 
 /// The saved-list rows a Playlists context menu may draw: `Rename list` and
 /// `Delete list` always, plus `Move list up` and `Move list down` only where a
-/// neighbour exists in stored order.
+/// neighbour exists in stored order, and `Move list to top` and `Move list to
+/// bottom` only where the one-place row does not already reach that edge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::ui) struct SavedListActions {
     /// The selected saved list has an earlier saved list to swap with.
     pub can_move_up: bool,
     /// The selected saved list has a later saved list to swap with.
     pub can_move_down: bool,
+    /// The selected saved list has at least two earlier saved lists.
+    pub can_move_to_top: bool,
+    /// The selected saved list has at least two later saved lists.
+    pub can_move_to_bottom: bool,
 }
 
 /// The selected browse row's row-move rows: each flag is true when that move
@@ -175,8 +180,9 @@ pub(in crate::ui) fn row_move_actions(player: &WinampPlayer) -> Option<RowMoveAc
 /// pending queue's row, so that row toggles the queue off. The Playlists
 /// level, when `saved_list` names a saved list's sentinel row, adds
 /// `Rename list` and `Delete list` between `Open` and `Sort`, and draws
-/// `Move list up` after `Rename list` or `Move list down` before `Delete list`
-/// according to its flags; a library playlist row never draws any of them,
+/// `Move list up` after `Rename list`, then `Move list down`, `Move list to
+/// top`, and `Move list to bottom` before `Delete list` according to its flags;
+/// a library playlist row never draws any of them,
 /// because the library integration is read-only. The selected row's
 /// `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom`
 /// follow `Add all to list` and precede `Sort` when `row_move` offers them; the
@@ -302,6 +308,18 @@ pub(in crate::ui) fn context_rows_for(
                 action: BrowseContextAction::MoveListDown,
             });
         }
+        if saved_list.can_move_to_top {
+            rows.push(BrowseContextRow {
+                label: "Move list to top",
+                action: BrowseContextAction::MoveListToTop,
+            });
+        }
+        if saved_list.can_move_to_bottom {
+            rows.push(BrowseContextRow {
+                label: "Move list to bottom",
+                action: BrowseContextAction::MoveListToBottom,
+            });
+        }
         rows.push(BrowseContextRow {
             label: "Delete list",
             action: BrowseContextAction::DeleteList,
@@ -423,6 +441,8 @@ pub(in crate::ui) fn browse_context_action(
         BrowseContextAction::RenameList => Message::RenameSelectedSavedList,
         BrowseContextAction::MoveListUp => Message::MoveSelectedSavedListUp,
         BrowseContextAction::MoveListDown => Message::MoveSelectedSavedListDown,
+        BrowseContextAction::MoveListToTop => Message::MoveSelectedSavedListToTop,
+        BrowseContextAction::MoveListToBottom => Message::MoveSelectedSavedListToBottom,
         BrowseContextAction::DeleteList => Message::DeleteSelectedSavedList,
         BrowseContextAction::Sort => Message::ToggleSortMenu,
         BrowseContextAction::SaveList => Message::ToggleSaveList,

@@ -416,6 +416,13 @@ pub enum Command {
     /// Move the selected saved list one place down in stored order, like the
     /// Playlists context menu's `Move list down` row.
     MoveListDown,
+    /// Move the selected saved list to the first stored position, like the
+    /// Playlists context menu's `Move list to top` row: one-shot and local to
+    /// that view.
+    MoveListToTop,
+    /// Move the selected saved list to the last stored position, like the
+    /// Playlists context menu's `Move list to bottom` row.
+    MoveListToBottom,
     /// Delete the selected saved list and its Playlists row, like the
     /// Playlists context menu's `Delete list` row: one-shot and local.
     DeleteList,

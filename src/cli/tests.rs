@@ -170,6 +170,14 @@ fn remote_flags_parse_to_their_commands() {
         CliAction::Remote(Command::MoveListDown)
     );
     assert_eq!(
+        run(&["--move-list-to-top"]),
+        CliAction::Remote(Command::MoveListToTop)
+    );
+    assert_eq!(
+        run(&["--move-list-to-bottom"]),
+        CliAction::Remote(Command::MoveListToBottom)
+    );
+    assert_eq!(
         run(&["--delete-list"]),
         CliAction::Remote(Command::DeleteList)
     );
@@ -1355,6 +1363,20 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         run(&["--move-list-down", "now"]),
         CliAction::ExtraArgument {
             flag: "--move-list-down".into(),
+            extra: "now".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--move-list-to-top", "now"]),
+        CliAction::ExtraArgument {
+            flag: "--move-list-to-top".into(),
+            extra: "now".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--move-list-to-bottom", "now"]),
+        CliAction::ExtraArgument {
+            flag: "--move-list-to-bottom".into(),
             extra: "now".into(),
         }
     );
