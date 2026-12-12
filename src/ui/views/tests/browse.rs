@@ -244,6 +244,60 @@ fn scrollable_list_reuses_its_built_list_until_a_marker_moves() {
     );
 }
 
+// The production list builders take the list's shape up front and collect the
+// row tuples only when the cache misses. A playback poll rebuilds the whole
+// view, so an unchanged refresh must not walk the entire song list just to
+// discover the list it already built is still valid.
+#[test]
+fn view_songs_skips_collecting_rows_on_an_unchanged_refresh() {
+    let songs = crate::test_support::numbered_songs(4);
+    let titles: Vec<String> = songs
+        .iter()
+        .map(|song| song.display_title().into_owned())
+        .collect();
+    let labels: Vec<String> = songs.iter().map(|_| "3:30".to_string()).collect();
+    let before = row_source_build_count();
+    let first = view_songs(
+        &songs,
+        &titles,
+        &labels,
+        11,
+        None,
+        false,
+        None,
+        Some("song-2"),
+        false,
+        None,
+        None,
+    );
+    let mut tree = Tree::new(first.as_widget());
+    assert_eq!(
+        row_source_build_count() - before,
+        1,
+        "the first view collects the rows once"
+    );
+
+    let same = view_songs(
+        &songs,
+        &titles,
+        &labels,
+        11,
+        None,
+        false,
+        None,
+        Some("song-2"),
+        false,
+        None,
+        None,
+    );
+    tree.diff(same.as_widget());
+    assert_eq!(
+        row_source_build_count() - before,
+        1,
+        "an unchanged refresh reuses the built list without collecting its rows"
+    );
+}
+
 // The pending `Play next` queue marks its row in the list itself: only that
 // row's right-aligned label gains the `Next` prefix, and it sits on the same
 // line as every other row's label. The unknown-length form is the same prefix

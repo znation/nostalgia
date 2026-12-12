@@ -348,7 +348,8 @@ message; `shortcuts::message_for` maps a plain or Shift-held Enter key press to
 `Message::OpenSelected`, and `Command::OpenSelected.message` maps the remote command to it.
 `style::playlist_row_style` in `src/ui/style.rs` paints an ordinary row's green text over the flat
 hover/press face ladder, and `views::browse::rows::browse_row_style` adds the selected bar and white
-playing/selected text. `views::browse::rows::scrollable_list` puts
+playing/selected text. `views::browse::rows::scrollable_list` (and the production
+`scrollable_list_lazy`, which shares `scrollable_list_element` with it) puts
 `Message::SelectRow { epoch, index }` on every row and applies that style to each one, and
 `views::view_open_button` (re-exported by `src/ui/views/mod.rs`) builds the Open button.
 

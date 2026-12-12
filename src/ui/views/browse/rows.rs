@@ -60,13 +60,13 @@ pub(in crate::ui::views) fn browse_row_style(
 }
 
 /// The one browse [`Scrollable`]'s widget id: the update loop's snap-to-top
-/// operation targets it, so every view assembled by [`scrollable_list`] can be
+/// operation targets it, so every view assembled by [`scrollable_list_element`] can be
 /// returned to its first row by [`Message::ScrollBrowseToTop`], its
 /// scroll-to-row operation targets it to bring a stepped-to row into view, and
 /// its page-scroll operation targets it to move one keyboard page at a time.
 pub const BROWSE_LIST_ID: &str = "nostalgia-browse-list";
 
-/// The padding [`scrollable_list`] puts around its rows. Row `i`'s top sits
+/// The padding [`scrollable_list_element`] puts around its rows. Row `i`'s top sits
 /// `BROWSE_LIST_PADDING + i * BROWSE_ROW_HEIGHT` from the list's top, so the
 /// transport's scroll-to-playing-row operation includes this padding in its
 /// absolute offset.
@@ -93,7 +93,7 @@ const FOOTER_TEXT_SIZE: f32 = 16.0;
 const ROW_MARKER_GAP: f32 = 4.0;
 
 /// The vertical pitch between consecutive laid-out browse rows: the row
-/// button's padding plus its 16px text height. [`scrollable_list`] stacks the
+/// button's padding plus its 16px text height. [`scrollable_list_element`] stacks the
 /// rows in a plain [`Column`], flattens line breaks, and clips each title to
 /// its column, so each row is exactly this tall. Measured by
 /// `browse_row_height_matches_the_laid_out_row_pitch`, which lays out the root
@@ -176,6 +176,7 @@ fn one_line_title<'a>(title: Cow<'a, str>) -> Cow<'a, str> {
 /// the playing row are key fields of their own, so moving a marker rebuilds the
 /// list wrapper and just the rows it changes without bumping the epoch (which
 /// would invalidate the queue itself).
+#[cfg(test)]
 pub(in crate::ui::views) fn scrollable_list<'a>(
     items: impl IntoIterator<Item = (Cow<'a, str>, Cow<'a, str>, bool)>,
     list: &CurrentView,
@@ -185,30 +186,100 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
     empty_label: &'a str,
 ) -> Element<'a, Message> {
     let rows: Vec<_> = items.into_iter().collect();
-    let key = ListKey {
-        list: std::mem::discriminant(list),
+    let key = list_key(
+        list,
         epoch,
-        rows: rows.len(),
         queued,
         selected,
-        current: rows.iter().position(|(_, _, is_current)| *is_current),
+        rows.len(),
+        rows.iter().position(|(_, _, is_current)| *is_current),
+        empty_label,
+    );
+    cached_list(key, move |key: &ListKey| {
+        #[cfg(test)]
+        LIST_BUILDS.with(|count| count.set(count.get() + 1));
+        scrollable_list_element(&rows, key)
+    })
+}
+
+/// The test-only `scrollable_list` wrapper's lazy equivalent, for a caller
+/// that can state the list's shape without
+/// collecting its rows: `row_count` is how many rows the list will yield and
+/// `current` the position of its playing row. The [`ListKey`] comes from those,
+/// so an unchanged refresh reuses the built list without walking or allocating
+/// a tuple per row; `rows` runs only when the key changes. The production
+/// browse views use this one, because the whole screen is rebuilt on every
+/// playback poll and a large song list would otherwise collect tens of
+/// thousands of borrowed title and label tuples to discover it had no work to
+/// do.
+#[allow(clippy::too_many_arguments)]
+pub(in crate::ui::views) fn scrollable_list_lazy<'a>(
+    list: &CurrentView,
+    epoch: u64,
+    queued: Option<usize>,
+    selected: Option<usize>,
+    row_count: usize,
+    current: Option<usize>,
+    empty_label: &'a str,
+    rows: impl Fn() -> Vec<(Cow<'a, str>, Cow<'a, str>, bool)> + 'a,
+) -> Element<'a, Message> {
+    let key = list_key(
+        list,
+        epoch,
+        queued,
+        selected,
+        row_count,
+        current,
+        empty_label,
+    );
+    cached_list(key, move |key: &ListKey| {
+        #[cfg(test)]
+        {
+            LIST_BUILDS.with(|count| count.set(count.get() + 1));
+            ROW_SOURCE_BUILDS.with(|count| count.set(count.get() + 1));
+        }
+        let rows = rows();
+        scrollable_list_element(&rows, key)
+    })
+}
+
+/// The cache key both list builders share, from values the caller already has.
+fn list_key(
+    list: &CurrentView,
+    epoch: u64,
+    queued: Option<usize>,
+    selected: Option<usize>,
+    row_count: usize,
+    current: Option<usize>,
+    empty_label: &str,
+) -> ListKey {
+    ListKey {
+        list: std::mem::discriminant(list),
+        epoch,
+        rows: row_count,
+        queued,
+        selected,
+        current,
         empty_label: empty_label.to_string(),
-    };
-    // The outer key carries the selected, queued, and playing markers, so a
-    // poll whose view did not change keeps the whole scrollable element while
-    // a marker move rebuilds it and lets each inner `RowKey` reuse every row
-    // except the two the move changed.
+    }
+}
+
+/// Wraps a built-list builder in the whole-list [`LazyRow`]. The outer key
+/// carries the selected, queued, and playing markers, so a poll whose view did
+/// not change keeps the whole scrollable element while a marker move rebuilds
+/// it and lets each inner [`RowKey`] reuse every row except the two the move
+/// changed.
+fn cached_list<'a>(
+    key: ListKey,
+    build: impl Fn(&ListKey) -> Element<'static, Message> + 'a,
+) -> Element<'a, Message> {
     LazyRow::with_size_hint(
         key,
         Size {
             width: Length::Fill,
             height: Length::FillPortion(3),
         },
-        move |key: &ListKey| {
-            #[cfg(test)]
-            LIST_BUILDS.with(|count| count.set(count.get() + 1));
-            scrollable_list_element(&rows, key)
-        },
+        build,
     )
     .into()
 }
@@ -330,6 +401,7 @@ struct RowKey {
 thread_local! {
     static ROW_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static LIST_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static ROW_SOURCE_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// How many browse rows the current test thread has built. Test-only.
@@ -342,6 +414,14 @@ pub(in crate::ui::views) fn row_build_count() -> usize {
 #[cfg(test)]
 pub(in crate::ui::views) fn list_build_count() -> usize {
     LIST_BUILDS.with(std::cell::Cell::get)
+}
+
+/// How many times the current test thread has collected a lazy list's row
+/// tuples. Test-only, so a test can prove an unchanged refresh does not build
+/// the rows at all.
+#[cfg(test)]
+pub(in crate::ui::views) fn row_source_build_count() -> usize {
+    ROW_SOURCE_BUILDS.with(std::cell::Cell::get)
 }
 
 #[cfg(test)]
@@ -447,7 +527,7 @@ fn row_button(
 /// [`super::view_all_albums`], mapping each album to an [`album_row`] by its
 /// position in `albums` and pairing it with the cached title and running time
 /// at the same index (see [`album_row`]). `epoch` and `selected` reach
-/// [`scrollable_list`], so every row press selects and the selected row draws
+/// [`scrollable_list_lazy`], so every row press selects and the selected row draws
 /// the blue bar. `placeholder` is the caller's [`text::browse_placeholder`] wording
 /// for an empty list. A non-empty list also appends its count-and-time footer
 /// ([`album_list_summary`]), which includes the selected album's running time
@@ -464,19 +544,27 @@ pub(in crate::ui::views) fn album_list<'a>(
     placeholder: &'a str,
     note: Option<&'a str>,
 ) -> Element<'a, Message> {
-    let rows = scrollable_list(
-        albums.iter().enumerate().map(|(index, album)| {
-            album_row(
-                album,
-                titles.get(index).map(String::as_str),
-                labels.get(index).map(String::as_str),
-            )
-        }),
+    let rows = scrollable_list_lazy(
         view,
         epoch,
         None,
         selected,
+        albums.len(),
+        None,
         placeholder,
+        || {
+            albums
+                .iter()
+                .enumerate()
+                .map(|(index, album)| {
+                    album_row(
+                        album,
+                        titles.get(index).map(String::as_str),
+                        labels.get(index).map(String::as_str),
+                    )
+                })
+                .collect()
+        },
     );
     if albums.is_empty() {
         return rows;
@@ -603,7 +691,7 @@ pub(in crate::ui::views) fn list_with_count<'a>(
 /// song to a [`song_row`] by its
 /// position in `songs` and pairing it with the cached title and length at the
 /// same index (see [`song_row`]). `epoch`, `queued`, and `selected` reach
-/// [`scrollable_list`], so every row press selects, the selected row draws
+/// [`scrollable_list_lazy`], so every row press selects, the selected row draws
 /// the blue bar, and the queued row's label gains its `Next` prefix.
 /// `placeholder` is the caller's [`text::browse_placeholder`]
 /// wording for an empty list; it differs between the callers because only a
@@ -625,20 +713,33 @@ pub(in crate::ui::views) fn song_list<'a>(
     note: Option<&'a str>,
     queued: Option<usize>,
 ) -> Element<'a, Message> {
-    let list = scrollable_list(
-        songs.iter().enumerate().map(|(index, song)| {
-            song_row(
-                song,
-                titles.get(index).map(String::as_str),
-                labels.get(index).map(String::as_str),
-                current_track,
-            )
-        }),
+    let current = current_track.and_then(|id| songs.iter().position(|song| song.id.as_str() == id));
+    // The builder marks every row whose id matches, as it always has; the key
+    // only needs the first such row. Own the id so the cache's builder can hold
+    // it without borrowing the caller's state guard.
+    let current_track = current_track.map(str::to_owned);
+    let list = scrollable_list_lazy(
         view,
         epoch,
         queued,
         selected,
+        songs.len(),
+        current,
         placeholder,
+        move || {
+            songs
+                .iter()
+                .enumerate()
+                .map(|(index, song)| {
+                    song_row(
+                        song,
+                        titles.get(index).map(String::as_str),
+                        labels.get(index).map(String::as_str),
+                        current_track.as_deref(),
+                    )
+                })
+                .collect()
+        },
     );
     if songs.is_empty() {
         return list;

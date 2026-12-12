@@ -103,7 +103,7 @@ pub(in crate::ui::views) fn row_number_prefix(position: usize) -> String {
 /// The browse row an artist becomes: its name, its album count (``"1 album"``,
 /// ``"2 albums"``, or no label when it has none), and the current-track flag.
 /// Artists are never the currently playing row, so the flag is always false.
-/// The press message is [`crate::ui::Message::SelectRow`], built by [`super::scrollable_list`]
+/// The press message is [`crate::ui::Message::SelectRow`], built by [`super::scrollable_list_element`]
 /// from the row's position and its list's epoch, so building a row never
 /// clones the artist's id — the update loop resolves the index back to an id
 /// only when the row is actually opened.
@@ -173,7 +173,7 @@ pub(in crate::ui::views) fn artist_list_summary(
 /// when the artist is empty; see [`Album::display_title`]), its release year (when known) and total
 /// running time ([`album_row_label`]; `--:--` when the source supplied no songs), and the
 /// current-track flag. Albums are never the currently playing row, so the flag is always false.
-/// [`super::scrollable_list`] supplies the press message from the row's position and list epoch.
+/// [`super::scrollable_list_element`] supplies the press message from the row's position and list epoch.
 ///
 /// `cached_title` and `cached_label` are the title and running time the loaded
 /// list stored for this row (see `BrowseList::store_with_row_text`), borrowed
@@ -213,7 +213,7 @@ pub(in crate::ui::views) fn playlist_count_label(count: Option<usize>) -> Cow<'s
 /// The browse row a playlist becomes: its name, its stored song count (or the
 /// "View Songs" hint for a library playlist, see [`playlist_count_label`]),
 /// and the current-track flag. Playlists are never the currently playing row,
-/// so the flag is always false. [`super::scrollable_list`] supplies the press
+/// so the flag is always false. [`super::scrollable_list_element`] supplies the press
 /// message from the row's position and list epoch.
 pub(in crate::ui::views) fn playlist_row<'a>(
     playlist: &'a Playlist,
@@ -229,7 +229,7 @@ pub(in crate::ui::views) fn playlist_row<'a>(
 /// or the title alone when the artist is empty; see [`Song::display_title`]),
 /// the track's formatted length ([`format_track_time`]) as the secondary
 /// label, and whether it is the currently playing track (true only when
-/// `current_track` names this song). The flag feeds [`super::scrollable_list`]'s `▶`
+/// `current_track` names this song). The flag feeds [`super::scrollable_list_element`]'s `▶`
 /// prefix and white text, so the song list reads as a playlist; the press message
 /// is that builder's [`crate::ui::Message::SelectRow`], not this row's.
 ///

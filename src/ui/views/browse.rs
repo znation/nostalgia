@@ -41,7 +41,9 @@ use rows::text::{
     album_count_label, artist_list_summary, artist_row, browse_placeholder, playlist_row,
     with_cache_note,
 };
-use rows::{SummaryKey, album_list, list_with_count, scrollable_list, song_list, summary_footer};
+use rows::{
+    SummaryKey, album_list, list_with_count, scrollable_list_lazy, song_list, summary_footer,
+};
 
 pub use rows::{BROWSE_LIST_ID, BROWSE_LIST_PADDING, BROWSE_PAGE_HEIGHT, BROWSE_ROW_HEIGHT};
 
@@ -61,7 +63,7 @@ pub(crate) fn artist_album_count_label(artist: &Artist) -> Cow<'static, str> {
 /// without a cached label falls back to composing it. `selected` paints that
 /// row's blue bar without adding the `▶` playing marker. `loading` and `error`
 /// select the placeholder wording (see [`browse_placeholder`]); a fetch
-/// failure wins. Built by [`scrollable_list`] from the [`artist_row`] mapping;
+/// failure wins. Built by [`scrollable_list_lazy`] from the [`artist_row`] mapping;
 /// a non-empty list also appends its artist-count and album-total footer
 /// ([`artist_list_summary`]), which puts the selected artist's album count
 /// before the total and, when `note` is present (the offline-cache serve),
@@ -75,16 +77,21 @@ pub fn view_artists<'a>(
     error: Option<&'a str>,
     note: Option<&'a str>,
 ) -> Element<'a, Message> {
-    let list = scrollable_list(
-        artists
-            .iter()
-            .enumerate()
-            .map(|(index, artist)| artist_row(artist, labels.get(index).map(String::as_str))),
+    let list = scrollable_list_lazy(
         &CurrentView::Artists,
         epoch,
         None,
         selected,
+        artists.len(),
+        None,
         browse_placeholder(&CurrentView::Artists, loading, error, false),
+        || {
+            artists
+                .iter()
+                .enumerate()
+                .map(|(index, artist)| artist_row(artist, labels.get(index).map(String::as_str)))
+                .collect()
+        },
     );
     if artists.is_empty() {
         list
@@ -295,7 +302,7 @@ pub fn view_recently_added<'a>(
 /// selecting its row with [`Message::SelectRow`] (a second press opens it);
 /// `selected` paints that row's blue bar. `loading` and `error` select the
 /// placeholder wording (see [`browse_placeholder`]); a fetch failure wins.
-/// Built by [`scrollable_list`] from the [`playlist_row`] mapping; a non-empty
+/// Built by [`scrollable_list_lazy`] from the [`playlist_row`] mapping; a non-empty
 /// list also appends its item-count footer ([`list_with_count`]).
 pub fn view_playlists<'a>(
     playlists: &'a [Playlist],
@@ -306,13 +313,15 @@ pub fn view_playlists<'a>(
     note: Option<&'a str>,
 ) -> Element<'a, Message> {
     list_with_count(
-        scrollable_list(
-            playlists.iter().map(playlist_row),
+        scrollable_list_lazy(
             &CurrentView::Playlists,
             epoch,
             None,
             selected,
+            playlists.len(),
+            None,
             browse_placeholder(&CurrentView::Playlists, loading, error, false),
+            || playlists.iter().map(playlist_row).collect(),
         ),
         playlists.len(),
         "playlist",
@@ -337,19 +346,27 @@ fn grouped_list<'a>(
     note: Option<&'a str>,
     (singular, plural): (&'static str, &'static str),
 ) -> Element<'a, Message> {
-    let list = scrollable_list(
-        groups.iter().enumerate().map(|(index, group)| {
-            (
-                Cow::Borrowed(group.name.as_str()),
-                Cow::Borrowed(labels.get(index).map_or("", String::as_str)),
-                false,
-            )
-        }),
+    let list = scrollable_list_lazy(
         view,
         epoch,
         None,
         selected,
+        groups.len(),
+        None,
         browse_placeholder(view, loading, error, false),
+        || {
+            groups
+                .iter()
+                .enumerate()
+                .map(|(index, group)| {
+                    (
+                        Cow::Borrowed(group.name.as_str()),
+                        Cow::Borrowed(labels.get(index).map_or("", String::as_str)),
+                        false,
+                    )
+                })
+                .collect()
+        },
     );
     if groups.is_empty() {
         return list;
