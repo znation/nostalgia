@@ -272,54 +272,52 @@ found and played through the catalog's previews.
 ## Browse selection
 
 **Guarantee.** Each browse list owns at most one selected row, and only the selected row draws the
-blue `theme::row_highlight()` bar; a single press on any artist, album, song, or playlist row selects
-it without changing the view, playing a song, or scheduling a fetch. Ordinary rows draw green text
-and keep the hover/press faces of the flat playlist row. The playing track's row draws white text,
-keeps its `▶` marker, and draws no bar unless it is also selected; a row that is both playing and
-selected keeps the bar and stays identifiable by its `▶` prefix. Ctrl+Up and Ctrl+Down step the
-keyboard selection bar one row up or down over the showing list and reveal the newly selected row;
-the step reorders nothing, bumps no epoch, and is a no-op with nothing selected, at the list's
-first or last row, or on a loading or failed list. Only a matching epoch and an
-in-range index can select, so a press rendered from a replaced list is a no-op. A second press on
-the row that is already selected, the `Open` button, or a plain or Shift-held Enter key press
-dispatches the existing artist/album/track/playlist open action, so a double-click reaches the same
-drill-in or playback on its second press; the remote `open-selected` command publishes the same
-message; with no selected row, Enter is a no-op that schedules no
-fetch or playback task. The search box's own Enter is captured by its `TextInput::on_submit` and
-remains `Message::SearchSubmitted` (the keyboard subscription delivers a shortcut only when no
-widget captured its event, apart from Alt+O, which the root `OptionsShortcut` wrapper discards
-before any focused input can edit a query), so
-Enter in the box searches rather than opening a row. The selection is cleared whenever the rows are
-replaced, cleared, failed, sorted, reversed, shuffled, or restored to library order, because the
-stored index then names a different row.
+blue `theme::row_highlight()` bar; a single press on any artist, album, song, or playlist row
+selects it without changing the view, playing a song, or scheduling a fetch. Ordinary rows draw
+green text and keep the hover/press faces of the flat playlist row. The playing track's row draws
+white text, keeps its `▶` marker, and draws no bar unless it is also selected; a row that is both
+playing and selected keeps the bar and stays identifiable by its `▶` prefix. Ctrl+Up and Ctrl+Down
+step the keyboard selection bar one row up or down over the showing list and reveal the newly
+selected row; the step reorders nothing, bumps no epoch, and is a no-op with nothing selected, at
+the list's first or last row, or on a loading or failed list. Only a matching epoch and an in-range
+index can select, so a press rendered from a replaced list is a no-op. A second press on the row
+that is already selected, the `Open` button, or a plain or Shift-held Enter key press dispatches the
+existing artist/album/track/playlist open action, so a double-click reaches the same drill-in or
+playback on its second press; the remote `open-selected` command publishes the same message; with no
+selected row, Enter is a no-op that schedules no fetch or playback task. The search box's own Enter
+is captured by its `TextInput::on_submit` and remains `Message::SearchSubmitted` (the keyboard
+subscription delivers a shortcut only when no widget captured its event, apart from Alt+O, which the
+root `OptionsShortcut` wrapper discards before any focused input can edit a query), so Enter in the
+box searches rather than opening a row. The selection is cleared whenever the rows are replaced,
+cleared, failed, sorted, reversed, shuffled, or restored to library order, because the stored index
+then names a different row.
 
 **Enforced by.** `BrowseList::select_row` in `src/ui/browse.rs` validates the press through
 `BrowseList::select` and records it, returning `Some(true)` only for the second press on the
 selected row; `BrowseList::selected` exposes it to the view, and `BrowseList::move_selection`
-implements the keyboard step with its no-op rules. `shortcuts::shortcut` maps Ctrl+Up and
-Ctrl+Down (Shift held included) to `Message::MoveBrowseSelectionUp`/`MoveBrowseSelectionDown`
-while the plain arrows keep the volume nudge and the Alt arrows the row moves, and the remote
-`move-selection-up`/`move-selection-down` commands in `src/ipc/protocol/dispatch.rs` map to the
-same two messages, so a remote press runs the same handler.
-`browse::selection::move_browse_selection` in `src/ui/handlers/browse/selection.rs` routes the two
-messages over the eleven views and schedules `scroll::reveal_browse_row` only when the selection
-changed; the tests `message_for_maps_ctrl_arrows_to_move_the_browse_selection`
-(`src/ui/shortcuts/tests.rs`), `move_selection_keeps_the_selection_at_the_edges_and_on_no_selection`
-(`src/ui/browse/tests.rs`), and the module `src/ui/tests/move_selection_tests.rs` pin the mapping, the
-step, the reveal, and the no-op rules.
-`BrowseList::selected` is dropped by `replace_rows`, `clear`, and `fail`
-in `src/ui/browse.rs`, and by `sort_rows_by_text`, `reverse_rows`, `shuffle_rows`, and
-`restore_library_order` in `src/ui/browse/ordering.rs`, which clear it with the rows or order they change.
-`browse::selection::select_row` and `browse::selection::open_selected` in
-`src/ui/handlers/browse/selection.rs` route the two messages and share `selection::open_row`, which emits the existing `ArtistSelected`,
-`AlbumSelected`, `TrackSelected`, or `PlaylistSelected` message; `shortcuts::message_for` maps a
-plain or Shift-held Enter key press to `Message::OpenSelected`, and `Command::OpenSelected.message`
-maps the remote command to it. `style::playlist_row_style` in
-`src/ui/style.rs` paints an ordinary row's green text over the flat hover/press face ladder, and
-`views::browse::rows::browse_row_style` adds the selected bar and white playing/selected text.
-`views::browse::rows::scrollable_list` puts `Message::SelectRow { epoch, index }` on every row
-and applies that style to each one, and `views::view_open_button` (re-exported by
-`src/ui/views/mod.rs`) builds the Open button.
+implements the keyboard step with its no-op rules. `shortcuts::shortcut` maps Ctrl+Up and Ctrl+Down
+(Shift held included) to `Message::MoveBrowseSelectionUp`/`MoveBrowseSelectionDown` while the plain
+arrows keep the volume nudge and the Alt arrows the row moves, and the remote
+`move-selection-up`/`move-selection-down` commands in `src/ipc/protocol/dispatch.rs` map to the same
+two messages, so a remote press runs the same handler. `browse::selection::move_browse_selection` in
+`src/ui/handlers/browse/selection.rs` routes the two messages over the eleven views and schedules
+`scroll::reveal_browse_row` only when the selection changed; the tests
+`message_for_maps_ctrl_arrows_to_move_the_browse_selection` (`src/ui/shortcuts/tests.rs`),
+`move_selection_keeps_the_selection_at_the_edges_and_on_no_selection` (`src/ui/browse/tests.rs`),
+and the module `src/ui/tests/move_selection_tests.rs` pin the mapping, the step, the reveal, and the
+no-op rules. `BrowseList::selected` is dropped by `replace_rows`, `clear`, and `fail` in
+`src/ui/browse.rs`, and by `sort_rows_by_text`, `reverse_rows`, `shuffle_rows`, and
+`restore_library_order` in `src/ui/browse/ordering.rs`, which clear it with the rows or order they
+change. `browse::selection::select_row` and `browse::selection::open_selected` in
+`src/ui/handlers/browse/selection.rs` route the two messages and share `selection::open_row`, which
+emits the existing `ArtistSelected`, `AlbumSelected`, `TrackSelected`, or `PlaylistSelected`
+message; `shortcuts::message_for` maps a plain or Shift-held Enter key press to
+`Message::OpenSelected`, and `Command::OpenSelected.message` maps the remote command to it.
+`style::playlist_row_style` in `src/ui/style.rs` paints an ordinary row's green text over the flat
+hover/press face ladder, and `views::browse::rows::browse_row_style` adds the selected bar and white
+playing/selected text. `views::browse::rows::scrollable_list` puts
+`Message::SelectRow { epoch, index }` on every row and applies that style to each one, and
+`views::view_open_button` (re-exported by `src/ui/views/mod.rs`) builds the Open button.
 
 **Pinned by.**
 - `select_row_records_a_press_and_reports_the_second_one` (in `src/ui/browse/tests.rs`)
@@ -594,33 +592,31 @@ sample stand-in that kept showing however much you played.
 
 ## Browse row order
 
-**Guarantee.** The `Sort` button opens a transient Sort panel instead of reordering: the panel
-lists one ascending and one descending row for each field the showing level can sort by, and
-choosing a row reorders only the browse list currently showing by that field. A level's offered
-fields are `sort_fields_for` in `src/ui/handlers/browse/ordering.rs` and the panel draws exactly
-those rows through `views::sort_rows_for`, so a row on screen is always a row that reorders
-something, and a field the level does not offer is a no-op that neither reorders nor bumps the
-epoch. Song lists sort by Title (the rendered text), Artist, Album, Track #, and Length; album
-lists by Title, Artist, Year, and Length; the artist, playlist, genre, year, and composer lists by
-Name. A row with no reported track number, year, or length (`duration_ms` 0) sorts last in either
-direction, so a descending sort is the exact reverse of the ascending one only where the keys
-differ. Ascending sorts the rows by each row's rendered text compared case-insensitively: Artists,
-Playlists, and Genres by name, Albums and All
-Albums by `artist - title`, and Songs and All Songs by `artist - title`. Rows whose keys compare
-equal keep their library order. The song and album lists reorder their cached titles and labels
-by the same permutation as their rows, so each row keeps its own title and duration; the artists
-and Genres lists do the same for their cached count labels (neither caches titles, because each
-name is borrowed from the row). The reorder
-is one-shot: it bumps only that list's epoch, so a selection press rendered before the sort is
-rejected while the post-sort indices resolve to the sorted rows, and it leaves the other lists,
-the current view, the search state, and playback unchanged. Descending is applied inside the same
-reorder rather than as a sort chained with a reversal, so the composed permutation Back-style
-restore inverts stays one step however many sorts are composed. Navigating away and back restores the
-library's order; no sort flag persists. A fresh reply that replaces the rows drops any saved
-permutation, so a sort cannot reorder data stored after it. Sorting an empty, loading, or failed
-list is a no-op: it neither reorders rows nor bumps the epoch. Opening the panel reorders nothing
-and bumps no epoch; it closes on a Sort row, on `Close`, on the backdrop, and on Escape, and
-opening any other transient panel closes it.
+**Guarantee.** The `Sort` button opens a transient Sort panel instead of reordering: the panel lists
+one ascending and one descending row for each field the showing level can sort by, and choosing a
+row reorders only the browse list currently showing by that field. A level's offered fields are
+`sort_fields_for` in `src/ui/handlers/browse/ordering.rs` and the panel draws exactly those rows
+through `views::sort_rows_for`, so a row on screen is always a row that reorders something, and a
+field the level does not offer is a no-op that neither reorders nor bumps the epoch. Song lists sort
+by Title (the rendered text), Artist, Album, Track #, and Length; album lists by Title, Artist,
+Year, and Length; the artist, playlist, genre, year, and composer lists by Name. A row with no
+reported track number, year, or length (`duration_ms` 0) sorts last in either direction, so a
+descending sort is the exact reverse of the ascending one only where the keys differ. Ascending
+sorts the rows by each row's rendered text compared case-insensitively: Artists, Playlists, and
+Genres by name, Albums and All Albums by `artist - title`, and Songs and All Songs by
+`artist - title`. Rows whose keys compare equal keep their library order. The song and album lists
+reorder their cached titles and labels by the same permutation as their rows, so each row keeps its
+own title and duration; the artists and Genres lists do the same for their cached count labels
+(neither caches titles, because each name is borrowed from the row). The reorder is one-shot: it
+bumps only that list's epoch, so a selection press rendered before the sort is rejected while the
+post-sort indices resolve to the sorted rows, and it leaves the other lists, the current view, the
+search state, and playback unchanged. Descending is applied inside the same reorder rather than as a
+sort chained with a reversal, so the composed permutation Back-style restore inverts stays one step
+however many sorts are composed. Navigating away and back restores the library's order; no sort flag
+persists. A fresh reply that replaces the rows drops any saved permutation, so a sort cannot reorder
+data stored after it. Sorting an empty, loading, or failed list is a no-op: it neither reorders rows
+nor bumps the epoch. Opening the panel reorders nothing and bumps no epoch; it closes on a Sort row,
+on `Close`, on the backdrop, and on Escape, and opening any other transient panel closes it.
 
 Ctrl+Shift+1 (the top-row `1` by physical key, Control and Shift held, no Alt or Logo) sends the
 same `Message::SortBrowse` as the button used to: it reorders the showing list ascending by
@@ -668,30 +664,31 @@ publish `Message::MoveSelectedRow*`, so they all take this path.
 
 **Enforced by.** `BrowseList::move_selected` and `BrowseList::move_selected_to_edge` in
 `src/ui/browse/ordering.rs`, `scroll::reveal_offset` and `scroll::reveal_browse_row` in
-`src/ui/handlers/browse/scroll.rs`, `browse::ordering::move_selected_row`, `browse::ordering::move_selected_row_to_edge`, and
-`browse::ordering::reveal_after_move` in `src/ui/handlers/browse/ordering.rs` (routed from
-`Message::MoveSelectedRowUp`, `Message::MoveSelectedRowDown`, `Message::MoveSelectedRowToTop`, and
+`src/ui/handlers/browse/scroll.rs`, `browse::ordering::move_selected_row`,
+`browse::ordering::move_selected_row_to_edge`, and `browse::ordering::reveal_after_move` in
+`src/ui/handlers/browse/ordering.rs` (routed from `Message::MoveSelectedRowUp`,
+`Message::MoveSelectedRowDown`, `Message::MoveSelectedRowToTop`, and
 `Message::MoveSelectedRowToBottom`, which the remote `move-row-up`, `move-row-down`,
-`move-row-to-top`, and `move-row-to-bottom` commands also map to), and `shortcuts::move_row_shortcut`
-in `src/ui/shortcuts.rs`.
-`BrowseList::reverse_rows` and the shared `BrowseList::apply_reorder` in
-`src/ui/browse/ordering.rs`, `browse::ordering::reverse_browse` in `src/ui/handlers/browse/ordering.rs` (routed from
-`Message::ReverseBrowse`), and the four row-move messages' browse context menu rows through
-`browse::context::browse_context_action` and `row_move_actions`; `BrowseList::shuffle_rows` and `browse::ordering::shuffled_order` (seeded by
-`transport::shuffle_roll`) with `browse::ordering::randomize_browse` (routed from `Message::RandomizeBrowse`),
-the Ctrl+R and Ctrl+Shift+R arms of `shortcut`, and `shortcuts::playlist_sort_shortcut`
-(Ctrl+Shift+1), both in `src/ui/shortcuts.rs`. `BrowseList::sort_rows_by_text` in `src/ui/browse/ordering.rs`
-builds a stable index permutation from the lowercased row keys in the direction it is given, and
-reorders `items`, `titles`, and `labels` in place by it, bumping the epoch only when there are at
-least two rows and the list is neither loading nor failed; it shares `BrowseList::sorted_indices`
-with `BrowseList::sort_rows_by_optional_key` — the optional-key form a Sort panel row uses for
-Track #, Year, and Length, where a `None` key sorts last in either direction. It also records the
-cumulative permutation back to library order,
-and `BrowseList::restore_library_order` in `src/ui/browse/ordering.rs` inverts it so the rows
-(and their cached text) return to the order they were stored in, bumping the epoch as any index
-change must. `browse::ordering::sort_browse` in `src/ui/handlers/browse/ordering.rs` is routed
-from `Message::SortBrowse` in the `update` dispatch table and defers to `sort_field_browse` with
-`SortField::Name` in ascending order;
+`move-row-to-top`, and `move-row-to-bottom` commands also map to), and
+`shortcuts::move_row_shortcut` in `src/ui/shortcuts.rs`. `BrowseList::reverse_rows` and the shared
+`BrowseList::apply_reorder` in `src/ui/browse/ordering.rs`, `browse::ordering::reverse_browse` in
+`src/ui/handlers/browse/ordering.rs` (routed from `Message::ReverseBrowse`), and the four row-move
+messages' browse context menu rows through `browse::context::browse_context_action` and
+`row_move_actions`; `BrowseList::shuffle_rows` and `browse::ordering::shuffled_order` (seeded by
+`transport::shuffle_roll`) with `browse::ordering::randomize_browse` (routed from
+`Message::RandomizeBrowse`), the Ctrl+R and Ctrl+Shift+R arms of `shortcut`, and
+`shortcuts::playlist_sort_shortcut` (Ctrl+Shift+1), both in `src/ui/shortcuts.rs`.
+`BrowseList::sort_rows_by_text` in `src/ui/browse/ordering.rs` builds a stable index permutation
+from the lowercased row keys in the direction it is given, and reorders `items`, `titles`, and
+`labels` in place by it, bumping the epoch only when there are at least two rows and the list is
+neither loading nor failed; it shares `BrowseList::sorted_indices` with
+`BrowseList::sort_rows_by_optional_key` — the optional-key form a Sort panel row uses for Track #,
+Year, and Length, where a `None` key sorts last in either direction. It also records the cumulative
+permutation back to library order, and `BrowseList::restore_library_order` in
+`src/ui/browse/ordering.rs` inverts it so the rows (and their cached text) return to the order they
+were stored in, bumping the epoch as any index change must. `browse::ordering::sort_browse` in
+`src/ui/handlers/browse/ordering.rs` is routed from `Message::SortBrowse` in the `update` dispatch
+table and defers to `sort_field_browse` with `SortField::Name` in ascending order;
 `browse::ordering::sort_fields_for` names the fields each level offers, and
 `browse::ordering::sort_field_browse` (with its `sort_song_list` and `sort_album_list` key builders
 and the `unknown_length_last` sentinel) applies a panel row's field and direction, gated on that
@@ -700,10 +697,10 @@ same field list; `browse::ordering::sort_field_selected` clears the panel flag f
 `Message::ToggleSortMenu`. `views::sort_rows_for` and `views::sort_field_label` in
 `src/ui/views/sort_menu.rs` derive the panel's rows from `sort_fields_for`, and
 `views::view_sort_menu_overlay` draws them through the shared `modal_overlay` chrome, stacked by
-`screen::overlay::apply_overlays` on the `sort_menu_open` flag `WinampPlayer::close_transient_panels`
-and `WinampPlayer::transient_panel_open` account for;
-`browse::lists::back` restores that order on the list Back returns to (those lists stay in memory while a
-child is open), and `views::view_browse_nav_buttons` in `src/ui/views/browse.rs` pushes
+`screen::overlay::apply_overlays` on the `sort_menu_open` flag
+`WinampPlayer::close_transient_panels` and `WinampPlayer::transient_panel_open` account for;
+`browse::lists::back` restores that order on the list Back returns to (those lists stay in memory
+while a child is open), and `views::view_browse_nav_buttons` in `src/ui/views/browse.rs` pushes
 `view_top_button`, `view_sort_button`, and `view_reload_button` into one `Row`, so Sort and Reload
 draw beside Top.
 
