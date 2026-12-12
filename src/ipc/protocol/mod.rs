@@ -174,6 +174,11 @@ pub enum Command {
     /// with the saved list's stored name as the origin, so Back returns to
     /// Playlists.
     OpenList(String),
+    /// Play the saved song list by name, exactly as choosing its `Play list`
+    /// row does: resolve its ids in saved order under the Songs view with the
+    /// saved list's stored name as the origin, then start its first song. An
+    /// unknown name is a no-op.
+    PlayList(String),
     /// Append the showing song level's selected row to the saved list whose
     /// stored name matches the given name ignoring ASCII case, exactly as the
     /// `ADD TO LIST` panel's `Save` does: the local append plus the mirrored

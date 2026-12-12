@@ -44,6 +44,7 @@ Remote control (sent to the running player):
   --play-url <url>
   --bookmark <url>
   --open-list <name>
+  --play-list <name>
   --add-to-list <name>
   --add-current-to-list <name>
   --add-all-to-list <name>

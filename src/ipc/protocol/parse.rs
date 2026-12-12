@@ -117,6 +117,11 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         return result;
     }
     if let Some(result) =
+        remainder_argument(trimmed, "play-list", "saved list name", Command::PlayList)
+    {
+        return result;
+    }
+    if let Some(result) =
         remainder_argument(trimmed, "delete-bookmark", "URL", Command::DeleteBookmark)
     {
         return result;

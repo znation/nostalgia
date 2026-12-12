@@ -107,6 +107,10 @@ fn remote_flags_parse_to_their_commands() {
         CliAction::Remote(Command::ClearSearch)
     );
     assert_eq!(
+        run(&["--play-list", "Morning Drive"]),
+        CliAction::Remote(Command::PlayList("Morning Drive".to_string()))
+    );
+    assert_eq!(
         run(&["--reload-library"]),
         CliAction::Remote(Command::ReloadLibrary)
     );
@@ -965,6 +969,37 @@ fn open_list_takes_one_non_blank_name() {
 }
 
 #[test]
+fn play_list_takes_one_non_blank_name() {
+    assert_eq!(
+        run(&["--play-list", "  Morning Drive  "]),
+        CliAction::Remote(Command::PlayList("Morning Drive".to_string()))
+    );
+    assert_eq!(
+        run(&["--play-list", "Morning Drive?"]),
+        CliAction::Remote(Command::PlayList("Morning Drive?".to_string()))
+    );
+    assert_eq!(run(&["--play-list"]), CliAction::PlayListArgument(None));
+    for value in ["", "   ", "\t", "Morning\tDrive", "Morning\nDrive"] {
+        assert_eq!(
+            run(&["--play-list", value]),
+            CliAction::PlayListArgument(Some(value.to_string())),
+            "{value:?}"
+        );
+    }
+}
+
+#[test]
+fn play_list_argument_text_names_the_rule_and_the_typed_value() {
+    let missing = play_list_argument_text(&None);
+    assert!(missing.contains("--play-list"));
+    assert!(missing.contains("saved list name"), "{missing}");
+    let refused = play_list_argument_text(&Some("   ".to_string()));
+    assert!(refused.contains("--play-list"));
+    assert!(refused.contains("\"   \""), "{refused}");
+    assert_eq!(refused.lines().count(), 2, "{refused}");
+}
+
+#[test]
 fn add_to_list_takes_one_non_blank_name() {
     assert_eq!(
         run(&["--add-to-list", "  Morning Drive  "]),
@@ -1609,6 +1644,13 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         run(&["--open-list", "Morning Drive", "extra"]),
         CliAction::ExtraArgument {
             flag: "--open-list".into(),
+            extra: "extra".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--play-list", "Morning Drive", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--play-list".into(),
             extra: "extra".into(),
         }
     );

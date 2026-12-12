@@ -1246,6 +1246,14 @@ pub(crate) enum Message {
     // origin, so Back returns to Playlists. An unknown name changes nothing
     // and schedules no work.
     OpenSavedList(String),
+    // A remote-control play-list command: plays the saved song list whose
+    // stored name matches the given name ignoring ASCII case, exactly as
+    // choosing its Playlists row's `Play list` does — through the row's
+    // clear-then-issue fetch, saved order, stored-name origin, pending
+    // resolution, timeout, and Back destination, starting row 0 when the list
+    // resolves non-empty. An unknown name changes nothing and schedules no
+    // work.
+    PlaySavedList(String),
     // The OPTIONS menu's `Play URL...` row: flips the transient Play URL
     // panel. Opening it closes every other transient panel, and while shaded
     // first restores the window, exactly like the other panel toggles. The

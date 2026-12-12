@@ -61,6 +61,7 @@ impl Command {
             Self::Visualizer(mode) => format!("visualizer {}", mode.key()),
             Self::PlayUrl(url) => format!("play-url {url}"),
             Self::OpenList(name) => format!("open-list {name}"),
+            Self::PlayList(name) => format!("play-list {name}"),
             Self::AddToList(name) => format!("add-to-list {name}"),
             Self::AddCurrentToList(name) => format!("add-current-to-list {name}"),
             Self::AddAllToList(name) => format!("add-all-to-list {name}"),

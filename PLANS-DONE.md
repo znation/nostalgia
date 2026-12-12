@@ -5,6 +5,120 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Play a saved list by name from the command line with `--play-list <name>` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** The Playlists level's `Play list` row loads a library or saved list's songs and starts its
+first song, and `--play-list` should give the remote control the same saved-list route by name.
+`--open-list <name>` loads a saved list but starts nothing, and following it with `--play` does
+not cover a script: while a track is already playing, `--play` restarts that current track instead
+of the list, so a running player cannot be told to start a saved list without a third `--stop`.
+The already-landed `--play-group` plan crossed that same gap for genre, year, and composer rows by
+spelling the selected-row play remotely (`PLANS-DONE.md`: "that two-step route does not cover a
+script"); this is its saved-list twin. Add `nostalgia --play-list <name>` (wire name `play-list
+<name>`), which resolves the saved list whose stored name matches ignoring ASCII case, switches to
+the Songs view with its ids in saved order under the stored name as origin, and starts the first
+resolved song exactly as that list's `Play list` row does. An unknown name is a no-op, an empty
+list shows an empty Songs view and starts nothing, and the command never edits a saved list, opens
+no panel or context menu, and sends no Apple Music request.
+
+**Approach.** The row's playback path already exists as `play_saved_list` in
+`src/ui/handlers/save_list/open.rs` (currently reached from
+`handlers::browse::selection::play_selected_playlist` through `playlist_selected`), so the command
+routes to that helper and shares its resolution, timeout, origin, and reply guards rather than
+reimplementing them. Add a `Message::PlaySavedList(String)` that
+`src/ui/mod.rs` dispatches to `handlers::save_list::play_saved_list`, the same way the adjacent
+`Message::OpenSavedList(name)` dispatches to `open_saved_list`; the helper is already
+`pub(in crate::ui)`, so no handler-body change is needed. Update its doc comment to name the
+remote route beside the row.
+
+- `src/ipc/protocol/mod.rs`: `Command::PlayList(String)` directly after `OpenList`, documented as
+  the by-name saved-list play without the Playlists row.
+- `src/ipc/protocol/line.rs`: `Self::PlayList(name) => format!("play-list {name}")` beside the
+  `OpenList` arm.
+- `src/ipc/protocol/parse.rs`: `remainder_argument(trimmed, "play-list", "saved list name",
+  Command::PlayList)` beside the `open-list` call, before the one-word grammar, so a name's spaces
+  and punctuation survive and a bare/blank/control-bearing line is refused.
+- `src/ipc/protocol/dispatch.rs`: `Self::PlayList(name) => Message::PlaySavedList(name.clone())`.
+- `src/ui/message.rs`: `PlaySavedList(String)` beside `OpenSavedList`, documented as the remote
+  by-name play: same clear-then-issue fetch, saved order, stored-name origin, timeout, and Back
+  destination as the row, starting row 0 when the list resolves non-empty.
+- `src/ui/mod.rs`: the dispatch arm above; no other player-state change.
+- `src/cli/mod.rs`: `CliAction::PlayListArgument(Option<String>)` beside `OpenListArgument`.
+- `src/cli/parse.rs`: `"--play-list" => return play_list_action(&first, args);` and a
+  `play_list_action` calling the shared `free_text_action(flag, args,
+  CliAction::PlayListArgument, Command::PlayList)`, with the same doc shape as
+  `open_list_action`.
+- `src/cli/errors.rs`: `play_list_argument_text` delegating to
+  `free_text_argument_text("--play-list", "saved list name", value)` beside
+  `open_list_argument_text`.
+- `src/main.rs`: the arm printing `cli::play_list_argument_text(&value)` and exiting 2.
+- `src/cli/help.rs`: `--play-list <name>` directly after `--open-list <name>`.
+
+**Tests.**
+
+- `src/ipc/tests.rs`: add `Command::PlayList("Morning Drive".to_string())` to
+  `every_command_parses_back_from_its_wire_line`, its `Message::PlaySavedList` mapping to
+  `each_command_maps_to_its_player_message`, and `"ok play-list Morning Drive\n"` to
+  `an_accepted_reply_is_not_a_refusal`. Add `a_play_list_line_without_a_name_is_refused` mirroring
+  `an_open_list_line_without_a_name_is_refused` (bare/blank, control characters, trimmed spaces and
+  punctuation surviving) with the `saved list name` wording.
+- `src/cli/tests.rs`: `play_list_takes_one_non_blank_name`,
+  `play_list_argument_text_names_the_rule_and_the_typed_value`, the flag in
+  `remote_flags_parse_to_their_commands`, and its extra-argument case in
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`.
+- `src/ui/tests/save_list_tests.rs`, beside the `remote_open_list_*` tests:
+  `remote_play_list_plays_the_named_saved_list` (a saved list storing `song-2, song-1`, the player
+  already committed on another track; dispatch `Command::PlayList("morning drive")`, assert the
+  Songs view and `SongsOrigin::UserPlaylist("Morning Drive")`, drive the resolution reply and then
+  the play completion, assert `song-2` is the current track and the songs are in saved order, and
+  assert `Back` returns to Playlists);
+  `remote_play_list_is_a_noop_for_an_unknown_name` (no task, view, songs, origin, search state,
+  selection, or playback changed); and
+  `remote_play_list_of_an_empty_saved_list_starts_nothing` (empty Songs view, playback unchanged).
+
+**Acceptance criteria.**
+
+- With a saved list `Commute` storing `song-2, song-1` and the player already playing a different
+  track, `nostalgia --play-list "commute"` exits 0; the player switches to the Songs view showing
+  those two songs in saved order, starts `song-2`, and commits it as the current track, replacing
+  the previous one. `Back` returns to the Playlists view.
+- With an unknown name, the command is accepted (the wire replies `ok play-list <name>`, the CLI
+  exits 0) and changes no view, songs buffer, origin, search state, selection, or playback, and
+  schedules no task.
+- With an empty saved list, the Songs view shows no rows and playback is unchanged; a resolution
+  that times out shows the failed Songs list naming the saved list and starts nothing; a playback
+  reply that lands after `Back` or after another songs request superseded it stores no rows and
+  starts no song.
+- The command changes no saved list, panel field, or setting and sends no Apple Music request, so
+  no `user_playlist=` line or remote playlist call follows it.
+- The wire line is `play-list <name>` with the trimmed whole remainder as the name; bare, blank,
+  and control-character-bearing lines are refused with `play-list needs a saved list name` /
+  `play-list takes a saved list name with no control characters`. `nostalgia --play-list` with no
+  value, a whitespace-only value, or a control-character-bearing value reports the shared
+  free-text rule naming `--play-list` and exits 2; `nostalgia --play-list "My List" extra` reports
+  `extra` as an unexpected argument after `--play-list` and exits 2.
+- `nostalgia --help`, `README.md`, and `docs/usage.md` name `--play-list <name>` beside
+  `--open-list <name>`; `docs/usage.md` says it starts the first song while `open-list` starts
+  nothing; `docs/invariants.md` records the command in `## Command line` and its route to
+  `play_saved_list` in the saved-playlists section; `make check` passes, including the parser/help
+  vocabulary cross-checks.
+
+**Dedupe and scope.** Grepped `src`, `docs`, `README.md`, `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`,
+and `BUGS-FIXED.md` for `play-list`, `Command::PlayList`, `PlaySavedList`, and `play_saved_list`:
+the local row and handler exist, but no wire or CLI command reaches them. The finished `Play list`
+plan said `open-list` followed by `--play` already covered the command line, but the later finished
+`--play-group` plan found that pair insufficient for a script while a track is already playing and
+added the selected-row equivalent; this entry gives saved lists the same route. The queued
+`--dismiss` and `--save-preset-as` entries touch no saved-list play path, and the saved-list
+move-to-top/bottom entry changes only stored order. Out of scope: a library playlist by name (the
+remote route covers saved lists only, matching `--open-list`), any change to the `Play list` row,
+`Open`, the saved-list edit commands, or Apple Music.
+
+**Size.** One command variant across the protocol's four small tables, one message and its
+dispatch to the existing handler, one CLI flag with its argument-error arm, focused IPC/CLI/UI
+tests, and the doc updates — roughly a hundred and twenty changed lines including tests, the same
+shape as the already-landed `--play-group` plan.
+
 ### Save the current equalizer curve as a named custom preset from the command line with `--save-preset-as <name>` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** The equalizer's `Save preset…` row opens a naming panel, and only pressing Enter or its

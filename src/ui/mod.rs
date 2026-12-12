@@ -340,6 +340,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::PlayUrlRemote(url) => handlers::play_url::play_url_remote(player, url),
         Message::SearchRemote(query) => handlers::browse::search::search_remote(player, query),
         Message::OpenSavedList(name) => handlers::save_list::open_saved_list(player, &name),
+        Message::PlaySavedList(name) => handlers::save_list::play_saved_list(player, &name),
         Message::CatalogSearchRemote(query) => {
             handlers::browse::search::catalog_search_remote(player, query)
         }

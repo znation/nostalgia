@@ -1015,6 +1015,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--balance <0-100>`, `--balance-left`, `--balance-right`,
 `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
 `--visualizer <spectrum|scope|off>`, `--play-url <url>`, `--bookmark <url>`, `--open-list <name>`,
+`--play-list <name>`,
 `--add-to-list <name>`, `--add-current-to-list <name>`, `--add-all-to-list <name>`, `--add-album-to-list <name>`,
 `--add-artist-to-list <name>`, `--rename-list <name>`, `--search <query>`,
 `--catalog-search <query>`, and `--clear-search` each
@@ -1247,7 +1248,11 @@ the player accepted the line even when it changes no bookmark. `open-list` opens
 argument ignoring ASCII case, exactly as choosing that list's row in the Playlists view does: the player
 switches to the Songs view and resolves the list's ids in saved order under the saved list's stored name,
 so Back returns to Playlists; a name no saved list carries changes nothing and schedules no work. It keeps
-a name's internal spaces and punctuation, so a name with spaces must be one quoted argument. `add-to-list`
+a name's internal spaces and punctuation, so a name with spaces must be one quoted argument. `play-list` does
+what that list's `Play list` row does: it resolves the named saved list exactly like `open-list`, then starts
+its first song, so a running player can be pointed at a saved list without first stopping it; `open-list`
+still starts nothing. A name no saved list carries is a no-op, an empty list shows an empty Songs view and
+starts nothing, and it never edits a saved list, opens a panel, or contacts Apple Music. `add-to-list`
 appends the showing song view's selected row to the saved list whose stored name matches its argument ignoring
 ASCII case, exactly as the `ADD TO LIST` panel's `Save` does, without opening that panel: the selected song's id
 becomes the list's last id, and when signed in with a recorded Apple Music id for the list the same song is
@@ -1367,7 +1372,7 @@ value after it exits with status 2 before the socket is resolved.
 whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument prints the same usage
 error and exits with status 2 without contacting the player. Surrounding whitespace is trimmed, so
-a quoted query with padding reaches the player as the query itself. `--open-list`,
+a quoted query with padding reaches the player as the query itself. `--open-list`, `--play-list`,
 `--rename-list`, and `--save-list-as` each need one non-blank saved list name with no control
 characters: a missing or whitespace-only value, a value with an embedded control character such as
 a newline (the socket carries one command per line), or a value followed by an extra argument

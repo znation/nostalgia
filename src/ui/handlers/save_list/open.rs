@@ -31,9 +31,9 @@ pub(in crate::ui) fn open_saved_list(player: &mut WinampPlayer, name: &str) -> T
     user_playlist_selected(player, &stored_name)
 }
 
-/// The Playlists level's `Play list` row handler for a saved-list sentinel:
-/// play the saved song list whose stored name matches `name` ignoring ASCII
-/// case, through the row's own [`user_playlist_selected_with`] path with
+/// The Playlists level's `Play list` row handler for a saved-list sentinel and
+/// the remote `play-list` command's handler: play the saved song list whose
+/// stored name matches `name` ignoring ASCII case, through the row's own [`user_playlist_selected_with`] path with
 /// `play = true`, so the clear-then-issue fetch, saved order, stored-name
 /// origin, pending resolution, timeout, Back destination, and first-row start
 /// are the row's. An unknown name touches no view, songs buffer, search state,

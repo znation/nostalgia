@@ -118,6 +118,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--play-url" => return play_url_action(&first, args),
         "--bookmark" => return bookmark_action(&first, args),
         "--open-list" => return open_list_action(&first, args),
+        "--play-list" => return play_list_action(&first, args),
         "--add-to-list" => return add_to_list_action(&first, args),
         "--add-current-to-list" => return add_current_to_list_action(&first, args),
         "--add-all-to-list" => return add_all_to_list_action(&first, args),
@@ -463,6 +464,15 @@ fn delete_bookmark_action(flag: &str, args: impl Iterator<Item = OsString>) -> C
 /// `ok` echo names the same name the client sent.
 fn open_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
     free_text_action(flag, args, CliAction::OpenListArgument, Command::OpenList)
+}
+
+/// Parses `--play-list` and the argument after it: like [`open_list_action`],
+/// the trimmed name must be non-blank and free of control characters and it
+/// rides the wire as the `play-list` command's whole remainder, so the
+/// listener's `ok` echo names the same name. Unlike `--open-list`, the player
+/// starts the list's first song once its ids resolve.
+fn play_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(flag, args, CliAction::PlayListArgument, Command::PlayList)
 }
 
 /// Parses `--save-list-as` and the argument after it, with the same shape and

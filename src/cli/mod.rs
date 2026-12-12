@@ -78,6 +78,10 @@ pub enum CliAction {
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
     OpenListArgument(Option<String>),
+    /// `--play-list` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed, lossily
+    /// rendered, or `None` when the flag ended the line.
+    PlayListArgument(Option<String>),
     /// `--save-list-as` without a value, or with a whitespace-only or
     /// control-character-bearing one. `value` is the argument as typed, lossily
     /// rendered, or `None` when the flag ended the line.

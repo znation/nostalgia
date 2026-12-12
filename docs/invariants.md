@@ -5645,7 +5645,10 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   through the group path and starts row 0 through the playback handler. An empty list stores its
   empty Songs view and starts nothing, and a failed or timed-out resolution reports the failed
   songs list and plays nothing. A name no saved list carries, a non-`Playlists` view, and no
-  selected row schedule nothing.
+  selected row schedule nothing. The remote `play-list` command reaches this same
+  `handlers::save_list::play_saved_list` handler, matching the stored name ignoring ASCII case and
+  using the stored casing as the origin; a name no saved list carries changes nothing and
+  schedules no task.
 - Delete on a saved list's songs edits that saved list. With the list's songs showing under
   `SongsOrigin::UserPlaylist(name)` and no search active, the selected row's removal also drops
   the song's first stored id from the saved list named `name`
@@ -5845,6 +5848,9 @@ playlist_songs, show_group_songs}, switch_view}`,
 - `the_saved_list_resolution_shares_the_browse_fetch_bound` (in `src/ui/tests/save_list_tests.rs`)
 - `remote_open_list_opens_the_named_saved_list` (in `src/ui/tests/save_list_tests.rs`)
 - `remote_open_list_matches_ignoring_case_and_is_a_noop_unknown` (in `src/ui/tests/save_list_tests.rs`)
+- `remote_play_list_plays_the_named_saved_list` (in `src/ui/tests/save_list_tests.rs`)
+- `remote_play_list_is_a_noop_for_an_unknown_name` (in `src/ui/tests/save_list_tests.rs`)
+- `remote_play_list_of_an_empty_saved_list_starts_nothing` (in `src/ui/tests/save_list_tests.rs`)
 - `a_sentinel_play_row_plays_the_saved_lists_first_song` (in `src/ui/tests/save_list_tests.rs`)
 - `playing_an_empty_saved_list_shows_no_rows_and_starts_nothing` (in `src/ui/tests/save_list_tests.rs`)
 - `a_saved_list_play_reply_after_back_starts_nothing` (in `src/ui/tests/save_list_tests.rs`)
@@ -6492,6 +6498,21 @@ search state, or selection and schedules no task. `--open-list` takes one non-bl
 name with surrounding whitespace trimmed and no control character (matching `parse_line` and the
 handler), so the client's `ok` comparison sees the same name the listener echoed: a missing or
 whitespace-only value, a value containing a control character, or a value followed by an extra
+argument exits with status 2 before the socket is resolved. The `play-list` command carries a
+saved list's name the same way: `parse_line` handles that name before the whitespace split and
+takes the whole trimmed remainder, so a name's own spaces and punctuation survive, while a bare or
+blank `play-list`, or a name containing a control character, is refused with `play-list needs a
+saved list name` / `play-list takes a saved list name with no control characters`. Its wire line
+is `play-list <name>` and it maps to `Message::PlaySavedList(name)`, whose handler
+`handlers::save_list::play_saved_list` finds the saved list whose stored name matches ignoring
+ASCII case and plays it exactly as the Playlists `Play list` row does: the clear-then-issue fetch,
+saved-order resolution, stored-name origin, pending-resolution record, timeout, and Back
+destination are the row's, and a non-empty list's first row is started. A name no saved list
+carries touches no view, songs buffer, search state, or selection and schedules no task; an empty
+list shows an empty Songs view and starts nothing. `--play-list` takes one non-blank saved list
+name with surrounding whitespace trimmed and no control character (matching `parse_line` and the
+handler), so the client's `ok` comparison sees the same name the listener echoed: a missing or
+whitespace-only value, a value containing a control character, or a value followed by an extra
 argument exits with status 2 before the socket is resolved. The `add-current-to-list` command
 carries a saved list's name the same way: `parse_line` handles it before the whitespace split and
 takes the whole trimmed remainder, so a name's spaces and punctuation survive, while a bare or
@@ -6794,6 +6815,12 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `an_open_list_line_without_a_name_is_refused` (in `src/ipc/tests.rs`)
 - `remote_open_list_opens_the_named_saved_list` (in `src/ui/tests/save_list_tests.rs`)
 - `remote_open_list_matches_ignoring_case_and_is_a_noop_unknown` (in `src/ui/tests/save_list_tests.rs`)
+- `play_list_takes_one_non_blank_name` (in `src/cli/tests.rs`)
+- `play_list_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests.rs`)
+- `a_play_list_line_without_a_name_is_refused` (in `src/ipc/tests.rs`)
+- `remote_play_list_plays_the_named_saved_list` (in `src/ui/tests/save_list_tests.rs`)
+- `remote_play_list_is_a_noop_for_an_unknown_name` (in `src/ui/tests/save_list_tests.rs`)
+- `remote_play_list_of_an_empty_saved_list_starts_nothing` (in `src/ui/tests/save_list_tests.rs`)
 - `rename_list_takes_one_non_blank_name` (in `src/cli/tests.rs`)
 - `rename_list_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests.rs`)
 - `a_rename_list_line_without_a_name_is_refused` (in `src/ipc/tests.rs`)

@@ -182,6 +182,12 @@ pub fn open_list_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--open-list", "saved list name", value)
 }
 
+/// The two-line error printed for `--play-list` without a usable saved list
+/// name, in the shared free-text rule's wording.
+pub fn play_list_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--play-list", "saved list name", value)
+}
+
 /// The two-line error printed for `--save-list-as` without a usable saved list
 /// name, in the shared free-text rule's wording.
 pub fn save_list_as_argument_text(value: &Option<String>) -> String {

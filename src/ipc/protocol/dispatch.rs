@@ -109,6 +109,7 @@ impl Command {
             Self::Visualizer(mode) => Message::SetVisualizerMode(*mode),
             Self::PlayUrl(url) => Message::PlayUrlRemote(url.clone()),
             Self::OpenList(name) => Message::OpenSavedList(name.clone()),
+            Self::PlayList(name) => Message::PlaySavedList(name.clone()),
             Self::AddToList(name) => Message::AddSelectedToList(name.clone()),
             Self::AddCurrentToList(name) => Message::AddCurrentToListRemote(name.clone()),
             Self::AddAllToList(name) => Message::AddAllToListRemote(name.clone()),

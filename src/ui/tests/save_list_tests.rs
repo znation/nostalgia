@@ -1935,6 +1935,114 @@ fn remote_open_list_matches_ignoring_case_and_is_a_noop_unknown() {
     assert!(player.search_active);
 }
 
+// The remote `play-list` command plays the named saved list through the
+// Playlists `Play list` row's own path: the Songs view shows the ids in saved
+// order under the saved-list origin, the first one starts and commits over the
+// previous track, and Back returns to Playlists.
+#[test]
+fn remote_play_list_plays_the_named_saved_list() {
+    let (mut player, state) = player_showing_playlists(&["Morning Drive"]);
+    player.saved_playlists[0].song_ids = vec!["song-2".to_string(), "song-1".to_string()];
+    state.blocking_lock().current_track = Some("song-9".to_string());
+
+    let task = update(
+        &mut player,
+        crate::ipc::Command::PlayList("morning drive".to_string()).message(),
+    );
+    assert_eq!(player.current_view, CurrentView::Songs);
+    assert!(matches!(
+        &player.songs_origin,
+        SongsOrigin::UserPlaylist(name) if name == "Morning Drive"
+    ));
+    let reply = futures::executor::block_on(task_output(task, "remote play list"));
+    assert!(
+        matches!(
+            &reply,
+            Message::BrowseReply { reply, .. }
+                if matches!(reply.as_ref(), Message::UserPlaylistPlaybackLoaded(_))
+        ),
+        "a remote play list must resolve through the playback reply"
+    );
+    let play = update(&mut player, reply);
+    assert_ids(
+        &player.songs.items,
+        |song| song.id.as_str(),
+        &["song-2", "song-1"],
+    );
+
+    let completion = futures::executor::block_on(task_output(play, "play first saved song"));
+    assert!(
+        matches!(
+            completion,
+            Message::TrackPlayed {
+                committed: true,
+                ..
+            }
+        ),
+        "the first saved song's play must commit"
+    );
+    assert_eq!(
+        state.blocking_lock().current_track.as_deref(),
+        Some("song-2")
+    );
+
+    let _ = update(&mut player, Message::Back);
+    assert_eq!(player.current_view, CurrentView::Playlists);
+}
+
+// A remote play-list name no saved list carries changes nothing: no task, view,
+// songs buffer, origin, pending resolution, selection, search state, or
+// playback changes.
+#[test]
+fn remote_play_list_is_a_noop_for_an_unknown_name() {
+    let (mut player, state) = player_showing_playlists(&["Morning Drive"]);
+    state.blocking_lock().current_track = Some("song-1".to_string());
+    player.search_query = "moon".to_string();
+    player.search_active = true;
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let view = player.current_view;
+    let origin = format!("{:?}", player.songs_origin);
+    let songs = player.songs.items.clone();
+    let pending = player.resolving_saved_list.clone();
+    let selection = player.playlists.selected();
+
+    let task = update(
+        &mut player,
+        crate::ipc::Command::PlayList("Evening Drive".to_string()).message(),
+    );
+    assert_no_task(task);
+    assert_eq!(player.current_view, view);
+    assert_eq!(format!("{:?}", player.songs_origin), origin);
+    assert_eq!(player.songs.items, songs);
+    assert_eq!(player.resolving_saved_list, pending);
+    assert_eq!(player.playlists.selected(), selection);
+    assert_eq!(player.search_query, "moon");
+    assert!(player.search_active);
+    assert_eq!(
+        state.blocking_lock().current_track.as_deref(),
+        Some("song-1")
+    );
+}
+
+// Playing an empty saved list by name shows an empty Songs view and starts
+// nothing.
+#[test]
+fn remote_play_list_of_an_empty_saved_list_starts_nothing() {
+    let (mut player, state) = player_showing_playlists(&["Morning Drive"]);
+    player.saved_playlists[0].song_ids.clear();
+
+    let task = update(
+        &mut player,
+        crate::ipc::Command::PlayList("Morning Drive".to_string()).message(),
+    );
+    let reply = futures::executor::block_on(task_output(task, "empty remote play list"));
+    let _ = update(&mut player, reply);
+    assert_view(&player, CurrentView::Songs);
+    assert!(player.songs.items.is_empty());
+    assert_eq!(state.blocking_lock().current_track, None);
+}
+
 // A saved list's Playlists row counts the ids it stores, and the cached row
 // follows an append, a removal, and a re-save without a refetch.
 #[test]
