@@ -1,7 +1,8 @@
 use super::*;
 
-// A spectrum reply stores exactly what the backend reported, and a later
-// `None` reply clears the visualizer instead of keeping the old bars.
+// A spectrum reply advances the bars through their falloff and the peaks
+// through their slower hold-and-fall, and a later `None` reply clears the
+// visualizer instead of keeping the old bars.
 #[test]
 fn spectrum_reply_stores_the_bars_and_lets_a_quieter_band_fall() {
     let (mut player, _state) = test_player();
