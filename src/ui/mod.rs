@@ -700,6 +700,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             handlers::save_preset::delete_preset_by_name(player, &name)
         }
         Message::RenamePresetSubmitted => handlers::save_preset::rename_preset_submitted(player),
+        Message::RenameAppliedPreset(name) => {
+            handlers::save_preset::rename_applied_preset(player, &name)
+        }
         Message::ToggleJumpFile => handlers::jump::toggle_jump_file(player),
         Message::JumpFileChanged(text) => handlers::jump::jump_file_changed(player, text),
         Message::JumpFileSubmitted => handlers::jump::jump_file_submitted(player),

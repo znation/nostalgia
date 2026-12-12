@@ -99,6 +99,7 @@ impl Command {
             Self::EqAuto => Message::ToggleEqAuto,
             Self::DeletePreset(name) => Message::DeleteNamedPreset(name.clone()),
             Self::EqPreset(name) => Message::ApplyNamedEqPreset(name.clone()),
+            Self::RenamePreset(name) => Message::RenameAppliedPreset(name.clone()),
             Self::ReverseBrowse => Message::ReverseBrowse,
             Self::RandomizeBrowse => Message::RandomizeBrowse,
             Self::MoveRowUp => Message::MoveSelectedRowUp,

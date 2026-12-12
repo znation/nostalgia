@@ -71,6 +71,10 @@ pub enum CliAction {
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
     EqPresetArgument(Option<String>),
+    /// `--rename-preset` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed,
+    /// lossily rendered, or `None` when the flag ended the line.
+    RenamePresetArgument(Option<String>),
     /// `--search` or `--catalog-search` without a usable query: missing,
     /// whitespace-only, or carrying a control character. `flag` is the spelling
     /// as typed, and `value` is the argument as typed, lossily rendered, or
@@ -119,7 +123,7 @@ Remote control (sent to the running player):
   --shade, --unshade
   --playlist-window, --visualization-window
   --equalizer, --library
-  --eq-processing, --eq-auto, --eq-preset <name>
+  --eq-processing, --eq-auto, --eq-preset <name>, --rename-preset <name>
   --delete-preset <name>
   --options, --sort-menu
   --save-list, --save-preset
@@ -191,6 +195,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--eq-processing" => CliAction::Remote(Command::EqProcessing),
         "--eq-auto" => CliAction::Remote(Command::EqAuto),
         "--eq-preset" => return eq_preset_action(&first, args),
+        "--rename-preset" => return rename_preset_action(&first, args),
         "--reverse-browse" => CliAction::Remote(Command::ReverseBrowse),
         "--randomize-browse" => CliAction::Remote(Command::RandomizeBrowse),
         "--move-row-up" => CliAction::Remote(Command::MoveRowUp),
@@ -523,6 +528,19 @@ fn eq_preset_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> Cli
     };
     extra_or(flag, args, CliAction::Remote(Command::EqPreset(name)))
 }
+
+/// Parses `--rename-preset` and the argument after it, with the same shape and
+/// rules as [`eq_preset_action`]: the trimmed name must be non-blank and free
+/// of control characters, and it rides the wire as the `rename-preset`
+/// command's whole remainder, so the listener's `ok` echo names the same new
+/// preset name.
+fn rename_preset_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let name = match trimmed_remote_argument(&mut args) {
+        Ok(name) => name,
+        Err(value) => return CliAction::RenamePresetArgument(value),
+    };
+    extra_or(flag, args, CliAction::Remote(Command::RenamePreset(name)))
+}
 /// Parses `--search` and `--catalog-search` and the argument after each: a
 /// non-blank value with no control character is a [`CliAction::Remote`]
 /// search or catalog-search command carrying the query with its surrounding
@@ -706,6 +724,12 @@ pub fn rename_list_argument_text(value: &Option<String>) -> String {
 /// in the shared free-text rule's wording.
 pub fn eq_preset_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--eq-preset", "preset name", value)
+}
+
+/// The two-line error printed for `--rename-preset` without a usable preset
+/// name, in the shared free-text rule's wording.
+pub fn rename_preset_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--rename-preset", "preset name", value)
 }
 
 /// The two-line error printed for `--search` or `--catalog-search` without a
@@ -1138,6 +1162,10 @@ mod tests {
         assert_eq!(
             run(&["--eq-preset", "Full Bass & Treble"]),
             CliAction::Remote(Command::EqPreset("Full Bass & Treble".to_string()))
+        );
+        assert_eq!(
+            run(&["--rename-preset", "Fuzz Supreme"]),
+            CliAction::Remote(Command::RenamePreset("Fuzz Supreme".to_string()))
         );
         assert_eq!(
             run(&["--reverse-browse"]),
@@ -1589,6 +1617,40 @@ mod tests {
     }
 
     #[test]
+    fn rename_preset_takes_one_non_blank_name() {
+        assert_eq!(
+            run(&["--rename-preset", "  Fuzz Supreme  "]),
+            CliAction::Remote(Command::RenamePreset("Fuzz Supreme".to_string()))
+        );
+        assert_eq!(
+            run(&["--rename-preset", "fuzz supreme"]),
+            CliAction::Remote(Command::RenamePreset("fuzz supreme".to_string()))
+        );
+        assert_eq!(
+            run(&["--rename-preset"]),
+            CliAction::RenamePresetArgument(None)
+        );
+        for value in ["", "   ", "\t", "Fuzz\tSupreme", "Fuzz\nSupreme"] {
+            assert_eq!(
+                run(&["--rename-preset", value]),
+                CliAction::RenamePresetArgument(Some(value.to_string())),
+                "{value:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn rename_preset_argument_text_names_the_rule_and_the_typed_value() {
+        let missing = rename_preset_argument_text(&None);
+        assert!(missing.contains("--rename-preset"));
+        assert!(missing.contains("preset name"), "{missing}");
+        let refused = rename_preset_argument_text(&Some("   ".to_string()));
+        assert!(refused.contains("--rename-preset"));
+        assert!(refused.contains("\"   \""), "{refused}");
+        assert_eq!(refused.lines().count(), 2, "{refused}");
+    }
+
+    #[test]
     fn eq_preset_argument_text_names_the_rule_and_the_typed_value() {
         let missing = eq_preset_argument_text(&None);
         assert!(missing.contains("--eq-preset"));
@@ -1817,6 +1879,13 @@ mod tests {
 
     #[test]
     fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
+        assert_eq!(
+            run(&["--rename-preset", "Fuzz Supreme", "extra"]),
+            CliAction::ExtraArgument {
+                flag: "--rename-preset".into(),
+                extra: "extra".into(),
+            }
+        );
         assert_eq!(
             run(&["--eq-processing", "on"]),
             CliAction::ExtraArgument {

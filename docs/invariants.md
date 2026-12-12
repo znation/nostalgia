@@ -4456,6 +4456,15 @@ name:
   or `rename_preset_target`, so the panel stays as it was and a stale rename target is left to
   the rename submit's own handling; the shortened list reaches the settings file through the
   shared persist sweep, and the shared curve and every equalizer setting stay untouched.
+- `rename_applied_preset` (`Message::RenameAppliedPreset`, the remote `rename-preset`
+  command) trims and validates the name with `naming::checked_name` (so blank, `:`, and
+  line-break names change nothing), changes nothing unless `applied_custom_preset` names a
+  preset still in `custom_eq_presets` exactly, and then shares `rename_saved_preset` with
+  `rename_preset_submitted`: the target's name changes in place keeping its preamp, bands, and
+  stored position, `applied_custom_preset` follows when it named the target, and a built-in's or
+  another saved custom's name is ignored. It never reads or writes `save_preset_open`,
+  `save_preset_name`, `save_preset_note`, or `rename_preset_target`, so any panel state stays as
+  it was, and the renamed list reaches the settings file through the shared persist sweep.
 - `open_rename_preset` (`PresetChoice::Rename`, the pick list's `Rename preset…` row) is a no-op
   unless `applied_custom_preset` names a preset still in `custom_eq_presets`; a stale name clears
   the field and opens nothing. On success it uses the Save panel's open path — closing every
@@ -4498,7 +4507,7 @@ name:
 `handlers::mixer::{eq_preset_selected, apply_auto_preset}`,
 `handlers::save_preset::{toggle_save_preset, open_rename_preset, save_preset_name_changed,
 save_preset_submitted, rename_preset_submitted, delete_preset_submitted, delete_preset_by_name,
-remove_custom_preset}`,
+rename_applied_preset, rename_saved_preset, remove_custom_preset}`,
 `naming::checked_name`, `WinampPlayer::{custom_eq_presets, applied_custom_preset,
 rename_preset_target, close_transient_panels,
 transient_panel_open, persist_settings_if_changed, adopt_saved_settings}`, `Settings`'s
@@ -4529,6 +4538,9 @@ PRESET_TAKEN_NAME_NOTE}`.
 - `rename_preset_submitted_renames_in_place_keeping_curve_and_order` (in `src/ui/tests/rename_preset_tests.rs`)
 - `rename_preset_submitted_accepts_the_same_name_in_new_casing` (in `src/ui/tests/rename_preset_tests.rs`)
 - `rename_preset_submitted_refuses_blank_colon_line_break_builtin_and_taken_names` (in `src/ui/tests/rename_preset_tests.rs`)
+- `rename_applied_preset_renames_in_place_keeping_curve_and_order` (in `src/ui/tests/rename_preset_tests.rs`)
+- `rename_applied_preset_accepts_the_same_name_in_new_casing` (in `src/ui/tests/rename_preset_tests.rs`)
+- `rename_applied_preset_is_a_no_op_for_every_refused_case` (in `src/ui/tests/rename_preset_tests.rs`)
 - `closing_or_reopening_the_panel_drops_the_rename_mode` (in `src/ui/tests/rename_preset_tests.rs`)
 - `saving_a_preset_reaches_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
 - `the_saved_custom_presets_are_adopted_at_launch` (in `src/ui/tests/settings_tests.rs`)
@@ -5428,7 +5440,22 @@ built-in `PRESETS` table through `equalizer::preset_by_name` and then the player
 selected preset and clears the applied custom (so a settings write records the built-in name), a
 saved custom match stores its clamped preamp and bands and the applied-custom name while leaving
 the selection `None` (so the closed pick list reads `Custom`), and a name matching neither changes
-no curve, selection, applied custom, saved preset, or setting and schedules no work. `--eq-preset`
+no curve, selection, applied custom, saved preset, or setting and schedules no work. The
+`rename-preset` command carries the applied saved custom's new name: `parse_line` handles it
+before the whitespace split and takes the whole trimmed remainder, so a name's own spaces and
+punctuation survive, while a bare or blank `rename-preset`, or a name containing a control
+character, is refused with `rename-preset needs a preset name` / `rename-preset takes a preset
+name with no control characters`. Its wire line is `rename-preset <name>` and it maps to
+`Message::RenameAppliedPreset(name)`, whose handler `handlers::save_preset::rename_applied_preset`
+validates the name with `naming::checked_name` and, only when `applied_custom_preset` still names
+a saved custom, shares `rename_saved_preset` with the rename panel's `Save`: the target keeps its
+stored position, preamp, and bands, the applied name follows, and a built-in, taken, stale, empty,
+colon-bearing, or line-break name changes nothing and schedules no work. It never opens, closes,
+or edits the Save preset panel or its fields. `--rename-preset` takes one non-blank preset name
+with surrounding whitespace trimmed and no control character (matching `parse_line` and the
+handler), so the client's `ok` comparison sees the same name the listener echoed: a missing or
+whitespace-only value, a value containing a control character, or a value followed by an extra
+argument exits with status 2 before the socket is resolved. `--eq-preset`
 takes one non-blank preset name with surrounding whitespace trimmed and no control character
 (matching `parse_line` and the handler), so the client's `ok` comparison sees the same name the
 listener echoed: a missing or whitespace-only value, a value containing a control character, or a

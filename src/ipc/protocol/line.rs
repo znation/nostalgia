@@ -80,6 +80,7 @@ impl Command {
             Self::EqAuto => "eq-auto".to_string(),
             Self::DeletePreset(name) => format!("delete-preset {name}"),
             Self::EqPreset(name) => format!("eq-preset {name}"),
+            Self::RenamePreset(name) => format!("rename-preset {name}"),
             Self::ReverseBrowse => "reverse-browse".to_string(),
             Self::RandomizeBrowse => "randomize-browse".to_string(),
             Self::MoveRowUp => "move-row-up".to_string(),

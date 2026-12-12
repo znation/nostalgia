@@ -644,7 +644,12 @@ deleting the applied custom's name changes nothing about the playing curve or th
 label — it touches only the saved list, and AUTO, `eq_preset=`, and the live sliders are
 untouched. The same by-name removal is available from the command line with `nostalgia
 --delete-preset <name>` (see the command line section below): it trims the name, matches a saved
-custom ignoring case, removes it in stored order, and never opens or touches this panel.
+custom ignoring case, removes it in stored order, and never opens or touches this panel. The
+same in-place rename is available from the command line with `nostalgia --rename-preset <name>`:
+it renames the applied saved custom exactly as this panel's `Save` does, keeping its stored
+position, preamp, and band gains and following the applied name, without opening or touching the
+panel. With no applied custom, a stale applied name, a built-in's name, a name another saved
+custom already uses, or a colon or line-break name it changes nothing and exits 0.
 The pick list then offers the saved curves after the built-ins; choosing one applies its whole curve
 (and the closed label reads `Custom` while it is applied, exactly as a hand-tuned curve does),
 and the saved list survives relaunches in the settings file; an applied custom relaunches with
@@ -854,7 +859,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--fade-stop`, `--next`, `--prev`, `--next-album`, `--prev-album`, `--first-track`,
 `--last-track`, `--back-10`, `--forward-10`, `--back`, `--reload-library`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
-`--eq-auto`, `--eq-preset <name>`, `--delete-preset <name>`, `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`,
+`--eq-auto`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`, `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`,
 `--remove-selected`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
 `--move-list-down`, `--delete-list`, `--move-selection-up`,
@@ -867,7 +872,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--balance <0-100>`, `--balance-left`, `--balance-right`,
 `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
 `--visualizer <spectrum|scope|off>`, `--play-url <url>`, `--bookmark <url>`, `--open-list <name>`,
-`--add-to-list <name>`, `--rename-list <name>`, `--delete-preset <name>`, `--search <query>`, and
+`--add-to-list <name>`, `--rename-list <name>`, `--rename-preset <name>`, `--delete-preset <name>`, `--search <query>`, and
 `--catalog-search <query>` each
 send one command and exit with status 0. `--quit` also takes no argument: it exits the
 running player through the title bar's `✕` close path, after the player's `ok quit` reply
@@ -1047,7 +1052,14 @@ panel: the matching custom leaves the saved list in stored order and the shorten
 `eq_custom_preset=` list persists, while the playing curve, the `Custom` label, AUTO, `eq_preset=`,
 and the live sliders are untouched. Deleting the applied custom clears the pick list's
 `Rename preset…` row; a built-in, unknown, colon-bearing, or otherwise unstoreable name changes
-nothing and exits 0. `search` submits a query exactly like typing it into the
+nothing and exits 0. `rename-preset` renames the saved custom the pick list last applied to the
+whole trimmed argument as its new name, exactly as the `RENAME PRESET` panel's `Save` does,
+without opening or touching that panel: the target keeps its stored position, preamp, and band
+gains, the applied name follows the rename, and the renamed `eq_custom_preset=` list persists,
+while the playing curve, the `Custom` label, AUTO, `eq_preset=`, the live sliders, and every panel
+field stay untouched. A blank, colon-bearing, or line-break name, a built-in's name, a name
+another saved custom already uses, no applied custom, and a stale applied name all change nothing
+and exit 0. `search` submits a query exactly like typing it into the
 `Search library` box and pressing Enter: the player switches to the Songs view, replaces the
 showing list with the library matches, leaves the trimmed query in the box, and marks the results
 as a search, so Back returns to Artists. `catalog-search` does the same through the `Search
@@ -1117,6 +1129,12 @@ whitespace-only value, a value with an embedded control character such as a newl
 carries one command per line), or a value followed by an extra argument prints the same usage
 error and exits with status 2 without contacting the player; surrounding whitespace is trimmed,
 so a quoted name with padding reaches the player as the name itself. A built-in, unknown, or
+colon-bearing name is accepted and changes nothing.
+`--rename-preset` needs one non-blank preset name with no control characters: a missing or
+whitespace-only value, a value with an embedded control character such as a newline (the socket
+carries one command per line), or a value followed by an extra argument prints the same usage
+error and exits with status 2 without contacting the player; surrounding whitespace is trimmed,
+so a quoted name with padding reaches the player as the name itself. A built-in, taken, stale, or
 colon-bearing name is accepted and changes nothing.
 `--add-to-list` needs one non-blank saved list name with no control characters: a
 missing or whitespace-only value, a value with an embedded control character such as a newline (the socket

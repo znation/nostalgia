@@ -236,6 +236,14 @@ pub enum Command {
     /// does, a saved custom name applies its curve and labels the pick list
     /// `Custom`, and a name matching neither changes nothing.
     EqPreset(String),
+    /// Rename the saved custom equalizer preset the pick list last applied to
+    /// the whole trimmed argument as its new name, exactly as the `RENAME
+    /// PRESET` panel's `Save` does after it accepts the name: in place,
+    /// keeping the target's stored position, preamp, and bands and following
+    /// the applied name. It never opens or edits the panel, and a blank,
+    /// colon-bearing, line-break, built-in, taken, stale, or unknown name
+    /// changes nothing.
+    RenamePreset(String),
     /// Reverse the showing browse list's loaded rows, like Ctrl+R and the
     /// rebindable `reverse-browse` action: one-shot and local to that list.
     ReverseBrowse,

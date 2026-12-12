@@ -214,3 +214,148 @@ fn closing_or_reopening_the_panel_drops_the_rename_mode() {
     assert_eq!(player.rename_preset_target, None);
     assert!(player.custom_eq_presets.is_empty());
 }
+
+// A remote rename renames the applied saved custom in place through the wire
+// command's message: the target keeps its stored position, preamp, and bands,
+// the applied name follows, the other custom is untouched, and no panel field
+// changes even with the rename panel open on different text.
+#[test]
+fn rename_applied_preset_renames_in_place_keeping_curve_and_order() {
+    let (mut player, state) = test_player();
+    let first = saved_custom("My Studio", 2.5, GAIN_MAX_DB);
+    let second = saved_custom("Morning Drive", -1.0, GAIN_MIN_DB);
+    player.custom_eq_presets.push(first.clone());
+    player.custom_eq_presets.push(second.clone());
+    let _ = update(
+        &mut player,
+        Message::EqPresetSelected(PresetChoice::Custom(first.clone())),
+    );
+    player.save_preset_open = true;
+    player.save_preset_name = "Typed name".to_string();
+    player.save_preset_note = Some(crate::ui::naming::EMPTY_NAME_NOTE);
+    player.rename_preset_target = Some("My Studio".to_string());
+
+    let command = crate::ipc::Command::RenamePreset("  Fuzz Supreme  ".to_string());
+    let _ = update(&mut player, command.message());
+
+    assert_eq!(player.custom_eq_presets.len(), 2);
+    assert_eq!(player.custom_eq_presets[0].name, "Fuzz Supreme");
+    assert_eq!(player.custom_eq_presets[0].preamp, first.preamp);
+    assert_eq!(player.custom_eq_presets[0].bands, first.bands);
+    assert_eq!(player.custom_eq_presets[1].name, "Morning Drive");
+    assert_eq!(player.custom_eq_presets[1].preamp, second.preamp);
+    assert_eq!(player.custom_eq_presets[1].bands, second.bands);
+    assert_eq!(
+        player.applied_custom_preset.as_deref(),
+        Some("Fuzz Supreme")
+    );
+    assert!(player.save_preset_open);
+    assert_eq!(player.save_preset_name, "Typed name");
+    assert_eq!(
+        player.save_preset_note,
+        Some(crate::ui::naming::EMPTY_NAME_NOTE)
+    );
+    assert_eq!(player.rename_preset_target.as_deref(), Some("My Studio"));
+    let state = state.blocking_lock();
+    assert_eq!(state.eq_preamp(), first.preamp);
+    assert_eq!(state.eq_bands(), first.bands);
+}
+
+// Typecasing the applied custom's own name is accepted: one row remains with
+// the new casing and the applied name follows it.
+#[test]
+fn rename_applied_preset_accepts_the_same_name_in_new_casing() {
+    let (mut player, _state) = test_player();
+    let saved = saved_custom("Very Fuzzed", 0.0, 0.0);
+    player.custom_eq_presets.push(saved.clone());
+    let _ = update(
+        &mut player,
+        Message::EqPresetSelected(PresetChoice::Custom(saved)),
+    );
+
+    let _ = update(
+        &mut player,
+        Message::RenameAppliedPreset("very fuzzed".to_string()),
+    );
+
+    assert_eq!(player.custom_eq_presets.len(), 1);
+    assert_eq!(player.custom_eq_presets[0].name, "very fuzzed");
+    assert_eq!(player.applied_custom_preset.as_deref(), Some("very fuzzed"));
+}
+
+// Every refused remote rename changes nothing: a taken name, a built-in's name,
+// a colon name, a stale applied name, and a plain name with no applied custom
+// leave the saved list, applied name, and every panel field exactly as they
+// were.
+#[test]
+fn rename_applied_preset_is_a_no_op_for_every_refused_case() {
+    let (mut player, _state) = test_player();
+    let first = saved_custom("My Studio", 2.5, GAIN_MAX_DB);
+    let second = saved_custom("Morning Drive", -1.0, GAIN_MIN_DB);
+    player.custom_eq_presets.push(first.clone());
+    player.custom_eq_presets.push(second.clone());
+    let _ = update(
+        &mut player,
+        Message::EqPresetSelected(PresetChoice::Custom(first.clone())),
+    );
+    player.save_preset_open = true;
+    player.save_preset_name = "Typed name".to_string();
+    player.save_preset_note = Some(crate::ui::naming::COLON_NAME_NOTE);
+    player.rename_preset_target = Some("My Studio".to_string());
+
+    for name in ["morning drive", "rock", "A:name"] {
+        let _ = update(&mut player, Message::RenameAppliedPreset(name.to_string()));
+        assert_eq!(player.custom_eq_presets.len(), 2, "{name:?}");
+        assert_eq!(player.custom_eq_presets[0].name, "My Studio", "{name:?}");
+        assert_eq!(player.custom_eq_presets[0].preamp, first.preamp, "{name:?}");
+        assert_eq!(player.custom_eq_presets[0].bands, first.bands, "{name:?}");
+        assert_eq!(
+            player.custom_eq_presets[1].name, "Morning Drive",
+            "{name:?}"
+        );
+        assert_eq!(
+            player.applied_custom_preset.as_deref(),
+            Some("My Studio"),
+            "{name:?}"
+        );
+        assert!(player.save_preset_open, "{name:?}");
+        assert_eq!(player.save_preset_name, "Typed name", "{name:?}");
+        assert_eq!(
+            player.save_preset_note,
+            Some(crate::ui::naming::COLON_NAME_NOTE),
+            "{name:?}"
+        );
+        assert_eq!(
+            player.rename_preset_target.as_deref(),
+            Some("My Studio"),
+            "{name:?}"
+        );
+    }
+
+    player.applied_custom_preset = None;
+    let _ = update(
+        &mut player,
+        Message::RenameAppliedPreset("Fresh Name".to_string()),
+    );
+    assert_eq!(player.custom_eq_presets.len(), 2);
+    assert_eq!(player.custom_eq_presets[0].name, "My Studio");
+    assert_eq!(player.custom_eq_presets[1].name, "Morning Drive");
+    assert_eq!(player.applied_custom_preset, None);
+
+    player.applied_custom_preset = Some("Ghost".to_string());
+    let _ = update(
+        &mut player,
+        Message::RenameAppliedPreset("Fresh Name".to_string()),
+    );
+    assert_eq!(player.custom_eq_presets.len(), 2);
+    assert_eq!(player.custom_eq_presets[0].name, "My Studio");
+    assert_eq!(player.custom_eq_presets[1].name, "Morning Drive");
+    assert_eq!(player.applied_custom_preset.as_deref(), Some("Ghost"));
+    assert!(player.save_preset_open);
+    assert_eq!(player.save_preset_name, "Typed name");
+    assert_eq!(
+        player.save_preset_note,
+        Some(crate::ui::naming::COLON_NAME_NOTE)
+    );
+    assert_eq!(player.rename_preset_target.as_deref(), Some("My Studio"));
+}

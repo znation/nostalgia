@@ -790,6 +790,13 @@ pub(crate) enum Message {
     // only while that panel and its rename target are set; the mode and the
     // panel are not persisted.
     RenamePresetSubmitted,
+    // A remote-control rename-preset command: renames the saved custom the
+    // pick list last applied to the given name, in place, keeping its stored
+    // position, preamp, and bands, exactly as the `RENAME PRESET` panel's
+    // `Save` does but without opening, closing, or editing any panel. A blank,
+    // colon-bearing, line-break, built-in, taken, or stale-target name changes
+    // nothing; the shared persist sweep stores the renamed list.
+    RenameAppliedPreset(String),
     // The browse button row's `Save list` button: flips the naming panel for
     // the showing song list when the shared `Songs`, flat All Songs, or flat
     // Recently Played list is showing, loaded, and non-empty (the toggle is a

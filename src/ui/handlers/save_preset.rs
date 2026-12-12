@@ -180,32 +180,58 @@ pub(in crate::ui) fn rename_preset_submitted(player: &mut WinampPlayer) -> Task<
     else {
         return Task::none();
     };
-    if is_built_in_name(name) {
-        player.save_preset_note = Some(BUILT_IN_NAME_NOTE);
-        return Task::none();
+    let name = name.to_string();
+    match rename_saved_preset(player, &target, &name) {
+        Ok(()) => {
+            player.save_preset_open = false;
+            player.rename_preset_target = None;
+            player.save_preset_note = None;
+        }
+        Err(RenameRefusal::BuiltIn) => player.save_preset_note = Some(BUILT_IN_NAME_NOTE),
+        Err(RenameRefusal::Taken) => player.save_preset_note = Some(PRESET_TAKEN_NAME_NOTE),
+    }
+    Task::none()
+}
+
+/// Why [`rename_saved_preset`] refused a name: a built-in's name (any case) or
+/// another saved custom's name (any case).
+enum RenameRefusal {
+    BuiltIn,
+    Taken,
+}
+
+/// Renames the stored custom named exactly `target` to `new_name` in place,
+/// keeping its preamp, bands, and stored position, and follows the rename with
+/// [`WinampPlayer::applied_custom_preset`] when that named the target. Assumes
+/// `target` names a stored custom and `new_name` has already passed
+/// [`naming::checked_name`]; refuses a built-in's name and a name that
+/// case-insensitively matches a different saved custom.
+fn rename_saved_preset(
+    player: &mut WinampPlayer,
+    target: &str,
+    new_name: &str,
+) -> Result<(), RenameRefusal> {
+    if is_built_in_name(new_name) {
+        return Err(RenameRefusal::BuiltIn);
     }
     if player
         .custom_eq_presets
         .iter()
-        .any(|saved| saved.name != target && saved.name.eq_ignore_ascii_case(name))
+        .any(|saved| saved.name != target && saved.name.eq_ignore_ascii_case(new_name))
     {
-        player.save_preset_note = Some(PRESET_TAKEN_NAME_NOTE);
-        return Task::none();
+        return Err(RenameRefusal::Taken);
     }
     if let Some(saved) = player
         .custom_eq_presets
         .iter_mut()
         .find(|saved| saved.name == target)
     {
-        saved.name = name.to_string();
+        saved.name = new_name.to_string();
     }
-    if player.applied_custom_preset.as_deref() == Some(target.as_str()) {
-        player.applied_custom_preset = Some(name.to_string());
+    if player.applied_custom_preset.as_deref() == Some(target) {
+        player.applied_custom_preset = Some(new_name.to_string());
     }
-    player.save_preset_open = false;
-    player.rename_preset_target = None;
-    player.save_preset_note = None;
-    Task::none()
+    Ok(())
 }
 
 /// The panel's `Delete` button: with the panel open and not in rename mode,
@@ -272,6 +298,33 @@ fn remove_custom_preset(player: &mut WinampPlayer, name: &str) -> bool {
         player.applied_custom_preset = None;
     }
     true
+}
+
+/// A remote-only request to rename the currently applied saved custom to
+/// `name` without the Save preset panel. It validates the name with the naming
+/// panel's rules, changes nothing unless [`WinampPlayer::applied_custom_preset`]
+/// still names a stored custom exactly, and then shares
+/// [`rename_saved_preset`] with the `RENAME PRESET` panel's `Save`: the target
+/// keeps its preamp, bands, and stored position, the applied name follows, and
+/// a built-in or taken name is ignored. It never reads or writes the panel's
+/// open flag, typed name, note, or rename target, and the shared persist sweep
+/// stores the renamed list.
+pub(in crate::ui) fn rename_applied_preset(player: &mut WinampPlayer, name: &str) -> Task<Message> {
+    let Ok(name) = naming::checked_name(name) else {
+        return Task::none();
+    };
+    let Some(target) = player.applied_custom_preset.clone() else {
+        return Task::none();
+    };
+    if !player
+        .custom_eq_presets
+        .iter()
+        .any(|saved| saved.name == target)
+    {
+        return Task::none();
+    }
+    let _ = rename_saved_preset(player, &target, name);
+    Task::none()
 }
 
 /// A remote-only request to delete a saved custom preset by name without the

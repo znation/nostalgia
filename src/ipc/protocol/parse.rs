@@ -5,10 +5,11 @@ use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS, VisualizerMode};
 
 /// Parses one command whose value is the whole remainder of the line after
 /// `name`, trimmed: `play-url`'s, `bookmark`'s, and `delete-bookmark`'s URL,
-/// `search`'s and `catalog-search`'s query, and `open-list`'s, `add-to-list`'s,
-/// and `rename-list`'s saved-list names all carry spaces and punctuation, so
-/// they cannot use the one-word grammar
-/// [`parse_line`] applies to the other commands.
+/// `search`'s and `catalog-search`'s query, `open-list`'s, `add-to-list`'s, and
+/// `rename-list`'s saved-list names, and `eq-preset`'s, `delete-preset`'s, and
+/// `rename-preset`'s preset names all carry spaces and punctuation, so they
+/// cannot use the one-word grammar [`parse_line`] applies to the other
+/// commands.
 ///
 /// Returns `None` when `trimmed` does not start with `name`, or when the text
 /// after it does not start with whitespace, so a longer word is not mistaken
@@ -51,7 +52,8 @@ fn remainder_argument(
 /// [`Command::PlayUrl`], [`Command::Bookmark`], [`Command::DeleteBookmark`],
 /// [`Command::Search`], [`Command::CatalogSearch`], [`Command::OpenList`],
 /// [`Command::RenameList`], [`Command::DeletePreset`], [`Command::EqPreset`],
-/// and [`Command::AddToList`] the whole remainder of the line after the name,
+/// [`Command::RenamePreset`], and [`Command::AddToList`] the whole remainder of
+/// the line after the name,
 /// trimmed, so a URL's, query's, saved-list name's, or preset name's own spaces
 /// and punctuation survive. The panel commands
 /// [`Command::EqualizerPanel`] and [`Command::LibraryPanel`],
@@ -88,10 +90,10 @@ fn remainder_argument(
 /// client: an empty line, an unknown command name, a `play-url`, `bookmark`, or
 /// `delete-bookmark` with no URL or a URL containing a control character, an
 /// `open-list`, `rename-list`, `add-to-list`, or `delete-preset` with no name or
-/// a name containing a control character, an `eq-preset` with no preset name or
-/// a name
-/// containing a control character, a `search` or `catalog-search` with no
-/// query or a query containing a control character, a volume or balance level that is not
+/// a name containing a control character, an `eq-preset` or `rename-preset`
+/// with no preset name or a name containing a control character, a `search` or
+/// `catalog-search` with no query or a query containing a control character, a
+/// volume or balance level that is not
 /// a whole number from 0 to 100, a seek position that is not a non-negative
 /// whole number of seconds, a fade-out length that is not a whole number from
 /// 1 to 10 seconds, a visualizer mode that is not one of the three accepted
@@ -148,6 +150,14 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
     }
     if let Some(result) = remainder_argument(trimmed, "eq-preset", "preset name", Command::EqPreset)
     {
+        return result;
+    }
+    if let Some(result) = remainder_argument(
+        trimmed,
+        "rename-preset",
+        "preset name",
+        Command::RenamePreset,
+    ) {
         return result;
     }
     if let Some(result) = remainder_argument(

@@ -81,6 +81,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::EqAuto,
         Command::DeletePreset("My Studio".to_string()),
         Command::EqPreset("Full Bass & Treble".to_string()),
+        Command::RenamePreset("Fuzz Supreme".to_string()),
         Command::ReverseBrowse,
         Command::RandomizeBrowse,
         Command::MoveRowUp,
@@ -337,6 +338,10 @@ fn each_command_maps_to_its_player_message() {
     match Command::EqPreset("Full Bass & Treble".to_string()).message() {
         Message::ApplyNamedEqPreset(name) => assert_eq!(name, "Full Bass & Treble"),
         other => panic!("eq-preset mapped to {other:?}"),
+    }
+    match Command::RenamePreset("Fuzz Supreme".to_string()).message() {
+        Message::RenameAppliedPreset(name) => assert_eq!(name, "Fuzz Supreme"),
+        other => panic!("rename-preset mapped to {other:?}"),
     }
     assert!(matches!(
         Command::ReverseBrowse.message(),
@@ -682,6 +687,41 @@ fn an_eq_preset_line_without_a_name_is_refused() {
     assert_eq!(
         parse_line("eq-presetx"),
         Err("unknown command \"eq-presetx\"".to_string())
+    );
+}
+
+// `rename-preset` takes the whole remainder as the new preset name, trimmed,
+// so a name with spaces and punctuation survives; a bare or blank one is
+// refused rather than renaming to nothing, and a control character would split
+// the line.
+#[test]
+fn a_rename_preset_line_without_a_name_is_refused() {
+    for line in ["rename-preset", "rename-preset   ", "rename-preset\t\r\n"] {
+        assert_eq!(
+            parse_line(line),
+            Err("rename-preset needs a preset name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "rename-preset Fuzz\tSupreme",
+        "rename-preset Fuzz\rSupreme",
+        "rename-preset Fuzz\u{7f}Supreme",
+        "rename-preset Fuzz\0Supreme",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("rename-preset takes a preset name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  rename-preset  Fuzz Supreme \n"),
+        Ok(Command::RenamePreset("Fuzz Supreme".to_string()))
+    );
+    assert_eq!(
+        parse_line("rename-presetx"),
+        Err("unknown command \"rename-presetx\"".to_string())
     );
 }
 
