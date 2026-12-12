@@ -808,9 +808,10 @@ they reach Apple Music and fail with a browse-panel failure report naming the re
 together with a `Sign in again` button drawn under that report on every browse level. Pressing
 it re-runs the browser sign-in flow with the same developer token on a background thread; a
 success stores the fresh session and refetches the failed list (the artists list and any flat
-list showing — a child level such as an album's songs recovers by going Back and reopening it,
-which refetches against the fresh session), so a stale token no longer means quitting and
-relaunching, and a failure leaves the report and the button in place to try again. a throttled
+list showing); a child level such as an artist's albums or an album's songs, or an active search,
+returns to Artists instead, so the previous account's rows are neither shown nor pressable and
+reopening the level fetches it against the fresh session. A stale token therefore no longer means
+quitting and relaunching, and a failure leaves the report and the button in place to try again. a throttled
 query (Apple Music answering HTTP 429 after too
 many requests from your token — its report names the wait, `Apple Music is rate-limiting these
 requests — wait a bit, then retry (the Retry button, or reopen the list)`, and
@@ -981,7 +982,8 @@ confirm, and a playlist editor or visualization window opened later is pinned as
 button, a double-click on the bar or the rolled-up strip, or Ctrl+W) is remembered too: a
 saved-shaded launch opens rolled up and the same controls unroll it to the size the window opened
 at. The library reopens on its saved top-level list, and a list showing when sign-in completes is
-refetched from the signed-in library. `nostalgia --version` (or `-V`) prints the version and `nostalgia --help` (or `-h`) prints the
+refetched from the signed-in library; a showing child level or search is returned to Artists
+instead, because its rows came from the account that was replaced. `nostalgia --version` (or `-V`) prints the version and `nostalgia --help` (or `-h`) prints the
 flags and environment variables, each exiting without opening the window; any other argument
 prints an error and exits with status 2.
 

@@ -6,9 +6,9 @@ use iced::Task;
 
 use crate::apple_music::AppleMusicError;
 use crate::ui::loading::query_into;
-use crate::ui::{Message, WinampPlayer};
+use crate::ui::{CurrentView, Message, WinampPlayer};
 
-use super::lists;
+use super::{lists, switch_view};
 
 /// The `Sign in again` button was pressed: re-run the blocking `MusicKit`
 /// sign-in flow with the stored session's developer token. The flow opens the
@@ -51,10 +51,11 @@ pub(in crate::ui) fn sign_in_again(player: &mut WinampPlayer) -> Task<Message> {
 /// latch and the Preferences panel's note, so a panel that signed out and
 /// then signed back in drops the stale `Signed out; using the sample library`
 /// line and saves the fresh token. A child level whose fetch named its parent
-/// (Albums, Songs, a group's songs) is not refetched by this path: Back
-/// returns to its parent list, and reopening it refetches against the fresh
-/// session. `Err` was already reported by the service; clearing the pending
-/// flag is all the arm adds, so the latch and the recovery row stay.
+/// (Albums, Songs, a group's songs) or a search result list is reset to
+/// Artists instead: its rows were loaded under the previous account, and
+/// reopening the level refetches it against the fresh session. `Err` was
+/// already reported by the service; clearing the pending flag is all the arm
+/// adds, so the latch and the recovery row stay.
 pub(in crate::ui) fn sign_in_again_finished(
     player: &mut WinampPlayer,
     result: Result<(), AppleMusicError>,
@@ -73,6 +74,20 @@ pub(in crate::ui) fn sign_in_again_finished(
             // just stored, so drop them again before the refetch; a later
             // failure must not serve them as the new account's library.
             player.browse_cache.clear();
+            // A child level or an active search renders rows from the previous
+            // account's library, and `session_ready` only refetches the root
+            // flat lists. Drop both shared child buffers and return to Artists,
+            // so those rows are neither shown nor reachable through a press on
+            // the showing level; reopening an artist or album fetches it under
+            // the fresh session.
+            if matches!(
+                player.current_view,
+                CurrentView::Albums | CurrentView::Songs
+            ) {
+                player.songs.clear();
+                player.albums.clear();
+                switch_view(player, CurrentView::Artists);
+            }
             lists::session_ready(player)
         }
         Err(_) => Task::none(),

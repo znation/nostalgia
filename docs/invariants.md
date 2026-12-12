@@ -553,7 +553,10 @@ to the account that was signed in when the fetch started. A reply that started b
 bound to the session generation it was issued under, so one that lands after the finished flow
 stored the next session is not stored: its list is failed with the session-changed report instead,
 and neither its rows nor the cache are touched, even when its list was not among the levels the
-finished flow refetches. The startup saved-token reseed does not
+finished flow refetches. The finished flow also drops the rows already stored in the shared child
+buffers and returns a showing child level (`Albums`, `Songs`) or an active search to Artists:
+those rows were loaded under the previous account, and `session_ready` refetches only the artists
+and root flat lists. Reopening a level fetches it under the fresh session. The startup saved-token reseed does not
 clear: it stores the
 session the saved token names, so the cache belongs to the same account. A launch with
 `APPLE_MUSIC_DEVELOPER_TOKEN` unset or blank starts no flow and keeps the cache too.
@@ -610,6 +613,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `cache_clear_lock_failure_report_names_the_file_the_cost_and_the_still_clear` (in `src/settings/cache/tests.rs`)
 - `a_sign_in_flow_drops_the_previous_accounts_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
 - `a_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_rows_cached` (in `src/ui/tests/browse_cache_tests.rs`)
+- `a_finished_re_sign_in_drops_a_showing_child_level_and_returns_to_artists` (in `src/ui/tests/sign_in_tests.rs`)
 - `the_startup_browser_flow_drops_the_cached_rows_before_it_starts` (in `src/apple_music/tests/threads_and_session.rs`)
 - `a_reused_saved_sign_in_keeps_the_cached_rows` (in `src/apple_music/tests/threads_and_session.rs`)
 - `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write` (in `src/settings/cache/tests.rs`)

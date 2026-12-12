@@ -5,6 +5,57 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A re-sign-in leaves the previous account's Albums, Songs, or search rows on screen (found by the security role 2026-12-12) — fixed 2026-12-12 by the bugfix role
+
+**Symptom.** When a browser sign-in replaces the stored `MusicKit` session with a different
+account's, a child browse level or search result list that was already loaded keeps showing the
+previous account's rows. The Artists list and the showing root flat list are refetched, but
+`CurrentView::Songs` and `CurrentView::Albums` (and any active search, which also lives in the
+shared songs buffer) are not, so the user signed in as B sees and can play, save, or append A's
+songs until they navigate Back and reopen the level.
+
+**Reproduce.** Load a non-empty Songs (or Albums) view under account A, then drive the panel's
+flow as the browse-cache tests do: `Message::SignInAgain`, store account B's session with
+`AppleMusicService::seed_session`, then `Message::SignInAgainFinished(Ok(()))`. Before the fix
+`player.current_view` is still `CurrentView::Songs`, `player.songs.items` still holds A's rows,
+and no songs fetch is issued; `session_ready_refetches_only_the_flat_list_showing`
+(`src/ui/tests/library_view_tests.rs`) pins that a child stays as it was. The search variant is
+the same with `search_active` set: the success arm's `flat` match is skipped for an active
+search, so its result rows also survive.
+
+**Cause.** `handlers::browse::sign_in::sign_in_again` clears the offline `browse_cache` and the
+remote-playlist map before the flow, and reply binding drops any fetch that lands after the
+session changes, but neither touches rows already stored in the `BrowseList` buffers.
+`sign_in_again_finished(Ok)` then calls `handlers::browse::lists::session_ready`, whose `flat`
+match refetches only the root flat views (and only when no search is active);
+`CurrentView::Songs` and `CurrentView::Albums` fall through to `Task::none()`. Those buffers are
+rendered directly by the browse view under the unchanged view, so they are a cross-account
+information sink until the user leaves the level.
+
+**Fix sketch.** On a successful session change, either reset a showing child/search to Artists
+after clearing the shared `songs`/`albums` buffers, or reissue the child's origin fetch (Album,
+Artist, All Albums, Recently Added, playlist, group, or search) against the new session. The
+first is small but changes navigation after re-authentication; the second preserves the user's
+place but must handle an origin row the new library no longer holds. Either way the fix needs a
+test that starts with a loaded child/search under A, completes a sign-in to B, and proves A's
+rows are neither shown nor reachable from the showing level. `docs/invariants.md`'s Settings
+persistence / Browse reply freshness sections and `docs/usage.md`'s sign-in description should be
+updated with the chosen behavior.
+
+**Fix.** A successful `sign_in_again_finished` now clears the shared `songs` and `albums`
+buffers and switches a showing `Albums` or `Songs` view (including an active search, which lives
+in `songs`) back to Artists before running `lists::session_ready`. The artists refetch then
+replaces that list with the new session's rows, and reopening the level fetches it under the
+fresh session. Regression test:
+`a_finished_re_sign_in_drops_a_showing_child_level_and_returns_to_artists`
+(`src/ui/tests/sign_in_tests.rs`) covers a loaded Songs view, an active search, and a loaded
+Albums view; it fails on the pre-fix behavior (view remains `Songs`, rows stay stored) and
+passes with the reset.
+
+**Validation gap:** unclear-invariant — the existing `session_ready` test pinned a showing child
+view as unchanged, so the successful re-sign-in's cross-account reset had to be reconstructed and
+recorded in `docs/invariants.md` before a test could assert it.
+
 ### A browse level's cache write can freeze iced's update thread on a contested lock or a wedged fsync (found by the robustness role 2026-12-12) — fixed 2026-12-12 by the bugfix role
 
 **Symptom.** Loading any browse level freezes the whole UI — no redraw, key, mouse, or quit — for as long as the cache write takes. `CacheLock::acquire` polls for up to `CACHE_LOCK_WAIT` (500 ms) while another player holds `browse-cache.json.lock`, and `write_atomically` then calls `File::sync_all` and a parent-directory sync with no bound, so a wedged network home directory or FUSE mount can hold the update thread indefinitely. This contradicts `docs/invariants.md`'s Offline browse cache section, which says a lock still held after the wait "skips that update ... instead of blocking iced's update thread".

@@ -169,3 +169,65 @@ fn a_finished_sign_in_again_refetches_the_showing_level_and_renders_its_rows() {
         &["artist-1"],
     );
 }
+
+// A re-sign-in can end in a different Apple Music account than the rows on
+// screen came from. A child level (an artist's Albums, an album's Songs) or a
+// search result list renders the shared child buffers directly, and the
+// success path only refetches the root flat lists, so without a reset the
+// previous account's rows stay on screen and pressable. The success must drop
+// both shared buffers and return to Artists; the artists fetch it already
+// issues then replaces that list with the new session's rows.
+#[test]
+fn a_finished_re_sign_in_drops_a_showing_child_level_and_returns_to_artists() {
+    // Songs: A's album songs are in the shared buffer.
+    let (mut player, _state) = signed_in_player();
+    player.current_view = CurrentView::Songs;
+    player.songs_origin = SongsOrigin::Album;
+    player.songs.items = vec![sample_song()];
+    let epoch = player.songs.epoch;
+    assert_eq!(player.songs.select_row(epoch, 0), Some(false));
+    let _ = update(&mut player, Message::SignInAgain);
+    player
+        .apple_music_service
+        .seed_session("ey2.dev.ey", "ey2.user.ey")
+        .expect("the replacement session must be storable");
+    let _ = update(&mut player, Message::SignInAgainFinished(Ok(())));
+    assert_eq!(player.current_view, CurrentView::Artists);
+    assert!(player.songs.items.is_empty());
+    assert_eq!(player.songs.selected(), None);
+    assert!(player.artists.loading, "the artists refetch must still run");
+
+    // Search: its result rows also live in the shared songs buffer.
+    let (mut player, _state) = signed_in_player();
+    player.current_view = CurrentView::Songs;
+    player.search_active = true;
+    player.songs.items = vec![sample_song()];
+    let epoch = player.songs.epoch;
+    assert_eq!(player.songs.select_row(epoch, 0), Some(false));
+    let _ = update(&mut player, Message::SignInAgain);
+    player
+        .apple_music_service
+        .seed_session("ey2.dev.ey", "ey2.user.ey")
+        .expect("the replacement session must be storable");
+    let _ = update(&mut player, Message::SignInAgainFinished(Ok(())));
+    assert_eq!(player.current_view, CurrentView::Artists);
+    assert!(!player.search_active);
+    assert!(player.songs.items.is_empty());
+    assert_eq!(player.songs.selected(), None);
+
+    // Albums: the per-artist album rows are in the shared albums buffer.
+    let (mut player, _state) = signed_in_player();
+    player.current_view = CurrentView::Albums;
+    player.albums.items = vec![sample_album()];
+    let epoch = player.albums.epoch;
+    assert_eq!(player.albums.select_row(epoch, 0), Some(false));
+    let _ = update(&mut player, Message::SignInAgain);
+    player
+        .apple_music_service
+        .seed_session("ey2.dev.ey", "ey2.user.ey")
+        .expect("the replacement session must be storable");
+    let _ = update(&mut player, Message::SignInAgainFinished(Ok(())));
+    assert_eq!(player.current_view, CurrentView::Artists);
+    assert!(player.albums.items.is_empty());
+    assert_eq!(player.albums.selected(), None);
+}
