@@ -115,17 +115,8 @@ impl AppleMusicService {
             None => self.audio.stop(),
         };
         if let Err(error) = started {
-            // The backend refused the preview, so shared state must not keep
-            // claiming playback. Roll the flag back only when no newer play
-            // has replaced this one: a newer play owns the state now, and
-            // clearing it here would make that track look stopped.
-            // `current_track` is left in place, as `stop` leaves it, so the
-            // bar still names the track the user selected.
-            let mut state = self.state.lock().await;
-            if is_current() {
-                state.stop();
-            }
-            transport.last_url = None;
+            self.roll_back_refused_play(&mut transport, &is_current)
+                .await;
             return Err(error);
         }
         transport.loaded = preview_url.is_some();

@@ -66,15 +66,8 @@ impl AppleMusicService {
             .and_then(|()| self.set_output_equalizer(equalizer))
             .and_then(|()| self.audio.play(url));
         if let Err(error) = started {
-            // Roll the flag back only when no newer play has replaced this
-            // one: a newer play owns the state now, and clearing it here
-            // would make that track look stopped. `current_track` is left in
-            // place, as `stop` leaves it.
-            let mut state = self.state.lock().await;
-            if is_current() {
-                state.stop();
-            }
-            transport.last_url = None;
+            self.roll_back_refused_play(&mut transport, &is_current)
+                .await;
             return Err(error);
         }
         transport.loaded = true;

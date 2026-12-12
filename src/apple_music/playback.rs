@@ -109,6 +109,29 @@ impl AppleMusicService {
         Ok(())
     }
 
+    /// Rolls back the state of a play the audio backend refused, shared by
+    /// [`Self::play_track`] and [`Self::play_url`]. Shared state must not
+    /// keep claiming playback after the backend rejects the preview or URL, so
+    /// the playing flag is cleared — leaving `current_track` in place, as
+    /// [`stop`](Self::stop) leaves it, so the bar still names the selected
+    /// track — and the remembered preview URL is dropped. The stop runs only
+    /// when `is_current` still holds: a newer play may have committed between
+    /// this one's commit and the backend call, and clearing the newer play's
+    /// flag would make its track look stopped. The caller already holds the
+    /// transport lock.
+    async fn roll_back_refused_play(
+        &self,
+        transport: &mut TransportState,
+        is_current: &impl Fn() -> bool,
+    ) {
+        let mut state = self.state.lock().await;
+        if is_current() {
+            state.stop();
+        }
+        drop(state);
+        transport.last_url = None;
+    }
+
     /// Flips the transport: pauses when playing, and resumes (or restarts)
     /// when not. A track marked playing with no loaded preview (a source that
     /// supplied no playable asset) has nothing to pause, so the toggle stops it
