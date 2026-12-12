@@ -66,7 +66,7 @@ impl Settings {
     /// track comes back stopped with a blank elapsed readout.
     /// The UI-owned readout mode, visualizer
     /// choice, panel choices, always-on-top flag, shade mode, window
-    /// position, and browse list are deliberately left alone.
+    /// position, browse list, and track-name format are deliberately left alone.
     pub fn apply_to(&self, state: &mut AppState) {
         state.set_volume(self.volume);
         state.set_balance(self.balance);

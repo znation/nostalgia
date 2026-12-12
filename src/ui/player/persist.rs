@@ -305,8 +305,9 @@ impl WinampPlayer {
     /// Adopt the snapshot `main` loaded before the first view: restore the
     /// player-owned readout mode, visualizer choice, autoscroll choice,
     /// panel choices, playlist window open state, always-on-top flag, shade
-    /// mode, window position, playlist window position and size, and remember the
-    /// snapshot so the update loop's first comparison does not re-save it. The
+    /// mode, window position, playlist window position and size, track-name
+    /// format, and remember the snapshot so the update loop's first comparison
+    /// does not re-save it. The
     /// state-backed values were already applied to `AppState` by `main`, so
     /// this restores its own UI-owned values plus the saved custom presets,
     /// user playlists, and recently played ids. The saved

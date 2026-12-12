@@ -3342,7 +3342,7 @@ store to `WinampPlayer` and restores the snapshot through
 (`visualizer_visible` and `visualizer_scope`), `marquee_autoscroll`, `eq_panel_visible`,
 `library_panel_visible`, `playlist_window_visible`, `always_on_top`, `shaded`,
 `window_position`, `playlist_window_position`, `playlist_window_size`,
-`visualization_window_position`, and `visualization_window_size` and records
+`visualization_window_position`, `visualization_window_size`, and `title_format` and records
 the snapshot; `update` calls
 `WinampPlayer::persist_settings_if_changed` after every message that can
 change the snapshot (the backend position and spectrum polls and the marquee's

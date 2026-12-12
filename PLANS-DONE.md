@@ -19937,8 +19937,8 @@ default (no line) reproduces today's exact strings. One formatter function in
 path; an unknown token renders verbatim rather than failing.
 
 **Files touched:** `src/settings.rs`, `src/settings/text.rs`,
-`src/ui/player/presentation.rs`, `src/ui/player.rs` (carry the format), tests,
-`docs/usage.md`.
+`src/ui/player/presentation.rs`, `src/ui/player.rs` and
+`src/ui/player/persist.rs` (carry and persist the format), tests, `docs/usage.md`.
 
 **Acceptance:** `title_format=%t [%l]` renders the window title and marquee
 from the tokens; no line keeps the current strings byte-for-byte (existing
