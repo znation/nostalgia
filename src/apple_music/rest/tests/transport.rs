@@ -765,6 +765,54 @@ fn a_delete_carries_the_tokens_and_no_body() {
     );
 }
 
+// The PATCH verb the rename write uses signs like POST and declares the same
+// JSON content type, reaching the playlist's own path. The response-driven
+// tests above never see a PATCH, so a refactor that routed it through another
+// verb or dropped a header would leave the rename unauthenticated or
+// misdirected with the suite green. Capture the request and pin the method,
+// the path, the headers, and the declared body length.
+#[test]
+fn a_patch_carries_the_tokens_the_json_content_type_and_the_body() {
+    let (address, receiver) =
+        serve_one_response_capturing_request(&http_response("200 OK", "application/json", ""));
+
+    let url = format!("http://{address}/me/library/playlists/p.1");
+    UreqTransport::new()
+        .patch(
+            &url,
+            r#"{"attributes":{"name":"New name"}}"#,
+            &rest_session(),
+        )
+        .expect("a 200 reply maps to its body");
+
+    let request = receiver
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("the server captured the request")
+        .request;
+    let lower = request.to_ascii_lowercase();
+
+    assert!(
+        lower.starts_with("patch /me/library/playlists/p.1 http/1.1\r\n"),
+        "{request:?}"
+    );
+    assert!(
+        lower.contains("authorization: bearer developer-token\r\n"),
+        "{request:?}"
+    );
+    assert!(
+        lower.contains("music-user-token: user-token\r\n"),
+        "{request:?}"
+    );
+    assert!(
+        lower.contains("content-type: application/json\r\n"),
+        "{request:?}"
+    );
+    // The one-shot helper captures the request's headers; the body is pinned
+    // through the `Content-Length` it declares — 34 bytes, the length of the
+    // JSON document above.
+    assert!(lower.contains("content-length: 34\r\n"), "{request:?}");
+}
+
 // A POST rejected with 401 must arrive as the `Auth` kind exactly as a GET
 // does — the create-playlist UI reports that kind as "sign in again" — and
 // Apple's error body must still be read, since the status handling is

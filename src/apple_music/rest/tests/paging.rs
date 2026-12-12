@@ -206,6 +206,15 @@ impl HttpTransport for DeadlineRecordingTransport {
         unreachable!("the paginated fetch never deletes")
     }
 
+    fn patch(
+        &self,
+        _url: &str,
+        _body: &str,
+        _session: &MusicKitSession,
+    ) -> Result<String, AppleMusicError> {
+        unreachable!("the paginated fetch never patches")
+    }
+
     fn get_within(
         &self,
         _url: &str,

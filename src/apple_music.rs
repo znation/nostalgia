@@ -382,6 +382,36 @@ impl AppleMusicService {
         threads::off_thread(move || rest.add_playlist_tracks(&session, &playlist_id, &song_ids))
             .await
     }
+
+    /// Renames the signed-in user's Apple Music playlist `playlist_id` to
+    /// `name` — the remote half of renaming a mirrored saved list.
+    ///
+    /// The local rename is committed by the caller first, so a failure here
+    /// leaves the saved list renamed locally and its Apple Music copy under
+    /// the old name; the caller reports it rather than rolling the local
+    /// rename back. Like the other writes, the blocking REST request runs on a
+    /// worker thread through [`threads::off_thread`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when no session is stored, when the
+    /// request fails (including the `Auth` and `Throttled` kinds), or when the
+    /// transport reports a failure.
+    pub async fn rename_playlist(
+        &self,
+        playlist_id: &str,
+        name: &str,
+    ) -> Result<(), AppleMusicError> {
+        let Some(session) = self.session() else {
+            return Err(AppleMusicError::new_auth(
+                "no Apple Music session is stored; sign in first",
+            ));
+        };
+        let rest = Arc::clone(&self.rest);
+        let playlist_id = playlist_id.to_string();
+        let name = name.to_string();
+        threads::off_thread(move || rest.rename_playlist(&session, &playlist_id, &name)).await
+    }
 }
 
 pub mod rest;

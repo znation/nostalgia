@@ -44,6 +44,10 @@ pub(crate) struct StubTransport {
     /// kept apart from both [`Self::calls`] and [`Self::posts`] so each verb's
     /// recording can be asserted without counting the others.
     deletes: Arc<Mutex<Vec<(String, MusicKitSession)>>>,
+    /// The PATCH requests recorded so far, `(url, body, session)` oldest
+    /// first, kept apart from the other verbs' recordings so a rename test can
+    /// prove its one edit and its body without counting a create or delete.
+    patches: Arc<Mutex<Vec<(String, String, MusicKitSession)>>>,
 }
 
 impl StubTransport {
@@ -85,6 +89,7 @@ impl StubTransport {
             calls: Arc::new(Mutex::new(Vec::new())),
             posts: Arc::new(Mutex::new(Vec::new())),
             deletes: Arc::new(Mutex::new(Vec::new())),
+            patches: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
@@ -96,6 +101,7 @@ impl StubTransport {
             calls: Arc::new(Mutex::new(Vec::new())),
             posts: Arc::new(Mutex::new(Vec::new())),
             deletes: Arc::new(Mutex::new(Vec::new())),
+            patches: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
@@ -116,6 +122,13 @@ impl StubTransport {
     /// exactly once, and only after a successful replacement create.
     pub(crate) fn deletes(&self) -> Vec<(String, MusicKitSession)> {
         self.deletes.lock().unwrap().clone()
+    }
+
+    /// The PATCH requests recorded so far, `(url, body, session)` oldest
+    /// first. The rename tests read the encoded id from the URL and the new
+    /// name from the body here.
+    pub(crate) fn patches(&self) -> Vec<(String, String, MusicKitSession)> {
+        self.patches.lock().unwrap().clone()
     }
 }
 
@@ -154,6 +167,23 @@ impl HttpTransport for StubTransport {
             .lock()
             .unwrap()
             .push((url.to_string(), session.clone()));
+        self.queue
+            .lock()
+            .unwrap()
+            .pop_front()
+            .unwrap_or_else(|| self.result.clone())
+    }
+
+    fn patch(
+        &self,
+        url: &str,
+        body: &str,
+        session: &MusicKitSession,
+    ) -> Result<String, AppleMusicError> {
+        self.patches
+            .lock()
+            .unwrap()
+            .push((url.to_string(), body.to_string(), session.clone()));
         self.queue
             .lock()
             .unwrap()

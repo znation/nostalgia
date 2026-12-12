@@ -3,8 +3,8 @@
 //!
 //! [`mapping`] turns a decoded [`Resource`] into a library model value; this
 //! module owns the shapes the API sends and the reports for a body that fails
-//! to decode, plus the request bodies the client builds — the create-playlist
-//! write and the append-tracks write.
+//! to decode, plus the request bodies the client builds — the create-playlist,
+//! append-tracks, and rename-playlist writes.
 
 use serde::Deserialize;
 
@@ -346,4 +346,14 @@ pub(super) fn add_playlist_tracks_body(song_ids: &[String]) -> String {
         .map(|id| serde_json::json!({ "id": id, "type": "songs" }))
         .collect();
     serde_json::json!({ "data": tracks }).to_string()
+}
+
+/// Builds the JSON body [`RestLibrary::rename_playlist`](super::RestLibrary::rename_playlist)
+/// sends to `/v1/me/library/playlists/{id}` with a PATCH request: the new name
+/// under `attributes.name`, the shape Apple's edit-library-playlist endpoint
+/// documents. `serde_json` escapes the name, so a quote, backslash, newline,
+/// or other control character in a playlist name cannot produce invalid JSON
+/// or add another attribute.
+pub(super) fn rename_playlist_body(name: &str) -> String {
+    serde_json::json!({ "attributes": { "name": name } }).to_string()
 }

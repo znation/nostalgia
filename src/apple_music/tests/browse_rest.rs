@@ -1102,6 +1102,15 @@ async fn resolve_songs_overlaps_lookups_and_keeps_id_order() {
         ) -> Result<String, AppleMusicError> {
             Err(AppleMusicError::new("a resolve never deletes"))
         }
+
+        fn patch(
+            &self,
+            _url: &str,
+            _body: &str,
+            _session: &MusicKitSession,
+        ) -> Result<String, AppleMusicError> {
+            Err(AppleMusicError::new("a resolve never patches"))
+        }
     }
 
     let peak = Arc::new(AtomicUsize::new(0));
@@ -1177,6 +1186,15 @@ async fn resolve_songs_caps_a_long_batch_and_keeps_every_id_in_order() {
             _session: &MusicKitSession,
         ) -> Result<String, AppleMusicError> {
             Err(AppleMusicError::new("a resolve never deletes"))
+        }
+
+        fn patch(
+            &self,
+            _url: &str,
+            _body: &str,
+            _session: &MusicKitSession,
+        ) -> Result<String, AppleMusicError> {
+            Err(AppleMusicError::new("a resolve never patches"))
         }
     }
 
@@ -1394,5 +1412,49 @@ async fn add_playlist_tracks_without_a_session_is_an_auth_error_and_issues_no_re
 
     assert_eq!(error.kind(), crate::music_error::AppleMusicErrorKind::Auth);
     assert_eq!(stub.posts().len(), 0);
+    assert_eq!(stub.calls().len(), 0);
+}
+
+// The service's rename write routes through the REST client's PATCH on a
+// worker thread; a signed-in rename surfaces `Ok` and the URL plus the body
+// pin the endpoint and the new name through the stub's PATCH recording.
+#[tokio::test]
+async fn rename_playlist_patches_through_the_rest_library_when_signed_in() {
+    let stub = StubTransport::returning("");
+    let service = signed_in_service(&stub);
+
+    service
+        .rename_playlist("p.1", "New name")
+        .await
+        .expect("a successful rename maps to Ok");
+
+    let patches = stub.patches();
+    assert_eq!(patches.len(), 1);
+    assert_eq!(
+        patches[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists/p.1"
+    );
+    let body: serde_json::Value = serde_json::from_str(&patches[0].1).unwrap();
+    assert_eq!(
+        body,
+        serde_json::json!({ "attributes": { "name": "New name" } })
+    );
+}
+
+// A signed-out service has no library to rename in; a direct call fails with
+// the `Auth` kind rather than silently succeeding — no request is issued.
+#[tokio::test]
+async fn rename_playlist_without_a_session_is_an_auth_error_and_issues_no_request() {
+    let stub = StubTransport::returning("");
+    let state = Arc::new(tokio::sync::Mutex::new(AppState::default()));
+    let service = AppleMusicService::with_transport(state, Box::new(stub.clone()));
+
+    let error = service
+        .rename_playlist("p.1", "New name")
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.kind(), crate::music_error::AppleMusicErrorKind::Auth);
+    assert_eq!(stub.patches().len(), 0);
     assert_eq!(stub.calls().len(), 0);
 }

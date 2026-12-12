@@ -5,6 +5,76 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Rename a mirrored list, part 1/2: Apple Music REST rename a library playlist (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** The REST client and service can rename a signed-in user's Apple Music library playlist by
+its recorded id. This part changes no UI: a caller holding a session and a playlist id gets
+`Ok(())` when the edit request succeeds and a classified `AppleMusicError` when it does not, and
+the request is never retried. It is the seam the next part's saved-list rename uses.
+
+**Approach.**
+
+- `src/apple_music/rest/wire.rs`: add `pub(super) fn rename_playlist_body(name: &str) -> String`
+  returning `serde_json::json!({ "attributes": { "name": name } }).to_string()` — the edit-library-playlist
+  endpoint's body. `serde_json` escapes the name, so a quote, backslash, newline, or other control
+  character in the box cannot make invalid JSON or add another attribute. Update the module doc
+  that calls the create body "the one request body the client builds" so it names every write, not
+  just create.
+- `src/apple_music/rest/transport.rs`: add `fn patch(&self, url: &str, body: &str, session:
+  &MusicKitSession) -> Result<String, AppleMusicError>` to `HttpTransport` beside
+  `post`/`delete`, with the same signing headers, `Content-Type: application/json`, response cap,
+  and status classification, and no retry. Add `Verb::Patch(&'a str)` and its arm to
+  `UreqTransport::request`, calling `self.agent.patch(url)` with the same per-request timeout build
+  and the same header chain `Verb::Post` uses, so response handling stays in one place.
+- Implement the new trait method on the five test stubs: `StubTransport` in
+  `src/test_support/transport.rs` (record `(url, body, session)` in a `patches` list with a
+  `patches()` accessor beside `posts()`), `DeadlineRecordingTransport` in
+  `src/apple_music/rest/tests/paging.rs`, `OverlapTransport` and `BoundedTransport` in
+  `src/apple_music/tests/browse_rest.rs`, and `StalledTransport` in
+  `src/ui/tests/save_list_tests.rs`, each returning its canned/default reply so the suite still
+  compiles.
+- `src/apple_music/rest.rs`: add `pub fn rename_playlist(&self, session: &MusicKitSession,
+  playlist_id: &str, name: &str) -> Result<(), AppleMusicError>`. It PATCHes
+  `{API_BASE}/me/library/playlists/{encode_path_segment(playlist_id)}` with
+  `rename_playlist_body(name)` and ignores the reply body, like `delete_playlist`. Document the
+  endpoint, that a 401/403 reply is `Auth` and a 429 `Throttled`, and that the request is never
+  retried.
+- `src/apple_music.rs`: add `pub async fn rename_playlist(&self, playlist_id: &str, name: &str) ->
+  Result<(), AppleMusicError>` beside `create_playlist`/`delete_playlist`: return the same
+  no-session `Auth` error when `self.session()` is `None`, clone the rest handle and arguments, and
+  run `RestLibrary::rename_playlist` through `threads::off_thread`.
+- Tests. `src/apple_music/rest/tests/library.rs`: `rename_playlist_body_carries_only_the_name_attribute`
+  (parses the body and checks the exact value for a name carrying a quote and a newline);
+  `rename_playlist_patches_the_encoded_library_playlist_endpoint` (one stub PATCH, the
+  percent-encoded id in the path, the parsed name in the body, an empty reply maps to `Ok(())`);
+  `rename_playlist_reports_an_auth_failure_without_retrying`;
+  `rename_playlist_surfaces_a_transport_failure_verbatim`. `src/apple_music/tests/browse_rest.rs`:
+  `rename_playlist_patches_through_the_rest_library_when_signed_in` and
+  `rename_playlist_without_a_session_is_an_auth_error_and_issues_no_request`, mirroring the
+  create/delete pairs beside them. `src/apple_music/rest/tests/transport.rs`:
+  `a_patch_carries_the_tokens_the_json_content_type_and_the_body` pins the verb, the playlist
+  path, both signing headers, the JSON content type, and the declared body length.
+- `docs/invariants.md` `## REST transport`: extend the paragraph that names the POST verb as the
+  create-playlist write so it also names the PATCH verb and the rename request, and add the new
+  transport test names to `**Pinned by.**` where the POST pins sit.
+
+**Files touched.** `src/apple_music/rest/wire.rs`, `src/apple_music/rest/transport.rs`,
+`src/apple_music/rest.rs`, `src/apple_music.rs`, `src/test_support/transport.rs`,
+`src/apple_music/rest/tests/paging.rs`, `src/apple_music/tests/browse_rest.rs`,
+`src/ui/tests/save_list_tests.rs`, `src/apple_music/rest/tests/library.rs`,
+`src/apple_music/rest/tests/transport.rs`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With a stored session, renaming playlist `a/b c?d#e` to `Drive "Mix"\nTwo` sends exactly one
+  PATCH to `https://api.music.apple.com/v1/me/library/playlists/a%2Fb%20c%3Fd%23e` with
+  `Content-Type: application/json`; the parsed body is exactly
+  `{"attributes":{"name":"Drive \"Mix\"\nTwo"}}`, and an empty reply returns `Ok(())`.
+- A 401 or 403 reply is the `Auth` kind, a 429 the `Throttled` kind, and any other failure surfaces
+  with the transport's message unchanged; each case sends exactly one request.
+- With no stored session the service returns the `Auth` kind without issuing a request.
+- `make check` passes.
+
 ### Update a mirrored saved list's Apple Music playlist when a song is appended (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** `ADD TO LIST` appends a song to a saved list locally but leaves that list's mirrored

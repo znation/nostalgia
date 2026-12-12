@@ -27,7 +27,7 @@ use paging::encode_path_segment;
 pub use transport::{HttpTransport, UreqTransport};
 use wire::{
     Resource, add_playlist_tracks_body, create_playlist_body, parse_catalog_search_envelope,
-    parse_created_playlist_id, parse_search_envelope,
+    parse_created_playlist_id, parse_search_envelope, rename_playlist_body,
 };
 
 /// The Apple Music REST API root. The library endpoints are storefront-free,
@@ -380,7 +380,7 @@ impl RestLibrary {
     /// holding `song_ids` in the order given, and returns the created
     /// playlist's id.
     ///
-    /// This is one of the client's two writes: a `POST /me/library/playlists` whose
+    /// This is the client's create write: a `POST /me/library/playlists` whose
     /// body ([`wire::create_playlist_body`]) carries the playlist's name and
     /// its tracks. The reply body is parsed by
     /// [`wire::parse_created_playlist_id`], so the caller can record which
@@ -432,7 +432,6 @@ impl RestLibrary {
         self.transport.delete(&url, session)?;
         Ok(())
     }
-
     /// Adds `song_ids` to the signed-in user's library playlist `playlist_id`,
     /// keeping their order, without replacing the playlist.
     ///
@@ -461,6 +460,35 @@ impl RestLibrary {
         );
         let body = add_playlist_tracks_body(song_ids);
         self.transport.post(&url, &body, session)?;
+        Ok(())
+    }
+
+    /// Renames the signed-in user's library playlist `playlist_id` to `name`.
+    ///
+    /// This is a `PATCH /me/library/playlists/{id}` whose body
+    /// ([`wire::rename_playlist_body`]) carries only the new name under
+    /// `attributes.name`. The reply body is ignored — the endpoint's contract
+    /// is the status, and an `Ok` means the remote playlist now carries the new
+    /// name. A 401/403 reply (a developer token without the write scope, or a
+    /// stale user token) arrives as the `Auth` kind, a 429 as the `Throttled`
+    /// kind, and the request is never retried.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] when the request fails, including the
+    /// `Auth` and `Throttled` kinds above.
+    pub fn rename_playlist(
+        &self,
+        session: &MusicKitSession,
+        playlist_id: &str,
+        name: &str,
+    ) -> Result<(), AppleMusicError> {
+        let url = format!(
+            "{API_BASE}/me/library/playlists/{}",
+            encode_path_segment(playlist_id)
+        );
+        let body = rename_playlist_body(name);
+        self.transport.patch(&url, &body, session)?;
         Ok(())
     }
 }

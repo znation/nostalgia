@@ -80,6 +80,27 @@ pub trait HttpTransport: Send + Sync {
     /// [`get`](Self::get).
     fn delete(&self, url: &str, session: &MusicKitSession) -> Result<String, AppleMusicError>;
 
+    /// Sends a PATCH request carrying `body` (a JSON document) to `url` with
+    /// `session`'s developer and user tokens and returns the response body as
+    /// text.
+    ///
+    /// The edit twin of [`post`](Self::post): same signing headers,
+    /// `Content-Type: application/json`, response cap, and error
+    /// classification (a 401/403 reply is the `Auth` kind, a 429 the
+    /// `Throttled` kind). The request is bounded by the shared agent's global
+    /// timeout, like an unpaginated [`get`](Self::get), and is never retried.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AppleMusicError`] under the same conditions as
+    /// [`get`](Self::get).
+    fn patch(
+        &self,
+        url: &str,
+        body: &str,
+        session: &MusicKitSession,
+    ) -> Result<String, AppleMusicError>;
+
     /// Fetches `url` like [`get`](Self::get), but must not run past `deadline`.
     ///
     /// `RestLibrary::fetch` calls this with one deadline for the whole
@@ -160,15 +181,17 @@ enum Verb<'a> {
     Get,
     Delete,
     Post(&'a str),
+    Patch(&'a str),
 }
 
 impl UreqTransport {
     /// Runs one request with `timeout` as its bound, or the agent's own global
     /// bound when `timeout` is `None`. [`get`](Self::get), the trait's
     /// [`get_within`](HttpTransport::get_within), [`post`](HttpTransport::post),
-    /// and [`delete`](HttpTransport::delete) share this body so the response
-    /// handling lives here once; `verb` selects the method, and only
-    /// [`Verb::Post`] carries a body.
+    /// [`patch`](HttpTransport::patch), and [`delete`](HttpTransport::delete)
+    /// share this body so the response handling lives here once; `verb`
+    /// selects the method, and only [`Verb::Post`] and [`Verb::Patch`] carry a
+    /// body.
     fn request(
         &self,
         url: &str,
@@ -196,6 +219,18 @@ impl UreqTransport {
         let mut response = match verb {
             Verb::Post(body) => {
                 let request = self.agent.post(url);
+                let request = match timeout {
+                    Some(timeout) => request.config().timeout_global(Some(timeout)).build(),
+                    None => request,
+                };
+                request
+                    .header("Authorization", authorization.as_str())
+                    .header("Music-User-Token", session.user_token.as_str())
+                    .header("Content-Type", "application/json")
+                    .send(body.as_bytes())
+            }
+            Verb::Patch(body) => {
+                let request = self.agent.patch(url);
                 let request = match timeout {
                     Some(timeout) => request.config().timeout_global(Some(timeout)).build(),
                     None => request,
@@ -319,6 +354,15 @@ impl HttpTransport for UreqTransport {
 
     fn delete(&self, url: &str, session: &MusicKitSession) -> Result<String, AppleMusicError> {
         self.request(url, session, None, Verb::Delete)
+    }
+
+    fn patch(
+        &self,
+        url: &str,
+        body: &str,
+        session: &MusicKitSession,
+    ) -> Result<String, AppleMusicError> {
+        self.request(url, session, None, Verb::Patch(body))
     }
 
     fn get_within(

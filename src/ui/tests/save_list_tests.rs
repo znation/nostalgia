@@ -38,6 +38,16 @@ impl crate::apple_music::rest::HttpTransport for StalledTransport {
         std::thread::sleep(self.delay);
         Ok(crate::test_support::EMPTY_DATA_BODY.to_string())
     }
+
+    fn patch(
+        &self,
+        _url: &str,
+        _body: &str,
+        _session: &crate::music_kit_auth::MusicKitSession,
+    ) -> Result<String, crate::apple_music::AppleMusicError> {
+        std::thread::sleep(self.delay);
+        Ok(crate::test_support::EMPTY_DATA_BODY.to_string())
+    }
 }
 
 /// A signed-in player whose every REST request stalls, so a saved list's

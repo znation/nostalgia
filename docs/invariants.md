@@ -5255,9 +5255,10 @@ limit and the decoded `take` and checks the decoded length; `request` maps the h
 before `String::from_utf8`. The shared sequence itself is pinned by `read_capped_body_accepts_up_to_cap_bytes`
 and `read_capped_body_refuses_a_body_one_byte_over_cap`, and the lossy-UTF-8 path is pinned by
 `read_capped_body_replaces_invalid_utf8_in_a_text_response` (in `src/http.rs`). The POST verb —
-the create-playlist write (`HttpTransport::post`) — runs through this same `request` body, so the
-signing headers, `Content-Type`, response cap, and status classification apply to it unchanged,
-and its pins sit in the list below.
+the create-playlist write (`HttpTransport::post`) — and the PATCH verb — the rename-playlist
+edit (`HttpTransport::patch`) — run through this same `request` body, so the signing headers,
+`Content-Type`, response cap, and status classification apply to them unchanged, and their pins
+sit in the list below.
 
 **Pinned by.**
 - `a_response_of_exactly_the_cap_is_accepted` (in `src/apple_music/rest/tests/transport.rs`)
@@ -5268,6 +5269,7 @@ and its pins sit in the list below.
 - `a_control_character_in_a_failed_url_is_escaped_not_sent_raw` (in `src/apple_music/rest/tests/transport.rs`)
 - `a_post_carries_the_tokens_the_json_content_type_and_the_body` (in `src/apple_music/rest/tests/transport.rs`)
 - `a_post_401_is_the_auth_kind_and_carries_the_api_error_cause` (in `src/apple_music/rest/tests/transport.rs`)
+- `a_patch_carries_the_tokens_the_json_content_type_and_the_body` (in `src/apple_music/rest/tests/transport.rs`)
 
 **History.** Added 2026-10-23 after `Body::read_to_string()` was found to limit only wire bytes
 (its 10 MiB `MAX_BODY_SIZE` sits under `ureq`'s gzip decoder), leaving a compressed REST reply
