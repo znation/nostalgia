@@ -445,6 +445,47 @@ fn a_committed_play_preloads_the_successors_preview_url() {
     );
 }
 
+// A backend that cannot accept the advisory preload fails the request the UI
+// logs, but the committed play stands: the current track and transport flag are
+// exactly what the play set, so a closed backend never undoes a play that
+// already sounded.
+#[test]
+fn a_refused_preload_leaves_the_committed_play_untouched() {
+    let (audio, mut player, state) = player_with_failing_audio(FailingAudio::failing_preload());
+    player.songs.items = stepping_songs();
+    player.songs.items[0].preview_url = Some("https://example.test/one.m4a".to_string());
+    player.songs.items[1].preview_url = Some("https://example.test/two.m4a".to_string());
+
+    record_a_play(&mut player, &state, "song-1");
+
+    assert_eq!(audio.attempts(FailingCommand::Preload), 1);
+    let state = state.blocking_lock();
+    assert_eq!(state.current_track.as_deref(), Some("song-1"));
+    assert!(state.is_playing);
+}
+
+// The report a refused preload logs names the URL the UI asked the backend to
+// hold and the backend's cause, and echoes the URL with `Debug` so a value
+// carrying control characters reads as escaped text rather than splitting the
+// stderr line.
+#[test]
+fn the_preload_failure_report_names_the_url_and_the_cause() {
+    assert_eq!(
+        crate::ui::handlers::playback::preload_failure_report(
+            "https://example.test/preview.m4a",
+            &"the audio device is gone"
+        ),
+        "preview preload of \"https://example.test/preview.m4a\" failed: the audio device is gone"
+    );
+    assert_eq!(
+        crate::ui::handlers::playback::preload_failure_report(
+            "https://example.test/a\nb.m4a",
+            &"the audio device is gone"
+        ),
+        "preview preload of \"https://example.test/a\\nb.m4a\" failed: the audio device is gone"
+    );
+}
+
 // A failed play committed nothing, so there is no current track whose
 // successor the next advance would play and the preload must not fire.
 #[test]

@@ -243,6 +243,8 @@ impl AudioOutput for RecordingAudio {
 pub(crate) enum FailingCommand {
     /// `play`.
     Play,
+    /// `preload`.
+    Preload,
     /// `pause`, `resume`, and `stop`. The three transport commands share one
     /// counter, because a test that drives them wants one total.
     Transport,
@@ -262,8 +264,8 @@ pub(crate) enum FailingCommand {
 /// rest, so a test can pin that the service propagates the backend's error.
 ///
 /// The `apple_music` and `ui` suites each need a backend that fails one
-/// command — a play, a seek, the volume and balance forwards, the equalizer
-/// forward, and the transport commands — and each of those fakes implemented
+/// command — a play, a preload, a seek, the volume and balance forwards, the
+/// equalizer forward, and the transport commands — and each of those fakes implemented
 /// every [`AudioOutput`] method to accept the commands it did not fail.
 /// One fake serves all of them here: a constructor names the commands it
 /// refuses, and the per-command counters let a test prove its arm reached the
@@ -274,6 +276,7 @@ pub(crate) struct FailingAudio {
     /// The commands this fake refuses; every other command succeeds.
     failing: Vec<FailingCommand>,
     play_attempts: AtomicUsize,
+    preload_attempts: AtomicUsize,
     transport_attempts: AtomicUsize,
     volume_attempts: AtomicUsize,
     balance_attempts: AtomicUsize,
@@ -287,6 +290,13 @@ impl FailingAudio {
     /// propagates the backend's error.
     pub(crate) fn failing_play() -> Self {
         Self::refusing(&[FailingCommand::Play])
+    }
+
+    /// A fake whose `preload` fails, so a test can pin that the UI logs a
+    /// backend that cannot accept the advisory preload and leaves the
+    /// committed play untouched.
+    pub(crate) fn failing_preload() -> Self {
+        Self::refusing(&[FailingCommand::Preload])
     }
 
     /// A fake whose `seek_by` fails, so a test can pin that the service
@@ -329,6 +339,7 @@ impl FailingAudio {
         Self {
             failing: commands.to_vec(),
             play_attempts: AtomicUsize::new(0),
+            preload_attempts: AtomicUsize::new(0),
             transport_attempts: AtomicUsize::new(0),
             volume_attempts: AtomicUsize::new(0),
             balance_attempts: AtomicUsize::new(0),
@@ -348,6 +359,7 @@ impl FailingAudio {
     fn counter(&self, command: FailingCommand) -> &AtomicUsize {
         match command {
             FailingCommand::Play => &self.play_attempts,
+            FailingCommand::Preload => &self.preload_attempts,
             FailingCommand::Transport => &self.transport_attempts,
             FailingCommand::Volume => &self.volume_attempts,
             FailingCommand::Balance => &self.balance_attempts,
@@ -371,6 +383,10 @@ impl FailingAudio {
 impl AudioOutput for FailingAudio {
     fn play(&self, _url: &str) -> Result<(), AppleMusicError> {
         self.attempt(FailingCommand::Play)
+    }
+
+    fn preload(&self, _url: &str) -> Result<(), AppleMusicError> {
+        self.attempt(FailingCommand::Preload)
     }
 
     fn pause(&self) -> Result<(), AppleMusicError> {

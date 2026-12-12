@@ -7712,6 +7712,8 @@ tests can pin the forwarding.
 - `a_superseded_play_preloads_nothing` (in `src/ui/tests/preview_end_tests.rs`)
 - `the_last_song_preloads_its_own_url_because_next_replays_it` (in `src/ui/tests/preview_end_tests.rs`)
 - `a_successor_without_a_preview_url_preloads_nothing` (in `src/ui/tests/preview_end_tests.rs`)
+- `a_refused_preload_leaves_the_committed_play_untouched` (in `src/ui/tests/preview_end_tests.rs`)
+- `the_preload_failure_report_names_the_url_and_the_cause` (in `src/ui/tests/preview_end_tests.rs`)
 
 ## Play download
 

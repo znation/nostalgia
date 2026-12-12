@@ -481,7 +481,7 @@ pub(in crate::ui) fn track_played(
 /// echoed with `Debug` (matching the play report) so a value with control
 /// characters reads as escaped text. Pure, like the other report helpers, so
 /// the contract is testable without capturing stderr.
-fn preload_failure_report(url: &str, error: &impl std::fmt::Display) -> String {
+pub(in crate::ui) fn preload_failure_report(url: &str, error: &impl std::fmt::Display) -> String {
     format!("preview preload of {url:?} failed: {error}")
 }
 
