@@ -12,15 +12,39 @@ use crate::music_kit_auth::{MusicKitSession, authorize, open_in_browser};
 /// leaving the name the docs promise out of date.
 pub(super) const SIGN_IN_THREAD_NAME: &str = "nostalgia-signin";
 
-/// Starts named blocking work and gives a thread-creation failure its
-/// operation-specific context.
+/// The sign-in worker's identity: [`SIGN_IN_THREAD_NAME`] and the operation
+/// its thread-creation failure names.
+pub(super) const SIGN_IN_THREAD: AppleMusicThread = AppleMusicThread {
+    name: SIGN_IN_THREAD_NAME,
+    operation: "sign-in thread",
+};
+
+/// A named Apple Music worker's identity: the name the OS reports for it and
+/// the operation its thread-creation failure names.
+///
+/// The two travel together so a caller cannot pair one worker's name with the
+/// other's wording; the test that pins the literal name a caller gives its
+/// thread therefore also pins the operation its failure line names.
+pub(super) struct AppleMusicThread {
+    name: &'static str,
+    operation: &'static str,
+}
+
+impl AppleMusicThread {
+    /// The line a refused thread reports, naming the operation so the operator
+    /// can tell a refused sign-in thread from a refused library request.
+    pub(super) fn spawn_failure(self, error: &std::io::Error) -> AppleMusicError {
+        AppleMusicError::new(format!("spawning the {} failed: {error}", self.operation))
+    }
+}
+
+/// Starts `work` on `thread`'s name, giving a thread-creation failure that
+/// thread's operation-specific context.
 fn spawn_apple_music_thread(
-    name: &str,
-    operation: &str,
+    thread: AppleMusicThread,
     work: Box<dyn FnOnce() + Send>,
 ) -> Result<(), AppleMusicError> {
-    crate::threads::spawn_named(name, work)
-        .map_err(|error| AppleMusicError::new(format!("spawning the {operation} failed: {error}")))
+    crate::threads::spawn_named(thread.name, work).map_err(|error| thread.spawn_failure(&error))
 }
 
 /// Starts the blocking sign-in for `developer_token` on `service` in the
@@ -73,7 +97,7 @@ pub(super) fn start_sign_in_with(
 /// thread, started through [`crate::threads::spawn_named`]. Maps a
 /// thread-creation failure to an [`AppleMusicError`] naming the cause.
 pub(super) fn spawn_sign_in_thread(work: Box<dyn FnOnce() + Send>) -> Result<(), AppleMusicError> {
-    spawn_apple_music_thread(SIGN_IN_THREAD_NAME, "sign-in thread", work)
+    spawn_apple_music_thread(SIGN_IN_THREAD, work)
 }
 
 /// Runs blocking sign-in work on the named sign-in thread and awaits its
@@ -139,6 +163,13 @@ pub(super) fn browser_sign_in(developer_token: &str) -> Result<MusicKitSession, 
 /// leaving the name the docs promise out of date.
 pub(super) const REST_THREAD_NAME: &str = "nostalgia-rest";
 
+/// The REST worker's identity: [`REST_THREAD_NAME`] and the operation its
+/// thread-creation failure names.
+pub(super) const REST_THREAD: AppleMusicThread = AppleMusicThread {
+    name: REST_THREAD_NAME,
+    operation: "library request thread",
+};
+
 /// Runs `work` on a `std::thread` and awaits its result, so a blocking HTTP
 /// call never stalls iced's executor.
 ///
@@ -160,7 +191,7 @@ pub(super) async fn off_thread<T: Send + 'static>(
 /// [`crate::threads::spawn_named`], mapping a thread-creation failure to an
 /// [`AppleMusicError`] naming the cause.
 fn spawn_rest_thread(work: Box<dyn FnOnce() + Send>) -> Result<(), AppleMusicError> {
-    spawn_apple_music_thread(REST_THREAD_NAME, "library request thread", work)
+    spawn_apple_music_thread(REST_THREAD, work)
 }
 
 /// [`off_thread`] with an injectable spawner, so a test can drive the

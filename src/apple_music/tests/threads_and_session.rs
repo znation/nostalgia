@@ -112,6 +112,22 @@ fn start_sign_in_reports_a_thread_spawn_failure_as_a_seam_error() {
     );
 }
 
+// The refusal line production prints is composed by the shared spawner, so pin
+// the wording each worker's line carries: the failure test above injects its
+// own error string and would stay green if production stopped naming the
+// operation, and the name test below would not notice a message naming the
+// wrong operation. The error is built here rather than making the OS refuse a
+// thread, so the expected line is worked out from the pieces, not read back.
+#[test]
+fn the_sign_in_threads_spawn_failure_names_the_sign_in_thread() {
+    let error = std::io::Error::new(std::io::ErrorKind::OutOfMemory, "no more threads");
+
+    assert_eq!(
+        SIGN_IN_THREAD.spawn_failure(&error).to_string(),
+        "spawning the sign-in thread failed: no more threads"
+    );
+}
+
 // The startup sign-in runs on a named thread, so a panic in the blocking
 // sign-in is attributed to `nostalgia-signin` rather than `<unnamed>`. Pin the
 // name on the production spawner, since the failure test above injects its own
@@ -269,6 +285,20 @@ async fn off_thread_reports_a_thread_spawn_failure_as_a_seam_error() {
 
     assert_eq!(
         result.unwrap_err().to_string(),
+        "spawning the library request thread failed: no more threads"
+    );
+}
+
+// The REST worker's half of the same pin: a refused library request must say
+// so, not borrow the sign-in thread's wording. The spawn-failure test above
+// injects its own error string and the name test below checks only the thread
+// name, so neither would notice a message naming the wrong operation.
+#[test]
+fn the_rest_threads_spawn_failure_names_the_library_request_thread() {
+    let error = std::io::Error::new(std::io::ErrorKind::OutOfMemory, "no more threads");
+
+    assert_eq!(
+        REST_THREAD.spawn_failure(&error).to_string(),
         "spawning the library request thread failed: no more threads"
     );
 }
