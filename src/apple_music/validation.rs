@@ -12,9 +12,13 @@ use super::address::{ip_is_internal, is_numeric_host_form};
 /// guard accepts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum IdKind {
+    /// A song (track) id, the kind `AppleMusicService::play_track` validates.
     Track,
+    /// An artist id, as the album and song lookups by artist take.
     Artist,
+    /// An album id, as the song lookup by album takes.
     Album,
+    /// A playlist id, as the song lookup by playlist takes.
     Playlist,
 }
 

@@ -59,6 +59,10 @@ pub(crate) enum OptionsChoice {
 }
 
 /// Options rows in their shared drawing and keyboard order.
+///
+/// The variants only name the rows; [`Self::message`] gives the message a
+/// press sends, which points at the [`OptionsChoice`] row carrying the
+/// behavior, or at the toggle message for the rows with no choice.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum OptionsRow {
     AlwaysOnTop,

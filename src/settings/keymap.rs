@@ -15,7 +15,10 @@ use std::fmt;
 /// keys the mapper binds by name (arrows, editing keys, function keys).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum ChordKey {
+    /// A key named by its single character.
     Character(char),
+    /// A named key, spelled as the mapper's keysym names it (the arrows,
+    /// editing keys, function keys, and the like).
     Named(&'static str),
 }
 

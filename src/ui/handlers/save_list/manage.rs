@@ -325,9 +325,13 @@ pub(in crate::ui) fn delete_selected_saved_list(player: &mut WinampPlayer) -> Ta
 /// last stored position.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::ui) enum SavedListMove {
+    /// One place toward the start of `saved_playlists`.
     Up,
+    /// One place toward the end of `saved_playlists`.
     Down,
+    /// All the way to the first stored position.
     Top,
+    /// All the way to the last stored position.
     Bottom,
 }
 

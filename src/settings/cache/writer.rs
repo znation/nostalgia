@@ -37,12 +37,16 @@ pub(super) type CacheWrite = Box<dyn FnOnce(&Path, &str) -> io::Result<()> + Sen
 /// empty file a sign-in clear publishes, or a barrier a test (or a shutdown)
 /// can wait on.
 pub(super) enum Job {
+    /// Publish one level's rows to the cache file.
     Write {
         level: String,
         rows: Box<dyn super::CachedRows>,
         write: CacheWrite,
     },
+    /// Publish the empty file a sign-in clear leaves.
     Clear,
+    /// Report on the sender once every queued job has run: the barrier a test
+    /// or the shutdown waits on.
     Flush(mpsc::Sender<()>),
 }
 

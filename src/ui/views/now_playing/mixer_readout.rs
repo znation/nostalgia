@@ -11,9 +11,14 @@ use crate::equalizer::{BAND_COUNT, BAND_FREQUENCIES};
 /// The mixer slider currently held down.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MixerDrag {
+    /// The volume slider.
     Volume,
+    /// The balance slider.
     Balance,
+    /// The equalizer preamp slider.
     EqPreamp,
+    /// Equalizer band `i`, indexing [`BAND_FREQUENCIES`]; an index outside it
+    /// reads as empty text.
     EqBand(usize),
 }
 
