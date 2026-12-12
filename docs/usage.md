@@ -872,7 +872,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--balance <0-100>`, `--balance-left`, `--balance-right`,
 `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
 `--visualizer <spectrum|scope|off>`, `--play-url <url>`, `--bookmark <url>`, `--open-list <name>`,
-`--add-to-list <name>`, `--rename-list <name>`, `--rename-preset <name>`, `--delete-preset <name>`, `--search <query>`, and
+`--add-to-list <name>`, `--rename-list <name>`, `--search <query>`, and
 `--catalog-search <query>` each
 send one command and exit with status 0. `--quit` also takes no argument: it exits the
 running player through the title bar's `✕` close path, after the player's `ok quit` reply

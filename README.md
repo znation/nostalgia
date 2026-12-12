@@ -116,8 +116,8 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
 `--visualizer <spectrum|scope|off>`,
 `--play-url <url>`, `--bookmark <url>`, `--delete-bookmark <url>`, `--open-list <name>`,
-`--add-to-list <name>`, `--rename-list <name>`, `--delete-preset <name>`, `--rename-preset <name>`,
-`--search <query>`, `--catalog-search <query>`, and `--quit` each send one command over a
+`--add-to-list <name>`, `--rename-list <name>`, `--search <query>`,
+`--catalog-search <query>`, and `--quit` each send one command over a
 local socket and exit 0, or print an error and exit 1 when no player answers. Any
 other argument prints an error on stderr and exits with status 2.
 
