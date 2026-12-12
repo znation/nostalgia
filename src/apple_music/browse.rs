@@ -27,7 +27,11 @@ pub(super) const RESOLVE_CONCURRENCY: usize = 8;
 /// renders as the `--:--` placeholder. The lookup clones the key's two parts
 /// because the map owns its strings while `albums` borrows its own.
 ///
-/// The songs read is skipped entirely when `albums` is empty: nothing could be
+/// The totals are the client's cached read (see
+/// [`rest::RestLibrary::get_album_durations`]), so browsing from one artist's
+/// albums to another reuses the last library walk instead of repeating its
+/// paginated songs request; a boot, Reload, or new session refreshes them.
+/// The read is skipped entirely when `albums` is empty: nothing could be
 /// filled, so the paginated collection and its parse would be pure overhead.
 fn with_album_durations(
     rest: &rest::RestLibrary,
@@ -40,7 +44,7 @@ fn with_album_durations(
     if albums.is_empty() {
         return Ok(albums);
     }
-    let durations = rest.get_album_durations(session)?;
+    let durations = rest.cached_album_durations(session)?;
     for album in &mut albums {
         album.duration_ms = durations
             .get(&(album.title.clone(), album.artist.clone()))

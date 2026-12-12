@@ -14,6 +14,7 @@
 //! them together.
 
 use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 
 use super::AppleMusicError;
 use crate::library::{Album, Artist, Playlist, Song};
@@ -40,20 +41,38 @@ const API_BASE: &str = "https://api.music.apple.com/v1";
 /// larger value is out of contract and can fail the whole search.
 const SEARCH_PAGE_LIMIT: usize = 25;
 
+/// The whole-library song durations, keyed by exact `(album title, artist
+/// display name)`.
+type AlbumDurations = HashMap<(String, String), u64>;
+
 /// A library browse client: issues the library browse and search queries
 /// over [`HttpTransport`] and maps each response onto the model.
 pub struct RestLibrary {
     transport: Box<dyn HttpTransport>,
+    /// The last whole-library duration totals this process read, shared so an
+    /// album level can fill its rows without repeating the paginated songs
+    /// read. [`Self::get_favorite_artists`] drops it: the artists fetch is the
+    /// library refresh boot, Reload, and a new session issue, so the next
+    /// album load reads fresh totals. `None` until the first album load or
+    /// after a failed read.
+    album_durations: Mutex<Option<Arc<AlbumDurations>>>,
 }
 
 impl RestLibrary {
     /// Builds a client over `transport`.
     #[must_use]
     pub fn new(transport: Box<dyn HttpTransport>) -> Self {
-        Self { transport }
+        Self {
+            transport,
+            album_durations: Mutex::new(None),
+        }
     }
 
     /// All favorite artists in the signed-in user's library.
+    ///
+    /// Dropping the cached album durations first makes this fetch the
+    /// library's current contents for the next album load, so Reload and a
+    /// new sign-in do not keep serving the previous durations.
     ///
     /// # Errors
     ///
@@ -63,6 +82,10 @@ impl RestLibrary {
         &self,
         session: &MusicKitSession,
     ) -> Result<Vec<Artist>, AppleMusicError> {
+        *self
+            .album_durations
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         let url = format!("{API_BASE}/me/library/artists");
         self.fetch(&url, session, Resource::into_artist)
     }
@@ -168,6 +191,12 @@ impl RestLibrary {
     /// rather than failing the request; an album with no matching song is
     /// simply absent from the map, which callers read as `0`.
     ///
+    /// The result is cached for this process: subsequent calls reuse the
+    /// totals the last library walk produced, and [`Self::get_favorite_artists`]
+    /// drops the cache when a boot, Reload, or new session refreshes the
+    /// library, so a browse between artists does not repeat the paginated
+    /// songs read. A failed read is not cached, so a retry reads again.
+    ///
     /// # Errors
     ///
     /// Returns an [`AppleMusicError`] when the request fails or the response is
@@ -176,9 +205,45 @@ impl RestLibrary {
         &self,
         session: &MusicKitSession,
     ) -> Result<HashMap<(String, String), u64>, AppleMusicError> {
+        self.cached_album_durations(session)
+            .map(|durations| (*durations).clone())
+    }
+
+    /// The cached whole-library duration totals, reading them through
+    /// [`Self::read_album_durations`] on the first call after a refresh. The
+    /// cache is shared rather than cloned, so a browse fill hands out the
+    /// totals without copying every album's strings.
+    pub(super) fn cached_album_durations(
+        &self,
+        session: &MusicKitSession,
+    ) -> Result<Arc<AlbumDurations>, AppleMusicError> {
+        let cached = self
+            .album_durations
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+            .map(Arc::clone);
+        if let Some(durations) = cached {
+            return Ok(durations);
+        }
+        let durations = Arc::new(self.read_album_durations(session)?);
+        *self
+            .album_durations
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(Arc::clone(&durations));
+        Ok(durations)
+    }
+
+    /// Reads the whole-library songs collection and groups its durations by
+    /// exact `(album title, artist display name)`; the uncached body of
+    /// [`Self::get_album_durations`].
+    fn read_album_durations(
+        &self,
+        session: &MusicKitSession,
+    ) -> Result<AlbumDurations, AppleMusicError> {
         let url = format!("{API_BASE}/me/library/songs");
         let songs = self.fetch(&url, session, |resource| Ok(resource.into_album_duration()))?;
-        let mut durations: HashMap<(String, String), u64> = HashMap::new();
+        let mut durations: AlbumDurations = HashMap::new();
         for song in songs.into_iter().flatten() {
             let (album, artist, duration_ms) = song;
             let total = durations.entry((album, artist)).or_insert(0);

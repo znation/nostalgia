@@ -458,6 +458,43 @@ fn get_album_durations_groups_and_sums_library_songs() {
     assert_single_call(&stub, "https://api.music.apple.com/v1/me/library/songs");
 }
 
+// Browsing from one album level to another must reuse the whole-library walk:
+// the totals are cached until the artists fetch (boot, Reload, or a new
+// session) refreshes the library, and that fetch drops the cache so the next
+// album load reads the songs collection again.
+#[test]
+fn album_durations_are_cached_until_the_artists_load_refreshes_them() {
+    let stub = StubTransport::returning(EMPTY_DATA_BODY);
+    let library = library_over(&stub);
+    let session = rest_session();
+
+    library.get_album_durations(&session).unwrap();
+    library.get_album_durations(&session).unwrap();
+    assert_eq!(
+        stub.calls().len(),
+        1,
+        "the second album load reused the totals"
+    );
+
+    library.get_favorite_artists(&session).unwrap();
+    library.get_album_durations(&session).unwrap();
+
+    let calls = stub.calls();
+    assert_eq!(calls.len(), 3);
+    assert_eq!(
+        calls[0].0,
+        "https://api.music.apple.com/v1/me/library/songs"
+    );
+    assert_eq!(
+        calls[1].0,
+        "https://api.music.apple.com/v1/me/library/artists"
+    );
+    assert_eq!(
+        calls[2].0,
+        "https://api.music.apple.com/v1/me/library/songs"
+    );
+}
+
 // The album running-time request reads the same duration field. An unusable
 // value must count as zero for its album instead of failing the whole songs
 // response, which would also break both album lists.

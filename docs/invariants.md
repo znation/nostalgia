@@ -1604,12 +1604,15 @@ display data only — the row still selects the album by index and epoch, and So
 selection are unchanged. A signed-out service answers from the sample library, whose derived
 totals are `10:30` for `First Record`, `1:35` for `Second Record`, and `3:20` for `Debut`. A
 signed-in service reads the album collection first and the whole-library songs collection second
-(one extra paginated request), groups the songs by exact `(album title, artist display name)`,
-and sums their durations with `saturating_add`; a song without a non-blank `albumName` is
-skipped, an album with no matching song is `0`, and a failure in either request surfaces as the
-existing album-load failure and its Retry path. The songs read is skipped entirely when the
-album collection came back empty, because there is nothing to fill; a non-empty collection still
-pays the extra request. An absent or unusable duration — negative,
+(one extra paginated request) on the first album load after a library refresh, groups the songs
+by exact `(album title, artist display name)`, and sums their durations with `saturating_add`;
+a song without a non-blank `albumName` is skipped, an album with no matching song is `0`, and a
+failure in either request surfaces as the existing album-load failure and its Retry path. Later
+album loads reuse those in-memory totals, so browsing between artists does not repeat the
+paginated songs read; the artists fetch that boot, Reload, and a new sign-in issue drops them, so
+the next album load reads fresh totals. The songs read is skipped entirely when the album
+collection came back empty, because there is nothing to fill; a non-empty collection pays the
+extra request on the first load after a refresh. An absent or unusable duration — negative,
 fractional, or above `u64` — counts as `0` instead of failing the response. `Album::duration_ms`
 is derived data, not an Apple Music album field: it is skipped by serde and deserializes to `0`.
 When `Album::year` is known (from the album's `releaseDate`, or the sample albums' 2001, 2003 and
@@ -1618,9 +1621,11 @@ the time alone.
 
 **Enforced by.** `Album::duration_ms` in `src/library.rs`; `SampleLibrary::new` in
 `src/sample_library.rs` derives each sample album's total from its indexed songs;
-`RestLibrary::get_album_durations` in `src/apple_music/rest.rs` groups and sums the library songs;
-`browse::with_album_durations` in `src/apple_music/browse.rs` fetches the whole-library durations
-and fills the signed-in album lists, skipping the songs read when the list is empty;
+`RestLibrary::get_album_durations` in `src/apple_music/rest.rs` groups and sums the library songs,
+and `RestLibrary::cached_album_durations` keeps those totals until
+`RestLibrary::get_favorite_artists` drops them;
+`browse::with_album_durations` in `src/apple_music/browse.rs` fills the signed-in album lists
+from the cached totals, skipping the songs read when the list is empty;
 `get_favorite_artists` in `src/apple_music/browse.rs` likewise skips the whole albums read when
 there are no artists to count. `views::browse::rows::text::album_row` in
 `src/ui/views/browse/rows/text.rs` renders the
@@ -1649,6 +1654,7 @@ refresh does not re-join and reformat every row.
 - `get_all_albums_skips_the_songs_request_for_an_empty_album_list` (in `src/apple_music/tests/browse_rest.rs`)
 - `get_album_durations_groups_and_sums_library_songs` (in `src/apple_music/rest/tests/library.rs`)
 - `get_album_durations_counts_an_unusable_duration_as_zero` (in `src/apple_music/rest/tests/library.rs`)
+- `album_durations_are_cached_until_the_artists_load_refreshes_them` (in `src/apple_music/rest/tests/library.rs`)
 - `get_albums_by_artist_uses_the_rest_library_when_signed_in` (in `src/apple_music/tests/browse_rest.rs`)
 - `get_albums_by_artist_skips_the_songs_request_for_an_empty_album_list` (in `src/apple_music/tests/browse_rest.rs`)
 - `get_albums_by_artist_fails_when_the_albums_request_fails` (in `src/apple_music/tests/browse_rest.rs`)
