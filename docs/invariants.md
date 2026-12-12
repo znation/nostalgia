@@ -6906,13 +6906,19 @@ ignored and leaves the message bare. Every other non-success status keeps its cl
 (401/403 → `Auth`, the rest → `Other`). The browse failure report appends the recovery hint
 naming the wait-and-retry recovery (the Retry button, or reopening the failed list);
 non-throttled failures report
-byte-identically to a plain failure's format, and the auth hint is not appended on top.
+byte-identically to a plain failure's format, and the auth hint is not appended on top. The Save
+list panel's note line names the same kind for a throttled create
+(`Apple Music save failed — rate-limited, try again`) instead of its generic failure note,
+because the panel's `Save` button is the retry; its stderr report stays the verbatim failure and
+the local save stands.
 
 **Enforced by.** `UreqTransport::request`'s non-success branch in
 `src/apple_music/rest/transport.rs` (the 429 → `AppleMusicError::new_throttled` classification
 and the `Retry-After` echo), `RestLibrary::fetch_parsed` in `src/apple_music/rest/paging.rs`
 (which names a later page with `AppleMusicError::with_message`, keeping the transport's kind),
-and `fetch_failure_report` in `src/ui/loading/reports.rs` (the hint, held in `THROTTLED_RECOVERY_HINT`).
+`fetch_failure_report` in `src/ui/loading/reports.rs` (the hint, held in
+`THROTTLED_RECOVERY_HINT`), and `save_list_synced` in `src/ui/handlers/save_list/save.rs` (the
+throttled create's panel note).
 
 **Pinned by.**
 - `an_http_429_reply_is_classified_as_throttled_with_the_retry_after` (in `src/apple_music/rest/tests/transport.rs`)
@@ -6923,11 +6929,14 @@ and `fetch_failure_report` in `src/ui/loading/reports.rs` (the hint, held in `TH
 - `new_throttled_carries_the_throttled_kind_and_renders_bare` (in `src/music_error.rs`)
 - `the_throttled_kind_survives_clone_and_equality` (in `src/music_error.rs`)
 - `a_throttled_error_report_appends_the_retry_hint` (in `src/ui/loading/reports.rs`)
+- `a_throttled_save_reports_the_rate_limit_hint_and_keeps_the_local_save` (in `src/ui/tests/save_list_tests.rs`)
 
 **History.** Added 2026-10-30 by the feature role, landing the plan "Surface Apple Music's HTTP
 429 in the browse failure reports" — a throttled fetch reported a bare `HTTP 429`
 indistinguishable from a hard failure with no pointer at the Retry button the Artists view
-already offered.
+already offered. Extended 2026-12-12 by the improve role: a throttled save showed the generic
+`Apple Music save failed` note with no hint while a throttled browse fetch named waiting and
+retrying; the Save list panel now names saving again.
 
 ## Preview download
 

@@ -124,7 +124,8 @@ pub use resize_grip::view_resize_grip;
 pub use save_list::{
     SAVE_LIST_INPUT_ID, SAVE_LIST_NO_SUCH_NOTE, SAVE_LIST_SYNC_AUTH_NOTE,
     SAVE_LIST_SYNC_FAILED_NOTE, SAVE_LIST_SYNC_SAVING_NOTE, SAVE_LIST_SYNC_SUCCESS_NOTE,
-    SAVE_LIST_TAKEN_NAME_NOTE, view_rename_list_overlay, view_save_list_overlay,
+    SAVE_LIST_SYNC_THROTTLED_NOTE, SAVE_LIST_TAKEN_NAME_NOTE, view_rename_list_overlay,
+    view_save_list_overlay,
 };
 pub use save_preset::{
     BUILT_IN_NAME_NOTE, NO_SUCH_PRESET_NOTE, PRESET_TAKEN_NAME_NOTE, SAVE_PRESET_INPUT_ID,

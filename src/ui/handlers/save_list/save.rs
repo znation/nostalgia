@@ -208,7 +208,8 @@ pub(in crate::ui) fn sync_into(
 /// gone, and shows a kind-specific note —
 /// the `Auth` kind points at signing in again, because a developer token
 /// without the write scope answers 401 and the failure is reported, not
-/// retried — while the local save stands either way. A reply from an older
+/// retried, and the `Throttled` kind points at saving again, because a 429 is
+/// transient — while the local save stands either way. A reply from an older
 /// save, or from a panel that was closed and reopened, leaves the note line
 /// alone. The panel stays open whether it was still open or not: a note set
 /// while the panel is closed is cleared by the next open, and the user closes,
@@ -242,6 +243,7 @@ pub(in crate::ui) fn save_list_synced(
             eprintln!("{}", sync_failure_report(name, err));
             Some(match err.kind() {
                 AppleMusicErrorKind::Auth => SAVE_LIST_SYNC_AUTH_NOTE,
+                AppleMusicErrorKind::Throttled => SAVE_LIST_SYNC_THROTTLED_NOTE,
                 _ => SAVE_LIST_SYNC_FAILED_NOTE,
             })
         }

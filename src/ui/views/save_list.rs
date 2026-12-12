@@ -39,9 +39,15 @@ pub const SAVE_LIST_SYNC_SUCCESS_NOTE: &str = "Saved to Apple Music";
 pub const SAVE_LIST_SYNC_AUTH_NOTE: &str = "Apple Music save failed — sign in again";
 
 /// The panel's note for any other Apple Music create failure (a network
-/// failure, a server error, a 429): the verbatim report is logged on
-/// stderr, and the local save stands.
+/// failure or a server error): the verbatim report is logged on stderr, and
+/// the local save stands.
 pub const SAVE_LIST_SYNC_FAILED_NOTE: &str = "Apple Music save failed";
+
+/// The panel's note when Apple Music rate-limited the create request (the
+/// `Throttled` kind — a 429): the failure is transient, so this note names
+/// the recovery the panel already offers — pressing `Save` again — while the
+/// verbatim report is logged on stderr and the local save stands.
+pub const SAVE_LIST_SYNC_THROTTLED_NOTE: &str = "Apple Music save failed — rate-limited, try again";
 
 /// The panel's wording and messages, as the shared naming panel draws them.
 /// The note line also reports the signed-in save's Apple Music sync (see

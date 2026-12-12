@@ -2976,6 +2976,37 @@ fn a_401_save_reports_the_auth_failure_and_keeps_the_local_save() {
     assert_eq!(stub.posts().len(), 1, "the failure must not be retried");
 }
 
+// A 429 (Apple Music rate-limited the create request) is reported on the
+// panel's note line with the recovery the panel offers — saving again — while
+// the local save stands and the panel stays open. The wording is spelled out
+// as a literal so the user-visible sentence cannot drift silently; unlike the
+// auth note, it must not read as a hard rejection with nothing to do.
+#[test]
+fn a_throttled_save_reports_the_rate_limit_hint_and_keeps_the_local_save() {
+    let (mut player, stub) =
+        signed_in_player_showing_songs(StubTransport::returning_results(&[Err(
+            crate::apple_music::AppleMusicError::new_throttled(
+                "HTTP 429 Too Many Requests (retry after 5 s)",
+            ),
+        )]));
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
+    let task = update(&mut player, Message::SaveListSubmitted);
+    assert_eq!(player.saved_playlists.len(), 1);
+
+    let synced = futures::executor::block_on(task_output(task, "save list sync"));
+    let _ = update(&mut player, synced);
+
+    assert_eq!(
+        player.save_list_note,
+        Some("Apple Music save failed — rate-limited, try again"),
+        "a throttle is transient, so the note names saving again"
+    );
+    assert!(player.save_list_open);
+    assert_eq!(player.saved_playlists.len(), 1);
+    assert_eq!(stub.posts().len(), 1, "the failure must not be retried");
+}
+
 // The stderr report a failed Apple Music save logs: it names the list the
 // create request was about and carries the verbatim error, the write twin
 // of the fetch and transport failure reports.

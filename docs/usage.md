@@ -374,8 +374,9 @@ open while the list is also offered to the user's Apple Music library: its note 
 `Saving to Apple Music…` while the create request runs, then `Saved to Apple Music` when the
 playlist was created (it appears in the Playlists level on the next `Reload`), or
 `Apple Music save failed` — `Apple Music save failed — sign in again` when Apple Music rejected the
-request as unauthorized, typically a developer token without the write scope — when it did not,
-with the failure's verbatim report on the terminal. When the saved list already has an Apple
+request as unauthorized, typically a developer token without the write scope, or
+`Apple Music save failed — rate-limited, try again` when Apple Music answered HTTP 429 and the
+save can simply be retried — when it did not, with the failure's verbatim report on the terminal. When the saved list already has an Apple
 Music copy, the save creates the replacement first and then removes the old playlist, so
 re-saving keeps a single copy instead of adding another; a failed create leaves the old copy and
 shows the failure note, and a failed removal is reported on the terminal while the new copy stays
