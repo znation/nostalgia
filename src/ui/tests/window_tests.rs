@@ -2166,3 +2166,41 @@ fn closing_and_reopening_the_playlist_window_keeps_the_shade() {
     assert!(player.playlist_window_shaded);
     assert!(player.playlist_window_visible);
 }
+
+// A minimized window reports the position the window system parked it at (on
+// Windows, far off-screen). That move is not a placement, so it must not
+// become the next launch's position however the window was minimized.
+#[test]
+fn a_minimized_window_move_is_not_saved() {
+    let (mut player, _state) = player_with_window_id();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    let main = player.window_id.expect("the player has a window id");
+
+    let _ = update(
+        &mut player,
+        Message::WindowMoveChecked(main, iced::Point::new(-32000.0, -32000.0), Some(true)),
+    );
+    assert_eq!(player.window_position, None);
+    assert_eq!(store.snapshots().len(), 0);
+
+    let _ = update(
+        &mut player,
+        Message::WindowMoveChecked(main, iced::Point::new(300.0, 200.0), Some(false)),
+    );
+    assert_eq!(player.window_position, Some((300.0, 200.0)));
+    assert_eq!(store.snapshots().len(), 1);
+    assert_eq!(store.snapshots()[0].window_position(), Some((300.0, 200.0)));
+}
+
+#[test]
+fn a_resolved_window_id_checks_for_minimized_before_recording_a_move() {
+    let (mut player, _state) = player_with_window_id();
+    let main = player.window_id.expect("the player has a window id");
+
+    assert_message_schedules_work(
+        &mut player,
+        Message::WindowMoved(main, iced::Point::new(300.0, 200.0)),
+    );
+    assert_eq!(player.window_position, None);
+}
