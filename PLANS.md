@@ -178,6 +178,8 @@ bounds).
 
 ### Re-base the browse list and equalizer text onto the pixel faces (part 3/4 of the pixel-font split, requires part 1/4 landed) (planned 2026-10-30 by the plan role)
 
+**Needs review 2026-12-11 by feature: plan defect — part 3/4 is already implemented on main and archived done.** Commit `ecd0aec6b` ("Re-base browse rows and equalizer text onto the vendored pixel faces (part 3/4)") landed this exact entry, and its done-stamped copy sits at `PLANS-DONE.md:10937`; reviewer commit `2a98acf5e` re-materialized the whole split after parts 1–4 had landed. The current code still carries the deliverable: `rows.rs`'s `ROW_TEXT_SIZE`/`ROW_LABEL_SIZE`/`FOOTER_TEXT_SIZE` and `equalizer.rs`'s `EQ_TEXT_SIZE`/`PICK_LIST_TEXT_SIZE` are all 16 with `theme::ui_font()` (the marker uses `theme::shape_font()`), their `size_pins` modules pin the grid, and `a_playing_browse_row_draws_the_vendored_pixel_faces` pins the faces. This entry is a stale duplicate, not work to build.
+
 **Goal.** The browse list's rows and footer and the equalizer's labels render in
 the vendored faces at on-grid sizes, matching the playlist-editor text of
 `winamp-screenshots/winamp-2.x-stack.png`. Independent of parts 2/4 and 4/4 except
