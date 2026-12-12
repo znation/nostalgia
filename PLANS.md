@@ -93,6 +93,80 @@ that stay in `tests.rs`.
 **Size.** Three tests (about 100 lines) moved verbatim, one module registration, one module doc,
 and three documentation retargets — no production code and no test logic.
 
+### Move the remote `add-group-to-list` command tests out of `add_to_list_tests.rs` into a focused `add_to_list_group_tests.rs` (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ui/tests/add_to_list_tests.rs` (1,609 lines) still mixes the `ADD TO LIST` panel
+flows, the `add-selected-to-list` route, the `add-all-to-list` route, the `add-group-to-list`
+route, the `add-list-to-list` route, and the OPTIONS-menu row. The three
+`add_group_to_list_remote_*` tests and their one fixture are contiguous and pin one subject: the
+remote command appends the selected `Genres`, `Years`, or `Composers` row's ids to a saved list
+by name with the panel closed. Move them verbatim into a new module beside
+`add_to_list_tests.rs`, so each route reads in one place. No production code and no test-body
+changes.
+
+**Approach and files.**
+
+- `src/ui/tests/add_to_list_tests.rs`: cut the one contiguous block from the doc comment that
+  begins "A player showing a loaded `Genres` level with the first group row selected;" immediately
+  above `fn genres_player_with_selection` through the closing brace of
+  `add_group_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out`, which is
+  immediately followed by the doc comment that begins "A player showing the Playlists level with a
+  saved source and target," above `fn add_list_to_list_player`. The block holds the
+  `genres_player_with_selection` fixture and then these three tests in source order:
+  `add_group_to_list_remote_appends_the_selected_groups_ids_with_the_panel_closed`,
+  `add_group_to_list_remote_is_a_noop_off_group_levels_without_a_selection_for_empty_groups_and_for_unknown_names`,
+  and `add_group_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out`. Nothing
+  from the block stays behind, and `genres_player_with_selection` is called only by those three
+  tests.
+- `src/ui/tests/mod.rs`: register `mod add_to_list_group_tests;` after
+  `mod add_to_list_current_tests;` and before `mod add_to_list_tests;`.
+- New `src/ui/tests/add_to_list_group_tests.rs`: a `//!` doc naming the coverage (the remote
+  `add-group-to-list` command appends the selected `Genres`, `Years`, or `Composers` row's stored
+  ids to a saved list by name with the `ADD TO LIST` panel closed), then
+  `use super::add_to_list_tests::saved;` followed by `use super::*;`, then the moved fixture and
+  tests verbatim in source order. The fixture builds its lists with `saved`, which stays in the
+  parent as `pub(super) fn saved` and is imported explicitly because a sibling module cannot name
+  it through the glob; every other name the block uses (`test_player`, `update`, `Message`,
+  `assert_no_task`, `group_by_genre`, `stepping_songs`, `sample_playlist`, `sign_in_session`,
+  `task_output`, `StubTransport`, `AppleMusicService`, `WinampPlayer`, `AppState`, `Arc`,
+  `Mutex`) resolves through `use super::*;` as it does today. The new file needs no further
+  import.
+- `docs/invariants.md`: no change. No pinned-by line names any of the three tests (grep for the
+  test names and `add_group_to_list_remote_` finds only `PLANS-DONE.md`), and the `add_group_to_list`
+  guarantee prose names no file.
+
+**Files touched.** `src/ui/tests/add_to_list_tests.rs`, `src/ui/tests/add_to_list_group_tests.rs`,
+`src/ui/tests/mod.rs`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/add_to_list_tests.rs` defines neither `genres_player_with_selection` nor any of
+  the three listed tests, and `src/ui/tests/add_to_list_group_tests.rs` defines the fixture and
+  all three tests with their `#[test]` attributes, names, comments, inputs, and assertions
+  unchanged; the diff removes nothing else from `add_to_list_tests.rs`.
+- Test discovery lists the three tests under `ui::tests::add_to_list_group_tests`;
+  `make test-one TEST=add_to_list_group` runs all three and passes; the suite stays green.
+- Behavior is unchanged: with a loaded `Genres` level whose `Zydeco`/`zydeco` rows group into the
+  first selected row, `AddGroupToListRemote("mIX")` appends that group's ids after the list's
+  existing one in stored order (`["song-1", "song-1", "song-3"]` for `Mix`), keeps the stored
+  name `Mix`, leaves the other list untouched, opens no panel, and schedules no task; the command
+  is a no-op off the three group levels, with no selected row, for an empty group, and for an
+  unknown name; a signed-in mirrored target schedules one bulk append carrying every appended id
+  while a signed-out target schedules none.
+- `make check` exits 0.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/ui/tests/` for the three test names, `genres_player_with_selection`,
+and `add_to_list_group_tests`: `PLANS-DONE.md` records the feature that *added* these tests and the
+add-current move that explicitly left the group tests in place; no plan moves them, and no
+`add_to_list_group_tests` module exists. The pending plans (the saved-list resolution move and the
+file-store path-resolution move) touch other files. Out of scope: production code, the parent's
+panel, add-selected, add-all, add-list, and OPTIONS blocks, and the parent's `saved` and
+`songs_player_with_selection` fixtures.
+
+**Size.** Three tests and one fixture (about 247 lines) moved verbatim, one module registration,
+and one module doc — no production code, no test logic, and no documentation pins.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
