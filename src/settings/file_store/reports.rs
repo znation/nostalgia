@@ -43,6 +43,20 @@ pub(super) fn unreadable_settings_save_report(path: &Path) -> String {
     )
 }
 
+/// The diagnostic for a save refused because the existing file could not be
+/// read for the field-by-field merge. Writing this process's whole snapshot
+/// would silently drop whatever another player wrote, so the file is left as
+/// it was; the line names the file, the read error, and the settings this run
+/// therefore does not save.
+pub(super) fn settings_merge_read_report(path: &Path, error: &io::Error) -> String {
+    format!(
+        "refusing to save the settings file {}: it could not be read to merge another player's \
+         changes ({error}); the file is left as it was, so this run's settings are not saved \
+         until the file can be read again",
+        report_path(path)
+    )
+}
+
 /// The diagnostic for a save refused because the snapshot is larger than the
 /// loader reads back: names the file, the snapshot's size and the limit, and
 /// says the previous file is left alone, so settings that would brick the next

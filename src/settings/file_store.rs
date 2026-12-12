@@ -28,8 +28,8 @@ use self::lock::SettingsLock;
 use self::reports::{
     disabled_persistence_report, foreign_settings_load_report, foreign_settings_symlink_report,
     oversized_settings_save_report, read_failure_message, settings_dir_create_report,
-    settings_lock_failure_report, settings_write_report, unreadable_settings_save_report,
-    unsafe_settings_dir_report, unsafe_settings_load_report,
+    settings_lock_failure_report, settings_merge_read_report, settings_write_report,
+    unreadable_settings_save_report, unsafe_settings_dir_report, unsafe_settings_load_report,
 };
 #[cfg(test)]
 pub(super) use self::safety::directory_is_private;
@@ -452,6 +452,20 @@ impl FileStore {
         write: impl FnOnce(&Path, &str) -> WriteOutcome,
         after_merge: impl FnOnce(),
     ) {
+        self.save_with_hooks_and_read(settings, write, read_settings_file, after_merge);
+    }
+
+    /// [`Self::save_with_hooks`] with the merge's file read injected, so a test
+    /// can make the existing file unreadable at save time without relying on
+    /// the OS to produce that failure.
+    fn save_with_hooks_and_read(
+        &self,
+        settings: &Settings,
+        write: impl FnOnce(&Path, &str) -> WriteOutcome,
+        read: impl Fn(&Path) -> io::Result<Vec<u8>>,
+        after_merge: impl FnOnce(),
+    ) {
+        let read: &dyn Fn(&Path) -> io::Result<Vec<u8>> = &read;
         let Some(path) = self.path.as_ref() else {
             return;
         };
@@ -536,11 +550,18 @@ impl FileStore {
         // to merge in. Comparing the bytes is much cheaper than parsing them
         // back into a snapshot and merging field by field, which a file
         // carrying large saved lists pays for on every save.
-        let file_unchanged = self.file_holds_last_write(path);
+        let file_unchanged = self.file_holds_last_write(path, read);
         let merged = if file_unchanged {
             None
         } else {
-            Some(self.merged_for_save(settings))
+            match self.merged_for_save(settings, read) {
+                Some(merged) => Some(merged),
+                // The existing file could not be read, so this process cannot
+                // tell which of its values another player changed. Writing the
+                // whole snapshot would silently drop the other player's
+                // changes; leave the file as it was and report the skipped save.
+                None => return,
+            }
         };
         let text = match &merged {
             None => text,
@@ -588,7 +609,11 @@ impl FileStore {
     /// merge would find nothing another player changed. A file that cannot be
     /// read, or that was rewritten since (by another process or an editor),
     /// answers `false`, so the save takes the full read-parse-merge path.
-    fn file_holds_last_write(&self, path: &Path) -> bool {
+    fn file_holds_last_write(
+        &self,
+        path: &Path,
+        read: &dyn Fn(&Path) -> io::Result<Vec<u8>>,
+    ) -> bool {
         let last_write = self
             .last_write
             .lock()
@@ -596,7 +621,7 @@ impl FileStore {
         let Some(last_write) = last_write.as_ref() else {
             return false;
         };
-        read_settings_file(path).is_ok_and(|bytes| bytes == last_write.as_bytes())
+        read(path).is_ok_and(|bytes| bytes == last_write.as_bytes())
     }
 }
 
@@ -607,20 +632,26 @@ impl FileStore {
     /// writing a whole stale snapshot.
     ///
     /// The whole snapshot is returned when there is no baseline (no successful
-    /// load, which is the first run), or when the current file cannot be read
-    /// or a recognized line cannot be applied: a missing value in a damaged
-    /// file would otherwise read as a default and replace a value this process
+    /// load, which is the first run), when the current file is absent, or when
+    /// a recognized line cannot be applied: a missing value in a damaged file
+    /// would otherwise read as a default and replace a value this process
     /// kept. A file written entirely by the player parses with no reports, so
     /// its values are the other player's real snapshot. An unknown key — a
     /// newer player's setting this build does not have, or a typo — does not
     /// block the merge: every recognized field still parsed, so its other
     /// values are still merged instead of being overwritten by this process's
-    /// stale copy.
-    fn merged_for_save(&self, settings: &Settings) -> Settings {
+    /// stale copy. `None` means the existing file is present but could not be
+    /// read, so the caller must not overwrite it with this process's snapshot:
+    /// that would silently drop whatever the other player wrote.
+    fn merged_for_save(
+        &self,
+        settings: &Settings,
+        read: &dyn Fn(&Path) -> io::Result<Vec<u8>>,
+    ) -> Option<Settings> {
         #[cfg(test)]
         MERGE_COUNT.with(|count| count.set(count.get() + 1));
         let Some(path) = self.path.as_ref() else {
-            return settings.clone();
+            return Some(settings.clone());
         };
         let base = self
             .baseline
@@ -628,15 +659,24 @@ impl FileStore {
             .unwrap_or_else(PoisonError::into_inner)
             .clone();
         let Some(base) = base else {
-            return settings.clone();
+            return Some(settings.clone());
         };
-        let Ok(bytes) = read_settings_file(path) else {
-            return settings.clone();
+        let bytes = match read(path) {
+            Ok(bytes) => bytes,
+            // A file that disappeared between the last-write check and the
+            // merge is the first-run shape again: there is nothing to merge.
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return Some(settings.clone());
+            }
+            Err(error) => {
+                eprintln!("{}", settings_merge_read_report(path, &error));
+                return None;
+            }
         };
         let Some(theirs) = Settings::from_text_for_merge(&String::from_utf8_lossy(&bytes)) else {
-            return settings.clone();
+            return Some(settings.clone());
         };
-        settings.merged_with(&base, &theirs)
+        Some(settings.merged_with(&base, &theirs))
     }
 }
 

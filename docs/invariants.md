@@ -2577,9 +2577,15 @@ then failed the directory sync still advances it, because the new file is alread
 not skip the merge: every recognized field still parsed, so the newer player's known values merge
 instead of reverting to this process's stale copy
 (`a_save_keeps_a_known_setting_when_the_file_has_an_unknown_key` in
-`src/settings/file_store/tests.rs`). The merge is skipped when the file cannot be read or a recognized line
-cannot be applied — a line without an `=`, a value its field cannot use, or a refused key
-binding — because that field could read as a default and replace a value this process kept
+`src/settings/file_store/tests.rs`). A save whose existing file cannot be read for the merge — any error other than
+the file being absent — is refused and reported with `settings_merge_read_report`, leaving the
+file byte for byte, because writing this process's whole snapshot would silently drop whatever
+the other player wrote (`a_save_refuses_to_overwrite_a_file_it_cannot_read_for_the_merge` and
+`settings_merge_read_report_names_the_file_cause_and_loss` in
+`src/settings/file_store/tests.rs`). A save whose existing file holds a recognized line that cannot be
+applied — a line without an `=`, a value its field cannot use, or a refused key binding — skips
+the merge instead, keeping this process's whole snapshot, because that field could read as a
+default and replace a value this process kept
 (`a_save_with_a_damaged_known_line_does_not_merge_the_files_other_values` in
 `src/settings/file_store/tests.rs`). A save whose merge leaves the snapshot unchanged — the
 steady state, where the file still holds this process's own last save — writes the text already
@@ -3039,6 +3045,8 @@ arm those controls press.
 - `a_save_keeps_a_setting_another_store_changed_since_this_store_loaded` (in `src/settings/file_store/tests.rs`)
 - `a_save_keeps_a_known_setting_when_the_file_has_an_unknown_key` (in `src/settings/file_store/tests.rs`)
 - `a_save_with_a_damaged_known_line_does_not_merge_the_files_other_values` (in `src/settings/file_store/tests.rs`)
+- `a_save_refuses_to_overwrite_a_file_it_cannot_read_for_the_merge` (in `src/settings/file_store/tests.rs`)
+- `settings_merge_read_report_names_the_file_cause_and_loss` (in `src/settings/file_store/tests.rs`)
 - `file_store_saves_and_loads_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store/tests.rs`)
 - `file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged` (in `src/settings/file_store/tests.rs`)
 - `file_store_refuses_a_group_writable_settings_directory` (in `src/settings/file_store/tests.rs`)

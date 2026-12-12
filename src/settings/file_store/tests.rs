@@ -679,6 +679,65 @@ fn a_save_racing_another_save_keeps_both_values() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// If the existing file cannot be read at merge time, its values are unknown:
+// writing this process's whole snapshot would silently replace whatever the
+// other player wrote. The save is refused and the file is left byte for byte.
+#[test]
+fn a_save_refuses_to_overwrite_a_file_it_cannot_read_for_the_merge() {
+    let root = temporary_root("unreadable-merge");
+    std::fs::create_dir_all(&root).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(&root, permissions).unwrap();
+    }
+    let path = root.join("settings.ini");
+
+    FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
+    let store = FileStore::at(path.clone());
+    let loaded = store.load().expect("the seeded file is readable");
+
+    // Another player wrote newer values, and this process cannot read them.
+    std::fs::write(&path, "volume=0.9\nbalance=0.7\n").unwrap();
+    let mut mine = loaded;
+    mine.volume = 0.5;
+
+    let mut writes = 0;
+    store.save_with_hooks_and_read(
+        &mine,
+        |_path, _text| {
+            writes += 1;
+            crate::settings::atomic_write::WriteOutcome {
+                published: true,
+                result: Ok(()),
+            }
+        },
+        |_path| Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied)),
+        || {},
+    );
+
+    assert_eq!(writes, 0, "an unreadable merge must not publish a write");
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        "volume=0.9\nbalance=0.7\n",
+        "the unreadable file's bytes must be left intact"
+    );
+
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn settings_merge_read_report_names_the_file_cause_and_loss() {
+    let error = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "Permission denied");
+    let report = settings_merge_read_report(Path::new("/cfg/settings.ini"), &error);
+    assert!(report.contains("/cfg/settings.ini"), "{report}");
+    assert!(report.contains("Permission denied"), "{report}");
+    assert!(report.contains("file is left as it was"), "{report}");
+    assert!(report.contains("not saved"), "{report}");
+}
+
 // A newer player writes a setting this build does not know beside the fields it
 // does. That unknown key must not make the whole merge fall back to this
 // process's stale snapshot, or the newer player's recognized settings revert to
