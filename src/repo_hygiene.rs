@@ -290,15 +290,16 @@ mod tests {
     /// The scan catches the prose it exists to catch. The first three lines are
     /// README.md's own wording (re-wrapped) from before `6ab8f88c6` trimmed it; the
     /// rest stands for the same family of per-control prose the entry reports
-    /// drifted elsewhere in that README (`[Paused]` title suffix, the equalizer
-    /// `AUTO` button).
+    /// drifted elsewhere in that README (the `[Paused]` / `[Stopped]` title
+    /// suffixes, the equalizer `AUTO` button).
     #[test]
     fn the_usage_prose_scan_flags_a_control_reference_in_the_readme() {
         let trimmed = concat!(
             "small `O A I D V` strip down the LCD's left edge, whose `A` toggles\n",
             "always-on-top and whose `V` hides and restores the visualizer while\n",
             "`O`, `I`, and `D` stay decorative;\n",
-            "the title reads `nostalgia [Paused]` when playback is paused,\n",
+            "the title reads `nostalgia [Paused]` when playback is paused\n",
+            "and `nostalgia [Stopped]` when it stops,\n",
             "and the equalizer panel has an AUTO button.\n",
         );
         let found = control_reference_prose(trimmed);
@@ -308,6 +309,7 @@ mod tests {
                 "decorative",
                 "O A I D V",
                 "[Paused]",
+                "[Stopped]",
                 "always-on-top",
                 "AUTO"
             ],
