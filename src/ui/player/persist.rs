@@ -308,7 +308,8 @@ impl WinampPlayer {
     /// mode, window position, playlist window position and size, and remember the
     /// snapshot so the update loop's first comparison does not re-save it. The
     /// state-backed values were already applied to `AppState` by `main`, so
-    /// this touches only its own UI-owned values. The saved
+    /// this restores its own UI-owned values plus the saved custom presets,
+    /// user playlists, and recently played ids. The saved
     /// browse list is left alone:
     /// `handlers::browse::lists::restore_view` opens it as a task, and the saved
     /// sign-in token is left alone too: `main` passed it to `init_service` for

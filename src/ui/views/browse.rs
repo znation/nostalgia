@@ -1,8 +1,9 @@
 //! The browse views — the artist → album → song drill-down and the flat All
 //! Songs, All Albums, Playlists, Genres, Years, Composers, Recently Added,
 //! and Recently Played lists: the per-level view builders. The search box
-//! (tagged with [`BROWSE_SEARCH_ID`] so Ctrl+F can focus it) and the toolbar
-//! buttons drawn above the lists live in the [`controls`] submodule; the
+//! (tagged with [`BROWSE_SEARCH_ID`] so Ctrl+F can focus it), its Clear and
+//! `Search catalog` buttons, and the toolbar buttons drawn above the lists
+//! live in the [`controls`] submodule; the
 //! scrollable list and list builders live in the [`rows`] submodule; the pure
 //! wording, row-label, and summary helpers live in [`rows::text`].
 //!

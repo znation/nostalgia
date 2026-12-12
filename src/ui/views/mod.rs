@@ -19,8 +19,8 @@
 //! list, Save preset, Play URL, and Edit note panels share),
 //! `file_info`, `jump_time`, `jump_file`, `save_list`, `add_to_list`, `save_preset`,
 //! `play_url`, `bookmarks`, `preferences`, `playlist` (the playlist editor window's title
-//! bar and shade strip), and `visualization` (the visualization window's field and title
-//! bar) — while the chrome
+//! bar and shade strip), `visualization` (the visualization window's field and title
+//! bar), `sort_menu`, and `browse_context` — while the chrome
 //! helpers, slider specs, and track-length formatting the panels share ([`spacer`],
 //! [`labeled_button`], [`fixed_width_button`], [`chrome_text_input`], [`chrome_slider`], and
 //! [`format_track_time`]) live here. The transient overlays are `about`, `options`, `file_info`,
