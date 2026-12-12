@@ -22,6 +22,88 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 
 _None yet._
 
+### Move the Preferences key-binding tests out of `preferences_tests.rs` into a focused `preferences_key_tests.rs` (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ui/tests/preferences_tests.rs` (1,916 lines) mixes the Preferences panel's
+open/close script, the fade-length validation and the fade engine, the title format, the skin
+pack, device enumeration and picks, sign-out/sign-in, and the key-binding row. Twelve tests pin
+the last subject: the row's seed, action picks, `Set`/`Clear`/`Default`/`Reset all`, the saved
+snapshot, the adopted binding, and the closed-panel no-op. Move them verbatim, with their two
+`KeyPressed` helpers, into a focused module so the key row reads in one place. No production code
+and no test-body changes.
+
+**Approach and files.**
+
+- `src/ui/tests/preferences_tests.rs`: cut the contiguous tail block from the doc comment above
+  `fn key_pressed` through the closing brace of `key_row_handlers_are_noops_while_the_panel_is_closed`
+  (the file's end). It holds the helpers `key_pressed` and `mapped_letter` and these twelve tests in
+  source order: `toggle_preferences_seeds_the_first_key_action_and_an_empty_box`,
+  `picking_a_key_action_moves_the_row_and_clears_the_box_and_note`,
+  `bookmarks_is_pickable_and_seeds_its_default_binding`,
+  `setting_a_binding_applies_live_and_reaches_the_saved_snapshot`,
+  `an_empty_set_shows_the_type_a_key_note_and_changes_nothing`,
+  `a_malformed_keysym_shows_the_note_and_leaves_the_keymap_alone`,
+  `a_claimed_keysym_names_the_claiming_action_and_changes_nothing`,
+  `clear_unbinds_the_selected_action_and_leaves_the_others_alone`,
+  `default_restores_one_classic_binding_and_keeps_the_other_overrides`,
+  `reset_all_clears_every_override_and_the_next_snapshot`,
+  `an_adopted_saved_binding_seeds_the_current_line`, and
+  `key_row_handlers_are_noops_while_the_panel_is_closed`. The earlier sign-in test
+  `a_failed_sign_in_again_after_signing_out_keeps_the_recovery_row` stays behind.
+- `src/ui/tests/support.rs`: move `player_with_preferences_open` and `open_preferences` there,
+  with their doc comments and bodies unchanged, beside `player_with_recording`. Both are called
+  by tests that stay as well as by the moved block, and each test module reaches the shared
+  helpers through the existing `use support::*;` / `use super::*;` chain, so neither copy stays
+  behind. `refresh_devices`, `default_fade_text`, `pick_device`, and `submit_skin` are not used
+  by the moved tests and stay in `preferences_tests.rs`.
+- New `src/ui/tests/preferences_key_tests.rs`: a `//!` doc naming the panel's key row (the seeded
+  action, the typed keysym, and the saved keymap override), then `use super::*;`, then
+  `use crate::ui::views::{PREFERENCES_KEY_CLAIMED_NOTE, PREFERENCES_KEY_EMPTY_NOTE,
+  PREFERENCES_KEY_MALFORMED_NOTE};` — the only names the block uses that `preferences_tests.rs`
+  imported for itself — followed by the moved helpers and tests in source order. `ACTIONS`,
+  `Settings`, `MemorySettingsStore`, `test_player`, `mapped_letter`'s `super::shortcuts`, and
+  every other name resolve through the parent module's glob.
+- `src/ui/tests/mod.rs`: add `mod preferences_key_tests;` immediately before
+  `mod preferences_tests;` (module declarations are alphabetical there).
+- `docs/invariants.md`: retarget the twelve pinned-by lines naming a moved test from
+  `(in `src/ui/tests/preferences_tests.rs`)` to
+  `(in `src/ui/tests/preferences_key_tests.rs`)` — eleven in `## Configurable keymap` and
+  `bookmarks_is_pickable_and_seeds_its_default_binding` in `## Stream bookmarks`.
+
+**Files touched.** `src/ui/tests/preferences_tests.rs`, `src/ui/tests/preferences_key_tests.rs`,
+`src/ui/tests/support.rs`, `src/ui/tests/mod.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/preferences_tests.rs` defines none of the twelve listed tests and neither
+  `key_pressed` nor `mapped_letter`, while `src/ui/tests/preferences_key_tests.rs` defines all
+  twelve with their comments, `#[test]` attributes, inputs, and assertions unchanged; the diff
+  removes nothing else from `preferences_tests.rs` beyond the moved block.
+- Test discovery lists the twelve tests under `ui::tests::preferences_key_tests`, and
+  `make test-one TEST=preferences_key` runs and passes them; the suite stays green.
+- The key row behaves as before: typing `j` for `next` and pressing `Set` makes a plain `j` press
+  map to `NextTrack`, drops the `b` default, and writes `key-next=j` to the next snapshot; a
+  blank `Set` leaves `next` at `b (default)` and shows `PREFERENCES_KEY_EMPTY_NOTE`; `hyper+j`
+  leaves the map alone and shows the malformed note; claiming a chord another override holds
+  names that action and changes neither; `Reset all` leaves no overrides; and every key-row
+  handler still changes nothing while the panel is closed.
+- Every pinned-by line naming a moved test in `docs/invariants.md` cites
+  `src/ui/tests/preferences_key_tests.rs`, so the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `src/ui/tests/preferences_tests.rs`,
+and `docs/invariants.md` for the twelve test names and `preferences_key_tests`: no module or plan
+by that name exists, and the plans in `PLANS-DONE.md` that touch `preferences_tests.rs` add skin,
+output-device, and title-format behavior rather than moving these tests. The waiting bulk-append,
+file-store report-text, and remote failure-report moves touch other files. Out of scope:
+production code and the open/close, fade, title, skin, device, and sign-in tests that stay in
+`preferences_tests.rs`.
+
+**Size.** Twelve tests and two helpers (about 272 lines) moved verbatim, two helpers relocated to
+`support.rs`, one module registration, one module doc, and twelve documentation pins — no
+production code and no test logic.
+
 ### Bulk-append split, part 2/2: Move the album- and artist-append remote-reply tests out of `save_list_tests.rs` into `saved_list_bulk_append_tests.rs` (planned 2026-12-12 by the plan role; part 1/2 landed in commit `46330ae8`)
 
 **Goal.** The last subject still mixed into `src/ui/tests/save_list_tests.rs` is the remote
