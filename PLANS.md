@@ -82,6 +82,97 @@ persisted field is added; the queue stays layout-only and unsaved.
 **Size.** One command variant, three match arms, one CLI arm and help line, three test additions
 plus two CLI test additions, the hygiene flag array, and doc prose — a few dozen lines.
 
+### Apply a named equalizer preset from the command line with `--eq-preset <name>` (planned 2026-12-11 by the plan role)
+
+**Goal.** The equalizer pick list applies the 19 built-in curves and the player's saved custom
+curves, but no remote command reaches that action: `--save-preset` only opens the naming panel and
+`--eq-processing`/`--eq-auto` flip flags. Add `--eq-preset <name>` (wire name `eq-preset`) that
+applies the preset whose name matches the trimmed argument case-insensitively, so a script can
+set a known curve before playback. A built-in name applies that built-in exactly as the pick list
+does and records it as the selected preset; a saved custom name applies that custom's preamp and
+bands and leaves the pick-list label reading `Custom`; a name matching neither changes nothing.
+Saving, renaming, and deleting presets stay where they are, and no setting, panel, or key binding
+is added.
+
+**Approach.**
+
+- `src/equalizer.rs`: add `pub fn preset_by_name(name: &str) -> Option<Preset>`, trimming the
+  argument, rejecting a blank one, and finding a `PRESETS` entry whose name equals it
+  case-insensitively. Reimplement `preset_for_genre` as a call to it so the matching rule has one
+  home, and keep the genre doc describing AUTO.
+- `src/ui/message.rs`: add `ApplyNamedEqPreset(String)` beside `EqPresetSelected`, documented as a
+  remote-only request to apply a preset by name through the pick list's own path.
+- `src/ui/mod.rs`: route that message to `handlers::mixer::apply_named_preset(player, &name)`.
+- `src/ui/handlers/mixer.rs`: add `pub(in crate::ui) fn apply_named_preset(player, name: &str)
+  -> Task<Message>`. A built-in match calls `eq_preset_selected(player,
+  PresetChoice::BuiltIn(preset))`; otherwise it finds the first entry of
+  `player.custom_eq_presets` whose name equals the trimmed argument case-insensitively, clones it,
+  and calls `eq_preset_selected` with `PresetChoice::Custom`. No match returns `Task::none()`.
+  Saved custom names cannot collide with built-ins (the save and rename paths refuse those
+  names), so the order cannot pick the wrong curve.
+- `src/ipc/protocol.rs`: add `Command::EqPreset(String)` after `EqAuto`; its `line()` renders
+  `eq-preset <name>`, its `message()` returns `Message::ApplyNamedEqPreset(name.clone())`, and
+  `parse_line` adds it to the whole-remainder commands through `remainder_argument(trimmed,
+  "eq-preset", "preset name", Command::EqPreset)`. Extend the `Command` enum, `parse_line`, and
+  its error doc comments so `eq-preset` is named with the other whole-remainder commands and its
+  missing-name/control-character refusal.
+- `src/cli.rs`: add `CliAction::EqPresetArgument(Option<String>)`, a `--eq-preset` arm beside
+  `--eq-auto`, and `eq_preset_action` modelled on `open_list_action` (non-blank, trims, refuses
+  control characters, then `extra_or`). Add `eq_preset_argument_text` with the same two-line shape
+  as `open_list_argument_text`, naming the flag, and a `--eq-preset <name>` line to `HELP_TEXT`'s
+  remote block.
+- `src/main.rs`: print `cli::eq_preset_argument_text(&value)` for the new `CliAction` variant and
+  exit 2, as the `OpenListArgument` arm does.
+- Tests. `src/ipc/tests.rs`: add `Command::EqPreset("Full Bass & Treble".to_string())` to
+  `every_command_parses_back_from_its_wire_line`, its mapping assertion to
+  `each_command_maps_to_its_player_message`, and a remainder-parsing test mirroring the
+  `open-list` one: `eq-preset` alone and whitespace-only refuse a missing preset name, a name with
+  a control character refuses, and `"  eq-preset  Full Bass & Treble \n"` parses to that name.
+  `src/cli.rs`: add `--eq-preset "Full Bass & Treble"` to `remote_flags_parse_to_their_commands`,
+  a missing/blank/control-character case beside the `--open-list` argument tests, the help needle
+  to `help_text_names_every_flag_and_variable`, and an `ExtraArgument` case for
+  `["--eq-preset", "Rock", "extra"]`. `src/repo_hygiene.rs`: add `"--eq-preset"` to
+  `the_readme_documents_the_cli_flags`'s flag list. `src/ui/tests/named_preset_tests.rs` (new
+  module, registered in `src/ui/tests/mod.rs`): with `player_with_recording`, dispatch
+  `Message::ApplyNamedEqPreset("  rOcK  ")`, assert the shared state holds Rock's preamp and
+  bands with `eq_preset()` naming Rock, `applied_custom_preset` is `None`, and one equalizer
+  snapshot reaches the recording backend; push a `CustomPreset::from_curve("My Studio", 3.0,
+  [...] )` into `player.custom_eq_presets`, dispatch `"my studio"`, and assert its clamped curve,
+  `eq_preset() == None`, and `applied_custom_preset == Some("My Studio")`; finally dispatch an
+  unknown non-blank name and assert the curve, `eq_preset()`, `applied_custom_preset`, and the
+  recorded backend calls are unchanged.
+- Docs. `README.md` and `docs/usage.md` add `--eq-preset <name>` to their remote-control flag
+  runs (the usage remote list and its no-argument list excludes it because it takes a value), and
+  `docs/usage.md`'s command line section describes the trim/case-insensitive built-in or saved
+  custom match, the `Custom` label for a saved custom, the unchanged curve for an unknown name,
+  and that a built-in selection persists like a pick-list pick while a custom selection persists
+  only through the saved curve. `docs/invariants.md` `## Command line` names the new command and
+  mapping beside `eq-processing`/`eq-auto`, and its error paragraph names the missing-name and
+  control-character refusal.
+
+**Files touched.** `src/equalizer.rs`, `src/ui/message.rs`, `src/ui/mod.rs`,
+`src/ui/handlers/mixer.rs`, `src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`, `src/main.rs`,
+`src/repo_hygiene.rs`, `src/ui/tests/named_preset_tests.rs`, `src/ui/tests/mod.rs`, `README.md`,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With a running player, `nostalgia --eq-preset "Full Bass & Treble"` exits 0 and the player's
+  equalizer holds that built-in's preamp and ten band gains, its pick list names the preset, and
+  a later settings write records it, so a relaunch restores the same curve and name; `--eq-preset
+  rock` and `--eq-preset "  ROCK  "` select the `Rock` curve the same way.
+- With a saved custom preset named `My Studio` in the player, `nostalgia --eq-preset "my studio"`
+  exits 0, applies that custom's preamp and bands, leaves the pick-list label reading `Custom`,
+  and offers the rename row as a custom pick does; the saved curve survives a relaunch through
+  the existing preamp and band settings.
+- `nostalgia --eq-preset "No Such Preset"` exits 0 and changes no curve, preset selection, saved
+  preset, or setting. `nostalgia --eq-preset`, a whitespace-only name, and a name containing a
+  control character print the two-line usage error naming `--eq-preset` and exit 2;
+  `nostalgia --eq-preset Rock extra` reports `extra` as an unexpected argument after `--eq-preset`
+  and exits 2; the listener refuses a wire `eq-preset` with no preset name.
+- `nostalgia --help` lists `--eq-preset <name>`, `README.md` and `docs/usage.md` name it, and
+  `make check` passes.
+
 ## Done
 
 ### Vendor and register the pixel faces the chrome's text will render in (part 1/4 of the pixel-font split) (planned 2026-10-30 by the plan role) — done 2026-10-30 by the feature role
