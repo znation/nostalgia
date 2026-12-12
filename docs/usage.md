@@ -319,8 +319,11 @@ The same naming chrome draws the `RENAME LIST` panel: choosing `Rename list` on 
 Playlists row prefills the box with that list's stored name (selected so typing replaces it), and
 `Save` or Enter renames it in place — its song ids and stored position stay, its Playlists row
 updates immediately, and a name another saved list already carries shows `A list has that name`
-and changes nothing. Renaming is local: it sends nothing to Apple Music, so a playlist previously
-mirrored to the library keeps its old name there, and the renamed list survives relaunches.
+and changes nothing. When you are signed in and the list has an Apple Music copy, the same
+rename also renames that playlist to the new name — without creating a second playlist or moving
+its songs; a failed rename is logged and keeps the old remote name while the local rename stands.
+Signed out, or for a list never saved to Apple Music, the rename sends nothing, so an older remote
+copy keeps its old name. The renamed list survives relaunches.
 The same naming chrome draws the `ADD TO LIST` panel: choosing `Add to list` on a song row opens
 it with an empty `Playlist name` box and only `Save` and `Close`, holding the right-clicked row's
 song rather than the playing track. Type a saved list's name (any case) and press Enter or `Save`

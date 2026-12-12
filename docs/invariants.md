@@ -4363,9 +4363,10 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   schedules no delete. `save_list_old_copy_removed` reports a failed removal through
   `remote_copy_removal_report` (the saved list's name, the old id, and the cause) while the new
   id stays recorded and the panel note stays `Saved to Apple Music`; neither the local save nor
-  the new remote copy is rolled back. Renaming a list moves its entry to the new name, and
-  deleting it through the panel or the Playlists context menu removes its entry, so no remote-id
-  line survives for a list that is gone; neither local operation touches the remote playlist.
+  the new remote copy is rolled back. Renaming a list moves its entry to the new name and, when
+  signed in with a recorded id, renames the remote copy as the rename bullet describes; deleting
+  it through the panel or the Playlists context menu removes its entry. So no remote-id line
+  survives for a list that is gone, and deleting touches no remote playlist.
 - `open_add_to_list` (the browse context menu's `Add to list` row) opens the `ADD TO LIST`
   naming panel for the selected row of `CurrentView::Songs`, `CurrentView::AllSongs`, or
   `CurrentView::RecentlyPlayed`, capturing that row's `Song::id` as `add_to_list_song`; it is a
@@ -4443,9 +4444,18 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   name` and changes nothing. Otherwise the target entry takes the trimmed name in place, keeping
   its song ids and stored position, and the showing Playlists sentinel row with the old name is
   renamed while library rows are left alone; renaming to the target's own name in a new casing is
-  accepted. The panel then closes with the target cleared; no task is scheduled (no fetch, no
-  Apple Music request), so a previously mirrored playlist keeps its remote name, and the shared
-  persist sweep stores the renamed `user_playlist=` line. If the renamed list's ids are still
+  accepted. The panel then closes with the target cleared. When the player is signed in, the new
+  name differs exactly from the entry's stored name, and `saved_playlist_remotes` holds an id
+  under that stored name, `rename_list_submitted` also schedules `rename_remote`, which calls
+  `AppleMusicService::rename_playlist` to send one `PATCH /me/library/playlists/{id}` through
+  `RestLibrary::rename_playlist` and `HttpTransport::patch` — the id as one percent-encoded path
+  segment, the new name in `wire::rename_playlist_body`, never retried; `SavedListRenamed`
+  reports its outcome through `saved_list_renamed`, which logs a failure with
+  `rename_failure_report` and changes no state. A signed-out player, an unmirrored list, a
+  case-only rename, and an identical name schedule no request. Either way the local rename, the
+  moved remote id, and the panel close are committed first and are never rolled back by a failed
+  request, no fetch is scheduled, and the shared persist sweep stores the renamed
+  `user_playlist=` line. If the renamed list's ids are still
   resolving, the pending resolution is re-recorded under the new name, so deleting the renamed
   list still cancels that reply.
 - The persisted form is a `user_playlist=<name>:<id>,<id>,…` line per saved list; the file is
@@ -4501,9 +4511,12 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 `AppleMusicService::delete_playlist`, `RestLibrary::delete_playlist`,
 `HttpTransport::delete`, `AppleMusicService::add_playlist_tracks`,
 `RestLibrary::add_playlist_tracks`, `wire::add_playlist_tracks_body`,
+`AppleMusicService::rename_playlist`, `RestLibrary::rename_playlist`,
+`HttpTransport::patch`, `wire::rename_playlist_body`,
 `naming::checked_name`, `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
 sync_into, save_list_synced, save_list_old_copy_removed, remote_copy_removal_report,
 sync_failure_report, append_into, saved_list_append_synced, append_failure_report,
+rename_remote, saved_list_renamed, rename_failure_report,
 delete_list_submitted,
 delete_selected_saved_list, move_selected_saved_list, rename_list_selected,
 rename_list_submitted, open_add_to_list, add_to_list_name_changed, add_to_list_submitted,
@@ -4542,6 +4555,12 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `a_signed_in_append_to_a_mirrored_list_posts_the_song` (in `src/ui/tests/save_list_tests.rs`)
 - `an_append_to_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
 - `append_failure_report_names_the_song_list_and_cause` (in `src/ui/tests/save_list_tests.rs`)
+- `a_signed_in_rename_of_a_mirrored_list_renames_the_remote_playlist` (in `src/ui/tests/save_list_tests.rs`)
+- `a_rename_to_the_same_name_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
+- `a_rename_of_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
+- `a_refused_rename_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
+- `a_failed_rename_keeps_the_local_rename_and_schedules_nothing` (in `src/ui/tests/save_list_tests.rs`)
+- `rename_failure_report_names_the_list_and_cause` (in `src/ui/tests/save_list_tests.rs`)
 - `add_playlist_tracks_posts_through_the_rest_library_when_signed_in` (in `src/apple_music/tests/browse_rest.rs`)
 - `add_playlist_tracks_without_a_session_is_an_auth_error_and_issues_no_request` (in `src/apple_music/tests/browse_rest.rs`)
 - `add_playlist_tracks_body_carries_the_ids_in_order` (in `src/apple_music/rest/tests/library.rs`)

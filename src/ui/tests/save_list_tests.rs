@@ -2286,3 +2286,258 @@ fn append_failure_report_names_the_song_list_and_cause() {
         Err(err),
     ));
 }
+
+// The signed-in rename's Apple Music half. The stub is the shared recording
+// stub, so the test keeps a handle and reads the PATCHes it saw.
+
+/// A signed-in player showing the Playlists view over `stub`: one fetched
+/// library playlist, then one sentinel row per saved list name in `names`.
+fn signed_in_player_showing_playlists(
+    stub: StubTransport,
+    names: &[&str],
+) -> (WinampPlayer, StubTransport) {
+    let (mut player, _state, stub) = signed_in_player_with(stub);
+    player.saved_playlists = names
+        .iter()
+        .map(|name| crate::settings::SavedPlaylist {
+            name: (*name).to_string(),
+            song_ids: vec!["song-1".to_string()],
+        })
+        .collect();
+    player.current_view = CurrentView::Playlists;
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    (player, stub)
+}
+
+// A rename to a new name on a signed-in, mirrored list sends exactly one PATCH
+// to the recorded id's endpoint with the new name, while the local rename, the
+// moved remote id, and the closed panel are committed first; the settled
+// message schedules no further work.
+#[test]
+fn a_signed_in_rename_of_a_mirrored_list_renames_the_remote_playlist() {
+    let (mut player, stub) =
+        signed_in_player_showing_playlists(StubTransport::returning(""), &["Morning Drive"]);
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let _ = update(&mut player, Message::RenameSelectedSavedList);
+    let _ = update(
+        &mut player,
+        Message::SaveListNameChanged("Commute".to_string()),
+    );
+
+    let task = update(&mut player, Message::RenameListSubmitted);
+
+    assert_eq!(player.saved_playlists[0].name, "Commute");
+    assert_eq!(player.saved_playlists[0].song_ids, ["song-1"]);
+    assert_eq!(
+        player.saved_playlist_remotes,
+        std::collections::BTreeMap::from([("Commute".to_string(), "p.7".to_string())]),
+        "the remote id must follow the local rename"
+    );
+    assert_eq!(player.playlists.items[1].name, "Commute");
+    assert!(!player.save_list_open, "the panel must close");
+    assert_eq!(player.save_list_note, None);
+    assert_eq!(player.rename_list_target, None);
+
+    let reply = futures::executor::block_on(task_output(task, "saved list rename sync"));
+    let Message::SavedListRenamed { name, result } = &reply else {
+        panic!("the rename task must map onto SavedListRenamed, got {reply:?}");
+    };
+    assert_eq!(name, "Commute");
+    result.as_ref().expect("the fake transport answers success");
+
+    let follow_up = update(&mut player, reply);
+    assert_no_task(follow_up);
+    assert_eq!(player.saved_playlists[0].name, "Commute");
+    assert_eq!(
+        player
+            .saved_playlist_remotes
+            .get("Commute")
+            .map(String::as_str),
+        Some("p.7")
+    );
+
+    let patches = stub.patches();
+    assert_eq!(patches.len(), 1, "exactly one rename request");
+    assert_eq!(
+        patches[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists/p.7"
+    );
+    let body: serde_json::Value = serde_json::from_str(&patches[0].1).unwrap();
+    assert_eq!(body["attributes"]["name"], "Commute");
+}
+
+// Submitting the prefilled stored name unchanged commits nothing new and
+// sends no request, even signed in with a mirrored list.
+#[test]
+fn a_rename_to_the_same_name_sends_no_request() {
+    let (mut player, stub) =
+        signed_in_player_showing_playlists(StubTransport::returning(""), &["Morning Drive"]);
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let _ = update(&mut player, Message::RenameSelectedSavedList);
+
+    let task = update(&mut player, Message::RenameListSubmitted);
+
+    assert_no_task(task);
+    assert_eq!(player.saved_playlists[0].name, "Morning Drive");
+    assert_eq!(
+        player.saved_playlist_remotes,
+        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())])
+    );
+    assert!(stub.patches().is_empty(), "an unchanged name sends nothing");
+}
+
+// A signed-in unmirrored list, and a signed-out mirrored list, each rename
+// locally but send no request and schedule no sync task.
+#[test]
+fn a_rename_of_an_unmirrored_or_signed_out_list_sends_no_request() {
+    let (mut player, stub) =
+        signed_in_player_showing_playlists(StubTransport::returning(""), &["Morning Drive"]);
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let _ = update(&mut player, Message::RenameSelectedSavedList);
+    let _ = update(
+        &mut player,
+        Message::SaveListNameChanged("Commute".to_string()),
+    );
+    let task = update(&mut player, Message::RenameListSubmitted);
+
+    assert_no_task(task);
+    assert_eq!(player.saved_playlists[0].name, "Commute");
+    assert!(player.saved_playlist_remotes.is_empty());
+    assert!(
+        stub.patches().is_empty(),
+        "an unmirrored list sends nothing"
+    );
+
+    let state = Arc::new(Mutex::new(AppState::default()));
+    let stub = StubTransport::returning("");
+    let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
+    let mut player = WinampPlayer::new(state.clone(), service);
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-1".to_string()],
+    }];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
+    player.current_view = CurrentView::Playlists;
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let _ = update(&mut player, Message::RenameSelectedSavedList);
+    let _ = update(
+        &mut player,
+        Message::SaveListNameChanged("Commute".to_string()),
+    );
+    let task = update(&mut player, Message::RenameListSubmitted);
+
+    assert_no_task(task);
+    assert_eq!(player.saved_playlists[0].name, "Commute");
+    assert_eq!(
+        player.saved_playlist_remotes,
+        std::collections::BTreeMap::from([("Commute".to_string(), "p.7".to_string())]),
+        "the signed-out local rename still moves the recorded id"
+    );
+    assert!(
+        stub.patches().is_empty(),
+        "a signed-out player sends nothing"
+    );
+}
+
+// A refused rename — blank or another list's name — leaves the remote map
+// untouched and sends no request.
+#[test]
+fn a_refused_rename_sends_no_request() {
+    let (mut player, stub) = signed_in_player_showing_playlists(
+        StubTransport::returning(""),
+        &["Morning Drive", "Evening Drive"],
+    );
+    player.saved_playlist_remotes = std::collections::BTreeMap::from([
+        ("Morning Drive".to_string(), "p.7".to_string()),
+        ("Evening Drive".to_string(), "p.8".to_string()),
+    ]);
+    let remotes = player.saved_playlist_remotes.clone();
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let _ = update(&mut player, Message::RenameSelectedSavedList);
+
+    for name in ["", "Evening Drive"] {
+        let _ = update(&mut player, Message::SaveListNameChanged(name.to_string()));
+        let task = update(&mut player, Message::RenameListSubmitted);
+        assert_no_task(task);
+        assert!(player.save_list_open, "{name:?} must keep the panel open");
+        assert_eq!(player.saved_playlists[0].name, "Morning Drive", "{name:?}");
+        assert_eq!(player.saved_playlist_remotes, remotes, "{name:?}");
+        assert!(stub.patches().is_empty(), "{name:?} must send nothing");
+    }
+}
+
+// A failed rename reply leaves the local rename, the moved remote id, and the
+// closed panel exactly as they were, schedules no work, and is not retried.
+#[test]
+fn a_failed_rename_keeps_the_local_rename_and_schedules_nothing() {
+    let (mut player, stub) = signed_in_player_showing_playlists(
+        StubTransport::returning_results(&[Err(crate::apple_music::AppleMusicError::new_auth(
+            "HTTP 403: Forbidden",
+        ))]),
+        &["Morning Drive"],
+    );
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let _ = update(&mut player, Message::RenameSelectedSavedList);
+    let _ = update(
+        &mut player,
+        Message::SaveListNameChanged("Commute".to_string()),
+    );
+    let task = update(&mut player, Message::RenameListSubmitted);
+
+    let reply = futures::executor::block_on(task_output(task, "saved list rename sync"));
+    let Message::SavedListRenamed { name, result } = &reply else {
+        panic!("the rename task must map onto SavedListRenamed, got {reply:?}");
+    };
+    assert_eq!(name, "Commute");
+    assert!(
+        result.is_err(),
+        "the fake transport answers the queued failure"
+    );
+
+    let follow_up = update(&mut player, reply);
+    assert_no_task(follow_up);
+    assert_eq!(player.saved_playlists[0].name, "Commute");
+    assert_eq!(
+        player.saved_playlist_remotes,
+        std::collections::BTreeMap::from([("Commute".to_string(), "p.7".to_string())])
+    );
+    assert!(!player.save_list_open);
+    assert_eq!(
+        stub.patches().len(),
+        1,
+        "a failed rename must not be retried"
+    );
+}
+
+// The rename failure report names the saved list and the cause, so the stderr
+// line is diagnosable without the panel.
+#[test]
+fn rename_failure_report_names_the_list_and_cause() {
+    let err = crate::apple_music::AppleMusicError::new_auth("HTTP 403: Forbidden");
+
+    assert_eq!(
+        handlers::save_list::rename_failure_report("Commute", &err),
+        "renaming the Apple Music copy of saved playlist \"Commute\" failed: HTTP 403: Forbidden"
+    );
+    assert_no_task(handlers::save_list::saved_list_renamed("Commute", Err(err)));
+}
