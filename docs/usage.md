@@ -1333,7 +1333,7 @@ panel, restores a shaded window, changes playback, nor is saved. Both keep a que
 spaces and punctuation, so a query with spaces must be one quoted argument.
 `playlist-window`, `playlist-window-shade`, `playlist-window-unshade`, `visualization-window`,
 `visualization-fullscreen`, `visualization-windowed`,
-`equalizer`, `library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `set-note <text>`, `clear-note`, `preferences`,
+`equalizer`, `library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `clear-note`, `preferences`,
 `jump-time`, `jump-file`, `about`, `bookmarks`, `clear-bookmarks`, `clear-search`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
 `autoscroll`, `eq-processing`, `eq-auto`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
