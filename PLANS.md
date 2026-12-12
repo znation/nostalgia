@@ -113,6 +113,85 @@ tests that stay in `save_list_tests.rs`, and production code.
 registration, one module doc, and five documentation retargets — no production code and no test
 logic.
 
+### Move the deferred-quit tests out of `window_tests.rs` into a focused `window_quit_deferral_tests.rs` (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ui/tests/window_tests.rs` (1,756 lines) mixes window ids, positions, levels,
+shade, resizing, close requests, and the quit deferral. Six adjacent tests pin one visible
+subject: quitting while a separate window's open is still pending waits for that open, and the
+open or close confirmation releases the deferred quit. Give that subject a focused module and
+keep shrinking `window_tests.rs`. No production code and no test-body changes.
+
+**Approach and files.**
+
+1. `src/ui/tests/window_tests.rs`: cut the one contiguous block from the comment beginning
+   `// Quitting while a secondary window is still being created must wait` above
+   `close_waits_for_a_pending_playlist_window_open` through the closing brace of
+   `a_foreign_close_confirmation_keeps_a_deferred_quit_waiting`. The block holds those two tests
+   plus `close_waits_for_a_pending_visualization_window_open`,
+   `a_late_open_confirmation_clears_a_closed_windows_pending_open`,
+   `a_playlist_close_confirmation_releases_a_quit_waiting_on_its_open`, and
+   `a_visualization_close_confirmation_releases_a_quit_waiting_on_its_open`, in source order with
+   their inline comments. It sits between the closing brace of
+   `close_button_exits_with_or_without_a_window_id` and the comment above
+   `a_close_request_exits_before_the_main_id_resolves`. Leave every other test, helper, and
+   comment in place: no helper visibility keywords change.
+2. New `src/ui/tests/window_quit_deferral_tests.rs`: a one-line `//!` doc naming the subject (a
+   quit deferred until a separate window's pending open or close resolves), then `use super::*;`,
+   then the cut block verbatim. Nothing else moves: the bodies call only `test_player`,
+   `assert_message_schedules_work`, `assert_message_schedules_no_work`, `Message`, and player
+   fields, all reachable from a child of `src/ui/tests` through `mod.rs`'s `use support::*;`.
+3. `src/ui/tests/mod.rs`: register `mod window_quit_deferral_tests;` between `mod
+   window_dock_tests;` and `mod window_tests;` (module declarations are alphabetical there).
+4. `docs/invariants.md`: retarget the six Pinned-by lines naming the moved tests from
+   `src/ui/tests/window_tests.rs` to `src/ui/tests/window_quit_deferral_tests.rs` — the three in
+   `## UI layout` (`close_waits_for_a_pending_playlist_window_open`,
+   `close_waits_for_a_pending_visualization_window_open`,
+   `a_late_open_confirmation_clears_a_closed_windows_pending_open`), the two in
+   `## Playlist window` (`a_playlist_close_confirmation_releases_a_quit_waiting_on_its_open`,
+   `a_foreign_close_confirmation_keeps_a_deferred_quit_waiting`), and the one in
+   `## Visualization window`
+   (`a_visualization_close_confirmation_releases_a_quit_waiting_on_its_open`). The guarantee
+   prose names messages and player fields, not this file, so no prose changes.
+
+**Files touched.** `src/ui/tests/window_tests.rs`, `src/ui/tests/window_quit_deferral_tests.rs`,
+`src/ui/tests/mod.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/window_tests.rs` defines none of the six named tests, and
+  `src/ui/tests/window_quit_deferral_tests.rs` defines all six with their comments, `#[test]`
+  attributes, names, inputs, and assertions unchanged; the diff removes nothing else from
+  `window_tests.rs`.
+- Test discovery lists each moved test once under `ui::tests::window_quit_deferral_tests` with
+  its leaf name unchanged; `make test-one TEST=close_waits_for_a_pending` and
+  `make test-one TEST=a_foreign_close_confirmation` each run the moved tests from the new home,
+  and the suite stays green.
+- Behavior is unchanged: with a playlist or visualization open pending, `CloseWindow` schedules
+  no work and sets `quit_pending`; the matching `WindowOpened`,
+  `VisualizationWindowOpened`, or `WindowClosed(id)` clears the pending marker and releases the
+  quit; `WindowClosed` for a foreign id leaves the pending open and the deferred quit in place;
+  and a re-toggle that closes the window before its open lands lets the later confirmation clear
+  the marker so a following `CloseWindow` proceeds.
+- The six moved Pinned-by lines in `docs/invariants.md` resolve to
+  `src/ui/tests/window_quit_deferral_tests.rs`, and no other Pinned-by line changes; the
+  guarantee wording is unchanged.
+- `make check` exits 0; production code, other test modules, `docs/usage.md`, and screenshots
+  are unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/ui/tests/` for all six test names, `window_quit_deferral`, and
+`quit_deferral`: none of these tests is planned to move again, and no such module exists. The
+landed window-title split moved only the title-bar tests and its out-of-scope note is that
+split's boundary, not a ban; it does not name this block. The pending plans (the browse-context
+move-row move and the Apple Music copy split) touch `browse_context_tests.rs` and
+`save_list_tests.rs`, not this file. Out of scope: production code, and the always-on-top,
+launch/clamp, shade, resize, close-request, and position tests that remain in
+`window_tests.rs`.
+
+**Size.** Six adjacent tests plus their comments (about 131 lines) moved verbatim, one module
+doc, one module registration, and six documentation retargets — no production code, no test
+logic, and no helper visibility change.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
