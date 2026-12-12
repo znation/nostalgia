@@ -18,15 +18,12 @@ pub(crate) const EMPTY_DATA_BODY: &str = r#"{"data":[]}"#;
 /// it, so tests that stub only the POST use it for the whole transport.
 pub(crate) const CREATED_PLAYLIST_BODY: &str = r#"{"data":[{"id":"p.1"}]}"#;
 
-/// A transport stub shared by the `apple_music` service tests, the
-/// `apple_music::rest` client tests, and the `ui` player-construction helpers:
-/// it records every `(url, session)` it is handed and answers with its canned
-/// result. Cloning it shares the recording and the queued responses, so a test
-/// keeps a handle after the service or
+/// A transport stub that records every `(url, session)` it is handed and
+/// answers with its canned result. Cloning it shares the recording and the
+/// queued responses, so a test keeps a handle after the service or
 /// [`RestLibrary`](crate::apple_music::rest::RestLibrary) boxes the clone.
-/// All three suites need this stub; defining it independently would put the
-/// recording contract in more than one place, so it lives here once and is
-/// compiled only for tests.
+/// Defining it independently would put the recording contract in more than one
+/// place, so it lives here once and is compiled only for tests.
 #[derive(Clone)]
 pub(crate) struct StubTransport {
     /// The response repeated once [`Self::queue`] is exhausted.

@@ -126,20 +126,17 @@ pub(super) async fn player_playing_unrecorded_preview() -> (WinampPlayer, Arc<Mu
     player_playing_preview(Arc::new(RecordingAudio::default())).await
 }
 
-/// A fresh request generation over its own counter — the starting
-/// generation the `fetch_into` and `play_into` tests issue before driving
-/// their task, so no two tests share a counter.
+/// A fresh request generation over its own counter, so no two tests that drive
+/// a fetch or play task share a counter.
 pub(super) fn test_generation() -> RequestGeneration {
     RequestGeneration::issue(&Arc::new(AtomicU64::new(0)))
 }
 
 /// A fresh player over the shared three-song stepping album
-/// ([`stepping_songs`]) with `current` recorded as the shared state's
-/// current track — the starting shape the Next/Previous wiring tests step
-/// from. The stepping, shuffle, Ctrl-click, scroll, row-pitch, screen and
-/// browse-context tests all build this same `test_player`-plus-fixture setup;
-/// they differ in the starting track (or its absence) and, on the shuffle
-/// tests, the shared Shuffle flag, so it lives here once.
+/// ([`stepping_songs`]) with `current` recorded as the shared state's current
+/// track — the starting shape a Next/Previous step begins from. Callers differ
+/// in the starting track (or its absence) and, where they exercise shuffle,
+/// the shared Shuffle flag, so the setup lives here once.
 pub(super) fn player_stepping_from(current: Option<&str>) -> (WinampPlayer, Arc<Mutex<AppState>>) {
     let (mut player, state) = test_player();
     player.songs.items = stepping_songs();
@@ -281,9 +278,9 @@ pub(super) fn player_with_window_id() -> (WinampPlayer, Arc<Mutex<AppState>>) {
 
 /// Seeds `player`'s browse buffers with the shared [`sample_artist`],
 /// [`sample_album`], [`sample_song`], and [`sample_playlist`] fixtures plus a
-/// sample genre row — the "loaded" browse shape. The browse, window, screen,
-/// shade, shortcut and file-info tests all build this same seven-list setup
-/// before exercising their own contract, so it lives here once.
+/// sample genre row — the "loaded" browse shape. Suites build this same
+/// seven-list setup before exercising their own contract, so it lives here
+/// once.
 pub(super) fn seed_browse_lists(player: &mut WinampPlayer) {
     player.artists.items = vec![sample_artist()];
     player.albums.items = vec![sample_album()];
@@ -297,10 +294,9 @@ pub(super) fn seed_browse_lists(player: &mut WinampPlayer) {
     }];
 }
 
-/// Asserts the player has no rows in any of its eleven browse buffers. The
-/// failure-arm test (which clears them all) and the startup test (which
-/// begins with them all empty) both pin this same "nothing loaded" shape, so
-/// the field check lives here once.
+/// Asserts the player has no rows in any of its eleven browse buffers. A test
+/// that clears them all and a test that begins with them all empty both pin
+/// this same "nothing loaded" shape, so the field check lives here once.
 pub(super) fn assert_browse_lists_empty(player: &WinampPlayer) {
     assert!(player.artists.items.is_empty());
     assert!(player.albums.items.is_empty());
@@ -1130,20 +1126,18 @@ pub(super) fn assert_message_schedules_work(player: &mut WinampPlayer, message: 
 /// minimize. Close is not here: it exits the daemon instead of acting on a
 /// window id, so it has its own test. The always-on-top, shade, and About
 /// toggles also touch the window, but each flips a player flag before its
-/// window call, so they keep their own tests. The `window_tests` pair drives
-/// this set against the two window-id states — no work before `boot`'s task
-/// resolves, work after — so a new no-op window action is added here once
-/// rather than to both loops.
+/// window call, so they keep their own tests. Tests drive this set against
+/// both window-id states — no work before `boot`'s task resolves, work after —
+/// so a new no-op window action is added here once rather than to both loops.
 pub(super) const TITLE_BAR_WINDOW_ACTIONS: [Message; 2] =
     [Message::WindowDragged, Message::MinimizeWindow];
 
 /// Drives a step `message` twice from `start` — once with Repeat off (the
-/// default) and once with Repeat on — and asserts the index it lands on
-/// each time. The Next and Previous repeat-flag tests in `stepping_tests` pin the same
-/// shape: step from the album's edge, re-land on that edge with Repeat off,
-/// then wrap to the opposite end with Repeat on. Only the message, the
-/// starting song, and the two expected indices differ, so the
-/// set-Repeat-then-step sequence lives here once and each test names its
+/// default) and once with Repeat on — and asserts the index it lands on each
+/// time. Each caller pins the same shape: step from the album's edge, re-land
+/// on that edge with Repeat off, then wrap to the opposite end with Repeat on.
+/// Only the message, the starting song, and the two expected indices differ, so
+/// the set-Repeat-then-step sequence lives here once and each test names its
 /// direction and edges.
 /// The arms use `blocking_lock`, which panics inside an async runtime, so
 /// this stays a plain (non-async) helper, like
@@ -1169,15 +1163,14 @@ pub(super) fn assert_repeat_wraps_at_the_edge(
 /// Feeds a `*Loaded` message built from `items` back through `update` and
 /// asserts the list lands in `buffer` unchanged and that the matching
 /// `loading` flag is cleared — a `*Loaded` reply reaches `BrowseList::store`,
-/// which clears the flag (see `views::browse::rows::text::browse_placeholder`), so the reply must
-/// leave that list not-loading. The six store-a-reply tests — artists,
-/// albums, songs, all songs, all albums, and playlists — exercise the same
+/// which clears the flag
+/// (see `views::browse::rows::text::browse_placeholder`), so the reply must
+/// leave that list not-loading. Store-a-reply tests exercise the same
 /// update-then-compare flow, differing only in the fixture, the `*Loaded`
-/// message variant, the buffer it fills, and the loading flag it clears; this
-/// helper serves the first five, while `playlists_loaded_stores_the_list`
-/// repeats the flow directly. The message constructor, the buffer, and the
-/// flag reader come in as parameters so the shared flow lives here once and
-/// each test only names its fixture and target.
+/// message variant, the buffer it fills, and the loading flag it clears. The
+/// message constructor, the buffer, and the flag reader come in as parameters
+/// so the shared flow lives here once and each test only names its fixture and
+/// target.
 pub(super) fn assert_loaded_populates_list<T: Clone + PartialEq + std::fmt::Debug>(
     player: &mut WinampPlayer,
     items: Vec<T>,
@@ -1393,9 +1386,8 @@ pub(super) fn twenty_artists_with_row_ten_selected() -> WinampPlayer {
 /// album-2's songs ([`second_album_songs`]), which replaces `songs`. Returns
 /// the player and the shared state's current track, so a Now Playing bar test
 /// can assert the bar still names the played track after the browse-away that
-/// used to leave it showing the raw id. The Now Playing readout, spectrum,
-/// shade, screen and position-poll tests share this exact play-then-browse
-/// flow, so it lives here once.
+/// used to leave it showing the raw id. Suites that need this exact
+/// play-then-browse flow share it here.
 pub(super) fn play_song_1_then_browse_to_album_2() -> (WinampPlayer, Option<String>) {
     let (mut player, state) = test_player();
     let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
@@ -1423,8 +1415,8 @@ pub(super) fn play_song_1_then_browse_to_album_2() -> (WinampPlayer, Option<Stri
 /// shapes all need the per-frame assembly driven at every level, and iced
 /// `Element`s expose no tree introspection, so the observable contract is
 /// that `view` builds its tree without panicking over the app's input
-/// space. Shared by the screen and shade construction tests so a new browse
-/// level is exercised in both at once.
+/// space. Suites share it so a new browse level is exercised everywhere at
+/// once.
 pub(super) fn construct_view_in_every_browse_view(player: &mut WinampPlayer) {
     for current_view in BROWSE_VIEWS {
         player.current_view = current_view;

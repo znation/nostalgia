@@ -5,18 +5,15 @@ use crate::equalizer::{PRESETS, Preset};
 use crate::library::{Album, Artist, Playlist, Song};
 use crate::music_kit_auth::MusicKitSession;
 
-/// The preview asset URL the transport and audio tests load and assert on, and
-/// the browse tests map a resource to. It lives here once so a change to the
-/// placeholder reaches every suite that names it instead of drifting between
-/// per-file copies.
+/// The preview asset URL tests load and assert on, and map a browse resource
+/// to. It lives here once so a change to the placeholder reaches every suite
+/// that names it instead of drifting between per-file copies.
 pub(crate) const PREVIEW_URL: &str = "https://example.test/preview.m4a";
 
-/// The three songs on `album-1` that the Previous/Next stepping tests step
-/// through, shared by the `ui::transport` and `ui` test suites. Both suites
-/// pin the same stepping behavior over the same three-song album; building
-/// this list independently in each suite would let a rename or reorder in one
-/// fixture silently diverge from the other, so it lives here once, next to the
-/// other shared fixtures, and is compiled only for tests.
+/// The three songs on `album-1`, in play order, that tests step and shuffle
+/// through. Building this list independently in each suite would let a rename
+/// or reorder in one fixture silently diverge from another, so it lives here
+/// once, next to the other shared fixtures, and is compiled only for tests.
 pub(crate) fn stepping_songs() -> Vec<Song> {
     vec![
         Song {
@@ -40,12 +37,10 @@ pub(crate) fn stepping_songs() -> Vec<Song> {
     ]
 }
 
-/// The one-song album the single-song stepping tests step through, shared by
-/// the two `ui::transport` tests that pin the single-song edge cases (Next and
-/// Previous on a one-element list). Both need this same list; building it
-/// independently in each suite would let a rename in one fixture silently
-/// diverge from the other, so it lives here once, next to [`stepping_songs`],
-/// and is compiled only for tests.
+/// A one-song album, for the Next and Previous edge cases on a one-element
+/// list. Building it independently in each suite would let a rename in one
+/// fixture silently diverge from another, so it lives here once, next to
+/// [`stepping_songs`], and is compiled only for tests.
 pub(crate) fn single_song_album() -> Vec<Song> {
     vec![Song {
         id: "song-1".to_string(),
@@ -55,13 +50,11 @@ pub(crate) fn single_song_album() -> Vec<Song> {
     }]
 }
 
-/// The one-song album the browse-away tests land on after leaving `album-1`:
-/// album-2's "song-4" / "B-side". The browse, readout, flat-list, jump,
-/// preview-end, recently-played and stepping tests need this list, and the Now
-/// Playing bar tests reach it through
-/// `play_song_1_then_browse_to_album_2`; a retitle or id
-/// change in one copy would silently diverge from the others, so it lives
-/// here once, next to [`single_song_album`], and is compiled only for tests.
+/// The one-song album tests land on after leaving `album-1`: album-2's
+/// "song-4" / "B-side"; the shared play-then-browse setup reaches it through
+/// `play_song_1_then_browse_to_album_2`. A retitle or id change in one copy
+/// would silently diverge from the others, so it lives here once, next to
+/// [`single_song_album`], and is compiled only for tests.
 pub(crate) fn second_album_songs() -> Vec<Song> {
     vec![Song {
         id: "song-4".to_string(),
@@ -73,14 +66,12 @@ pub(crate) fn second_album_songs() -> Vec<Song> {
     }]
 }
 
-/// A single representative artist, album, and song, shared by the `library`,
-/// `apple_music` (including its `rest` client), `ui::views`, and `ui` test
-/// suites. Each suite needs these same objects; building them independently
-/// would let a retitle or id change in one fixture silently diverge from the
-/// others, so they live here once, next to [`stepping_songs`], and each test
-/// only names which one it wants. The browse-mapping tests reuse these,
-/// setting the artist or album id from the query where the browse supplies
-/// one.
+/// A single representative artist, album, and song. Many suites need these
+/// same objects; building them independently would let a retitle or id change
+/// in one fixture silently diverge from another, so they live here once, next
+/// to [`stepping_songs`], and each test only names which one it wants. Tests
+/// that map a browse query to a row reuse these, setting the artist or album
+/// id from the query where the browse supplies one.
 pub(crate) fn sample_artist() -> Artist {
     Artist {
         id: "artist-1".to_string(),
@@ -146,8 +137,8 @@ pub(crate) fn numbered_songs(count: usize) -> Vec<Song> {
 
 /// The session the browser sign-in flow returns in the tests, with
 /// recognizable tokens so a test can assert the service stored exactly what
-/// the flow produced. The `apple_music` sign-in tests and the `ui` startup
-/// test all build this same session, so the token pair lives here once.
+/// the flow produced. Suites that drive a sign-in build this same session, so
+/// the token pair lives here once.
 pub(crate) fn sign_in_session() -> MusicKitSession {
     MusicKitSession {
         developer_token: "dev-token".to_string(),
@@ -156,9 +147,8 @@ pub(crate) fn sign_in_session() -> MusicKitSession {
 }
 
 /// The session a signed-in service stores, with recognizable tokens so a test
-/// can assert the transport saw exactly these credentials. The `apple_music`
-/// service tests and the `apple_music::rest` client tests both build it, so
-/// the token pair lives here once.
+/// can assert the transport saw exactly these credentials. Tests that need a
+/// signed-in service build it, so the token pair lives here once.
 pub(crate) fn rest_session() -> MusicKitSession {
     MusicKitSession {
         developer_token: "developer-token".to_string(),
@@ -214,8 +204,7 @@ pub(crate) fn catalog_session() -> MusicKitSession {
     }
 }
 
-/// The classic "Rock" preset from [`PRESETS`], shared by the `equalizer`,
-/// `state`, and `ui` test suites. Each suite needs the same
+/// The classic "Rock" preset from [`PRESETS`]. Each suite needs the same
 /// `.find(|preset| preset.name == "Rock").expect(...)` lookup; without this
 /// helper a rename in the table would fail at each call site, each repeating
 /// the panic message, so the lookup lives here once and each test only names
