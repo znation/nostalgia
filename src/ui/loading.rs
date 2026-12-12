@@ -630,7 +630,8 @@ mod tests {
     // line apart from a play or transport failure in the same startup log
     // (`resolve`, not `play` — the lookup failed, nothing was handed to the
     // backend), and `Display` formatting is pinned too: `&str` renders bare,
-    // so a regression to `Debug` would quote the cause as `"boom"`.
+    // so a regression to `Debug` would quote the cause as
+    // `"library unavailable"`.
     #[test]
     fn replay_failure_report_names_the_track_and_includes_the_error() {
         let report = replay_failure_report("saved-track", &"library unavailable");
