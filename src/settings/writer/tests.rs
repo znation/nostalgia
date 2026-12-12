@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use super::{
     BackgroundWriter, SettingsWriter, writer_close_timeout_report, writer_death_report,
-    writer_spawn_failure_report,
+    writer_save_panic_report, writer_spawn_failure_report,
 };
 use crate::settings::Settings;
 
@@ -111,6 +111,7 @@ fn with_volume(volume: f32) -> Settings {
 #[derive(Clone, Default)]
 struct FirstSavePanics {
     snapshots: Arc<Mutex<Vec<Settings>>>,
+    threads: Arc<Mutex<Vec<String>>>,
     state: Arc<(Mutex<GateState>, Condvar)>,
     panicked: Arc<AtomicBool>,
 }
@@ -125,9 +126,14 @@ impl FirstSavePanics {
             .clone()
     }
 
+    /// The name of the thread each save after the panic ran on, in save order.
+    fn threads(&self) -> Vec<String> {
+        self.threads.lock().expect("the panic store mutex").clone()
+    }
+
     /// Waits until the worker is inside its first save, then lets it reach
     /// the panic and waits until it has panicked.
-    fn wait_for_the_worker_to_die(&self) {
+    fn wait_for_the_first_save_to_panic(&self) {
         self.wait_until_inside_a_save();
         self.release_the_worker();
         while !self.panicked.load(Ordering::SeqCst) {
@@ -164,6 +170,12 @@ impl SettingsWriter for FirstSavePanics {
                 .lock()
                 .expect("the panic store mutex")
                 .push(settings.clone());
+            self.threads.lock().expect("the panic store mutex").push(
+                std::thread::current()
+                    .name()
+                    .unwrap_or_default()
+                    .to_string(),
+            );
             return;
         }
         let (lock, ready) = &*self.state;
@@ -301,58 +313,55 @@ fn a_refused_writer_thread_falls_back_to_saving_on_the_caller() {
     assert_eq!(store.snapshots(), vec![settings]);
 }
 
-// The worker can die rather than merely fail to start: a store whose save
-// panics takes the thread down with it. Queuing later snapshots to a thread
-// that will never read them loses every setting changed after that, with
-// nothing printed, so the writer must keep saving them itself. The save
-// after the death writes on this thread, before any drop, and the drop does
-// not write it a second time; before the fix neither happened.
+// A save whose store panics used to unwind the worker, and every later
+// snapshot then fell back to a synchronous write on the update thread. The
+// panic is contained to its snapshot instead: the worker survives and writes
+// the later snapshot, so a settings change cannot block the UI on a wedged
+// filesystem or the cross-process lock. The panicking snapshot is not retried.
 #[test]
-fn a_worker_that_panics_in_a_save_still_saves_later_changes() {
+fn a_panicking_save_does_not_kill_the_settings_writer() {
     let store = FirstSavePanics::default();
     let writer = BackgroundWriter::new(store.clone());
     writer.save(&with_volume(0.5));
-    store.wait_for_the_worker_to_die();
-    let deadline = Instant::now() + Duration::from_secs(5);
-    while writer.worker_running() && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    store.wait_for_the_first_save_to_panic();
     assert!(
-        !writer.worker_running(),
-        "the panicking save must end the worker thread"
+        writer.worker_running(),
+        "a contained panic must leave the settings writer running"
     );
 
     let later = with_volume(0.9);
     writer.save(&later);
+    drop(writer);
+
     assert_eq!(
         store.snapshots(),
         vec![later.clone()],
-        "a save after the worker died must write on the calling thread, not wait for the drop"
+        "the snapshot after the panic must still reach the store"
     );
-    drop(writer);
     assert_eq!(
-        store.snapshots(),
-        vec![later],
-        "the calling-thread save must not be written again by the drop"
+        store.threads(),
+        vec!["nostalgia-settings-writer".to_string()],
+        "the surviving worker must write it, not the update thread"
     );
 }
 
-// The same fault with the pending snapshot left in the mailbox at shutdown:
-// the worker is gone, so nothing drains it and the application would exit
-// on a silently unwritten change.
+// A snapshot queued behind a panicking save is still in the mailbox when the
+// panic is contained, so the same worker writes it next. Dropping the writer
+// must not retry the snapshot whose save panicked, and must not lose the one
+// that was queued behind it.
 #[test]
-fn dropping_the_writer_flushes_a_snapshot_a_dead_worker_left_behind() {
+fn a_snapshot_queued_behind_a_panicking_save_is_still_written() {
     let store = FirstSavePanics::default();
     let writer = BackgroundWriter::new(store.clone());
     let settings = with_volume(0.4);
     writer.save(&settings);
-    store.wait_for_the_worker_to_die();
+    store.wait_for_the_first_save_to_panic();
     drop(writer);
 
     assert_eq!(
         store.snapshots(),
         Vec::new(),
-        "the snapshot that panicked the worker is not retried"
+        "the snapshot whose save panicked is not retried"
     );
 
     let store = FirstSavePanics::default();
@@ -370,67 +379,43 @@ fn dropping_the_writer_flushes_a_snapshot_a_dead_worker_left_behind() {
     assert_eq!(
         store.snapshots(),
         vec![later],
-        "the snapshot a dead worker left behind reaches the store on the drop"
+        "the snapshot queued behind the panic still reaches the store"
     );
 }
 
-// The fault this pins: a snapshot queued while the worker was dying stays
-// in the mailbox after it dies, and a later save writes a newer one on this
-// thread. Dropping the writer must not then flush the older queued snapshot
-// over the newer value it already wrote. The spawner wraps the worker's work
-// in a guard the panicking save unwinds through, so the test can wait for
-// the thread to be gone before the later save — which is what makes the
-// older snapshot's presence in the mailbox deterministic.
+// A panic contained to one save must not let an older queued snapshot
+// overwrite a newer one later. The worker writes the queued snapshot, then the
+// newest save, in that order, on its own thread.
 #[test]
-fn a_newer_save_is_not_overwritten_by_an_older_one_a_dead_worker_queued() {
-    let finished = Arc::new(AtomicBool::new(false));
-    let guard_flag = Arc::clone(&finished);
+fn the_newest_save_still_wins_after_a_contained_panic() {
     let store = FirstSavePanics::default();
-    let writer = BackgroundWriter::with_spawn(store.clone(), move |work| {
-        let wrapped: Box<dyn FnOnce() + Send> = Box::new(move || {
-            struct Flag(Arc<AtomicBool>);
-            impl Drop for Flag {
-                fn drop(&mut self) {
-                    self.0.store(true, Ordering::SeqCst);
-                }
-            }
-            let _flag = Flag(guard_flag);
-            work();
-        });
-        std::thread::Builder::new()
-            .name("nostalgia-settings-writer-test".to_string())
-            .spawn(wrapped)
-    });
-
+    let writer = BackgroundWriter::new(store.clone());
     // The worker takes this snapshot and blocks inside the store's save.
     writer.save(&with_volume(0.1));
     store.wait_until_inside_a_save();
-    // This one can only wait in the mailbox — the worker is busy.
-    writer.save(&with_volume(0.2));
+    // This one can only wait in the mailbox: the worker is busy.
+    let queued = with_volume(0.2);
+    writer.save(&queued);
     store.release_the_worker();
 
     let deadline = Instant::now() + Duration::from_secs(5);
-    while !finished.load(Ordering::SeqCst) && Instant::now() < deadline {
+    while store.snapshots().is_empty() && Instant::now() < deadline {
         std::thread::sleep(Duration::from_millis(5));
     }
-    assert!(
-        finished.load(Ordering::SeqCst),
-        "the panicking save must end the worker thread"
+    assert_eq!(
+        store.snapshots(),
+        vec![queued.clone()],
+        "the snapshot queued behind the panic must be written by the worker"
     );
 
     let newest = with_volume(0.3);
     writer.save(&newest);
-    assert_eq!(
-        store.snapshots(),
-        vec![newest.clone()],
-        "the newer snapshot is written on this thread, not queued"
-    );
     drop(writer);
 
     assert_eq!(
         store.snapshots(),
-        vec![newest],
-        "the newer snapshot must be the only one written after the worker died"
+        vec![queued, newest],
+        "the newest save must be written last, not overwritten by the queued one"
     );
 }
 
@@ -448,6 +433,23 @@ fn the_writer_spawn_failure_report_names_the_cause_and_fallback() {
     assert!(
         report.contains("block the UI"),
         "the report names the consequence of saving synchronously: {report}"
+    );
+}
+
+#[test]
+fn the_writer_save_panic_report_names_the_loss_and_continuation() {
+    let report = writer_save_panic_report();
+    assert!(
+        report.contains("panic"),
+        "the report names the contained panic: {report}"
+    );
+    assert!(
+        report.contains("may not have been written"),
+        "the report names the possible loss: {report}"
+    );
+    assert!(
+        report.contains("continues"),
+        "the report says the writer keeps running: {report}"
     );
 }
 

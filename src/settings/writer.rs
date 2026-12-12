@@ -221,6 +221,15 @@ pub(super) fn writer_close_timeout_report(wait: Duration) -> String {
     )
 }
 
+/// The line for a settings save that panicked on the worker thread: names
+/// the possible loss and says the writer continues, so a contained panic is
+/// not mistaken for a dead writer whose later saves run on the caller.
+pub(super) fn writer_save_panic_report() -> String {
+    "nostalgia: the settings writer caught a panic during a save; that snapshot may not have \
+     been written, and the writer continues with the snapshots queued behind it"
+        .to_string()
+}
+
 /// The line naming that the settings writer thread is gone, that its queued
 /// snapshot is not lost, and that later saves happen on the calling thread
 /// where they can block the UI.
@@ -252,9 +261,21 @@ struct Slot {
 
 /// Writes each snapshot the mailbox holds, skipping any a newer save
 /// overwrote while the previous write was running, until the mailbox closes.
+///
+/// A panicking save is contained to its snapshot: unwinding the worker would
+/// leave every later snapshot in the mailbox unread, so the next change would
+/// fall back to a synchronous write on the update thread — where a wedged
+/// filesystem or the cross-process settings lock can block it. The snapshot
+/// whose save panicked may be lost (the write is atomic, so the previous file
+/// remains intact), and the report says so; the writer then continues with
+/// the snapshots queued behind it.
 fn persist_forever<W: SettingsWriter>(mailbox: &Mailbox, store: &W) {
     while let Some(settings) = next_snapshot(mailbox) {
-        store.save(&settings);
+        let outcome =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| store.save(&settings)));
+        if outcome.is_err() {
+            eprintln!("{}", writer_save_panic_report());
+        }
     }
 }
 

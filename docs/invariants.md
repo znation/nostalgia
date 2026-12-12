@@ -3330,10 +3330,12 @@ the settings lock — is reported once (`writer_close_timeout_report` in `src/se
 and left running while shutdown proceeds, so a wedged save cannot keep the process alive after
 the user asked it to quit; the file's previous contents remain intact because the write is atomic,
 but the newest snapshot may not reach it, and the report says so. A refused spawn is reported
-once when the writer is built (`writer_spawn_failure_report` in `src/settings/writer.rs`), and a
-worker that later dies is reported once per writer when `save` or the drop notices
-(`writer_death_report`, same file); either way the snapshot is written on the calling thread
-rather than handed to a worker that is not running, and the drop writes what a dead worker left
+once when the writer is built (`writer_spawn_failure_report` in `src/settings/writer.rs`), and
+that refusal is the case where the snapshot is written on the calling thread instead. A save
+that panics is contained to that snapshot (`writer_save_panic_report`, same file) and the worker
+continues with the snapshots queued behind it, so a panicking save cannot turn every later change
+into a synchronous write on the update thread; the snapshot whose save panicked may be lost, the
+report says so, and the drop writes what a worker that died outside a contained save left
 queued instead of losing it. Boot's `WindowIdResolved` is
 handled by
 `handlers::window::window_id_resolved`, which applies the restored level through
@@ -3515,9 +3517,10 @@ arm those controls press.
 - `dropping_the_writer_flushes_the_pending_snapshot` (in `src/settings/writer/tests.rs`)
 - `a_refused_writer_thread_falls_back_to_saving_on_the_caller` (in `src/settings/writer/tests.rs`)
 - `the_settings_writer_thread_is_named_nostalgia_settings_writer` (in `src/settings/writer/tests.rs`)
-- `a_worker_that_panics_in_a_save_still_saves_later_changes` (in `src/settings/writer/tests.rs`)
-- `dropping_the_writer_flushes_a_snapshot_a_dead_worker_left_behind` (in `src/settings/writer/tests.rs`)
-- `a_newer_save_is_not_overwritten_by_an_older_one_a_dead_worker_queued` (in `src/settings/writer/tests.rs`)
+- `a_panicking_save_does_not_kill_the_settings_writer` (in `src/settings/writer/tests.rs`)
+- `a_snapshot_queued_behind_a_panicking_save_is_still_written` (in `src/settings/writer/tests.rs`)
+- `the_newest_save_still_wins_after_a_contained_panic` (in `src/settings/writer/tests.rs`)
+- `the_writer_save_panic_report_names_the_loss_and_continuation` (in `src/settings/writer/tests.rs`)
 - `the_writer_spawn_failure_report_names_the_cause_and_fallback` (in `src/settings/writer/tests.rs`)
 - `the_writer_death_report_names_the_fallback` (in `src/settings/writer/tests.rs`)
 - `a_wedged_save_does_not_hold_up_shutdown` (in `src/settings/writer/tests.rs`)
