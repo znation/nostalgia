@@ -92,6 +92,92 @@ unexpected-argument error, while the bare lines are accepted and echoed `ok <nam
 - `docs/usage.md` lists all four flags and their behavior, `--help` and `README.md` name them,
 `docs/invariants.md` records the mapping, and `make check` passes.
 
+### Remote control: step the volume and balance with `--volume-up`, `--volume-down`, `--balance-left`, and `--balance-right` (planned 2026-12-11 by the plan role)
+
+**Goal.** The volume and balance sliders move by one step from the arrow keys, Shift+Left/Right,
+and the wheel, and the rebindable `volume-up`, `volume-down`, `balance-left`, and `balance-right`
+actions, but remote control only sets an absolute level with `--volume <0-100>` and `--balance
+<0-100>`, so a script cannot nudge a level the way a key does. Add four no-argument commands that
+map to the existing `Message::VolumeUp`, `Message::VolumeDown`, `Message::BalanceLeft`, and
+`Message::BalanceRight`, so a remote press behaves exactly like its key, chord, or rebindable
+action: one slider step toward the named end, clamped, with the same LCD readout flash and the
+same saved setting. No new message, handler, or setting is added.
+
+**Approach.**
+
+- `src/ipc/protocol.rs`: add `Command::VolumeUp`, `Command::VolumeDown`, `Command::BalanceLeft`,
+  and `Command::BalanceRight` at the end of the `Command` enum, after its current last variant
+  (the row-move commands today; pending plans also append variants, so append at the end as it
+  stands when implemented), each documented as the remote twin of its key, chord, and rebindable
+  action and as one slider step toward its end. `line()` returns `"volume-up"`, `"volume-down"`,
+  `"balance-left"`, and `"balance-right"`; `message()` returns the four existing messages;
+  `parse_line` gets one-word arms for those names so the existing trailing extra-argument check
+  refuses `volume-up now` and its siblings. Extend the enum, `line`, `message`, and `parse_line`
+  doc comments to name the four beside the absolute `volume`/`balance` forms.
+- `src/cli.rs`: map `--volume-up`, `--volume-down`, `--balance-left`, and `--balance-right` to
+  those commands in `parse`'s flag match beside `--volume`/`--balance`, and add them to
+  `HELP_TEXT`'s remote block on the `--volume`/`--balance` lines.
+- Tests: `src/ipc/tests.rs` adds all four to `every_command_parses_back_from_its_wire_line` and
+  their message mappings to `each_command_maps_to_its_player_message`, adds `"volume-up now"`,
+  `"volume-down now"`, `"balance-left now"`, and `"balance-right now"` to
+  `an_unknown_or_malformed_line_is_refused`, and adds `"ok volume-up\n"` and the other three to
+  `an_accepted_reply_is_not_a_refusal`. `src/cli.rs` adds all four to
+  `remote_flags_parse_to_their_commands`, to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`, and to
+  `help_text_names_every_flag_and_variable`. `src/repo_hygiene.rs` adds all four to
+  `the_readme_documents_the_cli_flags`'s flag list. `src/ui/tests/volume_input_tests.rs` adds
+  `remote_volume_steps_flash_and_clamp_like_the_arrows`, and
+  `src/ui/tests/balance_input_tests.rs` adds
+  `remote_balance_steps_flash_and_clamp_like_the_shift_chords`; each dispatches its two
+  `crate::ipc::Command::*` messages through `update` from a `test_player()`, as the existing
+  local tests there do, and asserts the state step, the clamp, the four-tick readout, and that
+  the other mixer value and the current track stay put. The existing backend-forward tests already
+  cover the shared handlers, so no new forwarding test is needed: the command delivers the same
+  message the key does.
+- `docs/usage.md` `## Remote control`: add all four flags to the command list beside `--volume
+  <0-100>` and `--balance <0-100>`, describe them beside `volume`/`balance` (one
+  `views::VOLUME_STEP`/`views::BALANCE_STEP` toward the named end through the same clamped setter
+  and backend forward as the arrow keys, Shift+Left/Right, and the rebindable actions, flashing
+  the same `Volume: N%`/`Balance: N% Left|Right` readout for the same four ticks, and clamping at
+  the ends), and add them to the no-argument list.
+- `docs/invariants.md` `## Command line`: after the `move-row-*` paragraph, record that the four
+  commands take no argument, parse back from their wire lines, and map to
+  `Message::VolumeUp`/`VolumeDown`/`BalanceLeft`/`BalanceRight`, so each remote press runs the same
+  `handlers::mixer::{volume_up, volume_down, balance_left, balance_right}` path as the arrow keys,
+  Shift+Left/Right, and the rebindable actions, with the same `VOLUME_STEP`/`BALANCE_STEP`,
+  clamp, readout flash, and saved value; add the two new UI test names to that section's `Pinned
+  by`.
+- `README.md`'s Usage remote-flag list gets the four flags.
+
+**Files touched.** `src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`,
+`src/repo_hygiene.rs`, `src/ui/tests/volume_input_tests.rs`,
+`src/ui/tests/balance_input_tests.rs`, `docs/usage.md`, `docs/invariants.md`, `README.md`.
+
+**Acceptance criteria.**
+
+- With the volume at 50 and the balance centered, `nostalgia --volume-up` exits 0, the volume is
+  51 (one `views::VOLUME_STEP` above), the LCD title's place shows the same `Volume: 51%` readout
+  the Up arrow shows for four marquee ticks before the title returns, and `nostalgia --volume-down`
+  returns it to 50; the balance is unchanged throughout.
+- Repeating `--volume-up` reaches 100 and stays there, showing `Volume: 100%`; repeating
+  `--volume-down` reaches 0 and stays there, showing `Volume: 0%`.
+- With the balance centered, `nostalgia --balance-right` exits 0, moves the balance one
+  `views::BALANCE_STEP` right and shows `Balance: 1% Right` for four ticks; `--balance-left`
+  returns it to center and shows `Balance: Center`; two presses of `--balance-left` from center
+  leave it one step left, showing `Balance: 1% Left`; repeated presses clamp at `1.0` and `-1.0`
+  showing `Balance: 100% Right` and `Balance: 100% Left`. The volume is unchanged.
+- Each command works with no preview loaded and with one loaded: the stored level changes and
+  flashes exactly as the key does, and the current track, transport, panels, search state,
+  other mixer value, and the saved settings' other lines are left alone; the changed volume or
+  balance is saved through the same settings snapshot the key nudges write, with no new key.
+- `--volume-up`, `--volume-down`, `--balance-left`, or `--balance-right` followed by another
+  argument prints the usual two-line usage error and exits 2 without contacting the player; the
+  listener refuses `volume-up now` and its three siblings with the unexpected-argument error,
+  while the bare lines are accepted and echoed.
+- `docs/usage.md` lists all four flags and their behavior, `--help` and `README.md` name all
+  four, `docs/invariants.md` records the mapping and pins the new UI tests, and `make check`
+  passes.
+
 ## Done
 
 ### Share one song-grouping module between the Genres and Years lists (planned 2026-10-29 by the plan role) — done 2026-12-11 by the feature role
