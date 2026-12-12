@@ -1056,6 +1056,38 @@ fn file_store_tightens_a_group_or_world_readable_settings_file_on_load() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// The store keeps the exact text it last published so a save can tell the
+// file still holds its own write. That text is the whole settings file,
+// including `music_kit_user_token=`, so printing the store must not render it:
+// a debug print or panic payload would otherwise carry the bearer token the
+// owner-only file mode protects. The path and the redaction marker stay
+// visible, so the print still says which store it is and that text is held.
+#[test]
+fn printing_a_file_store_never_carries_the_saved_user_token() {
+    let root = temporary_root("debug-redaction");
+    let path = root.join("settings.ini");
+    let store = FileStore::at(path.clone());
+    let mut settings = varied_settings();
+    settings.set_music_kit_user_token(Some("sensitive.signin.token".to_string()));
+
+    store.save(&settings);
+
+    assert!(
+        std::fs::read_to_string(&path)
+            .unwrap()
+            .contains("sensitive.signin.token"),
+        "the fixture must actually put the token in the file"
+    );
+    let printed = format!("{store:?}");
+    assert!(
+        !printed.contains("sensitive.signin.token"),
+        "a printed store must not carry the token: {printed}"
+    );
+    assert!(printed.contains("<redacted>"), "{printed}");
+    assert!(printed.contains("settings.ini"), "{printed}");
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // A byte that is not UTF-8 spoils only its own line; the other settings
 // still load instead of the whole file falling back to defaults.
 #[test]

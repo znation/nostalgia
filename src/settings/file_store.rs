@@ -7,6 +7,7 @@
 //! resolution, read, and read-merge-write itself.
 
 use std::ffi::OsString;
+use std::fmt;
 use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -65,7 +66,13 @@ fn starts_relative(path: &Path) -> bool {
 /// The path is resolved once at startup by [`FileStore::from_environment`];
 /// with no resolvable location persistence is disabled and every operation is
 /// a no-op.
-#[derive(Debug, Clone)]
+///
+/// `Debug` is hand-written because `last_write` holds the complete settings
+/// text, including the `music_kit_user_token=` line. A derived `Debug` would
+/// print that bearer token if the store were ever included in a log line, a
+/// panic payload, or a failed assertion; this one names the state without
+/// rendering either copy of the snapshot.
+#[derive(Clone)]
 pub struct FileStore {
     path: Option<PathBuf>,
     /// Set when [`Self::load`] found the file but could not read it, so its
@@ -89,6 +96,31 @@ pub struct FileStore {
     /// merging field by field. `None` before the first published save, which
     /// keeps the merge for a file another process may have written.
     last_write: Arc<Mutex<Option<String>>>,
+}
+
+impl fmt::Debug for FileStore {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // `try_lock` rather than `lock`: formatting happens on panic and error
+        // paths, and a lock held elsewhere must not turn a debug print into a
+        // deadlock. A busy lock is named as such instead of guessed at.
+        let baseline = match self.baseline.try_lock() {
+            Ok(baseline) if baseline.is_some() => "Some(<snapshot>)",
+            Ok(_) => "None",
+            Err(_) => "<locked>",
+        };
+        let last_write = match self.last_write.try_lock() {
+            Ok(last_write) if last_write.is_some() => "Some(\"<redacted>\")",
+            Ok(_) => "None",
+            Err(_) => "<locked>",
+        };
+        formatter
+            .debug_struct("FileStore")
+            .field("path", &self.path)
+            .field("read_failed", &self.read_failed.load(Ordering::Relaxed))
+            .field("baseline", &baseline)
+            .field("last_write", &last_write)
+            .finish()
+    }
 }
 
 impl FileStore {
