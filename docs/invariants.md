@@ -7787,6 +7787,7 @@ preferences_devices_settled, preferences_device_picked, preferences_device_settl
 - `rodio_output_bounds_a_device_switch_that_is_never_answered` (in `src/audio/tests/rodio_output.rs`)
 - `a_hung_device_open_does_not_wedge_the_worker` (in `src/audio/tests/worker.rs`)
 - `a_device_open_answered_in_time_reports_what_it_opened` (in `src/audio/tests/worker.rs`)
+- `an_open_that_misses_its_bound_reports_a_timeout` (in `src/audio/tests/worker.rs`)
 - `a_device_open_whose_helper_cannot_start_reports_the_spawn_error` (in `src/audio/tests/worker.rs`)
 - `a_device_open_that_ends_without_a_result_reports_a_failure` (in `src/audio/tests/worker.rs`)
 - `a_device_open_timeout_error_names_the_device_or_the_default` (in `src/audio/tests/worker.rs`)

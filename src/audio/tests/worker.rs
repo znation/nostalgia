@@ -1600,6 +1600,35 @@ fn a_device_open_answered_in_time_reports_what_it_opened() {
     assert_eq!(opened, Ok("sink".to_string()));
 }
 
+// An open that misses its bound must report a timeout naming the device, not
+// return a sink that arrived late or leave the caller waiting on the helper.
+// The enumeration test above drives its twin through the real helper; this
+// drives `open_device_within` itself, which the worker's hung-factory test
+// only stands in for.
+#[test]
+fn an_open_that_misses_its_bound_reports_a_timeout() {
+    let bound = Duration::from_millis(20);
+    let opened = super::super::player::device::open_device_within(
+        bound,
+        Some("Speakers"),
+        || {
+            std::thread::sleep(Duration::from_millis(200));
+            Ok("late sink".to_string())
+        },
+        |work| {
+            std::thread::Builder::new()
+                .name("nostalgia-device-open-test".to_string())
+                .spawn(work)
+                .map(|_| ())
+        },
+    );
+
+    assert_eq!(
+        opened,
+        Err("opening output device \"Speakers\" timed out after 20ms".to_string())
+    );
+}
+
 // A helper that cannot start is reported as the open's failure rather than
 // falling back to running the unbounded platform call on the worker.
 #[test]
