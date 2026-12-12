@@ -504,6 +504,41 @@ mod tests {
         bytes
     }
 
+    // `png_dimensions` reads the width and height straight from the IHDR
+    // chunk. Every condition its doc names — a full header, the PNG signature,
+    // the 13-byte IHDR length, the IHDR type, and non-zero sides — must refuse
+    // a body the decoder cannot trust.
+    #[test]
+    fn png_dimensions_refuses_every_malformed_ihdr_condition() {
+        let mut wrong_signature = png_header(640, 480);
+        wrong_signature[0] = b'X';
+
+        let mut short_chunk = png_header(640, 480);
+        short_chunk[8..12].copy_from_slice(&12_u32.to_be_bytes());
+
+        let mut wrong_type = png_header(640, 480);
+        wrong_type[12..16].copy_from_slice(b"IDAT");
+
+        for (label, bytes) in [
+            ("a header shorter than 24 bytes", PNG_SIGNATURE.to_vec()),
+            ("a wrong PNG signature", wrong_signature),
+            ("a 12-byte IHDR chunk", short_chunk),
+            ("a non-IHDR first chunk", wrong_type),
+            ("a zero width", png_header(0, 480)),
+            ("a zero height", png_header(640, 0)),
+        ] {
+            assert!(
+                png_dimensions(&bytes).is_none(),
+                "{label} must not yield dimensions"
+            );
+        }
+    }
+
+    #[test]
+    fn png_dimensions_reads_a_valid_ihdr() {
+        assert_eq!(png_dimensions(&png_header(640, 480)), Some((640, 480)));
+    }
+
     // A server can answer with a tiny compressed image whose header declares
     // huge dimensions. The body-byte cap passes it, so the dimension guard is
     // what keeps the decoder from allocating the full pixel buffer.
