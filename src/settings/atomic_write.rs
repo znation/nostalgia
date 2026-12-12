@@ -28,6 +28,7 @@ const NEW_SETTINGS_FILE_MODE: u32 = 0o600;
 /// directory filled with siblings cannot spin the save forever.
 const MAX_STAGE_OPEN_ATTEMPTS: u32 = 4;
 
+/// The hidden-sibling name prefix [`temporary_sibling`] stages under.
 fn temporary_prefix(path: &Path) -> Option<String> {
     let file_name = path.file_name()?;
     Some(format!(".{}.tmp-", file_name.to_string_lossy()))
