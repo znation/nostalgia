@@ -133,7 +133,7 @@ fn pause_sets_the_paused_mode_while_play_and_stop_clear_it() {
 
 /// Flips a playback flag twice with `toggle`, reading it through `flag`:
 /// off to on to off, with the track, volume, and playback state untouched.
-/// The Repeat and Shuffle tests share it.
+/// The Repeat, Manual advance and Shuffle tests share it.
 fn assert_toggle_flips_only_its_flag(toggle: fn(&mut AppState), flag: fn(&AppState) -> bool) {
     let mut state = AppState::default();
     assert!(!flag(&state));

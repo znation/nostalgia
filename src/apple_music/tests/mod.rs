@@ -319,11 +319,12 @@ impl AudioOutput for RejectingAudio {
 /// `kind`. `ensure_id_is_valid` rejects the two forms through the same
 /// branch, and a query that dropped the guard would answer with its
 /// ordinary empty list instead; pinning both keeps the whitespace case
-/// from silently reading as an unknown id. Every public id-taking query that
-/// reports the rejection (`get_albums_by_artist`, `get_songs_from_album`,
-/// `get_songs_from_playlist` and `play_track`) repeats this two-case
-/// assertion, so it lives here once and
-/// each test names its query and kind.
+/// from silently reading as an unknown id. Four public id-taking queries
+/// (`get_albums_by_artist`, `get_songs_from_album`,
+/// `get_songs_from_playlist` and `play_track`) repeat this two-case
+/// assertion, so it lives here once and each test names its query and kind;
+/// `get_song_by_id` keeps its own two-case loop, which pins only that the
+/// error names the track id.
 async fn assert_blank_id_rejected<T: std::fmt::Debug>(
     empty: impl std::future::Future<Output = Result<T, AppleMusicError>>,
     whitespace: impl std::future::Future<Output = Result<T, AppleMusicError>>,
@@ -338,8 +339,8 @@ async fn assert_blank_id_rejected<T: std::fmt::Debug>(
 
 /// Asserts that a query rejects an id carrying a terminal control
 /// character with the seam's control-character error naming `kind` and
-/// quoting `id`. Each public id-taking query has a control-character twin
-/// of its blank-id test, so the assertion shape lives here once.
+/// quoting `id`. The four queries named above each have a control-character
+/// twin of their blank-id test, so the assertion shape lives here once.
 async fn assert_control_character_id_rejected<T: std::fmt::Debug>(
     result: impl std::future::Future<Output = Result<T, AppleMusicError>>,
     kind: IdKind,

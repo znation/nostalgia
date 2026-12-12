@@ -73,9 +73,9 @@ impl std::fmt::Display for AppleMusicError {
 impl std::error::Error for AppleMusicError {}
 
 // The constructor is reached by every id-taking query (including
-// `play_track` and `resolve_song`) through `ensure_id_is_valid`, by the preview
-// download and decode path in `crate::audio`, and by the sign-in flow, and is
-// public so those modules can report a failure through the seam, so it is live
+// `play_track` and `resolve_song`) through `ensure_id_is_valid`, by the REST
+// client, by the audio backend, and by the sign-in flow, and is public so
+// those modules can report a failure through the seam, so it is live
 // and needs no `dead_code` allowance. The transport stubs in `apple_music` still carry
 // theirs; a *newly* dead private item elsewhere still triggers the compiler's
 // `dead_code` warning. (A `pub` item in a `pub mod` is reachable from the
