@@ -212,6 +212,9 @@ first one; the album levels (`Albums`, `All Albums`, and Recently Added) also
 offer `Play album` directly after `Open`, which loads that album's songs and starts its first one;
 when at least one saved list exists they also offer `Add album to list` directly after `Play album`,
 which loads that album's songs and opens the append panel for all of them without starting playback.
+The Playlists level also offers `Play list` directly after `Open`, on both a library playlist row
+and a saved list's row: it loads that list's songs into the Songs view and starts its first one,
+while `Open` still loads the songs without starting playback.
 The song lists (`Songs`, `All Songs`, and Recently Played) also offer
 `File info`, which opens the File info panel for the row you right-clicked — the same panel Alt+3
 toggles — and the other levels omit it. Those three song lists also offer `Play next` directly after
@@ -239,10 +242,13 @@ absent at the first and last saved list, with a lone saved list, and while the P
 sorted, reversed, shuffled, or row-moved. None of these sends anything to Apple Music, and a row
 whose list is not saved locally is offered none of them; a saved list's row keeps its `Move list up`/`Move list down` rows and draws none of the generic row moves. Choosing a row closes the menu and does exactly what pressing that
 button does — `Open` opens the row you right-clicked (playing the song on a song list, drilling in
-elsewhere), `Play artist` on `Artists` loads every song of that artist's albums in album order into
-the Songs view and starts its first song; Back returns to `Artists` with that artist's row still
-selected, and an artist with no albums shows an empty Songs list and starts nothing, `Play album` on an album level loads that album's songs into the Songs view and starts
-its first song exactly as opening the album and opening its first row do, `Add album to list` on an
+elsewhere, and loading a playlist without starting playback), `Play artist` on `Artists` loads every
+song of that artist's albums in album order into the Songs view and starts its first song; Back
+returns to `Artists` with that artist's row still selected, and an artist with no albums shows an
+empty Songs list and starts nothing, `Play album` on an album level loads that album's songs into
+the Songs view and starts its first song exactly as opening the album and opening its first row do,
+`Play list` on the Playlists level loads that library or saved list's songs and starts its first
+song, `Add album to list` on an
 album level loads that album's songs into the Songs view and opens the `ADD TO LIST` panel with
 every song in album order without starting playback, `File info` opens the File info panel for that row's song with playback unchanged,
 `Sort` opens the Sort panel over the same list without reordering anything, `Save list` opens the

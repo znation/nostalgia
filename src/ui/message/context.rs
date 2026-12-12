@@ -24,6 +24,12 @@ pub(crate) enum BrowseContextAction {
     /// start the first. Only drawn on `Artists`, where a row names an artist,
     /// and publishes [`super::Message::PlayArtistSelected`].
     PlayArtist,
+    /// Play the saved or library list the menu was opened on: load its songs
+    /// into the shared `Songs` list and start the first song. Only drawn on the
+    /// `Playlists` level, where a row names a library playlist or a saved
+    /// list's sentinel, and publishes
+    /// [`super::Message::PlaySelectedPlaylist`].
+    PlayList,
     /// Append the album the menu was opened on to a saved list: load its songs
     /// into the shared `Songs` list and open the `ADD TO LIST` panel for every
     /// fetched id in album order, without starting playback. Only drawn on the

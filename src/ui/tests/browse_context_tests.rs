@@ -332,8 +332,10 @@ fn context_rows_for_lists_each_levels_actions() {
         );
     }
     // The album levels' rows are albums, so they add `Play album` directly
-    // after `Open`; every other non-song level offers only the two actions
-    // that work on any list and no File info. With saved lists they draw
+    // after `Open`; the Playlists level adds `Play list` there, because both a
+    // library playlist row and a saved list's sentinel name a playable list.
+    // Every other non-song level offers only the two actions that work on any
+    // list and no File info. With saved lists the album levels draw
     // `Add album to list` directly after `Play album`; without them there is
     // nowhere to append, so the row is absent.
     assert_eq!(
@@ -345,8 +347,16 @@ fn context_rows_for_lists_each_levels_actions() {
             BrowseContextAction::Reload,
         ]
     );
+    assert_eq!(
+        actions(&CurrentView::Playlists, false),
+        [
+            BrowseContextAction::Open,
+            BrowseContextAction::PlayList,
+            BrowseContextAction::Sort,
+            BrowseContextAction::Reload,
+        ]
+    );
     let other_levels = [
-        CurrentView::Playlists,
         CurrentView::Genres,
         CurrentView::Years,
         CurrentView::Composers,
@@ -748,6 +758,7 @@ fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
         actions(saved_list(true, true)),
         [
             BrowseContextAction::Open,
+            BrowseContextAction::PlayList,
             BrowseContextAction::RenameList,
             BrowseContextAction::MoveListUp,
             BrowseContextAction::MoveListDown,
@@ -760,6 +771,7 @@ fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
         actions(saved_list(false, true)),
         [
             BrowseContextAction::Open,
+            BrowseContextAction::PlayList,
             BrowseContextAction::RenameList,
             BrowseContextAction::MoveListDown,
             BrowseContextAction::DeleteList,
@@ -771,6 +783,7 @@ fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
         actions(saved_list(true, false)),
         [
             BrowseContextAction::Open,
+            BrowseContextAction::PlayList,
             BrowseContextAction::RenameList,
             BrowseContextAction::MoveListUp,
             BrowseContextAction::DeleteList,
@@ -782,6 +795,7 @@ fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
         actions(saved_list(false, false)),
         [
             BrowseContextAction::Open,
+            BrowseContextAction::PlayList,
             BrowseContextAction::RenameList,
             BrowseContextAction::DeleteList,
             BrowseContextAction::Sort,
@@ -794,6 +808,7 @@ fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
         actions(None),
         [
             BrowseContextAction::Open,
+            BrowseContextAction::PlayList,
             BrowseContextAction::Sort,
             BrowseContextAction::Reload,
         ]
@@ -829,6 +844,7 @@ fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
             "{view:?}"
         );
         assert!(!rows.contains(&BrowseContextAction::DeleteList), "{view:?}");
+        assert!(!rows.contains(&BrowseContextAction::PlayList), "{view:?}");
     }
 }
 
@@ -881,6 +897,43 @@ fn a_play_artist_row_closes_the_menu_and_switches_to_songs() {
     // previous songs cannot be shown or pressed.
     assert!(player.songs.items.is_empty());
     assert!(player.songs.loading);
+}
+
+#[test]
+fn a_play_list_row_closes_the_menu_and_loads_the_playlists_songs() {
+    let (mut player, _state) = test_player();
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    player.current_view = CurrentView::Playlists;
+    let epoch = player.playlists.epoch;
+    let _ = right_press(&mut player, epoch, 0);
+
+    let fetch = run_context_action(
+        &mut player,
+        BrowseContextAction::PlayList,
+        "PlaySelectedPlaylist",
+    );
+
+    assert!(
+        !player.browse_context_open,
+        "a Play list row left the menu open"
+    );
+    assert_view(&player, CurrentView::Songs);
+    assert_eq!(player.songs_origin, SongsOrigin::Playlist);
+    // The playlist fetch replaces the songs list before its reply lands, so
+    // the previous list's rows cannot be shown or pressed.
+    assert!(player.songs.items.is_empty());
+    assert!(player.songs.loading);
+
+    let reply = futures::executor::block_on(task_output(fetch, "load playlist songs"));
+    let _play = update(&mut player, reply);
+    assert_ids(
+        &player.songs.items,
+        |song| song.id.as_str(),
+        &["song-1", "song-4"],
+    );
 }
 
 #[test]

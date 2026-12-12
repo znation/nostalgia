@@ -1100,7 +1100,17 @@ without starting playback, and its fetch replies through `Message::AlbumSongsToA
 `CurrentView::Songs` is showing, so a reply after Back or another view is dropped without storing
 rows or opening the panel. A non-album view or no selected row schedules nothing; an album with no
 songs stores an empty Songs list and opens no panel; a failed fetch takes the usual
-`SongsLoadFailed` path and opens no panel. `File info`
+`SongsLoadFailed` path and opens no panel. On the `Playlists` level `Play list` follows `Open`
+and maps to `Message::PlaySelectedPlaylist` , which loads the selected row's songs into the
+shared `Songs` list and starts the first row. A library playlist row runs the same fetch as
+`Open` and replies through `Message::PlaylistPlaybackLoaded` ; a saved list's sentinel row
+resolves its stored ids through that list's own play path and replies through
+`Message::UserPlaylistPlaybackLoaded` . Both replies are applied only while the songs list still
+holds the request's generation and `CurrentView::Songs` is showing, so a reply after Back or
+another view is dropped without storing rows or playing. An empty list stores its empty Songs
+view and starts nothing, and a failed fetch takes the usual `SongsLoadFailed` path and plays
+nothing. `Open` still loads a playlist without starting playback, and a non-`Playlists` view or
+no selected row schedules nothing. `File info`
 appears on the three song levels — `CurrentView::Songs` , `CurrentView::AllSongs` , and
 `CurrentView::RecentlyPlayed` , the same levels `WinampPlayer::file_info_track` resolves a selected
 song from — and maps to the Alt+3 toggle `Message::ToggleFileInfo` , so it opens the panel for the
@@ -1171,7 +1181,11 @@ the left press still reaches the `Button` and the area sees the right press.
 `handlers::browse::selection::play_selected_album` and `album_songs` are the `Play album` row's
 selection and shared fetch, `handlers::browse::selection::play_selected_artist` is the `Play
 artist` row's selection, and `handlers::browse::fetch::songs_playback_loaded` stores and starts
-the replied songs for both plays; `handlers::browse::selection::add_selected_album_to_list` is the
+the replied songs for both plays; `handlers::browse::selection::play_selected_playlist` and
+`playlist_songs` are the `Play list` row's selection and shared fetch,
+`handlers::browse::fetch::playlist_playback_loaded` stores and starts a library playlist's songs,
+and `handlers::save_list::{play_saved_list, user_playlist_playback_loaded}` resolve and play a saved
+list; `handlers::browse::selection::add_selected_album_to_list` is the
 `Add album to list` row's selection and `handlers::browse::fetch::album_songs_to_add_loaded`
 stores the replied songs and opens the panel through `handlers::save_list::open_add_all_to_list` ;
 `views::browse_context::view_browse_context_overlay` draws the panel through
@@ -1241,10 +1255,14 @@ side.
 - `play_artist_is_a_no_op_off_artists_or_with_no_selected_row` (in `src/ui/tests/browse_tests.rs`)
 - `play_artist_with_no_songs_plays_nothing` (in `src/ui/tests/browse_tests.rs`)
 - `an_artist_playback_reply_after_leaving_songs_is_dropped` (in `src/ui/tests/browse_tests.rs`)
+- `a_play_list_row_closes_the_menu_and_loads_the_playlists_songs` (in `src/ui/tests/browse_context_tests.rs`)
+- `play_list_loads_the_library_playlists_songs_and_plays_the_first` (in `src/ui/tests/browse_tests.rs`)
 - `play_album_loads_the_albums_songs_and_plays_the_first` (in `src/ui/tests/browse_tests.rs`)
 - `play_album_from_each_album_list_fetches_that_albums_songs` (in `src/ui/tests/browse_tests.rs`)
 - `play_album_with_no_songs_plays_nothing` (in `src/ui/tests/browse_tests.rs`)
 - `a_play_album_reply_after_leaving_songs_is_dropped` (in `src/ui/tests/browse_tests.rs`)
+- `open_playlist_still_loads_without_playing` (in `src/ui/tests/browse_tests.rs`)
+- `a_playlist_play_reply_after_leaving_songs_is_dropped` (in `src/ui/tests/browse_tests.rs`)
 - `an_add_album_to_list_row_fetches_the_album_and_opens_the_panel_for_its_songs` (in `src/ui/tests/browse_context_tests.rs`)
 - `an_add_album_to_list_row_is_a_no_op_off_the_album_levels_and_with_no_selection` (in `src/ui/tests/browse_context_tests.rs`)
 - `an_album_append_reply_after_back_or_another_view_opens_no_panel` (in `src/ui/tests/browse_context_tests.rs`)
@@ -5423,6 +5441,17 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   loading forever. Back returns to the Playlists
   view, and the rows play, sort, reverse, shuffle, and report exactly like a genre's songs.
   The panel is modal and its flag is never persisted.
+- The Playlists level's `Play list` row on a saved list's sentinel resolves the list through the
+  same clear-then-issue path with playback: `handlers::save_list::play_saved_list` matches the
+  stored name ignoring ASCII case, routes through the saved row's shared body, and maps a
+  successful resolution to `Message::UserPlaylistPlaybackLoaded` (a timeout still maps to
+  `Message::SongsLoadFailed`). That reply is applied only while the songs list still holds the
+  request's generation and `CurrentView::Songs` is showing, exactly like
+  `Message::UserPlaylistLoaded`; it stores the songs under `SongsOrigin::UserPlaylist(name)`
+  through the group path and starts row 0 through the playback handler. An empty list stores its
+  empty Songs view and starts nothing, and a failed or timed-out resolution reports the failed
+  songs list and plays nothing. A name no saved list carries, a non-`Playlists` view, and no
+  selected row schedule nothing.
 - Delete on a saved list's songs edits that saved list. With the list's songs showing under
   `SongsOrigin::UserPlaylist(name)` and no search active, the selected row's removal also drops
   the song's first stored id from the saved list named `name`
@@ -5496,11 +5525,15 @@ add_to_list_name_changed, add_to_list_submitted,
 close_add_to_list, add_selected_to_list, add_all_to_list, append_song_ids_to_saved_list,
 add_selected_album_to_list_remote, album_songs_to_add_remote_loaded, append_song_at,
 saved_playlist_index, user_playlist_selected,
-user_playlist_loaded, remove_saved_list_song,
-resolve_into, SAVED_LIST_RESOLVE_TIMEOUT}`,
-`handlers::browse::{selection::{playlist_selected, show_group_songs},
-switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
-`browse::BrowseReply`'s re-check for `Message::UserPlaylistLoaded` and `Message::SongsLoadFailed`.
+user_playlist_selected_with, play_saved_list,
+user_playlist_loaded, user_playlist_playback_loaded, remove_saved_list_song,
+resolve_into, resolve_into_with, SAVED_LIST_RESOLVE_TIMEOUT}`,
+`handlers::browse::{selection::{playlist_selected, play_selected_playlist,
+playlist_songs, show_group_songs}, switch_view}`,
+`handlers::browse::fetch::{playlists_loaded, playlist_playback_loaded}`, and
+`browse::BrowseReply`'s re-check for `Message::UserPlaylistLoaded`,
+`Message::UserPlaylistPlaybackLoaded`, `Message::PlaylistPlaybackLoaded`, and
+`Message::SongsLoadFailed`.
 
 **Pinned by.**
 - `ctrl_s_opens_and_closes_the_save_list_panel` (in `src/ui/tests/save_list_tests.rs`)
@@ -5602,6 +5635,9 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `the_saved_list_resolution_shares_the_browse_fetch_bound` (in `src/ui/tests/save_list_tests.rs`)
 - `remote_open_list_opens_the_named_saved_list` (in `src/ui/tests/save_list_tests.rs`)
 - `remote_open_list_matches_ignoring_case_and_is_a_noop_unknown` (in `src/ui/tests/save_list_tests.rs`)
+- `a_sentinel_play_row_plays_the_saved_lists_first_song` (in `src/ui/tests/save_list_tests.rs`)
+- `playing_an_empty_saved_list_shows_no_rows_and_starts_nothing` (in `src/ui/tests/save_list_tests.rs`)
+- `a_saved_list_play_reply_after_back_starts_nothing` (in `src/ui/tests/save_list_tests.rs`)
 - `user_playlist_lines_round_trip_and_skip_the_malformed_ones` (in `src/settings/tests.rs`)
 - `user_playlist_remote_lines_round_trip_and_skip_the_malformed_ones` (in `src/settings/tests.rs`)
 - `parse_created_playlist_id_reads_the_created_playlists_id` (in `src/apple_music/rest/tests/library.rs`)

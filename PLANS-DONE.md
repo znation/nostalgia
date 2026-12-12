@@ -5,6 +5,97 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Play a saved or library list from its Playlists row's `Play list` context row (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** Playlists is the one browse level whose context menu cannot start a row: `Open` replaces
+the view with the list's songs and leaves playback alone, so playing a whole list is two steps, and
+its rows (unlike albums) draw no direct-play row. Add a `Play list` row directly after `Open` on the
+Playlists level that does what `Open` does and then starts the loaded list's first song — for a
+library playlist through the same fetched rows `Open` uses, and for a saved list through the same
+saved-order id resolution its row uses. Empty lists load their empty Songs view and start nothing,
+and `Open` keeps its current no-playback behavior.
+
+**Approach.**
+
+- `src/ui/message/context.rs`: add `BrowseContextAction::PlayList` beside `PlayAlbum`, documented as
+  the Playlists level's direct play of the menu's row.
+- `src/ui/handlers/browse/context.rs`: in `context_rows_for`, push `Play list` directly after the
+  `Open` row when `view == CurrentView::Playlists` (both a library playlist row and a saved-list
+  sentinel row); update the function's doc comment, and map the action in `browse_context_action` to
+  `Message::PlaySelectedPlaylist`.
+- `src/ui/message.rs`: add `PlaySelectedPlaylist`, `PlaylistPlaybackLoaded(Vec<Song>)`, and
+  `UserPlaylistPlaybackLoaded(Vec<Song>)`, each documented like their open/album twins.
+- `src/ui/handlers/browse/selection.rs`: refactor `playlist_selected` into a private
+  `playlist_songs(player, epoch, index, outcome)` with `enum PlaylistOutcome { Open, Play }`; `Open`
+  keeps the `SongsLoaded` reply and `Play` uses `Message::PlaylistPlaybackLoaded`. Add
+  `play_selected_playlist(player)`: require `CurrentView::Playlists`, read the selected
+  `(epoch, index)`, route a `SAVED_PLAYLIST_ROW_ID` row to the saved-list play path below, and route
+  every other row to `playlist_songs(..., PlaylistOutcome::Play)`.
+- `src/ui/handlers/save_list/open.rs`: keep `user_playlist_selected` and `resolve_into` as the open
+  wrappers and add a private `user_playlist_selected_with(player, name, play)` plus a private
+  `resolve_into_with(..., play)`; a `play` resolution maps its success to
+  `Message::UserPlaylistPlaybackLoaded` (timeouts still map to `SongsLoadFailed`). Add
+  `play_saved_list(player, name)` as the saved-list entry point (matches the stored name ignoring
+  ASCII case like `open_saved_list`, then resolves with `play = true`). Add
+  `user_playlist_playback_loaded`: take `resolving_saved_list`, require `CurrentView::Songs`, store
+  the songs through `show_group_songs` under `SongsOrigin::UserPlaylist(name)`, and start row 0
+  through `handlers::playback::track_selected` when the list is non-empty.
+- `src/ui/handlers/browse/fetch.rs`: extract the store-then-play body of `album_playback_loaded`
+  into `songs_playback_loaded` and add `playlist_playback_loaded` calling it; in `browse_reply`, add
+  guards for `PlaylistPlaybackLoaded` and `UserPlaylistPlaybackLoaded` that require the songs
+  generation to be current and `CurrentView::Songs` to still be showing.
+- `src/ui/mod.rs`: dispatch the three new messages to those handlers.
+- `src/ui/tests/browse_context_tests.rs`: extend `context_rows_for_lists_each_levels_actions` and
+  `context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist` with `Play list`
+  directly after `Open`, and assert it is absent on every other level.
+- `src/ui/tests/browse_tests.rs`: library-playlist play loads the fetched ids in order and starts
+  the first (a `PlaylistPlaybackLoaded` browse reply, then the play completion committing
+  `state.current_track`); `Open` still starts nothing.
+- `src/ui/tests/save_list_tests.rs`: saved-list play resolves `song-2, song-1` in that order, then
+  starts `song-2` under `SongsOrigin::UserPlaylist("Commute")`; an empty saved list loads the
+  empty Songs view and starts nothing; a playback reply after `Back` stores and plays nothing.
+  Update the direct `resolve_into` call in
+  `a_hung_saved_list_resolution_reports_a_failed_songs_list` only if its signature changes.
+- Docs: `docs/usage.md`'s Playlists/context-menu paragraphs describe `Play list` for library and
+  saved list rows, that it starts the first song after loading, and that `Open` still does not
+  start playback. `docs/invariants.md` `## Browse row context menu` gains the row and its guards,
+  and `## Saved playlists` records the saved-list play resolution and its reply guard.
+
+**Files touched.** `src/ui/message/context.rs`, `src/ui/handlers/browse/context.rs`,
+`src/ui/message.rs`, `src/ui/handlers/browse/selection.rs`, `src/ui/handlers/save_list/open.rs`,
+`src/ui/handlers/browse/fetch.rs`, `src/ui/mod.rs`, `src/ui/tests/browse_context_tests.rs`,
+`src/ui/tests/browse_tests.rs`, `src/ui/tests/save_list_tests.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With the Playlists view showing a library playlist whose fetched songs are `song-1, song-2`,
+  right-clicking it lists `Play list` directly after `Open`; choosing it loads both songs into the
+  Songs view in that order, starts `song-1`, and makes it the playing current track. Selecting
+  `Open` instead still loads the songs with playback unchanged.
+- With a saved list `Commute` storing `song-2, song-1`, the same row resolves those ids in that
+  order, starts `song-2`, and records `SongsOrigin::UserPlaylist("Commute")`, so `Back` returns to
+  Playlists.
+- An empty saved list (and a library playlist that returns no songs) shows the empty Songs view and
+  starts nothing; a failed resolution still reports the failed Songs list and plays nothing.
+- A play reply that lands after `Back` or after another level replaced the songs list stores no rows
+  and starts no song.
+- `Play list` is drawn only on the Playlists level; every other level's menu and a library or saved
+  list's other rows are unchanged, and the saved-list edits (`Rename list`, `Move list up`, `Move
+  list down`, `Delete list`) keep their positions relative to `Open` and `Sort`.
+- `docs/usage.md` and `docs/invariants.md` describe the row and its no-ops; `make check` passes.
+
+**Dedupe and scope.** Checked `PLANS.md` `## Planned` (the pending artist-wide `Play artist` entry),
+and grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, and `BUGS-FIXED.md` for "play list", "play
+saved", "PlayList", and "playlist play": no entry covers playing a Playlists row directly. This
+plan adds no remote command (`open-list` followed by `--play` already covers the command line) and
+no saved-list write or Apple Music request, so it runs alongside the artist play work; both add a
+context row, but at different levels and through different handlers.
+
+**Size.** One enum action and message mapping, one handler route with a saved-list twin, two reply
+variants and their guarded handlers, focused context/UI/saved-list tests, and the two doc updates —
+roughly two hundred and fifty changed lines including tests.
+
 ### Play an artist's songs from its browse row's `Play artist` row and `--play-artist` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** The album levels play a whole album from their context menu, but an artist row's menu

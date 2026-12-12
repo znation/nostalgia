@@ -31,6 +31,21 @@ pub(in crate::ui) fn open_saved_list(player: &mut WinampPlayer, name: &str) -> T
     user_playlist_selected(player, &stored_name)
 }
 
+/// The Playlists level's `Play list` row handler for a saved-list sentinel:
+/// play the saved song list whose stored name matches `name` ignoring ASCII
+/// case, through the row's own [`user_playlist_selected_with`] path with
+/// `play = true`, so the clear-then-issue fetch, saved order, stored-name
+/// origin, pending resolution, timeout, Back destination, and first-row start
+/// are the row's. An unknown name touches no view, songs buffer, search state,
+/// or selection and schedules no work.
+pub(in crate::ui) fn play_saved_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
+    let Some(index) = saved_playlist_index(player, name) else {
+        return Task::none();
+    };
+    let stored_name = player.saved_playlists[index].name.clone();
+    user_playlist_selected_with(player, &stored_name, true)
+}
+
 /// A Playlists row whose id is the sentinel pressed once: open the saved
 /// list the row names. The row carries the saved list's name, so a
 /// Sort/reverse of the Playlists view cannot mis-route the press; the saved
@@ -45,6 +60,18 @@ pub(in crate::ui) fn open_saved_list(player: &mut WinampPlayer, name: &str) -> T
 pub(in crate::ui) fn user_playlist_selected(
     player: &mut WinampPlayer,
     row_name: &str,
+) -> Task<Message> {
+    user_playlist_selected_with(player, row_name, false)
+}
+
+/// The shared body of [`user_playlist_selected`] and [`play_saved_list`]: clear
+/// the songs level, issue the resolution's generation under the saved-list
+/// origin, and resolve `row_name`'s stored ids. `play` chooses the reply — the
+/// saved list is shown, or shown and its first row started.
+fn user_playlist_selected_with(
+    player: &mut WinampPlayer,
+    row_name: &str,
+    play: bool,
 ) -> Task<Message> {
     let Some(song_ids) = player
         .saved_playlists
@@ -63,13 +90,24 @@ pub(in crate::ui) fn user_playlist_selected(
     player.songs_origin = SongsOrigin::UserPlaylist(row_name.to_string());
     player.resolving_saved_list = Some((row_name.to_string(), generation.issued()));
     switch_view(player, CurrentView::Songs);
-    resolve_into(
-        &service,
-        song_ids,
-        generation,
-        SAVED_LIST_RESOLVE_TIMEOUT,
-        row_name.to_string(),
-    )
+    if play {
+        resolve_into_with(
+            &service,
+            song_ids,
+            generation,
+            SAVED_LIST_RESOLVE_TIMEOUT,
+            row_name.to_string(),
+            true,
+        )
+    } else {
+        resolve_into(
+            &service,
+            song_ids,
+            generation,
+            SAVED_LIST_RESOLVE_TIMEOUT,
+            row_name.to_string(),
+        )
+    }
 }
 
 /// One saved list's resolution as a task: resolve `song_ids` through
@@ -89,6 +127,21 @@ pub(in crate::ui) fn resolve_into(
     generation: RequestGeneration,
     timeout: Duration,
     row_name: String,
+) -> Task<Message> {
+    resolve_into_with(service, song_ids, generation, timeout, row_name, false)
+}
+
+/// The shared body of [`resolve_into`] and the saved-list play: resolve the
+/// ids exactly as [`resolve_into`] describes, and publish the shown reply or,
+/// with `play`, the shown-and-started reply. A timeout still maps to the
+/// failed songs list, so a play that never resolves plays nothing.
+fn resolve_into_with(
+    service: &crate::apple_music::AppleMusicService,
+    song_ids: Vec<String>,
+    generation: RequestGeneration,
+    timeout: Duration,
+    row_name: String,
+    play: bool,
 ) -> Task<Message> {
     let service = service.clone();
     let reply_service = service.clone();
@@ -113,7 +166,13 @@ pub(in crate::ui) fn resolve_into(
                 return Message::Ignored;
             }
             let reply = match resolution {
-                Some(songs) => Message::UserPlaylistLoaded(songs),
+                Some(songs) => {
+                    if play {
+                        Message::UserPlaylistPlaybackLoaded(songs)
+                    } else {
+                        Message::UserPlaylistLoaded(songs)
+                    }
+                }
                 None => {
                     let context = format!("opening saved song list {row_name:?}");
                     let report = fetch_timeout_report(&context, timeout);
@@ -156,4 +215,31 @@ pub(in crate::ui) fn user_playlist_loaded(
         return Task::none();
     }
     show_group_songs(player, songs, SongsOrigin::UserPlaylist(name))
+}
+
+/// A played saved song list resolved: store the songs under
+/// `SongsOrigin::UserPlaylist(name)`, exactly as [`user_playlist_loaded`] does,
+/// then start row 0 through the playback handler a row press goes through. An
+/// empty list stores its empty rows and starts nothing. The reply is applied
+/// only while the Songs view is still showing, for the same reason
+/// [`user_playlist_loaded`] checks it: a reply that outlived its view must not
+/// switch back to Songs and start a song after the user left.
+pub(in crate::ui) fn user_playlist_playback_loaded(
+    player: &mut WinampPlayer,
+    songs: Vec<crate::library::Song>,
+) -> Task<Message> {
+    let name = player
+        .resolving_saved_list
+        .take()
+        .map_or_else(String::new, |(name, _)| name);
+    if player.current_view != CurrentView::Songs {
+        return Task::none();
+    }
+    let shown = show_group_songs(player, songs, SongsOrigin::UserPlaylist(name));
+    if player.songs.items.is_empty() {
+        return shown;
+    }
+    let epoch = player.songs.epoch;
+    let play = super::super::playback::track_selected(player, epoch, 0);
+    Task::batch([shown, play])
 }

@@ -127,6 +127,18 @@ pub(in crate::ui) fn songs_playback_loaded(
     super::super::playback::track_selected(player, epoch, 0)
 }
 
+/// A library playlist's play fetch landed: store its songs through the same
+/// cache path [`songs_playback_loaded`] uses, then start the first row through
+/// the playback handler a row press goes through. An empty playlist stores no
+/// rows and starts nothing; a reply that arrives after Back or another view is
+/// dropped by [`browse_reply`]'s guard before this runs.
+pub(in crate::ui) fn playlist_playback_loaded(
+    player: &mut WinampPlayer,
+    songs: Vec<Song>,
+) -> Task<Message> {
+    songs_playback_loaded(player, songs)
+}
+
 /// The album append's fetch landed: store the album's songs through the same
 /// cache path [`songs_loaded`] uses, then open the `ADD TO LIST` panel for
 /// every fetched id in album order through the same opener the song list's
@@ -500,7 +512,15 @@ pub(in crate::ui) fn browse_reply(
         // The album play's reply must also still be showing the Songs view:
         // a reply that lands after Back, or after another level replaced it,
         // must not store the album's rows or start its first song.
-        Message::AlbumPlaybackLoaded(_) | Message::ArtistPlaybackLoaded(_) => {
+        Message::AlbumPlaybackLoaded(_)
+        | Message::ArtistPlaybackLoaded(_)
+        | Message::PlaylistPlaybackLoaded(_) => {
+            player.songs.is_current(issued) && player.current_view == CurrentView::Songs
+        }
+        // The saved-list play's reply needs the same guard: a reply after Back
+        // or another view must not store the list's rows or start its first
+        // song.
+        Message::UserPlaylistPlaybackLoaded(_) => {
             player.songs.is_current(issued) && player.current_view == CurrentView::Songs
         }
         // The album append's reply needs the same guard: a reply after Back or

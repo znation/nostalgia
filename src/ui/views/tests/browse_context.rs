@@ -105,6 +105,10 @@ fn context_menu_draws_the_heading_and_the_levels_rows() {
         ["Open", "Play artist", "Sort", "Reload"]
     );
     assert_eq!(
+        expected_labels(&CurrentView::Playlists, false, false),
+        ["Open", "Play list", "Sort", "Reload"]
+    );
+    assert_eq!(
         expected_labels(&CurrentView::Albums, false, false),
         ["Open", "Play album", "Sort", "Reload"]
     );
@@ -149,6 +153,7 @@ fn a_selected_saved_playlist_draws_its_list_rows() {
         labels,
         [
             "Open",
+            "Play list",
             "Rename list",
             "Move list up",
             "Move list down",
@@ -213,6 +218,7 @@ fn move_rows_draw_only_for_a_side_with_a_stored_neighbour() {
             true,
             &[
                 "Open",
+                "Play list",
                 "Rename list",
                 "Move list down",
                 "Delete list",
@@ -225,6 +231,7 @@ fn move_rows_draw_only_for_a_side_with_a_stored_neighbour() {
             false,
             &[
                 "Open",
+                "Play list",
                 "Rename list",
                 "Move list up",
                 "Delete list",
@@ -235,7 +242,14 @@ fn move_rows_draw_only_for_a_side_with_a_stored_neighbour() {
         (
             false,
             false,
-            &["Open", "Rename list", "Delete list", "Sort", "Reload"][..],
+            &[
+                "Open",
+                "Play list",
+                "Rename list",
+                "Delete list",
+                "Sort",
+                "Reload",
+            ][..],
         ),
     ] {
         let labels = expected_labels_with_actions(

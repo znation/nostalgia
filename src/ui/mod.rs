@@ -373,7 +373,11 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::PlaylistSelected { epoch, index } => {
             handlers::browse::selection::playlist_selected(player, epoch, index)
         }
-        // (the saved-list sentinel rows route inside `playlist_selected`)
+        Message::PlaySelectedPlaylist => {
+            handlers::browse::selection::play_selected_playlist(player)
+        }
+        // (the saved-list sentinel rows route inside `playlist_selected` and
+        // `play_selected_playlist`)
         Message::OpenSelected => handlers::browse::selection::open_selected(player),
         Message::Back => handlers::browse::lists::back(player),
         Message::ScrollBrowseToTop => handlers::browse::scroll::scroll_browse_to_top(),
@@ -469,6 +473,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::SongsLoaded(songs) => handlers::browse::fetch::songs_loaded(player, songs),
         Message::AlbumPlaybackLoaded(songs) | Message::ArtistPlaybackLoaded(songs) => {
             handlers::browse::fetch::songs_playback_loaded(player, songs)
+        }
+        Message::PlaylistPlaybackLoaded(songs) => {
+            handlers::browse::fetch::playlist_playback_loaded(player, songs)
         }
         Message::AlbumSongsToAddLoaded(songs) => {
             handlers::browse::fetch::album_songs_to_add_loaded(player, songs)
@@ -659,6 +666,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         }
         Message::UserPlaylistLoaded(songs) => {
             handlers::save_list::user_playlist_loaded(player, songs)
+        }
+        Message::UserPlaylistPlaybackLoaded(songs) => {
+            handlers::save_list::user_playlist_playback_loaded(player, songs)
         }
         Message::TogglePlayUrl => handlers::play_url::toggle_play_url(player),
         Message::PlayUrlChanged(text) => handlers::play_url::play_url_changed(player, text),

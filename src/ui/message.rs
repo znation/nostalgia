@@ -367,6 +367,11 @@ pub(crate) enum Message {
     // so a reply after Back or another view is dropped without storing or
     // playing anything.
     ArtistPlaybackLoaded(Vec<Song>),
+    // A library playlist's play fetch landed: the playlist twin of
+    // `AlbumPlaybackLoaded`, storing its songs and starting the first row under
+    // the same Songs-view and request-generation guard, so a reply after Back
+    // or another view is dropped without storing or playing anything.
+    PlaylistPlaybackLoaded(Vec<Song>),
     // The album append's fetch landed: store the album's songs, then open the
     // `ADD TO LIST` panel carrying every fetched id in album order with an
     // empty, focused name box. Applied only while the Songs view is showing
@@ -390,6 +395,13 @@ pub(crate) enum Message {
         epoch: u64,
         index: usize,
     },
+    // The Playlists level's direct play: load the selected library or saved
+    // list's songs into the shared Songs list and start the first one. The
+    // context menu's `Play list` row publishes this; it is the same fetch as
+    // `PlaylistSelected`, followed by row 0's play, and a saved-list sentinel
+    // row routes through that list's own resolution instead. A non-Playlists
+    // view or no selected row schedules nothing.
+    PlaySelectedPlaylist,
     // A genre row was opened: show that genre's songs under the Songs view.
     // The epoch and index name the row in the Genres list that rendered it,
     // so a press rendered before the list was replaced is ignored.
@@ -1102,6 +1114,13 @@ pub(crate) enum Message {
     // in `BrowseReply` like every fetch reply, so a newer songs request
     // supersedes it.
     UserPlaylistLoaded(Vec<Song>),
+    // One played saved song list: the ids were resolved to songs through
+    // `resolve_song` (ids the library no longer answers are already dropped)
+    // and the songs are to be shown in the shared songs list under
+    // `SongsOrigin::UserPlaylist`, then the first row is started. Wrapped in
+    // `BrowseReply` like every fetch reply, so a newer songs request or a view
+    // change supersedes it.
+    UserPlaylistPlaybackLoaded(Vec<Song>),
     // A remote-control open-list command: opens the saved song list whose
     // stored name matches the given name ignoring ASCII case, exactly as
     // choosing its Playlists row does. The stored casing becomes the songs

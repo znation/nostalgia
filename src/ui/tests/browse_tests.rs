@@ -649,6 +649,108 @@ fn an_artist_playback_reply_after_leaving_songs_is_dropped() {
 }
 
 #[test]
+fn play_list_loads_the_library_playlists_songs_and_plays_the_first() {
+    let (mut player, state) = test_player();
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    player.current_view = CurrentView::Playlists;
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::BrowseRowContext { epoch, index: 0 });
+
+    let task = update(&mut player, Message::PlaySelectedPlaylist);
+    let reply = futures::executor::block_on(task_output(task, "load playlist songs"));
+    assert!(
+        matches!(
+            &reply,
+            Message::BrowseReply { reply, .. }
+                if matches!(reply.as_ref(), Message::PlaylistPlaybackLoaded(_))
+        ),
+        "a Play list must fetch through the playlist playback reply"
+    );
+    let play = update(&mut player, reply);
+    assert_ids(
+        &player.songs.items,
+        |song| song.id.as_str(),
+        &["song-1", "song-4"],
+    );
+    assert_view(&player, CurrentView::Songs);
+    assert_eq!(player.songs_origin, SongsOrigin::Playlist);
+
+    let completion = futures::executor::block_on(task_output(play, "play first playlist song"));
+    assert!(
+        matches!(
+            completion,
+            Message::TrackPlayed {
+                committed: true,
+                ..
+            }
+        ),
+        "the first playlist song's play must commit"
+    );
+    let state = state.blocking_lock();
+    assert_eq!(state.current_track.as_deref(), Some("song-1"));
+    assert!(state.is_playing, "the playlist play must start playing");
+}
+
+#[test]
+fn open_playlist_still_loads_without_playing() {
+    let (mut player, state) = test_player();
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    player.current_view = CurrentView::Playlists;
+    let epoch = player.playlists.epoch;
+
+    let task = update(&mut player, Message::PlaylistSelected { epoch, index: 0 });
+    let reply = futures::executor::block_on(task_output(task, "open playlist songs"));
+    assert!(
+        matches!(
+            &reply,
+            Message::BrowseReply { reply, .. }
+                if matches!(reply.as_ref(), Message::SongsLoaded(_))
+        ),
+        "Open must keep the plain songs reply"
+    );
+    let play = update(&mut player, reply);
+    assert_no_task(play);
+    assert_ids(
+        &player.songs.items,
+        |song| song.id.as_str(),
+        &["song-1", "song-4"],
+    );
+    assert_view(&player, CurrentView::Songs);
+    assert_eq!(state.blocking_lock().current_track, None);
+}
+
+#[test]
+fn a_playlist_play_reply_after_leaving_songs_is_dropped() {
+    let (mut player, state) = test_player();
+    player.songs.items = stepping_songs();
+    let issued = player.songs.begin_fetch().issued();
+    player.current_view = CurrentView::Playlists;
+
+    let task = update(
+        &mut player,
+        Message::BrowseReply {
+            issued,
+            session: 0,
+            reply: Box::new(Message::PlaylistPlaybackLoaded(second_album_songs())),
+        },
+    );
+
+    assert_no_task(task);
+    assert_ids(
+        &player.songs.items,
+        |song| song.id.as_str(),
+        &["song-1", "song-2", "song-3"],
+    );
+    assert_eq!(state.blocking_lock().current_track, None);
+}
+
+#[test]
 fn artists_loaded_populates_list() {
     let (mut player, _state) = test_player();
     let artists = vec![sample_artist()];

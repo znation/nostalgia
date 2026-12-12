@@ -1542,6 +1542,96 @@ fn a_sentinel_row_press_opens_the_saved_lists_songs() {
     assert_eq!(player.current_view, CurrentView::Playlists);
 }
 
+// Pressing `Play list` on a saved list's sentinel row resolves its ids in
+// saved order, shows them under `SongsOrigin::UserPlaylist`, and starts the
+// first one; Back still returns to Playlists.
+#[test]
+fn a_sentinel_play_row_plays_the_saved_lists_first_song() {
+    let (mut player, state) = player_showing_playlists(&["Morning Drive"]);
+    player.saved_playlists[0].song_ids = vec!["song-2".to_string(), "song-1".to_string()];
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    assert_eq!(player.playlists.selected(), Some(1));
+
+    let task = update(&mut player, Message::PlaySelectedPlaylist);
+    assert_eq!(player.current_view, CurrentView::Songs);
+    assert!(matches!(
+        &player.songs_origin,
+        SongsOrigin::UserPlaylist(name) if name == "Morning Drive"
+    ));
+    let reply = futures::executor::block_on(task_output(task, "saved playlist play"));
+    assert!(
+        matches!(
+            &reply,
+            Message::BrowseReply { reply, .. }
+                if matches!(reply.as_ref(), Message::UserPlaylistPlaybackLoaded(_))
+        ),
+        "a saved-list Play list must resolve through the playback reply"
+    );
+    let play = update(&mut player, reply);
+    assert_ids(
+        &player.songs.items,
+        |song| song.id.as_str(),
+        &["song-2", "song-1"],
+    );
+
+    let completion = futures::executor::block_on(task_output(play, "play first saved song"));
+    assert!(
+        matches!(
+            completion,
+            Message::TrackPlayed {
+                committed: true,
+                ..
+            }
+        ),
+        "the first saved song's play must commit"
+    );
+    assert_eq!(
+        state.blocking_lock().current_track.as_deref(),
+        Some("song-2")
+    );
+
+    let _ = update(&mut player, Message::Back);
+    assert_eq!(player.current_view, CurrentView::Playlists);
+}
+
+#[test]
+fn playing_an_empty_saved_list_shows_no_rows_and_starts_nothing() {
+    let (mut player, state) = player_showing_playlists(&["Morning Drive"]);
+    player.saved_playlists[0].song_ids.clear();
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+
+    let task = update(&mut player, Message::PlaySelectedPlaylist);
+    let reply = futures::executor::block_on(task_output(task, "empty saved playlist play"));
+    let _ = update(&mut player, reply);
+    assert_view(&player, CurrentView::Songs);
+    assert!(player.songs.items.is_empty());
+    assert_eq!(state.blocking_lock().current_track, None);
+}
+
+#[test]
+fn a_saved_list_play_reply_after_back_starts_nothing() {
+    let (mut player, state) = player_showing_playlists(&["Morning Drive"]);
+    player.saved_playlists[0].song_ids = vec!["song-1".to_string()];
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+
+    let task = update(&mut player, Message::PlaySelectedPlaylist);
+    let reply = futures::executor::block_on(task_output(task, "saved playlist play resolution"));
+    let _ = update(&mut player, Message::Back);
+    assert_eq!(player.current_view, CurrentView::Playlists);
+
+    let _ = update(&mut player, reply);
+    assert_eq!(
+        player.current_view,
+        CurrentView::Playlists,
+        "a late saved-list play reply must not reopen the Songs view"
+    );
+    assert!(player.songs.items.is_empty());
+    assert_eq!(state.blocking_lock().current_track, None);
+}
+
 // The remote `open-list` command opens the named saved list through the
 // Playlists row's own path: the Songs view shows the ids in saved order under
 // the saved-list origin, and Back returns to Playlists.
