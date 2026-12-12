@@ -64,8 +64,8 @@ fn a_written_level_reads_back_through_the_same_key() {
     let settings = root.join("settings.ini");
     let cache = BrowseCache::beside_settings(Some(&settings));
 
-    cache.write_level(LEVEL_ARTISTS, &artists());
-    cache.write_level(LEVEL_SONGS, &songs());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_SONGS, &songs());
 
     let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists cached");
     assert_eq!(read, vec![uncached_artist_count()]);
@@ -89,7 +89,7 @@ fn clear_empties_the_file_and_the_in_memory_levels() {
     let settings = root.join("settings.ini");
     let cache = BrowseCache::beside_settings(Some(&settings));
 
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
     assert!(root.join(CACHE_FILE_NAME).exists());
 
     cache.clear();
@@ -98,7 +98,7 @@ fn clear_empties_the_file_and_the_in_memory_levels() {
     assert_eq!(text, "{}", "clear published an empty cache file");
     assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
 
-    cache.write_level(LEVEL_SONGS, &songs());
+    cache.write_level_blocking(LEVEL_SONGS, &songs());
     let text = std::fs::read_to_string(root.join(CACHE_FILE_NAME)).unwrap();
     assert!(
         !text.contains(LEVEL_ARTISTS),
@@ -126,13 +126,13 @@ fn a_clear_invalidates_another_players_in_memory_snapshot() {
     let signing_in = BrowseCache::beside_settings(Some(&settings));
     let other_player = BrowseCache::beside_settings(Some(&settings));
 
-    signing_in.write_level(LEVEL_ARTISTS, &artists());
+    signing_in.write_level_blocking(LEVEL_ARTISTS, &artists());
     let mut album = sample_album();
     album.title = "Other".to_string();
-    other_player.write_level(LEVEL_ALBUMS, &[album]);
+    other_player.write_level_blocking(LEVEL_ALBUMS, &[album]);
 
     signing_in.clear();
-    other_player.write_level(LEVEL_SONGS, &songs());
+    other_player.write_level_blocking(LEVEL_SONGS, &songs());
 
     assert_eq!(
         other_player.read_level::<Artist>(LEVEL_ARTISTS),
@@ -162,7 +162,7 @@ fn a_clear_waits_for_the_cache_lock_before_publishing() {
     let root = scratch_dir("clear-lock");
     let settings = root.join("settings.ini");
     let cache = BrowseCache::beside_settings(Some(&settings));
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
     let cache_path = root.join(CACHE_FILE_NAME);
     let (held, held_rx) = mpsc::channel();
     let (release, release_rx) = mpsc::channel();
@@ -215,7 +215,7 @@ fn the_cache_file_sits_beside_the_settings_file_and_carries_every_level() {
     let settings = root.join("settings.ini");
     let cache = BrowseCache::beside_settings(Some(&settings));
 
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
 
     assert_eq!(
         std::fs::read_to_string(root.join(CACHE_FILE_NAME)).unwrap(),
@@ -237,7 +237,7 @@ fn a_write_over_the_read_cap_is_refused_and_keeps_the_previous_file() {
     let root = scratch_dir("write-cap");
     let path = root.join(CACHE_FILE_NAME);
     let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
     let before = std::fs::read_to_string(&path).unwrap();
 
     cache.write_level_within(LEVEL_SONGS, &songs(), 16, || {});
@@ -259,7 +259,7 @@ fn a_write_over_the_read_cap_is_refused_and_keeps_the_previous_file() {
     // refused oversized text from the in-memory snapshot.
     let mut album = sample_album();
     album.title = "Second".to_string();
-    cache.write_level(LEVEL_ALBUMS, &[album]);
+    cache.write_level_blocking(LEVEL_ALBUMS, &[album]);
     let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists kept");
     assert_eq!(read, vec![uncached_artist_count()]);
     assert_eq!(cache.read_level::<Song>(LEVEL_SONGS), None);
@@ -288,11 +288,11 @@ fn a_write_over_an_unreadable_cache_file_keeps_the_levels_it_holds() {
     let before = std::fs::read(&path).unwrap();
     let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
 
-    let before_writes = write_count();
-    cache.write_level(LEVEL_SONGS, &songs());
+    let before_writes = cache.write_count();
+    cache.write_level_blocking(LEVEL_SONGS, &songs());
 
     assert_eq!(
-        write_count(),
+        cache.write_count(),
         before_writes,
         "a write must not replace an existing cache file it could not read"
     );
@@ -306,7 +306,7 @@ fn a_write_over_an_unreadable_cache_file_keeps_the_levels_it_holds() {
     // Removing the bad file lets the next write start a fresh cache instead
     // of wedging every later update on the saved read error.
     std::fs::remove_file(&path).unwrap();
-    cache.write_level(LEVEL_SONGS, &songs());
+    cache.write_level_blocking(LEVEL_SONGS, &songs());
     assert_eq!(
         cache.read_level::<Song>(LEVEL_SONGS).expect("songs cached"),
         songs()
@@ -335,11 +335,11 @@ fn cache_read_failure_report_names_the_file_the_level_and_the_kept_file() {
 fn writing_one_level_preserves_the_others() {
     let root = scratch_dir("preserve");
     let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
 
     let mut album = sample_album();
     album.title = "Second".to_string();
-    cache.write_level(LEVEL_ALBUMS, &[album]);
+    cache.write_level_blocking(LEVEL_ALBUMS, &[album]);
 
     let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists kept");
     assert_eq!(read, vec![uncached_artist_count()]);
@@ -360,42 +360,42 @@ fn an_unchanged_level_does_not_rewrite_the_cache() {
     let root = scratch_dir("unchanged-level");
     let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
 
-    let before = write_count();
-    let before_serialize = serialize_count();
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    let before = cache.write_count();
+    let before_serialize = cache.serialize_count();
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
     assert_eq!(
-        write_count() - before,
+        cache.write_count() - before,
         1,
         "the first write publishes the level"
     );
     assert_eq!(
-        serialize_count() - before_serialize,
+        cache.serialize_count() - before_serialize,
         1,
         "the first write serializes the level"
     );
 
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
     assert_eq!(
-        write_count() - before,
+        cache.write_count() - before,
         1,
         "rows the file already holds must not rewrite it"
     );
     assert_eq!(
-        serialize_count() - before_serialize,
+        cache.serialize_count() - before_serialize,
         1,
         "rows this process already rendered must not serialize again"
     );
 
     let mut renamed = sample_artist();
     renamed.name = "Another Artist".to_string();
-    cache.write_level(LEVEL_ARTISTS, &[renamed]);
+    cache.write_level_blocking(LEVEL_ARTISTS, &[renamed]);
     assert_eq!(
-        write_count() - before,
+        cache.write_count() - before,
         2,
         "changed rows must still be published"
     );
     assert_eq!(
-        serialize_count() - before_serialize,
+        cache.serialize_count() - before_serialize,
         2,
         "changed rows must be serialized"
     );
@@ -414,19 +414,19 @@ fn an_unchanged_level_does_not_rewrite_the_cache() {
 fn an_unchanged_level_is_not_serialized_again_after_a_reload() {
     let root = scratch_dir("unchanged-level-reload");
     let settings = root.join("settings.ini");
-    BrowseCache::beside_settings(Some(&settings)).write_level(LEVEL_ARTISTS, &artists());
+    BrowseCache::beside_settings(Some(&settings)).write_level_blocking(LEVEL_ARTISTS, &artists());
 
     let reloaded = BrowseCache::beside_settings(Some(&settings));
-    let before_serialize = serialize_count();
-    reloaded.write_level(LEVEL_ARTISTS, &artists());
+    let before_serialize = reloaded.serialize_count();
+    reloaded.write_level_blocking(LEVEL_ARTISTS, &artists());
     assert_eq!(
-        serialize_count() - before_serialize,
+        reloaded.serialize_count() - before_serialize,
         1,
         "the first write after a reload serializes once to compare the text"
     );
-    reloaded.write_level(LEVEL_ARTISTS, &artists());
+    reloaded.write_level_blocking(LEVEL_ARTISTS, &artists());
     assert_eq!(
-        serialize_count() - before_serialize,
+        reloaded.serialize_count() - before_serialize,
         1,
         "the matched rows must be fingerprinted so the next write skips serializing"
     );
@@ -440,10 +440,10 @@ fn an_unchanged_level_is_not_serialized_again_after_a_reload() {
 fn an_unchanged_level_is_rewritten_when_the_file_is_gone() {
     let root = scratch_dir("unchanged-level-gone");
     let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
     std::fs::remove_file(root.join(CACHE_FILE_NAME)).unwrap();
 
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
 
     assert!(
         root.join(CACHE_FILE_NAME).is_file(),
@@ -474,10 +474,10 @@ fn a_failed_write_is_retried_for_the_same_level() {
     );
     assert!(attempted.get(), "the injected write must run");
 
-    let before = write_count();
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    let before = cache.write_count();
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
     assert_eq!(
-        write_count() - before,
+        cache.write_count() - before,
         1,
         "the level the failed write never published must be written again"
     );
@@ -494,12 +494,12 @@ fn a_failed_write_is_retried_for_the_same_level() {
 fn a_later_write_keeps_the_levels_an_earlier_write_stored() {
     let root = scratch_dir("in-memory-levels");
     let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
     std::fs::remove_file(root.join(CACHE_FILE_NAME)).unwrap();
 
     let mut album = sample_album();
     album.title = "Second".to_string();
-    cache.write_level(LEVEL_ALBUMS, &[album]);
+    cache.write_level_blocking(LEVEL_ALBUMS, &[album]);
 
     let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists kept");
     assert_eq!(read, vec![uncached_artist_count()]);
@@ -523,13 +523,13 @@ fn a_write_after_another_cache_rewrote_the_file_keeps_its_levels() {
     let first = BrowseCache::beside_settings(Some(&settings));
     let second = BrowseCache::beside_settings(Some(&settings));
 
-    first.write_level(LEVEL_ARTISTS, &artists());
+    first.write_level_blocking(LEVEL_ARTISTS, &artists());
 
     let mut album = sample_album();
     album.title = "Second".to_string();
-    second.write_level(LEVEL_ALBUMS, &[album]);
+    second.write_level_blocking(LEVEL_ALBUMS, &[album]);
 
-    first.write_level(LEVEL_SONGS, &songs());
+    first.write_level_blocking(LEVEL_SONGS, &songs());
 
     let read: Vec<Album> = first.read_level(LEVEL_ALBUMS).expect("albums kept");
     assert_eq!(
@@ -615,7 +615,7 @@ fn a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write() {
 
     assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
 
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
     let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("rewritten");
     assert_eq!(read, vec![uncached_artist_count()]);
     std::fs::remove_dir_all(&root).unwrap();
@@ -690,7 +690,7 @@ fn a_first_launch_cache_write_creates_the_settings_tree_owner_only() {
     let root = scratch_dir("owner-only");
     let cache = BrowseCache::beside_settings(Some(&root.join("a/b/settings.ini")));
 
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
 
     for component in ["a", "a/b"] {
         let mode = std::fs::metadata(root.join(component))
@@ -722,7 +722,7 @@ fn a_cache_write_sweeps_a_stale_temp_left_by_a_killed_write() {
     std::fs::write(&unrelated, "other file's temp").unwrap();
     age_file(&stale, 1200);
 
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
 
     assert!(
         !stale.exists(),
@@ -761,7 +761,7 @@ fn a_group_writable_settings_directory_refuses_a_planted_cache_symlink() {
     symlink(&target, &path).unwrap();
     let cache = BrowseCache::beside_settings(Some(&config.join("settings.ini")));
 
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
 
     assert_eq!(std::fs::read_to_string(&target).unwrap(), "user bytes\n");
     let mut entries: Vec<_> = std::fs::read_dir(&config)
@@ -847,7 +847,7 @@ fn a_cache_link_into_a_group_writable_target_directory_is_refused() {
     symlink(&planted, &path).unwrap();
     let cache = BrowseCache::beside_settings(Some(&config.join("settings.ini")));
 
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
 
     assert_eq!(
         std::fs::read_to_string(&target).unwrap(),
@@ -878,7 +878,7 @@ fn a_cache_symlink_its_owner_created_in_a_private_directory_is_still_followed() 
     symlink(&target, &path).unwrap();
     let cache = BrowseCache::beside_settings(Some(&private.join("settings.ini")));
 
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
 
     assert!(std::fs::symlink_metadata(&path).unwrap().is_symlink());
     let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists cached");
@@ -1019,7 +1019,7 @@ fn foreign_cache_symlink_report_names_the_link_and_the_recovery() {
 #[test]
 fn a_disabled_cache_reads_and_writes_nothing() {
     let cache = BrowseCache::disabled();
-    cache.write_level(LEVEL_ARTISTS, &artists());
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
     assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
 }
 
@@ -1053,5 +1053,77 @@ fn the_file_store_names_the_cache_file_beside_the_settings_file() {
     let disabled =
         BrowseCache::beside_settings(FileStore::at(PathBuf::from("")).cache_path().as_deref());
     assert_eq!(disabled.path, None);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A browse level's write used to take the cross-process lock on iced's update
+// thread, so another player holding it froze the UI for the whole wait. The
+// call must hand the level to the writer and return at once, even while the
+// lock stays held past the production wait.
+#[cfg(unix)]
+#[test]
+fn a_queued_write_returns_before_the_worker_can_take_a_held_cache_lock() {
+    use super::lock::CacheLock;
+    use std::time::{Duration, Instant};
+
+    let root = scratch_dir("queued-lock-wait");
+    let settings = root.join("settings.ini");
+    let cache = BrowseCache::beside_settings(Some(&settings));
+    let cache_path = root.join(CACHE_FILE_NAME);
+    let held = CacheLock::acquire(&cache_path, Duration::from_secs(10))
+        .expect("the test holder takes the cache lock");
+
+    let started = Instant::now();
+    cache.write_level(LEVEL_ARTISTS, &artists());
+    let elapsed = started.elapsed();
+    assert!(
+        elapsed < Duration::from_millis(200),
+        "queueing a write waited {elapsed:?} on the held cache lock"
+    );
+
+    drop(held);
+    cache.flush();
+    let read: Vec<Artist> = cache
+        .read_level(LEVEL_ARTISTS)
+        .expect("the worker writes the level once the lock is free");
+    assert_eq!(read, vec![uncached_artist_count()]);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// The other half of the freeze: even with no lock contention, the write's
+// fsyncs ran on the update thread and a stalled mount could hold it forever.
+// With the worker, the calling thread returns while the worker is still
+// inside its file write.
+#[test]
+fn a_queued_write_returns_while_its_worker_stays_inside_the_file_write() {
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+
+    let root = scratch_dir("queued-slow-write");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    let (started, started_rx) = mpsc::channel();
+    let (release, release_rx) = mpsc::channel();
+
+    let entered = Instant::now();
+    cache.write_level_with_writer(LEVEL_ARTISTS, &artists(), move |path, text| {
+        let _ = started.send(());
+        let _ = release_rx.recv_timeout(Duration::from_secs(10));
+        std::fs::write(path, text)
+    });
+    let elapsed = entered.elapsed();
+    started_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the worker reached the injected write");
+    assert!(
+        elapsed < Duration::from_millis(200),
+        "queueing a write waited {elapsed:?} for the blocking writer"
+    );
+
+    release.send(()).expect("release the worker's write");
+    cache.flush();
+    let read: Vec<Artist> = cache
+        .read_level(LEVEL_ARTISTS)
+        .expect("the worker's write published the level");
+    assert_eq!(read, vec![uncached_artist_count()]);
     std::fs::remove_dir_all(&root).unwrap();
 }

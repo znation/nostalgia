@@ -25,6 +25,7 @@ use super::atomic_write::write_atomically;
 mod lock;
 mod reports;
 mod safety;
+mod writer;
 
 use lock::{CACHE_LOCK_WAIT, CacheLock};
 use reports::{
@@ -33,6 +34,7 @@ use reports::{
     cache_write_failure_report,
 };
 use safety::{cache_location_is_safe, prepare_cache_write};
+use writer::CacheWriter;
 
 /// The cache file's name, resolved beside the settings file
 /// ([`super::file_store::FileStore::cache_path`]).
@@ -67,25 +69,15 @@ pub const LEVEL_YEARS: &str = "years";
 /// The Composers level's key.
 pub const LEVEL_COMPOSERS: &str = "composers";
 
-// Count the cache file writes and level serializations the current test thread
-// performs, so a test can prove an unchanged level skips both the rewrite and
-// the serialization that used to run before the skip was known.
+// Count the cache file writes and level serializations a cache performs, so a
+// test can prove an unchanged level skips both the rewrite and the
+// serialization that used to run before the skip was known. The counts live on
+// the cache because the writer thread, not the test thread, performs them.
 #[cfg(test)]
-thread_local! {
-    static WRITE_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-    static SERIALIZE_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-/// How many cache file writes the current test thread has attempted. Test-only.
-#[cfg(test)]
-fn write_count() -> usize {
-    WRITE_COUNT.with(std::cell::Cell::get)
-}
-
-/// How many browse levels the current test thread has serialized. Test-only.
-#[cfg(test)]
-fn serialize_count() -> usize {
-    SERIALIZE_COUNT.with(std::cell::Cell::get)
+#[derive(Default)]
+struct Counts {
+    writes: std::sync::atomic::AtomicUsize,
+    serializations: std::sync::atomic::AtomicUsize,
 }
 
 /// One JSON file holding every browse level's last successful fetch, with the
@@ -112,6 +104,12 @@ pub struct BrowseCache {
     /// shared by clones. `None` until then; a missing or corrupt file loads
     /// as an empty map.
     levels: Arc<Mutex<Option<Levels>>>,
+    /// The worker that performs file writes off the update thread. `None`
+    /// when the cache is disabled or the OS refused the thread, in which case
+    /// a write runs on its caller's thread as before.
+    writer: Option<Arc<CacheWriter>>,
+    #[cfg(test)]
+    counts: Arc<Counts>,
 }
 
 /// The cache's serialized levels and the identity of the file they came from.
@@ -195,10 +193,7 @@ impl BrowseCache {
     /// A cache that reads and writes nothing.
     #[must_use]
     pub fn disabled() -> Self {
-        Self {
-            path: None,
-            levels: Arc::new(Mutex::new(None)),
-        }
+        Self::with_path(None)
     }
 
     /// A cache for the file named beside `settings_path`, or
@@ -211,10 +206,60 @@ impl BrowseCache {
             .and_then(Path::parent)
             .filter(|dir| !dir.as_os_str().is_empty())
             .map(|dir| dir.join(CACHE_FILE_NAME));
-        Self {
+        Self::with_path(path)
+    }
+
+    /// A cache for `path` with its background writer already running, or a
+    /// synchronous cache when the OS refuses the worker thread (reported, so
+    /// the loss of background writing is visible rather than silent).
+    fn with_path(path: Option<PathBuf>) -> Self {
+        let cache = Self {
             path,
             levels: Arc::new(Mutex::new(None)),
+            writer: None,
+            #[cfg(test)]
+            counts: Arc::new(Counts::default()),
+        };
+        if cache.path.is_none() {
+            return cache;
         }
+        let driver = cache.worker_driver();
+        match CacheWriter::new(driver) {
+            Ok(writer) => Self {
+                writer: Some(writer),
+                ..cache
+            },
+            Err(error) => {
+                eprintln!("{}", reports::cache_writer_spawn_failure_report(&error));
+                cache
+            }
+        }
+    }
+
+    /// A clone for the writer thread: it shares the path, snapshot, and test
+    /// counters, but not the writer itself, so there is no cycle to drop.
+    fn worker_driver(&self) -> Self {
+        Self {
+            path: self.path.clone(),
+            levels: Arc::clone(&self.levels),
+            writer: None,
+            #[cfg(test)]
+            counts: Arc::clone(&self.counts),
+        }
+    }
+
+    /// How many cache file writes this cache has attempted. Test-only.
+    #[cfg(test)]
+    fn write_count(&self) -> usize {
+        self.counts.writes.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    /// How many browse levels this cache has serialized. Test-only.
+    #[cfg(test)]
+    fn serialize_count(&self) -> usize {
+        self.counts
+            .serializations
+            .load(std::sync::atomic::Ordering::SeqCst)
     }
 
     /// Drops every level this cache holds, in memory and on disk, so rows
@@ -239,8 +284,11 @@ impl BrowseCache {
     /// clear that cannot take the lock still publishes the empty file (the
     /// sign-in must not keep the old rows) and reports that another writer
     /// may restore the rows it already read; a failed write is reported with
-    /// the rows the old file may still serve.
+    /// the rows the old file may still serve. The clear first waits for every
+    /// write already queued on the background writer, so a fetch that landed
+    /// before the sign-in cannot publish its rows after the empty file.
     pub fn clear(&self) {
+        self.flush();
         self.clear_with(|| {});
     }
 
@@ -295,17 +343,92 @@ impl BrowseCache {
     /// runs under a cross-process lock, so two players writing the cache at
     /// the same instant cannot publish snapshots that each drop the other's
     /// level. A lock held past the bounded wait skips this update and reports
-    /// it rather than blocking the update thread or racing the holder's
-    /// write.
-    pub fn write_level<T: Serialize + Hash>(&self, level: &str, rows: &[T]) {
-        self.write_level_with(level, rows, || {});
+    /// it rather than racing the holder's write. The whole file operation runs
+    /// on the cache's writer thread, so neither the lock wait nor the file's
+    /// syncs block iced's update thread; a burst for one level leaves only its
+    /// newest rows queued. If the OS refused that thread, the write runs on
+    /// this caller instead, as it did before the writer existed.
+    pub fn write_level<T: Serialize + Hash + Send + Clone + 'static>(
+        &self,
+        level: &str,
+        rows: &[T],
+    ) {
+        self.queue_write(level, rows, Box::new(write_atomically));
+    }
+
+    /// Queues `rows` for the writer, falling back to a write on this thread
+    /// when no worker is available.
+    fn queue_write<T: Serialize + Hash + Send + Clone + 'static>(
+        &self,
+        level: &str,
+        rows: &[T],
+        write: writer::CacheWrite,
+    ) {
+        let queued = self.writer.as_ref().is_some_and(|writer| {
+            writer.enqueue(writer::Job::Write {
+                level: level.to_string(),
+                rows: Box::new(rows.to_vec()),
+                write,
+            })
+        });
+        if !queued {
+            let rows = rows.to_vec();
+            self.write_level_using(
+                level,
+                &rows,
+                MAX_CACHE_BYTES,
+                CACHE_LOCK_WAIT,
+                || {},
+                write_atomically,
+            );
+        }
+    }
+
+    /// Waits until every write queued before this call has finished. Test-only
+    /// apart from the clear, which uses it to drain in-flight rows first.
+    pub(crate) fn flush(&self) {
+        if let Some(writer) = &self.writer {
+            writer.flush();
+        }
+    }
+
+    /// [`Self::write_level`] followed by [`Self::flush`], so a test that is
+    /// about the merge (not about which thread runs it) can assert the file
+    /// as soon as the call returns.
+    #[cfg(test)]
+    fn write_level_blocking<T: Serialize + Hash + Send + Clone + 'static>(
+        &self,
+        level: &str,
+        rows: &[T],
+    ) {
+        self.write_level(level, rows);
+        self.flush();
+    }
+
+    /// [`Self::queue_write`] with the file write injected, so a test can hold
+    /// the worker inside its write and prove the calling thread does not wait.
+    #[cfg(test)]
+    fn write_level_with_writer<T: Serialize + Hash + Send + Clone + 'static>(
+        &self,
+        level: &str,
+        rows: &[T],
+        write: impl FnOnce(&Path, &str) -> io::Result<()> + Send + 'static,
+    ) {
+        self.queue_write(level, rows, Box::new(write));
+    }
+
+    /// A write the worker took from its queue: the same merge the synchronous
+    /// path performs, with the production cap, lock wait, and no test hook.
+    fn write_level_queued(&self, level: &str, rows: &dyn CachedRows, write: writer::CacheWrite) {
+        self.write_level_using(level, rows, MAX_CACHE_BYTES, CACHE_LOCK_WAIT, || {}, write);
     }
 
     /// [`Self::write_level`] with a hook run after the cache lock and the
     /// loaded snapshot are in hand and before the level is spliced in, so a
     /// test can make another writer arrive at the one point the lock is meant
     /// to serialize.
-    fn write_level_with<T: Serialize + Hash>(
+    #[cfg(test)]
+    fn write_level_with<T: Serialize + Hash + Send + Clone>(
         &self,
         level: &str,
         rows: &[T],
@@ -317,16 +440,18 @@ impl BrowseCache {
     /// [`Self::write_level_with`] with the write's size cap injected, so a
     /// test can drive the oversized-write refusal without building a 16 MiB
     /// level. Production passes [`MAX_CACHE_BYTES`].
-    fn write_level_within<T: Serialize + Hash>(
+    #[cfg(test)]
+    fn write_level_within<T: Serialize + Hash + Send + Clone>(
         &self,
         level: &str,
         rows: &[T],
         cap: u64,
         after_snapshot: impl FnOnce(),
     ) {
+        let rows = rows.to_vec();
         self.write_level_using(
             level,
-            rows,
+            &rows,
             cap,
             CACHE_LOCK_WAIT,
             after_snapshot,
@@ -338,16 +463,17 @@ impl BrowseCache {
     /// race test can give its waiting writer more time than production allows
     /// and hold the lock past the production wait.
     #[cfg(test)]
-    fn write_level_waiting<T: Serialize + Hash>(
+    fn write_level_waiting<T: Serialize + Hash + Send + Clone>(
         &self,
         level: &str,
         rows: &[T],
         wait: std::time::Duration,
         after_snapshot: impl FnOnce(),
     ) {
+        let rows = rows.to_vec();
         self.write_level_using(
             level,
-            rows,
+            &rows,
             MAX_CACHE_BYTES,
             wait,
             after_snapshot,
@@ -355,22 +481,22 @@ impl BrowseCache {
         );
     }
 
-    /// [`Self::write_level_within`] with the file write and cache-lock wait
-    /// injected, so a test can drive a failed write without making the
-    /// filesystem refuse one, and the race test can widen its waiting
-    /// writer's lock wait. Production passes [`write_atomically`] and
+    /// The read-merge-rename every write path shares, with the file write and
+    /// cache-lock wait injected, so a test can drive a failed write without
+    /// making the filesystem refuse one, and the race test can widen its
+    /// waiting writer's lock wait. Production passes [`write_atomically`] and
     /// [`CACHE_LOCK_WAIT`].
-    fn write_level_using<T: Serialize + Hash>(
+    fn write_level_using(
         &self,
         level: &str,
-        rows: &[T],
+        rows: &dyn CachedRows,
         cap: u64,
         lock_wait: std::time::Duration,
         after_snapshot: impl FnOnce(),
         write: impl FnOnce(&Path, &str) -> io::Result<()>,
     ) {
         let Some(path) = &self.path else { return };
-        let fingerprint = rows_fingerprint(level, rows);
+        let fingerprint = rows.fingerprint(level);
         match prepare_cache_write(path) {
             Ok(true) => {}
             Ok(false) => return,
@@ -414,8 +540,10 @@ impl BrowseCache {
             return;
         }
         #[cfg(test)]
-        SERIALIZE_COUNT.with(|count| count.set(count.get() + 1));
-        let rows = match serde_json::to_string(rows) {
+        self.counts
+            .serializations
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let rows = match rows.serialize() {
             Ok(rows) => rows,
             Err(error) => {
                 eprintln!("{}", cache_serialize_failure_report(level, &error));
@@ -460,7 +588,9 @@ impl BrowseCache {
             return;
         }
         #[cfg(test)]
-        WRITE_COUNT.with(|count| count.set(count.get() + 1));
+        self.counts
+            .writes
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         match write(path, &text) {
             // The write may have failed after publishing the file (the
             // directory sync is the last step), so stamp whatever is there now
@@ -569,6 +699,24 @@ fn levels_from_bytes(bytes: &[u8]) -> Option<BTreeMap<String, String>> {
         levels.insert(level, serde_json::to_string(&rows).ok()?);
     }
     Some(levels)
+}
+
+/// The typed rows a queued write carries. Erasing them behind this trait
+/// lets one mailbox hold every browse level's rows while the worker still
+/// fingerprints and serializes them only if the level is actually written.
+trait CachedRows: Send {
+    fn fingerprint(&self, level: &str) -> u64;
+    fn serialize(&self) -> Result<String, serde_json::Error>;
+}
+
+impl<T: Serialize + Hash + Send> CachedRows for Vec<T> {
+    fn fingerprint(&self, level: &str) -> u64 {
+        rows_fingerprint(level, self)
+    }
+
+    fn serialize(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string(self)
+    }
 }
 
 /// A fingerprint of `level`'s typed rows, used to recognize a re-fetched

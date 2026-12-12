@@ -5,6 +5,28 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A browse level's cache write can freeze iced's update thread on a contested lock or a wedged fsync (found by the robustness role 2026-12-12) — fixed 2026-12-12 by the bugfix role
+
+**Symptom.** Loading any browse level freezes the whole UI — no redraw, key, mouse, or quit — for as long as the cache write takes. `CacheLock::acquire` polls for up to `CACHE_LOCK_WAIT` (500 ms) while another player holds `browse-cache.json.lock`, and `write_atomically` then calls `File::sync_all` and a parent-directory sync with no bound, so a wedged network home directory or FUSE mount can hold the update thread indefinitely. This contradicts `docs/invariants.md`'s Offline browse cache section, which says a lock still held after the wait "skips that update ... instead of blocking iced's update thread".
+
+**Reproduce.** (1) Start one player so it holds the cache lock across a write (or take `flock` on the sibling `browse-cache.json.lock` for longer than 500 ms), then trigger a browse level whose rows changed in a second player and observe its update loop stop for the remaining lock wait. (2) Point `NOSTALGIA_SETTINGS_PATH` at a directory on a mount whose `fsync` stalls, then trigger any `*Loaded` handler: `handlers::browse::fetch` calls `BrowseCache::write_level` inline, so the update thread never returns.
+
+**Cause.** Every `*_loaded` handler in `src/ui/handlers/browse/fetch.rs` calls `BrowseCache::write_level` on iced's update thread. `write_level_using` performs the whole read-merge-lock-rename there, including `CacheLock::acquire`'s 500 ms poll in `src/settings/cache/lock.rs` and the two unbounded syncs in `settings::atomic_write::write_atomically`.
+
+**Fix sketch.** Move the cache file work to a named writer thread (the shape `settings::writer::BackgroundWriter` already uses), preserving per-level publication order and draining before a sign-in `clear` and at shutdown, or make the lock attempt non-blocking and defer/skip the sync off the update thread with a clear report. Add a test that holds the lock past the wait (and a fake writer that blocks) and asserts the update-thread call returns promptly while reporting the deferred/skipped write.
+
+**Fix.** `BrowseCache::write_level` now only queues the level on the named
+`nostalgia-browse-cache-writer` thread (`src/settings/cache/writer.rs`), which runs the same
+read-merge-lock-rename as before. The queue keeps only the newest pending rows for each level,
+so a burst of navigations stays bounded, and different levels queue independently. A write that
+cannot be queued (the OS refused the thread) falls back to the old on-caller path and says so.
+`clear` first drains every queued write, then publishes the empty file synchronously, so a fetch
+that landed before a sign-in cannot republish its rows afterwards; dropping the cache waits a
+bounded time for the worker and reports one still wedged instead of keeping the process alive.
+The update thread now does only the level's serialization and queue hand-off.
+
+**Validation gap:** no-fake — the lock half was reproducible with the existing lock, but confirming the stalled-sync half needed a blocking writer injection the suite did not have; the two new tests now provide it.
+
 ### A browse fetch started under the old account can still write its rows after a re-sign-in finishes (found by the security role 2026-12-12) — fixed 2026-12-12 by the bugfix role
 
 **Symptom.** After `Sign in again` finishes as account B, a fetch that started while account A

@@ -138,3 +138,23 @@ pub(super) fn foreign_cache_symlink_report(path: &Path) -> String {
         report_path(path)
     )
 }
+
+/// The line for a cache whose writer thread could not start: it names the
+/// cause and the fallback, including that later browse-cache writes can block
+/// the UI on the calling thread.
+pub(super) fn cache_writer_spawn_failure_report(error: &impl std::fmt::Display) -> String {
+    format!(
+        "starting the offline browse cache writer thread failed: {error}; later cache updates \
+         will run on the calling thread and can block the UI"
+    )
+}
+
+/// The line for a cache writer still writing past the drop's bound: it names
+/// the wait and that the newest queued levels may not reach the file. A hung
+/// mount must not turn a quit into a process that never exits.
+pub(super) fn cache_writer_close_timeout_report(wait: std::time::Duration) -> String {
+    format!(
+        "the offline browse cache writer was still writing after {wait:?} at shutdown; exiting \
+         without waiting for it, so the newest cached levels may not have been written"
+    )
+}

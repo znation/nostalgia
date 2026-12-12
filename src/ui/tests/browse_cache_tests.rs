@@ -54,6 +54,7 @@ fn a_loaded_artists_fetch_writes_the_cache_and_a_later_failure_serves_it() {
     let mut artist = sample_artist();
     artist.album_count = 2;
     let _ = update(&mut player, Message::ArtistsLoaded(vec![artist]));
+    player.browse_cache.flush();
     assert!(
         root.join(cache::CACHE_FILE_NAME).exists(),
         "the loaded fetch wrote the cache file"
@@ -94,6 +95,7 @@ fn a_sign_in_flow_drops_the_previous_accounts_cached_rows() {
     let mut player = player_cached_at(&root);
 
     let _ = update(&mut player, Message::ArtistsLoaded(vec![sample_artist()]));
+    player.browse_cache.flush();
     assert!(
         root.join(cache::CACHE_FILE_NAME).exists(),
         "the loaded fetch wrote the cache file"
@@ -132,6 +134,7 @@ fn a_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_rows_cached() {
     // The old session is still stored while the flow waits, so a browse reply
     // can still arrive and write its rows after the press-time clear.
     let _ = update(&mut player, Message::ArtistsLoaded(vec![sample_artist()]));
+    player.browse_cache.flush();
     assert!(
         root.join(cache::CACHE_FILE_NAME).exists(),
         "the during-flow reply repopulated the cache"
@@ -232,6 +235,7 @@ fn a_failure_without_usable_cache_keeps_the_report() {
     let root = scratch_root("empty");
     let mut player = player_cached_at(&root);
     let _ = update(&mut player, Message::ArtistsLoaded(Vec::new()));
+    player.browse_cache.flush();
     let _ = update(&mut player, Message::ArtistsLoadFailed("boom".to_string()));
     assert!(player.artists.items.is_empty());
     assert_eq!(player.artists.error.as_deref(), Some("boom"));
@@ -256,10 +260,12 @@ fn a_successful_load_after_a_cached_serve_clears_the_note() {
     let root = scratch_root("clear");
     let mut player = player_cached_at(&root);
     let _ = update(&mut player, Message::ArtistsLoaded(vec![sample_artist()]));
+    player.browse_cache.flush();
     let _ = update(&mut player, Message::ArtistsLoadFailed("boom".to_string()));
     assert_eq!(player.artists.note.as_deref(), Some(CACHED_LIBRARY_NOTE));
 
     let _ = update(&mut player, Message::ArtistsLoaded(vec![sample_artist()]));
+    player.browse_cache.flush();
     assert_eq!(player.artists.note, None);
     assert_eq!(player.artists.error, None);
     std::fs::remove_dir_all(&root).unwrap();
@@ -281,6 +287,7 @@ fn a_cached_playlists_serve_carries_no_saved_sentinel_rows() {
         &mut player,
         Message::PlaylistsLoaded(vec![sample_playlist()]),
     );
+    player.browse_cache.flush();
     assert_eq!(
         player.playlists.items.len(),
         2,
@@ -309,6 +316,7 @@ fn a_cached_serve_appends_the_note_to_the_list_footer() {
     let mut artist = sample_artist();
     artist.album_count = 2;
     let _ = update(&mut player, Message::ArtistsLoaded(vec![artist]));
+    player.browse_cache.flush();
     let _ = update(&mut player, Message::ArtistsLoadFailed("boom".to_string()));
     player.current_view = crate::ui::CurrentView::Artists;
 
@@ -398,6 +406,7 @@ fn each_failure_level_serves_its_own_cached_rows() {
         &mut player,
         Message::ComposersLoaded(vec![group("cached composers")]),
     );
+    player.browse_cache.flush();
 
     for message in [
         Message::ArtistsLoadFailed("a".to_string()),

@@ -462,7 +462,12 @@ write the cache before the first save runs. Each write re-serializes only the le
 the first write on a cache reads the file once into an in-memory snapshot of the other levels,
 and later writes splice those untouched texts back in, so a
 one-row level update on a large library does not pay for every other level's rows on the update
-thread. A re-fetched level whose typed rows fingerprinted to the value this process recorded for
+thread: `BrowseCache::write_level` only queues the level on a named background writer, which
+performs the read-merge-rename, the lock wait, and the file and directory syncs off iced's update
+thread. A burst of updates for one level leaves only its newest rows queued; different levels
+stay queued independently. A clear first waits for every queued write before it publishes the
+empty file, and dropping the cache waits a bounded time for the worker, reporting a writer still
+wedged in a file operation instead of keeping the process alive. A re-fetched level whose typed rows fingerprinted to the value this process recorded for
 its last successful publish, while the file still carries the snapshot's stamp, skips
 serializing the level as well as the rewrite and its syncs — the common case for a re-fetched
 browse level — so a warm cache pays neither the level's JSON rendering nor the whole file's
@@ -479,7 +484,8 @@ Unix the whole read-merge-rename also runs under an advisory lock on a sibling
 `browse-cache.json.lock`, created owner-only and never followed through a symlink, so two
 players writing at the same instant cannot each publish a snapshot that drops the other's level;
 a lock still held after a bounded wait skips that update with a cache-specific report instead of
-blocking iced's update thread or racing the holder. A file deleted after the snapshot was loaded
+racing the holder; because the wait runs on the cache writer, it cannot block iced's update
+thread. A file deleted after the snapshot was loaded
 keeps the snapshot, so a removal does not lose the levels the process already stored. A clear is
 therefore not a removal: it publishes an empty cache file under the same cross-process lock a
 write takes, so another player that still holds the cleared levels in memory sees the changed
@@ -567,7 +573,8 @@ along with a generic write failure by `cache_write_failure_report`, an unreadabl
 through the same store closure the success handler uses — setting `BrowseList::note` in
 `src/ui/browse.rs` — or calls `BrowseList::fail` as before. `handlers::browse::sign_in::sign_in_again`
 calls `BrowseCache::clear` before starting the panel's flow, and
-`sign_in_again_finished` calls it again on `Ok` before the refetch; `apple_music::init_service` builds the
+`sign_in_again_finished` calls it again on `Ok` before the refetch; the cache's writer
+queue (`src/settings/cache/writer.rs`) runs the file work, and `clear` drains it first; `apple_music::init_service` builds the
 cache beside the environment's settings path and `init_service_with` clears it before starting the
 startup browser flow. `init_ui` in `src/ui/mod.rs`
 attaches the cache to the player beside the settings store; `WinampPlayer::new` leaves it
@@ -586,6 +593,8 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `clear_empties_the_file_and_the_in_memory_levels` (in `src/settings/cache/tests.rs`)
 - `a_clear_invalidates_another_players_in_memory_snapshot` (in `src/settings/cache/tests.rs`)
 - `a_clear_waits_for_the_cache_lock_before_publishing` (in `src/settings/cache/tests.rs`)
+- `a_queued_write_returns_before_the_worker_can_take_a_held_cache_lock` (in `src/settings/cache/tests.rs`)
+- `a_queued_write_returns_while_its_worker_stays_inside_the_file_write` (in `src/settings/cache/tests.rs`)
 - `cache_clear_lock_failure_report_names_the_file_the_cost_and_the_still_clear` (in `src/settings/cache/tests.rs`)
 - `a_sign_in_flow_drops_the_previous_accounts_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
 - `a_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_rows_cached` (in `src/ui/tests/browse_cache_tests.rs`)
