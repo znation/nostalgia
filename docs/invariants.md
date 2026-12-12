@@ -1516,8 +1516,8 @@ remote-control `play-next` command to `Message::PlayNextSelected`;
 - `a_changed_row_id_discards_the_queue_unplayed` (in `src/ui/tests/play_next_tests.rs`)
 - `queued_row_tracks_the_pending_queue` (in `src/ui/tests/play_next_tests.rs`)
 - `queued_row_hides_a_stale_queue` (in `src/ui/tests/play_next_tests.rs`)
-- `scrollable_list_marks_the_queued_row` (in `src/ui/views/tests/browse.rs`)
-- `scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys` (in `src/ui/views/tests/browse.rs`)
+- `scrollable_list_marks_the_queued_row` (in `src/ui/views/tests/browse_list.rs`)
+- `scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys` (in `src/ui/views/tests/browse_list.rs`)
 - `stop_after_current_stops_a_natural_end_and_keeps_the_queue_for_next` (in `src/ui/tests/play_next_tests.rs`)
 - `manual_advance_stops_a_natural_end_and_keeps_the_queue_for_next` (in `src/ui/tests/play_next_tests.rs`)
 - `previous_never_consumes_the_queue` (in `src/ui/tests/play_next_tests.rs`)
@@ -1564,7 +1564,7 @@ so Next, Previous, a shuffled retrace, an edge jump, a ten-song jump, an album
 step, and a natural preview end all follow the landed row.
 
 **Pinned by.**
-- `scrollable_list_clips_an_overlong_title_to_its_column` (in `src/ui/views/tests/browse.rs`)
+- `scrollable_list_clips_an_overlong_title_to_its_column` (in `src/ui/views/tests/browse_list.rs`)
 - `browse_row_height_matches_the_laid_out_row_pitch` (in `src/ui/tests/row_pitch_tests.rs`)
 - `a_hard_line_break_in_a_title_does_not_change_the_row_pitch` (in `src/ui/tests/row_pitch_tests.rs`)
 - `a_carriage_return_in_a_title_does_not_change_the_row_pitch` (in `src/ui/tests/row_pitch_tests.rs`)
@@ -1963,10 +1963,10 @@ poll's diff of it. A row reports the browse button's full-width, content-height
 size before its element is built, so `Column::push` sees the same hint the uncached button gave it.
 
 **Pinned by.**
-- `scrollable_list_reuses_its_built_list_until_a_marker_moves` (in `src/ui/views/tests/browse.rs`)
-- `scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys` (in `src/ui/views/tests/browse.rs`)
-- `an_unchanged_row_reuses_its_resolved_layout` (in `src/ui/views/tests/browse.rs`)
-- `switching_lists_at_the_same_epoch_rebuilds_cached_rows` (in `src/ui/views/tests/browse.rs`)
+- `scrollable_list_reuses_its_built_list_until_a_marker_moves` (in `src/ui/views/tests/browse_list.rs`)
+- `scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys` (in `src/ui/views/tests/browse_list.rs`)
+- `an_unchanged_row_reuses_its_resolved_layout` (in `src/ui/views/tests/browse_list.rs`)
+- `switching_lists_at_the_same_epoch_rebuilds_cached_rows` (in `src/ui/views/tests/browse_list.rs`)
 - `reuses_the_element_until_the_dependency_changes` (in `src/ui/views/browse/rows/lazy.rs`)
 - `an_unbuilt_row_reports_a_full_width_content_height_hint` (in `src/ui/views/browse/rows/lazy.rs`)
 - `browse_row_height_matches_the_laid_out_row_pitch` (in `src/ui/tests/row_pitch_tests.rs`)
