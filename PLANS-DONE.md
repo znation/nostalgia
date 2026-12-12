@@ -5,6 +5,106 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Delete a saved stream bookmark from the command line with `--delete-bookmark <url>` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** The BOOKMARKS panel's per-row `Delete` button removes a saved stream URL, but no remote
+command reaches that action: `--bookmarks` only toggles the panel, and `--play-url` plays a URL.
+Add `--delete-bookmark <url>` (wire name `delete-bookmark`) that removes the trimmed URL from the
+saved stream list exactly when an entry equals it, without opening the panel and without requiring
+it to be open — unlike the panel's `Delete`, which is a no-op while the panel is closed. The other
+saved URLs keep their order, the panel's open or closed state is untouched, and the shortened
+list persists as `bookmark=` rows as it does after the panel's delete. A URL no
+saved entry equals is a silent no-op that exits 0. The CLI and listener refuse a missing, blank,
+or control-character URL as their other named commands do. No new setting, key binding, panel
+state, or persisted field is added.
+
+**Approach.**
+
+- `src/ui/handlers/bookmarks.rs`: extract the removal from `delete_bookmark` into a private
+  `remove_bookmark(player: &mut WinampPlayer, url: &str)` that keeps only entries not equal to
+  `url`. Keep `delete_bookmark`'s `bookmarks_open` guard and have it call the helper. Add
+  `pub(in crate::ui) fn delete_bookmark_remote(player: &mut WinampPlayer, url: &str) ->
+  Task<Message>`: trim `url`, return `Task::none()` for an empty remainder, otherwise call the same
+  helper. It never reads or writes `bookmarks_open` or any other panel field, so it works while the
+  panel is closed and leaves an open panel as it is.
+- `src/ui/message.rs`: add `DeleteBookmarkRemote(String)` beside `DeleteBookmark`, documented as the
+  remote-only request to delete a saved stream URL without the panel.
+- `src/ui/mod.rs`: dispatch `Message::DeleteBookmarkRemote(url)` to
+  `handlers::bookmarks::delete_bookmark_remote(player, &url)`.
+- `src/ipc/protocol.rs`: add `Command::DeleteBookmark(String)` after `Bookmarks`; `line()` renders
+  `delete-bookmark <url>`, `message()` returns `Message::DeleteBookmarkRemote(url.clone())`, and
+  `parse_line` routes it through `remainder_argument(trimmed, "delete-bookmark", "URL",
+  Command::DeleteBookmark)` beside `open-list`. Update the whole-remainder command list in that
+  function's comment to name `delete-bookmark`, and its error doc to name the missing-URL and
+  control-character refusal.
+- `src/cli.rs`: add `CliAction::DeleteBookmarkArgument(Option<String>)`, a `--delete-bookmark` arm
+  beside `--bookmarks`, and `delete_bookmark_action` modelled on `play_url_action` (trim; refuse an
+  empty or control-character value; `extra_or`). Add `delete_bookmark_argument_text` in the same
+  two-line shape as `play_url_argument_text`, naming the flag and `URL`, and add a
+  `--delete-bookmark <url>` line to `HELP_TEXT`'s remote block.
+- `src/main.rs`: print `cli::delete_bookmark_argument_text(&value)` for the new `CliAction` variant
+  and exit 2, as the `PlayUrlArgument` arm does.
+- Tests. `src/ipc/tests.rs`: add `Command::DeleteBookmark("https://radio.example/live".to_string())`
+  to `every_command_parses_back_from_its_wire_line`, its mapping assertion to
+  `each_command_maps_to_its_player_message`, and a remainder-parsing test mirroring
+  `an_open_list_line_without_a_name_is_refused`: bare and whitespace-only `delete-bookmark` refuse
+  a missing URL, a URL with a control character refuses, `"  delete-bookmark
+  https://radio.example/live?x=1 \n"` parses to that URL, and `delete-bookmarkx` is unknown. Add
+  `"ok delete-bookmark https://radio.example/live\n"` to the acceptance cases. `src/cli.rs`: add
+  `--delete-bookmark https://radio.example/live` to `remote_flags_parse_to_their_commands`, a
+  trim/refusal test beside `play_url_takes_one_non_empty_url`, the error text's two lines and
+  flag/value spellings, and an `ExtraArgument` case for `["--delete-bookmark", "https://radio.example/live",
+  "extra"]` in `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`; the existing
+  `the_parser_and_help_text_name_the_same_flags` and `the_readme_documents_the_cli_flags` cover
+  the new help and README spellings. `src/ui/tests/bookmarks_tests.rs`:
+  `remote_delete_removes_only_the_matching_url_with_the_panel_closed` saves three URLs, leaves the
+  panel closed, and dispatches `Message::DeleteBookmarkRemote("  https://two.example/stream  ")`,
+  asserting the first and third remain in saved order and the panel is still closed; then dispatches
+  an unknown URL and a whitespace-only one and asserts the list is unchanged; then sends
+  `Message::ToggleTimeDisplay` and asserts the settings snapshot's bookmarks are the shortened list.
+  `remote_delete_keeps_an_open_panel_open_and_its_other_rows` opens the BOOKMARKS panel, dispatches
+  a matching URL, and asserts the panel flag, its other rows, and every unrelated player field are
+  unchanged except the removed entry.
+- Docs. `README.md` and `docs/usage.md` add `--delete-bookmark <url>` to their remote flag runs.
+  `docs/usage.md`'s BOOKMARKS panel prose notes the remote route beside the row's `Delete`: the
+  trimmed URL must equal a saved entry, the other rows keep their order, an unknown URL is a silent
+  no-op, the panel need not be open, and the panel's own state is untouched; its named-argument
+  prose beside `--play-url`/`--open-list` describes the trim, the missing/blank/control refusal, and
+  that the command opens no panel and changes no playback or setting. `docs/invariants.md`
+  `## Stream bookmarks` gets a bullet for `delete_bookmark_remote` sharing `remove_bookmark`
+  (panel untouched and not required open, exact trimmed match, other rows in saved order, unknown
+  or blank no-op) with **Pinned by** entries for the two `remote_delete_*` tests; `## Command line`
+  names the remainder command, its `Message::DeleteBookmarkRemote` mapping, and the
+  missing-URL/control-character refusal beside the `play-url` paragraph.
+
+**Files touched.** `src/ui/handlers/bookmarks.rs`, `src/ui/message.rs`, `src/ui/mod.rs`,
+`src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`, `src/main.rs`,
+`src/ui/tests/bookmarks_tests.rs`, `README.md`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With a running player holding saved bookmarks `https://one.example/live`,
+  `https://two.example/stream`, and `https://three.example/live`, `nostalgia --delete-bookmark
+  " https://two.example/stream "` exits 0; the saved list then holds the first and third in that
+  order; after the next settings write and a relaunch the settings file has no `bookmark=` line for
+  the deleted URL and still has the other two. The command leaves the BOOKMARKS open flag, the Play
+  URL panel and box, playback, volume, selection, view, window, and every setting unchanged.
+- The same command reaches a player whose BOOKMARKS panel is closed, and leaves an open BOOKMARKS
+  panel open with its other rows in saved order.
+- `nostalgia --delete-bookmark https://unknown.example/live` exits 0 and changes no saved bookmark,
+  panel, playback, or setting. `nostalgia --delete-bookmark`, a whitespace-only value, and a
+  control-character URL each print the two-line usage error naming `--delete-bookmark` and exit 2;
+  `nostalgia --delete-bookmark https://radio.example/live extra` reports `extra` as an unexpected
+  argument after `--delete-bookmark` and exits 2; the listener refuses a wire `delete-bookmark`
+  with no URL or one with a control character and accepts `delete-bookmark
+  https://radio.example/live`.
+- `nostalgia --help` lists `--delete-bookmark <url>`, `README.md` and `docs/usage.md` name it, and
+  `make check` passes.
+
+**Size.** One command variant with its line, message, and parse arms, the CLI action and exit arm,
+one small handler helper plus a remote wrapper, four test additions, and doc prose — a few dozen
+lines.
+
 ### Save a stream URL from the command line with `--bookmark <url>` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** A stream URL becomes a saved bookmark only through the Play URL panel's `Bookmark`

@@ -22,14 +22,34 @@ pub(in crate::ui) fn toggle_bookmarks(player: &mut WinampPlayer) -> Task<Message
     restore_window_before(player, Task::none())
 }
 
-/// A BOOKMARKS row's `Delete` button: remove the exact URL from
-/// [`WinampPlayer::bookmarks`], leaving the panel open and every other row in
-/// saved order. A no-op while the panel is closed. The shared save point
-/// writes the shortened list on the next settings change.
+/// Remove every entry equal to `url` from [`WinampPlayer::bookmarks`], leaving
+/// the other rows in saved order. The shared save point writes the shortened
+/// list on the next settings change. Callers decide whether the panel must be
+/// open.
+fn remove_bookmark(player: &mut WinampPlayer, url: &str) {
+    player.bookmarks.retain(|saved| saved != url);
+}
+
+/// A BOOKMARKS row's `Delete` button: remove the exact URL through
+/// [`remove_bookmark`], leaving the panel open and every other row in saved
+/// order. A no-op while the panel is closed.
 pub(in crate::ui) fn delete_bookmark(player: &mut WinampPlayer, url: String) -> Task<Message> {
     if !player.bookmarks_open {
         return Task::none();
     }
-    player.bookmarks.retain(|saved| saved != &url);
+    remove_bookmark(player, &url);
+    Task::none()
+}
+
+/// The remote `delete-bookmark` command: remove the trimmed URL through
+/// [`remove_bookmark`] without reading or touching the BOOKMARKS panel, so it
+/// works while the panel is closed and leaves an open panel open. A blank URL
+/// is a silent no-op.
+pub(in crate::ui) fn delete_bookmark_remote(player: &mut WinampPlayer, url: &str) -> Task<Message> {
+    let url = url.trim();
+    if url.is_empty() {
+        return Task::none();
+    }
+    remove_bookmark(player, url);
     Task::none()
 }

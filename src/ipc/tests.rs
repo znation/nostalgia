@@ -41,6 +41,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::JumpFile,
         Command::About,
         Command::Bookmarks,
+        Command::DeleteBookmark("https://radio.example/live".to_string()),
         Command::Repeat,
         Command::Shuffle,
         Command::StopAfterCurrent,
@@ -207,6 +208,11 @@ fn each_command_maps_to_its_player_message() {
         Command::Bookmarks.message(),
         Message::ToggleBookmarks
     ));
+    let url = "https://radio.example/live".to_string();
+    match Command::DeleteBookmark(url.clone()).message() {
+        Message::DeleteBookmarkRemote(selected) => assert_eq!(selected, url),
+        other => panic!("delete-bookmark mapped to {other:?}"),
+    }
     assert!(matches!(Command::Repeat.message(), Message::ToggleRepeat));
     assert!(matches!(Command::Shuffle.message(), Message::ToggleShuffle));
     assert!(matches!(
@@ -566,6 +572,46 @@ fn an_open_list_line_without_a_name_is_refused() {
     assert_eq!(
         parse_line("open-listx"),
         Err("unknown command \"open-listx\"".to_string())
+    );
+}
+
+// `delete-bookmark` takes the whole remainder as the URL, trimmed, so a URL
+// with spaces or a query survives; a bare or blank one is refused rather than
+// deleting nothing, and a control character would split the line.
+#[test]
+fn a_delete_bookmark_line_without_a_url_is_refused() {
+    for line in [
+        "delete-bookmark",
+        "delete-bookmark   ",
+        "delete-bookmark\t\r\n",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("delete-bookmark needs a URL".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "delete-bookmark https://radio.example/\tlive",
+        "delete-bookmark https://radio.example/\rlive",
+        "delete-bookmark https://radio.example/\u{7f}live",
+        "delete-bookmark https://radio.example/\0live",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("delete-bookmark takes a URL with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  delete-bookmark  https://radio.example/live?x=1 \n"),
+        Ok(Command::DeleteBookmark(
+            "https://radio.example/live?x=1".to_string()
+        ))
+    );
+    assert_eq!(
+        parse_line("delete-bookmarkx"),
+        Err("unknown command \"delete-bookmarkx\"".to_string())
     );
 }
 
@@ -1029,6 +1075,13 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok jump-file\n", &Command::JumpFile), None);
     assert_eq!(refusal("ok about\n", &Command::About), None);
     assert_eq!(refusal("ok bookmarks\n", &Command::Bookmarks), None);
+    assert_eq!(
+        refusal(
+            "ok delete-bookmark https://radio.example/live\n",
+            &Command::DeleteBookmark("https://radio.example/live".to_string())
+        ),
+        None
+    );
     assert_eq!(refusal("ok save-list\n", &Command::SaveList), None);
     assert_eq!(refusal("ok save-preset\n", &Command::SavePreset), None);
     assert_eq!(

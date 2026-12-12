@@ -47,6 +47,10 @@ pub enum CliAction {
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
     BookmarkArgument(Option<String>),
+    /// `--delete-bookmark` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed, lossily
+    /// rendered, or `None` when the flag ended the line.
+    DeleteBookmarkArgument(Option<String>),
     /// `--open-list` without a value, or with a whitespace-only or
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
@@ -129,6 +133,7 @@ Remote control (sent to the running player):
   --view <all-songs|all-albums|recently-added|recently-played|playlists|genres|years|composers>
   --file-info, --preferences
   --jump-time, --jump-file, --about, --bookmarks
+  --delete-bookmark <url>
   --repeat, --shuffle, --always-on-top
   --stop-after-current, --manual-advance
   --time-display, --autoscroll
@@ -219,6 +224,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--jump-file" => CliAction::Remote(Command::JumpFile),
         "--about" => CliAction::Remote(Command::About),
         "--bookmarks" => CliAction::Remote(Command::Bookmarks),
+        "--delete-bookmark" => return delete_bookmark_action(&first, args),
         "--repeat" => CliAction::Remote(Command::Repeat),
         "--shuffle" => CliAction::Remote(Command::Shuffle),
         "--stop-after-current" => CliAction::Remote(Command::StopAfterCurrent),
@@ -436,6 +442,23 @@ fn bookmark_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliA
     )
 }
 
+/// Parses `--delete-bookmark` and the argument after it: a non-blank value with
+/// no control character is a [`CliAction::Remote`] delete-bookmark command
+/// carrying the URL with its surrounding whitespace trimmed, a missing,
+/// whitespace-only, or control-character-bearing value is
+/// [`CliAction::DeleteBookmarkArgument`], and an argument after the URL is the
+/// same extra-argument error every other flag reports. The trim matches the
+/// socket parser and the handler, both of which also trim, so the listener's
+/// `ok` echo names the same URL the client sent; a control character inside
+/// the trimmed value is refused because the socket protocol carries one
+/// command per line.
+fn delete_bookmark_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let url = match trimmed_remote_argument(&mut args) {
+        Ok(url) => url,
+        Err(value) => return CliAction::DeleteBookmarkArgument(value),
+    };
+    extra_or(flag, args, CliAction::Remote(Command::DeleteBookmark(url)))
+}
 /// Parses `--open-list` and the argument after it: a non-blank value with no
 /// control character is a [`CliAction::Remote`] open-list command carrying the
 /// saved list name with its surrounding whitespace trimmed, a missing,
@@ -675,6 +698,16 @@ pub fn bookmark_argument_text(value: &Option<String>) -> String {
     }
 }
 
+/// The two-line error printed for `--delete-bookmark` without a usable URL,
+/// with its typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn delete_bookmark_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--delete-bookmark needs a URL"),
+        Some(value) => error_text(&format!(
+            "--delete-bookmark takes one non-blank URL with no control characters, not {value:?}"
+        )),
+    }
+}
 /// The two-line error printed for `--open-list` without a usable saved list
 /// name, with its typed value `Debug`-escaped like `volume_argument_text`'s.
 pub fn open_list_argument_text(value: &Option<String>) -> String {
@@ -1219,6 +1252,12 @@ mod tests {
             run(&["--bookmark", "https://radio.example/live"]),
             CliAction::Remote(Command::Bookmark("https://radio.example/live".to_string()))
         );
+        assert_eq!(
+            run(&["--delete-bookmark", "https://radio.example/live"]),
+            CliAction::Remote(Command::DeleteBookmark(
+                "https://radio.example/live".to_string()
+            ))
+        );
         assert_eq!(run(&["--repeat"]), CliAction::Remote(Command::Repeat));
         assert_eq!(run(&["--shuffle"]), CliAction::Remote(Command::Shuffle));
         assert_eq!(
@@ -1415,6 +1454,39 @@ mod tests {
             assert_eq!(
                 run(&["--play-url", value]),
                 CliAction::PlayUrlArgument(Some(value.to_string())),
+                "{value:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn delete_bookmark_takes_one_non_empty_url() {
+        assert_eq!(
+            run(&["--delete-bookmark", "  https://radio.example/live  "]),
+            CliAction::Remote(Command::DeleteBookmark(
+                "https://radio.example/live".to_string()
+            ))
+        );
+        assert_eq!(
+            run(&["--delete-bookmark"]),
+            CliAction::DeleteBookmarkArgument(None)
+        );
+        for value in ["", "   ", "\t"] {
+            assert_eq!(
+                run(&["--delete-bookmark", value]),
+                CliAction::DeleteBookmarkArgument(Some(value.to_string())),
+                "{value:?}"
+            );
+        }
+        for value in [
+            "https://radio.example/a\nb",
+            "https://radio.example/a\rb",
+            "https://radio.example/a\tb",
+            "https://radio.example/a\u{7f}b",
+        ] {
+            assert_eq!(
+                run(&["--delete-bookmark", value]),
+                CliAction::DeleteBookmarkArgument(Some(value.to_string())),
                 "{value:?}"
             );
         }
@@ -1720,6 +1792,17 @@ mod tests {
         assert!(missing.contains("URL"));
         let refused = bookmark_argument_text(&Some("   ".to_string()));
         assert!(refused.contains("--bookmark"));
+        assert!(refused.contains("\"   \""), "{refused}");
+        assert_eq!(refused.lines().count(), 2);
+    }
+
+    #[test]
+    fn delete_bookmark_argument_text_names_the_rule_and_the_typed_value() {
+        let missing = delete_bookmark_argument_text(&None);
+        assert!(missing.contains("--delete-bookmark"));
+        assert!(missing.contains("URL"));
+        let refused = delete_bookmark_argument_text(&Some("   ".to_string()));
+        assert!(refused.contains("--delete-bookmark"));
         assert!(refused.contains("\"   \""), "{refused}");
         assert_eq!(refused.lines().count(), 2);
     }
@@ -2172,6 +2255,13 @@ mod tests {
             CliAction::ExtraArgument {
                 flag: "--bookmarks".into(),
                 extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--delete-bookmark", "https://radio.example/live", "extra"]),
+            CliAction::ExtraArgument {
+                flag: "--delete-bookmark".into(),
+                extra: "extra".into(),
             }
         );
         assert_eq!(

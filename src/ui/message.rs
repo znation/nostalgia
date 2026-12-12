@@ -1004,6 +1004,12 @@ pub(crate) enum Message {
     // from the saved stream list, leaving the panel open and the other rows in
     // order. No-op while the panel is closed.
     DeleteBookmark(String),
+    // A remote-control delete-bookmark command: removes the trimmed URL from
+    // the saved stream list without opening or reading the BOOKMARKS panel, so
+    // it works while the panel is closed and leaves an open panel open. The
+    // other saved URLs keep their order, an unknown or blank URL changes
+    // nothing, and the shared save point persists the shortened list.
+    DeleteBookmarkRemote(String),
     // One settled `play_url` call: on `Ok` a current play closes the panel and
     // clears the box, and the URL the call played becomes the last-played URL;
     // on `Err` the panel stays open with the error's text as its inline note,

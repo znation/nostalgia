@@ -157,6 +157,89 @@ fn deleting_a_bookmark_removes_only_that_url_and_persists() {
     assert_eq!(last.bookmarks(), &[urls[0].clone(), urls[2].clone()]);
 }
 
+// The remote delete works while the panel is closed, removes only the trimmed
+// matching URL, ignores an unknown or blank URL, and the next save carries the
+// shortened list.
+#[test]
+fn remote_delete_removes_only_the_matching_url_with_the_panel_closed() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    let urls = vec![
+        "https://one.example/live".to_string(),
+        "https://two.example/stream".to_string(),
+        "https://three.example/live".to_string(),
+    ];
+    player.bookmarks = urls.clone();
+    assert!(!player.bookmarks_open, "the panel starts closed");
+
+    let _ = update(
+        &mut player,
+        Message::DeleteBookmarkRemote("  https://two.example/stream  ".to_string()),
+    );
+
+    assert!(!player.bookmarks_open, "the remote delete opens no panel");
+    assert_eq!(
+        player.bookmarks,
+        vec![urls[0].clone(), urls[2].clone()],
+        "only the matching URL is removed, in saved order"
+    );
+
+    let _ = update(
+        &mut player,
+        Message::DeleteBookmarkRemote("https://unknown.example/live".to_string()),
+    );
+    assert_eq!(player.bookmarks, vec![urls[0].clone(), urls[2].clone()]);
+
+    let _ = update(
+        &mut player,
+        Message::DeleteBookmarkRemote("   ".to_string()),
+    );
+    assert_eq!(player.bookmarks, vec![urls[0].clone(), urls[2].clone()]);
+
+    let _ = update(&mut player, Message::ToggleTimeDisplay);
+    let snapshots = store.snapshots();
+    let last = snapshots.last().expect("the save point wrote a snapshot");
+    assert_eq!(last.bookmarks(), &[urls[0].clone(), urls[2].clone()]);
+}
+
+// The remote delete leaves an open BOOKMARKS panel open with its other rows in
+// saved order, and touches neither the Play URL panel nor the last-played URL.
+#[test]
+fn remote_delete_keeps_an_open_panel_open_and_its_other_rows() {
+    let (mut player, _state) = test_player();
+    let urls = vec![
+        "https://one.example/live".to_string(),
+        "https://two.example/stream".to_string(),
+        "https://three.example/live".to_string(),
+    ];
+    player.bookmarks = urls.clone();
+    player.last_play_url = Some("https://last.example/live".to_string());
+    let _ = update(&mut player, Message::ToggleBookmarks);
+    assert!(player.bookmarks_open);
+
+    let _ = update(
+        &mut player,
+        Message::DeleteBookmarkRemote("https://two.example/stream".to_string()),
+    );
+
+    assert!(player.bookmarks_open, "an open panel stays open");
+    assert_eq!(
+        player.bookmarks,
+        vec![urls[0].clone(), urls[2].clone()],
+        "the other rows keep their saved order"
+    );
+    assert!(
+        !player.play_url_open,
+        "the remote delete opens no Play URL panel"
+    );
+    assert_eq!(
+        player.last_play_url.as_deref(),
+        Some("https://last.example/live"),
+        "the remote delete changes no playback memory"
+    );
+}
+
 // The OPTIONS row sits directly after Play URL and publishes the panel's own
 // toggle.
 #[test]

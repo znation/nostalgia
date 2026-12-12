@@ -127,6 +127,10 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::bookmark_argument_text(&value));
             std::process::exit(2);
         }
+        cli::CliAction::DeleteBookmarkArgument(value) => {
+            eprintln!("{}", cli::delete_bookmark_argument_text(&value));
+            std::process::exit(2);
+        }
         cli::CliAction::OpenListArgument(value) => {
             eprintln!("{}", cli::open_list_argument_text(&value));
             std::process::exit(2);

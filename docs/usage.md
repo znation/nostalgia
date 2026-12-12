@@ -414,7 +414,9 @@ plays that URL through the same Play URL route a typed URL takes: a successful p
 panels and becomes the remembered last URL, while a refused URL leaves the Play URL panel open
 with the same inline report. Each row's `Delete` removes only that URL and keeps the panel open
 with the other rows in order; an empty list reads `No bookmarks`; and `Close`, a click on the
-backdrop, or Escape closes it. Ctrl+D closes and opens the panel like the OPTIONS row (the
+backdrop, or Escape closes it. The remote `--delete-bookmark <url>` removes a saved URL without
+opening the panel: the trimmed URL must equal a saved entry, the other rows keep their order, an
+unknown URL is a silent no-op, and the panel's own open or closed state is untouched. Ctrl+D closes and opens the panel like the OPTIONS row (the
 configurable `bookmarks` action; Nostalgia's own binding). The panel is not saved, so a relaunch
 does not reopen it.
 The OPTIONS menu's `Preferences...` row
@@ -859,7 +861,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--move-selection-down`, `--open-selected`,
 `--open-browse-context`, `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`,
 `--scroll-page-down`, `--view <name>`, `--preferences`,
-`--jump-time`, `--jump-file`, `--about`, `--bookmarks`, `--repeat`,
+`--jump-time`, `--jump-file`, `--about`, `--bookmarks`, `--delete-bookmark <url>`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--volume-up`, `--volume-down`,
 `--balance <0-100>`, `--balance-left`, `--balance-right`,
@@ -1086,7 +1088,16 @@ a quoted URL with padding reaches the player as the URL itself. `--bookmark` nee
 with no control characters, like `--play-url`: a missing
 or whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument, prints the same usage
-error and exits with status 2 without contacting the player; surrounding whitespace is trimmed. `--search` and
+error and exits with status 2 without contacting the player; surrounding whitespace is trimmed. `--delete-bookmark` needs one
+non-blank URL with no control characters: a missing or whitespace-only value, a value with an
+embedded control character such as a newline (the socket carries one command per line), or a value
+followed by an extra argument prints the same usage error and exits with status 2 without
+contacting the player; surrounding whitespace is trimmed, so a quoted URL with padding matches a
+saved URL as itself. The `delete-bookmark` command removes only a saved URL equal to the trimmed
+argument and keeps the other saved URLs in order; it opens no panel and changes no playback or
+setting, so it works whether or not the BOOKMARKS panel is open, an unknown URL is a silent no-op
+that exits 0, and the shortened list persists as `bookmark=` rows at the next settings write.
+`--search` and
 `--catalog-search` each need one non-blank query with no control characters: a missing or
 whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument prints the same usage

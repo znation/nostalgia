@@ -4681,6 +4681,11 @@ and `Preferences...`) publishes `Message::ToggleBookmarks`, flipping a transient
   play-refused, or already-saved URL changes nothing. Unlike the button it reads and writes no
   panel flag or note, plays nothing, records no last-played URL, and schedules no work, so it
   works with any panel open or closed.
+- `handlers::bookmarks::delete_bookmark_remote` trims the remote command's URL and, when it is
+  non-blank, removes matching entries through the same `remove_bookmark` helper `delete_bookmark`
+  uses. It never reads or writes `bookmarks_open` or another panel field, so it works while the
+  panel is closed and leaves an open panel open; the other saved URLs keep their order, an unknown
+  or blank URL is a silent no-op, and the shared save point persists the shortened list.
 - A pressed play row takes the remote Play URL route: `handlers::play_url::play_url_remote` closes
   the Bookmarks panel with the other transient panels, opens the Play URL panel seeded with the URL,
   and submits it, so a successful play closes the panel and records the URL as
@@ -4693,10 +4698,11 @@ and `Preferences...`) publishes `Message::ToggleBookmarks`, flipping a transient
   Track) publishes the same `Message::ToggleBookmarks`, so it opens and closes the panel through
   exactly the handler the OPTIONS row uses.
 
-**Enforced by.** `handlers::bookmarks::{toggle_bookmarks, delete_bookmark}`;
+**Enforced by.** `handlers::bookmarks::{toggle_bookmarks, delete_bookmark,
+delete_bookmark_remote}`;
 `handlers::play_url::bookmark_stream_url`;
 `views::bookmarks::{view_bookmarks_overlay, bookmark_label}`; `Message::{ToggleBookmarks,
-DeleteBookmark, BookmarkStreamUrl}`; `WinampPlayer::bookmarks_open`; `OptionsRow::Bookmarks`; the `bookmarks` entry of
+DeleteBookmark, BookmarkStreamUrl, DeleteBookmarkRemote}`; `WinampPlayer::bookmarks_open`; `OptionsRow::Bookmarks`; the `bookmarks` entry of
 `ACTIONS` in `src/settings/keymap.rs` and `action_message` in `src/ui/shortcuts.rs`; and the overlay
 assembly in `src/ui/screen/overlay.rs`.
 
@@ -4708,6 +4714,8 @@ assembly in `src/ui/screen/overlay.rs`.
 - `opening_bookmarks_closes_other_panels_and_restores_a_shaded_window` (in `src/ui/tests/bookmarks_tests.rs`)
 - `the_bookmarks_panel_lists_every_saved_url_and_an_empty_note` (in `src/ui/tests/bookmarks_tests.rs`)
 - `deleting_a_bookmark_removes_only_that_url_and_persists` (in `src/ui/tests/bookmarks_tests.rs`)
+- `remote_delete_removes_only_the_matching_url_with_the_panel_closed` (in `src/ui/tests/bookmarks_tests.rs`)
+- `remote_delete_keeps_an_open_panel_open_and_its_other_rows` (in `src/ui/tests/bookmarks_tests.rs`)
 - `playing_a_bookmark_row_publishes_play_url_remote` (in `src/ui/tests/bookmarks_tests.rs`)
 - `options_row_for_bookmarks_maps_to_toggle_bookmarks` (in `src/ui/tests/bookmarks_tests.rs`)
 - `bookmarks_is_closed_on_a_fresh_player` (in `src/ui/tests/bookmarks_tests.rs`)
@@ -5611,7 +5619,20 @@ URL panel's `Bookmark` button, so a blank, play-refused, or already-saved URL ch
 no panel opens and nothing plays. `--bookmark` takes one non-blank URL with surrounding whitespace
 trimmed and no control character (matching `parse_line` and the save core): a missing or
 whitespace-only value, a value containing a control character, or a value followed by an extra
-argument exits with status 2 before the socket is resolved. The `open-list` command carries a
+argument exits with status 2 before the socket is resolved. The `delete-bookmark` command
+carries a URL the same way: `parse_line` takes the whole trimmed remainder as the URL, so a URL's
+punctuation and inner spaces survive, while a bare or blank `delete-bookmark`, or a URL containing a
+control character, is refused with `delete-bookmark needs a URL` / `delete-bookmark takes a URL with
+no control characters`. Its wire line is `delete-bookmark <url>` and it maps to
+`Message::DeleteBookmarkRemote(url)`, whose handler
+`handlers::bookmarks::delete_bookmark_remote` removes only saved entries equal to the trimmed URL
+through the same helper as the BOOKMARKS row's `Delete`, so the other URLs keep their order and the
+shortened list persists; it neither reads nor changes the panel flag, so it works while the panel is
+closed and leaves an open panel open, and an unknown URL is a silent no-op. `--delete-bookmark`
+takes one non-blank URL with surrounding whitespace trimmed and no control character (matching
+`parse_line` and the handler): a missing or whitespace-only value, a value containing a control
+character, or a value followed by an extra argument exits with status 2 before the socket is
+resolved. The `open-list` command carries a
 saved list's name: `parse_line` handles that name before the whitespace split and takes the whole
 trimmed remainder, so a name's own spaces and punctuation survive, while a bare or blank
 `open-list`, or a name containing a control character, is refused with `open-list needs a saved

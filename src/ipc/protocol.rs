@@ -125,6 +125,10 @@ pub enum Command {
     /// panel, plays nothing, records no last-played URL, and changes no setting
     /// beyond the saved list.
     Bookmark(String),
+    /// Remove a saved stream URL from the stream bookmark list without opening
+    /// the BOOKMARKS panel, like its row's `Delete` but usable while the panel
+    /// is closed.
+    DeleteBookmark(String),
     /// Toggle the Repeat flag, like the transport button and its key.
     Repeat,
     /// Toggle the Shuffle flag, like the transport button and its key.
@@ -407,6 +411,7 @@ impl Command {
             Self::About => "about".to_string(),
             Self::Bookmarks => "bookmarks".to_string(),
             Self::Bookmark(url) => format!("bookmark {url}"),
+            Self::DeleteBookmark(url) => format!("delete-bookmark {url}"),
             Self::Repeat => "repeat".to_string(),
             Self::Shuffle => "shuffle".to_string(),
             Self::StopAfterCurrent => "stop-after-current".to_string(),
@@ -522,6 +527,7 @@ impl Command {
             Self::About => Message::ToggleAbout,
             Self::Bookmarks => Message::ToggleBookmarks,
             Self::Bookmark(url) => Message::BookmarkStreamUrl(url.clone()),
+            Self::DeleteBookmark(url) => Message::DeleteBookmarkRemote(url.clone()),
             Self::Repeat => Message::ToggleRepeat,
             Self::Shuffle => Message::ToggleShuffle,
             Self::StopAfterCurrent => Message::ToggleStopAfterCurrent,
@@ -592,10 +598,10 @@ impl Command {
 }
 
 /// Parses one command whose value is the whole remainder of the line after
-/// `name`, trimmed: `play-url`'s and `bookmark`'s URL, `search`'s and
-/// `catalog-search`'s query, and `open-list`'s, `add-to-list`'s, and
-/// `rename-list`'s saved-list names all carry spaces and punctuation, so they
-/// cannot use the one-word grammar [`parse_line`] applies to the other
+/// `name`, trimmed: `play-url`'s, `bookmark`'s, and `delete-bookmark`'s URL,
+/// `search`'s and `catalog-search`'s query, and `open-list`'s, `add-to-list`'s,
+/// and `rename-list`'s saved-list names all carry spaces and punctuation, so
+/// they cannot use the one-word grammar [`parse_line`] applies to the other
 /// commands.
 ///
 /// Returns `None` when `trimmed` does not start with `name`, or when the text
@@ -636,10 +642,10 @@ fn remainder_argument(
 /// [`MIN_FADE_OUT_SECS`] to [`MAX_FADE_OUT_SECS`], for
 /// [`Command::Visualizer`] one of the three mode words, for [`Command::View`]
 /// one of the eight root-view words, and for
-/// [`Command::PlayUrl`], [`Command::Bookmark`], [`Command::Search`],
-/// [`Command::CatalogSearch`], [`Command::OpenList`], [`Command::RenameList`],
-/// [`Command::DeletePreset`], [`Command::EqPreset`], and [`Command::AddToList`]
-/// the whole remainder of the line after the name,
+/// [`Command::PlayUrl`], [`Command::Bookmark`], [`Command::DeleteBookmark`],
+/// [`Command::Search`], [`Command::CatalogSearch`], [`Command::OpenList`],
+/// [`Command::RenameList`], [`Command::DeletePreset`], [`Command::EqPreset`],
+/// and [`Command::AddToList`] the whole remainder of the line after the name,
 /// trimmed, so a URL's, query's, saved-list name's, or preset name's own spaces
 /// and punctuation survive. The panel commands
 /// [`Command::EqualizerPanel`] and [`Command::LibraryPanel`],
@@ -673,10 +679,11 @@ fn remainder_argument(
 /// # Errors
 ///
 /// Returns the reason the line is not a command, ready to send back to the
-/// client: an empty line, an unknown command name, a `play-url` or `bookmark`
-/// with no URL or a URL containing a control character, an `open-list`,
-/// `rename-list`, `add-to-list`, or `delete-preset` with no name or a name
-/// containing a control character, an `eq-preset` with no preset name or a name
+/// client: an empty line, an unknown command name, a `play-url`, `bookmark`, or
+/// `delete-bookmark` with no URL or a URL containing a control character, an
+/// `open-list`, `rename-list`, `add-to-list`, or `delete-preset` with no name or
+/// a name containing a control character, an `eq-preset` with no preset name or
+/// a name
 /// containing a control character, a `search` or `catalog-search` with no
 /// query or a query containing a control character, a volume or balance level that is not
 /// a whole number from 0 to 100, a seek position that is not a non-negative
@@ -709,6 +716,11 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
     }
     if let Some(result) =
         remainder_argument(trimmed, "open-list", "saved list name", Command::OpenList)
+    {
+        return result;
+    }
+    if let Some(result) =
+        remainder_argument(trimmed, "delete-bookmark", "URL", Command::DeleteBookmark)
     {
         return result;
     }
