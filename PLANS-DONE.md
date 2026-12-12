@@ -5,6 +5,91 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the window docking tests out of `window_tests.rs` into a focused `window_dock_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/window_tests.rs` (2,206 lines) mixes window ids and levels, position
+save/restore, minimized and fullscreen move handling, launch clamps, title-bar actions, close
+and quit waits, and the docking of secondary windows to the main window. The docking subject is
+one contiguous block: two pure `snap_to_main` pins and six `window_move_checked` docking tests.
+Move it verbatim, with the one helper only it calls, into a focused module beside
+`window_tests.rs` so the snap geometry and dock rules read in one place. No production code and
+no test-body changes.
+
+**Approach and files.**
+
+- `src/ui/tests/window_tests.rs`: cut the one contiguous block from the `#[test]` immediately
+  above `fn snap_to_main_docks_each_side_at_the_distance_boundary` through the closing brace of
+  `fn a_fullscreen_visualization_move_is_not_snapped`, which is immediately followed by the
+  `#[test]` above `fn main_window_position_resolved_adopts_only_the_current_epoch`. The block
+  holds these eight tests in source order:
+  `snap_to_main_docks_each_side_at_the_distance_boundary`,
+  `snap_to_main_leaves_a_point_just_beyond_the_distance_alone`,
+  `a_near_playlist_window_docks_and_schedules_a_move`,
+  `a_far_playlist_window_keeps_the_reported_point`,
+  `a_shaded_playlist_window_docks_by_its_strip_height`,
+  `a_shaded_main_window_is_a_14px_strip_for_docking`,
+  `a_windowed_visualization_move_docks_to_the_main_window`, and
+  `a_fullscreen_visualization_move_is_not_snapped`.
+- Also cut the `window_moves` helper from later in `window_tests.rs` — its doc comment begins
+  "The window moves a handler scheduled, drained to the stream's end" — because only four of the
+  moved tests call it and no remaining test in `window_tests.rs` does. It uses only
+  `await_or_timeout`, `TASK_TIMEOUT`, `iced_runtime`, `Task`, and `Message`, all reached through
+  `use super::*;`.
+- New `src/ui/tests/window_dock_tests.rs`: a `//!` doc naming the coverage (the pure
+  `snap_to_main` boundary on each side, playlist and windowed-visualization docking with the
+  scheduled flush move, shaded strip heights, and a fullscreen visualization move staying
+  unsnapped and unsaved), then `use super::*;`, the moved `window_moves` helper, then the eight
+  tests verbatim in source order. `player_with_window_id`, `update`, `Message`, `Task`, and
+  `iced_runtime::task::into_stream` resolve through `use super::*;` exactly as they do in
+  `window_tests.rs`; the block's `crate::ui::handlers::window::{WINDOW_SNAP_DISTANCE,
+  snap_to_main}` paths are already fully qualified. The new file needs no further import.
+- `src/ui/tests/mod.rs`: register `mod window_dock_tests;` immediately before `mod window_tests;`
+  in the alphabetical list.
+- `docs/invariants.md`: retarget the eight `**Pinned by.**` lines in the `## Window docking`
+  section that name a moved test from `(in `src/ui/tests/window_tests.rs`)` to
+  `(in `src/ui/tests/window_dock_tests.rs`)`: the two `snap_to_main_…` tests, the three
+  playlist-dock tests, and the three visualization-dock tests. The remaining three pins in that
+  section (`window_moved_stores_the_playlist_and_main_positions_independently`,
+  `main_window_position_resolved_adopts_only_the_current_epoch`, and
+  `window_id_resolved_queries_the_main_window_position`) stay and keep citing `window_tests.rs`.
+  The guarantee prose names functions, not this file, so no prose changes.
+
+**Files touched.** `src/ui/tests/window_tests.rs`, `src/ui/tests/window_dock_tests.rs`,
+`src/ui/tests/mod.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/window_tests.rs` defines none of the eight listed tests and no `window_moves`,
+  and `src/ui/tests/window_dock_tests.rs` defines all eight tests and `window_moves` with their
+  comments, `#[test]` attributes, names, inputs, and assertions unchanged; the diff removes
+  nothing else from `window_tests.rs`.
+- Test discovery lists the eight tests under `ui::tests::window_dock_tests`;
+  `make test-one TEST=window_dock` runs all eight and passes; the suite stays green.
+- Behavior is unchanged: `snap_to_main` docks a 550×320 window flush to the main window's right,
+  left, bottom, and top edges when its near edge is exactly `WINDOW_SNAP_DISTANCE` away and
+  leaves the point alone one pixel beyond; a near playlist move stores and schedules the flush
+  point while a far one stores its reported point and schedules nothing; a shaded playlist docks
+  at y=186 against a main window at y=200, a shaded main docks a playlist at y=214 against the
+  same point, a windowed visualization docks to the main window, and a fullscreen visualization
+  move stores no position and schedules no action.
+- Every pinned-by line naming a moved test in `docs/invariants.md` cites
+  `src/ui/tests/window_dock_tests.rs`, so the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/ui/tests/` for `window_dock`, `window_moves`, and the eight test
+names: no such module or split exists. `PLANS-DONE.md` mentions `snap_to_main` only as the
+production helper a past feature added, not as a test move. The waiting plans touch
+`save_list_tests.rs`, `add_to_list_tests.rs`, and `browse_context_tests.rs`; the read-guards split
+that just merged touched `src/settings/file_store/tests.rs`. None touches `window_tests.rs`, so
+this split runs alongside them. Out of scope: production code, the position save/restore,
+minimized-move, fullscreen-move, launch-clamp, title-bar, and close/quit blocks of
+`window_tests.rs`, and the three docking pins that stay behind.
+
+**Size.** Eight tests plus one helper (about 200 lines) moved verbatim, one module registration,
+one module doc, and eight documentation retargets — no production code and no test logic.
+
 ### Move the remote album and artist append tests out of `browse_context_tests.rs` into a focused `browse_context_remote_append_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/browse_context_tests.rs` (2,679 lines) mixes the menu's right-press and

@@ -2743,14 +2743,14 @@ window's `size`.
 
 **Pinned by.**
 
-- `snap_to_main_docks_each_side_at_the_distance_boundary` (in `src/ui/tests/window_tests.rs`)
-- `snap_to_main_leaves_a_point_just_beyond_the_distance_alone` (in `src/ui/tests/window_tests.rs`)
-- `a_near_playlist_window_docks_and_schedules_a_move` (in `src/ui/tests/window_tests.rs`)
-- `a_far_playlist_window_keeps_the_reported_point` (in `src/ui/tests/window_tests.rs`)
-- `a_shaded_playlist_window_docks_by_its_strip_height` (in `src/ui/tests/window_tests.rs`)
-- `a_shaded_main_window_is_a_14px_strip_for_docking` (in `src/ui/tests/window_tests.rs`)
-- `a_windowed_visualization_move_docks_to_the_main_window` (in `src/ui/tests/window_tests.rs`)
-- `a_fullscreen_visualization_move_is_not_snapped` (in `src/ui/tests/window_tests.rs`)
+- `snap_to_main_docks_each_side_at_the_distance_boundary` (in `src/ui/tests/window_dock_tests.rs`)
+- `snap_to_main_leaves_a_point_just_beyond_the_distance_alone` (in `src/ui/tests/window_dock_tests.rs`)
+- `a_near_playlist_window_docks_and_schedules_a_move` (in `src/ui/tests/window_dock_tests.rs`)
+- `a_far_playlist_window_keeps_the_reported_point` (in `src/ui/tests/window_dock_tests.rs`)
+- `a_shaded_playlist_window_docks_by_its_strip_height` (in `src/ui/tests/window_dock_tests.rs`)
+- `a_shaded_main_window_is_a_14px_strip_for_docking` (in `src/ui/tests/window_dock_tests.rs`)
+- `a_windowed_visualization_move_docks_to_the_main_window` (in `src/ui/tests/window_dock_tests.rs`)
+- `a_fullscreen_visualization_move_is_not_snapped` (in `src/ui/tests/window_dock_tests.rs`)
 - `window_moved_stores_the_playlist_and_main_positions_independently` (in `src/ui/tests/window_tests.rs`)
 - `main_window_position_resolved_adopts_only_the_current_epoch` (in `src/ui/tests/window_tests.rs`)
 - `window_id_resolved_queries_the_main_window_position` (in `src/ui/tests/window_tests.rs`)
