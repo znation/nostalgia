@@ -26,6 +26,117 @@ together was one run's worth of re-derived assertions too many). They cross-refe
 parts 2–4 each scope whole controls — a control's face, size and glyphs never land in
 different parts, so nothing is left half-converted between merges.
 
+### Add the right-clicked album's songs to a saved list with an `Add album to list` context row (planned 2026-12-12 by the plan role)
+
+**Goal.** On the three album levels the context menu offers `Play album`, but there is no way to
+append the album's songs to a saved list without opening the album and using the song list's
+`Add all to list`. Add an `Add album to list` row directly after `Play album` on `Albums`, `All
+Albums`, and `Recently Added`, drawn only while at least one saved list exists (the same gate the
+song levels' `Add to list` and `Add all to list` use). Choosing it loads that row's album into the
+`Songs` view exactly as `Play album`'s fetch does, but instead of starting row 0 it opens the `ADD
+TO LIST` panel carrying every fetched song id in album order, with the name box empty and
+focused. Submitting the name of a saved list appends those ids in that order (a duplicate id adds
+another copy), closes the panel, and, when signed in and the list is mirrored, sends one bulk
+Apple Music append; a signed-out player or an unmirrored list sends no request. It starts no
+playback and changes no setting until the submit. With no selected row, a loading or failed album
+list, an album with no songs, or a reply that lands after Back or another view, nothing opens and
+nothing is appended; a failed album fetch shows the usual `Songs` failure. The row is absent while
+no saved list exists.
+
+**Approach.**
+
+- `src/ui/message/context.rs`: add `BrowseContextAction::AddAlbumToList`, documented as the album
+  levels' append row: it publishes `Message::AddAlbumToListSelected`, is drawn only while saved
+  lists exist, and never plays.
+- `src/ui/handlers/browse/context.rs`: in `context_rows_for`, inside the existing
+  `rows_are_albums` branch, push `Add album to list` directly after `Play album` when
+  `saved_lists_exist`; extend the function's doc. Map `AddAlbumToList =>
+  Message::AddAlbumToListSelected` in `browse_context_action`.
+- `src/ui/message.rs`: add `AddAlbumToListSelected` beside `PlayAlbumSelected`, documented as the
+  album fetch that ends in the `ADD TO LIST` panel instead of playback (three album levels, a
+  selected row, a no-op elsewhere or with no selection); add `AlbumSongsToAddLoaded(Vec<Song>)`
+  beside `AlbumPlaybackLoaded`, documented as the append fetch's reply that stores the album's
+  songs and opens the panel for them, applied only while the Songs view shows and the songs list
+  still holds the request's generation.
+- `src/ui/handlers/browse/selection.rs`: replace `album_songs`'s `play_first: bool` with an
+  `AlbumOutcome` enum (`Open`, `Play`, `AppendToList`) that picks `SongsLoaded`,
+  `AlbumPlaybackLoaded`, or `AlbumSongsToAddLoaded`; `album_selected` passes `Open` and
+  `play_selected_album` passes `Play`. Add `add_selected_album_to_list(player)` shaped like
+  `play_selected_album` (the same three-view selection match) passing `AppendToList`, so it keeps
+  `songs_origin`, switches to `Songs`, and clears the previous rows through the same
+  `fetch_level_at_top` call.
+- `src/ui/handlers/browse/fetch.rs`: add `album_songs_to_add_loaded(player, songs)`: write the
+  songs cache level, `store_songs(&mut player.songs, songs)`, and when the list is non-empty call
+  the existing `handlers::save_list::open_add_all_to_list(player)` (it captures every id in
+  showing order, closes other panels, clears the box and note, and focuses the box). Extend the
+  `browse_reply` match with `Message::AlbumSongsToAddLoaded(_)` requiring the songs list to still
+  hold the request's generation (`player.songs.is_current(issued)`) and `player.current_view ==
+  CurrentView::Songs`, the guard `AlbumPlaybackLoaded` uses, so a reply after Back or another view
+  opens nothing.
+- `src/ui/mod.rs`: dispatch `Message::AddAlbumToListSelected` to
+  `handlers::browse::selection::add_selected_album_to_list(player)` and
+  `Message::AlbumSongsToAddLoaded(songs)` to
+  `handlers::browse::fetch::album_songs_to_add_loaded(player, songs)`.
+- Tests. `src/ui/tests/browse_context_tests.rs`: in `context_rows_for_lists_each_levels_actions`,
+  assert the three album levels draw `Add album to list` directly after `Play album` with saved
+  lists and no such row without them. Add
+  `an_add_album_to_list_row_fetches_the_album_and_opens_the_panel_for_its_songs` (right-press an
+  album row, run the action, assert the showing view is `Songs` and the list is loading; deliver
+  `Message::AlbumSongsToAddLoaded` with three songs; assert the `Songs` list holds them in order,
+  the panel is open with all three ids in order, the name box is empty, and no play started),
+  `an_add_album_to_list_row_is_a_no_op_off_the_album_levels_and_with_no_selection`, and
+  `an_album_append_reply_after_back_or_another_view_opens_no_panel`.
+  `src/ui/tests/save_list_tests.rs`: add
+  `an_album_append_panel_submits_every_album_id_in_order` (open the panel through the new reply
+  with two album ids, type a saved list name that already holds one id, submit, and assert the
+  list holds the earlier id then the two album ids in order, the panel closed, and, signed in and
+  mirrored, one bulk request carrying both ids; signed out sends none).
+  `src/ui/views/tests/browse_context.rs`: keep `context_menu_draws_the_heading_and_the_levels_rows`'
+  no-saved-lists album shape `["Open", "Play album", "Sort", "Reload"]` and add the saved-lists
+  shape `["Open", "Play album", "Add album to list", "Sort", "Reload"]`; pin in
+  `add_to_list_draws_after_save_list_only_when_saved_lists_exist` that the album row appears only
+  with saved lists and directly after `Play album`.
+- Docs. `docs/usage.md`: the browse context-menu paragraph names `Add album to list` after `Play
+  album` on the three album levels (selected row, at least one saved list, what it loads, the
+  panel it opens, no playback), and the `ADD TO LIST` panel paragraph adds the album-row route to
+  its opening sentence. `docs/invariants.md` `## Browse row context menu`: extend the `Play album`
+  sentence with the append row, its saved-list gate, its `Message::AddAlbumToListSelected`
+  mapping, the `AlbumSongsToAddLoaded` reply guard, the empty and failed behaviors, and that it
+  starts no playback.
+
+**Files touched.** `src/ui/message/context.rs`, `src/ui/handlers/browse/context.rs`,
+`src/ui/message.rs`, `src/ui/handlers/browse/selection.rs`, `src/ui/handlers/browse/fetch.rs`,
+`src/ui/mod.rs`, `src/ui/tests/browse_context_tests.rs`, `src/ui/tests/save_list_tests.rs`,
+`src/ui/views/tests/browse_context.rs`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With `Albums` (under an artist), `All Albums`, or `Recently Added` showing, at least one saved
+  list, and an album row selected, that row's context menu draws `Add album to list` directly
+  after `Play album`; with no saved list it draws no such row. On `Artists`, `Songs`, or any other
+  level no such row is drawn.
+- Choosing `Add album to list` on a three-song album switches to the `Songs` view showing that
+  album's songs and opens the `ADD TO LIST` panel with an empty, focused name box; no preview
+  starts and the current track keeps playing. Typing an existing saved list's name and pressing
+  Enter (or `Save`) appends the three song ids in album order, closes the panel, and leaves the
+  album's songs showing; every other saved list is untouched. When signed in and that list is
+  mirrored, the same submit sends one append request carrying all three ids; signed out or
+  unmirrored it sends none, and a failed request leaves the local append in place.
+- Enter on a blank name keeps the panel open with the same `Type a name` note the song-level
+  append shows, and a name no saved list carries shows `No such playlist`; neither appends
+  anything. `Close`, the backdrop, or Escape closes the panel with no append.
+- Delivering the new action with no album row selected is a no-op. On an album whose fetch
+  answers no songs, or whose fetch fails, the `Songs` view shows the empty or failed state and
+  the `ADD TO LIST` panel never opens. A fetch reply that lands after Back or after another view
+  replaced the `Songs` list is dropped: no panel opens, nothing is stored, and no id is appended.
+- `docs/usage.md` and `docs/invariants.md` describe the row and the panel route; `make check`
+  passes.
+
+**Size.** One menu-action variant with its row and message mapping, one message variant plus one
+reply variant, one enum parameter and one handler in the album fetch path, one loaded handler and
+its reply guard, one view-test expectation change, and focused tests and docs — roughly a hundred
+and eighty changed lines including tests.
+
 ### Delete the applied saved equalizer preset from its pick-list row (planned 2026-12-12 by the plan role)
 
 **Goal.** When a saved custom equalizer curve is the one last applied, the pick list offers
