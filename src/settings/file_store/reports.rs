@@ -83,9 +83,9 @@ pub(super) fn oversized_settings_save_report(path: &Path, length: u64) -> String
 pub(super) fn settings_dir_create_report(dir: &Path, error: &std::io::Error) -> String {
     format!(
         "failed to create the settings directory {}: {error}; settings cannot be saved and return \
-         to their defaults at the next launch, until that directory can be created (check its \
-         permissions, or point NOSTALGIA_SETTINGS_PATH at a writable file path); restart after \
-         fixing it",
+         to their defaults at the next launch, until that directory can be created (check and fix \
+         its permissions, which the next save picks up, or point NOSTALGIA_SETTINGS_PATH at a \
+         writable file path and restart)",
         report_path(dir)
     )
 }

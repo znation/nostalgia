@@ -3524,7 +3524,7 @@ refusing a path that is not a regular file and capping the file at 1 MiB, with a
 open on Unix to avoid waiting for a FIFO writer and a read bound independent of reported length.
 On 2026-12-04 a launch where no settings path resolves began printing one stderr line naming the
 three variables that would give one and the recovery, because such a launch otherwise returned
-every setting to its default in silence. On 2026-12-04 the two save failure lines (settings
+every setting to its default in silence. On 2026-12-05 the two save failure lines (settings
 directory could not be created, settings file could not be written) began naming what the user
 loses and how to recover instead of only the OS error, since a bare `fs` error left no way to act
 on it. On 2026-12-11 the track-name format joined the file as `title_format=`, naming the current

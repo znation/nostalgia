@@ -136,6 +136,9 @@ fn settings_dir_create_report_names_the_directory_and_the_recovery() {
     assert!(report.contains("Permission denied"), "{report}");
     assert!(report.contains("settings cannot be saved"), "{report}");
     assert!(report.contains("NOSTALGIA_SETTINGS_PATH"), "{report}");
+    // The save is retried on every later change, so fixing the directory's
+    // permissions is enough; only a changed variable waits for a restart.
+    assert!(report.contains("the next save picks up"), "{report}");
     assert!(report.contains("restart"), "{report}");
 }
 
