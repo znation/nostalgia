@@ -809,32 +809,29 @@ pub(crate) mod inventory {
     /// `ipc::protocol::parse_line` spells one in: a match arm's leading
     /// `"name" =>` literal, and a whole-remainder command's
     /// `remainder_argument(trimmed, "name", …)` literal, including calls that
-    /// `rustfmt` wraps across several lines.
+    /// `rustfmt` wraps across several lines. A wrapped call is scanned through
+    /// its closing parenthesis rather than one line at a time.
     ///
     /// The doc comment above the function and its error strings are prose, and
     /// a remainder call's argument noun (such as `"query"`) is not a command,
     /// so neither shape's other terms are read.
     pub(crate) fn wire_commands_in(text: &str) -> BTreeSet<String> {
-        let remainder_marker = "remainder_argument(";
         let mut commands = BTreeSet::new();
-        let mut in_remainder_call = false;
+        let marker = "remainder_argument(";
+        let mut rest = text;
+        while let Some(start) = rest.find(marker) {
+            rest = &rest[start + marker.len()..];
+            let Some(trimmed) = rest.find("trimmed,") else {
+                continue;
+            };
+            let call = &rest[trimmed + "trimmed,".len()..];
+            let call = &call[..call.find(')').unwrap_or(call.len())];
+            if let Some(name) = first_quoted(call) {
+                commands.insert(name);
+            }
+        }
         for line in text.lines() {
             let line = line.trim_start();
-            if in_remainder_call {
-                if let Some(name) = quoted_name(line) {
-                    commands.insert(name);
-                    in_remainder_call = false;
-                }
-                continue;
-            }
-            if let Some((_, rest)) = line.split_once(remainder_marker) {
-                if let Some(name) = quoted_name(rest) {
-                    commands.insert(name);
-                } else {
-                    in_remainder_call = true;
-                }
-                continue;
-            }
             let Some(rest) = line.strip_prefix('"') else {
                 continue;
             };
@@ -848,11 +845,12 @@ pub(crate) mod inventory {
         commands
     }
 
-    /// The first double-quoted literal in `text`, if any.
-    fn quoted_name(text: &str) -> Option<String> {
-        let (_, rest) = text.split_once('"')?;
-        let (name, _) = rest.split_once('"')?;
-        Some(name.to_string())
+    /// The first double-quoted string in `text`, or `None` when it has none.
+    fn first_quoted(text: &str) -> Option<String> {
+        let start = text.find('"')? + 1;
+        let rest = &text[start..];
+        let end = rest.find('"')?;
+        Some(rest[..end].to_string())
     }
 
     /// The wire commands `ipc::protocol::parse_line` accepts, read from its
@@ -903,6 +901,14 @@ pub(crate) mod inventory {
             "    if let Some(result) = remainder_argument(trimmed, \"open-list\", \"saved list name\", Command::OpenList) {\n",
             "        return result;\n",
             "    }\n",
+            "    if let Some(result) = remainder_argument(\n",
+            "        trimmed,\n",
+            "        \"rename-list\",\n",
+            "        \"saved list name\",\n",
+            "        Command::RenameList,\n",
+            "    ) {\n",
+            "        return result;\n",
+            "    }\n",
             "    let command = match name {\n",
             "        \"play\" => Command::Play,\n",
             "        \"move-row-up\" => Command::MoveRowUp,\n",
@@ -912,7 +918,7 @@ pub(crate) mod inventory {
         );
         assert_eq!(
             wire_commands_in(source).into_iter().collect::<Vec<_>>(),
-            vec!["move-row-up", "open-list", "play"]
+            vec!["move-row-up", "open-list", "play", "rename-list"]
         );
     }
 
