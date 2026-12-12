@@ -23,7 +23,8 @@ A 0.1.0 iced (0.14) desktop clone of the Winamp 2.x UI: a themed player (Now Pla
 spectrum, oscilloscope, or blank visualizer; transport with Repeat and Shuffle; volume and balance;
 equalizer presets; Preferences for fade-out, title format, output device, and .wsz skin pack;
 window-shade mode) and an artist → album → song browser with search, sorts, context menus, saved
-playlists mirrored to Apple Music when signed in, per-song notes, Play URL, and flat views, plus
+playlists mirrored to Apple Music when signed in, per-song notes, Play URL with saved stream
+bookmarks, and flat views, plus
 separate playlist editor and visualization windows (the latter live, fullscreen-capable, and
 resizable) that remember their open state, screen positions, and sizes. A settings file persists
 those preferences plus equalizer presets, played-track resume, lists, sign-in, notes, and keys;
@@ -82,8 +83,8 @@ rolls the whole thing down to the title bar plus a compact transport strip.
 
 [docs/usage.md](docs/usage.md) is the full reference — what each part of the window does, every
 keyboard and mouse binding, the transient panels (`Sort`, `Alt+3` File info, `Ctrl+J` Jump to time,
-`J` Jump to File, `Play URL`, `Preferences`, the `M` About panel), the right-click context menu on
-browse rows, the options menu, and how settings, Apple Music sign-in, and playback behave.
+`J` Jump to File, `Play URL`, `Bookmarks`, `Preferences`, the `M` About panel), the right-click
+context menu on browse rows, the options menu, and how settings, Apple Music sign-in, and playback behave.
 
 Two environment variables change how a launch behaves: `APPLE_MUSIC_DEVELOPER_TOKEN` starts the
 browser-based MusicKit sign-in, after which browse and search read your Apple Music library and
