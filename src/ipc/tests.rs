@@ -1173,6 +1173,52 @@ fn a_slow_client_is_bounded_by_one_deadline_for_the_whole_line() {
     writer.join().expect("the slow writer should finish");
 }
 
+// The client's reply read is the mirror of the listener's line read: an owner
+// of the socket path that answers with a byte just before every per-read
+// timeout must not hold a `--flag` invocation past one whole-reply deadline.
+// Each byte lands well inside the 100ms budget, so only a single deadline for
+// the whole reply bounds this server; a per-read timeout would read the
+// ten-byte reply to EOF and report it as a refusal instead.
+#[cfg(unix)]
+#[test]
+fn a_byte_dripping_reply_is_bounded_by_one_client_deadline() {
+    use std::io::Write;
+    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::net::UnixListener;
+    use std::time::{Duration, Instant};
+
+    let path = test_socket_path();
+    let parent = path.parent().expect("the test path has a directory");
+    std::fs::create_dir_all(parent).expect("the test directory should be created");
+    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))
+        .expect("the test directory should be owner-only");
+    let listener = UnixListener::bind(&path).expect("the fake player should bind");
+    let writer = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().expect("the client should connect");
+        for _ in 0..10 {
+            if stream.write_all(b"x").is_err() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    });
+
+    let started = Instant::now();
+    let failure = crate::ipc::unix::send_within(&path, Command::Play, Duration::from_millis(100))
+        .expect_err("a server that never finishes its reply must time out");
+    match &failure {
+        SendFailure::Unreachable(error) => assert_eq!(error.kind(), io::ErrorKind::TimedOut),
+        other => panic!("expected a timeout, got {other:?}"),
+    }
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "the whole reply must be bounded by its deadline, not by each read"
+    );
+    writer.join().expect("the slow writer should finish");
+
+    let _ = std::fs::remove_dir_all(parent);
+}
+
 #[cfg(unix)]
 #[test]
 fn a_garbled_line_gets_an_error_reply_and_delivers_nothing() {

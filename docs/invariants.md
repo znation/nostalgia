@@ -5165,7 +5165,12 @@ streak. The listener serves one connection at a time and bounds the whole comman
 by one deadline from its first byte, arming each read with only the time left, so a client that
 drips one byte just before every per-read timeout cannot hold every later command behind it. A
 failure to arm the read or write timeout is returned as that connection's error rather than
-ignored, so the connection cannot be served without its bound. README.md's usage prose documents
+ignored, so the connection cannot be served without its bound. The client's reply read is bounded
+the same way: `read_reply_within` works from one `IO_TIMEOUT` deadline for the whole reply and arms
+each read with only the time left, so a socket path owned by something that drips a byte before
+every per-read timeout cannot hold a `--flag` invocation for up to `MAX_REPLY_BYTES` timeouts; a
+reply not whole by the deadline is a timeout naming the bound, not an empty reply taken as a
+refusal. README.md's usage prose documents
 those two flags and never claims the program takes no
 CLI flags.
 
@@ -5247,6 +5252,7 @@ CLI flags.
 - `the_listener_unresolved_socket_path_report_names_the_same_variables` (in `src/ipc/tests.rs`)
 - `an_accept_failure_reports_once_per_streak_and_pauses_before_retrying` (in `src/ipc/tests.rs`)
 - `a_slow_client_is_bounded_by_one_deadline_for_the_whole_line` (in `src/ipc/tests.rs`)
+- `a_byte_dripping_reply_is_bounded_by_one_client_deadline` (in `src/ipc/tests.rs`)
 - `play_url_takes_one_non_empty_url` (in `src/cli.rs`)
 - `play_url_trims_surrounding_whitespace_from_the_url` (in `src/cli.rs`)
 - `play_url_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
@@ -5288,7 +5294,11 @@ and the title's autoscroll had no remote publisher. The remote `fade-stop` comma
 2026-12-11: before that a script could stop abruptly but had no way to run the player's graceful
 fade-out. Until 2026-12-11 replacing a socket left by a dead player was an unlocked
 probe-remove-bind, so two launches starting together could unlink each other's listener and leave
-one player unreachable; the replacement now holds a sibling lock and re-probes under it.
+one player unreachable; the replacement now holds a sibling lock and re-probes under it. Until
+2026-12-11 the remote-control client read its reply with only a per-read timeout, so a socket
+owner that dripped one byte before each timeout could hold a `--flag` invocation for up to
+`MAX_REPLY_BYTES` timeouts; the client now bounds the whole reply by one deadline, mirroring the
+listener's command-line read.
 
 ## Usage documentation
 

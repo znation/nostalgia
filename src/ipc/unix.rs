@@ -396,32 +396,93 @@ mod transport {
     /// Sends `command` to the listener at `path` and checks that it was
     /// accepted: `Ok(())` only after the listener answers `ok`.
     ///
+    /// The reply is read under one [`IO_TIMEOUT`] deadline for the whole
+    /// reply, not one bound per read, so a socket owner that drips bytes
+    /// cannot hold this invocation past that deadline (see
+    /// [`read_reply_within`]).
+    ///
     /// # Errors
     ///
     /// Returns [`SendFailure::Unreachable`] with the connection or write
     /// error when no player answers (the usual `ConnectionRefused`/`NotFound`
-    /// when none is running), or [`SendFailure::Refused`] carrying the
-    /// listener's reason when it rejects the command.
+    /// when none is running), when the reply is not whole within the
+    /// deadline, or when the reply is not UTF-8, or [`SendFailure::Refused`]
+    /// carrying the listener's reason when it rejects the command.
     pub(crate) fn send(path: &Path, command: Command) -> Result<(), SendFailure> {
+        send_within(path, command, IO_TIMEOUT)
+    }
+
+    /// [`send`] with an injectable reply deadline, so a test can prove a
+    /// server that drips its reply is bounded by one deadline rather than by
+    /// each read.
+    ///
+    /// At most [`MAX_REPLY_BYTES`] are buffered, and a reply that is not
+    /// whole within `budget` is a [`SendFailure::Unreachable`] naming the
+    /// timeout, never an empty reply mistaken for a refusal.
+    pub(crate) fn send_within(
+        path: &Path,
+        command: Command,
+        budget: Duration,
+    ) -> Result<(), SendFailure> {
         let mut stream = UnixStream::connect(path).map_err(SendFailure::Unreachable)?;
-        stream
-            .set_read_timeout(Some(IO_TIMEOUT))
-            .map_err(SendFailure::Unreachable)?;
         stream
             .set_write_timeout(Some(IO_TIMEOUT))
             .map_err(SendFailure::Unreachable)?;
         writeln!(stream, "{}", command.line()).map_err(SendFailure::Unreachable)?;
         stream.flush().map_err(SendFailure::Unreachable)?;
 
-        let mut reader = std::io::BufReader::new(stream.take(MAX_REPLY_BYTES));
-        let mut reply = String::new();
-        reader
-            .read_to_string(&mut reply)
-            .map_err(SendFailure::Unreachable)?;
+        let reply = read_reply_within(&mut stream, budget).map_err(SendFailure::Unreachable)?;
         match crate::ipc::refusal(&reply, &command) {
             None => Ok(()),
             Some(reason) => Err(SendFailure::Refused(reason)),
         }
+    }
+
+    /// Reads the listener's reply, bounding the *whole* read by `budget` from
+    /// the moment the read starts to EOF or the [`MAX_REPLY_BYTES`] cap.
+    ///
+    /// Each read is armed with only the time left, so a peer that sends one
+    /// byte just before every per-read timeout cannot keep the client waiting:
+    /// the same bound the listener puts on the command line it reads. A peer
+    /// that stops before its reply is whole is reported as
+    /// [`io::ErrorKind::TimedOut`], so a stalled socket owner is not mistaken
+    /// for a player that answered and refused.
+    pub(crate) fn read_reply_within(
+        stream: &mut UnixStream,
+        budget: Duration,
+    ) -> io::Result<String> {
+        let deadline = Instant::now() + budget;
+        let mut bytes = Vec::new();
+        let mut chunk = [0u8; 256];
+        loop {
+            let room = (MAX_REPLY_BYTES as usize).saturating_sub(bytes.len());
+            if room == 0 {
+                break;
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    format!(
+                        "the player did not finish its reply within the {budget:?} reply deadline"
+                    ),
+                ));
+            }
+            stream.set_read_timeout(Some(remaining))?;
+            let limit = room.min(chunk.len());
+            match stream.read(&mut chunk[..limit]) {
+                Ok(0) => break,
+                Ok(read) => bytes.extend_from_slice(&chunk[..read]),
+                Err(error) if retryable_read(error.kind()) => continue,
+                Err(error) => return Err(error),
+            }
+        }
+        String::from_utf8(bytes).map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "the player's reply is not UTF-8",
+            )
+        })
     }
 }
 
@@ -455,7 +516,7 @@ mod unsupported {
 }
 
 #[cfg(all(unix, test))]
-pub(crate) use transport::{bind_with_hook, read_line_within, serve_connections};
+pub(crate) use transport::{bind_with_hook, read_line_within, send_within, serve_connections};
 #[cfg(unix)]
 pub(crate) use transport::{send, spawn_listener};
 #[cfg(not(unix))]
