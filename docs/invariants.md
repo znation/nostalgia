@@ -5304,6 +5304,7 @@ spelling `unknown` case-insensitively; `song_groups::group_songs` files keyless 
 - `composers_spelled_unknown_merge_into_the_last_unknown_group` (in `src/ui/composers.rs`)
 - `unknown_spelled_text_is_keyless_like_blank_text` (in `src/ui/song_groups.rs`)
 - `keyless_songs_form_a_last_unknown_group_only_when_present` (in `src/ui/song_groups.rs`)
+- `empty_input_produces_no_groups` (in `src/ui/song_groups.rs`)
 - `blank_genres_form_a_last_unknown_group` (in `src/ui/genres.rs`)
 
 **History.** Reconstructed from "A song tagged literally `Unknown` shows a second `Unknown`
