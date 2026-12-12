@@ -187,11 +187,7 @@ fn resolve_into_with(
                     Message::SongsLoadFailed(report)
                 }
             };
-            Message::BrowseReply {
-                issued: generation.issued(),
-                session,
-                reply: Box::new(reply),
-            }
+            generation.stamp(session, reply)
         },
     )
 }

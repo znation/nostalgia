@@ -224,6 +224,19 @@ impl RequestGeneration {
     pub(super) fn is_current(&self) -> bool {
         self.issued == self.latest.load(Ordering::SeqCst)
     }
+
+    /// Wraps a mapped `reply` in [`Message::BrowseReply`], stamped with this
+    /// request's generation and the `session` the request was issued under, so
+    /// `update` can re-check both on the UI thread before storing the reply.
+    /// Every browse reply — [`fetch_into`]'s and the saved-list resolver's —
+    /// carries the same two stamps, built here once instead of at each mapper.
+    pub(super) fn stamp(&self, session: u64, reply: Message) -> Message {
+        Message::BrowseReply {
+            issued: self.issued,
+            session,
+            reply: Box::new(reply),
+        }
+    }
 }
 
 /// The longest a browse fetch may run before the UI gives up on it.
@@ -322,11 +335,7 @@ where
                 // or offline cache the old account's reply would carry.
                 failed(SESSION_CHANGED_FETCH_REPORT.to_string())
             };
-            Message::BrowseReply {
-                issued: generation.issued(),
-                session,
-                reply: Box::new(reply),
-            }
+            generation.stamp(session, reply)
         },
     )
 }
@@ -397,6 +406,30 @@ mod tests {
         let generation = RequestGeneration::issue(&latest);
         assert_eq!(generation.issued(), 0);
         assert!(generation.is_current());
+    }
+
+    // `stamp` is the only place a `BrowseReply` is built from a request: it
+    // must carry the request's own generation and the session handed in, not
+    // each other or a value read later from the service.
+    #[test]
+    fn stamp_carries_the_request_generation_and_the_given_session() {
+        let latest = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let generation = RequestGeneration::issue(&latest);
+
+        let stamped = generation.stamp(7, Message::Ignored);
+
+        match stamped {
+            Message::BrowseReply {
+                issued,
+                session,
+                reply,
+            } => {
+                assert_eq!(issued, 1);
+                assert_eq!(session, 7);
+                assert!(matches!(*reply, Message::Ignored));
+            }
+            other => panic!("stamp must build a BrowseReply, got {other:?}"),
+        }
     }
 
     // A later request for the same list makes an earlier one stale, while a
