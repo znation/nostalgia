@@ -5,6 +5,86 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the Preferences title-format tests out of `preferences_tests.rs` into a focused `preferences_title_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/preferences_tests.rs` (1,621 lines) covers the Preferences panel's
+open/close, fade-length validation, fade setting, title format, preview, device, and skin rows.
+Nine tests of one subject — the title box's seed and submit, and the preview and window title
+that follow it — form one contiguous block of about 240 lines. Move them verbatim into
+`src/ui/tests/preferences_title_tests.rs`, beside the already-split `preferences_key_tests.rs`,
+so the title behavior reads in one place. No production code and no test-body changes.
+
+**Approach and files.**
+
+- `src/ui/tests/preferences_tests.rs`: cut the block from the comment immediately above
+  `toggle_preferences_seeds_the_title_box_and_title_changes_clear_the_note` through the closing
+  brace of `the_saved_window_title_starts_with_the_last_preview`, which is immediately followed
+  by the comment above `remote_title_format_sets_and_clears_without_touching_the_panel`. It holds
+  these nine tests in source order: `toggle_preferences_seeds_the_title_box_and_title_changes_clear_the_note`,
+  `preferences_title_submit_saves_the_format_and_empty_restores_builtin`,
+  `preferences_title_submit_keeps_an_unknown_token_verbatim`,
+  `preferences_title_submit_refuses_a_line_break_and_saves_nothing`,
+  `the_title_preview_follows_the_box_text_not_the_saved_format`,
+  `the_title_preview_renders_album_year_genre_and_length`,
+  `the_title_preview_renders_composer_disc_and_rating`,
+  `the_title_preview_falls_back_to_the_sample_song_and_built_in_naming`, and
+  `the_saved_window_title_starts_with_the_last_preview`. The block carries no helper. Remove
+  `PREFERENCES_TITLE_LINE_BREAK_NOTE` from the file's `crate::ui::views` import list, since only
+  the moved line-break test uses it; keep `make_current_track_known`, which the staying
+  `remote_title_format_sets_and_clears_without_touching_the_panel` still uses.
+- `src/ui/tests/mod.rs`: register `mod preferences_title_tests;` beside
+  `mod preferences_key_tests;`.
+- New `src/ui/tests/preferences_title_tests.rs`: a `//!` doc naming the title box's seeded text,
+  submit, preview, and saved window title, then `use super::*;`,
+  `use super::window_tests::make_current_track_known;`, and
+  `use crate::ui::views::PREFERENCES_TITLE_LINE_BREAK_NOTE;`, followed by the moved block in
+  source order. The other names the block uses resolve through the glob from `tests/mod.rs` or
+  are fully qualified in the moved assertions; no fixture moves.
+- `docs/invariants.md`: retarget the five pinned-by lines naming a moved test —
+  `the_title_preview_renders_composer_disc_and_rating`,
+  `preferences_title_submit_saves_the_format_and_empty_restores_builtin`,
+  `preferences_title_submit_keeps_an_unknown_token_verbatim`,
+  `preferences_title_submit_refuses_a_line_break_and_saves_nothing`, and
+  `toggle_preferences_seeds_the_title_box_and_title_changes_clear_the_note` — from
+  `(in `src/ui/tests/preferences_tests.rs`)` to
+  `(in `src/ui/tests/preferences_title_tests.rs`)`. The other four moved tests carry no pinned-by
+  line.
+
+**Files touched.** `src/ui/tests/preferences_tests.rs`, `src/ui/tests/preferences_title_tests.rs`,
+`src/ui/tests/mod.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/preferences_tests.rs` defines none of the nine listed tests, and
+  `src/ui/tests/preferences_title_tests.rs` defines all nine with their comments, `#[test]`
+  attributes, inputs, and assertions unchanged; the diff removes nothing else from
+  `preferences_tests.rs` beyond the moved block and the unused import.
+- Test discovery lists the nine tests under `ui::tests::preferences_title_tests`;
+  `make test-one TEST=preferences_title_tests` runs them and passes; the suite stays green.
+- Behavior is unchanged: opening the panel with a saved `%a - %t` seeds the box with it, and a
+  keystroke stores the typed text and clears a stale note; submitting `  %a - %t  ` saves
+  `%a - %t` with window title `The Sample Band - Opening - nostalgia`, while an all-spaces submit
+  clears the format and restores `1. The Sample Band - Opening - nostalgia`; `%x %t` is saved as
+  typed and titles the window `%x Opening - nostalgia`; a submitted line break keeps the panel
+  open with `PREFERENCES_TITLE_LINE_BREAK_NOTE`, leaves the format unset, and writes no settings
+  snapshot; the preview follows the box text without saving the format; with no current track and
+  an all-spaces box the preview is `1. The Sample Band - Opening`; and submitting `%a - %t` makes
+  the window title begin with the last preview followed by ` - nostalgia`.
+- Every pinned-by line naming a moved test in `docs/invariants.md` cites
+  `src/ui/tests/preferences_title_tests.rs`, so the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`src/ui/tests/`, and `docs/invariants.md` for the nine test names and `preferences_title_tests`:
+`PLANS-DONE.md` records the key-row split into `preferences_key_tests.rs` but no title-test move,
+and the done plans that name some of these tests added their behavior rather than moving any; no
+plan or module named `preferences_title_tests` exists. Out of scope: production code, the
+staying fade, device, skin, and remote-title tests, and every other Preferences panel test.
+
+**Size.** Nine tests (about 240 lines) moved verbatim, one module registration, one module doc,
+one unused-import removal, and five documentation pins — no production code and no test logic.
+
 ### Move the extra-argument-after-a-remote-flag test out of `src/cli/tests.rs` into a focused `extra_arguments.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/cli/tests.rs` (2,478 lines) holds one test of about 703 lines:
