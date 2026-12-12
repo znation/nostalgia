@@ -20,6 +20,8 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 
 ## Planned
 
+_None yet._
+
 ### Move the extra-argument-after-a-remote-flag test out of `src/cli/tests.rs` into a focused `extra_arguments.rs` module (planned 2026-12-12 by the plan role)
 
 **Goal.** `src/cli/tests.rs` (2,478 lines) holds one test of about 703 lines:
@@ -77,92 +79,6 @@ helpers, and production parse code.
 
 **Size.** One 703-line test moved verbatim, one module registration, one module doc — no
 production code, no test logic, and no documentation pins.
-
-### Move the remainder-valued command refusal tests out of `src/ipc/tests.rs` into a focused `remainder_commands.rs` module (planned 2026-12-12 by the plan role)
-
-**Goal.** `src/ipc/tests.rs` (2,750 lines) mixes the wire codec's round-trip tests, the
-command→message map, the socket lifecycle, and the parse refusals. Thirteen tests pin one
-subject: the commands whose value is the whole remainder of the line (`play-url`, `bookmark`,
-`delete-bookmark`, `open-list`, `play-list`, `rename-list`, `save-list-as`, `save-preset-as`,
-`set-note`, `set-title-format`, `set-skin`, `set-output-device`) — how each refuses a bare,
-blank, or control-bearing value and trims a good one. Move them verbatim into the module folder
-that already holds `failure_reports.rs`, so the line-parsing refusals read in one place. No
-production code and no test-body changes.
-
-**Approach and files.**
-
-- `src/ipc/tests.rs`: cut the one contiguous block from the comment immediately above
-  `a_play_url_line_without_a_url_is_refused` through the closing brace of
-  `a_set_output_device_line_without_a_device_is_refused`, which is immediately followed by the
-  comment above `visualization_mode_commands_take_no_argument`. It holds these thirteen tests in
-  source order: `a_play_url_line_without_a_url_is_refused`,
-  `a_bookmark_line_without_a_url_is_refused`,
-  `a_bookmark_with_an_embedded_control_character_is_refused`,
-  `an_open_list_line_without_a_name_is_refused`, `a_play_list_line_without_a_name_is_refused`,
-  `a_delete_bookmark_line_without_a_url_is_refused`,
-  `a_rename_list_line_without_a_name_is_refused`,
-  `a_save_list_as_line_without_a_name_is_refused`,
-  `a_save_preset_as_line_without_a_name_is_refused`,
-  `a_set_note_line_without_a_note_is_refused`,
-  `a_set_title_format_line_without_a_format_is_refused`,
-  `a_set_skin_line_without_a_path_is_refused`, and
-  `a_set_output_device_line_without_a_device_is_refused`. The block carries no helper; the last
-  test also asserts `clear-output-device`'s acceptance and extra-argument refusal, and those
-  assertions move with it.
-- `src/ipc/tests.rs`: register `mod remainder_commands;` beside `mod failure_reports;`, after the
-  file's `use` items.
-- New `src/ipc/tests/remainder_commands.rs`: a `//!` doc naming the commands that take the whole
-  remainder as their value and the bare/blank/control-character refusals and trimmed round-trips
-  the tests pin, then `use super::*;` followed by the moved block in source order. Every name the
-  block uses (`parse_line`, `Command`) resolves through that glob from the test module's own
-  `use super::*;`; no fixture moves.
-- `docs/invariants.md`: retarget the nine pinned-by lines naming a moved test —
-  `a_play_url_line_without_a_url_is_refused`, `a_bookmark_line_without_a_url_is_refused`,
-  `a_bookmark_with_an_embedded_control_character_is_refused`,
-  `an_open_list_line_without_a_name_is_refused`, `a_play_list_line_without_a_name_is_refused`,
-  `a_rename_list_line_without_a_name_is_refused`,
-  `a_set_title_format_line_without_a_format_is_refused`,
-  `a_set_skin_line_without_a_path_is_refused`, and
-  `a_set_output_device_line_without_a_device_is_refused` — from `(in `src/ipc/tests.rs`)` to
-  `(in `src/ipc/tests/remainder_commands.rs`)`. `a_delete_bookmark_line_without_a_url_is_refused`,
-  `a_save_list_as_line_without_a_name_is_refused`,
-  `a_save_preset_as_line_without_a_name_is_refused`, and
-  `a_set_note_line_without_a_note_is_refused` carry no pinned-by line. Prose that names a moved
-  test without a file path stays unchanged.
-
-**Files touched.** `src/ipc/tests.rs`, `src/ipc/tests/remainder_commands.rs`,
-`docs/invariants.md`, and `PLANS.md`.
-
-**Acceptance criteria.**
-
-- `src/ipc/tests.rs` defines none of the thirteen listed tests, and
-  `src/ipc/tests/remainder_commands.rs` defines all thirteen with their comments, `#[test]`
-  attributes, inputs, and assertions unchanged; the diff removes nothing else from `tests.rs`
-  beyond the moved block.
-- Test discovery lists the thirteen tests under `ipc::tests::remainder_commands`;
-  `make test-one TEST=remainder_commands` runs them and passes; the suite stays green.
-- Behavior is unchanged: a bare or blank `play-url` is refused with `play-url needs a URL` and a
-  trimmed `play-url  https://example.com/a b?x=1&y=%20` still yields that URL verbatim; a
-  `bookmark` value carrying a tab, newline, DEL, or NUL is refused while a trimmed one rounds
-  back; `open-list`, `play-list`, `rename-list`, `save-list-as`, `save-preset-as`, `set-note`,
-  `set-title-format`, `set-skin`, and `set-output-device` each refuse a bare or blank name with
-  their existing `needs a …` line and accept a trimmed one; and `delete-bookmark` still refuses a
-  bare or blank URL.
-- Every pinned-by line naming a moved test in `docs/invariants.md` cites
-  `src/ipc/tests/remainder_commands.rs`, so the repo-hygiene check
-  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
-- `make check` exits 0.
-
-**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
-`src/ipc/`, and `docs/invariants.md` for the thirteen test names and `remainder_commands`: the
-landed failure-report split moved different tests into `src/ipc/tests/failure_reports.rs`; the
-feature plans in `PLANS-DONE.md` that name some of these tests added them rather than moving
-any; no plan or module named `remainder_commands` exists. Out of scope: production code, the
-preset-name and add-to-list-name refusal tests that stay in `tests.rs`, and the cap,
-control-character, and socket-lifecycle tests that follow the moved block.
-
-**Size.** Thirteen tests (about 465 lines) moved verbatim, one module registration, one module
-doc, and nine documentation pins — no production code and no test logic.
 
 ## Done
 
