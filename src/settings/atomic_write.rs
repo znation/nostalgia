@@ -204,17 +204,21 @@ pub(super) fn write_atomically_syncing_reported(
 /// group- or world-readable. `None` when the target does not exist, which
 /// publishes the new file owner-only too.
 #[cfg(unix)]
-fn existing_stage_mode(path: &Path) -> Option<std::fs::Permissions> {
+fn existing_stage_mode(path: &Path) -> io::Result<Option<std::fs::Permissions>> {
     use std::os::unix::fs::PermissionsExt;
-    std::fs::metadata(path).ok().map(|meta| {
-        let mode = (meta.permissions().mode() & 0o700) | NEW_SETTINGS_FILE_MODE;
-        std::fs::Permissions::from_mode(mode)
-    })
+    match std::fs::metadata(path) {
+        Ok(metadata) => {
+            let mode = (metadata.permissions().mode() & 0o700) | NEW_SETTINGS_FILE_MODE;
+            Ok(Some(std::fs::Permissions::from_mode(mode)))
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 #[cfg(not(unix))]
-fn existing_stage_mode(path: &Path) -> Option<std::fs::Permissions> {
+fn existing_stage_mode(path: &Path) -> io::Result<Option<std::fs::Permissions>> {
     let _ = path;
-    None
+    Ok(None)
 }
 
 /// Opens the staged replacement file at a fresh sibling name, exclusively.
@@ -302,7 +306,7 @@ pub(super) fn write_atomically_with(
     // dangling link or a missing file keeps the path as given.
     let resolved = resolve_symlink(path);
     let path = resolved.as_path();
-    let existing = existing_stage_mode(path);
+    let existing = existing_stage_mode(path)?;
     let (temporary, mut staged) = open_staged_file_beside(path, existing.clone())?;
     let result = write_temporary(&mut staged)
         .and_then(|()| set_staged_mode(&temporary, existing))
@@ -366,6 +370,36 @@ mod tests {
         write_atomically(&path, "volume=0.9\nmusic_kit_user_token=x.y.z\n").unwrap();
         let mode = std::fs::metadata(&path).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
+
+        // Model the most restrictive umask (0777): the staged file is created
+        // with no permission bits at all, so only the set after the write can
+        // still publish it owner-only. The open descriptor keeps writing
+        // through the cleared mode.
+        let path = root.join("stripped.ini");
+        write_atomically_with(&path, |file| {
+            file.set_permissions(std::fs::Permissions::from_mode(0o000))?;
+            file.write_all(b"volume=0.9\nmusic_kit_user_token=x.y.z\n")
+        })
+        .unwrap();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    // A target whose metadata cannot be read fails the save instead of being
+    // mistaken for a brand-new file and replaced: a symlink loop is not a
+    // missing file.
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_target_metadata_fails_the_save() {
+        let root = temporary_root("metadata-error");
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("settings.ini");
+        std::os::unix::fs::symlink(&path, &path).unwrap();
+
+        assert!(write_atomically(&path, "volume=0.9\n").is_err());
+        assert!(std::fs::symlink_metadata(&path).unwrap().is_symlink());
+        assert_eq!(std::fs::read_dir(&root).unwrap().count(), 1);
         std::fs::remove_dir_all(&root).unwrap();
     }
 
