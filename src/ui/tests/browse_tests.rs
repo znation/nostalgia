@@ -259,10 +259,7 @@ fn an_artist_playback_reply_after_leaving_songs_is_dropped() {
 #[test]
 fn add_artist_to_list_loads_every_album_song_and_opens_the_panel_for_them() {
     let (mut player, state) = test_player();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: Vec::new(),
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &[])];
     player.current_view = CurrentView::Artists;
     player.artists.items = vec![sample_artist()];
     let epoch = player.artists.epoch;

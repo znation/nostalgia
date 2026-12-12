@@ -436,14 +436,8 @@ fn save_showing_list_as_saves_the_flat_song_lists_ids() {
 fn save_showing_list_as_replaces_the_named_list_in_place() {
     let (mut player, _state) = player_showing_songs();
     player.saved_playlists = vec![
-        crate::settings::SavedPlaylist {
-            name: "Morning Drive".to_string(),
-            song_ids: vec!["a".to_string()],
-        },
-        crate::settings::SavedPlaylist {
-            name: "Evening Drive".to_string(),
-            song_ids: vec!["b".to_string()],
-        },
+        saved_playlist("Morning Drive", &["a"]),
+        saved_playlist("Evening Drive", &["b"]),
     ];
     player
         .saved_playlist_remotes
@@ -497,10 +491,7 @@ fn save_showing_list_as_is_a_noop_for_every_refused_case() {
 
     fn seeded_player() -> (WinampPlayer, Arc<Mutex<AppState>>) {
         let (mut player, state) = player_showing_songs();
-        player.saved_playlists = vec![crate::settings::SavedPlaylist {
-            name: "Kept".to_string(),
-            song_ids: vec!["song-1".to_string()],
-        }];
+        player.saved_playlists = vec![saved_playlist("Kept", &["song-1"])];
         player
             .saved_playlist_remotes
             .insert("Kept".to_string(), "p.kept".to_string());
@@ -539,10 +530,9 @@ fn save_showing_list_as_is_a_noop_for_every_refused_case() {
 #[test]
 fn playlists_loaded_appends_a_sentinel_row_per_saved_list() {
     let (mut player, _state) = test_player();
-    player.saved_playlists.push(crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-1".to_string()],
-    });
+    player
+        .saved_playlists
+        .push(saved_playlist("Morning Drive", &["song-1"]));
 
     let _ = update(
         &mut player,
@@ -811,10 +801,7 @@ fn adopting_saved_settings_restores_the_remote_ids() {
         .unwrap();
     let mut saved = crate::settings::Settings::default();
     saved.set_music_kit_user_token(Some("ey1.user.ey".to_string()));
-    saved.set_saved_playlists(vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-1".to_string()],
-    }]);
+    saved.set_saved_playlists(vec![saved_playlist("Mix", &["song-1"])]);
     saved.set_saved_playlist_remotes(std::collections::BTreeMap::from([(
         "Mix".to_string(),
         "p.1".to_string(),
@@ -841,10 +828,7 @@ fn adopting_saved_settings_drops_remote_ids_the_stored_session_does_not_own() {
         .unwrap();
     let mut saved = crate::settings::Settings::default();
     saved.set_music_kit_user_token(Some("ey1.user.ey".to_string()));
-    saved.set_saved_playlists(vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-1".to_string()],
-    }]);
+    saved.set_saved_playlists(vec![saved_playlist("Mix", &["song-1"])]);
     saved.set_saved_playlist_remotes(std::collections::BTreeMap::from([(
         "Mix".to_string(),
         "p.1".to_string(),

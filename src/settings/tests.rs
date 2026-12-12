@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_support::saved_playlist;
 
 mod parse_reports;
 mod window_state;
@@ -1390,10 +1391,7 @@ fn a_later_resume_line_replaces_an_earlier_one_for_the_same_id() {
 #[test]
 fn repeated_renders_reuse_the_saved_list_and_note_segments() {
     let mut settings = Settings::default();
-    settings.set_saved_playlists(vec![SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-1".to_string(), "song-2".to_string()],
-    }]);
+    settings.set_saved_playlists(vec![saved_playlist("Mix", &["song-1", "song-2"])]);
     settings.set_notes(BTreeMap::from([(
         "song-1".to_string(),
         "Great take".to_string(),
@@ -1440,10 +1438,7 @@ fn repeated_renders_reuse_the_saved_list_and_note_segments() {
         "a replaced note map renders its block again"
     );
 
-    settings.set_saved_playlists(vec![SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-3".to_string()],
-    }]);
+    settings.set_saved_playlists(vec![saved_playlist("Mix", &["song-3"])]);
     let changed_lists = settings.to_text();
     assert!(changed_lists.contains("user_playlist=Mix:song-3\n"));
     assert!(!changed_lists.contains("song-1,song-2"));
@@ -1556,10 +1551,7 @@ fn scalars_match_ignores_the_player_owned_lists() {
         preamp: 1.0,
         bands: [2.0; equalizer::BAND_COUNT],
     }]);
-    lists.set_saved_playlists(vec![SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-0".to_string(), "song-1".to_string()],
-    }]);
+    lists.set_saved_playlists(vec![saved_playlist("Morning Drive", &["song-0", "song-1"])]);
     lists.set_saved_playlist_remotes(BTreeMap::from([(
         "Morning Drive".to_string(),
         "library-playlists.p.remote".to_string(),
@@ -1620,10 +1612,7 @@ fn scalars_match_reports_a_changed_scalar() {
     // an adopted snapshot through `Settings::eq` rely on every field taking
     // part in equality, lists included.
     let mut lists = Settings::default();
-    lists.set_saved_playlists(vec![SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-0".to_string()],
-    }]);
+    lists.set_saved_playlists(vec![saved_playlist("Morning Drive", &["song-0"])]);
     assert!(base.scalars_match(&lists));
     assert_ne!(base, lists);
 }

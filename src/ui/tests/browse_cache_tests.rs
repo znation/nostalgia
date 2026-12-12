@@ -260,10 +260,9 @@ fn a_successful_load_after_a_cached_serve_clears_the_note() {
 fn a_cached_playlists_serve_carries_no_saved_sentinel_rows() {
     let root = scratch_root("playlists");
     let mut player = player_cached_at(&root);
-    player.saved_playlists.push(crate::settings::SavedPlaylist {
-        name: "My list".to_string(),
-        song_ids: vec!["song-1".to_string()],
-    });
+    player
+        .saved_playlists
+        .push(saved_playlist("My list", &["song-1"]));
 
     let _ = update(
         &mut player,

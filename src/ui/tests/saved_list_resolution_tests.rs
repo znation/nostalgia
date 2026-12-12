@@ -78,10 +78,9 @@ fn hung_rest_player() -> (WinampPlayer, Arc<Mutex<AppState>>) {
 #[tokio::test]
 async fn a_hung_saved_list_resolution_reports_a_failed_songs_list() {
     let (mut player, _state) = hung_rest_player();
-    player.saved_playlists.push(crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["i.1".to_string(), "i.2".to_string()],
-    });
+    player
+        .saved_playlists
+        .push(saved_playlist("Morning Drive", &["i.1", "i.2"]));
     let _ = update(
         &mut player,
         Message::PlaylistsLoaded(vec![sample_playlist()]),
@@ -135,10 +134,9 @@ async fn a_hung_saved_list_resolution_reports_a_failed_songs_list() {
 async fn a_failed_saved_list_lookup_fails_the_songs_list_instead_of_shortening_it() {
     let (mut player, _state, _stub) =
         signed_in_player_with(StubTransport::failing("library song down"));
-    player.saved_playlists.push(crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["i.1".to_string(), "i.2".to_string()],
-    });
+    player
+        .saved_playlists
+        .push(saved_playlist("Morning Drive", &["i.1", "i.2"]));
     let _ = update(
         &mut player,
         Message::PlaylistsLoaded(vec![sample_playlist()]),

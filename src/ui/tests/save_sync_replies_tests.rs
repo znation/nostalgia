@@ -14,10 +14,7 @@ fn a_saved_list_create_reply_mapped_after_a_session_replacement_is_ignored() {
     let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
         crate::test_support::CREATED_PLAYLIST_BODY,
     ));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-0".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-0"])];
     let task = handlers::save_list::sync_into(
         &player.apple_music_service,
         player.save_list_sync_epoch,
@@ -147,10 +144,7 @@ fn a_superseded_save_sync_removes_the_duplicate_copy_it_created() {
     let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(
         crate::test_support::CREATED_PLAYLIST_BODY,
     ));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-0".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-0"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.0".to_string())]);
 

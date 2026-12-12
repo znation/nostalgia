@@ -5,7 +5,7 @@
 use super::*;
 
 /// A saved-list fixture in stored order, under the name these tests use.
-pub(super) use super::support::saved_playlist as saved;
+pub(super) use crate::test_support::saved_playlist as saved;
 
 /// A player showing three loaded song rows on `Songs` with row `index`
 /// selected, the shape the context menu's `Add to list` row acts on.

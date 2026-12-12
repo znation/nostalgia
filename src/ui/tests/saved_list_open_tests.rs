@@ -9,10 +9,9 @@ use super::*;
 #[test]
 fn unresolvable_saved_ids_are_dropped_when_the_list_opens() {
     let (mut player, _state) = test_player();
-    player.saved_playlists.push(crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-999".to_string(), "song-1".to_string()],
-    });
+    player
+        .saved_playlists
+        .push(saved_playlist("Morning Drive", &["song-999", "song-1"]));
     let _ = update(
         &mut player,
         Message::PlaylistsLoaded(vec![sample_playlist()]),
@@ -43,10 +42,9 @@ fn unresolvable_saved_ids_are_dropped_when_the_list_opens() {
 #[tokio::test]
 async fn a_superseded_saved_list_reply_is_dropped() {
     let (mut player, _state) = test_player();
-    player.saved_playlists.push(crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-1".to_string()],
-    });
+    player
+        .saved_playlists
+        .push(saved_playlist("Morning Drive", &["song-1"]));
     let _ = update(
         &mut player,
         Message::PlaylistsLoaded(vec![sample_playlist()]),
@@ -305,10 +303,9 @@ async fn deleting_a_list_whose_resolution_was_superseded_keeps_the_newer_fetch()
 #[test]
 fn a_saved_list_reply_after_back_does_not_reopen_the_songs_view() {
     let (mut player, _state) = test_player();
-    player.saved_playlists.push(crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-1".to_string()],
-    });
+    player
+        .saved_playlists
+        .push(saved_playlist("Morning Drive", &["song-1"]));
     let _ = update(
         &mut player,
         Message::PlaylistsLoaded(vec![sample_playlist()]),
@@ -338,10 +335,9 @@ fn a_saved_list_reply_after_back_does_not_reopen_the_songs_view() {
 #[test]
 fn a_sorted_playlists_view_still_opens_the_named_saved_list() {
     let (mut player, _state) = test_player();
-    player.saved_playlists.push(crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-1".to_string()],
-    });
+    player
+        .saved_playlists
+        .push(saved_playlist("Morning Drive", &["song-1"]));
     let _ = update(
         &mut player,
         Message::PlaylistsLoaded(vec![sample_playlist()]),
@@ -387,10 +383,9 @@ fn a_sorted_playlists_view_still_opens_the_named_saved_list() {
 #[test]
 fn a_sentinel_row_press_opens_the_saved_lists_songs() {
     let (mut player, _state) = test_player();
-    player.saved_playlists.push(crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-2".to_string(), "song-1".to_string()],
-    });
+    player
+        .saved_playlists
+        .push(saved_playlist("Morning Drive", &["song-2", "song-1"]));
     let _ = update(
         &mut player,
         Message::PlaylistsLoaded(vec![sample_playlist()]),

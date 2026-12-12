@@ -62,10 +62,7 @@ fn a_resave_replaces_the_remote_id_and_a_failed_resave_keeps_it() {
     let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
         crate::test_support::CREATED_PLAYLIST_BODY,
     ));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-0".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-0"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.0".to_string())]);
 
@@ -87,10 +84,7 @@ fn a_resave_replaces_the_remote_id_and_a_failed_resave_keeps_it() {
                 "HTTP 401 Unauthorized: Invalid developer token",
             ),
         )]));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-0".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-0"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.0".to_string())]);
 
@@ -122,10 +116,7 @@ fn a_resave_creates_the_replacement_then_deletes_the_old_remote_copy() {
         signed_in_player_showing_songs(StubTransport::returning(r#"{"data":[{"id":"p.2"}]}"#));
     let store = MemorySettingsStore::default();
     player.settings_store = Some(Box::new(store.clone()));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-0".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-0"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.1".to_string())]);
 
@@ -210,10 +201,7 @@ fn a_failed_old_copy_removal_keeps_the_new_copy_and_its_id() {
             "HTTP 500: the server is having a bad day",
         )),
     ]));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-0".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-0"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.1".to_string())]);
 

@@ -628,18 +628,9 @@ fn add_to_list_overlay_without_a_note_draws_no_note() {
 #[test]
 fn add_to_list_overlay_lists_saved_lists_and_a_pick_fills_the_box() {
     let saved_lists = [
-        crate::settings::SavedPlaylist {
-            name: "Commute".to_string(),
-            song_ids: Vec::new(),
-        },
-        crate::settings::SavedPlaylist {
-            name: "Mid".to_string(),
-            song_ids: Vec::new(),
-        },
-        crate::settings::SavedPlaylist {
-            name: "Evening".to_string(),
-            song_ids: Vec::new(),
-        },
+        saved_playlist("Commute", &[]),
+        saved_playlist("Mid", &[]),
+        saved_playlist("Evening", &[]),
     ];
     let mut renderer = layout_capture::headless_renderer();
     let base: Element<'_, Message> = fill_base();
@@ -694,10 +685,7 @@ fn add_to_list_overlay_draws_no_pick_list_without_saved_lists() {
 fn a_long_saved_list_name_draws_clipped_and_a_pick_fills_the_full_name() {
     let full = "abcdefghijklmnopqrstuvwxyzabcd";
     let clipped = "abcdefghijklmnopqrstuvwxyza…";
-    let saved_lists = [crate::settings::SavedPlaylist {
-        name: full.to_string(),
-        song_ids: Vec::new(),
-    }];
+    let saved_lists = [saved_playlist(full, &[])];
     let mut renderer = layout_capture::headless_renderer();
     let base: Element<'_, Message> = fill_base();
     let mut element = super::super::view_add_to_list_overlay(base, "", None, &saved_lists);

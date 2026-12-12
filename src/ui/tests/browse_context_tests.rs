@@ -567,10 +567,7 @@ fn context_rows_for_lists_each_levels_actions() {
 #[test]
 fn an_add_to_list_row_closes_the_menu_and_opens_the_panel_for_the_right_clicked_song() {
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-0".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-0"])];
     let epoch = songs_view(&mut player);
     let _ = right_press(&mut player, epoch, 1);
 
@@ -604,10 +601,7 @@ fn an_add_to_list_row_closes_the_menu_and_opens_the_panel_for_the_right_clicked_
 #[test]
 fn an_add_all_to_list_row_opens_the_panel_for_the_whole_showing_list() {
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-0".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-0"])];
     let epoch = songs_view(&mut player);
     let _ = right_press(&mut player, epoch, 1);
 
@@ -642,14 +636,8 @@ fn an_add_all_to_list_row_opens_the_panel_for_the_whole_showing_list() {
 fn an_add_list_to_list_row_opens_the_panel_for_the_saved_lists_stored_ids() {
     let (mut player, state) = test_player();
     player.saved_playlists = vec![
-        crate::settings::SavedPlaylist {
-            name: "Source".to_string(),
-            song_ids: vec!["song-a".to_string(), "song-b".to_string()],
-        },
-        crate::settings::SavedPlaylist {
-            name: "Target".to_string(),
-            song_ids: vec!["song-d".to_string()],
-        },
+        saved_playlist("Source", &["song-a", "song-b"]),
+        saved_playlist("Target", &["song-d"]),
     ];
     player.current_view = CurrentView::Playlists;
     let _ = update(

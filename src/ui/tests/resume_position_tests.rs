@@ -47,10 +47,7 @@ fn a_resume_save_keeps_unchanged_notes_and_saved_lists() {
     let (mut player, state) = test_player();
     let store = MemorySettingsStore::default();
     player.settings_store = Some(Box::new(store.clone()));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-0".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-0"])];
     {
         let mut locked = state.blocking_lock();
         locked.current_track = Some("song-1".to_string());

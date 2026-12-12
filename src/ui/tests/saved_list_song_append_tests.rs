@@ -10,10 +10,7 @@ use super::*;
 #[test]
 fn a_signed_in_append_to_a_mirrored_list_posts_the_song() {
     let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(""));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-9".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
     let epoch = player.songs.epoch;
@@ -72,10 +69,7 @@ fn a_signed_in_append_to_a_mirrored_list_posts_the_song() {
 #[test]
 fn an_append_to_an_unmirrored_or_signed_out_list_sends_no_request() {
     let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(""));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-9".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
     let epoch = player.songs.epoch;
     let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
     let _ = update(&mut player, Message::AddToListSelected);
@@ -96,10 +90,7 @@ fn an_append_to_an_unmirrored_or_signed_out_list_sends_no_request() {
     let mut player = WinampPlayer::new(state.clone(), service);
     let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
     player.current_view = CurrentView::Songs;
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-9".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
     let epoch = player.songs.epoch;
@@ -137,10 +128,7 @@ fn append_failure_report_names_the_song_list_and_cause() {
 fn a_failed_append_replaces_the_mirrored_lists_apple_music_copy() {
     let (mut player, stub) =
         signed_in_player_showing_songs(StubTransport::returning(r#"{"data":[{"id":"p.9"}]}"#));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-9".to_string(), "song-0".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-9", "song-0"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
     let local_ids = player.saved_playlists[0].song_ids.clone();

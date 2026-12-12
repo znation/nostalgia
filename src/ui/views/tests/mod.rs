@@ -76,7 +76,7 @@ use crate::sample_library::sample_library;
 pub(crate) use crate::settings::VisualizerMode;
 use crate::state::{TransportMode, clamp_balance, clamp_volume};
 use crate::test_support::{
-    recording_spectrum, sample_album, sample_artist, sample_playlist, sample_song,
+    recording_spectrum, sample_album, sample_artist, sample_playlist, sample_song, saved_playlist,
 };
 use crate::ui::layout_capture;
 use iced::advanced::widget::{Id, Tree, operation::Operation};

@@ -59,10 +59,7 @@ fn a_play_artist_row_closes_the_menu_and_switches_to_songs() {
 #[test]
 fn an_add_artist_to_list_row_closes_the_menu_and_switches_to_songs() {
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: Vec::new(),
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &[])];
     player.current_view = CurrentView::Artists;
     player.artists.items = vec![sample_artist()];
     let epoch = player.artists.epoch;
@@ -161,10 +158,7 @@ fn a_play_group_row_closes_the_menu_and_switches_to_songs() {
 #[test]
 fn an_add_group_to_list_row_opens_the_panel_for_the_selected_groups_songs() {
     let (mut player, state) = test_player();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-0".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-0"])];
     let _ = update(&mut player, Message::ShowGenres);
     let mut songs = stepping_songs();
     songs[0].genre = "Zydeco".to_string();
@@ -272,10 +266,7 @@ fn an_add_group_to_list_row_is_a_no_op_off_a_group_view_with_no_selection_or_wit
 #[test]
 fn an_add_album_to_list_row_fetches_the_album_and_opens_the_panel_for_its_songs() {
     let (mut player, state) = test_player();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: Vec::new(),
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &[])];
     player.current_view = CurrentView::Albums;
     player.albums.items = vec![sample_album()];
     let epoch = player.albums.epoch;
@@ -344,10 +335,7 @@ fn an_add_album_to_list_row_is_a_no_op_off_the_album_levels_and_with_no_selectio
     // Off the album levels the message has no album row to fetch.
     let (mut player, state) = test_player();
     let _ = songs_view(&mut player);
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: Vec::new(),
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &[])];
 
     let task = update(&mut player, Message::AddAlbumToListSelected);
 

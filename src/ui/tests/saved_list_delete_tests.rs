@@ -6,14 +6,8 @@ use super::*;
 fn delete_list_submitted_removes_the_named_saved_list() {
     let (mut player, _state) = player_showing_songs();
     player.saved_playlists = vec![
-        crate::settings::SavedPlaylist {
-            name: "Morning Drive".to_string(),
-            song_ids: vec!["song-1".to_string()],
-        },
-        crate::settings::SavedPlaylist {
-            name: "Evening Drive".to_string(),
-            song_ids: vec!["song-2".to_string(), "song-3".to_string()],
-        },
+        saved_playlist("Morning Drive", &["song-1"]),
+        saved_playlist("Evening Drive", &["song-2", "song-3"]),
     ];
     player.saved_playlist_remotes = std::collections::BTreeMap::from([
         ("Morning Drive".to_string(), "p.1".to_string()),
@@ -115,10 +109,7 @@ fn delete_selected_saved_list_is_a_noop_off_the_playlists_view_or_without_a_save
 #[test]
 fn delete_list_submitted_refuses_blank_colon_line_break_and_unknown_names() {
     let (mut player, _state) = player_showing_songs();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-1".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1"])];
     let _ = update(&mut player, Message::ToggleSaveList);
 
     let _ = update(&mut player, Message::DeleteListSubmitted);
@@ -175,10 +166,7 @@ fn delete_list_submitted_refuses_blank_colon_line_break_and_unknown_names() {
 #[test]
 fn delete_list_submitted_is_a_noop_with_the_panel_closed() {
     let (mut player, _state) = player_showing_songs();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-1".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1"])];
     player.save_list_name = "Morning Drive".to_string();
     player.save_list_open = false;
 
@@ -194,10 +182,7 @@ fn delete_list_submitted_is_a_noop_with_the_panel_closed() {
 #[test]
 fn deleting_the_showing_saved_list_leaves_the_showing_rows_untouched() {
     let (mut player, _state) = player_showing_songs();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: numbered_songs(2).iter().map(|s| s.id.clone()).collect(),
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-0", "song-1"])];
     let showing_ids: Vec<String> = player
         .songs
         .items

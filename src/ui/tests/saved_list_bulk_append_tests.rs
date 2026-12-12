@@ -8,10 +8,7 @@ use super::*;
 #[test]
 fn a_signed_in_bulk_append_posts_every_id_in_one_request() {
     let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(""));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-9".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
 
@@ -73,10 +70,7 @@ fn a_signed_in_bulk_append_posts_every_id_in_one_request() {
 #[test]
 fn a_bulk_append_to_an_unmirrored_or_signed_out_list_sends_no_request() {
     let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(""));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-9".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
     let _ = update(&mut player, Message::AddAllToListSelected);
     let _ = update(
         &mut player,
@@ -98,10 +92,7 @@ fn a_bulk_append_to_an_unmirrored_or_signed_out_list_sends_no_request() {
     let mut player = WinampPlayer::new(state.clone(), service);
     let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
     player.current_view = CurrentView::Songs;
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-9".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
     let _ = update(&mut player, Message::AddAllToListSelected);
@@ -126,10 +117,7 @@ fn a_bulk_append_to_an_unmirrored_or_signed_out_list_sends_no_request() {
 #[test]
 fn an_album_append_panel_submits_every_album_id_in_order() {
     let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(""));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-9".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
 
@@ -184,10 +172,7 @@ fn an_album_append_panel_submits_every_album_id_in_order() {
 
     // Signed out, even a mirrored list stays local: no POST and no task.
     let (mut player, _state) = player_showing_songs();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-9".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
     let _ = update(
@@ -214,10 +199,7 @@ fn an_album_append_panel_submits_every_album_id_in_order() {
 #[test]
 fn a_group_append_panel_submits_every_group_id_in_order() {
     let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(""));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-9".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
     player.current_view = CurrentView::Genres;
@@ -296,14 +278,7 @@ fn bulk_append_failure_report_names_the_list_count_and_cause() {
 fn a_failed_bulk_append_resyncs_the_mirrored_lists_copy_once() {
     let (mut player, stub) =
         signed_in_player_showing_songs(StubTransport::returning(r#"{"data":[{"id":"p.9"}]}"#));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec![
-            "song-9".to_string(),
-            "song-0".to_string(),
-            "song-1".to_string(),
-        ],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-9", "song-0", "song-1"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
     let local_ids = player.saved_playlists[0].song_ids.clone();
@@ -345,14 +320,8 @@ fn a_failed_bulk_append_resyncs_the_mirrored_lists_copy_once() {
 fn an_album_append_remote_reply_appends_every_album_id_in_order() {
     let (mut player, _state) = test_player();
     player.saved_playlists = vec![
-        crate::settings::SavedPlaylist {
-            name: "Commute".to_string(),
-            song_ids: vec!["song-9".to_string()],
-        },
-        crate::settings::SavedPlaylist {
-            name: "Other".to_string(),
-            song_ids: vec!["song-8".to_string()],
-        },
+        saved_playlist("Commute", &["song-9"]),
+        saved_playlist("Other", &["song-8"]),
     ];
     player.current_view = CurrentView::Songs;
     player.songs.items = second_album_songs();
@@ -391,10 +360,7 @@ fn an_album_append_remote_reply_appends_every_album_id_in_order() {
 #[test]
 fn an_album_append_remote_reply_keeps_a_duplicate_and_appends_nothing_when_empty() {
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Commute".to_string(),
-        song_ids: vec!["song-2".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Commute", &["song-2"])];
     let session = player.apple_music_service.session();
 
     let task = update(
@@ -437,10 +403,7 @@ fn an_album_append_remote_reply_drops_a_renamed_list_or_a_changed_session() {
     // The list was renamed while the fetch was in flight, so the reply's old
     // name matches nothing.
     let (mut player, _state, _stub) = signed_in_player_with(StubTransport::returning(""));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Drive".to_string(),
-        song_ids: vec!["song-9".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Drive", &["song-9"])];
     let session = player.apple_music_service.session();
 
     let task = update(
@@ -481,10 +444,7 @@ fn an_album_append_remote_reply_drops_a_renamed_list_or_a_changed_session() {
 #[test]
 fn an_album_append_remote_reply_mirrors_one_bulk_request() {
     let (mut player, _state, stub) = signed_in_player_with(StubTransport::returning(""));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-9".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
     let session = player.apple_music_service.session();
@@ -530,10 +490,7 @@ fn an_album_append_remote_reply_mirrors_one_bulk_request() {
 
     // Signed out with a recorded id: the local append lands, no request runs.
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: Vec::new(),
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &[])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
     let session = player.apple_music_service.session();
@@ -553,10 +510,7 @@ fn an_album_append_remote_reply_mirrors_one_bulk_request() {
 
     // Signed in but unmirrored: the local append lands, no request runs.
     let (mut player, _state, stub) = signed_in_player_with(StubTransport::returning(""));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: Vec::new(),
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &[])];
     let session = player.apple_music_service.session();
     let task = update(
         &mut player,
@@ -584,14 +538,8 @@ fn an_album_append_remote_reply_mirrors_one_bulk_request() {
 fn an_artist_append_remote_reply_appends_every_artist_id_in_order() {
     let (mut player, _state) = test_player();
     player.saved_playlists = vec![
-        crate::settings::SavedPlaylist {
-            name: "Morning Drive".to_string(),
-            song_ids: vec!["song-9".to_string()],
-        },
-        crate::settings::SavedPlaylist {
-            name: "Other".to_string(),
-            song_ids: vec!["song-8".to_string()],
-        },
+        saved_playlist("Morning Drive", &["song-9"]),
+        saved_playlist("Other", &["song-8"]),
     ];
     player.current_view = CurrentView::Songs;
     player.songs.items = second_album_songs();
@@ -630,10 +578,7 @@ fn an_artist_append_remote_reply_appends_every_artist_id_in_order() {
 #[test]
 fn an_artist_append_remote_reply_keeps_a_duplicate_and_appends_nothing_when_empty() {
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-2".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-2"])];
     let session = player.apple_music_service.session();
 
     let task = update(
@@ -676,10 +621,7 @@ fn an_artist_append_remote_reply_drops_a_renamed_list_or_a_changed_session() {
     // The list was renamed while the fetch was in flight, so the reply's old
     // name matches nothing.
     let (mut player, _state, _stub) = signed_in_player_with(StubTransport::returning(""));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Drive".to_string(),
-        song_ids: vec!["song-9".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Drive", &["song-9"])];
     let session = player.apple_music_service.session();
 
     let task = update(
@@ -720,10 +662,7 @@ fn an_artist_append_remote_reply_drops_a_renamed_list_or_a_changed_session() {
 #[test]
 fn an_artist_append_remote_reply_mirrors_one_bulk_request() {
     let (mut player, _state, stub) = signed_in_player_with(StubTransport::returning(""));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-9".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-9"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
     let session = player.apple_music_service.session();
@@ -769,10 +708,7 @@ fn an_artist_append_remote_reply_mirrors_one_bulk_request() {
 
     // Signed out with a recorded id: the local append lands, no request runs.
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: Vec::new(),
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &[])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
     let session = player.apple_music_service.session();
@@ -792,10 +728,7 @@ fn an_artist_append_remote_reply_mirrors_one_bulk_request() {
 
     // Signed in but unmirrored: the local append lands, no request runs.
     let (mut player, _state, stub) = signed_in_player_with(StubTransport::returning(""));
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: Vec::new(),
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &[])];
     let session = player.apple_music_service.session();
     let task = update(
         &mut player,

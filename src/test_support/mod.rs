@@ -3,9 +3,9 @@
 //! One submodule per kind of helper, re-exported here so callers keep naming
 //! `crate::test_support::<item>`:
 //!
-//! - `fixtures`: the sample `Artist`/`Album`/`Song`/`Playlist` values, stepping
-//!   fixtures, the shared preview URL, the sign-in session fixtures, and the
-//!   `"Rock"` preset.
+//! - `fixtures`: the sample `Artist`/`Album`/`Song`/`Playlist`/`SavedPlaylist`
+//!   values, stepping fixtures, the shared preview URL, the sign-in session
+//!   fixtures, and the `"Rock"` preset.
 //! - `assertions`: the serde-contract assertions and the id-list assertion.
 //! - `transport`: the recording `HttpTransport` stub.
 //! - `audio`: the recording and failing `AudioOutput` fakes.

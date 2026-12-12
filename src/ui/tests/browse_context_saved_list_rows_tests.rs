@@ -168,10 +168,7 @@ fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
 #[test]
 fn a_delete_list_row_removes_the_selected_saved_playlist_and_closes_the_menu() {
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-1".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1"])];
     player.current_view = CurrentView::Playlists;
     let _ = update(
         &mut player,
@@ -199,10 +196,7 @@ fn a_delete_list_row_removes_the_selected_saved_playlist_and_closes_the_menu() {
 #[test]
 fn a_delete_list_row_changes_nothing_for_a_library_row_or_no_selection() {
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-1".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1"])];
     player.current_view = CurrentView::Playlists;
     let _ = update(
         &mut player,
@@ -236,10 +230,7 @@ fn a_delete_list_row_changes_nothing_for_a_library_row_or_no_selection() {
 #[test]
 fn a_rename_list_row_opens_the_prefilled_naming_panel_and_closes_the_menu() {
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-1".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1"])];
     player.current_view = CurrentView::Playlists;
     let _ = update(
         &mut player,
@@ -266,10 +257,7 @@ fn a_rename_list_row_opens_the_prefilled_naming_panel_and_closes_the_menu() {
 #[test]
 fn a_rename_list_row_changes_nothing_for_a_library_row_or_no_selection() {
     let (mut player, _state) = test_player();
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-1".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1"])];
     player.current_view = CurrentView::Playlists;
     let _ = update(
         &mut player,

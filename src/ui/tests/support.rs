@@ -225,10 +225,7 @@ pub(super) fn player_showing_playlists(names: &[&str]) -> (WinampPlayer, Arc<Mut
     let (mut player, state) = test_player();
     player.saved_playlists = names
         .iter()
-        .map(|name| crate::settings::SavedPlaylist {
-            name: (*name).to_string(),
-            song_ids: vec!["song-1".to_string()],
-        })
+        .map(|name| saved_playlist(name, &["song-1"]))
         .collect();
     player.current_view = CurrentView::Playlists;
     let _ = update(
@@ -320,14 +317,6 @@ pub(super) fn song_ids(list: &BrowseList<Song>) -> Vec<&str> {
 /// readable after the list is mutated.
 pub(super) fn song_ids_owned(list: &BrowseList<Song>) -> Vec<String> {
     song_ids(list).into_iter().map(str::to_string).collect()
-}
-
-/// A saved-list fixture in stored order, for seeding `saved_playlists`.
-pub(super) fn saved_playlist(name: &str, ids: &[&str]) -> crate::settings::SavedPlaylist {
-    crate::settings::SavedPlaylist {
-        name: name.to_string(),
-        song_ids: ids.iter().map(|id| (*id).to_string()).collect(),
-    }
 }
 
 /// The ids stored in `saved`, in stored order.

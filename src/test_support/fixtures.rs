@@ -4,6 +4,7 @@
 use crate::equalizer::{PRESETS, Preset};
 use crate::library::{Album, Artist, Playlist, Song};
 use crate::music_kit_auth::MusicKitSession;
+use crate::settings::SavedPlaylist;
 
 /// The preview asset URL tests load and assert on, and map a browse resource
 /// to. It lives here once so a change to the placeholder reaches every suite
@@ -99,6 +100,17 @@ pub(crate) fn sample_playlist() -> Playlist {
         id: "playlist-1".to_string(),
         name: "Morning Drive".to_string(),
         song_count: None,
+    }
+}
+
+/// A saved list fixture in stored order, for seeding `saved_playlists`.
+///
+/// Saved lists carry only a name and their song ids; tests across the UI and
+/// view suites seed the same shape, so they build it here.
+pub(crate) fn saved_playlist(name: &str, ids: &[&str]) -> SavedPlaylist {
+    SavedPlaylist {
+        name: name.to_string(),
+        song_ids: ids.iter().map(|id| (*id).to_string()).collect(),
     }
 }
 

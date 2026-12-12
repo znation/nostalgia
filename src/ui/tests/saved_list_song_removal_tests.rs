@@ -109,10 +109,7 @@ fn a_delete_on_an_unmirrored_or_signed_out_list_sends_no_request() {
     let stub = StubTransport::returning("");
     let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
     let mut player = WinampPlayer::new(state.clone(), service);
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: vec!["song-0".to_string(), "song-1".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-0", "song-1"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.0".to_string())]);
     player.songs_origin = SongsOrigin::UserPlaylist("Mix".to_string());
@@ -242,10 +239,7 @@ fn a_duplicates_removal_on_an_unmirrored_or_signed_out_list_sends_no_request() {
     let stub = StubTransport::returning("");
     let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
     let mut player = WinampPlayer::new(state.clone(), service);
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: ["song-0", "song-1", "song-0"].map(str::to_string).to_vec(),
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-0", "song-1", "song-0"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), "p.0".to_string())]);
     player.songs_origin = SongsOrigin::UserPlaylist("Mix".to_string());
@@ -300,10 +294,7 @@ fn signed_in_player_showing_a_saved_lists_duplicated_songs(
     remote_id: &str,
 ) -> (WinampPlayer, StubTransport) {
     let (mut player, _state, stub) = signed_in_player_with(stub);
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Mix".to_string(),
-        song_ids: ["song-0", "song-1", "song-0"].map(str::to_string).to_vec(),
-    }];
+    player.saved_playlists = vec![saved_playlist("Mix", &["song-0", "song-1", "song-0"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Mix".to_string(), remote_id.to_string())]);
     player.songs_origin = SongsOrigin::UserPlaylist("Mix".to_string());

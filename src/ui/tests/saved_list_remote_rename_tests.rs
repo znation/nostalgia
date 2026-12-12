@@ -15,10 +15,7 @@ fn signed_in_player_showing_playlists(
     let (mut player, _state, stub) = signed_in_player_with(stub);
     player.saved_playlists = names
         .iter()
-        .map(|name| crate::settings::SavedPlaylist {
-            name: (*name).to_string(),
-            song_ids: vec!["song-1".to_string()],
-        })
+        .map(|name| saved_playlist(name, &["song-1"]))
         .collect();
     player.current_view = CurrentView::Playlists;
     let _ = update(
@@ -171,10 +168,7 @@ fn a_remote_rename_of_an_unmirrored_or_signed_out_list_sends_no_request() {
     let stub = StubTransport::returning("");
     let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
     let mut player = WinampPlayer::new(state.clone(), service);
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-1".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
     player.current_view = CurrentView::Playlists;
@@ -252,10 +246,7 @@ fn a_rename_of_an_unmirrored_or_signed_out_list_sends_no_request() {
     let stub = StubTransport::returning("");
     let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
     let mut player = WinampPlayer::new(state.clone(), service);
-    player.saved_playlists = vec![crate::settings::SavedPlaylist {
-        name: "Morning Drive".to_string(),
-        song_ids: vec!["song-1".to_string()],
-    }];
+    player.saved_playlists = vec![saved_playlist("Morning Drive", &["song-1"])];
     player.saved_playlist_remotes =
         std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
     player.current_view = CurrentView::Playlists;
