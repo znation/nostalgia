@@ -22,96 +22,13 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 
 _None yet._
 
-### Bulk-append split, part 1/2: Move the bulk-append panel and failure tests out of `save_list_tests.rs` into `saved_list_bulk_append_tests.rs` (planned 2026-12-12 by the plan role)
-
-**Needs review 2026-12-12 by feature: plan defect — already implemented in merged commit 46330ae8: all six named tests are defined in `src/ui/tests/saved_list_bulk_append_tests.rs`, `signed_in_player_showing_songs` is defined in `src/ui/tests/support.rs`, the module is registered in `src/ui/tests/mod.rs`, and the five `docs/invariants.md` pins name the new file, so there is nothing left to build.**
-
-**Goal.** `src/ui/tests/save_list_tests.rs` still mixes the whole-list append to a saved list —
-the `ADD TO LIST` panel's bulk submit, its Apple Music mirror, and the failure repair — with the
-save panel, one-song appends, removals, renames, and reorders. Six tests pin one subject: the
-bulk submit from the Songs list, its local-only cases, the album- and group-level panel submits,
-the failure report, and the failure resync. Move them verbatim so bulk appends read in one
-module. The eight album- and artist-append remote-reply tests stay for the sibling part 2/2,
-planned next run into this same module. No production code and no test-body changes.
-
-**Approach and files.**
-
-- `src/ui/tests/save_list_tests.rs`: cut the one contiguous block from the comment immediately
-  above `a_signed_in_bulk_append_posts_every_id_in_one_request` through the closing brace of
-  `a_failed_bulk_append_resyncs_the_mirrored_lists_copy_once`, immediately before the comment
-  above `an_album_append_remote_reply_appends_every_album_id_in_order`. It holds these
-  six tests in source order: `a_signed_in_bulk_append_posts_every_id_in_one_request`,
-  `a_bulk_append_to_an_unmirrored_or_signed_out_list_sends_no_request`,
-  `an_album_append_panel_submits_every_album_id_in_order`,
-  `a_group_append_panel_submits_every_group_id_in_order`,
-  `bulk_append_failure_report_names_the_list_count_and_cause`, and
-  `a_failed_bulk_append_resyncs_the_mirrored_lists_copy_once`.
-- `src/ui/tests/support.rs`: move `signed_in_player_showing_songs` here from
-  `save_list_tests.rs`, with its `///` doc and signature, marked `pub(super)` and placed beside
-  `player_showing_songs`. Tests that stay in `save_list_tests.rs` already call it as well as the
-  moved six. It calls `signed_in_player_with`: if that fixture is still defined in
-  `save_list_tests.rs` (the mirrored-removal split may still be in flight), move it here too,
-  with its comment block and `///` doc, marked `pub(super)`; if it already lives here, leave it.
-  Either way it is defined once, in `support.rs`. `support::*` is glob-imported, so call sites
-  keep their unqualified names.
-- New `src/ui/tests/saved_list_bulk_append_tests.rs`: a one-line `//!` doc naming the panel's
-  whole-list submit, its one mirrored request, and the failure repair, then `use super::*;`
-  followed by the moved block in source order. Every name the block uses (`StubTransport`,
-  `group_by_genre`, `CurrentView`, `Message`, `update`, `handlers::save_list`, `task_output`,
-  and `futures::executor::block_on`) resolves through it.
-- `src/ui/tests/mod.rs`: register `mod saved_list_bulk_append_tests;` before
-  `mod saved_list_delete_tests;`.
-- `docs/invariants.md`: retarget the five `(in `src/ui/tests/save_list_tests.rs`)` pin lines
-  naming a moved test — `an_album_append_panel_submits_every_album_id_in_order` and the four
-  bulk-append pins in `## Saved playlists` — to
-  `(in `src/ui/tests/saved_list_bulk_append_tests.rs`)`. The prose mention of
-  `a_group_append_panel_submits_every_group_id_in_order` names no file and stays.
-
-**Files touched.** `src/ui/tests/save_list_tests.rs`, `src/ui/tests/support.rs`,
-`src/ui/tests/saved_list_bulk_append_tests.rs`, `src/ui/tests/mod.rs`, `docs/invariants.md`,
-and `PLANS.md`.
-
-**Acceptance criteria.**
-
-- `src/ui/tests/save_list_tests.rs` defines none of the six listed tests, and
-  `src/ui/tests/saved_list_bulk_append_tests.rs` defines all six with their comments, `#[test]`
-  attributes, inputs, and assertions unchanged; the diff removes nothing else from
-  `save_list_tests.rs` beyond the moved helper fixture(s).
-- `signed_in_player_showing_songs` is defined once, in `support.rs`, and the tests that stay in
-  `save_list_tests.rs` still compile and pass using it.
-- Test discovery lists the six tests under `ui::tests::saved_list_bulk_append_tests`; the two
-  panel tests run and pass with `make test-one TEST=append_panel_submits`, and the four
-  bulk-append tests run and pass with `make test-one TEST=bulk_append`; the suite stays green.
-- Behavior is unchanged: submitting the panel for a signed-in mirrored list sends exactly one
-  POST to the list's tracks endpoint carrying the appended ids in showing order and records no
-  new id on success; an unmirrored list or signed-out player sends no request; album- and
-  group-level adds open the panel and submit the same bulk path in order; the failure report
-  still reads `appending 3 songs to saved playlist "Mix" failed: HTTP 403: Forbidden`; and a
-  failed bulk append resyncs the mirrored copy once, keeping the stored ids and old id.
-- Every pinned-by line naming a moved test in `docs/invariants.md` cites
-  `src/ui/tests/saved_list_bulk_append_tests.rs`, so the repo-hygiene check
-  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
-- `make check` exits 0.
-
-**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
-`src/ui/tests/`, and `docs/invariants.md` for the six test names and
-`saved_list_bulk_append_tests`: the original bulk-append feature plan in `PLANS-DONE.md` added
-these tests but no plan moves them; the two in-flight saved-list splits list the bulk-append
-tests as out of scope; no module named `saved_list_bulk_append_tests` exists. Out of scope:
-production code, the eight album- and artist-append remote-reply tests (part 2/2), the
-one-song append tests, and the save-panel tests.
-
-**Size.** Six tests (about 335 lines) moved verbatim, one helper fixture (about 8 lines) relocated
-to `support.rs`, one module registration, and five documentation pins — no production code and
-no test logic.
-
-### Bulk-append split, part 2/2: Move the album- and artist-append remote-reply tests out of `save_list_tests.rs` into `saved_list_bulk_append_tests.rs` (planned 2026-12-12 by the plan role, "requires part 1/2 landed")
+### Bulk-append split, part 2/2: Move the album- and artist-append remote-reply tests out of `save_list_tests.rs` into `saved_list_bulk_append_tests.rs` (planned 2026-12-12 by the plan role; part 1/2 landed in commit `46330ae8`)
 
 **Goal.** The last subject still mixed into `src/ui/tests/save_list_tests.rs` is the remote
 reply half of adding an album's or an artist's songs to a saved list: what happens when the
 fetched ids arrive. Eight tests pin it — four for album replies and four for artist replies.
 Move them verbatim into `src/ui/tests/saved_list_bulk_append_tests.rs`, the module part 1/2
-creates for the bulk append, so the whole append subject reads in one place. No production
+landed for the bulk append, so the whole append subject reads in one place. No production
 code and no test-body changes.
 
 **Approach and files.**
@@ -137,7 +54,7 @@ code and no test-body changes.
   `(in `src/ui/tests/save_list_tests.rs`)` pin lines under `## Saved playlists` to
   `(in `src/ui/tests/saved_list_bulk_append_tests.rs`)`. The four artist tests carry no pin line,
   and the surrounding guarantee prose stays unchanged.
-- No `src/ui/tests/mod.rs` change: part 1/2 registers the module. No fixture moves: all the
+- No `src/ui/tests/mod.rs` change: part 1/2 registered the module. No fixture moves: all the
   shared helpers the block calls already live in `support.rs` or `crate::test_support`.
 
 **Files touched.** `src/ui/tests/save_list_tests.rs`, `src/ui/tests/saved_list_bulk_append_tests.rs`,
@@ -168,7 +85,7 @@ code and no test-body changes.
 **Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
 `src/ui/tests/`, and `docs/invariants.md` for the eight test names and
 `saved_list_bulk_append_tests`: the original bulk-append feature plan in `PLANS-DONE.md` added
-all eight but no entry moves them; part 1/2 names these eight as its out-of-scope part 2/2; no
+all eight but no entry moves them; the retired part 1/2 named these eight as its out-of-scope part 2/2; no
 other plan or module covers them. Out of scope: production code, every other saved-list test,
 and the module's existing six tests.
 
