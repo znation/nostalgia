@@ -28,6 +28,138 @@ different parts, so nothing is left half-converted between merges.
 
 _None yet._
 
+### Play an artist's songs from its browse row's `Play artist` row and `--play-artist` (planned 2026-12-12 by the plan role)
+
+**Goal.** The album levels play a whole album from their context menu, but an artist row's menu
+has only `Open`, so playing an artist means drilling into each album one at a time. Add a
+`Play artist` row directly after `Open` on the `Artists` level, and its wire command
+`play-artist` with the CLI flag `--play-artist`, that fetch the selected artist's albums, then
+every album's songs in album order, load them into the shared `Songs` view, and start the first
+song through the same play-first reply the album play uses. Back from that `Songs` view returns
+to `Artists` with the artist row still selected. An artist with no albums or no songs loads an
+empty `Songs` list and starts nothing; no selected artist row, another view, or a failed read
+starts nothing and leaves the showing view, selection, playback, and saved lists alone (a failed
+read shows the `Songs` view's existing Retry state).
+
+**Approach.**
+
+- `src/apple_music/browse.rs`: add
+  `pub async fn get_songs_by_artist(&self, artist_id: &str) -> Result<Vec<Song>, AppleMusicError>`
+  beside `get_songs_from_album`, validating the id with `ensure_id_is_valid(artist_id,
+  IdKind::Artist)`. Its signed-in closure reads `rest.get_albums_by_artist(session, &id)` once,
+  then `rest.get_songs_from_album(session, &album.id)` per album in that list's order,
+  concatenating each album's songs in the album's own order; any album's failure fails the whole
+  call. Its signed-out sample closure walks the artist's `albums_by_artist` entries and each one's
+  `songs_by_album` the same way, returning an empty list for an unknown artist. Document that the
+  album read is the only request beyond one per album and that the id guard matches
+  `get_albums_by_artist`'s.
+- `src/ui/message/context.rs`: add `BrowseContextAction::PlayArtist`, documented as loading the
+  selected artist's songs into `Songs` and starting the first, drawn only when the showing view
+  is `CurrentView::Artists`, publishing `Message::PlayArtistSelected`.
+- `src/ui/handlers/browse/context.rs`: in `context_rows_for`, push the
+  `"Play artist"` row with `BrowseContextAction::PlayArtist` directly after `Open` when
+  `matches!(view, CurrentView::Artists)`, before the album levels' `Play album` branch. Map the
+  action to `Message::PlayArtistSelected` in `browse_context_action`. The menu order stays
+  `Open`, `Play artist`, `Sort`, `Reload` at that level, and no other level draws the row.
+- `src/ui/message.rs`: add `PlayArtistSelected` beside `PlayAlbumSelected`, and
+  `ArtistPlaybackLoaded(Vec<Song>)` beside `AlbumPlaybackLoaded`, documented as the artist play's
+  reply and guarded like the album play's.
+- `src/ui/handlers/browse/selection.rs`: add `play_selected_artist(player) -> Task<Message>`,
+  shaped like `play_selected_album`: return `Task::none()` unless `current_view` is `Artists`
+  and `player.artists.selected()` names a row; select that row through
+  `player.artists.select(epoch, index)`, capture its id and name into a `fetch_context`, set
+  `player.songs_origin = SongsOrigin::Artist`, `switch_view(player, CurrentView::Songs)`, then
+  `fetch_level_at_top(&mut player.songs, …, service.get_songs_by_artist(&artist_id),
+  Message::ArtistPlaybackLoaded, Message::SongsLoadFailed)` so the previous songs are cleared and
+  the reply is epoch-guarded.
+- `src/ui/player.rs`: add `SongsOrigin::Artist`, documented as Back returning to
+  `CurrentView::Artists`; `src/ui/handlers/browse/lists.rs` `back` maps it there, and
+  `src/ui/player/persist.rs`'s `CurrentView::Songs` → `LibraryView` match maps it to
+  `LibraryView::Artists` like `SongsOrigin::Album`.
+- `src/ui/handlers/browse/fetch.rs`: route `ArtistPlaybackLoaded` through the same store-and-play
+  body as `AlbumPlaybackLoaded` (rename that body to a neutral name such as
+  `songs_playback_loaded` if the shared doc reads better, keeping the album arm's behavior
+  identical), and add `ArtistPlaybackLoaded` to the `AlbumPlaybackLoaded` arm of `browse_reply`'s
+  guard so a reply after Back or another view is dropped. `src/ui/mod.rs` dispatches
+  `PlayArtistSelected` to `selection::play_selected_artist` and the new reply to the shared
+  store-and-play handler.
+- Remote: `src/ipc/protocol/mod.rs` adds `Command::PlayArtist` after `PlayAlbum`;
+  `parse.rs` accepts `"play-artist"`, `line.rs` renders it, and `dispatch.rs` maps it to
+  `Message::PlayArtistSelected`. `src/cli/parse.rs` adds
+  `"--play-artist" => CliAction::Remote(Command::PlayArtist)`, `src/cli/help.rs` lists it after
+  `--play-album`, and `src/main.rs` needs no arm because the flag is a plain remote action.
+  `README.md` and `docs/usage.md` add `--play-artist` to the remote-flag runs beside
+  `--play-album`.
+- Tests. `src/apple_music/tests/browse_rest.rs`: a signed-in stub answering the artist-albums
+  request and each album's tracks, asserting the concatenation and album order and that the
+  request paths name the artist then each album; an album failure surfacing the error;
+  `src/apple_music/tests/browse_sample.rs`: the sample artist's songs in album order, an artist
+  with no albums yielding empty, and an unknown id yielding empty.
+  `src/ui/tests/browse_context_tests.rs`: `context_rows_for_lists_each_levels_actions` gains
+  `Play artist` after `Open` for `Artists` and keeps it absent everywhere else; a test that
+  choosing it closes the menu and publishes `Message::PlayArtistSelected`, and that the
+  `Artists` row list omits it with no selected row.
+  `src/ui/tests/browse_tests.rs`: selecting a sample artist row and dispatching
+  `Message::PlayArtistSelected` yields an `ArtistPlaybackLoaded` whose songs are every song of
+  that artist's albums in album order; applying it shows those rows under `Songs` with
+  `SongsOrigin::Artist` and starts row 0; back returns to `Artists` with the artist row still
+  selected; no selected row, a non-`Artists` view, an artist with no albums, and a reply after
+  Back are no-ops that play nothing and leave the view unchanged.
+  `src/ui/tests/settings_tests.rs`'s library-view mapping covers
+  `SongsOrigin::Artist` → `LibraryView::Artists`. `src/ipc/tests.rs` adds the `play-artist`
+  round trip, its `Message::PlayArtistSelected` mapping, and its no-argument case;
+  `src/cli/tests.rs` adds the flag and its extra-argument refusal beside `--play-album`'s.
+- Docs. `docs/usage.md`'s browse context-menu paragraph names `Play artist` after `Open` on
+  `Artists`, says it loads every song from the artist's albums in album order and starts the
+  first, that Back returns to the artist row, and its no-ops; the remote-control run gains
+  `--play-artist` beside `--play-album`. `docs/invariants.md` `## Browse hierarchy` adds
+  `Songs → Artists when the songs were loaded by Play artist` and names `SongsOrigin::Artist` in
+  Enforced by; `## Browse row context menu` names the row, its `Artists`-only gate, and the new
+  test names; `## Command line` names the `play-artist` wire shape and its mapping next to
+  `play-album`.
+
+**Files touched.** `src/apple_music/browse.rs`, `src/apple_music/tests/{browse_rest,browse_sample}.rs`,
+`src/ui/message.rs`, `src/ui/message/context.rs`,
+`src/ui/handlers/browse/{context,selection,lists,fetch}.rs`, `src/ui/player.rs`,
+`src/ui/player/persist.rs`, `src/ui/mod.rs`, `src/ipc/protocol/{mod,parse,line,dispatch}.rs`,
+`src/cli/{parse,help}.rs`, `src/ipc/tests.rs`, `src/cli/tests.rs`,
+`src/ui/tests/{browse_context_tests,browse_tests,settings_tests}.rs`, `README.md`,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With `Artists` showing and a two-album artist row right-clicked, the menu reads `Open`, `Play
+  artist`, `Sort`, `Reload`. Choosing `Play artist` closes the menu, switches to `Songs`, lists
+  every song of both albums in album order and then each album's song order, and starts the
+  first, with the Now Playing bar naming it. `Back` returns to `Artists` with that artist's row
+  still selected and revealed.
+- `nostalgia --play-artist` against a player whose selected `Artists` row is that artist does the
+  same without opening a menu; on any other view or with no artist row selected it exits 0 and
+  changes no view, list, selection, or playback.
+- With an artist whose albums hold no songs, the command and the menu row close the menu, show an
+  empty `Songs` list, and start nothing. A failed artist-albums or album-songs read leaves
+  playback and the previous rows alone and shows the `Songs` view's existing failure/Retry
+  state.
+- Reaching `Play artist` by keyboard (Shift+F10, Down to the row, Enter) does the same, and the
+  row is absent from the `Albums`, `All Albums`, `Recently Added`, `Songs`, `All Songs`,
+  `Recently Played`, `Playlists`, `Genres`, `Years`, and `Composers` menus.
+- A reply that arrives after Back or another view changes nothing, stores no rows, and plays
+  nothing.
+- `nostalgia --help`, `README.md`, and `docs/usage.md` name `--play-artist`; `make check` passes.
+
+**Dedupe and scope.** Checked `PLANS.md` `## Planned` (the `--add-album-to-list` and the saved-list
+pick-list entries), the pending current-track `Add to list` plan, the `Play album`, `Add album to
+list`, and row-context entries in `PLANS-DONE.md`, a grep of both archives for "play artist",
+"play-artist", and "PlayArtist", and `src/cli/help.rs`/`README.md`: none covers playing a whole
+artist. This plan touches no saved-list code, panel view, or `ADD TO LIST` path, so it runs
+alongside those queued plans. Out of scope: a `Play artist` row on any other level, a
+`Play genre`/`Play year`/`Play composer` sibling, and any change to `Play album`'s behavior.
+
+**Size.** One service query with its REST and sample answers, one context row with its action and
+message, one selection handler shaped like `play_selected_album`, one new origin arm, one CLI/IPC
+flag with its parse/line/dispatch arms, focused service and UI tests, and the doc updates —
+roughly three hundred changed lines including tests.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
