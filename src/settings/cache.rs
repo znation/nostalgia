@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde::{Serialize, de::DeserializeOwned};
 
 use crate::regular_file::{open_regular_file, read_bounded};
 
@@ -89,7 +89,9 @@ struct Counts {
 /// array; `write_level` rewrites it atomically through
 /// [`write_atomically`], and `read_level` parses that level back out — from the
 /// in-memory snapshot while it still names the file on disk, and from a direct
-/// file read otherwise. Every
+/// file read otherwise. A direct read fills that snapshot too, so a cache that
+/// has served one level parses only each later level's own text instead of the
+/// whole file. Every
 /// operation is best-effort: the cache never reports to the caller, and a
 /// missing, corrupt, or unwritable file degrades to no cache — the failure
 /// report the fetch would otherwise show is the fallback. Tests and the
@@ -104,9 +106,9 @@ struct Counts {
 #[derive(Clone)]
 pub struct BrowseCache {
     path: Option<PathBuf>,
-    /// The serialized levels, loaded from the file by the first write and
-    /// shared by clones. `None` until then; a missing or corrupt file loads
-    /// as an empty map.
+    /// The serialized levels, loaded from the file by the first write or
+    /// direct read and shared by clones. `None` until then; a missing or
+    /// corrupt file loads as an empty map.
     levels: Arc<Mutex<Option<Levels>>>,
     /// The worker that performs file writes off the update thread. `None`
     /// when the cache is disabled or the OS refused the thread, in which case
@@ -738,14 +740,12 @@ impl BrowseCache {
     /// the file is missing or corrupt, the level is absent, or its rows do
     /// not parse as the expected type.
     ///
-    /// The in-memory snapshot the write path keeps is the fast path: when it
-    /// is loaded and its file stamp still names the file on disk, the level's
-    /// own serialized text is parsed instead of re-reading and re-parsing the
-    /// whole file (which also deep-copied this level's JSON value before
-    /// deserializing it). A session that has written any level holds the whole
-    /// file's snapshot, so its later offline navigation parses only the level
-    /// it opens; a cache the process has never written through keeps the
-    /// direct read below.
+    /// The in-memory snapshot is the fast path: when it is loaded and its file
+    /// stamp still names the file on disk, the level's own serialized text is
+    /// parsed instead of re-reading and re-parsing the whole file. A session
+    /// that has written or read any level holds the whole file's snapshot, so
+    /// its later offline navigation parses only the level it opens; the direct
+    /// read below fills that snapshot with the per-level texts it just read.
     ///
     /// The snapshot lock is only tried, never waited on: the writer holds it
     /// across its file write and sync, and a read must not stall iced's update
@@ -764,10 +764,36 @@ impl BrowseCache {
         self.counts
             .file_reads
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        let (bytes, _) = read_cache_file(path).ok()?;
-        let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
-        let rows = value.get(level)?;
-        Vec::<T>::deserialize(rows).ok()
+        let (bytes, file) = read_cache_file(path).ok()?;
+        let texts = raw_level_texts(&bytes)?;
+        let rows = texts
+            .get(level)
+            .and_then(|text| serde_json::from_str(text).ok());
+        self.remember_read_levels(texts, file);
+        rows
+    }
+
+    /// Stores the levels a direct [`Self::read_level`] just read, so the next
+    /// level open parses only its own text. The lock is tried, never waited
+    /// on, like [`Self::fresh_level_text`]: a writer still holding it keeps its
+    /// snapshot, and the next read re-reads the file. A snapshot that already
+    /// names this same file is kept as it is, fingerprints included.
+    fn remember_read_levels(&self, texts: BTreeMap<String, String>, file: FileStamp) {
+        let Ok(mut levels) = self.levels.try_lock() else {
+            return;
+        };
+        if levels
+            .as_ref()
+            .is_some_and(|current| current.file == Some(file) && current.read_error.is_none())
+        {
+            return;
+        }
+        *levels = Some(Levels {
+            texts,
+            file: Some(file),
+            fingerprints: BTreeMap::new(),
+            read_error: None,
+        });
     }
 
     /// `level`'s serialized rows from the in-memory snapshot, when that
@@ -787,6 +813,19 @@ impl BrowseCache {
         }
         Some(current.texts.get(level).cloned())
     }
+}
+
+/// The cache file's serialized level texts, copied from the raw JSON each
+/// level's value occupies, or `None` when its bytes are not a JSON object.
+/// Every value is kept exactly as written, so serving one level never pays to
+/// re-serialize the others.
+fn raw_level_texts(bytes: &[u8]) -> Option<BTreeMap<String, String>> {
+    let raw: BTreeMap<String, &serde_json::value::RawValue> = serde_json::from_slice(bytes).ok()?;
+    Some(
+        raw.into_iter()
+            .map(|(level, value)| (level, value.get().to_string()))
+            .collect(),
+    )
 }
 
 /// The cache file's serialized levels, or `None` when its bytes are not a

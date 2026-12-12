@@ -1363,6 +1363,54 @@ fn read_level_serves_a_written_level_without_rereading_the_file() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// A cache that has never written still pays for the whole file on its first
+// offline level open; that read must store the per-level texts so opening
+// another level does not re-read and re-parse the whole file. An external
+// rewrite still forces a fresh read, as the stamp no longer names the file.
+#[test]
+fn a_cold_cache_reads_the_file_once_for_successive_levels() {
+    let root = scratch_dir("cold-snapshot-read");
+    let settings = root.join("settings.ini");
+    let writer = BrowseCache::beside_settings(Some(&settings));
+    writer.write_level_blocking(LEVEL_ARTISTS, &artists());
+    writer.write_level_blocking(LEVEL_SONGS, &songs());
+
+    let reader = BrowseCache::beside_settings(Some(&settings));
+    let read: Vec<Artist> = reader.read_level(LEVEL_ARTISTS).expect("artists cached");
+    assert_eq!(read, vec![uncached_artist_count()]);
+    assert_eq!(
+        reader.file_read_count(),
+        1,
+        "the first read fills the snapshot"
+    );
+
+    let read: Vec<Song> = reader.read_level(LEVEL_SONGS).expect("songs cached");
+    assert_eq!(read, songs());
+    assert_eq!(
+        reader.file_read_count(),
+        1,
+        "a second cold level must be served from the snapshot the first read stored"
+    );
+    assert_eq!(
+        reader.read_level::<Album>(LEVEL_ALBUMS),
+        None,
+        "a level the file lacks reads as no cache without another file read"
+    );
+    assert_eq!(reader.file_read_count(), 1);
+
+    writer.write_level_blocking(LEVEL_ALBUMS, &[sample_album()]);
+    let albums: Vec<Album> = reader
+        .read_level(LEVEL_ALBUMS)
+        .expect("the rewritten file's albums");
+    assert_eq!(albums.len(), 1);
+    assert_eq!(
+        reader.file_read_count(),
+        2,
+        "an external rewrite still forces one fresh file read"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // Two players share the cache file. One rewrites it; the other's snapshot no
 // longer names the file, so its next read must serve the new rows from the
 // file rather than the snapshot's older text.
