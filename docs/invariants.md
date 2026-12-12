@@ -6338,7 +6338,8 @@ clears `eq_preset`, and the handlers leave the other gains, `applied_custom_pres
 flags, the panel's shown/hidden state, and the saved preset table alone, while setting no
 `mixer_drag` and starting no LCD readout flash. `--eq-preamp` and `--eq-band` parse the same values
 before the socket is resolved: a missing or unusable value, or a value followed by an extra
-argument, exits with status 2. The
+argument, exits with status 2, and `--eq-band`'s error names whether the band or the gain is the
+part it could not use. The
 `rename-preset` command carries the applied saved custom's new name: `parse_line` handles it
 before the whitespace split and takes the whole trimmed remainder, so a name's own spaces and
 punctuation survive, while a bare or blank `rename-preset`, or a name containing a control

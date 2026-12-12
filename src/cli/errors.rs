@@ -1,5 +1,7 @@
 //! The two-line error messages printed for a bad command-line argument.
 
+use super::EqBandProblem;
+
 /// The two-line error printed for an unrecognized argument.
 ///
 /// The argument is the process's own command line, echoed to the terminal
@@ -61,15 +63,22 @@ pub fn eq_preamp_argument_text(value: &Option<String>) -> String {
     }
 }
 
-/// The two-line error printed for `--eq-band` without a usable band number and
-/// gain, with its typed value `Debug`-escaped like `volume_argument_text`'s.
-pub fn eq_band_argument_text(value: &Option<String>) -> String {
-    match value {
-        None => error_text(
-            "--eq-band needs a band number from 1 to 10 and a whole number of decibels from -12 to 12",
+/// The two-line error printed for `--eq-band` when its band number or gain is
+/// missing or unusable. The message names which of the pair is at fault, and
+/// echoes the typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn eq_band_argument_text(problem: &EqBandProblem) -> String {
+    match problem {
+        EqBandProblem::Band(None) => error_text(
+            "--eq-band needs a band number from 1 to 10, followed by a whole number of decibels from -12 to 12",
         ),
-        Some(value) => error_text(&format!(
-            "--eq-band takes a band number from 1 to 10 and a whole number of decibels from -12 to 12, not {value:?}"
+        EqBandProblem::Band(Some(band)) => error_text(&format!(
+            "--eq-band band {band:?} is not a whole number from 1 to 10"
+        )),
+        EqBandProblem::Gain(None) => error_text(
+            "--eq-band needs a gain after the band number: a whole number of decibels from -12 to 12",
+        ),
+        EqBandProblem::Gain(Some(gain)) => error_text(&format!(
+            "--eq-band gain {gain:?} is not a whole number of decibels from -12 to 12"
         )),
     }
 }

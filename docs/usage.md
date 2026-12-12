@@ -1452,8 +1452,8 @@ same usage error and exits with status 2 without contacting the player.
 value followed by an extra argument, prints the same usage error and exits with status 2 without
 contacting the player. `--eq-band` needs a one-based band number from 1 to 10 followed by one whole
 number of decibels from -12 to 12: a missing band or gain, a band outside 1 to 10, a gain outside
--12 to 12, a non-whole value, or an argument after the gain prints the same usage error and exits
-with status 2 without contacting the player.
+-12 to 12, a non-whole value, or an argument after the gain prints a usage error naming the band
+or the gain it could not use and exits with status 2 without contacting the player.
 `--delete-preset` needs one non-blank preset name with no control characters: a missing or
 whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument prints the same usage

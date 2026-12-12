@@ -7,7 +7,7 @@ use crate::equalizer::{BAND_COUNT, GAIN_MAX_DB, GAIN_MIN_DB};
 use crate::ipc::{Command, SortField, ViewName};
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS, VisualizerMode};
 
-use super::CliAction;
+use super::{CliAction, EqBandProblem};
 
 /// Decides the action for `args`, the arguments after the program name.
 ///
@@ -256,29 +256,29 @@ fn eq_preamp_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliActi
 /// Parses `--eq-band` and the two arguments after it: a one-based band number
 /// from 1 to [`BAND_COUNT`] followed by a whole number of decibels from -12 to
 /// 12 is a [`CliAction::Remote`] band command storing the zero-based slider
-/// index, a missing value or an unusable one is [`CliAction::EqBandArgument`],
-/// and an argument after the gain is the same extra-argument error every other
-/// flag reports.
+/// index, a missing value or an unusable one is
+/// [`CliAction::EqBandArgument`] naming which part failed, and an argument
+/// after the gain is the same extra-argument error every other flag reports.
 fn eq_band_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
     let Some(band_value) = args.next() else {
-        return CliAction::EqBandArgument(None);
+        return CliAction::EqBandArgument(EqBandProblem::Band(None));
     };
     let band_value = band_value.to_string_lossy().into_owned();
     let Ok(band) = band_value.parse::<usize>() else {
-        return CliAction::EqBandArgument(Some(band_value));
+        return CliAction::EqBandArgument(EqBandProblem::Band(Some(band_value)));
     };
     if !(1..=BAND_COUNT).contains(&band) {
-        return CliAction::EqBandArgument(Some(band_value));
+        return CliAction::EqBandArgument(EqBandProblem::Band(Some(band_value)));
     }
     let Some(gain_value) = args.next() else {
-        return CliAction::EqBandArgument(None);
+        return CliAction::EqBandArgument(EqBandProblem::Gain(None));
     };
     let gain_value = gain_value.to_string_lossy().into_owned();
     let Ok(gain) = gain_value.parse::<i8>() else {
-        return CliAction::EqBandArgument(Some(gain_value));
+        return CliAction::EqBandArgument(EqBandProblem::Gain(Some(gain_value)));
     };
     if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&f32::from(gain)) {
-        return CliAction::EqBandArgument(Some(gain_value));
+        return CliAction::EqBandArgument(EqBandProblem::Gain(Some(gain_value)));
     }
     extra_or(
         flag,

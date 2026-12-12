@@ -45,11 +45,10 @@ pub enum CliAction {
     /// decibels from -12 to 12. `value` is the argument as typed, lossily
     /// rendered, or `None` when the flag ended the line.
     EqPreampArgument(Option<String>),
-    /// `--eq-band` without a usable band number and gain, or with one that is
-    /// not a whole number from 1 to 10 or from -12 to 12 decibels. `value` is
-    /// the offending argument as typed, lossily rendered, or `None` when the
-    /// flag or a required value ended the line.
-    EqBandArgument(Option<String>),
+    /// `--eq-band` without a usable band number or gain: the problem names
+    /// which of the pair is at fault and carries that argument as typed,
+    /// lossily rendered, or `None` when it is missing.
+    EqBandArgument(EqBandProblem),
     /// `--seek` without a position, or with one that is not a non-negative
     /// whole number of seconds. `value` is the argument as typed, lossily
     /// rendered, or `None` when the flag ended the line.
@@ -194,6 +193,19 @@ pub enum CliAction {
         /// The first argument after the flag, rendered lossily.
         extra: String,
     },
+}
+
+/// Which part of `--eq-band`'s band-then-gain pair a usage error reports.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EqBandProblem {
+    /// The band number (the first argument): missing, or not a whole number
+    /// from 1 to 10. The string is the argument as typed, lossily rendered,
+    /// or `None` when the flag ended the line.
+    Band(Option<String>),
+    /// The gain after the band (the second argument): missing, or not a whole
+    /// number of decibels from -12 to 12. The string is the argument as typed,
+    /// lossily rendered, or `None` when the line ended after the band.
+    Gain(Option<String>),
 }
 
 /// The line `--version` prints: the package name and version.
