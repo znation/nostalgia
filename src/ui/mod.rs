@@ -371,6 +371,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::AddAlbumToListSelected => {
             handlers::browse::selection::add_selected_album_to_list(player)
         }
+        Message::AddArtistToListSelected => {
+            handlers::browse::selection::add_selected_artist_to_list(player)
+        }
         Message::PlaylistSelected { epoch, index } => {
             handlers::browse::selection::playlist_selected(player, epoch, index)
         }
@@ -481,6 +484,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         }
         Message::AlbumSongsToAddLoaded(songs) => {
             handlers::browse::fetch::album_songs_to_add_loaded(player, songs)
+        }
+        Message::ArtistSongsToAddLoaded(songs) => {
+            handlers::browse::fetch::artist_songs_to_add_loaded(player, songs)
         }
         Message::AlbumSongsToAddRemoteLoaded {
             name,

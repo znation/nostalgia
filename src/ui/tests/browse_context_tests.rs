@@ -349,6 +349,16 @@ fn context_rows_for_lists_each_levels_actions() {
         ]
     );
     assert_eq!(
+        actions_with_lists(&CurrentView::Artists, false),
+        [
+            BrowseContextAction::Open,
+            BrowseContextAction::PlayArtist,
+            BrowseContextAction::AddArtistToList,
+            BrowseContextAction::Sort,
+            BrowseContextAction::Reload,
+        ]
+    );
+    assert_eq!(
         actions(&CurrentView::Playlists, false),
         [
             BrowseContextAction::Open,
@@ -439,6 +449,10 @@ fn context_rows_for_lists_each_levels_actions() {
         assert!(
             !actions_with_lists(&view, false).contains(&BrowseContextAction::PlayArtist),
             "{view:?} must draw no Play artist"
+        );
+        assert!(
+            !actions_with_lists(&view, false).contains(&BrowseContextAction::AddArtistToList),
+            "{view:?} must draw no Add artist to list"
         );
     }
     for view in [
@@ -930,6 +944,37 @@ fn a_play_artist_row_closes_the_menu_and_switches_to_songs() {
     // previous songs cannot be shown or pressed.
     assert!(player.songs.items.is_empty());
     assert!(player.songs.loading);
+}
+
+#[test]
+fn an_add_artist_to_list_row_closes_the_menu_and_switches_to_songs() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: Vec::new(),
+    }];
+    player.current_view = CurrentView::Artists;
+    player.artists.items = vec![sample_artist()];
+    let epoch = player.artists.epoch;
+    let _ = right_press(&mut player, epoch, 0);
+
+    let _task = run_context_action(
+        &mut player,
+        BrowseContextAction::AddArtistToList,
+        "AddArtistToListSelected",
+    );
+
+    assert!(
+        !player.browse_context_open,
+        "an Add artist to list row left the menu open"
+    );
+    assert_view(&player, CurrentView::Songs);
+    assert_eq!(player.songs_origin, SongsOrigin::Artist);
+    // The artist fetch replaces the songs list before its reply lands, so the
+    // previous songs cannot be shown or pressed.
+    assert!(player.songs.items.is_empty());
+    assert!(player.songs.loading);
+    assert!(!player.add_to_list_open);
 }
 
 #[test]

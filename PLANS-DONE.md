@@ -5,6 +5,92 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Add the right-clicked artist's songs to a saved list with an `Add artist to list` context row (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** An artist row can already be played whole (`Play artist`) and an album row can be appended to a
+saved list (`Add album to list`), but there is no way to append every song of an artist. Add an `Add artist
+to list` row directly after `Play artist` on the `Artists` level while at least one saved list exists.
+Choosing it loads every song of that artist's albums into the shared `Songs` view exactly as `Play artist`
+does (same rows, same album order, same `SongsOrigin::Artist` for Back) and opens the `ADD TO LIST` panel for
+every fetched id in that order, without starting playback. An artist with no songs shows the empty `Songs`
+view and opens no panel; a non-`Artists` view or no selected row changes nothing.
+
+**Approach.**
+
+- `src/ui/message/context.rs`: add `BrowseContextAction::AddArtistToList` beside `PlayArtist`, documented as
+  loading the selected artist's songs into `Songs` and opening the append panel instead of playing; drew only
+  on `CurrentView::Artists` while saved lists exist, and publishes
+  `Message::AddArtistToListSelected`.
+- `src/ui/handlers/browse/context.rs`: in `context_rows_for`, inside the existing `CurrentView::Artists`
+  block, push the labelled row directly after `Play artist` when `saved_lists_exist`; add an
+  `AddArtistToList` arm to `browse_context_action` mapping to `Message::AddArtistToListSelected`, and update
+  the function's doc comment and the enum doc.
+- `src/ui/message.rs`: add `AddArtistToListSelected` and `ArtistSongsToAddLoaded(Vec<Song>)`, documented like
+  `AddAlbumToListSelected` and `AlbumSongsToAddLoaded`.
+- `src/ui/handlers/browse/selection.rs`: give the `Play artist` body an outcome parameter like the album
+  path's `album_songs`/`AlbumOutcome`, e.g. a private `artist_songs(player, ArtistOutcome)` with `Play` and
+  `AppendToList`. It keeps the existing `Artists` view/selection/epoch checks, sets
+  `SongsOrigin::Artist`, switches to `Songs`, clears the old rows through `fetch_level_at_top`, and fetches
+  with `get_songs_by_artist`; `Play` keeps `Message::ArtistPlaybackLoaded`, `AppendToList` uses
+  `Message::ArtistSongsToAddLoaded`. `play_selected_artist` calls it with `Play`; add
+  `add_selected_artist_to_list` calling it with `AppendToList`.
+- `src/ui/handlers/browse/fetch.rs`: add `artist_songs_to_add_loaded(player, songs)` beside
+  `album_songs_to_add_loaded` — write the rows to the songs cache, `store_songs`, and when the list is
+  non-empty open `save_list::open_add_all_to_list`; an empty list stores no rows and opens no panel. Add
+  `Message::ArtistSongsToAddLoaded(_)` to `browse_reply`'s songs-playback guard so the reply applies only
+  while the songs generation is current and `CurrentView::Songs` is still showing.
+- `src/ui/mod.rs`: dispatch `Message::AddArtistToListSelected` to `selection::add_selected_artist_to_list`
+  and `Message::ArtistSongsToAddLoaded(songs)` to `fetch::artist_songs_to_add_loaded`.
+- Tests. `src/ui/tests/browse_context_tests.rs`: extend `context_rows_for_lists_each_levels_actions` so
+  `Artists` with saved lists expects `[Open, PlayArtist, AddArtistToList, Sort, Reload]`, `Artists` without
+  them keeps `[Open, PlayArtist, Sort, Reload]`, and every other level excludes `AddArtistToList`; add a
+  test that choosing the row closes the menu and publishes `Message::AddArtistToListSelected`, modelled on
+  `an_add_album_to_list_row_fetches_the_album_and_opens_the_panel_for_its_songs`. In `browse_tests.rs`, add
+  the artist-append tests: the fetch transition shows `Songs` with `SongsOrigin::Artist` and no rows before
+  the reply; the `ArtistSongsToAddLoaded` reply stores the songs and opens the panel with ids in fetched
+  order without changing the current track; an empty reply stores an empty list and leaves the panel closed;
+  a reply after `Back` stores nothing and opens nothing; no selected row or another view schedules no task.
+- Docs. `docs/usage.md`: the browse context-menu paragraph names `Add artist to list` directly after `Play
+  artist` on `Artists` under the saved-list gate, and the `ADD TO LIST` paragraph says it opens the panel
+  with every song of that artist's albums in album order and starts no playback. `docs/invariants.md`
+  `## Browse row context menu` gains the row, its saved-list gate, the message names, and the reply guard
+  beside the `Play artist` and `Add album to list` paragraphs.
+
+**Files touched.** `src/ui/message/context.rs`, `src/ui/handlers/browse/context.rs`,
+`src/ui/message.rs`, `src/ui/handlers/browse/selection.rs`, `src/ui/handlers/browse/fetch.rs`,
+`src/ui/mod.rs`, `src/ui/tests/browse_context_tests.rs`, `src/ui/tests/browse_tests.rs`,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With `Artists` showing a two-album artist and at least one saved list stored, right-clicking the artist
+  lists `Open`, `Play artist`, `Add artist to list`, `Sort`, `Reload`. Choosing `Add artist to list` closes
+  the menu, switches to `Songs`, shows every song of that artist's albums in album order, and opens the
+  `ADD TO LIST` panel whose held ids are those songs in that order; the current track and playback state are
+  unchanged. `Back` returns to `Artists` with the artist still selected.
+- With no saved list stored, the `Artists` menu is `Open`, `Play artist`, `Sort`, `Reload`; the row is absent
+  on every other level, including `Albums`, `All Albums`, `Recently Added`, `Playlists`, `Songs`, `All
+  Songs`, `Recently Played`, `Genres`, `Years`, and `Composers`.
+- An artist whose fetch returns no songs leaves the `Songs` view empty and the `ADD TO LIST` panel closed,
+  and starts nothing.
+- With no selected artist row, or on any view other than `Artists`, the action changes no view, list,
+  selection, panel, or playback and schedules no work.
+- An `ArtistSongsToAddLoaded` reply that lands after `Back` or after another level replaced the songs list
+  stores no rows and opens no panel.
+- `docs/usage.md` and `docs/invariants.md` name the row, its gate, and its no-ops; `make check` passes.
+
+**Dedupe and scope.** Grepped `src`, `docs`, `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, and `BUGS-FIXED.md`
+for "add artist", "artist to list", "AddArtistToList", and "ArtistSongsToAdd": the only related work is
+`Add album to list`, which appends one album, and `Play artist`, which starts playback. None appends an
+artist's whole catalog. This plan adds a row and an append reply on the artist level only; it touches the
+same `context_rows_for`/`selection.rs` files as the pending `Play genre` and `Play list` plans but their
+branches (group levels and Playlists) do not overlap the `Artists` block. Out of scope: a
+`--add-artist-to-list <name>` remote command, changes to `Play artist`, and changes to the album append.
+
+**Size.** One context row and action, two messages, an artist-fetch outcome with its append handler, one
+fetch reply plus its guard and dispatch, focused context and append tests, and two doc updates — roughly
+one hundred and eighty changed lines including tests.
+
 ### Keep only the selected song with a `Crop` row in the Songs list's context menu (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** The shared `Songs` list's context menu can drop the selected row, empty the whole list, or drop

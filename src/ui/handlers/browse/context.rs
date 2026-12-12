@@ -130,8 +130,10 @@ pub(in crate::ui) fn row_move_actions(player: &WinampPlayer) -> Option<RowMoveAc
 /// Playlists level adds `Play list` there for a library playlist row and a
 /// saved list's sentinel row, loading that list's songs and starting the first.
 /// When `saved_lists_exist` says at least one saved list exists,
+/// `Add artist to list` follows `Play artist` on `Artists`, and
 /// `Add album to list` follows `Play album` on the album levels, loading that
-/// album's songs and opening the `ADD TO LIST` panel instead of playing. The
+/// artist's or album's songs and opening the `ADD TO LIST` panel instead of
+/// playing. The
 /// group levels (`Genres`, `Years`, and `Composers`) add `Play genre`,
 /// `Play year`, or `Play composer` directly after `Open`, the direct play of
 /// every song in the row's in-memory group. The song lists also get `File info`
@@ -179,6 +181,12 @@ pub(in crate::ui) fn context_rows_for(
             label: "Play artist",
             action: BrowseContextAction::PlayArtist,
         });
+        if saved_lists_exist {
+            rows.push(BrowseContextRow {
+                label: "Add artist to list",
+                action: BrowseContextAction::AddArtistToList,
+            });
+        }
     }
     if matches!(view, CurrentView::Playlists) {
         rows.push(BrowseContextRow {
@@ -368,6 +376,7 @@ pub(in crate::ui) fn browse_context_action(
         BrowseContextAction::Open => Message::OpenSelected,
         BrowseContextAction::PlayAlbum => Message::PlayAlbumSelected,
         BrowseContextAction::PlayArtist => Message::PlayArtistSelected,
+        BrowseContextAction::AddArtistToList => Message::AddArtistToListSelected,
         BrowseContextAction::PlayList => Message::PlaySelectedPlaylist,
         BrowseContextAction::PlayGroup => Message::PlayGroupSelected,
         BrowseContextAction::AddAlbumToList => Message::AddAlbumToListSelected,

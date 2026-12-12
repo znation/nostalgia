@@ -157,6 +157,24 @@ pub(in crate::ui) fn album_songs_to_add_loaded(
     super::super::save_list::open_add_all_to_list(player)
 }
 
+/// The artist append's fetch landed: store every song of the artist's albums
+/// through the same cache path [`songs_loaded`] uses, then open the
+/// `ADD TO LIST` panel for every fetched id in album order through the same
+/// opener the song list's `Add all to list` row uses. An artist with no songs
+/// stores no rows and opens no panel; a reply that arrives after Back or
+/// another view is dropped by [`browse_reply`]'s guard before this runs.
+pub(in crate::ui) fn artist_songs_to_add_loaded(
+    player: &mut WinampPlayer,
+    songs: Vec<Song>,
+) -> Task<Message> {
+    player.browse_cache.write_level(cache::LEVEL_SONGS, &songs);
+    store_songs(&mut player.songs, songs);
+    if player.songs.items.is_empty() {
+        return Task::none();
+    }
+    super::super::save_list::open_add_all_to_list(player)
+}
+
 /// The remote album append's fetch landed: append every fetched id, in album
 /// order, to the named saved list through the same bulk append core the
 /// `ADD TO LIST` panel uses, while the named list still exists and the stored
@@ -523,9 +541,10 @@ pub(in crate::ui) fn browse_reply(
         Message::UserPlaylistPlaybackLoaded(_) => {
             player.songs.is_current(issued) && player.current_view == CurrentView::Songs
         }
-        // The album append's reply needs the same guard: a reply after Back or
-        // another view must not store the album's rows or open its panel.
-        Message::AlbumSongsToAddLoaded(_) => {
+        // The album and artist append replies need the same guard: a reply
+        // after Back or another view must not store the rows or open the
+        // panel.
+        Message::AlbumSongsToAddLoaded(_) | Message::ArtistSongsToAddLoaded(_) => {
             player.songs.is_current(issued) && player.current_view == CurrentView::Songs
         }
         Message::UserPlaylistLoaded(_) => player.songs.is_current(issued),

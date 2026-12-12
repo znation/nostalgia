@@ -209,7 +209,9 @@ playlist right-click, on Nostalgia's lists: the menu
 headings read `BROWSE`, and its rows are the browse button row's own actions. Every level offers
 `Open`, `Sort`, and `Reload`; the `Artists` level also offers `Play artist` directly after `Open`,
 which loads every song of that artist's albums in album order into the Songs view and starts the
-first one; the `Genres`, `Years`, and `Composers` levels also offer `Play genre`, `Play year`, and
+first one, and when at least one saved list exists it also offers `Add artist to list` directly
+after `Play artist`, which loads that artist's songs and opens the append panel for all of them
+without starting playback; the `Genres`, `Years`, and `Composers` levels also offer `Play genre`, `Play year`, and
 `Play composer` directly after `Open`, which load that row's songs into the Songs view and start the
 first one, exactly as opening the row does (a group with no songs shows an empty Songs list and
 starts nothing); the album levels (`Albums`, `All Albums`, and Recently Added) also
@@ -249,7 +251,9 @@ button does — `Open` opens the row you right-clicked (playing the song on a so
 elsewhere, and loading a playlist without starting playback), `Play artist` on `Artists` loads every
 song of that artist's albums in album order into the Songs view and starts its first song; Back
 returns to `Artists` with that artist's row still selected, and an artist with no albums shows an
-empty Songs list and starts nothing, `Play album` on an album level loads that album's songs into
+empty Songs list and starts nothing, `Add artist to list` on `Artists` loads that artist's songs
+into the Songs view and opens the `ADD TO LIST` panel with every song in album order without
+starting playback, `Play album` on an album level loads that album's songs into
 the Songs view and starts its first song exactly as opening the album and opening its first row do,
 `Play list` on the Playlists level loads that library or saved list's songs and starts its first
 song, `Add album to list` on an
@@ -404,8 +408,9 @@ it with an empty `Playlist name` box and only `Save` and `Close`, holding the ri
 song rather than the playing track; the OPTIONS menu's `Add to list` row opens the same panel for
 the current track instead — playing, paused, or restored stopped — and opens nothing when no track
 is current, the current track is a stream URL, or no saved list exists. `Add album to list` on an
-album row opens it with every song
-that album's fetch returns, in album order, and starts no playback. `Add all to list` opens the same
+album row opens it with every song that album's fetch returns, in album order, and starts no
+playback. `Add artist to list` on an artist row opens it with every song of that artist's albums,
+in album order, and starts no playback. `Add all to list` opens the same
 panel with no row selected,
 holding every song the showing `Songs`, `All Songs`, or `Recently Played` list draws in showing
 order; a loading, failed, or empty list opens nothing. Beneath the box, every saved list draws in

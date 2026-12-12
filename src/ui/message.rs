@@ -362,6 +362,13 @@ pub(crate) enum Message {
     // list` row publishes this; it runs the same fetch as `PlayAlbumSelected`.
     // A non-album view or no selected row schedules nothing.
     AddAlbumToListSelected,
+    // The Artists level's append: load every song of the selected artist's
+    // albums into the shared Songs list and open the `ADD TO LIST` panel for
+    // every fetched id in album order, instead of playing. The context menu's
+    // `Add artist to list` row publishes this; it runs the same fetch as
+    // `PlayArtistSelected`. A non-Artists view or no selected row schedules
+    // nothing.
+    AddArtistToListSelected,
     // The album play's fetch landed: store the album's songs, then start the
     // first row. Applied only while the Songs view is showing and the songs
     // list still holds the request's generation, so a reply after Back or
@@ -385,6 +392,14 @@ pub(crate) enum Message {
     // after Back or another view is dropped without storing or opening
     // anything. An empty album stores an empty list and opens no panel.
     AlbumSongsToAddLoaded(Vec<Song>),
+    // The artist append's fetch landed: store every song of the artist's
+    // albums in album order, then open the `ADD TO LIST` panel carrying every
+    // fetched id in that order with an empty, focused name box. Applied only
+    // while the Songs view is showing and the songs list still holds the
+    // request's generation, so a reply after Back or another view is dropped
+    // without storing or opening anything. An artist with no songs stores an
+    // empty list and opens no panel.
+    ArtistSongsToAddLoaded(Vec<Song>),
     // The remote add-album-to-list command's fetch landed: append every
     // fetched song id, in album order, to the named saved list only while that
     // list still exists and the player's stored session is still the one the

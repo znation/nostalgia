@@ -1112,7 +1112,15 @@ runs the same selected-row action; a non-Artists view or no selected row schedul
 fetch replies through `Message::ArtistPlaybackLoaded` , guarded like the album play's reply, and
 sets `SongsOrigin::Artist` so Back returns to Artists with the row still selected. An artist with
 no albums stores an empty Songs list and starts nothing, and a failed fetch takes the usual
-`SongsLoadFailed` path. On the
+`SongsLoadFailed` path. Once at least one saved list exists, `Add artist to list` follows
+`Play artist` on `Artists` under the `!player.saved_playlists.is_empty()` gate; it maps to
+`Message::AddArtistToListSelected` , which runs the same selected-row fetch and Songs transition
+without starting playback, and its fetch replies through `Message::ArtistSongsToAddLoaded` , which
+`browse_reply` applies only while the songs list still holds the request's generation and
+`CurrentView::Songs` is showing, so a reply after Back or another view is dropped without storing
+rows or opening the panel. A non-Artists view or no selected row schedules nothing; an artist with
+no songs stores an empty Songs list and opens no panel; a failed fetch takes the usual
+`SongsLoadFailed` path and opens no panel. On the
 three album levels — `CurrentView::Albums` , `CurrentView::AllAlbums` , and
 `CurrentView::RecentlyAdded` — `Play album` follows `Open` and maps to `Message::PlayAlbumSelected` ,
 which runs the same album fetch as `Open` and then starts the album's first row; the remote-control
@@ -1233,6 +1241,9 @@ and `handlers::save_list::{play_saved_list, user_playlist_playback_loaded}` reso
 list; `handlers::browse::selection::add_selected_album_to_list` is the
 `Add album to list` row's selection and `handlers::browse::fetch::album_songs_to_add_loaded`
 stores the replied songs and opens the panel through `handlers::save_list::open_add_all_to_list` ;
+`handlers::browse::selection::add_selected_artist_to_list` is the
+`Add artist to list` row's selection and `handlers::browse::fetch::artist_songs_to_add_loaded`
+stores the replied songs and opens the panel through the same `open_add_all_to_list` opener;
 `views::browse_context::view_browse_context_overlay` draws the panel through
 `views::modal::modal_overlay` and `panel_heading` ;
 `handlers::save_list::delete_selected_saved_list` is the `Delete list` row's handler,

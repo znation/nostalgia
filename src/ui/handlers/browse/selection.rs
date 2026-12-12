@@ -164,6 +164,37 @@ pub(in crate::ui) fn add_selected_album_to_list_remote(
 /// An artist with no albums stores an empty Songs list and starts nothing,
 /// and the reply's generation guard drops one that arrives after Back.
 pub(in crate::ui) fn play_selected_artist(player: &mut WinampPlayer) -> Task<Message> {
+    artist_songs(player, ArtistOutcome::Play)
+}
+
+/// The Artists level's append: fetch every song of the selected artist's
+/// albums into the shared Songs list and open the `ADD TO LIST` panel for
+/// them instead of playing. A non-Artists view or no selected row schedules
+/// nothing; otherwise it runs the same artist fetch and Songs transition
+/// [`play_selected_artist`] does, then opens the panel when the songs land.
+pub(in crate::ui) fn add_selected_artist_to_list(player: &mut WinampPlayer) -> Task<Message> {
+    artist_songs(player, ArtistOutcome::AppendToList)
+}
+
+/// Which reply the artist fetch publishes once its songs land: the direct
+/// play, or the append that opens the `ADD TO LIST` panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ArtistOutcome {
+    /// Store the songs and start row 0.
+    Play,
+    /// Store the songs and open the `ADD TO LIST` panel for them.
+    AppendToList,
+}
+
+/// Fetch an artist's songs into the shared Songs list and record the origin
+/// Back returns to. The shared body of [`play_selected_artist`] and
+/// [`add_selected_artist_to_list`]: it keeps the existing Artists view,
+/// selected-row, and epoch checks, sets [`SongsOrigin::Artist`], switches to
+/// Songs, clears the old rows through `fetch_level_at_top`, and fetches with
+/// `get_songs_by_artist`. `outcome` chooses the reply: the play uses
+/// `ArtistPlaybackLoaded` to start row 0 once the songs land, and the append
+/// uses `ArtistSongsToAddLoaded` to open the panel for them.
+fn artist_songs(player: &mut WinampPlayer, outcome: ArtistOutcome) -> Task<Message> {
     if player.current_view != CurrentView::Artists {
         return Task::none();
     }
@@ -181,12 +212,16 @@ pub(in crate::ui) fn play_selected_artist(player: &mut WinampPlayer) -> Task<Mes
     // As with the album play, clear the previous rows before the fetch lands
     // so they cannot be shown or pressed while this artist's fetch is in
     // flight.
+    let loaded = match outcome {
+        ArtistOutcome::Play => Message::ArtistPlaybackLoaded,
+        ArtistOutcome::AppendToList => Message::ArtistSongsToAddLoaded,
+    };
     fetch_level_at_top(
         &mut player.songs,
         &player.apple_music_service,
         context,
         move |service| async move { service.get_songs_by_artist(&artist_id).await },
-        Message::ArtistPlaybackLoaded,
+        loaded,
         Message::SongsLoadFailed,
     )
 }
