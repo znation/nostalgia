@@ -94,6 +94,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::RemoveSelected,
         Command::PlayAlbum,
         Command::PlayArtist,
+        Command::PlayGroup,
         Command::PlayNext,
         Command::RemoveAll,
         Command::RemoveDuplicates,
@@ -388,6 +389,10 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::PlayArtist.message(),
         Message::PlayArtistSelected
+    ));
+    assert!(matches!(
+        Command::PlayGroup.message(),
+        Message::PlayGroupSelected
     ));
     assert!(matches!(
         Command::PlayNext.message(),
@@ -1393,6 +1398,7 @@ fn an_unknown_or_malformed_line_is_refused() {
         "remove-selected now",
         "play-album now",
         "play-artist now",
+        "play-group now",
         "play-next now",
         "remove-all now",
         "remove-duplicates now",
@@ -1484,6 +1490,7 @@ fn an_accepted_reply_is_not_a_refusal() {
         refusal("ok remove-selected\n", &Command::RemoveSelected),
         None
     );
+    assert_eq!(refusal("ok play-group\n", &Command::PlayGroup), None);
     assert_eq!(refusal("ok remove-all\n", &Command::RemoveAll), None);
     assert_eq!(
         refusal("ok remove-duplicates\n", &Command::RemoveDuplicates),

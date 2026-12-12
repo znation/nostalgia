@@ -250,6 +250,14 @@ pub enum Command {
     /// It is a no-op with no selection, on every other view, or on a loading
     /// or failed list, and changes no setting or saved data, never persisted.
     PlayArtist,
+    /// Play the showing group list's selected row, like the row context menu's
+    /// `Play genre`/`Play year`/`Play composer`: `CurrentView::Genres`,
+    /// `CurrentView::Years`, and `CurrentView::Composers` only, loading that
+    /// group's already-fetched songs into the Songs view and starting the
+    /// first one. It is a no-op with no selection, on every other view, or on
+    /// a loading or failed list, and changes no setting or saved data, never
+    /// persisted.
+    PlayGroup,
     /// Queue the showing song list's selected row to play on the next forward
     /// step, like the row context menu's `Play next` and Jump to File's
     /// `Enqueue`: the three song views **Songs**, **All Songs**, and

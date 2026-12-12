@@ -76,6 +76,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--remove-selected" => CliAction::Remote(Command::RemoveSelected),
         "--play-album" => CliAction::Remote(Command::PlayAlbum),
         "--play-artist" => CliAction::Remote(Command::PlayArtist),
+        "--play-group" => CliAction::Remote(Command::PlayGroup),
         "--play-next" => CliAction::Remote(Command::PlayNext),
         "--remove-all" => CliAction::Remote(Command::RemoveAll),
         "--remove-duplicates" => CliAction::Remote(Command::RemoveDuplicates),

@@ -260,6 +260,10 @@ fn remote_flags_parse_to_their_commands() {
         run(&["--play-artist"]),
         CliAction::Remote(Command::PlayArtist)
     );
+    assert_eq!(
+        run(&["--play-group"]),
+        CliAction::Remote(Command::PlayGroup)
+    );
     assert_eq!(run(&["--play-next"]), CliAction::Remote(Command::PlayNext));
     assert_eq!(
         run(&["--remove-all"]),
@@ -1649,6 +1653,13 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         run(&["--play-artist", "now"]),
         CliAction::ExtraArgument {
             flag: "--play-artist".into(),
+            extra: "now".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--play-group", "now"]),
+        CliAction::ExtraArgument {
+            flag: "--play-group".into(),
             extra: "now".into(),
         }
     );

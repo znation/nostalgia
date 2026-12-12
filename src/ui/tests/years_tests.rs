@@ -128,6 +128,7 @@ async fn play_year_plays_the_selected_years_first_song_and_back_returns_to_years
         CurrentView::Years,
         SongsOrigin::Year,
         |player| player.years.selected(),
+        Message::PlayGroupSelected,
     )
     .await;
 }

@@ -19,7 +19,7 @@ Remote control (sent to the running player):
   --eq-preamp <-12..12>, --eq-band <1-10> <db>
   --options, --sort-menu
   --save-list, --save-list-as <name>, --save-preset
-  --remove-selected, --play-album, --play-artist, --play-next, --remove-all, --remove-duplicates, --crop
+  --remove-selected, --play-album, --play-artist, --play-group, --play-next, --remove-all, --remove-duplicates, --crop
   --reverse-browse, --randomize-browse
   --move-row-up, --move-row-down, --move-row-to-top, --move-row-to-bottom
   --move-list-up, --move-list-down, --delete-list

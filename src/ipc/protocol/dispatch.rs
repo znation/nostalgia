@@ -120,6 +120,7 @@ impl Command {
             Self::RemoveSelected => Message::RemoveSelectedBrowse,
             Self::PlayAlbum => Message::PlayAlbumSelected,
             Self::PlayArtist => Message::PlayArtistSelected,
+            Self::PlayGroup => Message::PlayGroupSelected,
             Self::PlayNext => Message::PlayNextSelected,
             Self::RemoveAll => Message::RemoveAllBrowse,
             Self::RemoveDuplicates => Message::RemoveDuplicatesBrowse,

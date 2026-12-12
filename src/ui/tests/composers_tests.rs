@@ -105,6 +105,7 @@ async fn play_composer_plays_the_selected_composers_first_song_and_back_returns_
         CurrentView::Composers,
         SongsOrigin::Composer,
         |player| player.composers.selected(),
+        Message::PlayGroupSelected,
     )
     .await;
 }

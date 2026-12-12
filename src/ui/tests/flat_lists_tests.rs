@@ -63,18 +63,20 @@ pub(super) fn assert_group_opens_its_songs_and_back_unwinds(
 /// Asserts that playing row 0 of a Genres, Years, or Composers list shows the
 /// group's first and third sample songs under the Songs view with `origin`,
 /// starts row 0, and that Back returns to `view` with row 0 still selected.
-/// `selected` reads that list's current selection.
+/// `selected` reads that list's current selection, and `message` is the play
+/// request the local context row or a remote command publishes.
 pub(super) async fn assert_play_group_plays_first_song_and_back_returns(
     (mut player, state): (WinampPlayer, Arc<Mutex<AppState>>),
     epoch: u64,
     view: CurrentView,
     origin: SongsOrigin,
     selected: fn(&WinampPlayer) -> Option<usize>,
+    message: Message,
 ) {
     let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
     assert_eq!(selected(&player), Some(0));
 
-    let task = update(&mut player, Message::PlayGroupSelected);
+    let task = update(&mut player, message);
 
     assert_view(&player, CurrentView::Songs);
     assert_eq!(player.songs_origin, origin);
@@ -734,6 +736,28 @@ async fn play_genre_plays_the_selected_genres_first_song_and_back_returns_to_gen
         CurrentView::Genres,
         SongsOrigin::Genre,
         |player| player.genres.selected(),
+        Message::PlayGroupSelected,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn remote_play_group_plays_the_selected_genres_first_song() {
+    let (mut player, state) = test_player();
+    let _ = update(&mut player, Message::ShowGenres);
+    let _ = update(
+        &mut player,
+        Message::GenresLoaded(group_by_genre(genre_songs())),
+    );
+    let epoch = player.genres.epoch;
+
+    assert_play_group_plays_first_song_and_back_returns(
+        (player, state),
+        epoch,
+        CurrentView::Genres,
+        SongsOrigin::Genre,
+        |player| player.genres.selected(),
+        crate::ipc::Command::PlayGroup.message(),
     )
     .await;
 }

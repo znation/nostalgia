@@ -971,7 +971,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
 `--eq-auto`, `--eq-bands <db>`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
 `--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--file-info`,
-`--remove-selected`, `--play-album`, `--play-artist`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--crop`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
+`--remove-selected`, `--play-album`, `--play-artist`, `--play-group`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--crop`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
 `--move-list-down`, `--delete-list`, `--move-selection-up`,
 `--move-selection-down`, `--open-selected`,
@@ -1017,7 +1017,10 @@ loading that album's songs into the Songs view and starting its first one, and d
 other level, with no selected row, or on a loading or failed list, `play-artist` plays the selected
 row on `Artists` exactly like the context row's `Play artist`, loading every song of that artist's
 albums in album order and starting the first one, and does nothing on every other level, with no
-selected row, or on a loading or failed list, `play-next` queues the selected row on `Songs`,
+selected row, or on a loading or failed list, `play-group` plays the selected row on `Genres`,
+`Years`, or `Composers` exactly like the context row's `Play genre`, `Play year`, or `Play composer`,
+loading that group's already-loaded songs into the Songs view and starting the first one, and does
+nothing on every other level, with no selected row, or on a loading or failed list, `play-next` queues the selected row on `Songs`,
 `All Songs`, or `Recently Played` exactly like the context menu's `Play next`, and running it again
 while that row is queued clears the queue: one-shot and local, changing no selection, view, or
 setting, never persisted, and a no-op with no selection, off those views, or on a loading or failed
