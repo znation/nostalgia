@@ -483,6 +483,81 @@ fn removing_from_an_unreordered_list_leaves_no_permutation_to_adjust() {
 }
 
 #[test]
+fn remove_duplicates_keeps_the_first_copy_and_bumps_the_epoch() {
+    let mut list = BrowseList::new(false);
+    list.store_with_row_text(
+        vec!["b", "a", "b", "c", "a"]
+            .into_iter()
+            .map(String::from)
+            .collect(),
+        |item| format!("title-{item}"),
+        |item| format!("label-{item}"),
+    );
+    let epoch = list.epoch;
+    assert_eq!(list.select_row(epoch, 1), Some(false));
+
+    assert!(list.remove_duplicate_rows(|item| item.clone()));
+
+    assert_eq!(list.items, ["b", "a", "c"]);
+    assert_eq!(list.titles, ["title-b", "title-a", "title-c"]);
+    assert_eq!(list.labels, ["label-b", "label-a", "label-c"]);
+    assert_eq!(list.selected(), None);
+    // Each dropped copy is a row removal, and every row removal bumps the
+    // epoch: two later copies dropped means two bumps.
+    assert_eq!(list.epoch, epoch.wrapping_add(2));
+    assert_eq!(list.library_positions, None);
+}
+
+#[test]
+fn remove_duplicate_rows_with_no_duplicates_is_a_noop() {
+    let mut list = loaded(&["a", "b", "c"]);
+    let epoch = list.epoch;
+    assert_eq!(list.select_row(epoch, 1), Some(false));
+
+    assert!(!list.remove_duplicate_rows(|item| item.clone()));
+
+    assert_eq!(list.items, ["a", "b", "c"]);
+    assert_eq!(list.epoch, epoch);
+    assert_eq!(list.selected(), Some(1));
+
+    // The guard rejects a loading or failed list and a list too short to hold
+    // a duplicate, without touching rows, selection, or epoch.
+    let mut list = loaded(&["a", "a"]);
+    list.selected = Some(1);
+    let epoch = list.epoch;
+    list.loading = true;
+    assert!(!list.remove_duplicate_rows(|item| item.clone()));
+    list.loading = false;
+    list.error = Some("boom".to_string());
+    assert!(!list.remove_duplicate_rows(|item| item.clone()));
+    assert_eq!(list.items, ["a", "a"]);
+    assert_eq!(list.selected(), Some(1));
+    assert_eq!(list.epoch, epoch);
+
+    let mut list = loaded(&["only"]);
+    let epoch = list.epoch;
+    assert!(!list.remove_duplicate_rows(|item| item.clone()));
+    assert_eq!(list.items, ["only"]);
+    assert_eq!(list.epoch, epoch);
+}
+
+#[test]
+fn removing_duplicates_after_a_reorder_keeps_the_restore_a_permutation() {
+    // Reverse then dedupe drops the first copy in the showing order, which is
+    // the library's first "a": restoring yields library order minus the copy
+    // the dedupe dropped, with no row lost or duplicated.
+    let mut list = loaded(&["a", "b", "c", "a"]);
+    list.reverse_rows();
+    assert_eq!(list.items, ["a", "c", "b", "a"]);
+
+    assert!(list.remove_duplicate_rows(|item| item.clone()));
+
+    assert_eq!(list.items, ["a", "c", "b"]);
+    list.restore_library_order();
+    assert_eq!(list.items, ["b", "c", "a"]);
+}
+
+#[test]
 fn remove_all_rows_empties_the_buffers_drops_the_selection_and_bumps_the_epoch() {
     let mut list = BrowseList::new(false);
     list.store_with_row_text(

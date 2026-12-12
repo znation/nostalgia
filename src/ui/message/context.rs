@@ -26,6 +26,11 @@ pub(crate) enum BrowseContextAction {
     Remove,
     /// Clear the showing songs list — its `Clear` button.
     Clear,
+    /// Keep the first copy of each song in the showing songs list and drop
+    /// every later copy — the context menu's `Remove duplicates` row, which
+    /// publishes [`super::Message::RemoveDuplicatesBrowse`]. Drawn only on the
+    /// shared `Songs` buffer, the same level `Remove` and `Clear` are.
+    RemoveDuplicates,
     /// Rename the saved song list the menu was opened on: publishes
     /// [`super::Message::RenameSelectedSavedList`], which opens the naming
     /// panel prefilled with that list's stored name. Only drawn for a selected

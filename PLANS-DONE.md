@@ -5,6 +5,89 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Remove duplicate songs from the shared playlist with a context-menu row (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** A showing song list can hold the same `Song::id` more than once: an append to a saved list
+stores a second copy, and reopening that list resolves each stored id to a row. Give the shared
+`Songs` list a `Remove duplicates` row in its browse context menu that keeps the first copy of each
+song and drops every later one. When those songs came from a saved list (not a search result), the
+same action drops the repeated ids from that saved list too, so the shortened list survives a
+reopen and the next launch; the action changes no other list, view, playback, or setting.
+
+**Approach.**
+
+- List state. `src/ui/browse/ordering.rs`: add
+  `pub(in crate::ui) fn remove_duplicate_rows(&mut self, key: impl Fn(&T) -> String) -> bool` on
+  `BrowseList<T>`. Guard like `remove_all_rows` (loading, a stored error, or fewer than two rows
+  returns `false`). Collect the indices after the first occurrence of each key, then remove them in
+  descending index order through the existing `remove_row_at`, so the cached titles and labels and
+  the `library_positions` bijection stay in lockstep and the epoch/selection rules are exactly the
+  row removals' rules. Returns whether any row was dropped; a list with no duplicates changes
+  nothing, epoch included.
+- Saved list. `src/ui/handlers/save_list.rs`: add
+  `remove_saved_list_duplicates(player, name) -> bool` beside `remove_saved_list_song`: find the
+  named saved list, retain only the first occurrence of each id in `song_ids`, and, when that
+  shortened the list, refresh its Playlists row through `sync_saved_playlist_row_count`. It never
+  removes the list (the first copy always survives) and leaves a missing name unchanged.
+- Handler. `src/ui/handlers/browse/ordering.rs`: add `remove_duplicates(player)`. It is a no-op
+  outside `CurrentView::Songs`, exactly like `remove_selected` and `remove_all`. Capture the
+  saved-list name the same way `remove_selected` does (`SongsOrigin::UserPlaylist(name)` with no
+  active search); call `player.songs.remove_duplicate_rows(|song| song.id.clone())`; if it dropped
+  rows and a name was captured, call `remove_saved_list_duplicates`. Returns no task.
+- Menu and message. `src/ui/message.rs`: add `RemoveDuplicatesBrowse` beside `RemoveAllBrowse` and
+  `RemoveSelectedBrowse`, documented with the Songs-only guard, the saved-list persistence, and the
+  one-shot semantics for every other origin. `src/ui/message/context.rs`: add
+  `BrowseContextAction::RemoveDuplicates`, documented like `Remove` and `Clear` as a shared-Songs-only
+  action. `src/ui/handlers/browse/context.rs`: push a `Remove duplicates` row directly after `Clear`
+  for `songs_level`, and map the action to `Message::RemoveDuplicatesBrowse` in
+  `browse_context_action`. Route the message in `src/ui/mod.rs` beside the other ordering arms.
+- Tests. `src/ui/browse/tests.rs`: `remove_duplicate_rows_keeps_the_first_copy_and_bumps_the_epoch`
+  (with cached titles/labels and a selection set), `remove_duplicate_rows_with_no_duplicates_is_a_noop`,
+  and `removing_duplicates_after_a_reorder_keeps_the_restore_a_permutation` (reverse, dedupe,
+  `restore_library_order` yields library order minus the dropped copies). `src/ui/tests/removal_tests.rs`:
+  `remove_duplicates_keeps_the_first_copy_and_drops_the_rest` (the handler over a loaded Songs list),
+  `remove_duplicates_is_a_noop_outside_the_songs_view_and_without_duplicates`,
+  `remove_duplicates_of_a_saved_lists_songs_drops_the_repeated_ids` (the saved list's `song_ids` and
+  its Playlists row count follow), and
+  `removing_duplicates_from_a_search_over_a_saved_list_leaves_its_ids_alone`.
+  `src/ui/tests/browse_context_tests.rs`: extend `context_rows_for_lists_each_levels_actions` to
+  expect `RemoveDuplicates` directly after `Clear` on `Songs` and to keep it absent on the flat song
+  lists and other levels; add `a_remove_duplicates_row_dedupes_the_songs_and_closes_the_menu`
+  driving `run_context_action(..., BrowseContextAction::RemoveDuplicates, "RemoveDuplicatesBrowse")`.
+- Docs. `docs/usage.md`: the context-menu paragraph gains `Remove duplicates` in the
+  `Remove`/`Clear` sentence and the action summary; the Delete/Clear paragraph describes what the row
+  keeps (the first copy), that a saved list's songs are shortened in place like Delete while a
+  search over one is untouched, and that every other origin changes the showing list only.
+  `docs/invariants.md` `## Browse row removal`: add a paragraph for the new sibling (guarantee, the
+  `CurrentView::Songs` guard, the saved-list persistence, and the permutation/epoch rules) and name
+  the new tests in **Pinned by**; `## Browse row context menu`: add the row to the `Remove`/`Clear`
+  sentence and the re-dispatch list.
+
+**Files touched.** `src/ui/browse/ordering.rs`, `src/ui/browse/tests.rs`,
+`src/ui/handlers/browse/ordering.rs`, `src/ui/handlers/browse/context.rs`,
+`src/ui/handlers/save_list.rs`, `src/ui/message.rs`, `src/ui/message/context.rs`, `src/ui/mod.rs`,
+`src/ui/tests/removal_tests.rs`, `src/ui/tests/browse_context_tests.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With `Songs` showing `[A, B, A, C, B]`, a right press on any row offers `Remove duplicates`
+  directly after `Clear`; choosing it leaves `[A, B, C]` in that order, drops the selection, bumps
+  that list's epoch, and leaves every other list, the current view, the search state, playback, the
+  played history, and settings alone.
+- The same menu on `All Songs`, `Recently Played`, Artists, Albums, or Playlists has no
+  `Remove duplicates` row, and the message outside `Songs` changes nothing.
+- On a list with no duplicate ids, the action is a no-op: the rows and epoch are unchanged and the
+  menu still closes.
+- With those songs opened from the saved list that stored `[A, B, A]` and no search active, the
+  action leaves the saved list's ids `[A, B]` and its Playlists row count showing 2, and the next
+  settings save carries the shortened `user_playlist=` line; with a search result over that same
+  saved list showing, the action leaves the saved list's ids untouched.
+- After a reverse or sort of a list with duplicates, the dedupe followed by the list's restore
+  returns library order minus the dropped copies (no row lost or duplicated); the
+  `## Browse row removal` and `## Browse row context menu` invariants and `docs/usage.md` describe
+  the row, their **Pinned by** tests exist, and `make check` passes.
+
 ### Remote control: reorder the saved lists with `--move-list-up` and `--move-list-down` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** The Playlists context menu's `Move list up` and `Move list down` rows reorder the

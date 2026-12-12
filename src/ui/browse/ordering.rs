@@ -1,7 +1,8 @@
 //! The row-order operations of a [`BrowseList`]: Sort, reverse, shuffle, move all the way to an
 //! edge, and the restore to library order, plus the permutation helpers they share — and the
-//! destructive siblings [`BrowseList::remove_selected_row`] and [`BrowseList::remove_all_rows`],
-//! which drop the selected row or empty the list instead of moving its rows.
+//! destructive siblings [`BrowseList::remove_selected_row`], [`BrowseList::remove_all_rows`], and
+//! [`BrowseList::remove_duplicate_rows`], which drop the selected row, empty the list, or keep only
+//! the first copy of each row instead of moving its rows.
 //!
 //! Each reorder is one-shot over the loaded rows and their cached titles and
 //! labels: it bumps the list's epoch because a rendered row's index now names
@@ -378,6 +379,40 @@ impl<T> BrowseList<T> {
         // A rendered row's index now names an entry that no longer exists.
         self.epoch = self.epoch.wrapping_add(1);
         true
+    }
+
+    /// Drops every row after the first whose `key` equals an earlier row's,
+    /// keeping the first copy of each and the surviving rows in their current
+    /// order. Each duplicate is removed through [`Self::remove_row_at`] in
+    /// descending index order, so the cached titles and labels and the
+    /// `library_positions` bijection follow exactly as a row removal's do and
+    /// no earlier removal shifts a later index; the epoch bumps and the
+    /// selection drops because a rendered index names a different entry after
+    /// the shrink.
+    ///
+    /// One-shot and local to this list, like [`Self::remove_all_rows`]: the
+    /// other lists, the current view, and playback are the caller's concerns.
+    /// Returns whether any row was dropped; a list with no duplicate keys, or
+    /// one that is loading, failed, or has fewer than two rows, changes
+    /// nothing — epoch included.
+    pub(in crate::ui) fn remove_duplicate_rows(&mut self, key: impl Fn(&T) -> String) -> bool {
+        if self.loading || self.error.is_some() || self.items.len() < 2 {
+            return false;
+        }
+        let mut seen = std::collections::HashSet::new();
+        let mut duplicates = Vec::new();
+        for (index, item) in self.items.iter().enumerate() {
+            if !seen.insert(key(item)) {
+                duplicates.push(index);
+            }
+        }
+        // Descending order keeps every remaining index naming the row it did
+        // before the first removal.
+        let removed = !duplicates.is_empty();
+        for index in duplicates.into_iter().rev() {
+            self.remove_row_at(index);
+        }
+        removed
     }
 
     /// Applies the permutation `order` computes from the rows, unless the list

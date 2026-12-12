@@ -864,6 +864,33 @@ pub(in crate::ui) fn remove_saved_list_song(
     true
 }
 
+/// Drops every repeated id from the saved list named `name`, keeping the first
+/// occurrence of each and the surviving ids in stored order. The list itself
+/// always survives — its first copy of every id remains — so this never removes
+/// a saved list or its Playlists row, and it re-syncs that row's count through
+/// `sync_saved_playlist_row_count` only when the ids actually shortened. A
+/// missing name, or a list with no repeated id, changes nothing and returns
+/// `false`.
+///
+/// Like [`remove_saved_list_song`], the edit persists through the shared
+/// settings sweep, so reopening the saved list and the next launch show the
+/// shortened list.
+pub(in crate::ui) fn remove_saved_list_duplicates(player: &mut WinampPlayer, name: &str) -> bool {
+    let Some(index) = saved_playlist_index(player, name) else {
+        return false;
+    };
+    let mut seen = std::collections::HashSet::new();
+    let before = player.saved_playlists[index].song_ids.len();
+    player.saved_playlists[index]
+        .song_ids
+        .retain(|id| seen.insert(id.clone()));
+    if player.saved_playlists[index].song_ids.len() == before {
+        return false;
+    }
+    sync_saved_playlist_row_count(player, name);
+    true
+}
+
 /// The longest a saved list's whole id resolution may run before the UI
 /// gives up on it: the browse fetches' [`FETCH_TIMEOUT`], because a saved
 /// list is one browse request even though it resolves its ids one by one.

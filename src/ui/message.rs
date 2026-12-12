@@ -404,6 +404,17 @@ pub(crate) enum Message {
     // alone, and changes no settings: nothing persists, a refetch or
     // reopening the list rebuilds the rows.
     RemoveAllBrowse,
+    // The browse context menu's `Remove duplicates` row: keep the first copy
+    // of each song in the showing songs list and drop every later copy,
+    // one-shot like `RemoveAllBrowse`. The handler is a no-op outside the shared
+    // songs buffer; when the rows came from a saved list (not a search result
+    // over it) it also drops the repeated ids from that saved list so the
+    // shortened list survives a reopen, while every other origin changes the
+    // showing rows alone. It bumps that list's epoch, drops the selection, and
+    // leaves the other lists, the current view, the search state, playback, the
+    // played history, and every other setting alone; a list with no duplicate
+    // id changes nothing.
+    RemoveDuplicatesBrowse,
     // Ctrl+Shift+R: shuffle the showing list's order, one-shot like Sort. The
     // handler bumps that list's epoch and leaves every other list and the
     // playback state alone.

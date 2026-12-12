@@ -807,12 +807,33 @@ the same localness and no-persistence rules as "Remove selected" above: the guar
 list or on any non-Songs view. Clear is always one-shot, a saved list's songs included: it
 empties the showing rows and leaves every saved list's ids intact.
 
-**Enforced by.** `BrowseList::remove_selected_row`, `BrowseList::remove_row_at`, and
-`BrowseList::remove_all_rows` in `src/ui/browse/ordering.rs`,
-`save_list::remove_saved_list_song` in `src/ui/handlers/save_list.rs`,
-`browse::ordering::remove_selected` and
-`browse::ordering::remove_all` in `src/ui/handlers/browse/ordering.rs` (routed from
-`Message::RemoveSelectedBrowse` and `Message::RemoveAllBrowse` in the `update` dispatch table,
+The context menu's `Remove duplicates` row is the third sibling, on the same shared **Songs**
+buffer only. It keeps the first copy of each `Song::id` in showing order and drops every later copy
+through `BrowseList::remove_duplicate_rows`: each dropped copy is a `BrowseList::remove_row_at`, so
+the cached titles and labels and the `library_positions` bijection follow exactly as for a single
+removal — the surviving rows keep their showing order, a later `restore_library_order` yields
+library order minus the dropped copies (no row lost or duplicated), the selection drops, and the
+epoch bumps once per dropped row so a press rendered before the shrink is rejected. A list that is
+loading, failed, has fewer than two rows, or holds no repeated id changes nothing, epoch included.
+When the showing rows came from a saved list (`SongsOrigin::UserPlaylist(name)`, with no search
+active), the same action shortens that saved list in place through
+`save_list::remove_saved_list_duplicates`, which keeps the first stored occurrence of each id and
+re-syncs its Playlists row count; the list itself always survives, so unlike Delete this never
+removes a saved list or its row, and the shortened ids persist through the shared settings sweep's
+next save. A search result over that saved list, and every other origin, deduplicates only the
+showing rows and leaves every saved list's ids intact. Like Delete and Clear it is a no-op outside
+`CurrentView::Songs`.
+
+**Enforced by.** `BrowseList::remove_selected_row`, `BrowseList::remove_row_at`,
+`BrowseList::remove_all_rows`, and `BrowseList::remove_duplicate_rows` in
+`src/ui/browse/ordering.rs`,
+`save_list::remove_saved_list_song` and `save_list::remove_saved_list_duplicates` in
+`src/ui/handlers/save_list.rs`,
+`browse::ordering::remove_selected`,
+`browse::ordering::remove_all`, and `browse::ordering::remove_duplicates` in
+`src/ui/handlers/browse/ordering.rs` (routed from
+`Message::RemoveSelectedBrowse`, `Message::RemoveAllBrowse`, and
+`Message::RemoveDuplicatesBrowse` in the `update` dispatch table,
 guarding on `CurrentView::Songs`), the remote-control `remove-selected` and `remove-all` commands
 in `src/ipc/protocol.rs` (which dispatch the same two messages, so the guard and epoch bump are
 shared, not duplicated), the plain-Delete arm of `shortcut` in `src/ui/shortcuts.rs`
@@ -836,6 +857,9 @@ withholds the clear from every other modifier combination, Control without Shift
 - `removing_a_sorted_row_restores_library_order_minus_it` (in `src/ui/browse/tests.rs`)
 - `removing_from_an_unreordered_list_leaves_no_permutation_to_adjust` (in `src/ui/browse/tests.rs`)
 - `remove_selected_row_is_a_noop_without_a_selection_while_loading_or_failed` (in `src/ui/browse/tests.rs`)
+- `remove_duplicates_keeps_the_first_copy_and_bumps_the_epoch` (in `src/ui/browse/tests.rs`)
+- `remove_duplicate_rows_with_no_duplicates_is_a_noop` (in `src/ui/browse/tests.rs`)
+- `removing_duplicates_after_a_reorder_keeps_the_restore_a_permutation` (in `src/ui/browse/tests.rs`)
 - `message_for_maps_delete_to_remove_selected` (in `src/ui/shortcuts/tests.rs`)
 - `remove_selected_is_a_noop_outside_the_songs_view` (in `src/ui/tests/removal_tests.rs`)
 - `remove_selected_bumps_the_epoch_so_a_pre_removal_press_is_rejected` (in `src/ui/tests/removal_tests.rs`)
@@ -847,6 +871,10 @@ withholds the clear from every other modifier combination, Control without Shift
 - `deleting_the_last_song_removes_the_empty_saved_list_and_its_playlists_row` (in `src/ui/tests/removal_tests.rs`)
 - `clearing_a_saved_lists_songs_remains_one_shot` (in `src/ui/tests/removal_tests.rs`)
 - `deleting_a_row_outside_a_saved_list_leaves_saved_lists_untouched` (in `src/ui/tests/removal_tests.rs`)
+- `remove_duplicates_keeps_the_first_copy_and_drops_the_rest` (in `src/ui/tests/removal_tests.rs`)
+- `remove_duplicates_is_a_noop_outside_the_songs_view_and_without_duplicates` (in `src/ui/tests/removal_tests.rs`)
+- `remove_duplicates_of_a_saved_lists_songs_drops_the_repeated_ids` (in `src/ui/tests/removal_tests.rs`)
+- `removing_duplicates_from_a_search_over_a_saved_list_leaves_its_ids_alone` (in `src/ui/tests/removal_tests.rs`)
 - `every_command_parses_back_from_its_wire_line` (in `src/ipc/tests.rs`)
 - `each_command_maps_to_its_player_message` (in `src/ipc/tests.rs`)
 - `an_unknown_or_malformed_line_is_refused` (in `src/ipc/tests.rs`)
@@ -878,10 +906,10 @@ song from — and maps to the Alt+3 toggle `Message::ToggleFileInfo`, so it open
 row the menu was opened on and leaves playback unchanged. On those same three song levels `Play
 next` follows `File info`; it queues the selected row for the next forward step and is labelled
 `Cancel play next` when that row is already queued (see [Play next queue](#play-next-queue)). Note that
-`Remove` and `Clear` appear only on the
+`Remove`, `Clear`, and `Remove duplicates` appear only on the
 shared **Songs** buffer, the same `CurrentView::Songs` restriction
-`handlers::browse::ordering::remove_selected` and `remove_all` put on the browse button row's own
-buttons. `Save list` follows `save_list::can_save_showing_list` and so appears on all three song
+`handlers::browse::ordering::remove_selected`, `remove_all`, and `remove_duplicates` put on the
+browse button row's own buttons, with `Remove duplicates` drawn directly after `Clear`. `Save list` follows `save_list::can_save_showing_list` and so appears on all three song
 levels. `Add to list` follows `Save list` on those same song levels only while at least one saved
 list exists (`!player.saved_playlists.is_empty()`); with none the row is absent, so the menu never
 offers an append that would find no list. `Rename list`, `Move list up`, `Move list down`, and
@@ -908,7 +936,7 @@ or another view changes nothing. It removes exactly that saved list and its row 
 `BrowseList::remove_selected_row`, schedules no fetch or Apple Music request, and the shared
 persist sweep stores the shortened list. Choosing a row closes
 the menu and re-dispatches the message that button publishes — `OpenSelected`, `ToggleFileInfo`,
-`RemoveSelectedBrowse`, `RemoveAllBrowse`, `ToggleSortMenu`, `ToggleSaveList`, `AddToListSelected`,
+`RemoveSelectedBrowse`, `RemoveAllBrowse`, `RemoveDuplicatesBrowse`, `ToggleSortMenu`, `ToggleSaveList`, `AddToListSelected`,
 `MoveSelectedSavedListUp`, `MoveSelectedSavedListDown`, `ReloadLibrary` — so a
 menu row cannot drift from the button, and each action keeps its own guards (a `Save list` row over a
 loading list opens no panel, a `Clear` row bumps the epoch, an `Open` row dispatches that level's
@@ -959,6 +987,7 @@ row's handler; `WinampPlayer::browse_context_open` is the flag
 - `a_file_info_row_opens_the_panel_for_the_right_clicked_song_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_remove_row_drops_the_selected_song_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_clear_row_empties_the_showing_songs_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_remove_duplicates_row_dedupes_the_songs_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_sort_row_closes_the_menu_and_opens_the_sort_panel` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_save_list_row_closes_the_menu_and_opens_the_naming_panel` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_save_list_row_opens_on_the_flat_song_lists` (in `src/ui/tests/browse_context_tests.rs`)

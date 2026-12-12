@@ -388,3 +388,158 @@ fn deleting_a_row_outside_a_saved_list_leaves_saved_lists_untouched() {
         "a removed saved list's late Delete changed another list"
     );
 }
+
+// Remove duplicates keeps the first copy of each song in showing order and
+// drops every later one, with Delete's one-shot rules: the selection goes and
+// the epoch bumps so a press rendered before the shrink is rejected.
+#[test]
+fn remove_duplicates_keeps_the_first_copy_and_drops_the_rest() {
+    let (mut player, _state) = test_player();
+    player.current_view = CurrentView::Songs;
+    // [song-1, song-2, song-1, song-3]: only the later song-1 goes.
+    let mut rows = stepping_songs();
+    rows.insert(2, stepping_songs()[0].clone());
+    let _ = update(&mut player, Message::SongsLoaded(rows));
+    let epoch = player.songs.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+
+    let _ = update(&mut player, Message::RemoveDuplicatesBrowse);
+
+    assert_eq!(song_ids(&player.songs), ["song-1", "song-2", "song-3"]);
+    assert_eq!(player.songs.selected(), None);
+    assert_ne!(player.songs.epoch, epoch);
+    assert_eq!(player.current_view, CurrentView::Songs);
+}
+
+// The row is the shared Songs buffer's alone, and with nothing to drop it is a
+// no-op: every other view, and a duplicate-free Songs list, keeps its rows,
+// selection, and epoch.
+#[test]
+fn remove_duplicates_is_a_noop_outside_the_songs_view_and_without_duplicates() {
+    for view in [
+        CurrentView::Artists,
+        CurrentView::Albums,
+        CurrentView::AllSongs,
+        CurrentView::AllAlbums,
+        CurrentView::RecentlyAdded,
+        CurrentView::RecentlyPlayed,
+        CurrentView::Playlists,
+        CurrentView::Genres,
+        CurrentView::Years,
+        CurrentView::Composers,
+    ] {
+        let view_name = format!("{view:?}");
+        let (mut player, _state) = test_player();
+        player.current_view = CurrentView::Songs;
+        let _ = update(
+            &mut player,
+            Message::SongsLoaded(vec![
+                stepping_songs()[0].clone(),
+                stepping_songs()[0].clone(),
+            ]),
+        );
+        let epoch = player.songs.epoch;
+        let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+        player.current_view = view;
+
+        let _ = update(&mut player, Message::RemoveDuplicatesBrowse);
+
+        assert_eq!(
+            song_ids(&player.songs),
+            ["song-1", "song-1"],
+            "{view_name} deduplicated the songs list"
+        );
+        assert_eq!(
+            player.songs.epoch, epoch,
+            "{view_name} bumped the songs epoch"
+        );
+        assert_eq!(
+            player.songs.selected(),
+            Some(1),
+            "{view_name} dropped the selection"
+        );
+    }
+
+    let (mut player, _state) = test_player();
+    player.current_view = CurrentView::Songs;
+    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+    let epoch = player.songs.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+
+    let _ = update(&mut player, Message::RemoveDuplicatesBrowse);
+
+    assert_eq!(song_ids(&player.songs), ["song-1", "song-2", "song-3"]);
+    assert_eq!(player.songs.epoch, epoch);
+    assert_eq!(player.songs.selected(), Some(0));
+}
+
+// A saved list's songs dedupe in place too: the repeated id leaves its stored
+// ids, the Playlists row count follows, and every other saved list is
+// untouched.
+#[test]
+fn remove_duplicates_of_a_saved_lists_songs_drops_the_repeated_ids() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![
+        saved_list("Morning Drive", &["song-1", "song-2", "song-1"]),
+        saved_list("Evening Drive", &["song-2", "song-2"]),
+    ];
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    player.current_view = CurrentView::Songs;
+    player.songs_origin = SongsOrigin::UserPlaylist("Morning Drive".to_string());
+    let _ = update(
+        &mut player,
+        Message::SongsLoaded(vec![
+            stepping_songs()[0].clone(),
+            stepping_songs()[1].clone(),
+            stepping_songs()[0].clone(),
+        ]),
+    );
+
+    let _ = update(&mut player, Message::RemoveDuplicatesBrowse);
+
+    assert_eq!(song_ids(&player.songs), ["song-1", "song-2"]);
+    assert_eq!(saved_ids(&player.saved_playlists[0]), ["song-1", "song-2"]);
+    assert_eq!(
+        saved_ids(&player.saved_playlists[1]),
+        ["song-2", "song-2"],
+        "a different saved list changed"
+    );
+    let sentinel = player
+        .playlists
+        .items
+        .iter()
+        .find(|row| row.id == SAVED_PLAYLIST_ROW_ID)
+        .expect("the saved list's Playlists row");
+    assert_eq!(sentinel.song_count, Some(2));
+}
+
+// A search result over a saved list is not that saved list: the showing rows
+// dedupe and the stored ids stay as they were, exactly like Delete's split.
+#[test]
+fn removing_duplicates_from_a_search_over_a_saved_list_leaves_its_ids_alone() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![saved_list("Morning Drive", &["song-1", "song-2", "song-1"])];
+    player.current_view = CurrentView::Songs;
+    player.songs_origin = SongsOrigin::UserPlaylist("Morning Drive".to_string());
+    player.search_active = true;
+    let _ = update(
+        &mut player,
+        Message::SongsLoaded(vec![
+            stepping_songs()[0].clone(),
+            stepping_songs()[1].clone(),
+            stepping_songs()[0].clone(),
+        ]),
+    );
+
+    let _ = update(&mut player, Message::RemoveDuplicatesBrowse);
+
+    assert_eq!(song_ids(&player.songs), ["song-1", "song-2"]);
+    assert_eq!(
+        saved_ids(&player.saved_playlists[0]),
+        ["song-1", "song-2", "song-1"],
+        "a search result's dedupe changed a saved list"
+    );
+}

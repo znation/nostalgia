@@ -207,8 +207,8 @@ current` and Manual playlist advance still stop a natural end and leave the row 
 Next, Previous ignores it, and the queue is not saved. A view change, reload, sort, reverse, delete,
 or a different song at the queued row drops it unplayed and draws no marker, so the next step
 follows the ordinary rule. `Save list` appears on all three song lists (`Songs`,
-`All Songs`, and `Recently Played`), while `Remove` and `Clear` remain the shared `Songs` list's
-alone, and no other level draws them. When at least one saved list exists, `Add to list` follows
+`All Songs`, and `Recently Played`), while `Remove`, `Clear`, and `Remove duplicates` remain
+the shared `Songs` list's alone, and no other level draws them. When at least one saved list exists, `Add to list` follows
 `Save list` on those same three song levels and opens the append panel described below; with no
 saved list the row is absent, so the menu never offers an append with nowhere to go. The Playlists level also offers `Rename list`, `Move list up`, `Move list down`, and `Delete
 list` on a saved list's row — one of the saved lists below the library's playlists — and not on a
@@ -223,7 +223,7 @@ button does — `Open` opens the row you right-clicked (playing the song on a so
 elsewhere), `File info` opens the File info panel for that row's song with playback unchanged,
 `Sort` opens the Sort panel over the same list without reordering anything, `Save list` opens the
 naming panel, `Add to list` opens the append panel, `Rename list` opens that panel prefilled with the saved list's name, `Move list up` and `Move list down` swap the saved list with its stored neighbour, `Delete list`
-removes that saved list and its row, `Reload`
+removes that saved list and its row, `Remove` drops the right-clicked row, `Clear` empties the list, `Remove duplicates` keeps the first copy of each song, `Reload`
 refetches the library and returns to Artists — and each action keeps its own rules, so `Save list` over
 a loading list opens nothing. The right press itself plays and fetches nothing and changes no view: it
 selects the row and opens the menu, and a press rendered before the list was replaced selects nothing
@@ -258,7 +258,13 @@ playlist's, a genre's, a year's, a composer's, search results, All Songs, Recent
 deletion touches only the showing list, and the sorted order composes with it so Back-style
 restores still return library order minus the deleted row; refetching or reopening such a list
 rebuilds the rows from the library. It is a no-op with no selection or on any list the shared
-songs buffer does not show. Alt+3 opens a transient File info panel naming the showing song list's
+songs buffer does not show. `Remove duplicates` in that same shared `Songs` list's context menu
+keeps the first copy of each song and drops every later one, leaving the surviving songs in their
+showing order; on a saved list's songs — opened from its Playlists row, not a search result over
+it — it shortens that saved list in place the same way Delete does, so reopening the list and the
+next launch show the deduplicated list, while a search result over the saved list and every other
+source deduplicate only the showing rows. It drops the selection and is a no-op when the list has
+no duplicate song or on any list the shared songs buffer does not show. Alt+3 opens a transient File info panel naming the showing song list's
 selected row's song when one is picked (the browsed album's or playlist's songs, a search-result
 list sharing that song list, All Songs, or Recently Played — the selection decides, not the
 playing track) and the current track otherwise — its title, artist, album, year, genre, track

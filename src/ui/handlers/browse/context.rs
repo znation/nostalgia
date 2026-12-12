@@ -40,9 +40,9 @@ pub(in crate::ui) struct SavedListActions {
 /// every level, plus the edits that only make sense on the list the user can
 /// reorder or empty. The song lists also get `File info` for the row the menu
 /// was opened on. Only the shared songs buffer (`CurrentView::Songs`) gets
-/// `Remove` and `Clear` — the same levels
-/// `handlers::browse::ordering::remove_selected` and `remove_all` restrict
-/// those two buttons to. `Save list` follows the save guard
+/// `Remove`, `Clear`, and `Remove duplicates` — the same levels
+/// `handlers::browse::ordering::remove_selected`, `remove_all`, and
+/// `remove_duplicates` restrict those actions to. `Save list` follows the save guard
 /// (`save_list::can_save_showing_list`) on all three song levels, so a menu
 /// row is never drawn where its message would be a no-op. When `saved_lists_exist`
 /// says at least one saved list exists, `Add to list` follows it on those same
@@ -87,6 +87,7 @@ pub(in crate::ui) fn context_rows_for(
             [
                 ("Remove", BrowseContextAction::Remove),
                 ("Clear", BrowseContextAction::Clear),
+                ("Remove duplicates", BrowseContextAction::RemoveDuplicates),
             ]
             .map(|(label, action)| BrowseContextRow { label, action }),
         );
@@ -202,6 +203,7 @@ pub(in crate::ui) fn browse_context_action(
         BrowseContextAction::PlayNext => Message::PlayNextSelected,
         BrowseContextAction::Remove => Message::RemoveSelectedBrowse,
         BrowseContextAction::Clear => Message::RemoveAllBrowse,
+        BrowseContextAction::RemoveDuplicates => Message::RemoveDuplicatesBrowse,
         BrowseContextAction::RenameList => Message::RenameSelectedSavedList,
         BrowseContextAction::MoveListUp => Message::MoveSelectedSavedListUp,
         BrowseContextAction::MoveListDown => Message::MoveSelectedSavedListDown,

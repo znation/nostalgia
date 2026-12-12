@@ -224,6 +224,7 @@ fn context_rows_for_lists_each_levels_actions() {
             BrowseContextAction::PlayNext,
             BrowseContextAction::Remove,
             BrowseContextAction::Clear,
+            BrowseContextAction::RemoveDuplicates,
             BrowseContextAction::SaveList,
             BrowseContextAction::Sort,
             BrowseContextAction::Reload,
@@ -569,6 +570,48 @@ fn a_clear_row_empties_the_showing_songs_and_closes_the_menu() {
     // before the clear.
     assert_eq!(player.songs.epoch, epoch.wrapping_add(1));
     assert_eq!(player.current_view, CurrentView::Songs);
+}
+
+#[test]
+fn a_remove_duplicates_row_dedupes_the_songs_and_closes_the_menu() {
+    let (mut player, _state) = test_player();
+    player.current_view = CurrentView::Songs;
+    let _ = update(
+        &mut player,
+        Message::SongsLoaded(vec![
+            stepping_songs()[0].clone(),
+            stepping_songs()[1].clone(),
+            stepping_songs()[0].clone(),
+        ]),
+    );
+    let epoch = player.songs.epoch;
+    let _ = right_press(&mut player, epoch, 0);
+
+    let task = run_context_action(
+        &mut player,
+        BrowseContextAction::RemoveDuplicates,
+        "RemoveDuplicatesBrowse",
+    );
+
+    assert_no_task(task);
+    assert!(
+        !player.browse_context_open,
+        "a Remove duplicates row left the menu open"
+    );
+    assert_eq!(
+        player
+            .songs
+            .items
+            .iter()
+            .map(|song| song.id.as_str())
+            .collect::<Vec<_>>(),
+        ["song-1", "song-2"],
+        "the Remove duplicates row must keep only the first copy",
+    );
+    // One-shot like the Clear button: the epoch bump rejects a press rendered
+    // before the dedupe.
+    assert_ne!(player.songs.epoch, epoch);
+    assert_eq!(player.songs.selected(), None);
 }
 
 #[test]

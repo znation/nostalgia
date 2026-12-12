@@ -1,5 +1,6 @@
 //! The browse row-order edits: Sort, Reverse (Ctrl+R), Randomize
-//! (Ctrl+Shift+R), the Delete selected-row removal, and the Alt+Up/Down
+//! (Ctrl+Shift+R), the Delete selected-row removal, the context menu's Remove
+//! duplicates, and the Alt+Up/Down
 //! selected-row move. Each is one-shot and local to the list the browse view
 //! shows: it bumps that list's epoch (a press rendered before the edit is
 //! rejected) and leaves every other list, the current view, the search state,
@@ -7,7 +8,8 @@
 //! library order, and reopening a list fetches it afresh, so no edit mode
 //! persists — except Delete on a saved list's songs, which also drops the
 //! song's id from that saved list so the shortened list survives a reopen and
-//! the next launch. Every other removal is destructive only to the showing
+//! the next launch, and Remove duplicates, which does the same for every
+//! repeated id. Every other removal is destructive only to the showing
 //! rows, which a refetch rebuilds from the library.
 
 use iced::Task;
@@ -18,7 +20,7 @@ use crate::ui::message::{SortField, SortOrder};
 use crate::ui::{CurrentView, Message, SongsOrigin, WinampPlayer};
 
 use super::super::restore_window_before;
-use super::super::save_list::remove_saved_list_song;
+use super::super::save_list::{remove_saved_list_duplicates, remove_saved_list_song};
 use super::{ShowingList, scroll, showing_list};
 
 /// The Name row every browse level offers.
@@ -288,6 +290,43 @@ pub(in crate::ui) fn remove_selected(player: &mut WinampPlayer) -> Task<Message>
 pub(in crate::ui) fn remove_all(player: &mut WinampPlayer) -> Task<Message> {
     if player.current_view == CurrentView::Songs {
         player.songs.remove_all_rows();
+    }
+    Task::none()
+}
+
+/// The context menu's `Remove duplicates` row: keep the first copy of each
+/// song in the showing songs list and drop every later copy, with
+/// [`remove_selected`]'s guards and saved-list persistence.
+///
+/// Like `remove_selected` and `remove_all` it is restricted to
+/// `CurrentView::Songs`, one-shot and local to the visible list, and leaves
+/// every other list, the current view, the search state, playback, the played
+/// history, and the settings it does not shorten alone. When the rows came from
+/// a saved list (`SongsOrigin::UserPlaylist(name)`, with no search active), the
+/// same action shortens that saved list's ids through
+/// [`remove_saved_list_duplicates`] so reopening it and the next launch show the
+/// deduplicated list; a search result over a saved list, and every other
+/// origin, leaves the stored ids untouched. A list with no duplicate id changes
+/// nothing, epoch included.
+pub(in crate::ui) fn remove_duplicates(player: &mut WinampPlayer) -> Task<Message> {
+    if player.current_view != CurrentView::Songs {
+        return Task::none();
+    }
+    // A search result over a saved list is not that saved list, so its dedupe
+    // stays one-shot and leaves the stored ids alone, exactly like Delete's.
+    let saved_list = if player.search_active {
+        None
+    } else {
+        match &player.songs_origin {
+            SongsOrigin::UserPlaylist(name) => Some(name.clone()),
+            _ => None,
+        }
+    };
+    if !player.songs.remove_duplicate_rows(|song| song.id.clone()) {
+        return Task::none();
+    }
+    if let Some(name) = saved_list {
+        remove_saved_list_duplicates(player, &name);
     }
     Task::none()
 }
