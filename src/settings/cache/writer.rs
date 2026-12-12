@@ -171,11 +171,26 @@ fn next_job(mailbox: &Mailbox) -> Option<Job> {
 }
 
 /// Writes each queued job until the mailbox closes with nothing pending.
+///
+/// A panicking write is contained to that job: unwinding the worker would
+/// leave every job queued behind it unrun, including a sign-in clear whose
+/// pending count gates all later cached reads. The in-memory snapshot is
+/// dropped because the failed write may have spliced a level into it that the
+/// file never took, so the next update re-reads the file and reports why it
+/// could not cache the level.
 fn persist_forever(mailbox: &Mailbox, driver: &BrowseCache) {
     while let Some(job) = next_job(mailbox) {
         match job {
             Job::Write { level, rows, write } => {
-                driver.write_level_queued(&level, rows.as_ref(), write);
+                let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    driver.write_level_queued(&level, rows.as_ref(), write);
+                }));
+                if outcome.is_err() {
+                    *driver.levels.lock().unwrap_or_else(PoisonError::into_inner) = None;
+                    if let Some(path) = driver.path.as_deref() {
+                        eprintln!("{}", super::reports::cache_write_panic_report(path));
+                    }
+                }
             }
             Job::Clear => {
                 driver.clear_with(|| {});

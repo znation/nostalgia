@@ -473,9 +473,12 @@ the previous account's rows from the file before the empty file lands. If the wr
 the clear, it runs on the caller's thread as before. A write is never moved onto the caller when
 the writer thread could not start or has since died: it is skipped, because that caller is iced's
 update thread and a synchronous write there could freeze the player on a wedged filesystem. The
-spawn refusal is reported when the cache is built and a worker that died left its panic on stderr,
-so the degraded cache is not silent; it is best-effort, and a later launch's successful fetch
-repopulates the level. The launch flow, which runs before the UI
+spawn refusal is reported when the cache is built, and a worker that died for any other reason
+left its panic on stderr. A write job that panics is contained and reported instead of ending the
+writer: the in-memory snapshot is dropped so the next update re-reads the file, and the jobs
+queued behind it keep running, so a sign-in clear cannot be stranded with its pending-clear gate
+raised for the rest of the process. The degraded cache is not silent; it is best-effort, and a
+later launch's successful fetch repopulates the level. The launch flow, which runs before the UI
 exists, uses `clear_blocking` instead: it waits out queued writes and publishes the empty file
 before the flow starts. Dropping the cache waits a bounded time for the worker, reporting a writer
 still wedged in a file operation instead of keeping the process alive. A re-fetched level whose typed rows fingerprinted to the value this process recorded for
@@ -605,7 +608,7 @@ through the same store closure the success handler uses — setting `BrowseList:
 calls `BrowseCache::clear` before starting the panel's flow, and
 `sign_in_again_finished` calls it again on `Ok` before the refetch; the cache's writer
 queue (`src/settings/cache/writer.rs`) runs the file work, including the panel flow's queued
-clear; the launch flow uses `clear_blocking`, which publishes the empty file before
+clear, and contains a panicking write so the jobs behind it still run; the launch flow uses `clear_blocking`, which publishes the empty file before
 `apple_music::init_service` starts the browser. `apple_music::init_service` builds the
 cache beside the environment's settings path and `init_service_with` clears it before starting the
 startup browser flow. `init_ui` in `src/ui/mod.rs`
@@ -630,7 +633,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_queued_write_returns_while_its_worker_stays_inside_the_file_write` (in `src/settings/cache/tests.rs`)
 - `a_cache_without_a_writer_skips_cache_updates_without_blocking_the_caller` (in `src/settings/cache/tests.rs`)
 - `a_cache_without_a_writer_still_clears_on_the_calling_thread` (in `src/settings/cache/tests.rs`)
-- `a_finished_cache_writer_skips_updates_instead_of_blocking_the_caller` (in `src/settings/cache/tests.rs`)
+- `a_panicking_cache_write_does_not_strand_a_queued_clear` (in `src/settings/cache/tests.rs`)
 - `cache_writer_spawn_failure_report_names_the_cause_and_the_calling_thread` (in `src/settings/cache/tests.rs`)
 - `cache_writer_close_timeout_report_names_the_bound_and_the_lost_levels` (in `src/settings/cache/tests.rs`)
 - `cache_clear_lock_failure_report_names_the_file_the_cost_and_the_still_clear` (in `src/settings/cache/tests.rs`)

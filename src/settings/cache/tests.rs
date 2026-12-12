@@ -1345,50 +1345,64 @@ fn a_cache_without_a_writer_still_clears_on_the_calling_thread() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
-// The writer thread can end without the writer being closed: a panic in the
-// worker's write unwinds `persist_forever`, leaving `closed` false. The
-// enqueue guard checks the handle for exactly that case, so a later update
-// must be skipped instead of queueing onto a dead worker or blocking the
-// caller on a synchronous write. The injected write panics so the test can
-// end the worker without the OS refusing a thread; the panic itself is the
-// report of a dead writer.
+// A panicking write used to unwind the writer loop and kill the worker, so
+// every job queued behind it was stranded: a sign-in clear never published
+// the empty file and its pending-clear count gated cached reads for the rest
+// of the process. The panic must stay contained to that write, the queued
+// clear must run, and later updates must still reach the file.
 #[test]
-fn a_finished_cache_writer_skips_updates_instead_of_blocking_the_caller() {
-    let root = scratch_dir("finished-writer-skip");
+fn a_panicking_cache_write_does_not_strand_a_queued_clear() {
+    let root = scratch_dir("writer-panic-clear");
     let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
     let writer = cache
         .writer
         .as_ref()
         .expect("a path-backed cache has a writer");
 
-    cache.write_level_with_writer(LEVEL_ARTISTS, &artists(), |_path, _text| {
+    let (started_sender, started) = std::sync::mpsc::channel();
+    let (release_sender, release) = std::sync::mpsc::channel();
+    cache.write_level_with_writer(LEVEL_SONGS, &songs(), move |_path, _text| {
+        started_sender
+            .send(())
+            .expect("the test is waiting for the write to start");
+        release
+            .recv()
+            .expect("the test releases the panicking write");
         panic!("injected cache writer panic");
     });
+    started
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("the injected write must start before the clear is queued");
+    cache.clear();
+    release_sender
+        .send(())
+        .expect("the worker is waiting for the injected write");
+
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    while !writer.worker_finished() {
+    while cache
+        .pending_clears
+        .load(std::sync::atomic::Ordering::SeqCst)
+        != 0
+    {
         assert!(
             std::time::Instant::now() < deadline,
-            "the injected panic did not end the writer"
+            "the clear queued behind the panicking write never finished"
         );
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
 
-    // The panicking write counted as an attempt before it unwound. A later
-    // update must not add a second attempt on the caller's thread, and it
-    // must not queue onto the dead worker (a flush would hang forever).
-    let attempts_before_skip = cache.write_count();
-    cache.write_level(LEVEL_SONGS, &songs());
+    assert!(
+        !writer.worker_finished(),
+        "a panicking write must not end the cache writer"
+    );
+    let text = std::fs::read_to_string(root.join(CACHE_FILE_NAME)).unwrap();
+    assert_eq!(text, "{}", "the queued clear must publish an empty cache");
+    assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
 
-    assert_eq!(
-        cache.write_count(),
-        attempts_before_skip,
-        "a dead writer must skip the update rather than write on the caller"
-    );
-    assert_eq!(
-        cache.read_level::<Song>(LEVEL_SONGS),
-        None,
-        "the skipped update must not publish rows on disk"
-    );
+    // The writer keeps serving updates after the contained panic.
+    cache.write_level_blocking(LEVEL_SONGS, &songs());
+    assert_eq!(cache.read_level::<Song>(LEVEL_SONGS), Some(songs()));
     std::fs::remove_dir_all(&root).unwrap();
 }
 

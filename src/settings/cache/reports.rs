@@ -45,6 +45,19 @@ pub(super) fn cache_write_failure_report(path: &Path, level: &str, error: &io::E
     )
 }
 
+/// The diagnostic for a cache write job that panicked: names the file and says
+/// the writer continues with the jobs queued behind it, so the contained panic
+/// is not mistaken for a dead cache writer. The panic itself already reached
+/// stderr through the panic hook.
+pub(super) fn cache_write_panic_report(path: &Path) -> String {
+    format!(
+        "the offline browse cache writer caught a panic while updating {}; the update may not \
+         have been cached, the writer continues with the jobs queued behind it, and the next \
+         update re-reads the cache file",
+        report_path(path)
+    )
+}
+
 /// The diagnostic for a cache update skipped because the existing file could
 /// not be read at all: names the file, the level whose rows were being
 /// written, the OS error, and what the skip preserves — the file is left
