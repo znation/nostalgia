@@ -205,6 +205,45 @@ fn scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys() {
     );
 }
 
+// A browse refresh must reuse the list's built scrollable element, not just
+// its rows: otherwise every poll still allocates a fresh row wrapper and
+// `Element` box per song. The list is rebuilt only when one of its markers
+// moves, and then only the moved rows rebuild (the test above pins that).
+#[test]
+fn scrollable_list_reuses_its_built_list_until_a_marker_moves() {
+    fn items() -> [(Cow<'static, str>, Cow<'static, str>, bool); 2] {
+        [
+            (Cow::Borrowed("First"), Cow::Borrowed("3:30"), false),
+            (Cow::Borrowed("Second"), Cow::Borrowed("4:00"), true),
+        ]
+    }
+
+    let before = list_build_count();
+    let first = scrollable_list(items(), &CurrentView::Songs, 7, None, None, "No songs");
+    let mut tree = Tree::new(first.as_widget());
+    assert_eq!(
+        list_build_count() - before,
+        1,
+        "the first view builds the list once"
+    );
+
+    let same = scrollable_list(items(), &CurrentView::Songs, 7, None, None, "No songs");
+    tree.diff(same.as_widget());
+    assert_eq!(
+        list_build_count() - before,
+        1,
+        "an unchanged refresh reuses the built list"
+    );
+
+    let selected = scrollable_list(items(), &CurrentView::Songs, 7, None, Some(1), "No songs");
+    tree.diff(selected.as_widget());
+    assert_eq!(
+        list_build_count() - before,
+        2,
+        "a marker move rebuilds the list wrapper"
+    );
+}
+
 // The pending `Play next` queue marks its row in the list itself: only that
 // row's right-aligned label gains the `Next` prefix, and it sits on the same
 // line as every other row's label. The unknown-length form is the same prefix
@@ -314,8 +353,8 @@ fn an_unchanged_row_reuses_its_resolved_layout() {
         .layout(&mut tree, &renderer, &layout_capture::limits());
     assert_eq!(
         layout_computation_count() - before,
-        1,
-        "the first view lays the row out once"
+        2,
+        "the first view lays the list and its row out once each"
     );
 
     let mut same = list(None);
@@ -325,8 +364,8 @@ fn an_unchanged_row_reuses_its_resolved_layout() {
         .layout(&mut tree, &renderer, &layout_capture::limits());
     assert_eq!(
         layout_computation_count() - before,
-        1,
-        "an unchanged row reuses its resolved layout"
+        2,
+        "an unchanged list and row reuse their resolved layouts"
     );
     assert_eq!(refreshed.size(), node.size());
 
@@ -337,8 +376,8 @@ fn an_unchanged_row_reuses_its_resolved_layout() {
         .layout(&mut tree, &renderer, &layout_capture::limits());
     assert_eq!(
         layout_computation_count() - before,
-        2,
-        "a changed selection lays out only the row it marks"
+        4,
+        "a changed selection lays out the list and only the row it marks"
     );
     assert_eq!(changed.size(), node.size());
 }

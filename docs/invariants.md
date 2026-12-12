@@ -1874,9 +1874,11 @@ those labels through `BrowseList::store_with_labels`, so `artist_row` can borrow
 
 ## Browse row caching
 
-**Guarantee.** Each browse row's built widget is reused across view rebuilds while its browse level, list epoch,
-position, playing flag, and selected flag stay the same, so a playback poll reply that changes none
-of them does not rebuild the row's button, text, or containers. A reused row also keeps its
+**Guarantee.** A non-empty browse list's built scrollable, its column, and each row's built widget are
+reused across view rebuilds while the browse level, list epoch, row count, selected and queued
+positions, playing row, and empty-list wording stay the same, so a playback or position poll reply
+that changes none of them does not rebuild the list's row wrappers or any row's button, text, or
+containers. A reused row also keeps its
 resolved layout when the parent hands it the same limits, so an unchanged row does not measure its
 text again on every refresh. The epoch is the list's row-text
 revision as well: `BrowseList` bumps it on every store and reorder, together with the cached titles
@@ -1890,11 +1892,13 @@ level below Artists pushes the same buttons, so a direct switch between them kee
 and rebuilds its rows because the browse level in each key changes. Hiding the library panel or shading the window stops
 building the column and drops the cached rows with it.
 
-**Enforced by.** `views::browse::rows::scrollable_list` wraps every row in
-`views::browse::rows::lazy::LazyRow`, keyed by `RowKey` (browse-level discriminant, epoch, position, playing and selected
-flags); `LazyRow` builds its element from that key and keeps it while the key is equal, and
-keeps the element's resolved `layout::Node` alongside it, reusing the node while the element is
-unchanged and the parent's `layout::Limits` match. The
+**Enforced by.** `views::browse::rows::scrollable_list` wraps the whole scrollable in
+`views::browse::rows::lazy::LazyRow`, keyed by `ListKey` (browse-level discriminant, epoch, row
+count, queued and selected positions, first playing row, and the empty-list wording), and wraps
+every row in a second `LazyRow` keyed by `RowKey` (browse-level discriminant, epoch, position,
+playing, selected, and queued flags); `LazyRow` builds its element from its key and keeps it while
+the key is equal, and keeps the element's resolved `layout::Node` alongside it, reusing the node
+while the element is unchanged and the parent's `layout::Limits` match. The
 key deliberately does not include the row's title and label: hashing or comparing them rescanned
 the whole list's text
 on every refresh even though `BrowseList::replace_rows` and the reorder methods already bump the
@@ -1904,6 +1908,7 @@ poll's diff of it. A row reports the browse button's full-width, content-height
 size before its element is built, so `Column::push` sees the same hint the uncached button gave it.
 
 **Pinned by.**
+- `scrollable_list_reuses_its_built_list_until_a_marker_moves` (in `src/ui/views/tests/browse.rs`)
 - `scrollable_list_reuses_unchanged_rows_and_rebuilds_only_changed_keys` (in `src/ui/views/tests/browse.rs`)
 - `an_unchanged_row_reuses_its_resolved_layout` (in `src/ui/views/tests/browse.rs`)
 - `switching_lists_at_the_same_epoch_rebuilds_cached_rows` (in `src/ui/views/tests/browse.rs`)

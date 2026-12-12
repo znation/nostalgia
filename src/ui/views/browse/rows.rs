@@ -10,7 +10,7 @@
 use std::borrow::Cow;
 
 use iced::{
-    Background, Element, Length,
+    Background, Element, Length, Size,
     widget::{Button, Column, MouseArea, Row, Scrollable, Text, button, container, text::Wrapping},
 };
 
@@ -160,17 +160,22 @@ fn one_line_title<'a>(title: Cow<'a, str>) -> Cow<'a, str> {
 /// `Play next` queue still holds, if any: that row's label gains a `Next`
 /// prefix (`Next  3:30`), and every other row keeps its label exactly. This
 /// builder runs on every view refresh, so borrowing avoids a `String`
-/// allocation per row per refresh.
-/// Each row's built button — including its prefix and the owned copies of its
-/// title and label — is cached by [`RowKey`] and rebuilt only when that key
-/// changes, so a playback poll reuses the row instead of reconstructing it.
-/// The key does not rescan the row's text: the list's epoch is the text's
-/// revision, because [`crate::ui::browse::BrowseList`] bumps it whenever it
-/// stores or reorders rows with their cached titles and labels. Comparing every
-/// title and label again each refresh would read the whole list's text for a
-/// key that has not changed. The queued flag is its own key field, so moving
-/// the marker rebuilds just the old and new queued rows without bumping the
-/// epoch (which would invalidate the queue itself).
+/// allocation per row per refresh; the rows are collected once so the whole
+/// list can be cached by [`ListKey`] without building one element per row on
+/// every refresh.
+///
+/// The list is wrapped in [`LazyRow`] keyed by [`ListKey`], so a playback or
+/// position poll that changes none of its fields reuses the built
+/// [`Scrollable`], its [`Column`], and every row instead of allocating a fresh
+/// row wrapper per song. Inside it, each row's button — including its prefix
+/// and the owned copies of its title and label — is cached by [`RowKey`] and
+/// rebuilt only when that key changes. Neither key rescans the row text: the
+/// list's epoch is the text's revision, because
+/// [`crate::ui::browse::BrowseList`] bumps it whenever it stores or reorders
+/// rows with their cached titles and labels. The selected and queued flags and
+/// the playing row are key fields of their own, so moving a marker rebuilds the
+/// list wrapper and just the rows it changes without bumping the epoch (which
+/// would invalidate the queue itself).
 pub(in crate::ui::views) fn scrollable_list<'a>(
     items: impl IntoIterator<Item = (Cow<'a, str>, Cow<'a, str>, bool)>,
     list: &CurrentView,
@@ -179,34 +184,73 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
     selected: Option<usize>,
     empty_label: &'a str,
 ) -> Element<'a, Message> {
+    let rows: Vec<_> = items.into_iter().collect();
+    let key = ListKey {
+        list: std::mem::discriminant(list),
+        epoch,
+        rows: rows.len(),
+        queued,
+        selected,
+        current: rows.iter().position(|(_, _, is_current)| *is_current),
+        empty_label: empty_label.to_string(),
+    };
+    // The outer key carries the selected, queued, and playing markers, so a
+    // poll whose view did not change keeps the whole scrollable element while
+    // a marker move rebuilds it and lets each inner `RowKey` reuse every row
+    // except the two the move changed.
+    LazyRow::with_size_hint(
+        key,
+        Size {
+            width: Length::Fill,
+            height: Length::FillPortion(3),
+        },
+        move |key: &ListKey| {
+            #[cfg(test)]
+            LIST_BUILDS.with(|count| count.set(count.get() + 1));
+            scrollable_list_element(&rows, key)
+        },
+    )
+    .into()
+}
+
+/// Builds the [`Scrollable`] and its rows for one [`ListKey`]. Called only
+/// when the list cache's key changes; every row converts its borrowed text to
+/// owned strings before its own [`LazyRow`] holds it, so the cached element
+/// outlives the list slices this build borrowed.
+fn scrollable_list_element(
+    rows: &[(Cow<'_, str>, Cow<'_, str>, bool)],
+    key: &ListKey,
+) -> Element<'static, Message> {
     let mut column = Column::new().padding(BROWSE_LIST_PADDING);
     let mut is_empty = true;
 
-    for (position, (title, label, is_current)) in items.into_iter().enumerate() {
+    for (position, (title, label, is_current)) in rows.iter().enumerate() {
         is_empty = false;
-        let is_selected = selected == Some(position);
-        let is_queued = queued == Some(position);
+        let is_selected = key.selected == Some(position);
+        let is_queued = key.queued == Some(position);
         // The built row is cached across views by its dependency: the list
         // browse level, epoch, the row's position and flags. The epoch is the row text's
         // revision too — `BrowseList` bumps it on every store and reorder,
         // together with the cached titles and labels — so this key does not
         // rescan the text each refresh.
-        let key = RowKey {
-            list: std::mem::discriminant(list),
-            epoch,
+        let row_key = RowKey {
+            list: key.list,
+            epoch: key.epoch,
             position,
-            is_current,
+            is_current: *is_current,
             is_selected,
             is_queued,
         };
-        let row = LazyRow::new(key, move |key: &RowKey| {
+        let title = title.to_string();
+        let label = label.to_string();
+        let row = LazyRow::new(row_key, move |key: &RowKey| {
             let label = if key.is_queued {
                 format!("Next  {label}")
             } else {
-                label.to_string()
+                label.clone()
             };
             row_button(
-                title.to_string(),
+                title.clone(),
                 label,
                 key.epoch,
                 key.position,
@@ -222,7 +266,7 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
 
     if is_empty {
         column = column.push(
-            Text::new(empty_label)
+            Text::new(key.empty_label.clone())
                 .size(ROW_TEXT_SIZE)
                 .font(theme::ui_font()),
         );
@@ -234,7 +278,7 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
         // Erase the button to `Element` before pushing: `Button` is invariant
         // over its content lifetime, so its `Button<'static>` form cannot
         // coerce into this column's `Element<'a>` — its element form can.
-        if report_names_auth_failure(empty_label) {
+        if report_names_auth_failure(&key.empty_label) {
             let button = super::super::labeled_button("Sign in again", Message::SignInAgain);
             column = column.push(Element::from(button));
         }
@@ -246,6 +290,24 @@ pub(in crate::ui::views) fn scrollable_list<'a>(
         .height(Length::FillPortion(3))
         .style(|_theme, _status| style::playlist_scrollable_style())
         .into()
+}
+
+/// The cache key for one browse list: everything its built scrollable depends
+/// on. The browse level identifies the list, its epoch revises the cached row
+/// text, and `rows` keeps a shorter replacement from reusing rows past its
+/// end. The selected and queued positions and the playing row move the
+/// markers without changing the rows; `empty_label` keeps a loading, failed,
+/// or empty list from showing another list's placeholder. A playback or
+/// position poll changes none of them, so the list keeps its built element.
+#[derive(Clone, PartialEq, Eq)]
+struct ListKey {
+    list: std::mem::Discriminant<CurrentView>,
+    epoch: u64,
+    rows: usize,
+    queued: Option<usize>,
+    selected: Option<usize>,
+    current: Option<usize>,
+    empty_label: String,
 }
 
 /// The cache key for one browse row: what changes the widget it builds. The
@@ -267,12 +329,19 @@ struct RowKey {
 #[cfg(test)]
 thread_local! {
     static ROW_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static LIST_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// How many browse rows the current test thread has built. Test-only.
 #[cfg(test)]
 pub(in crate::ui::views) fn row_build_count() -> usize {
     ROW_BUILDS.with(std::cell::Cell::get)
+}
+
+/// How many browse list elements the current test thread has built. Test-only.
+#[cfg(test)]
+pub(in crate::ui::views) fn list_build_count() -> usize {
+    LIST_BUILDS.with(std::cell::Cell::get)
 }
 
 #[cfg(test)]
