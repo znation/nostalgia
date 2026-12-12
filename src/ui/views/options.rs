@@ -1,9 +1,9 @@
 //! The transient options menu: a modal overlay listing the app's existing on/off choices plus the
 //! Stop with fadeout, Autoscroll song name, the Manual playlist advance, 10 songs back, 10 songs
 //! forward, Back 5 seconds, Fwd 5 seconds, Start of list, End of list, Jump to time, Jump to file,
-//! the Play URL panel toggle, File info, the playlist and visualization window toggles, and About
-//! rows, each applying that choice and closing the menu like a Winamp menu item. Its highlight is
-//! layout-only and unpersisted.
+//! the Play URL panel toggle, File info, Add to list, the playlist and visualization window
+//! toggles, and About rows, each applying that choice and closing the menu like a Winamp menu
+//! item. Its highlight is layout-only and unpersisted.
 
 use iced::Element;
 use iced::widget::Column;
@@ -197,6 +197,7 @@ pub(super) fn options_row_label(row: OptionsRow, state: OptionsState) -> &'stati
         OptionsRow::Bookmarks => "Bookmarks...",
         OptionsRow::Preferences => "Preferences...",
         OptionsRow::FileInfo => "File info",
+        OptionsRow::AddToList => "Add to list",
         OptionsRow::About => "About Nostalgia",
         OptionsRow::Close => "Close",
     }

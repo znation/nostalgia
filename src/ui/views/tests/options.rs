@@ -60,6 +60,7 @@ fn options_overlay_highlights_only_the_selected_row() {
         "Bookmarks...",
         "Preferences...",
         "File info",
+        "Add to list",
         "About Nostalgia",
         "Close",
     ];
@@ -153,6 +154,7 @@ fn options_overlay_draws_each_row_with_its_state() {
             "Jump to file",
             "Play URL...",
             "File info",
+            "Add to list",
             "About Nostalgia",
             "Close",
         ]) {
@@ -213,6 +215,7 @@ fn options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop() {
         "Play URL...",
         "Preferences...",
         "File info",
+        "Add to list",
         "About Nostalgia",
         "Close",
         "OPTIONS",
@@ -385,6 +388,13 @@ fn options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop() {
                     Message::OptionsChoice(OptionsChoice::FileInfo)
                 )),
                 "the file-info row must publish its choice: {messages:?}"
+            ),
+            "Add to list" => assert!(
+                messages.iter().any(|message| matches!(
+                    message,
+                    Message::OptionsChoice(OptionsChoice::AddToList)
+                )),
+                "the add-to-list row must publish its choice: {messages:?}"
             ),
             "Play URL..." => assert!(
                 messages

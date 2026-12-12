@@ -31,6 +31,7 @@ fn options_rows_map_to_mouse_messages_in_draw_order() {
             Message::ToggleBookmarks,
             Message::TogglePreferences,
             Message::OptionsChoice(OptionsChoice::FileInfo),
+            Message::OptionsChoice(OptionsChoice::AddToList),
             Message::ToggleAbout,
             Message::ToggleOptions,
         ]

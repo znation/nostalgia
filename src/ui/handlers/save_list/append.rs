@@ -32,9 +32,36 @@ pub(in crate::ui) fn open_add_to_list(player: &mut WinampPlayer) -> Task<Message
     let Some(id) = selected_song_id(player) else {
         return Task::none();
     };
+    open_add_to_list_for(player, vec![id])
+}
+
+/// The OPTIONS menu's `Add to list` row: open the `ADD TO LIST` panel for the
+/// current track (`AppState::current_track`, whether it is playing, paused, or
+/// restored stopped), not the browse selection. It is a no-op with no saved
+/// list, with no current track, or when the current track is a synthetic
+/// `url:` stream; otherwise opening captures that one id exactly as the
+/// context menu's row does, closing every other transient panel, clearing the
+/// box and note, and focusing and selecting the name box.
+pub(in crate::ui) fn open_current_track_add_to_list(player: &mut WinampPlayer) -> Task<Message> {
+    if player.saved_playlists.is_empty() {
+        return Task::none();
+    }
+    let Some(id) = player.state.blocking_lock().current_track.clone() else {
+        return Task::none();
+    };
+    if id.starts_with("url:") {
+        return Task::none();
+    }
+    open_add_to_list_for(player, vec![id])
+}
+
+/// The panel-opening core every `Add to list` route shares: close every other
+/// transient panel, open `ADD TO LIST`, capture `song_ids`, clear the typed name
+/// and note, and return the focus/select task for the empty name box.
+fn open_add_to_list_for(player: &mut WinampPlayer, song_ids: Vec<String>) -> Task<Message> {
     player.close_transient_panels();
     player.add_to_list_open = true;
-    player.add_to_list_songs = vec![id];
+    player.add_to_list_songs = song_ids;
     player.add_to_list_name.clear();
     player.add_to_list_note = None;
     Task::batch([
@@ -60,15 +87,7 @@ pub(in crate::ui) fn open_add_all_to_list(player: &mut WinampPlayer) -> Task<Mes
         return Task::none();
     }
     let song_ids: Vec<String> = songs.items.iter().map(|song| song.id.clone()).collect();
-    player.close_transient_panels();
-    player.add_to_list_open = true;
-    player.add_to_list_songs = song_ids;
-    player.add_to_list_name.clear();
-    player.add_to_list_note = None;
-    Task::batch([
-        iced::widget::operation::focus(ADD_TO_LIST_INPUT_ID),
-        iced::widget::operation::select_all(ADD_TO_LIST_INPUT_ID),
-    ])
+    open_add_to_list_for(player, song_ids)
 }
 
 /// A keystroke in the `ADD TO LIST` box: store the typed name and clear the

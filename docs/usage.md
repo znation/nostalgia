@@ -376,7 +376,10 @@ Signed out, or for a list never saved to Apple Music, the rename sends nothing, 
 copy keeps its old name. The renamed list survives relaunches.
 The same naming chrome draws the `ADD TO LIST` panel: choosing `Add to list` on a song row opens
 it with an empty `Playlist name` box and only `Save` and `Close`, holding the right-clicked row's
-song rather than the playing track. `Add album to list` on an album row opens it with every song
+song rather than the playing track; the OPTIONS menu's `Add to list` row opens the same panel for
+the current track instead — playing, paused, or restored stopped — and opens nothing when no track
+is current, the current track is a stream URL, or no saved list exists. `Add album to list` on an
+album row opens it with every song
 that album's fetch returns, in album order, and starts no playback. `Add all to list` opens the same
 panel with no row selected,
 holding every song the showing `Songs`, `All Songs`, or `Recently Played` list draws in showing
@@ -542,11 +545,14 @@ end of the transport row, or a right-click anywhere on the player (title bar, LC
 transport row, equalizer, or the rolled-up shade strip, but not the library), like Winamp's
 main-window menu, opens an `OPTIONS` menu over the player listing `Always on Top: On/Off`,
 `Time: Remaining/Elapsed`, `Autoscroll song name: On/Off`, `Visualizer: Shown/Hidden`, `Visualization window: Shown/Hidden`, `Playlist window: Shown/Hidden`,
-`Equalizer: Shown/Hidden`, `Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `Bookmarks...`, `Preferences...`, `File info`, `About Nostalgia`, and `Close`, with each label reflecting the current
+`Equalizer: Shown/Hidden`, `Library: Shown/Hidden`, `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`, `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`, `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`, `Bookmarks...`, `Preferences...`, `File info`, `Add to list`, `About Nostalgia`, and `Close`, with each label reflecting the current
 state. `Autoscroll song name: Off` stops a too-long title's automatic scrolling — the roller coasts to a stop at the offset it had, the hand drag still scrolls the title by holding the left button on it, and turning the row back on resumes the scroll from the stopped offset — while its LCD tick duties (the mixer-level readout flashes and the fade-out countdown) keep running. Choosing a row applies that one toggle and closes the menu; `Playlist window: Shown/Hidden` opens or closes the separate playlist editor window exactly like the `PL` button and Alt+E; `Stop with fadeout` fades out and stops exactly like Shift+V while a preview plays and stops like V while paused or stopped; `10 songs back` and `10 songs forward` jump ten songs back or forward exactly like keypad 1 and 3 (doing nothing beyond closing the menu with no song list showing); `Back 5 seconds` and `Fwd 5 seconds` seek five seconds back or forward exactly like the Left and Right arrows (scheduling no work, exactly like the arrows); `Start of list` and `End of list` jump to the first or last song of the list exactly like Ctrl+Z and Ctrl+B (only closing the menu with no song list showing); `Jump to time` and `Jump to file` open the Ctrl+J and J panels (doing nothing beyond closing
 the menu while that panel is unavailable); `Play URL...` opens the Play URL panel (it needs nothing from the library, so it is always available); `Bookmarks...` opens the Bookmarks panel; `Preferences...` opens the Preferences panel; `File info` opens the Alt+3 File info panel for the showing song list's selected row when one
 is picked and for the current track otherwise (doing nothing beyond closing the menu when there
-is neither a song row selected nor a current track); `About Nostalgia` opens the
+is neither a song row selected nor a current track); `Add to list` opens the `ADD TO LIST` panel
+carrying the current track rather than the browse selection, closing the menu and opening nothing
+when no track is current, the current track is a stream URL, or no saved list exists;
+`About Nostalgia` opens the
 About panel, and `Close`, a click on the backdrop, or Escape closes the menu. Opening it while the
 window is rolled up restores the window first, and the menu is not saved. Alt+O also closes it
 and works while the search box has focus, without changing the query. Opening highlights the

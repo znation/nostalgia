@@ -4154,7 +4154,7 @@ each rebuild rather than caching the source in UI state.
 panels or shade strip (not the library) open a transient, unpersisted options menu listing the app's
 existing on/off choices plus the Stop with fadeout row, the Manual playlist advance row, the 10
 songs back, 10 songs forward, Back 5 seconds, Fwd 5 seconds, Start of list and End of list rows, the
-Jump to time, Jump to file, Play URL, Bookmarks, Preferences, Playlist window, File info, About, and Close:
+Jump to time, Jump to file, Play URL, Bookmarks, Preferences, Playlist window, File info, Add to list, About, and Close:
 
 - Alt+O (without Control, Shift, or Logo) toggles the menu, as does a right-press on the player
   panels (`MouseArea::on_right_press(Message::ToggleOptions)`, attached only while no transient
@@ -4185,7 +4185,8 @@ Jump to time, Jump to file, Play URL, Bookmarks, Preferences, Playlist window, F
   `Stop with fadeout`, `Stop after current: On/Off`, `Repeat: On/Off`, `Shuffle: On/Off`,
   `Manual playlist advance: On/Off`, `10 songs back`, `10 songs forward`, `Back 5 seconds`,
   `Fwd 5 seconds`, `Start of list`, `End of list`, `Jump to time`, `Jump to file`, `Play URL...`,
-  `Bookmarks...`, `Preferences...`, `File info`, `About Nostalgia`, and `Close`, with the labels
+  `Bookmarks...`, `Preferences...`, `File info`, `Add to list`, `About Nostalgia`, and `Close`,
+  with the labels
   resolved from the passed current state on every rebuild (the Stop with fadeout, Back 5 seconds,
   Fwd 5 seconds, Start of list, End of list, Play URL, Bookmarks, and Preferences labels are fixed).
   Each choice row publishes `Message::OptionsChoice(..)`; the Play URL row publishes
@@ -4214,9 +4215,15 @@ Jump to time, Jump to file, Play URL, Bookmarks, Preferences, Playlist window, F
   `options_back_and_fwd_seconds_rows_seek_like_the_arrows`),
   `handlers::playback::stepping::jump_to_edge_track` (first or last song, pinned by
   `options_start_and_end_of_list_rows_jump_like_the_keys`), `handlers::jump::toggle_jump_time`,
-  `handlers::jump::toggle_jump_file`, or `handlers::window::toggle_file_info` (pinned by
-  `options_file_info_row_opens_the_panel_or_just_closes`) and returns its task, so each row's
-  non-menu behavior is exactly that toggle's.
+  `handlers::jump::toggle_jump_file`, `handlers::window::toggle_file_info` (pinned by
+  `options_file_info_row_opens_the_panel_or_just_closes`), or
+  `handlers::save_list::open_current_track_add_to_list` (pinned by
+  `options_add_to_list_opens_the_panel_for_the_current_track`) and returns its task, so each row's
+  non-menu behavior is exactly that toggle's. The Add to list row opens the `ADD TO LIST` panel
+  carrying the current track (`AppState::current_track`, whether playing, paused, or restored
+  stopped) rather than the browse selection; it is a no-op that still closes the menu with no saved
+  list, with no current track, or when the current track is a synthetic `url:` stream (pinned by
+  `options_add_to_list_is_a_noop_without_a_current_track_a_url_track_or_a_saved_list`).
 - `handlers::window::options_activate` invokes the highlighted row through the same message its
   mouse button publishes: an `OptionsChoice` goes through `options_choice`, and a row message that
   is not an `OptionsChoice` (`TogglePlayUrl`, `ToggleBookmarks`, `TogglePreferences`,
@@ -4228,7 +4235,7 @@ Jump to time, Jump to file, Play URL, Bookmarks, Preferences, Playlist window, F
   autoscroll, visualizer, visualization-window, playlist-window, equalizer panel, library panel,
   stop-after-current, repeat, shuffle, and manual-advance state (repeat, shuffle, and manual advance
   read from the shared state) through `views::OptionsState`; the shade branch never draws it.
-- The menu's 27 rows use a compact pitch (`OPTIONS_ROW_SPACING = 1.0` between rows and
+- The menu's 28 rows use a compact pitch (`OPTIONS_ROW_SPACING = 1.0` between rows and
   `OPTIONS_ROW_PADDING = [2.0, 10.0]` on every row button) so every label from `OPTIONS` through
   `Close` draws fully inside the default 1024×768 main window with nonzero height instead of the
   lower rows being squeezed away, pinned by `options_overlay_fits_every_row_in_the_main_window`.
@@ -4272,6 +4279,8 @@ and `message_for_options` map the keys; `options_selection_up`, `options_selecti
 - `options_playlist_window_row_opens_and_closes_the_window` (in `src/ui/tests/options_menu_tests.rs`)
 - `options_playlist_row_hides_the_window_during_the_close_confirmation` (in `src/ui/tests/options_menu_tests.rs`)
 - `options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop` (in `src/ui/views/tests/options.rs`)
+- `options_add_to_list_opens_the_panel_for_the_current_track` (in `src/ui/tests/add_to_list_tests.rs`)
+- `options_add_to_list_is_a_noop_without_a_current_track_a_url_track_or_a_saved_list` (in `src/ui/tests/add_to_list_tests.rs`)
 - `transport_options_button_publishes_toggle_options` (in `src/ui/views/tests/chrome.rs`)
 - `stop_after_current_label_mirrors_the_flag` (in `src/ui/views/options.rs`)
 - `manual_advance_label_mirrors_the_flag` (in `src/ui/views/options.rs`)
@@ -4306,6 +4315,8 @@ persisted `WinampPlayer::marquee_autoscroll` flag, and the `autoscroll=` setting
 2026-10-29 by the feature role. The `Preferences...` row and the Preferences panel added 2026-12-11
 by the feature role. The Ctrl+P keyboard route for that row added 2026-12-11 by the feature role.
 The Play URL row's keyboard route through `options_activate` fixed 2026-12-11 by the bugfix role.
+The `Add to list` row, opening the `ADD TO LIST` panel for the current track, added 2026-12-12 by
+the feature role.
 
 ## File info panel
 

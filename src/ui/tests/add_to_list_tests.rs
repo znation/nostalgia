@@ -780,3 +780,108 @@ fn add_all_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out()
         "an unmirrored list sent a remote append"
     );
 }
+
+#[test]
+fn options_add_to_list_opens_the_panel_for_the_current_track() {
+    for by_keyboard in [false, true] {
+        let (mut player, state) = songs_player_with_selection(2);
+        // The playing track differs from the selected row, so the panel must
+        // capture the current track, not `song-2`.
+        state.blocking_lock().current_track = Some("song-1".to_string());
+        let view = player.current_view;
+        let rows = player.songs.items.clone();
+        let selection = player.songs.selected();
+        let playlists_before = player.saved_playlists.clone();
+        let _ = update(&mut player, Message::ToggleSortMenu);
+        player.options_visible = true;
+
+        let context = format!("keyboard: {by_keyboard}");
+        let task = if by_keyboard {
+            player.options_selected = OptionsRow::ALL
+                .iter()
+                .position(|row| matches!(row, OptionsRow::AddToList))
+                .expect("Add to list is listed in OptionsRow::ALL");
+            update(&mut player, Message::OptionsActivate)
+        } else {
+            update(
+                &mut player,
+                Message::OptionsChoice(OptionsChoice::AddToList),
+            )
+        };
+
+        assert!(player.add_to_list_open, "the panel must open ({context})");
+        assert_eq!(
+            player.add_to_list_songs,
+            ["song-1"],
+            "the target must be the current track, not the selected row ({context})"
+        );
+        assert_eq!(player.add_to_list_name, "", "the name box ({context})");
+        assert_eq!(player.add_to_list_note, None, "the note ({context})");
+        assert!(!player.options_visible, "the menu must close ({context})");
+        assert!(
+            !player.sort_menu_open,
+            "another panel must close ({context})"
+        );
+        assert!(
+            iced_runtime::task::into_stream(task).is_some(),
+            "opening must focus and select the name box ({context})"
+        );
+
+        let _ = update(
+            &mut player,
+            Message::AddToListNameChanged("Commute".to_string()),
+        );
+        assert_no_task(update(&mut player, Message::AddToListSubmitted));
+
+        assert!(!player.add_to_list_open, "the panel must close ({context})");
+        assert_eq!(
+            player.saved_playlists[0].song_ids,
+            ["song-a", "song-b", "song-1"],
+            "Save must append exactly the current track ({context})"
+        );
+        assert_eq!(
+            player.saved_playlists[1], playlists_before[1],
+            "another list changed ({context})"
+        );
+        assert_eq!(
+            player.saved_playlists[2], playlists_before[2],
+            "another list changed ({context})"
+        );
+        assert_eq!(player.current_view, view, "the view changed ({context})");
+        assert_eq!(player.songs.items, rows, "the rows changed ({context})");
+        assert_eq!(
+            player.songs.selected(),
+            selection,
+            "the selection changed ({context})"
+        );
+    }
+}
+
+#[test]
+fn options_add_to_list_is_a_noop_without_a_current_track_a_url_track_or_a_saved_list() {
+    const URL: &str = "url:https://example.test/stream";
+    let cases = [
+        (None, true, "no current track"),
+        (Some(URL), true, "a url stream"),
+        (Some("song-1"), false, "no saved list"),
+    ];
+    for (current, saved_lists, context) in cases {
+        let (mut player, state) = test_player();
+        if saved_lists {
+            player.saved_playlists = vec![saved("Commute", &["song-a"])];
+        }
+        state.blocking_lock().current_track = current.map(str::to_string);
+        player.options_visible = true;
+
+        assert_no_task(update(
+            &mut player,
+            Message::OptionsChoice(OptionsChoice::AddToList),
+        ));
+        assert!(!player.options_visible, "the menu must close ({context})");
+        assert!(!player.add_to_list_open, "a panel opened ({context})");
+        assert!(
+            !player.transient_panel_open(),
+            "another panel opened ({context})"
+        );
+    }
+}

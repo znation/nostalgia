@@ -309,6 +309,7 @@ pub(in crate::ui) fn options_choice(
         OptionsChoice::JumpTime => super::super::jump::toggle_jump_time(player),
         OptionsChoice::JumpFile => super::super::jump::toggle_jump_file(player),
         OptionsChoice::FileInfo => toggle_file_info(player),
+        OptionsChoice::AddToList => super::super::save_list::open_current_track_add_to_list(player),
     }
 }
 

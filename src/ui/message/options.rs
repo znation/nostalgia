@@ -54,6 +54,8 @@ pub(crate) enum OptionsChoice {
     JumpFile,
     /// Opens the File info panel while a known track is current.
     FileInfo,
+    /// Opens the `ADD TO LIST` panel for the current track (`AppState::current_track`).
+    AddToList,
 }
 
 /// Options rows in their shared drawing and keyboard order.
@@ -84,13 +86,14 @@ pub(crate) enum OptionsRow {
     Bookmarks,
     Preferences,
     FileInfo,
+    AddToList,
     About,
     Close,
 }
 
 impl OptionsRow {
     /// Every row, in the menu's drawing order and the keyboard's move order.
-    pub(in crate::ui) const ALL: [Self; 27] = [
+    pub(in crate::ui) const ALL: [Self; 28] = [
         Self::AlwaysOnTop,
         Self::TimeDisplay,
         Self::Autoscroll,
@@ -116,6 +119,7 @@ impl OptionsRow {
         Self::Bookmarks,
         Self::Preferences,
         Self::FileInfo,
+        Self::AddToList,
         Self::About,
         Self::Close,
     ];
@@ -149,6 +153,7 @@ impl OptionsRow {
             Self::Bookmarks => Message::ToggleBookmarks,
             Self::Preferences => Message::TogglePreferences,
             Self::FileInfo => Message::OptionsChoice(OptionsChoice::FileInfo),
+            Self::AddToList => Message::OptionsChoice(OptionsChoice::AddToList),
             Self::About => Message::ToggleAbout,
             Self::Close => Message::ToggleOptions,
         }

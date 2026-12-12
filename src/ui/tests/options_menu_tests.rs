@@ -216,6 +216,11 @@ fn options_choice_applies_each_toggle_and_closes_the_panel() {
                 OptionsChoice::FileInfo => {
                     unreachable!("covered by options_file_info_row_opens_the_panel_or_just_closes")
                 }
+                OptionsChoice::AddToList => {
+                    unreachable!(
+                        "covered by options_add_to_list_opens_the_panel_for_the_current_track"
+                    )
+                }
             };
             assert_eq!(
                 (
