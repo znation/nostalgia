@@ -203,6 +203,8 @@ part 1/4 registration), `src/ui/layout_capture.rs` (the renderer default),
 
 ### Stream bookmarks, part 1/2: Save the URL in the Play URL panel as a stream bookmark (planned 2026-12-11 by the plan role)
 
+**Needs review 2026-12-11 by feature: plan defect — part 1/2 is already implemented on main.** Commit `a72682a0` landed its settings field and `bookmark=` lines, the player/snapshot persistence, the `playable_url_refusal` seam, the `Bookmark` panel button and handler, the new `src/ui/tests/bookmark_tests.rs` (plus `src/settings/tests.rs` cases), and the `docs/usage.md`/`docs/invariants.md` updates. That commit's self-check restored PLANS.md, so the finished entry stayed under `## Planned`; there is nothing left to build here.
+
 **Goal.** The Play URL panel can play a stream URL but remembers only the last one. Give the panel a
 `Bookmark` button that saves the box's trimmed URL to the settings file, so a stream typed there
 (played or not) survives a relaunch; refuse a blank box, a URL the play seam refuses, and a URL
