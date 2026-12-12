@@ -6560,8 +6560,8 @@ already committed as playing, so it reports that missing player as finished for 
 downloads in a row. That lets the end-of-preview poll step past an unreachable preview instead of
 showing it as playing forever; the sixth consecutive failure reports not finished, so Repeat cannot
 re-download a failing list on every poll. A successful download or a `Stop` resets the count, and
-past the bound the UI stays on the last failing song until the user presses Stop or plays something
-else. Reading the state changes no output and issues no audio command. A `Play` the worker takes
+past the bound the UI stays on the last failing song until the user presses Stop or a later download
+succeeds. Reading the state changes no output and issues no audio command. A `Play` the worker takes
 from its queue while a newer selection — a `Play` or a `Stop` — sits queued behind it, with no query
 waiting for an answer about the current selection in between, is dropped before its download
 starts: such a preview could only be discarded unheard, so fetching it would spend up to
