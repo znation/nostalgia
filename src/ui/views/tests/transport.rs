@@ -20,7 +20,7 @@ const BUTTON_SIDE_PADDING: f32 = 10.0;
 // fixed-width and that its width is independent of the repeat and shuffle
 // state; a zeroed, widened, or otherwise wrong width literal would clear it
 // while the glyph clipped or the row moved. Pin the face widths in row order:
-// Previous 34, Play 30, Pause 30, Stop 30, Next 34, Repeat 44, Shuffle 110.
+// Previous 34, Play 30, Pause 30, Stop 30, Next 34, Repeat 48, Shuffle 110.
 // Each is the width of that button's widest face — for Repeat and Shuffle
 // that face now carries the LED square and the short engraved label (set
 // when the toggles traded their `On/Off` text for the base skin's LED
@@ -39,7 +39,7 @@ fn transport_buttons_keep_their_measured_face_widths() {
             Length::Fixed(30.0),
             Length::Fixed(30.0),
             Length::Fixed(34.0),
-            Length::Fixed(44.0),
+            Length::Fixed(48.0),
             Length::Fixed(110.0),
         ]
     );
@@ -411,18 +411,21 @@ fn repeat_face_glyph_measures_and_paints_the_loop_icon() {
     );
     let (_text, pixels) =
         layout_capture::capture_text_and_pixels(&mut element, &mut renderer, &iced::Theme::Dark);
-    let size = capture.size();
-    let region = pixels.region(iced::Rectangle::new(iced::Point::new(0.0, 0.0), size));
+    // Sample only the glyph's own laid-out bounds, clear of the bevels, the
+    // LED square, and the button's shadow: everything there that is not the
+    // metal face is glyph ink (including antialiased blends). A face that laid
+    // out with an advance but painted nothing would leave the region all face.
+    let region = pixels.region(bounds);
+    assert!(
+        region.len() >= 4,
+        "the repeat face must lay out to a measurable area"
+    );
     let face = [
         theme::button_face().r as u8,
         theme::button_face().g as u8,
         theme::button_face().b as u8,
         255,
     ];
-    assert!(
-        region.len() >= 4,
-        "the repeat face must lay out to a measurable area"
-    );
     // The glyph bounds sit at the face's center, clear of the bevels, so
     // pixels that are neither the metal face nor the LED square nor the bevel
     // colors are glyph ink (including antialiased blends).
@@ -445,9 +448,7 @@ fn repeat_face_glyph_measures_and_paints_the_loop_icon() {
         255,
     ];
     let count = region
-        .as_chunks::<4>()
-        .0
-        .iter()
+        .chunks_exact(4)
         .filter(|p| **p != face && **p != bevel && **p != led && **p != press)
         .count();
     assert!(
@@ -457,21 +458,45 @@ fn repeat_face_glyph_measures_and_paints_the_loop_icon() {
     );
 }
 
-// The pinned face width is only honest if the engraved label beside the LED
-// square fits inside it whole. A fixed-width button hands its content row the
-// pin minus iced's default 10 px side padding, and the text fragment that row
-// reports is its own box, not the word's advance: measured against the 92 px
-// pin this test used to check, the fragment read the leftover 58 px while iced
-// still painted `SHUFFLE` at its full 76 px advance, so the final `E` landed
-// outside the chrome (the qa capture filed in BUGS-FIXED.md on 2026-12-05). So the
-// pin's fit is pinned two ways: the fragment must be the label's full
-// Silkscreen advance (76.0, the value
-// `transport_tooltip_words_and_shuffle_label_draw_the_silkscreen_face` pins),
-// which is only true when the pin leaves room for it, and the whole run must
-// end inside the button's own right padding.
+// The pinned face width is only honest if the label beside the LED square
+// actually fits inside it: a label wider than the pin minus the padding, the
+// LED square, and the gap overflows its budget and crowds the right bevel,
+// and the whole point of the pin is that the face cannot reflow the row. A
+// `Text` laid out inside the fixed-width button is clamped to the space left
+// over — it can never measure wider than that space, so measuring the widget
+// alone cannot catch an overflowing label. Measure each label on its own under
+// the face's font instead: its intrinsic advance is what the pin must cover,
+// and it must stay on one line. The laid-out Shuffle face is also checked to
+// end inside the pin's right padding, not merely inside its advance budget.
 #[test]
-fn shuffle_led_toggle_label_fits_its_pinned_face() {
+fn led_toggle_labels_fit_their_pinned_faces() {
     let renderer = layout_capture::headless_renderer();
+    // Measure each label on its own under the same font the button's face
+    // uses: a `Text` laid out inside the fixed-width button is clamped to the
+    // space left over, so measuring the widget alone cannot catch an
+    // overflowing label. Its intrinsic advance is what the pin must cover.
+    for (label, width) in [("↻", REPEAT_WIDTH), ("SHUFFLE", SHUFFLE_WIDTH)] {
+        let mut element: Element<'_, Message, iced::Theme, iced::Renderer> =
+            iced::widget::Text::new(label).font(theme::ui_font()).into();
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        let bounds = capture.find(label);
+        // The pin minus the button's default 10px side padding, the LED
+        // square, and its gap is the label's budget (see [`REPEAT_WIDTH`] and
+        // [`SHUFFLE_WIDTH`]).
+        let budget = width - (20.0 + 8.0 + 6.0);
+        assert!(
+            bounds.width <= budget,
+            "the {label} label must fit the {width}px pinned face, got width {} over a {budget}px budget",
+            bounds.width
+        );
+        assert!(
+            bounds.height < 30.0,
+            "the {label} label must stay on one line, got height {}",
+            bounds.height
+        );
+    }
+    // The laid-out Shuffle face must also put the whole run inside its own
+    // right padding, not just its intrinsic advance inside the budget.
     let mut element: Element<'_, Message, iced::Theme, iced::Renderer> =
         shuffle_toggle(false).into();
     let Length::Fixed(pin) = element.as_widget().size().width else {
@@ -491,11 +516,6 @@ fn shuffle_led_toggle_label_fits_its_pinned_face() {
          right padding: pin {pin}, run ends {}, face ends {}",
         bounds.x + bounds.width,
         pin - BUTTON_SIDE_PADDING
-    );
-    assert!(
-        bounds.height < 30.0,
-        "the SHUFFLE label must stay on one line, got height {}",
-        bounds.height
     );
 }
 

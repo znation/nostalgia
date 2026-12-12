@@ -1617,7 +1617,7 @@ at all.
 `style::chrome_button_style` chrome at rest in either state, a solid fill square lit
 `theme::LED_ON` (0,232,0) while its flag is on and `theme::LED_OFF` (16,20,15) while off, before
 the repeat loop glyph (`↻`) for Repeat and the engraved `SHUFFLE` label for Shuffle, pinned to
-44 and 92 px so the state swap cannot reflow the row. `theme.rs` pins both LED values and their
+48 and 102 px so the state swap cannot reflow the row. `theme.rs` pins both LED values and their
 distinguishability bounds; `docs/usage.md`'s transport description and `docs/invariants.md`'s
 layout guarantee were updated in the same change, and the options menu keeps its
 `Repeat: On/Off`/`Shuffle: On/Off` text rows through the label helpers.

@@ -45,8 +45,9 @@ use super::seek_bar::seek_wheel_message;
 use super::shade::{SHADE_VOLUME_RIGHT_INSET, SHADED_HEIGHT, view_shade_strip};
 use super::title_bar::{TITLE_BAR_BUTTON_WIDTH, TITLE_BAR_LEFT_BUTTON_WIDTH};
 use super::transport::{
-    EQ_PANEL_BUTTON_WIDTH, PLAYLIST_WINDOW_BUTTON_WIDTH, eq_panel_toggle, playlist_window_toggle,
-    repeat_toggle, shuffle_toggle, transport_buttons, transport_glyphs,
+    EQ_PANEL_BUTTON_WIDTH, PLAYLIST_WINDOW_BUTTON_WIDTH, REPEAT_WIDTH, SHUFFLE_WIDTH,
+    eq_panel_toggle, playlist_window_toggle, repeat_toggle, shuffle_toggle, transport_buttons,
+    transport_glyphs,
 };
 use super::visualization::{
     VISUALIZATION_COLUMN_WIDTH, VISUALIZATION_FIELD_HEIGHT, view_visualization_field,

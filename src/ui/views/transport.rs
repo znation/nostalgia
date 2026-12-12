@@ -50,9 +50,9 @@ const TOOLTIP_WORD_SIZE: f32 = 16.0;
 pub(super) fn transport_buttons(repeat: bool, shuffle: bool) -> [Element<'static, Message>; 7] {
     // The five glyph buttons, each at the fixed width `transport_glyphs`
     // carries, wrapped in a hover tooltip holding its word. The two LED
-    // toggles pushed after them keep their own pinned widths
-    // (`REPEAT_WIDTH`, `SHUFFLE_WIDTH`), so neither a state change nor a
-    // label change can reflow the row.
+    // toggles pushed after them pin their own fixed widths (`REPEAT_WIDTH`,
+    // `SHUFFLE_WIDTH`), so the LED's color swap and the fixed label beside it
+    // cannot resize them or reflow the row.
     let [previous, play, pause, stop, next] =
         transport_glyphs().map(|(glyph, word, width, message)| {
             let button = fixed_width_button(glyph, width, theme::shape_font(), message);
@@ -78,10 +78,11 @@ pub(super) fn transport_buttons(repeat: bool, shuffle: bool) -> [Element<'static
     ]
 }
 
-/// The Repeat button's fixed width, in pixels: the loop glyph with the LED
-/// square and its gap inside the button's default side padding (8+6+10+20),
-/// pinned so neither the glyph nor the LED's color change can reflow the row.
-const REPEAT_WIDTH: f32 = 44.0;
+/// The Repeat button's fixed width, in pixels: the loop glyph (13.4 px at the
+/// default 16 px text), its LED square, and the gap between them inside the
+/// button's default side padding (14+8+6+10+10), pinned so neither the glyph
+/// nor the LED's color change can reflow the row.
+pub(super) const REPEAT_WIDTH: f32 = 48.0;
 
 /// The Shuffle button's fixed width, in pixels, pinned like [`REPEAT_WIDTH`]: room for its LED
 /// square, the gap, and the whole engraved `SHUFFLE` label inside iced's default 10 px button
@@ -92,8 +93,8 @@ const REPEAT_WIDTH: f32 = 44.0;
 /// minimum that fits the label (`8` LED + `6` gap + `76` advance + `2 ⋅ 10` padding), and it puts
 /// the last letter's ink 11 px inside the face, against the 9 px the reference keeps it
 /// (`docs/screenshots/player.png`, `winamp-screenshots/winamp-2.05-main.jpg`).
-/// `shuffle_led_toggle_label_fits_its_pinned_face` pins the fit.
-const SHUFFLE_WIDTH: f32 = 110.0;
+/// `led_toggle_labels_fit_their_pinned_faces` pins the fit.
+pub(super) const SHUFFLE_WIDTH: f32 = 110.0;
 
 /// The Repeat button's face glyph after its LED square: a repeat loop icon
 /// like the base skin's repeat glyph (`docs/screenshots/player.png`'s repeat
