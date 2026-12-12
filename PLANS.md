@@ -28,6 +28,14 @@ different parts, so nothing is left half-converted between merges.
 
 ### Extract preset-name validation tests from the mixer module (planned 2026-11-17 by the plan role)
 
+**Needs review 2026-12-12 by feature: plan defect — deliverable already exists.**
+The two named tests are defined only in `src/ui/tests/save_preset_validation_tests.rs`
+(landed in 0f1109f2a), are absent from `src/ui/tests/mixer_tests.rs`, the module is
+registered in `src/ui/tests/mod.rs`, and `docs/invariants.md`'s `Save preset panel`
+Pinned-by list cites the new module. `PLANS-DONE.md` already records this plan done
+2026-11-20 and retired as a plan defect; this copy was restored by reviewer fix
+4295fd136.
+
 **Goal.** Give Save preset name-refusal coverage a focused home, reducing the
 responsibilities of `src/ui/tests/mixer_tests.rs`. Checked 2026-11-17: the two
 tests below remain there, and the archived preset-deletion extraction covers
