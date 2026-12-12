@@ -769,7 +769,9 @@ search result over a saved list, All Songs, Recently Played — removes only the
 changes no `saved_playlists` entry. It is a no-op returning `false`: with no selection, on a
 loading or failed list, on an empty list (or a defensively out-of-range selection, which
 `select_row` never produced), and on every non-Songs view, where the handler routes nowhere (Sort
-on those views still reorders; nothing deletes their rows). For the library-order restore the
+on those views still reorders; nothing deletes their rows). While the `Search library` box is
+focused, its `TextInput` captures Delete for editing the query, exactly as it captures
+Backspace, so pressing it there removes no row. For the library-order restore the
 removal keeps `library_positions` a bijection over the remaining rows: the selected entry is
 dropped and every surviving entry greater than its library index is decremented, so a later
 `restore_library_order` returns library order *minus* the removed row instead of collapsing or

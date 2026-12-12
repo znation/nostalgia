@@ -505,7 +505,7 @@ nothing on the other views). Backspace steps the browse list back one level exac
 `Back` button, and does nothing at the Artists list; Home snaps the browse list to its first row
 and End to its last, like `Top`, and Page Up and Page Down scroll it one page at a time in the
 matching direction; while the `Search library` box is focused it keeps Backspace,
-Home, and End for editing its query instead of navigating. Ctrl+F moves keyboard focus to the
+Delete, Home, and End for editing its query instead of navigating or removing a row. Ctrl+F moves keyboard focus to the
 `Search library` box from any normal-mode browse level without searching or changing the current
 view, list, selection, or typed query, and the box then takes typed keys as usual; in window-shade
 mode there is no search box, so Ctrl+F does nothing. F5 refetches the library and returns to the
