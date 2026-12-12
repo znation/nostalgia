@@ -22,69 +22,6 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 
 _None yet._
 
-### Move the resume-position tests out of settings_tests.rs into a focused resume_position_tests.rs (planned 2026-12-12 by the plan role)
-
-**Goal.** `src/ui/tests/settings_tests.rs` (987 lines) still mixes several
-persistence topics in one file, and five tests plus their comments pin a
-single topic: which whole-second playback position reaches the saved
-`resume-<song-id>=` line while a preview plays, why a resume-only save carries
-the unchanged notes and saved lists, the sub-second position that records
-nothing, the track change that replaces the old resume line, and the saved
-position that replays through the boot `apply_to`. `src/ui/tests/` has no
-`resume_position_tests.rs`, and the only references to these test names
-outside `settings_tests.rs` are four `docs/invariants.md` pins
-(`a_resume_save_keeps_unchanged_notes_and_saved_lists` has none). Moving them
-gives that behavior one home and continues shrinking `settings_tests.rs`,
-independent of the queued `save_list_tests.rs` and `library_view_tests.rs`
-extractions.
-
-**Approach and files.** In `src/ui/tests/settings_tests.rs`, cut the
-contiguous block from the comment above
-`the_playing_position_reaches_the_saved_snapshot` through the end of
-`a_saved_resume_position_survives_the_persist_round_trip` — those five tests
-and their leading comments, nothing between them and nothing else — and paste
-it verbatim, assertions, inputs, and comments unchanged, at the end of a new
-`src/ui/tests/resume_position_tests.rs`. The new file opens with
-`use std::collections::BTreeMap;` then `use super::*;` — the same prologue
-`settings_tests.rs` uses; only
-`a_new_current_track_replaces_the_saved_resume_position` names `BTreeMap`, and
-the other names it needs (`test_player`, `update`, `MemorySettingsStore`,
-`Settings`, `AppState`, `Message`, `Duration`) are already reachable from any
-child of `src/ui/tests` — plus a one-line module comment naming the topic.
-Register `mod resume_position_tests;` in `src/ui/tests/mod.rs` in alphabetical
-order, between `mod rename_preset_tests;` and `mod reverse_tests;`.
-
-In `docs/invariants.md`, retarget the four resume-position pins in the
-`## Settings persistence` section from `src/ui/tests/settings_tests.rs` to
-`src/ui/tests/resume_position_tests.rs`:
-`the_playing_position_reaches_the_saved_snapshot`,
-`a_position_under_one_second_records_no_resume_line`,
-`a_new_current_track_replaces_the_saved_resume_position`, and
-`a_saved_resume_position_survives_the_persist_round_trip`. No production code
-changes, and no other test or doc changes; historical mentions in
-`PLANS-DONE.md` and `BUGS-FIXED.md` stay as they are.
-
-**Acceptance criteria.**
-
-- `src/ui/tests/settings_tests.rs` no longer defines
-  `the_playing_position_reaches_the_saved_snapshot`,
-  `a_resume_save_keeps_unchanged_notes_and_saved_lists`,
-  `a_position_under_one_second_records_no_resume_line`,
-  `a_new_current_track_replaces_the_saved_resume_position`, or
-  `a_saved_resume_position_survives_the_persist_round_trip`;
-  `src/ui/tests/resume_position_tests.rs` defines all five with their bodies
-  and leading comments unchanged.
-- The test list (`cargo test --locked -- --list`) names the five tests under
-  the `ui::tests::resume_position_tests` module, and running each by name with
-  `make test-one TEST=<test name>` passes.
-- The four `docs/invariants.md` pins name the new module, and the repo-hygiene
-  check that every pinned-by entry names a test its cited file defines (the
-  `every_pinned_by_entry_names_a_test_its_file_defines` test) passes.
-- `make check` exits 0.
-- The change touches no files outside `src/ui/tests/settings_tests.rs`, the new
-  `src/ui/tests/resume_position_tests.rs`, `src/ui/tests/mod.rs`,
-  `docs/invariants.md`, and `PLANS.md`.
-
 ### Move the session-token persistence tests out of settings_tests.rs into a focused session_token_tests.rs (planned 2026-12-12 by the plan role)
 
 **Goal.** `src/ui/tests/settings_tests.rs` (844 lines) still mixes several
