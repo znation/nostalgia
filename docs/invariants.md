@@ -1177,7 +1177,16 @@ holds the request's generation and `CurrentView::Songs` is showing, so a reply a
 another view is dropped without storing rows or playing. An empty list stores its empty Songs
 view and starts nothing, and a failed fetch takes the usual `SongsLoadFailed` path and plays
 nothing. `Open` still loads a playlist without starting playback, and a non-`Playlists` view or
-no selected row schedules nothing. On the three group levels — `CurrentView::Genres` ,
+no selected row schedules nothing. A saved list's sentinel row also offers `Add list to list`
+directly after `Play list` when the caller reports saved-list actions (a library playlist row never
+has any): it maps to `Message::AddListToListSelected`, and
+`handlers::save_list::open_add_list_to_list` resolves the selected row through the same
+`selected_saved_list` helper `Rename list` and `Delete list` use, captures that saved list's stored
+song ids in stored order, and opens the `ADD TO LIST` panel through the same private
+`open_add_to_list_for` core the other add rows use. It schedules no fetch and no Apple Music
+request, opens no list, and leaves the view, selection, rows, shared `Songs` list, and playback
+unchanged. It is a no-op off `Playlists`, on a library playlist row, with no selected row, or for a
+saved list storing no ids, so none of those opens a panel. On the three group levels — `CurrentView::Genres` ,
 `CurrentView::Years` , and `CurrentView::Composers` — `Play genre` , `Play year` , and
 `Play composer` follow `Open` and map to `Message::PlayGroupSelected` , which
 `handlers::browse::selection::play_selected_group` runs: it reads the showing group list's epoch
@@ -1296,7 +1305,8 @@ stores the replied songs and opens the panel through the same `open_add_all_to_l
 `SavedListActions` , `handlers::save_list::rename_list_selected` is the `Rename list` row's handler,
 `handlers::save_list::rename_selected_saved_list` performs the remote `rename-list` command's direct
 rename, and `handlers::save_list::open_add_to_list` is the `Add to list` row's handler,
-`handlers::save_list::open_add_all_to_list` is the `Add all to list` row's handler, and
+`handlers::save_list::open_add_all_to_list` is the `Add all to list` row's handler,
+`handlers::save_list::open_add_list_to_list` is the `Add list to list` row's handler, and
 `handlers::save_list::open_add_group_to_list` is the `Add genre to list` , `Add year to list` , and
 `Add composer to list` row's handler;
 `WinampPlayer::browse_context_open` is the flag `screen::overlay::apply_overlays` reads (and skips
@@ -1324,6 +1334,10 @@ side.
 - `a_delete_list_row_changes_nothing_for_a_library_row_or_no_selection` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_rename_list_row_opens_the_prefilled_naming_panel_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_rename_list_row_changes_nothing_for_a_library_row_or_no_selection` (in `src/ui/tests/browse_context_tests.rs`)
+- `an_add_list_to_list_row_opens_the_panel_for_the_saved_lists_stored_ids` (in `src/ui/tests/browse_context_tests.rs`)
+- `add_list_to_list_submitted_appends_every_source_id_to_the_named_target` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_list_to_list_submitted_sends_one_bulk_append_for_a_mirrored_target` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_list_to_list_is_a_noop_off_playlists_on_a_library_row_with_no_selection_or_for_an_empty_list` (in `src/ui/tests/add_to_list_tests.rs`)
 - `a_selected_saved_playlist_draws_its_list_rows` (in `src/ui/views/tests/browse_context.rs`)
 - `move_selected_saved_list_swaps_neighbours_and_keeps_the_moved_row_selected` (in `src/ui/tests/save_list_tests.rs`)
 - `move_selected_saved_list_is_a_noop_without_a_neighbour_or_in_stored_order` (in `src/ui/tests/save_list_tests.rs`)

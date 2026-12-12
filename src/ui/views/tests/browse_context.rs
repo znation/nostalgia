@@ -154,6 +154,7 @@ fn a_selected_saved_playlist_draws_its_list_rows() {
         [
             "Open",
             "Play list",
+            "Add list to list",
             "Rename list",
             "Move list up",
             "Move list down",
@@ -219,6 +220,7 @@ fn move_rows_draw_only_for_a_side_with_a_stored_neighbour() {
             &[
                 "Open",
                 "Play list",
+                "Add list to list",
                 "Rename list",
                 "Move list down",
                 "Delete list",
@@ -232,6 +234,7 @@ fn move_rows_draw_only_for_a_side_with_a_stored_neighbour() {
             &[
                 "Open",
                 "Play list",
+                "Add list to list",
                 "Rename list",
                 "Move list up",
                 "Delete list",
@@ -245,6 +248,7 @@ fn move_rows_draw_only_for_a_side_with_a_stored_neighbour() {
             &[
                 "Open",
                 "Play list",
+                "Add list to list",
                 "Rename list",
                 "Delete list",
                 "Sort",

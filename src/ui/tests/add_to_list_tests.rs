@@ -781,6 +781,189 @@ fn add_all_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out()
     );
 }
 
+/// A player showing the Playlists level with a saved source and target, the
+/// library playlist row first, the source sentinel second, and the target
+/// sentinel third — the shape `Add list to list` acts on.
+fn add_list_to_list_player() -> (WinampPlayer, Arc<Mutex<AppState>>) {
+    let (mut player, state) = test_player();
+    player.saved_playlists = vec![
+        saved("Source", &["song-a", "song-b"]),
+        saved("Target", &["song-d"]),
+    ];
+    player.current_view = CurrentView::Playlists;
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    (player, state)
+}
+
+#[test]
+fn add_list_to_list_submitted_appends_every_source_id_to_the_named_target() {
+    let (mut player, _state) = add_list_to_list_player();
+    let source_before = player.saved_playlists[0].clone();
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+
+    let _ = update(&mut player, Message::AddListToListSelected);
+    assert_eq!(player.add_to_list_songs, ["song-a", "song-b"]);
+    let _ = update(
+        &mut player,
+        Message::AddToListNameChanged("target".to_string()),
+    );
+    let task = update(&mut player, Message::AddToListSubmitted);
+    assert_no_task(task);
+
+    assert!(!player.add_to_list_open, "the panel must close");
+    assert!(player.add_to_list_songs.is_empty(), "the ids must clear");
+    assert_eq!(player.add_to_list_name, "");
+    assert_eq!(player.add_to_list_note, None);
+    assert_eq!(
+        player.saved_playlists[0], source_before,
+        "the source saved list changed"
+    );
+    assert_eq!(
+        player.saved_playlists[1].name, "Target",
+        "the stored name changed"
+    );
+    assert_eq!(
+        player.saved_playlists[1].song_ids,
+        ["song-d", "song-a", "song-b"],
+        "the earlier target id keeps its place and the source ids follow in order"
+    );
+    let target = player
+        .playlists
+        .items
+        .iter()
+        .find(|row| row.id == SAVED_PLAYLIST_ROW_ID && row.name == "Target")
+        .expect("the Playlists list must hold a sentinel row for the target");
+    assert_eq!(
+        target.song_count,
+        Some(3),
+        "the target's sentinel row must count every appended id"
+    );
+    let source = player
+        .playlists
+        .items
+        .iter()
+        .find(|row| row.id == SAVED_PLAYLIST_ROW_ID && row.name == "Source")
+        .expect("the Playlists list must hold a sentinel row for the source");
+    assert_eq!(
+        source.song_count,
+        Some(2),
+        "the source sentinel row must be unchanged"
+    );
+}
+
+#[test]
+fn add_list_to_list_submitted_sends_one_bulk_append_for_a_mirrored_target() {
+    let state = Arc::new(Mutex::new(AppState::default()));
+    let stub = StubTransport::returning("");
+    let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
+    service
+        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
+        .expect("the stub sign-in must store its session");
+    let mut player = WinampPlayer::new(state, service);
+    player.saved_playlists = vec![
+        saved("Source", &["song-a", "song-b"]),
+        saved("Target", &["song-d"]),
+    ];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Target".to_string(), "p.7".to_string())]);
+    player.current_view = CurrentView::Playlists;
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+
+    let _ = update(&mut player, Message::AddListToListSelected);
+    let _ = update(
+        &mut player,
+        Message::AddToListNameChanged("Target".to_string()),
+    );
+    let task = update(&mut player, Message::AddToListSubmitted);
+
+    assert_eq!(
+        player.saved_playlists[1].song_ids,
+        ["song-d", "song-a", "song-b"],
+        "the local append must land before the request"
+    );
+    let reply = futures::executor::block_on(task_output(task, "saved list bulk append sync"));
+    let Message::SavedListBulkAppendSynced {
+        name,
+        appended,
+        result,
+    } = &reply
+    else {
+        panic!("the bulk append task must map onto SavedListBulkAppendSynced, got {reply:?}");
+    };
+    assert_eq!(
+        name, "Target",
+        "the reply names the list by its stored casing"
+    );
+    assert_eq!(*appended, 2, "the reply counts every appended id");
+    result.as_ref().expect("the fake transport answers success");
+
+    let posts = stub.posts();
+    assert_eq!(posts.len(), 1, "exactly one bulk append POST");
+    assert_eq!(
+        posts[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists/p.7/tracks"
+    );
+}
+
+#[test]
+fn add_list_to_list_is_a_noop_off_playlists_on_a_library_row_with_no_selection_or_for_an_empty_list()
+ {
+    // Off `Playlists`, even with a selected saved-playlist row behind it.
+    let (mut player, _state) = add_list_to_list_player();
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    player.current_view = CurrentView::Songs;
+    let before = player.saved_playlists.clone();
+    assert_no_task(update(&mut player, Message::AddListToListSelected));
+    assert!(
+        !player.add_to_list_open,
+        "off Playlists the row must open nothing"
+    );
+    assert_eq!(
+        player.saved_playlists, before,
+        "off Playlists the row changed a list"
+    );
+
+    // A library playlist row: the library is read-only.
+    let (mut player, _state) = add_list_to_list_player();
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    let before = player.saved_playlists.clone();
+    assert_no_task(update(&mut player, Message::AddListToListSelected));
+    assert!(!player.add_to_list_open, "a library row must open nothing");
+    assert_eq!(
+        player.saved_playlists, before,
+        "a library row changed a list"
+    );
+
+    // No selected row on the Playlists level.
+    let (mut player, _state) = add_list_to_list_player();
+    let before = player.saved_playlists.clone();
+    assert_no_task(update(&mut player, Message::AddListToListSelected));
+    assert!(!player.add_to_list_open, "no selection must open nothing");
+    assert_eq!(
+        player.saved_playlists, before,
+        "no selection changed a list"
+    );
+
+    // A selected saved list that stores no ids.
+    let (mut player, _state) = add_list_to_list_player();
+    player.saved_playlists[0].song_ids.clear();
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    assert_no_task(update(&mut player, Message::AddListToListSelected));
+    assert!(!player.add_to_list_open, "an empty list must open nothing");
+}
+
 #[test]
 fn options_add_to_list_opens_the_panel_for_the_current_track() {
     for by_keyboard in [false, true] {

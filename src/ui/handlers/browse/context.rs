@@ -141,8 +141,11 @@ pub(in crate::ui) fn row_move_actions(player: &WinampPlayer) -> Option<RowMoveAc
 /// (`Albums`, `All Albums`, and `RecentlyAdded`) add `Play album` directly
 /// after `Open`, the direct play of the row the menu was opened on; the
 /// Playlists level adds `Play list` there for a library playlist row and a
-/// saved list's sentinel row, loading that list's songs and starting the first.
-/// When `saved_lists_exist` says at least one saved list exists,
+/// saved list's sentinel row, loading that list's songs and starting the first;
+/// a saved-list sentinel row also draws `Add list to list` directly after
+/// `Play list`, opening the `ADD TO LIST` panel for that saved list's stored
+/// ids without opening or playing it. When `saved_lists_exist` says at least
+/// one saved list exists,
 /// `Add artist to list` follows `Play artist` on `Artists`, and
 /// `Add album to list` follows `Play album` on the album levels, loading that
 /// artist's or album's songs and opening the `ADD TO LIST` panel instead of
@@ -210,6 +213,12 @@ pub(in crate::ui) fn context_rows_for(
             label: "Play list",
             action: BrowseContextAction::PlayList,
         });
+        if saved_list.is_some() {
+            rows.push(BrowseContextRow {
+                label: "Add list to list",
+                action: BrowseContextAction::AddListToList,
+            });
+        }
     }
     if rows_are_groups(view) {
         rows.push(BrowseContextRow {
@@ -401,6 +410,7 @@ pub(in crate::ui) fn browse_context_action(
         BrowseContextAction::PlayArtist => Message::PlayArtistSelected,
         BrowseContextAction::AddArtistToList => Message::AddArtistToListSelected,
         BrowseContextAction::PlayList => Message::PlaySelectedPlaylist,
+        BrowseContextAction::AddListToList => Message::AddListToListSelected,
         BrowseContextAction::PlayGroup => Message::PlayGroupSelected,
         BrowseContextAction::AddGroupToList => Message::AddGroupToListSelected,
         BrowseContextAction::AddAlbumToList => Message::AddAlbumToListSelected,

@@ -808,6 +808,92 @@ fn an_add_all_to_list_row_opens_the_panel_for_the_whole_showing_list() {
 }
 
 #[test]
+fn an_add_list_to_list_row_opens_the_panel_for_the_saved_lists_stored_ids() {
+    let (mut player, state) = test_player();
+    player.saved_playlists = vec![
+        crate::settings::SavedPlaylist {
+            name: "Source".to_string(),
+            song_ids: vec!["song-a".to_string(), "song-b".to_string()],
+        },
+        crate::settings::SavedPlaylist {
+            name: "Target".to_string(),
+            song_ids: vec!["song-d".to_string()],
+        },
+    ];
+    player.current_view = CurrentView::Playlists;
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    // The fetched library playlist is row 0, saved Source row 1, saved Target
+    // row 2.
+    let rows_before = player.playlists.items.clone();
+    let epoch = player.playlists.epoch;
+    let _ = right_press(&mut player, epoch, 1);
+    assert!(player.browse_context_open);
+    let songs_before: Vec<String> = player
+        .songs
+        .items
+        .iter()
+        .map(|song| song.id.clone())
+        .collect();
+    let songs_epoch = player.songs.epoch;
+    let playback_before = state.blocking_lock().current_track.clone();
+
+    let task = run_context_action(
+        &mut player,
+        BrowseContextAction::AddListToList,
+        "AddListToListSelected",
+    );
+
+    assert!(
+        !player.browse_context_open,
+        "an Add list to list row left the menu open"
+    );
+    assert_view(&player, CurrentView::Playlists);
+    assert_eq!(
+        player.playlists.selected(),
+        Some(1),
+        "the right-clicked saved list must stay selected"
+    );
+    assert_eq!(
+        player.playlists.items, rows_before,
+        "the Playlists rows must be unchanged"
+    );
+    assert!(
+        player.add_to_list_open,
+        "an Add list to list row must open the append panel"
+    );
+    assert_eq!(
+        player.add_to_list_songs,
+        ["song-a", "song-b"],
+        "the panel must carry the saved list's ids in stored order"
+    );
+    assert_eq!(player.add_to_list_name, "");
+    assert_eq!(player.add_to_list_note, None);
+    assert_eq!(
+        player
+            .songs
+            .items
+            .iter()
+            .map(|song| song.id.clone())
+            .collect::<Vec<_>>(),
+        songs_before,
+        "the shared songs list must be unchanged"
+    );
+    assert_eq!(player.songs.epoch, songs_epoch);
+    assert_eq!(
+        state.blocking_lock().current_track,
+        playback_before,
+        "opening the panel must not change playback"
+    );
+    assert!(
+        iced_runtime::task::into_stream(task).is_some(),
+        "the Add list to list row must run the panel opener's focus work"
+    );
+}
+
+#[test]
 fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
     // The Playlists level's saved-list sentinel rows are the only place the
     // menu offers a rename, a move, and a deletion: those rows sit between Open
@@ -835,6 +921,7 @@ fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
         [
             BrowseContextAction::Open,
             BrowseContextAction::PlayList,
+            BrowseContextAction::AddListToList,
             BrowseContextAction::RenameList,
             BrowseContextAction::MoveListUp,
             BrowseContextAction::MoveListDown,
@@ -848,6 +935,7 @@ fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
         [
             BrowseContextAction::Open,
             BrowseContextAction::PlayList,
+            BrowseContextAction::AddListToList,
             BrowseContextAction::RenameList,
             BrowseContextAction::MoveListDown,
             BrowseContextAction::DeleteList,
@@ -860,6 +948,7 @@ fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
         [
             BrowseContextAction::Open,
             BrowseContextAction::PlayList,
+            BrowseContextAction::AddListToList,
             BrowseContextAction::RenameList,
             BrowseContextAction::MoveListUp,
             BrowseContextAction::DeleteList,
@@ -872,6 +961,7 @@ fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
         [
             BrowseContextAction::Open,
             BrowseContextAction::PlayList,
+            BrowseContextAction::AddListToList,
             BrowseContextAction::RenameList,
             BrowseContextAction::DeleteList,
             BrowseContextAction::Sort,
@@ -921,6 +1011,10 @@ fn context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist() {
         );
         assert!(!rows.contains(&BrowseContextAction::DeleteList), "{view:?}");
         assert!(!rows.contains(&BrowseContextAction::PlayList), "{view:?}");
+        assert!(
+            !rows.contains(&BrowseContextAction::AddListToList),
+            "{view:?}"
+        );
     }
 }
 

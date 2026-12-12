@@ -97,6 +97,30 @@ pub(in crate::ui) fn open_add_all_to_list(player: &mut WinampPlayer) -> Task<Mes
     open_add_to_list_for(player, song_ids)
 }
 
+/// The browse context menu's `Add list to list` row: open the `ADD TO LIST`
+/// panel carrying the selected saved list's stored song ids in stored order.
+/// It resolves the selected row through [`selected_saved_list`], so it is a
+/// no-op off `Playlists`, on a library playlist row, with no selected row, or
+/// for a saved list storing no ids. Opening closes every other transient panel,
+/// captures the ids, clears the box and note, and focuses and selects the name
+/// box exactly like the other openers; it opens no list, switches no view,
+/// changes no selection or playback, and returns only the focus/select task:
+/// no fetch and no Apple Music request is scheduled.
+pub(in crate::ui) fn open_add_list_to_list(player: &mut WinampPlayer) -> Task<Message> {
+    let Some((index, _name)) = selected_saved_list(player) else {
+        return Task::none();
+    };
+    let Some(song_ids) = player
+        .saved_playlists
+        .get(index)
+        .map(|list| list.song_ids.clone())
+        .filter(|ids| !ids.is_empty())
+    else {
+        return Task::none();
+    };
+    open_add_to_list_for(player, song_ids)
+}
+
 /// The browse context menu's `Add genre to list`, `Add year to list`, or
 /// `Add composer to list` row: open the `ADD TO LIST` panel carrying the
 /// selected group's already-loaded songs in their stored order. It is a no-op

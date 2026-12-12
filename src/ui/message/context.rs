@@ -37,6 +37,13 @@ pub(crate) enum BrowseContextAction {
     /// list's sentinel, and publishes
     /// [`super::Message::PlaySelectedPlaylist`].
     PlayList,
+    /// Append the saved list the menu was opened on to another saved list:
+    /// open the `ADD TO LIST` panel carrying that saved list's stored song ids
+    /// in stored order, without opening the list, switching view, changing the
+    /// selection, or starting playback. Only drawn for a saved-list sentinel
+    /// row on `Playlists` — a library playlist row draws no such row — and
+    /// publishes [`super::Message::AddListToListSelected`].
+    AddListToList,
     /// Play every song of the group the menu was opened on: load the selected
     /// genre's, year's, or composer's songs into the shared `Songs` list and
     /// start the first. Only drawn on `Genres`, `Years`, and `Composers`,

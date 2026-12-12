@@ -230,7 +230,11 @@ when at least one saved list exists they also offer `Add album to list` directly
 which loads that album's songs and opens the append panel for all of them without starting playback.
 The Playlists level also offers `Play list` directly after `Open`, on both a library playlist row
 and a saved list's row: it loads that list's songs into the Songs view and starts its first one,
-while `Open` still loads the songs without starting playback.
+while `Open` still loads the songs without starting playback. A saved list's row also offers `Add
+list to list` directly after `Play list` — never on a library playlist row: it opens the append
+panel carrying that saved list's stored song ids in stored order, without opening the list,
+switching view, changing the selection, or starting playback, and its `Save` appends those ids to
+the named saved list exactly like the other bulk appends.
 The song lists (`Songs`, `All Songs`, and Recently Played) also offer
 `File info`, which opens the File info panel for the row you right-clicked — the same panel Alt+3
 toggles — and the other levels omit it. Those three song lists also offer `Play next` directly after
@@ -425,7 +429,10 @@ album row opens it with every song that album's fetch returns, in album order, a
 playback. `Add artist to list` on an artist row opens it with every song of that artist's albums,
 in album order, and starts no playback. `Add genre to list`, `Add year to list`, and
 `Add composer to list` on a group row open it with every song of that group in stored order and
-start no playback. `Add all to list` opens the same
+start no playback. `Add list to list` on a saved list's Playlists row opens it with that saved
+list's stored song ids in stored order, without opening the list, switching view, changing the
+selection, or starting playback; a library playlist row, another level, no selected row, or a
+saved list storing no ids opens nothing. `Add all to list` opens the same
 panel with no row selected,
 holding every song the showing `Songs`, `All Songs`, or `Recently Played` list draws in showing
 order; a loading, failed, or empty list opens nothing. Beneath the box, every saved list draws in

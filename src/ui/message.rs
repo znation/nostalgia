@@ -1000,6 +1000,13 @@ pub(crate) enum Message {
     // `Recently Played` or while that list is loading, failed, or empty. The
     // panel and its captured ids are layout-only and not persisted.
     AddAllToListSelected,
+    // The browse context menu's `Add list to list` row: opens the `ADD TO LIST`
+    // naming panel for the selected saved list's stored song ids, in stored
+    // order, without opening the list, switching view, changing the selection
+    // or rows, or starting playback. It is a no-op off `Playlists`, on a
+    // library playlist row, with no selected row, or for a saved list storing
+    // no ids. The panel and its captured ids are layout-only and not persisted.
+    AddListToListSelected,
     // The browse context menu's `Play next` row: queue the selected song row
     // on `Songs`, `All Songs`, or `Recently Played` to play on the next
     // forward step, or clear the queue when that same row is already queued.
