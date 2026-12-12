@@ -222,7 +222,31 @@ fn a_duration_reply_without_a_length_closes_the_panel() {
     let _ = update(&mut player, Message::ToggleJumpTime);
     assert!(player.jump_time_visible);
 
+    // A reply the freshness guard rejects leaves the length and the panel
+    // alone, so a poll issued before the panel opened cannot close it.
     let epoch = player.position_epoch;
+    let _ = update(
+        &mut player,
+        Message::PlaybackDuration {
+            epoch: epoch.wrapping_add(1),
+            duration: None,
+        },
+    );
+    assert_eq!(player.playback_duration, Some(Duration::from_secs(30)));
+    assert!(player.jump_time_visible);
+
+    player.pending_position_transitions = 1;
+    let _ = update(
+        &mut player,
+        Message::PlaybackDuration {
+            epoch,
+            duration: None,
+        },
+    );
+    assert_eq!(player.playback_duration, Some(Duration::from_secs(30)));
+    assert!(player.jump_time_visible);
+
+    player.pending_position_transitions = 0;
     let _ = update(
         &mut player,
         Message::PlaybackDuration {

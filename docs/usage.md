@@ -296,9 +296,9 @@ plays the selected row and does not change the Now Playing bar, the marquee, or 
 (`95`) or `M:SS` (`1:35`) and press Enter or `Jump` to seek the loaded preview there (clamped to its
 length) and close the panel; a query that is not one of those forms leaves the panel open and shows
 an inline note under the box (`Type a time` when the box is empty, `Use a time like 95 or 1:35`
-otherwise) that retyping clears, and `Close`, a click on the backdrop, Ctrl+J again, `Stop`, or
-selecting another song closes it; it opens only while a preview with a known length is loaded.
-Plain `J` opens a transient Jump to File
+otherwise) that retyping clears, and `Close`, a click on the backdrop, Ctrl+J again, `Stop`,
+selecting another song, or a preview that stops reporting a length closes it; it opens only while
+a preview with a known length is loaded. Plain `J` opens a transient Jump to File
 panel over the showing song list (a browsed album or playlist's songs, search results, or All
 Songs): each row is numbered like the browse list, typing filters its cached row titles
 (each typed word must appear in the row's artist-and-title text, in any order, case-insensitively), Up and Down move the selection bar through the matches (the first
