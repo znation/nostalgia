@@ -5523,9 +5523,10 @@ the same way: `read_reply_within` works from one `IO_TIMEOUT` deadline for the w
 each read with only the time left, so a socket path owned by something that drips a byte before
 every per-read timeout cannot hold a `--flag` invocation for up to `MAX_REPLY_BYTES` timeouts; a
 reply not whole by the deadline is a timeout naming the bound, not an empty reply taken as a
-refusal. README.md's usage prose documents
-those two flags and never claims the program takes no
-CLI flags.
+refusal. README.md's usage prose and the `--help` text document every flag
+`cli::parse` accepts, checked against the parser's match arms and the help text
+rather than a hand-maintained list, and README never claims the program takes
+no CLI flags.
 
 **Enforced by.** `cli::parse`, `cli::unrecognized_text`, and `main` (`src/cli.rs`, `src/main.rs`), and `ipc::send`,
 `ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
@@ -5542,6 +5543,9 @@ CLI flags.
 - `a_non_utf8_argument_is_reported_lossily` (in `src/cli.rs`)
 - `version_text_names_the_package_version` (in `src/cli.rs`)
 - `help_text_names_every_flag_and_variable` (in `src/cli.rs`)
+- `flags_in_reads_long_flags_once_each_and_skips_short_spellings` (in `src/cli.rs`)
+- `parser_flags_reads_the_parse_arms_and_skips_prose_and_errors` (in `src/cli.rs`)
+- `the_parser_and_help_text_name_the_same_flags` (in `src/cli.rs`)
 - `unrecognized_text_names_the_argument_and_help` (in `src/cli.rs`)
 - `extra_argument_text_names_the_extra_argument_and_the_flag` (in `src/cli.rs`)
 - `unrecognized_text_escapes_control_and_format_characters` (in `src/cli.rs`)

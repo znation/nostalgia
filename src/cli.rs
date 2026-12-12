@@ -557,6 +557,115 @@ fn error_text(problem: &str) -> String {
 }
 
 #[cfg(test)]
+pub(crate) mod inventory {
+    //! The accepted `--flag` spellings, read from the parser's own match arms
+    //! and the help text, so the help-text and README guards cannot drift
+    //! behind `parse`.
+
+    use std::collections::BTreeSet;
+
+    /// Every `--flag` in `text`, once each and sorted.
+    ///
+    /// A flag is two hyphens followed by one or more ASCII lowercase letters,
+    /// digits, or hyphens; the scan stops at the first other character, so
+    /// `--volume <0-100>` yields `--volume`. A lone `--` and a short `-h` are
+    /// not flags.
+    pub(crate) fn flags_in(text: &str) -> BTreeSet<String> {
+        let bytes = text.as_bytes();
+        let mut flags = BTreeSet::new();
+        let mut index = 0;
+        while index + 2 <= bytes.len() {
+            if &bytes[index..index + 2] == b"--" {
+                let mut end = index + 2;
+                while end < bytes.len()
+                    && (bytes[end].is_ascii_lowercase()
+                        || bytes[end].is_ascii_digit()
+                        || bytes[end] == b'-')
+                {
+                    end += 1;
+                }
+                if end > index + 2 {
+                    flags.insert(text[index..end].to_string());
+                }
+                index = end.max(index + 2);
+            } else {
+                index += 1;
+            }
+        }
+        flags
+    }
+
+    /// The flags [`super::parse`] accepts, read from its match arms' source.
+    ///
+    /// Only the function body is scanned, from its signature to the next
+    /// top-level item, so the doc comment above it, the help text, and the
+    /// error-message strings that also mention a flag do not count.
+    pub(crate) fn parser_flags(source: &str) -> BTreeSet<String> {
+        let Some(start) = source.find("pub fn parse(") else {
+            return BTreeSet::new();
+        };
+        let body = &source[start..];
+        let end = body.find("\nfn extra_or(").unwrap_or(body.len());
+        flags_in(&body[..end])
+    }
+
+    /// The flags [`super::parse`] accepts, read from this file.
+    pub(crate) fn accepted() -> BTreeSet<String> {
+        parser_flags(include_str!("cli.rs"))
+    }
+
+    #[test]
+    fn flags_in_reads_long_flags_once_each_and_skips_short_spellings() {
+        let text = "  --play, --pause\n  -h, -V\n  --volume <0-100>\n  --play\n";
+        assert_eq!(
+            flags_in(text).into_iter().collect::<Vec<_>>(),
+            vec!["--pause", "--play", "--volume"]
+        );
+    }
+
+    #[test]
+    fn parser_flags_reads_the_parse_arms_and_skips_prose_and_errors() {
+        let source = concat!(
+            "/// `--doc-flag` is only prose.\n",
+            "pub fn parse() {\n",
+            "    let action = match first.as_str() {\n",
+            "        \"--play\" => CliAction::Remote(Command::Play),\n",
+            "        \"--search\" | \"--catalog-search\" => return search_action(&first, args),\n",
+            "        _ => return CliAction::Unrecognized(first),\n",
+            "    };\n",
+            "}\n",
+            "fn extra_or() {\n",
+            "    let message = \"--error-prose takes a value\";\n",
+            "}\n",
+        );
+        assert_eq!(
+            parser_flags(source).into_iter().collect::<Vec<_>>(),
+            vec!["--catalog-search", "--play", "--search"]
+        );
+    }
+
+    #[test]
+    fn the_parser_and_help_text_name_the_same_flags() {
+        let accepted = accepted();
+        assert!(
+            !accepted.is_empty(),
+            "the parser scan found no flags in src/cli.rs"
+        );
+        let help = flags_in(super::HELP_TEXT);
+        let accepted_but_undocumented: Vec<String> = accepted.difference(&help).cloned().collect();
+        assert!(
+            accepted_but_undocumented.is_empty(),
+            "src/cli.rs accepts flags the --help text does not list: {accepted_but_undocumented:?}"
+        );
+        let documented_but_unaccepted: Vec<String> = help.difference(&accepted).cloned().collect();
+        assert!(
+            documented_but_unaccepted.is_empty(),
+            "the --help text lists flags src/cli.rs does not accept: {documented_but_unaccepted:?}"
+        );
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1615,85 +1724,13 @@ mod tests {
 
     #[test]
     fn help_text_names_every_flag_and_variable() {
+        // The long flags are checked against the parser's own match arms by
+        // `inventory::the_parser_and_help_text_name_the_same_flags`; this
+        // pins the spellings that are not `--long` flags and the environment
+        // variables, which that scan does not cover.
         for needle in [
-            "--help",
             "-h",
-            "--version",
             "-V",
-            "--play",
-            "--pause",
-            "--stop",
-            "--fade-stop",
-            "--quit",
-            "--next-album",
-            "--next",
-            "--prev",
-            "--prev-album",
-            "--first-track",
-            "--last-track",
-            "--back-10",
-            "--forward-10",
-            "--back",
-            "--reload-library",
-            "--shade",
-            "--unshade",
-            "--playlist-window",
-            "--visualization-window",
-            "--equalizer",
-            "--eq-processing",
-            "--eq-auto",
-            "--library",
-            "--options",
-            "--sort-menu",
-            "--save-list",
-            "--save-preset",
-            "--remove-duplicates",
-            "--reverse-browse",
-            "--randomize-browse",
-            "--move-row-up",
-            "--move-row-down",
-            "--move-row-to-top",
-            "--move-row-to-bottom",
-            "--move-list-up",
-            "--move-list-down",
-            "--move-selection-up",
-            "--move-selection-down",
-            "--open-selected",
-            "--open-browse-context",
-            "--scroll-top",
-            "--scroll-bottom",
-            "--scroll-page-up",
-            "--scroll-page-down",
-            "--file-info",
-            "--preferences",
-            "--jump-time",
-            "--jump-file",
-            "--about",
-            "--bookmarks",
-            "--repeat",
-            "--shuffle",
-            "--stop-after-current",
-            "--manual-advance",
-            "--always-on-top",
-            "--time-display",
-            "--autoscroll",
-            "--volume",
-            "--volume-up",
-            "--volume-down",
-            "--balance",
-            "--balance-left",
-            "--balance-right",
-            "--seek",
-            "--seek",
-            "--seek-back",
-            "--seek-forward",
-            "--fade-out",
-            "--visualizer",
-            "--view",
-            "--play-url",
-            "--open-list",
-            "--search",
-            "--catalog-search",
             "APPLE_MUSIC_DEVELOPER_TOKEN",
             "NOSTALGIA_SETTINGS_PATH",
         ] {

@@ -121,9 +121,9 @@ mod tests {
 
     /// README.md's usage prose must not contradict the flags `src/cli.rs` implements:
     /// it may not claim the program takes no CLI flags, and it must name every flag
-    /// the parser accepts, remote-control commands included. A stale "no flags yet"
-    /// sentence costs a first-time user the flags that exist, since the README is the
-    /// only thing they read.
+    /// the `--help` text lists, which `cli::inventory` ties to the parser's own match
+    /// arms. A stale "no flags yet" sentence costs a first-time user the flags that
+    /// exist, since the README is the only thing they read.
     #[test]
     fn the_readme_documents_the_cli_flags() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -140,92 +140,17 @@ mod tests {
             stale.is_empty(),
             "README.md claims the program takes no CLI flags while src/cli.rs accepts them: {stale:?}"
         );
-        for flag in [
-            "--version",
-            "--help",
-            "--play",
-            "--pause",
-            "--stop",
-            "--fade-stop",
-            "--quit",
-            "--next",
-            "--prev",
-            "--next-album",
-            "--prev-album",
-            "--first-track",
-            "--last-track",
-            "--back-10",
-            "--forward-10",
-            "--back",
-            "--reload-library",
-            "--shade",
-            "--unshade",
-            "--playlist-window",
-            "--visualization-window",
-            "--equalizer",
-            "--eq-processing",
-            "--eq-auto",
-            "--library",
-            "--options",
-            "--sort-menu",
-            "--save-list",
-            "--save-preset",
-            "--remove-selected",
-            "--play-next",
-            "--remove-all",
-            "--remove-duplicates",
-            "--reverse-browse",
-            "--randomize-browse",
-            "--move-row-up",
-            "--move-row-down",
-            "--move-row-to-top",
-            "--move-row-to-bottom",
-            "--move-list-up",
-            "--move-list-down",
-            "--move-selection-up",
-            "--move-selection-down",
-            "--open-selected",
-            "--open-browse-context",
-            "--scroll-top",
-            "--scroll-bottom",
-            "--scroll-page-up",
-            "--scroll-page-down",
-            "--file-info",
-            "--preferences",
-            "--jump-time",
-            "--jump-file",
-            "--about",
-            "--bookmarks",
-            "--repeat",
-            "--shuffle",
-            "--stop-after-current",
-            "--manual-advance",
-            "--always-on-top",
-            "--time-display",
-            "--autoscroll",
-            "--volume",
-            "--volume-up",
-            "--volume-down",
-            "--balance",
-            "--balance-left",
-            "--balance-right",
-            "--seek",
-            "--seek",
-            "--seek-back",
-            "--seek-forward",
-            "--fade-out",
-            "--visualizer",
-            "--view",
-            "--play-url",
-            "--open-list",
-            "--search",
-            "--catalog-search",
-        ] {
-            assert!(
-                readme.contains(flag),
-                "README.md does not document the `{flag}` flag src/cli.rs accepts"
-            );
-        }
+        // The required list is derived rather than hand-copied: HELP_TEXT is
+        // the user-facing list, and `inventory::accepted` reads the parser's
+        // own match arms, so a new flag cannot be accepted (or documented in
+        // --help) while escaping this README check.
+        let help_flags = crate::cli::inventory::flags_in(crate::cli::HELP_TEXT);
+        let readme_flags = crate::cli::inventory::flags_in(&readme);
+        let undocumented: Vec<String> = help_flags.difference(&readme_flags).cloned().collect();
+        assert!(
+            undocumented.is_empty(),
+            "README.md does not document the flags the --help text lists: {undocumented:?}"
+        );
     }
 
     /// README.md's `## Usage` must stay a brief summary that points at
