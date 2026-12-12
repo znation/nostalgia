@@ -18,7 +18,7 @@ Remote control (sent to the running player):
   --eq-preset <name>, --rename-preset <name>, --delete-preset <name>
   --eq-preamp <-12..12>, --eq-band <1-10> <db>
   --options, --sort-menu
-  --save-list, --save-list-as <name>, --save-preset
+  --save-list, --save-list-as <name>, --save-preset, --save-preset-as <name>
   --remove-selected, --play-album, --play-artist, --play-group, --play-next, --remove-all, --remove-duplicates, --crop
   --reverse-browse, --randomize-browse
   --move-row-up, --move-row-down, --move-row-to-top, --move-row-to-bottom

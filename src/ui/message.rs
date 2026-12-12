@@ -916,6 +916,17 @@ pub(crate) enum Message {
     // shaded first restores the window, exactly like the other panel toggles.
     // The flag is not persisted.
     ToggleSavePreset,
+    // A remote-control save-preset-as command: saves the equalizer's live
+    // preamp and band gains under the given name without the Save preset
+    // panel, exactly as that panel's `Save` does after its name box is
+    // filled — an existing saved custom matching the name ignoring ASCII
+    // case has only its curve replaced in place, keeping its stored name and
+    // position, while a new name appends a saved custom. It never opens or
+    // edits the panel, applies the saved curve, or changes the live curve,
+    // ON/AUTO, the applied custom, `eq_preset`, the pick list, playback, or
+    // any other saved preset; a built-in or unusable name is a no-op, and the
+    // shared persist sweep stores the changed saved list.
+    SavePresetAsRemote(String),
     // A keystroke in the Save preset box: stores the typed name and clears
     // the panel's inline note.
     SavePresetNameChanged(String),

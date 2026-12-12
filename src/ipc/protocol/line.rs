@@ -73,6 +73,7 @@ impl Command {
             Self::SaveList => "save-list".to_string(),
             Self::SaveListAs(name) => format!("save-list-as {name}"),
             Self::SavePreset => "save-preset".to_string(),
+            Self::SavePresetAs(name) => format!("save-preset-as {name}"),
             Self::RemoveSelected => "remove-selected".to_string(),
             Self::PlayAlbum => "play-album".to_string(),
             Self::PlayArtist => "play-artist".to_string(),

@@ -4961,6 +4961,17 @@ name:
   or `rename_preset_target`, so the panel stays as it was and a stale rename target is left to
   the rename submit's own handling; the shortened list reaches the settings file through the
   shared persist sweep, and the shared curve and every equalizer setting stay untouched.
+- `save_preset_by_name` (`Message::SavePresetAsRemote`, the remote `save-preset-as` command)
+  trims and validates the name with `naming::checked_name` (so a blank, colon-bearing, or
+  line-break name changes nothing) and shares `store_custom_preset` with
+  `save_preset_submitted`: it reads the live preamp and band gains from the shared state, builds
+  a `CustomPreset` through `from_curve`, and either replaces the first saved custom whose name
+  matches ignoring ASCII case — keeping its stored name and position — or appends a new one.
+  A built-in's name (any ASCII case) changes nothing. It never reads or writes
+  `save_preset_open`, `save_preset_name`, `save_preset_note`, `delete_preset_open`, or
+  `rename_preset_target`, never applies the saved curve, and changes no live curve, ON/AUTO,
+  `eq_preset`, applied custom, pick-list label, backend call, playback, or other saved preset;
+  the changed list reaches the settings file through the shared persist sweep.
 - `rename_applied_preset` (`Message::RenameAppliedPreset`, the remote `rename-preset`
   command) trims and validates the name with `naming::checked_name` (so blank, `:`, and
   line-break names change nothing), changes nothing unless `applied_custom_preset` names a
@@ -5030,7 +5041,8 @@ name:
 `handlers::save_preset::{toggle_save_preset, open_rename_preset, open_delete_preset,
 save_preset_name_changed,
 save_preset_submitted, rename_preset_submitted, delete_preset_submitted, delete_preset_by_name,
-rename_applied_preset, rename_saved_preset, remove_custom_preset}`,
+save_preset_by_name, store_custom_preset, rename_applied_preset, rename_saved_preset,
+remove_custom_preset}`,
 `naming::checked_name`, `WinampPlayer::{custom_eq_presets, applied_custom_preset,
 rename_preset_target, delete_preset_open, close_transient_panels,
 transient_panel_open, persist_settings_if_changed, adopt_saved_settings}`, `Settings`'s
@@ -5048,6 +5060,10 @@ view_delete_preset_overlay, PRESET_TAKEN_NAME_NOTE}`.
 - `saving_over_an_existing_custom_replaces_only_its_curve` (in `src/ui/tests/save_preset_panel_tests.rs`)
 - `save_preset_submitted_refuses_empty_builtin_and_colon_names` (in `src/ui/tests/save_preset_validation_tests.rs`)
 - `save_preset_submitted_refuses_a_name_with_a_line_break` (in `src/ui/tests/save_preset_validation_tests.rs`)
+- `save_preset_as_remote_saves_the_live_curve_with_the_panel_closed` (in `src/ui/tests/named_preset_tests.rs`)
+- `save_preset_as_remote_replaces_a_matching_custom_and_keeps_its_stored_name` (in `src/ui/tests/named_preset_tests.rs`)
+- `save_preset_as_remote_is_a_noop_for_a_builtin_or_an_unusable_name` (in `src/ui/tests/named_preset_tests.rs`)
+- `save_preset_as_remote_leaves_the_equalizer_and_other_presets_alone` (in `src/ui/tests/named_preset_tests.rs`)
 - `delete_preset_submitted_removes_the_named_custom_preset` (in `src/ui/tests/delete_preset_tests.rs`)
 - `delete_preset_submitted_refuses_empty_builtin_colon_and_unknown_names` (in `src/ui/tests/delete_preset_tests.rs`)
 - `delete_preset_submitted_is_a_no_op_with_the_panel_closed` (in `src/ui/tests/delete_preset_tests.rs`)
@@ -6572,7 +6588,23 @@ are no-ops, and a signed-in player schedules the same Apple Music create the pan
 `--save-list-as` takes one non-blank saved list name with surrounding whitespace trimmed and no
 control character (matching `parse_line` and the handler): a missing or whitespace-only value, a
 value containing a control character, or a value followed by an extra argument exits with status 2
-before the socket is resolved. The `delete-preset` command carries a
+before the socket is resolved. The `save-preset-as` command carries a preset name the same way:
+`parse_line` takes the whole trimmed remainder, so a name's spaces and punctuation survive, while
+a bare or blank `save-preset-as`, or a name containing a control character, is refused with
+`save-preset-as needs a preset name` / `save-preset-as takes a preset name with no control
+characters`. Its wire line is `save-preset-as <name>` and it maps to
+`Message::SavePresetAsRemote(name)`, whose handler
+`handlers::save_preset::save_preset_by_name` validates the name with `naming::checked_name` and
+shares `store_custom_preset` with the Save panel's `Save`: an existing saved custom matching
+ignoring ASCII case has only its curve replaced in place, keeping its stored name and position,
+otherwise a new custom is appended, and a built-in, blank, colon-bearing, or line-break name
+changes nothing and schedules no work. It never opens, closes, or edits the Save preset panel,
+applies the saved curve, or changes the live curve, ON/AUTO, `eq_preset`, the applied custom, the
+pick-list label, playback, or any other saved preset. `--save-preset-as` takes one non-blank
+preset name with surrounding whitespace trimmed and no control character (matching `parse_line`
+and the handler): a missing or whitespace-only value, a value containing a control character, or
+a value followed by an extra argument exits with status 2 before the socket is resolved. The
+`delete-preset` command carries a
 preset name: `parse_line` handles it before the whitespace split and takes the whole trimmed
 remainder, so a saved custom's name with spaces and punctuation survives, while a bare or blank
 `delete-preset`, or a name containing a control character, is refused with `delete-preset needs a

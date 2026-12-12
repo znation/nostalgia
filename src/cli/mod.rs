@@ -86,6 +86,10 @@ pub enum CliAction {
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
     DeletePresetArgument(Option<String>),
+    /// `--save-preset-as` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed,
+    /// lossily rendered, or `None` when the flag ended the line.
+    SavePresetAsArgument(Option<String>),
     /// `--add-to-list` without a value, or with a whitespace-only or
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.

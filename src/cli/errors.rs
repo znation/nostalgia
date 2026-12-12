@@ -194,6 +194,12 @@ pub fn delete_preset_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--delete-preset", "preset name", value)
 }
 
+/// The two-line error printed for `--save-preset-as` without a usable preset
+/// name, in the shared free-text rule's wording.
+pub fn save_preset_as_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--save-preset-as", "preset name", value)
+}
+
 /// The two-line error printed for `--add-to-list` without a usable saved list
 /// name, in the shared free-text rule's wording.
 pub fn add_to_list_argument_text(value: &Option<String>) -> String {

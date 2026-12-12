@@ -121,6 +121,7 @@ impl Command {
             Self::SaveList => Message::ToggleSaveList,
             Self::SaveListAs(name) => Message::SaveListAsRemote(name.clone()),
             Self::SavePreset => Message::ToggleSavePreset,
+            Self::SavePresetAs(name) => Message::SavePresetAsRemote(name.clone()),
             Self::RemoveSelected => Message::RemoveSelectedBrowse,
             Self::PlayAlbum => Message::PlayAlbumSelected,
             Self::PlayArtist => Message::PlayArtistSelected,

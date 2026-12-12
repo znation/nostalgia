@@ -5,6 +5,137 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Save the current equalizer curve as a named custom preset from the command line with `--save-preset-as <name>` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** The equalizer's `Save preset…` row opens a naming panel, and only pressing Enter or its
+`Save` button there can save the live curve under a name. The remote control can apply a preset
+(`--eq-preset <name>`), rename the applied custom (`--rename-preset <name>`), and delete a custom
+by name (`--delete-preset <name>`), but it cannot save one: a script driving a running player can
+change the curve yet has no route to store it under a name without a keyboard on the panel. Add
+`nostalgia --save-preset-as <name>` (wire name `save-preset-as <name>`), which saves the equalizer's
+current preamp and band gains as a custom preset exactly as the panel's `Save` does after its name
+box is filled: an existing custom with that name (ASCII-case-insensitive) has only its curve
+replaced in place, keeping the stored name and position, while a new name appends a row at the end.
+It never opens or edits the Save preset panel, never applies the saved curve, and never changes the
+live curve, ON/AUTO, the applied custom, `eq_preset`, the pick list, playback, or any other saved
+preset.
+
+**Approach.** The panel's submit already contains the save body; split it so the remote route shares
+it rather than reimplementing the replace-or-append rule.
+
+- `src/ui/handlers/save_preset.rs`: extract a private `store_custom_preset(player, name) -> bool`
+  from `save_preset_submitted` after its name validation. It assumes a checked name, returns `false`
+  for a built-in name (any ASCII case), reads the applied curve from
+  `player.state.blocking_lock()` as `(eq_preamp, eq_bands)`, builds `CustomPreset::from_curve`, and
+  either replaces the existing case-insensitive match's `preamp`/`bands` in place or pushes the new
+  preset; it returns `true` when a save happened. `save_preset_submitted` keeps its own
+  `naming::checked_name_or_note` and `BUILT_IN_NAME_NOTE` handling and calls the helper. Add
+  `pub(in crate::ui) fn save_preset_by_name(player: &mut WinampPlayer, name: &str) -> Task<Message>`:
+  it trims and validates through `naming::checked_name`, returns `Task::none()` for blank,
+  colon-bearing, or line-break names, and otherwise calls the helper; like
+  `delete_preset_by_name` and `rename_applied_preset`, it never reads or writes
+  `save_preset_open`, `save_preset_name`, `save_preset_note`, `delete_preset_open`, or
+  `rename_preset_target`, schedules no backend call, and lets the shared persist sweep store the
+  changed `custom_eq_presets`.
+- `src/ui/message.rs`: add `SavePresetAsRemote(String)` beside `ToggleSavePreset`, documented as the
+  remote by-name save: it saves the live curve without the panel, replaces a matching custom in
+  place, is a no-op for a built-in or an unusable name, and touches no panel field or equalizer
+  state beyond the saved list.
+- `src/ui/mod.rs`: dispatch `Message::SavePresetAsRemote(name)` to
+  `handlers::save_preset::save_preset_by_name(player, &name)` beside the existing preset arms.
+- `src/ipc/protocol/mod.rs`: add `Command::SavePresetAs(String)` after `SavePreset`, documented like
+  `SaveListAs` as the by-name save without opening its panel. `src/ipc/protocol/line.rs` renders
+  `save-preset-as {name}`. `src/ipc/protocol/parse.rs` handles it before the whitespace split through
+  `remainder_argument(trimmed, "save-preset-as", "preset name", Command::SavePresetAs)` beside
+  `save-list-as`, so a name's spaces and punctuation survive. `src/ipc/protocol/dispatch.rs` maps it
+  to `Message::SavePresetAsRemote(name.clone())`.
+- `src/cli/parse.rs`: add `--save-preset-as` to the remote flags and a `save_preset_as_action`
+  shaped like `delete_preset_action` (`trimmed_remote_argument`, then `extra_or`, then
+  `Command::SavePresetAs`). `src/cli/mod.rs` adds
+  `CliAction::SavePresetAsArgument(Option<String>)`; `src/cli/errors.rs` adds
+  `save_preset_as_argument_text` delegating to the shared
+  `free_text_argument_text("--save-preset-as", "preset name", value)`; `src/main.rs` prints that
+  text and exits 2 for the new arm. `src/cli/help.rs` adds `--save-preset-as <name>` beside
+  `--save-preset`.
+- Tests. `src/ipc/tests.rs` adds `Command::SavePresetAs("My Studio".to_string())` to
+  `every_command_parses_back_from_its_wire_line`, its `Message::SavePresetAsRemote` mapping to
+  `each_command_maps_to_its_player_message`, `"ok save-preset-as My Studio\n"` to
+  `an_accepted_reply_is_not_a_refusal`, and a focused
+  `a_save_preset_as_line_without_a_name_is_refused` mirroring the `save-list-as` malformed table
+  (bare/blank, control characters, trimmed punctuation surviving) with the `preset name` wording.
+  `src/cli/tests.rs` adds `save_preset_as_takes_one_non_blank_name`,
+  `save_preset_as_argument_text_names_the_rule_and_the_typed_value`, the flag to
+  `remote_flags_parse_to_their_commands`, and its extra-argument case to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`. In
+  `src/ui/tests/named_preset_tests.rs`, add
+  `save_preset_as_remote_saves_the_live_curve_with_the_panel_closed` (apply a built-in curve, set
+  the panel open with a typed name and a note, dispatch `SavePresetAsRemote("  Very Fuzzed ")`,
+  assert one custom named `Very Fuzzed` with the applied preamp and bands, the panel and its fields
+  unchanged, no applied custom, no new backend call, and the store's next snapshot carrying
+  `eq_custom_preset=Very Fuzzed:`);
+  `save_preset_as_remote_replaces_a_matching_custom_and_keeps_its_stored_name` (an earlier
+  `My Studio` curve plus another custom; send `"my studio"` and assert only the first curve changes,
+  its name stays `My Studio`, and both positions stay);
+  `save_preset_as_remote_is_a_noop_for_a_builtin_or_an_unusable_name` (built-in `Rock` in any case,
+  `Bad:Name`, whitespace-only, and a line break change nothing and keep the panel as it was); and
+  `save_preset_as_remote_leaves_the_equalizer_and_other_presets_alone` (ON/AUTO, live curve,
+  `eq_preset`, applied custom, other presets, and the saved list's unrelated entries unchanged).
+- Docs. `README.md` and `docs/usage.md`'s remote flag runs add `--save-preset-as <name>` beside
+  `--save-preset`; `docs/usage.md`'s equalizer paragraph names the remote by-name save beside
+  `--rename-preset` and `--delete-preset`, and its remote-control/argument-rule paragraphs describe
+  the wire line, the replace-or-append result, and the no-ops. `docs/invariants.md`
+  `## Save preset panel` adds a `save_preset_by_name` bullet (shares `store_custom_preset` with
+  `save_preset_submitted`, never panel fields, persist sweep) with its **Enforced by** / **Pinned
+  by** entries, and `## Command line` names the command, its wire line, and its
+  `Message::SavePresetAsRemote` mapping.
+
+**Files touched.** `src/ui/handlers/save_preset.rs`, `src/ui/message.rs`, `src/ui/mod.rs`,
+`src/ipc/protocol/{mod,line,parse,dispatch}.rs`, `src/cli/{mod,errors,parse,help}.rs`,
+`src/main.rs`, `src/ipc/tests.rs`, `src/cli/tests.rs`, `src/ui/tests/named_preset_tests.rs`,
+`README.md`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With a live curve of preamp `-1` and bands `[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]`, a fresh player, and a
+  settings store attached, `nostalgia --save-preset-as "  Very Fuzzed  "` exits 0; the saved preset
+  list gains `Very Fuzzed` with exactly that preamp and those bands, the Save preset panel stays
+  closed, the live curve and pick-list selection stay as they were, and the next settings write
+  carries the custom under `eq_custom_preset=` so a relaunch offers it.
+- When a saved custom `My Studio` already holds a different curve, sending `my studio` leaves one
+  row named `My Studio` at its stored position with the live curve, adds no duplicate, and leaves
+  every other saved custom untouched.
+- Sending a built-in's name (any ASCII case), `Bad:Name`, a whitespace-only name, or a name carrying
+  a line break is accepted by the command (the CLI exits 0 for a non-blank value) but changes no
+  saved preset, panel field, live curve, applied custom, or setting.
+- The command schedules no equalizer forward: after it, the audio backend has received no new
+  curve beyond what the prior local actions sent, and ON/AUTO, `eq_preset`, and the pick-list label
+  are unchanged.
+- The wire line is `save-preset-as <name>` with the trimmed whole remainder as the name; bare,
+  blank, and control-character-bearing lines are refused with
+  `save-preset-as needs a preset name` / `save-preset-as takes a preset name with no control
+  characters`. `nostalgia --save-preset-as` with no value, a whitespace-only value, or a
+  control-character-bearing value reports the free-text rule naming `--save-preset-as` and exits 2;
+  `nostalgia --save-preset-as "My Studio" extra` reports `extra` as an unexpected argument after
+  `--save-preset-as` and exits 2.
+- `nostalgia --help`, `README.md`, and `docs/usage.md` name `--save-preset-as <name>`;
+  `docs/invariants.md` names the command's wire line and handler; `make check` passes, including the
+  repo-hygiene tests tying the parser, help text, README, and usage reference together.
+
+**Dedupe and scope.** Grepped `src`, `docs`, `README.md`, `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`,
+and `BUGS-FIXED.md` for `save-preset-as`, `SavePresetAs`, `save_preset_by_name`, and
+`save preset as`: no match. The local `Save preset…` panel already saves by name, but no remote
+command reaches that save; the remote `eq-preset` applies, `rename-preset` renames the applied
+custom, and `delete-preset` removes by name, so the save route is the one missing sibling. The
+waiting `--add-current-to-list` and saved-list move-to-top/bottom entries are list commands and
+touch neither presets nor the equalizer, so this plan runs alongside them. Out of scope: opening or
+changing the Save preset panel, applying the saved curve, Apple Music (custom presets are local
+only), and any change to the rename/delete preset routes or the pick list.
+
+**Size.** One extracted helper, one remote handler, one message with its dispatch, one wire command
+with its line/parse/dispatch arms, one CLI flag with its argument-error arm, focused preset/IPC/CLI
+and persistence tests, and the doc updates — roughly a hundred and fifty changed lines including
+tests, the same shape as the already-landed `--save-list-as` plan.
+
 ### Close whichever transient panel is showing from the command line with `--dismiss` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** A plain or Shift-held Escape press closes whichever transient panel is showing, and

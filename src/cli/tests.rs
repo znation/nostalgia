@@ -257,6 +257,10 @@ fn remote_flags_parse_to_their_commands() {
         CliAction::Remote(Command::SavePreset)
     );
     assert_eq!(
+        run(&["--save-preset-as", "My Studio"]),
+        CliAction::Remote(Command::SavePresetAs("My Studio".to_string()))
+    );
+    assert_eq!(
         run(&["--delete-preset", "My Studio"]),
         CliAction::Remote(Command::DeletePreset("My Studio".to_string()))
     );
@@ -1204,6 +1208,40 @@ fn save_list_as_argument_text_names_the_rule_and_the_typed_value() {
 }
 
 #[test]
+fn save_preset_as_takes_one_non_blank_name() {
+    assert_eq!(
+        run(&["--save-preset-as", "  My Studio  "]),
+        CliAction::Remote(Command::SavePresetAs("My Studio".to_string()))
+    );
+    assert_eq!(
+        run(&["--save-preset-as", "My Studio?"]),
+        CliAction::Remote(Command::SavePresetAs("My Studio?".to_string()))
+    );
+    assert_eq!(
+        run(&["--save-preset-as"]),
+        CliAction::SavePresetAsArgument(None)
+    );
+    for value in ["", "   ", "\t", "My\tStudio", "My\nStudio"] {
+        assert_eq!(
+            run(&["--save-preset-as", value]),
+            CliAction::SavePresetAsArgument(Some(value.to_string())),
+            "{value:?}"
+        );
+    }
+}
+
+#[test]
+fn save_preset_as_argument_text_names_the_rule_and_the_typed_value() {
+    let missing = save_preset_as_argument_text(&None);
+    assert!(missing.contains("--save-preset-as"));
+    assert!(missing.contains("preset name"), "{missing}");
+    let refused = save_preset_as_argument_text(&Some("   ".to_string()));
+    assert!(refused.contains("--save-preset-as"));
+    assert!(refused.contains("\"   \""), "{refused}");
+    assert_eq!(refused.lines().count(), 2, "{refused}");
+}
+
+#[test]
 fn search_flags_take_one_non_blank_query() {
     assert_eq!(
         run(&["--search", "  far away?  "]),
@@ -1740,6 +1778,13 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         CliAction::ExtraArgument {
             flag: "--save-preset".into(),
             extra: "now".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--save-preset-as", "My Studio", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--save-preset-as".into(),
+            extra: "extra".into(),
         }
     );
     assert_eq!(

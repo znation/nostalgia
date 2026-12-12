@@ -31,6 +31,35 @@ fn is_built_in_name(name: &str) -> bool {
         .any(|preset| preset.name.eq_ignore_ascii_case(name))
 }
 
+/// Saves the equalizer's live preamp and band gains under the checked `name`:
+/// an existing saved custom whose name matches ignoring ASCII case has only its
+/// curve replaced in place, keeping its stored name and position, and any other
+/// name appends a new saved custom. Returns `false` for a built-in's name (any
+/// ASCII case), which is refused, and `true` when a save happened. The shared
+/// persist sweep stores the changed [`WinampPlayer::custom_eq_presets`]; this
+/// helper schedules no work and touches no panel field or live curve.
+fn store_custom_preset(player: &mut WinampPlayer, name: &str) -> bool {
+    if is_built_in_name(name) {
+        return false;
+    }
+    let (preamp, bands) = {
+        let state = player.state.blocking_lock();
+        (state.eq_preamp(), state.eq_bands())
+    };
+    let saved = CustomPreset::from_curve(name.to_string(), preamp, bands);
+    if let Some(existing) = player
+        .custom_eq_presets
+        .iter_mut()
+        .find(|existing| existing.name.eq_ignore_ascii_case(name))
+    {
+        existing.preamp = saved.preamp;
+        existing.bands = saved.bands;
+    } else {
+        player.custom_eq_presets.push(saved);
+    }
+    true
+}
+
 /// Opens the Save preset naming panel (empty box) or closes it: the open path
 /// is shared with [`open_rename_preset`], so it closes every other transient
 /// panel through [`WinampPlayer::close_transient_panels`], focuses and selects
@@ -143,27 +172,36 @@ pub(in crate::ui) fn save_preset_submitted(player: &mut WinampPlayer) -> Task<Me
     else {
         return Task::none();
     };
-    if is_built_in_name(name) {
+    // Own the checked name before the helper borrows the whole player, so the
+    // borrow of `save_preset_name` ends here.
+    let name = name.to_string();
+    if !store_custom_preset(player, &name) {
         player.save_preset_note = Some(BUILT_IN_NAME_NOTE);
         return Task::none();
     }
-    let (preamp, bands) = {
-        let state = player.state.blocking_lock();
-        (state.eq_preamp(), state.eq_bands())
-    };
-    let saved = CustomPreset::from_curve(name.to_string(), preamp, bands);
-    if let Some(existing) = player
-        .custom_eq_presets
-        .iter_mut()
-        .find(|existing| existing.name.eq_ignore_ascii_case(name))
-    {
-        existing.preamp = saved.preamp;
-        existing.bands = saved.bands;
-    } else {
-        player.custom_eq_presets.push(saved);
-    }
     player.save_preset_open = false;
     player.save_preset_note = None;
+    Task::none()
+}
+
+/// A remote-only request to save the equalizer's live preamp and band gains
+/// under `name` without the Save preset panel. It trims and validates the name
+/// with the naming panel's rules, so a blank, colon-bearing, or line-break name
+/// changes nothing, and shares [`store_custom_preset`] with
+/// [`save_preset_submitted`]: an existing saved custom whose name matches
+/// ignoring ASCII case has only its curve replaced in place, keeping its stored
+/// name and position, while any other name appends a new saved custom. A
+/// built-in's name (any ASCII case) changes nothing. It never reads or writes
+/// `save_preset_open`, `save_preset_name`, `save_preset_note`,
+/// `delete_preset_open`, or `rename_preset_target`, schedules no backend call,
+/// and never applies the saved curve or changes the live curve, ON/AUTO, the
+/// applied custom, or `eq_preset`; the shared persist sweep stores the changed
+/// `custom_eq_presets`.
+pub(in crate::ui) fn save_preset_by_name(player: &mut WinampPlayer, name: &str) -> Task<Message> {
+    let Ok(name) = naming::checked_name(name) else {
+        return Task::none();
+    };
+    store_custom_preset(player, name);
     Task::none()
 }
 

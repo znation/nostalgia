@@ -75,6 +75,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--save-list" => CliAction::Remote(Command::SaveList),
         "--save-list-as" => return save_list_as_action(&first, args),
         "--save-preset" => CliAction::Remote(Command::SavePreset),
+        "--save-preset-as" => return save_preset_as_action(&first, args),
         "--delete-preset" => return delete_preset_action(&first, args),
         "--remove-selected" => CliAction::Remote(Command::RemoveSelected),
         "--play-album" => CliAction::Remote(Command::PlayAlbum),
@@ -491,6 +492,21 @@ fn delete_preset_action(flag: &str, args: impl Iterator<Item = OsString>) -> Cli
         args,
         CliAction::DeletePresetArgument,
         Command::DeletePreset,
+    )
+}
+
+/// Parses `--save-preset-as` and the argument after it. The free-text rules
+/// are [`delete_preset_action`]'s — one non-blank preset name, surrounding
+/// whitespace trimmed, no control character — but an unusable value is
+/// [`CliAction::SavePresetAsArgument`] and the accepted value rides the wire
+/// as the `save-preset-as` command's whole remainder, so the listener's `ok`
+/// echo names the same preset the client sent.
+fn save_preset_as_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(
+        flag,
+        args,
+        CliAction::SavePresetAsArgument,
+        Command::SavePresetAs,
     )
 }
 

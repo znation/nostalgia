@@ -159,6 +159,10 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::delete_preset_argument_text(&value));
             std::process::exit(2);
         }
+        cli::CliAction::SavePresetAsArgument(value) => {
+            eprintln!("{}", cli::save_preset_as_argument_text(&value));
+            std::process::exit(2);
+        }
         cli::CliAction::AddToListArgument(value) => {
             eprintln!("{}", cli::add_to_list_argument_text(&value));
             std::process::exit(2);

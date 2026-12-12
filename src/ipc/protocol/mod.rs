@@ -241,6 +241,15 @@ pub enum Command {
     /// Toggle the Save preset naming panel, like the equalizer pick list's
     /// `Save preset…` row.
     SavePreset,
+    /// Save the equalizer's live preamp and band gains under the given name,
+    /// exactly as the Save preset panel's `Save` does but without opening or
+    /// changing that panel: an existing saved custom matching the name
+    /// ignoring ASCII case has only its curve replaced in place, keeping its
+    /// stored name and position, while a new name appends a saved custom. It
+    /// never applies the saved curve or changes the live curve, ON/AUTO, the
+    /// applied custom, `eq_preset`, the pick list, playback, or any other
+    /// saved preset; a built-in or unusable name is a no-op.
+    SavePresetAs(String),
     /// Remove the showing **Songs** list's selected row, like Delete and the
     /// row context menu's `Remove`.
     RemoveSelected,

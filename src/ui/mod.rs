@@ -781,6 +781,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         }
         Message::PreferencesKeymapReset => handlers::preferences::preferences_keymap_reset(player),
         Message::ToggleSavePreset => handlers::save_preset::toggle_save_preset(player),
+        Message::SavePresetAsRemote(name) => {
+            handlers::save_preset::save_preset_by_name(player, &name)
+        }
         Message::SavePresetNameChanged(text) => {
             handlers::save_preset::save_preset_name_changed(player, text)
         }

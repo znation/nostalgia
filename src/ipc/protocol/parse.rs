@@ -197,6 +197,14 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
     ) {
         return result;
     }
+    if let Some(result) = remainder_argument(
+        trimmed,
+        "save-preset-as",
+        "preset name",
+        Command::SavePresetAs,
+    ) {
+        return result;
+    }
     let mut parts = line.split_whitespace();
     let Some(name) = parts.next() else {
         return Err("empty command".to_string());

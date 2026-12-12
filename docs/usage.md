@@ -773,7 +773,12 @@ same in-place rename is available from the command line with `nostalgia --rename
 it renames the applied saved custom exactly as this panel's `Save` does, keeping its stored
 position, preamp, and band gains and following the applied name, without opening or touching the
 panel. With no applied custom, a stale applied name, a built-in's name, a name another saved
-custom already uses, or a colon or line-break name it changes nothing and exits 0.
+custom already uses, or a colon or line-break name it changes nothing and exits 0. The save
+route is also remote: `nostalgia --save-preset-as <name>` stores the live curve under the name
+exactly as this panel's `Save` does after its box is filled — replacing a matching custom in
+place or appending a new one — without opening or touching the panel and without applying or
+changing the live curve. A built-in, blank, colon-bearing, or line-break name changes nothing
+and exits 0.
 The pick list then offers the saved curves after the built-ins; choosing one applies its whole curve
 (and the closed label reads `Custom` while it is applied, exactly as a hand-tuned curve does),
 and the saved list survives relaunches in the settings file; an applied custom relaunches with
@@ -996,7 +1001,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--last-track`, `--back-10`, `--forward-10`, `--back`, `--reload-library`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
 `--eq-auto`, `--eq-bands <db>`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
-`--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--file-info`,
+`--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--save-preset-as <name>`, `--file-info`,
 `--remove-selected`, `--play-album`, `--play-artist`, `--play-group`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--crop`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
 `--move-list-down`, `--move-list-to-top`, `--move-list-to-bottom`, `--delete-list`,
@@ -1192,6 +1197,13 @@ toggles the preset naming panel exactly
 like the pick list's `Save preset…` row and always opens. Both start with an empty name box, close
 any other transient panel, restore a shaded window first, take no value, and change no setting;
 neither saves anything by itself, because a name still has to be typed and submitted in the panel.
+`save-preset-as <name>` saves the equalizer's live preamp and band gains under the trimmed name
+exactly as the Save preset panel's `Save` does after its name box is filled, but without opening
+or changing that panel: an existing saved custom matching ignoring ASCII case has only its curve
+replaced in place, keeping its stored name and position, otherwise a saved custom is appended,
+and the changed `eq_custom_preset=` list persists. It never applies the saved curve and changes
+no live curve, ON/AUTO, applied custom, `eq_preset=`, pick-list label, playback, or other saved
+preset; a built-in or blank, colon-bearing, or line-break name is a silent no-op that exits 0.
 `save-list-as <name>` saves the showing song list's ids under the trimmed name exactly as the
 panel's `Save` does, but without opening or changing the panel: an existing saved list whose name
 matches ignoring ASCII case is replaced in place (keeping its stored name, position, and recorded
@@ -1276,7 +1288,14 @@ panel: the matching custom leaves the saved list in stored order and the shorten
 `eq_custom_preset=` list persists, while the playing curve, the `Custom` label, AUTO, `eq_preset=`,
 and the live sliders are untouched. Deleting the applied custom clears the pick list's
 `Rename preset…` row; a built-in, unknown, colon-bearing, or otherwise unstoreable name changes
-nothing and exits 0. `rename-preset` renames the saved custom the pick list last applied to the
+nothing and exits 0. `save-preset-as` saves the equalizer's live preamp and band gains under its argument exactly as
+the Save preset panel's `Save` does after its name box is filled, without opening or editing that
+panel: matching ignoring ASCII case replaces the existing custom's curve in place, keeping its
+stored name and position, otherwise a custom is appended, and the changed `eq_custom_preset=`
+list persists. It never applies the saved curve and leaves the live curve, ON/AUTO, the applied
+custom, `eq_preset=`, the pick-list label, playback, and every other saved preset untouched; a
+built-in, blank, colon-bearing, or line-break name changes nothing and exits 0. `rename-preset`
+renames the saved custom the pick list last applied to the
 whole trimmed argument as its new name, exactly as the `RENAME PRESET` panel's `Save` does,
 without opening or touching that panel: the target keeps its stored position, preamp, and band
 gains, the applied name follows the rename, and the renamed `eq_custom_preset=` list persists,
@@ -1379,6 +1398,12 @@ carries one command per line), or a value followed by an extra argument prints t
 error and exits with status 2 without contacting the player; surrounding whitespace is trimmed,
 so a quoted name with padding reaches the player as the name itself. A built-in, taken, stale, or
 colon-bearing name is accepted and changes nothing.
+`--save-preset-as` needs one non-blank preset name with no control characters: a missing or
+whitespace-only value, a value with an embedded control character such as a newline (the socket
+carries one command per line), or a value followed by an extra argument prints the same usage
+error and exits with status 2 without contacting the player; surrounding whitespace is trimmed,
+so a quoted name with padding reaches the player as the name itself. A built-in, blank,
+colon-bearing, or line-break name is accepted and changes nothing.
 `--add-to-list` needs one non-blank saved list name with no control characters: a
 missing or whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument prints the same usage error and exits

@@ -92,6 +92,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::SaveList,
         Command::SaveListAs("Morning Drive".to_string()),
         Command::SavePreset,
+        Command::SavePresetAs("My Studio".to_string()),
         Command::RemoveSelected,
         Command::PlayAlbum,
         Command::PlayArtist,
@@ -389,6 +390,11 @@ fn each_command_maps_to_its_player_message() {
         Command::SavePreset.message(),
         Message::ToggleSavePreset
     ));
+    let name = "My Studio".to_string();
+    match Command::SavePresetAs(name.clone()).message() {
+        Message::SavePresetAsRemote(selected) => assert_eq!(selected, name),
+        other => panic!("save-preset-as mapped to {other:?}"),
+    }
     assert!(matches!(
         Command::RemoveSelected.message(),
         Message::RemoveSelectedBrowse
@@ -837,6 +843,45 @@ fn a_save_list_as_line_without_a_name_is_refused() {
         Err("unknown command \"save-list-asx\"".to_string())
     );
     assert_eq!(parse_line("save-list"), Ok(Command::SaveList));
+}
+
+// `save-preset-as` takes the whole remainder as the preset name, trimmed, so a
+// name with spaces and punctuation survives; a bare or blank one is refused
+// rather than saving nothing, and a control character would split the line.
+#[test]
+fn a_save_preset_as_line_without_a_name_is_refused() {
+    for line in [
+        "save-preset-as",
+        "save-preset-as   ",
+        "save-preset-as\t\r\n",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("save-preset-as needs a preset name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "save-preset-as My\tStudio",
+        "save-preset-as My\rStudio",
+        "save-preset-as My\u{7f}Studio",
+        "save-preset-as My\0Studio",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("save-preset-as takes a preset name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  save-preset-as  My Studio \n"),
+        Ok(Command::SavePresetAs("My Studio".to_string()))
+    );
+    assert_eq!(
+        parse_line("save-preset-asx"),
+        Err("unknown command \"save-preset-asx\"".to_string())
+    );
+    assert_eq!(parse_line("save-preset"), Ok(Command::SavePreset));
 }
 
 // `eq-preset` takes the whole remainder as the preset name, trimmed, so a
@@ -1558,6 +1603,13 @@ fn an_accepted_reply_is_not_a_refusal() {
     );
     assert_eq!(refusal("ok save-list\n", &Command::SaveList), None);
     assert_eq!(refusal("ok save-preset\n", &Command::SavePreset), None);
+    assert_eq!(
+        refusal(
+            "ok save-preset-as My Studio\n",
+            &Command::SavePresetAs("My Studio".to_string())
+        ),
+        None
+    );
     assert_eq!(
         refusal("ok remove-selected\n", &Command::RemoveSelected),
         None
