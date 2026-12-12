@@ -150,6 +150,99 @@ trait method and its impl arm, one handler, one CLI flag with its error text, fo
 assertions plus one four-test UI module, and three documentation updates — a few hundred changed
 lines including tests, comparable to the landed `--play-album` remote command.
 
+### Add the right-clicked saved list's songs to another saved list from its context menu (planned 2026-12-12 by the plan role)
+
+**Goal.** A saved list's `Playlists` row can be played, renamed, moved, and deleted, but copying its
+stored songs into another saved list means opening the list, then using `Add all to list` from the
+resulting Songs view. Add `Add list to list` directly after `Play list` on a saved list's
+`Playlists` row (never on a library playlist row): choosing it opens the `ADD TO LIST` panel
+carrying that saved list's stored song ids in stored order, without opening the list, switching
+view, changing the selection, or starting playback. The panel's existing `Save` then appends those
+ids to the named saved list exactly as its other bulk append routes do, including the mirrored
+Apple Music append.
+
+**Approach.** A saved list's song ids are already in memory, so this is the in-memory twin of
+`Add all to list`, not a fetch path.
+
+- `src/ui/message/context.rs`: add `BrowseContextAction::AddListToList` beside `PlayList`,
+documented as appending the selected saved list's stored songs to another saved list through the
+`ADD TO LIST` panel, drawn only on a saved-list sentinel row, and publishing
+`Message::AddListToListSelected`.
+- `src/ui/handlers/browse/context.rs`: in `context_rows_for`'s `Playlists` branch, after pushing the
+`Play list` row, push `Add list to list` with `BrowseContextAction::AddListToList` when
+`saved_list.is_some()` (the caller passes `None` for a library playlist row, so the read-only
+library integration never draws it), and map the action to `Message::AddListToListSelected` in
+`browse_context_action`. Extend the function's doc comment's Playlists sentence.
+- `src/ui/message.rs`: add `AddListToListSelected` beside `AddAllToListSelected`, documented as
+opening the `ADD TO LIST` panel for the selected saved list's stored ids without changing the view,
+selection, rows, or playback, and as a no-op off `Playlists`, on a library playlist row, with no
+selected row, or for a saved list storing no ids.
+- `src/ui/mod.rs`: dispatch `Message::AddListToListSelected` to
+`handlers::save_list::open_add_list_to_list`.
+- `src/ui/handlers/save_list/append.rs`: add `open_add_list_to_list(player)`: resolve the selected
+row through `selected_saved_list` (the same helper `Rename list` and `Delete list` use), clone that
+saved list's `song_ids` in stored order, return `Task::none()` when the helper yields nothing or the
+list is empty, otherwise open through the existing private `open_add_to_list_for`. It schedules no
+fetch and no Apple Music request, exactly like `open_add_all_to_list`.
+- Tests. `src/ui/tests/browse_context_tests.rs`: in
+`context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist`, expect
+`AddListToList` directly after `PlayList` for every `Some(_)` saved-list action set and its absence
+for `None` and for every other level; add
+`an_add_list_to_list_row_opens_the_panel_for_the_saved_lists_stored_ids`: show `Playlists` with two
+saved lists (source storing two ids), right-press the source sentinel row, choose the action through
+`run_context_action` with `"AddListToListSelected"`, and assert the menu closes, the panel opens
+with both ids in stored order and an empty name box and no note, and the showing view, selection,
+rows, shared `Songs` list, and playback are unchanged. In `src/ui/tests/add_to_list_tests.rs`, add
+`add_list_to_list_submitted_appends_every_source_id_to_the_named_target`: with source
+`["song-a", "song-b"]` and target `["song-d"]`, submit the target name and assert the target
+becomes `["song-d", "song-a", "song-b"]`, the source is unchanged, the target's `Playlists` row
+count follows, and a signed-in mirrored target receives one bulk append carrying both ids; add
+no-op cases off `Playlists`, on a library playlist row, with no selected row, and for an empty saved
+list.
+- Docs. `docs/usage.md`: the `Playlists` sentence and the context-menu paragraph name
+`Add list to list` on a saved list's row, its position after `Play list`, its saved-row-only gate,
+that it opens the append panel with the list's stored ids without opening the list, switching view,
+changing selection, or playing, and that saving appends them to the named list.
+`docs/invariants.md` `## Browse row context menu`: record the row, its label, saved-row-only gate,
+message, in-memory source ids, no-fetch/no-play behavior, and name the new tests beside the existing
+saved-list row tests.
+
+**Files touched.** `src/ui/message/context.rs`, `src/ui/handlers/browse/context.rs`,
+`src/ui/message.rs`, `src/ui/mod.rs`, `src/ui/handlers/save_list/append.rs`,
+`src/ui/tests/browse_context_tests.rs`, `src/ui/tests/add_to_list_tests.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With `Playlists` showing and a saved list's row right-clicked, the menu lists `Add list to list`
+directly after `Play list`; a library playlist row and every other browse level draw no such row.
+- Choosing the row closes the menu and opens `ADD TO LIST` carrying that saved list's stored song
+ids in stored order, with an empty, focused name box and no note; the showing view, selected row,
+showing rows, shared `Songs` list, and playback are unchanged, and opening the row schedules no
+fetch or Apple Music request.
+- Saving a target name appends every captured id to that saved list in that order after its
+existing ids (a duplicate id already in the target adds another copy), the target's `Playlists` row
+count follows, the source saved list and its row are unchanged, and a signed-in mirrored target
+receives one Apple Music bulk append carrying the same ids.
+- The action is a no-op on a library playlist row, off `Playlists`, with no selected row, or for a
+saved list storing no ids: it opens no panel and changes no list, view, selection, or playback.
+- `docs/usage.md` and `docs/invariants.md` name the row, its gate, and its behavior, and `make
+check` passes.
+
+**Dedupe and scope.** Grepped `src`, `docs`, `README.md`, `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`,
+and `BUGS-FIXED.md` for `Add list to list`, `AddListToList`, `add_list_to_list`, and
+`add-list-to-list`: no match, so no existing row, message, or finished plan covers this. The pending
+`--select-row` plan adds a remote selection command, and the waiting group-level add row covers
+`Genres`/`Years`/`Composers`, not a saved list's row. Out of scope: a remote
+`--add-list-to-list` flag, copying a library playlist's songs (that needs its fetch), and any change
+to the existing `Open`, `Play list`, `Rename list`, `Move list up`/`Move list down`, or
+`Delete list` rows.
+
+**Size.** One action variant, one menu row drawn from the existing saved-list selection, one message
+with its dispatch, one in-memory panel opener beside `open_add_all_to_list`, focused context-menu and
+append tests, and two documentation updates — a small change that reuses the panel's existing
+submit and mirroring.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
