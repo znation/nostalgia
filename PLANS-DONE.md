@@ -5,6 +5,64 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the extra-argument-after-a-remote-flag test out of `src/cli/tests.rs` into a focused `extra_arguments.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/cli/tests.rs` (2,478 lines) holds one test of about 703 lines:
+`an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized` runs `run(...)` 100
+times to pin that a trailing token after every remote flag becomes
+`CliAction::ExtraArgument` naming that flag and token, never `CliAction::Unrecognized`.
+Move it verbatim into `src/cli/tests/extra_arguments.rs`, so the file shrinks by more
+than a quarter and the one-assertion-per-flag checks read on their own. No production
+code and no test-body change.
+
+**Approach and files.**
+
+- `src/cli/tests.rs`: cut the one contiguous block from the `#[test]` attribute
+  immediately above `fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`
+  through that function's closing brace. The block is immediately followed by the
+  `#[test]` attribute above `fn volume_argument_text_names_the_rule_and_the_typed_value`.
+  The function contains no nested helper and no `let` binding: every statement is an
+  `assert_eq!(run(&[…]), CliAction::ExtraArgument { … })` using only `run`,
+  `CliAction`, `.into()`, and string literals.
+- `src/cli/tests.rs`: register `mod extra_arguments;` after the file's `use super::*;`
+  line and before `fn run`.
+- New `src/cli/tests/extra_arguments.rs`: a `//!` doc naming the coverage (a trailing
+  token after a remote flag is an extra argument, not an unrecognized flag), then
+  `use super::*;` — which makes the parent test module's private `run` and its
+  `CliAction` binding visible — followed by the moved `#[test]` block verbatim in source
+  order. The new module needs no fixture or import of its own.
+- `docs/invariants.md`: no change. It pins this test nowhere; its only cli parse pin is
+  `a_second_argument_is_extra_not_unrecognized` (in `src/cli/tests.rs`). Repo hygiene
+  still passes because every pinned test keeps naming the file that defines it.
+
+**Files touched.** `src/cli/tests.rs`, `src/cli/tests/extra_arguments.rs`, and
+`PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/cli/tests.rs` defines no
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`, and
+  `src/cli/tests/extra_arguments.rs` defines it with the same `#[test]` attribute, name,
+  and body; the diff removes nothing else from `tests.rs` beyond the moved block.
+- Test discovery lists the test under `cli::tests::extra_arguments`;
+  `make test-one TEST=extra_arguments` runs it and passes; the suite stays green.
+- Behavior is unchanged: `run(&["--rename-preset", "Fuzz Supreme", "extra"])` yields
+  `CliAction::ExtraArgument { flag: "--rename-preset", extra: "extra" }`, a trailing
+  token after each of the other remote flags yields `ExtraArgument` with that flag and
+  token rather than `Unrecognized`, and the test's last case is still
+  `run(&["--dismiss", "now"])`.
+- `make check` exits 0.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/cli/` for the test name and `extra_arguments`:
+`PLANS-DONE.md` records past features that *appended* flag cases to this test; no entry
+moves it, and no `extra_arguments` module exists. Out of scope: splitting the test into
+per-flag tests (a restructure, not a verbatim move), the other `src/cli/tests.rs`
+helpers, and production parse code.
+
+**Size.** One 703-line test moved verbatim, one module registration, one module doc — no
+production code, no test logic, and no documentation pins.
+
 ### Move the remainder-valued command refusal tests out of `src/ipc/tests.rs` into a focused `remainder_commands.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ipc/tests.rs` (2,750 lines) mixes the wire codec's round-trip tests, the
