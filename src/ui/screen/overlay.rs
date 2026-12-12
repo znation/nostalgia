@@ -155,12 +155,18 @@ pub(super) fn apply_overlays<'a>(
                     can_move_down: in_order && index + 1 < player.saved_playlists.len(),
                 }
             });
+        let row_move = if saved_list.is_some() {
+            None
+        } else {
+            crate::ui::handlers::browse::context::row_move_actions(player)
+        };
         return views::view_browse_context_overlay(
             base,
             &player.current_view,
             saved_list,
             !player.saved_playlists.is_empty(),
             crate::ui::handlers::browse::context::play_next_matches_selection(player),
+            row_move,
         );
     }
     if player.jump_file_visible {

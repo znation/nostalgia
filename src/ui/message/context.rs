@@ -6,8 +6,9 @@
 //! level, like the Sort panel's rows and [`super::SortField`].
 
 /// A row of the browse context menu, and the action it stands for. Each action
-/// is an operation the browse view already offers elsewhere; the menu only
-/// reaches it from a row.
+/// is an operation the browse view already offers elsewhere — including the
+/// four row moves Alt+Up, Alt+Down, Alt+Shift+Up, Alt+Shift+Down, and the remote
+/// `move-row-*` commands publish; the menu only reaches it from a row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BrowseContextAction {
     /// Open the row the menu was opened on: the same step a second left press
@@ -59,6 +60,27 @@ pub(crate) enum BrowseContextAction {
     /// row's song id and appends it to a saved list by name. Only drawn on a
     /// song level while at least one saved list exists.
     AddToList,
+    /// Move the selected row one place up: publishes
+    /// [`super::Message::MoveSelectedRowUp`], the same message Alt+Up and the
+    /// remote `move-row-up` command send. Drawn only when an earlier row
+    /// exists.
+    MoveRowUp,
+    /// Move the selected row one place down: publishes
+    /// [`super::Message::MoveSelectedRowDown`], the same message Alt+Down and
+    /// the remote `move-row-down` command send. Drawn only when a later row
+    /// exists.
+    MoveRowDown,
+    /// Move the selected row to the first row: publishes
+    /// [`super::Message::MoveSelectedRowToTop`], the same message Alt+Shift+Up
+    /// and the remote `move-row-to-top` command send. Drawn only when the row
+    /// is more than one place from the top, so it never repeats `MoveRowUp`.
+    MoveRowToTop,
+    /// Move the selected row to the last row: publishes
+    /// [`super::Message::MoveSelectedRowToBottom`], the same message
+    /// Alt+Shift+Down and the remote `move-row-to-bottom` command send. Drawn
+    /// only when the row is more than one place from the bottom, so it never
+    /// repeats `MoveRowDown`.
+    MoveRowToBottom,
     /// Refetch the showing level — its `Reload` button.
     Reload,
 }

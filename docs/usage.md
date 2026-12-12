@@ -210,7 +210,7 @@ follows the ordinary rule. `Save list` appears on all three song lists (`Songs`,
 `All Songs`, and `Recently Played`), while `Remove`, `Clear`, and `Remove duplicates` remain
 the shared `Songs` list's alone, and no other level draws them. When at least one saved list exists, `Add to list` follows
 `Save list` on those same three song levels and opens the append panel described below; with no
-saved list the row is absent, so the menu never offers an append with nowhere to go. The Playlists level also offers `Rename list`, `Move list up`, `Move list down`, and `Delete
+saved list the row is absent, so the menu never offers an append with nowhere to go. The selected row itself also offers `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom` between `Add to list` and `Sort`: each row appears only when that move would change the row order, so a to-edge row is absent when the one-place row already reaches the same edge. Choosing one closes the menu and moves the selected row exactly like Alt+Up, Alt+Down, Alt+Shift+Up, or Alt+Shift+Down — one-shot and local to the showing list, keeping the row selected and revealed, reordering no other list, and leaving the view, search, playback, and settings unchanged. The Playlists level also offers `Rename list`, `Move list up`, `Move list down`, and `Delete
 list` on a saved list's row — one of the saved lists below the library's playlists — and not on a
 library playlist row: `Rename list` opens the naming panel prefilled with that list's stored name,
 `Move list up` and `Move list down` swap it with the neighbouring saved list in stored order,
@@ -218,11 +218,11 @@ keep it selected, and persist the new order, while `Delete list` closes the menu
 exactly that saved list and its Playlists row and persists the shortened list; the move rows are
 absent at the first and last saved list, with a lone saved list, and while the Playlists rows are
 sorted, reversed, shuffled, or row-moved. None of these sends anything to Apple Music, and a row
-whose list is not saved locally is offered none of them. Choosing a row closes the menu and does exactly what pressing that
+whose list is not saved locally is offered none of them; a saved list's row keeps its `Move list up`/`Move list down` rows and draws none of the generic row moves. Choosing a row closes the menu and does exactly what pressing that
 button does — `Open` opens the row you right-clicked (playing the song on a song list, drilling in
 elsewhere), `File info` opens the File info panel for that row's song with playback unchanged,
 `Sort` opens the Sort panel over the same list without reordering anything, `Save list` opens the
-naming panel, `Add to list` opens the append panel, `Rename list` opens that panel prefilled with the saved list's name, `Move list up` and `Move list down` swap the saved list with its stored neighbour, `Delete list`
+naming panel, `Add to list` opens the append panel, `Rename list` opens that panel prefilled with the saved list's name, `Move list up` and `Move list down` swap the saved list with its stored neighbour, `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom` move the selected row like their Alt chords, `Delete list`
 removes that saved list and its row, `Remove` drops the right-clicked row, `Clear` empties the list, `Remove duplicates` keeps the first copy of each song, `Reload`
 refetches the library and returns to Artists — and each action keeps its own rules, so `Save list` over
 a loading list opens nothing. The right press itself plays and fetches nothing and changes no view: it

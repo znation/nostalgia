@@ -9,6 +9,7 @@
 
 use iced::Task;
 
+use crate::ui::browse::BrowseList;
 use crate::ui::message::{BrowseContextAction, BrowseContextRow};
 use crate::ui::{CurrentView, Message, PlayNext, WinampPlayer};
 
@@ -36,6 +37,60 @@ pub(in crate::ui) struct SavedListActions {
     pub can_move_down: bool,
 }
 
+/// The selected browse row's row-move rows: each flag is true when that move
+/// would change the row order, so the menu draws only a row that does
+/// something. A one-place move is offered whenever a neighbour exists; a
+/// to-edge move only when the row is more than one place from that edge,
+/// because otherwise the one-place row already covers the same move.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::ui) struct RowMoveActions {
+    /// The selected row has an earlier row to move above.
+    pub can_move_up: bool,
+    /// The selected row has a later row to move below.
+    pub can_move_down: bool,
+    /// The selected row has at least two earlier rows to move above.
+    pub can_move_to_top: bool,
+    /// The selected row has at least two later rows to move below.
+    pub can_move_to_bottom: bool,
+}
+
+/// Reads `list`'s selected row and row count for the context menu's row-move
+/// rows, without cloning the list. `None` while the list is loading or failed,
+/// or when nothing is selected: every row move is a no-op there.
+fn row_move_actions_for<T>(list: &BrowseList<T>) -> Option<RowMoveActions> {
+    if list.loading || list.error.is_some() {
+        return None;
+    }
+    let index = list.selected()?;
+    let len = list.items.len();
+    Some(RowMoveActions {
+        can_move_up: index > 0,
+        can_move_down: index + 1 < len,
+        can_move_to_top: index > 1,
+        can_move_to_bottom: index + 2 < len,
+    })
+}
+
+/// The showing list's row-move rows for the context menu, or `None` when the
+/// list is loading, failed, or has no selected row. The match mirrors
+/// `showing_list`'s view-to-list mapping, so the menu reads exactly the list
+/// the Alt chords and the remote `move-row-*` commands move.
+pub(in crate::ui) fn row_move_actions(player: &WinampPlayer) -> Option<RowMoveActions> {
+    match player.current_view {
+        CurrentView::Artists => row_move_actions_for(&player.artists),
+        CurrentView::Albums => row_move_actions_for(&player.albums),
+        CurrentView::Songs => row_move_actions_for(&player.songs),
+        CurrentView::AllSongs => row_move_actions_for(&player.all_songs),
+        CurrentView::AllAlbums => row_move_actions_for(&player.all_albums),
+        CurrentView::RecentlyAdded => row_move_actions_for(&player.recently_added),
+        CurrentView::RecentlyPlayed => row_move_actions_for(&player.recently_played),
+        CurrentView::Playlists => row_move_actions_for(&player.playlists),
+        CurrentView::Genres => row_move_actions_for(&player.genres),
+        CurrentView::Years => row_move_actions_for(&player.years),
+        CurrentView::Composers => row_move_actions_for(&player.composers),
+    }
+}
+
 /// The context menu's rows for the browse level `view`: `Open` and `Reload` on
 /// every level, plus the edits that only make sense on the list the user can
 /// reorder or empty. The song lists also get `File info` for the row the menu
@@ -54,14 +109,19 @@ pub(in crate::ui) struct SavedListActions {
 /// `Rename list` and `Delete list` between `Open` and `Sort`, and draws
 /// `Move list up` after `Rename list` or `Move list down` before `Delete list`
 /// according to its flags; a library playlist row never draws any of them,
-/// because the library integration is read-only. Pure, and shared with the
-/// view, so the panel draws exactly the actions the handler runs for the
-/// showing level.
+/// because the library integration is read-only. The selected row's
+/// `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom`
+/// follow `Add to list` and precede `Sort` when `row_move` offers them; the
+/// caller passes `None` for a saved-list sentinel row, so its persistent
+/// `Move list up`/`Move list down` rows never share the menu with the generic
+/// row moves. Pure, and shared with the view, so the panel draws exactly the
+/// actions the handler runs for the showing level.
 pub(in crate::ui) fn context_rows_for(
     view: &CurrentView,
     saved_list: Option<SavedListActions>,
     saved_lists_exist: bool,
     queued_here: bool,
+    row_move: Option<RowMoveActions>,
 ) -> Vec<BrowseContextRow> {
     let songs_level = matches!(view, CurrentView::Songs);
     let mut rows = vec![BrowseContextRow {
@@ -125,6 +185,32 @@ pub(in crate::ui) fn context_rows_for(
             label: "Delete list",
             action: BrowseContextAction::DeleteList,
         });
+    }
+    if let Some(row_move) = row_move {
+        if row_move.can_move_up {
+            rows.push(BrowseContextRow {
+                label: "Move row up",
+                action: BrowseContextAction::MoveRowUp,
+            });
+        }
+        if row_move.can_move_down {
+            rows.push(BrowseContextRow {
+                label: "Move row down",
+                action: BrowseContextAction::MoveRowDown,
+            });
+        }
+        if row_move.can_move_to_top {
+            rows.push(BrowseContextRow {
+                label: "Move row to top",
+                action: BrowseContextAction::MoveRowToTop,
+            });
+        }
+        if row_move.can_move_to_bottom {
+            rows.push(BrowseContextRow {
+                label: "Move row to bottom",
+                action: BrowseContextAction::MoveRowToBottom,
+            });
+        }
     }
     rows.push(BrowseContextRow {
         label: "Sort",
@@ -211,6 +297,10 @@ pub(in crate::ui) fn browse_context_action(
         BrowseContextAction::Sort => Message::ToggleSortMenu,
         BrowseContextAction::SaveList => Message::ToggleSaveList,
         BrowseContextAction::AddToList => Message::AddToListSelected,
+        BrowseContextAction::MoveRowUp => Message::MoveSelectedRowUp,
+        BrowseContextAction::MoveRowDown => Message::MoveSelectedRowDown,
+        BrowseContextAction::MoveRowToTop => Message::MoveSelectedRowToTop,
+        BrowseContextAction::MoveRowToBottom => Message::MoveSelectedRowToBottom,
         BrowseContextAction::Reload => Message::ReloadLibrary,
     };
     Task::done(message)

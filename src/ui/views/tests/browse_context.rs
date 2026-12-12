@@ -1,6 +1,6 @@
 use super::super::browse_context::HEADING;
 use super::*;
-use crate::ui::handlers::browse::context::{SavedListActions, context_rows_for};
+use crate::ui::handlers::browse::context::{RowMoveActions, SavedListActions, context_rows_for};
 
 /// The context menu over a blank full-space base for the browse level `view`,
 /// laid out against the same window limits as the root view.
@@ -15,6 +15,7 @@ fn context_element_with_actions(
         saved_list,
         saved_lists_exist,
         false,
+        None,
     )
 }
 
@@ -42,7 +43,7 @@ fn expected_labels_with_actions(
     saved_list: Option<SavedListActions>,
     saved_lists_exist: bool,
 ) -> Vec<&'static str> {
-    context_rows_for(view, saved_list, saved_lists_exist, false)
+    context_rows_for(view, saved_list, saved_lists_exist, false, None)
         .into_iter()
         .map(|row| row.label)
         .collect()
@@ -239,9 +240,80 @@ fn move_rows_draw_only_for_a_side_with_a_stored_neighbour() {
 }
 
 #[test]
+fn row_move_rows_draw_between_add_to_list_and_sort_and_fit_the_window() {
+    let renderer = layout_capture::headless_renderer();
+    let all_row_moves = RowMoveActions {
+        can_move_up: true,
+        can_move_down: true,
+        can_move_to_top: true,
+        can_move_to_bottom: true,
+    };
+    let move_labels = [
+        "Move row up",
+        "Move row down",
+        "Move row to top",
+        "Move row to bottom",
+    ];
+    for view in [
+        CurrentView::Songs,
+        CurrentView::Artists,
+        CurrentView::Albums,
+        CurrentView::AllSongs,
+        CurrentView::Playlists,
+        CurrentView::Genres,
+        CurrentView::Years,
+        CurrentView::Composers,
+        CurrentView::AllAlbums,
+        CurrentView::RecentlyAdded,
+        CurrentView::RecentlyPlayed,
+    ] {
+        let labels: Vec<&'static str> =
+            context_rows_for(&view, None, true, false, Some(all_row_moves))
+                .into_iter()
+                .map(|row| row.label)
+                .collect();
+        let first_move = labels
+            .iter()
+            .position(|label| move_labels.contains(label))
+            .unwrap_or_else(|| panic!("{view:?} must draw the row moves: {labels:?}"));
+        assert_eq!(
+            labels[first_move..first_move + move_labels.len()].to_vec(),
+            move_labels,
+            "{view:?} must draw the four row moves in order: {labels:?}"
+        );
+        let sort = labels
+            .iter()
+            .position(|label| *label == "Sort")
+            .unwrap_or_else(|| panic!("{view:?} must draw Sort"));
+        assert_eq!(first_move + move_labels.len(), sort, "{view:?}");
+        if let Some(add) = labels.iter().position(|label| *label == "Add to list") {
+            assert_eq!(add + 1, first_move, "{view:?}");
+        }
+
+        let mut element = super::super::view_browse_context_overlay(
+            fill_base(),
+            &view,
+            None,
+            true,
+            false,
+            Some(all_row_moves),
+        );
+        let capture = layout_capture::capture_text_in_window(&mut element, &renderer);
+        assert_eq!(capture.size(), iced::Size::new(1024.0, 768.0));
+        for label in labels.iter().copied().chain(["Close"]) {
+            let bounds = capture.find(label);
+            assert!(
+                bounds.y >= 0.0 && bounds.height > 0.0 && bounds.y + bounds.height <= 768.0,
+                "{view:?}'s {label:?} must draw inside the 1024×768 window: {bounds:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn context_rows_publish_their_action_and_close_from_close_and_backdrop() {
     let mut renderer = layout_capture::headless_renderer();
-    for row in context_rows_for(&CurrentView::Songs, None, false, false) {
+    for row in context_rows_for(&CurrentView::Songs, None, false, false, None) {
         let mut element = context_element(&CurrentView::Songs, false, false);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let point = capture.find(row.label);
@@ -373,7 +445,7 @@ fn play_next_draws_after_file_info_on_song_levels_and_flips_to_cancel() {
             "{view:?} must draw Play next directly after File info: {labels:?}"
         );
         let mut element =
-            super::super::view_browse_context_overlay(fill_base(), &view, None, false, true);
+            super::super::view_browse_context_overlay(fill_base(), &view, None, false, true, None);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let texts: Vec<&str> = capture.texts().collect();
         assert_eq!(
@@ -407,7 +479,7 @@ fn play_next_draws_after_file_info_on_song_levels_and_flips_to_cancel() {
             "{view:?} must draw no Play next row: {labels:?}"
         );
         let mut element =
-            super::super::view_browse_context_overlay(fill_base(), &view, None, false, true);
+            super::super::view_browse_context_overlay(fill_base(), &view, None, false, true, None);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         assert!(
             !capture.texts().any(|text| text == "Cancel play next"),

@@ -32,7 +32,12 @@ pub(in crate::ui) const HEADING: &str = "BROWSE";
 /// `Save list`; with no saved lists the row is absent, so the menu never
 /// draws an append with nowhere to go. `queued_here` labels the song levels'
 /// `Play next` row `Cancel play next` when the selected row is already
-/// queued, so the same row toggles the queue off. Like
+/// queued, so the same row toggles the queue off. `row_move` draws the selected
+/// row's `Move row up`, `Move row down`, `Move row to top`, and `Move row to
+/// bottom` between `Add to list` and `Sort` for the moves that would change
+/// the order; the caller passes `None` for a saved-list sentinel row so its
+/// `Move list up`/`Move list down` rows keep the menu's only move vocabulary.
+/// Like
 /// the Sort panel the menu maps `base` to [`Message::Ignored`], so a covered
 /// control cannot act behind it.
 pub fn view_browse_context_overlay<'a>(
@@ -41,6 +46,7 @@ pub fn view_browse_context_overlay<'a>(
     saved_list: Option<handlers::browse::context::SavedListActions>,
     saved_lists_exist: bool,
     queued_here: bool,
+    row_move: Option<handlers::browse::context::RowMoveActions>,
 ) -> Element<'a, Message> {
     // The menu keeps the Sort panel's tighter 8-px row spacing rather than the
     // naming panels' 10-px body, so it starts from a bare Column and shares
@@ -54,6 +60,7 @@ pub fn view_browse_context_overlay<'a>(
         saved_list,
         saved_lists_exist,
         queued_here,
+        row_move,
     ) {
         content = content.push(labeled_button(label, Message::BrowseContextAction(action)));
     }

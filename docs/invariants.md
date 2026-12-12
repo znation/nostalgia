@@ -659,7 +659,8 @@ that changes the selection reveals the row like the one-place move.
 in `src/ui/shortcuts.rs`.
 `BrowseList::reverse_rows` and the shared `BrowseList::apply_reorder` in
 `src/ui/browse/ordering.rs`, `browse::ordering::reverse_browse` in `src/ui/handlers/browse/ordering.rs` (routed from
-`Message::ReverseBrowse`), `BrowseList::shuffle_rows` and `browse::ordering::shuffled_order` (seeded by
+`Message::ReverseBrowse`), and the four row-move messages' browse context menu rows through
+`browse::context::browse_context_action` and `row_move_actions`; `BrowseList::shuffle_rows` and `browse::ordering::shuffled_order` (seeded by
 `transport::shuffle_roll`) with `browse::ordering::randomize_browse` (routed from `Message::RandomizeBrowse`),
 the Ctrl+R and Ctrl+Shift+R arms of `shortcut`, and `shortcuts::playlist_sort_shortcut`
 (Ctrl+Shift+1), both in `src/ui/shortcuts.rs`. `BrowseList::sort_rows_by_text` in `src/ui/browse/ordering.rs`
@@ -920,7 +921,17 @@ shared **Songs** buffer, the same `CurrentView::Songs` restriction
 browse button row's own buttons, with `Remove duplicates` drawn directly after `Clear`. `Save list` follows `save_list::can_save_showing_list` and so appears on all three song
 levels. `Add to list` follows `Save list` on those same song levels only while at least one saved
 list exists (`!player.saved_playlists.is_empty()`); with none the row is absent, so the menu never
-offers an append that would find no list. `Rename list`, `Move list up`, `Move list down`, and
+offers an append that would find no list. The selected row's `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom`
+follow `Add to list` and precede `Sort` on every level. `context::row_move_actions` reads the
+showing list through `row_move_actions_for` without cloning it: `None` while the list is loading,
+failed, or has no selected row; otherwise `index > 0` offers `Move row up`, `index + 1 < len`
+offers `Move row down`, `index > 1` offers `Move row to top`, and `index + 2 < len` offers `Move
+row to bottom`, so a to-edge row is omitted when the one-place row already reaches that edge.
+They map to `Message::MoveSelectedRowUp`, `Message::MoveSelectedRowDown`,
+`Message::MoveSelectedRowToTop`, and `Message::MoveSelectedRowToBottom`, the same messages the
+Alt chords and remote `move-row-*` commands publish. `screen::overlay::apply_overlays` passes
+`None` for them when `selected_saved_list` names a saved-list sentinel, so its persistent `Move
+list up`/`Move list down` rows never share the menu with the generic row moves. `Rename list`, `Move list up`, `Move list down`, and
 `Delete list` appear only on the Playlists level when the right-pressed row is a saved list's
 sentinel (`row.id == SAVED_PLAYLIST_ROW_ID`); a library playlist row and every other level draw no
 such row. `screen::overlay::apply_overlays` builds the menu's `SavedListActions` from
@@ -948,7 +959,9 @@ the menu and re-dispatches the message that button publishes — `OpenSelected`,
 `MoveSelectedSavedListUp`, `MoveSelectedSavedListDown`, `ReloadLibrary` — so a
 menu row cannot drift from the button, and each action keeps its own guards (a `Save list` row over a
 loading list opens no panel, a `Clear` row bumps the epoch, an `Open` row dispatches that level's
-artist/album/track/playlist open message). The menu adds no gate of its own: outside the drawn menu
+artist/album/track/playlist open message). The row moves re-dispatch their existing messages, so
+they keep the chord's one-shot, local reorder that bumps only that list's epoch, keeps the moved
+row selected, and leaves the view, search, other lists, playback, and settings unchanged. The menu adds no gate of its own: outside the drawn menu
 the same messages behave the same way. The menu is layout-only and is never persisted.
 
 **Enforced by.** `views::browse::rows::row_button` wraps the row's `Button` in an
@@ -956,7 +969,8 @@ the same messages behave the same way. The menu is layout-only and is never pers
 cached `RowKey` epoch and position; iced only asks a widget that did not capture the event, so the
 left press still reaches the `Button` and the area sees the right press. `handlers::browse::context`
 holds the four arms (`browse_row_context`, `open_browse_context`, `browse_context_action`,
-`close_browse_context`) and `context_rows_for`; `views::browse_context::view_browse_context_overlay` draws the panel through
+`close_browse_context`) and `context_rows_for`; `row_move_actions`, `row_move_actions_for`, and
+`RowMoveActions` supply the selected row's move rows to that list; `views::browse_context::view_browse_context_overlay` draws the panel through
 `views::modal::modal_overlay` and `panel_heading`; `handlers::save_list::delete_selected_saved_list`
 is the `Delete list` row's handler, `handlers::save_list::move_selected_saved_list` is the move
 rows' handler, `handlers::save_list::selected_saved_list` and `BrowseList::in_library_order` feed
@@ -978,6 +992,9 @@ row's handler; `WinampPlayer::browse_context_open` is the flag
 - `open_browse_context_closes_another_panel_before_opening` (in `src/ui/tests/browse_context_tests.rs`)
 - `open_browse_context_restores_a_shaded_window` (in `src/ui/tests/browse_context_tests.rs`)
 - `context_rows_for_lists_each_levels_actions` (in `src/ui/tests/browse_context_tests.rs`)
+- `row_move_rows_follow_the_selection_and_edges` (in `src/ui/tests/browse_context_tests.rs`)
+- `choosing_a_move_row_moves_the_selected_row_like_the_chord` (in `src/ui/tests/browse_context_tests.rs`)
+- `row_move_rows_draw_between_add_to_list_and_sort_and_fit_the_window` (in `src/ui/views/tests/browse_context.rs`)
 - `context_rows_for_offers_list_actions_only_for_a_selected_saved_playlist` (in `src/ui/tests/browse_context_tests.rs`)
 - `move_rows_draw_only_for_a_side_with_a_stored_neighbour` (in `src/ui/views/tests/browse_context.rs`)
 - `a_delete_list_row_removes_the_selected_saved_playlist_and_closes_the_menu` (in `src/ui/tests/browse_context_tests.rs`)
