@@ -37,6 +37,8 @@ use tokio::sync::Mutex;
 
 use crate::audio;
 use crate::music_kit_auth::MusicKitSession;
+use crate::settings::cache::BrowseCache;
+use crate::settings::file_store::FileStore;
 use crate::state::AppState;
 use playback::TransportState;
 use threads::{start_sign_in, startup_token};
@@ -148,6 +150,12 @@ pub struct AppleMusicService {
 /// [`saved_seed_refusal_line`]). A thread the OS refuses to start is logged
 /// rather than aborting the player, which then keeps the sample library (see
 /// [`start_sign_in`]).
+///
+/// The browser-flow branch also clears the offline browse cache beside the
+/// settings file before it starts. That flow can end in a different account
+/// than the cached rows came from, so a later fetch that fails must not serve
+/// the previous account's library as the new one's. A reused saved sign-in
+/// keeps the cache, because it names the same account the rows belong to.
 pub fn init_service(
     state: Arc<Mutex<AppState>>,
     saved_user_token: Option<&str>,
@@ -155,6 +163,7 @@ pub fn init_service(
     let output = audio::audio_with_fallback(|| {
         audio::RodioOutput::new().map(|output| Arc::new(output) as Arc<dyn audio::AudioOutput>)
     });
+    let browse_cache = BrowseCache::beside_settings(FileStore::environment_path().as_deref());
     init_service_with(
         state,
         output,
@@ -162,13 +171,14 @@ pub fn init_service(
         std::env::var("APPLE_MUSIC_DEVELOPER_TOKEN"),
         saved_user_token,
         start_sign_in,
+        &browse_cache,
     )
 }
 
 /// [`init_service`] with the audio backend, the reporter, the environment read,
-/// and the sign-in starter injected, so a test records the skip, reuse, and
-/// saved-sign-in-refusal lines the startup wiring raises without touching the
-/// process environment or opening a browser.
+/// the sign-in starter, and the browse cache injected, so a test records the
+/// skip, reuse, and saved-sign-in-refusal lines the startup wiring raises
+/// without touching the process environment or opening a browser.
 fn init_service_with(
     state: Arc<Mutex<AppState>>,
     audio: Arc<dyn audio::AudioOutput>,
@@ -176,6 +186,7 @@ fn init_service_with(
     developer_token: Result<String, std::env::VarError>,
     saved_user_token: Option<&str>,
     start: impl FnOnce(AppleMusicService, String),
+    browse_cache: &BrowseCache,
 ) -> AppleMusicService {
     let service = AppleMusicService::with_reporter(
         state,
@@ -205,6 +216,11 @@ fn init_service_with(
             Err(error) => service.report(ReportChannel::Stdout, saved_seed_refusal_line(&error)),
         }
     }
+    // This flow can end in a different account than the cached rows came
+    // from; drop them before it starts, exactly as the panel's `Sign in
+    // again` flow does. The saved-token reseed above returns early, because
+    // its token names the same account the cache belongs to.
+    browse_cache.clear();
     start(service.clone(), developer_token);
     service
 }

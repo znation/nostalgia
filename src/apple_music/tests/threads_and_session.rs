@@ -539,6 +539,92 @@ async fn a_sign_in_thread_that_cannot_start_is_reported_through_the_reporter_sea
     assert_eq!(observed.session(), Some(rest_session()));
 }
 
+/// A unique private directory for a startup cache test, removed by the caller.
+fn startup_cache_scratch(label: &str) -> std::path::PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let root = std::env::temp_dir().join(format!(
+        "nostalgia-startup-cache-{label}-{}-{nanos}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&root).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(&root, permissions).unwrap();
+    }
+    root
+}
+
+// The startup browser flow is a sign-in flow like the panel's `Sign in again`:
+// it can end in another account than the cached rows came from, so the cache
+// must be gone before the flow starts. The starter asserts that from inside
+// the flow, which is the first moment a session could be stored and a fetch
+// issued under the new account.
+#[test]
+fn the_startup_browser_flow_drops_the_cached_rows_before_it_starts() {
+    let root = startup_cache_scratch("browser-flow");
+    let settings = root.join("settings.ini");
+    let cache = crate::settings::cache::BrowseCache::beside_settings(Some(&settings));
+    let cache_file = root.join(crate::settings::cache::CACHE_FILE_NAME);
+    std::fs::write(&cache_file, "{}").unwrap();
+    let cache_file_at_start = cache_file.clone();
+
+    let service = init_service_with(
+        Arc::new(Mutex::new(AppState::default())),
+        Arc::new(crate::audio::SilentOutput) as Arc<dyn AudioOutput>,
+        Arc::new(RecordingReporter::new()) as Arc<dyn super::Reporter>,
+        Ok("ey1.dev.ey".to_string()),
+        Some("not-a-jwt"),
+        move |service, _developer_token| {
+            assert!(
+                !cache_file_at_start.exists(),
+                "the previous account's cache must be gone before the flow starts"
+            );
+            drop(service);
+        },
+        &cache,
+    );
+
+    assert!(service.session().is_none());
+    assert!(!cache_file.exists(), "the cache file is gone too");
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A reused saved sign-in names the same account the cache belongs to, so the
+// offline rows stay available; the browser starter must not run.
+#[test]
+fn a_reused_saved_sign_in_keeps_the_cached_rows() {
+    let root = startup_cache_scratch("reused");
+    let settings = root.join("settings.ini");
+    let cache = crate::settings::cache::BrowseCache::beside_settings(Some(&settings));
+    let cache_file = root.join(crate::settings::cache::CACHE_FILE_NAME);
+    std::fs::write(&cache_file, "{}").unwrap();
+
+    let service = init_service_with(
+        Arc::new(Mutex::new(AppState::default())),
+        Arc::new(crate::audio::SilentOutput) as Arc<dyn AudioOutput>,
+        Arc::new(RecordingReporter::new()) as Arc<dyn super::Reporter>,
+        Ok("ey1.dev.ey".to_string()),
+        Some("ey1.user.ey"),
+        |_service, _developer_token| {
+            panic!("a reusable saved sign-in must not start the browser flow")
+        },
+        &cache,
+    );
+
+    assert!(service.session().is_some());
+    assert!(
+        cache_file.exists(),
+        "the saved sign-in's cache belongs to the same account and is kept"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // The startup-skip route: the line naming why startup sign-in did not run is
 // recorded through the reporter instead of printed to stdout alone, and the
 // shared state is left exactly as the skip path expects. The environment read
@@ -555,6 +641,7 @@ fn a_skipped_startup_sign_in_names_its_reason_through_the_reporter_seam() {
         Err(std::env::VarError::NotPresent),
         None,
         start_sign_in,
+        &crate::settings::cache::BrowseCache::disabled(),
     );
 
     assert!(service.session().is_none());
@@ -582,6 +669,7 @@ fn a_reused_saved_sign_in_is_reported_through_the_reporter_seam() {
         Ok("ey1.dev.ey".to_string()),
         Some("ey1.user.ey"),
         start_sign_in,
+        &crate::settings::cache::BrowseCache::disabled(),
     );
 
     assert!(service.session().is_some());
@@ -619,6 +707,7 @@ fn an_unreusable_saved_sign_in_is_reported_and_the_browser_flow_still_runs() {
                     .push(developer_token);
                 drop(service);
             },
+            &crate::settings::cache::BrowseCache::disabled(),
         );
 
         assert!(service.session().is_none(), "{saved:?} must not store one");

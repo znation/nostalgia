@@ -452,13 +452,15 @@ alone. The cached Playlists rows
 hold the library's own playlists alone (the saved
 sentinel rows are not cached rows), and derived display data the model types mark `#[serde(skip)]`
 (album counts, album running times) read back zeroed, with the serving store recomposing the
-labels from that shape. A sign-in flow started from the panel
-(`handlers::browse::sign_in::sign_in_again`, the `Sign in`/`Sign in again` rows) clears the cache
+labels from that shape. Every browser sign-in flow clears the cache
 before the flow starts: the flow can end in a different `MusicKit` account than the file's rows
-came from, and a fetch that fails after signing in as
-another account would otherwise serve them as that account's library. The startup saved-token
-reseed does not clear: it stores the session the saved token names, so the cache belongs to the
-same account.
+came from, and a fetch that fails after signing in as another account would otherwise serve them
+as that account's library. That covers the panel's flow
+(`handlers::browse::sign_in::sign_in_again`, the `Sign in`/`Sign in again` rows) and the startup
+flow `apple_music::init_service` runs when no usable saved token exists, which opens the browser
+before `init_ui` attaches the cache. The startup saved-token reseed does not clear: it stores the
+session the saved token names, so the cache belongs to the same account. A launch with
+`APPLE_MUSIC_DEVELOPER_TOKEN` unset or blank starts no flow and keeps the cache too.
 
 **Enforced by.** `crate::settings::cache::BrowseCache` in `src/settings/cache.rs` (the JSON map
 read/rewrite and the bounded regular-file read in `read_cache_file`, best-effort on both sides;
@@ -477,7 +479,9 @@ along with a generic write failure by `cache_write_failure_report`, a clear fail
 `*LoadFailed` handlers call `fail_serving_cache`, which reads the level and either serves it
 through the same store closure the success handler uses — setting `BrowseList::note` in
 `src/ui/browse.rs` — or calls `BrowseList::fail` as before. `handlers::browse::sign_in::sign_in_again`
-calls `BrowseCache::clear` before starting the flow. `init_ui` in `src/ui/mod.rs`
+calls `BrowseCache::clear` before starting the panel's flow; `apple_music::init_service` builds the
+cache beside the environment's settings path and `init_service_with` clears it before starting the
+startup browser flow. `init_ui` in `src/ui/mod.rs`
 attaches the cache to the player beside the settings store; `WinampPlayer::new` leaves it
 disabled, which makes every write and cached serve a no-op. The view reads the note through
 text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each level's footer.
@@ -493,6 +497,8 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_written_level_reads_back_through_the_same_key` (in `src/settings/cache/tests.rs`)
 - `clear_drops_the_file_and_the_in_memory_levels` (in `src/settings/cache/tests.rs`)
 - `a_sign_in_flow_drops_the_previous_accounts_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
+- `the_startup_browser_flow_drops_the_cached_rows_before_it_starts` (in `src/apple_music/tests/threads_and_session.rs`)
+- `a_reused_saved_sign_in_keeps_the_cached_rows` (in `src/apple_music/tests/threads_and_session.rs`)
 - `a_corrupt_cache_file_reads_as_no_cache_and_is_rewritten_on_the_next_write` (in `src/settings/cache/tests.rs`)
 - `read_level_refuses_a_cache_file_larger_than_the_cap` (in `src/settings/cache/tests.rs`)
 - `a_write_over_the_read_cap_is_refused_and_keeps_the_previous_file` (in `src/settings/cache/tests.rs`)
