@@ -999,7 +999,8 @@ be running with an environment this shell does not share — and exits with stat
 A second invocation drives the running player: `nostalgia --play`, `--pause`, `--stop`,
 `--fade-stop`, `--next`, `--prev`, `--next-album`, `--prev-album`, `--first-track`,
 `--last-track`, `--back-10`, `--forward-10`, `--back`, `--reload-library`, `--shade`, `--unshade`,
-`--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
+`--playlist-window`, `--playlist-window-shade`, `--playlist-window-unshade`,
+`--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
 `--eq-auto`, `--eq-bands <db>`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
 `--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--save-preset-as <name>`, `--file-info`, `--set-note <text>`, `--clear-note`,
 `--remove-selected`, `--play-album`, `--play-artist`, `--play-group`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--crop`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
@@ -1130,6 +1131,11 @@ once; the saved volume, balance, and current track are left alone. `shade`/`unsh
 nothing when the window is already in that mode, `playlist-window` and `visualization-window`
 toggle their window exactly like the `PL` button and `Playlist window` row and the
 `Visualization window` row — opening at the remembered position or closing the open window —
+`playlist-window-shade` and `playlist-window-unshade` roll the playlist editor window up or
+restore it and do nothing when it is already in that mode, like the local title bar's `□`, and
+save `playlist_window_shaded` like that control; they neither open nor close the window, and with
+no playlist window open they only set the remembered shade state the next `playlist-window` opens
+with.
 `equalizer` and `library` toggle the same docked main-window sections as the OPTIONS rows: the
 equalizer section like the `EQ` button, the `E` key, and Alt+G, and the library section like its
 OPTIONS row. Their visibility is saved like the local toggles, both do nothing while the window is
@@ -1321,8 +1327,8 @@ as a search, so Back returns to Artists. `catalog-search` does the same through 
 catalog` button, including a signed-out catalog search's sign-in report. Neither command opens a
 panel, restores a shaded window, changes playback, nor is saved. Both keep a query's internal
 spaces and punctuation, so a query with spaces must be one quoted argument.
-`playlist-window`, `visualization-window`, `equalizer`,
-`library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `set-note <text>`, `clear-note`, `preferences`,
+`playlist-window`, `playlist-window-shade`, `playlist-window-unshade`, `visualization-window`,
+`equalizer`, `library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `set-note <text>`, `clear-note`, `preferences`,
 `jump-time`, `jump-file`, `about`, `bookmarks`, `clear-bookmarks`, `clear-search`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
 `autoscroll`, `eq-processing`, `eq-auto`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,

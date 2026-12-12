@@ -808,6 +808,11 @@ pub(crate) enum Message {
     // double-click all publish it. It flips `playlist_window_shaded` and, with
     // an open playlist id, resizes that window to the strip or back.
     TogglePlaylistWindowShade,
+    // The remote-control `playlist-window-shade`/`playlist-window-unshade`
+    // commands: roll the playlist editor window up or restore it, and do
+    // nothing when it is already in that mode. The local control is the
+    // idempotent-unsafe TogglePlaylistWindowShade above.
+    SetPlaylistWindowShade(bool),
     // The playlist editor window's resize grip was pressed: begin the OS
     // resize in its bottom-right corner. `handlers::window::playlist_window_resize_dragged`
     // publishes nothing while no playlist window is open or while it is shaded.

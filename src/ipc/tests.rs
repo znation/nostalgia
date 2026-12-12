@@ -31,6 +31,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::Shade,
         Command::Unshade,
         Command::PlaylistWindow,
+        Command::PlaylistWindowShade,
+        Command::PlaylistWindowUnshade,
         Command::VisualizationWindow,
         Command::EqualizerPanel,
         Command::LibraryPanel,
@@ -209,6 +211,14 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::PlaylistWindow.message(),
         Message::TogglePlaylistWindow
+    ));
+    assert!(matches!(
+        Command::PlaylistWindowShade.message(),
+        Message::SetPlaylistWindowShade(true)
+    ));
+    assert!(matches!(
+        Command::PlaylistWindowUnshade.message(),
+        Message::SetPlaylistWindowShade(false)
     ));
     assert!(matches!(
         Command::VisualizationWindow.message(),

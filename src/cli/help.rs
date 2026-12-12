@@ -12,7 +12,7 @@ Remote control (sent to the running player):
   --next, --prev, --next-album, --prev-album, --first-track, --last-track
   --back-10, --forward-10, --back, --reload-library
   --shade, --unshade
-  --playlist-window, --visualization-window
+  --playlist-window, --playlist-window-shade, --playlist-window-unshade, --visualization-window
   --equalizer, --library
   --eq-processing, --eq-auto, --eq-bands <db>
   --eq-preset <name>, --rename-preset <name>, --delete-preset <name>

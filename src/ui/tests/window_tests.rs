@@ -2120,6 +2120,38 @@ fn toggle_playlist_window_shade_flips_the_flag_and_resizes_only_when_open() {
 }
 
 #[test]
+fn set_playlist_window_shade_is_idempotent() {
+    let (mut player, _state) = test_player();
+    player.playlist_window = Some(iced::window::Id::unique());
+    player.playlist_window_visible = true;
+    assert!(!player.playlist_window_shaded);
+
+    assert_message_schedules_no_work(&mut player, Message::SetPlaylistWindowShade(false));
+    assert!(!player.playlist_window_shaded);
+
+    assert_message_schedules_work(&mut player, Message::SetPlaylistWindowShade(true));
+    assert!(player.playlist_window_shaded);
+
+    assert_message_schedules_no_work(&mut player, Message::SetPlaylistWindowShade(true));
+    assert!(player.playlist_window_shaded);
+
+    assert_message_schedules_work(&mut player, Message::SetPlaylistWindowShade(false));
+    assert!(!player.playlist_window_shaded);
+}
+
+#[test]
+fn set_playlist_window_shade_without_an_open_window_flips_only_the_flag() {
+    let (mut player, _state) = test_player();
+    assert!(player.playlist_window.is_none());
+
+    assert_message_schedules_no_work(&mut player, Message::SetPlaylistWindowShade(true));
+    assert!(player.playlist_window_shaded);
+
+    assert_message_schedules_no_work(&mut player, Message::SetPlaylistWindowShade(false));
+    assert!(!player.playlist_window_shaded);
+}
+
+#[test]
 fn closing_and_reopening_the_playlist_window_keeps_the_shade() {
     let (mut player, _state) = test_player();
     let playlist = iced::window::Id::unique();

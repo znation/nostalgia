@@ -29,6 +29,8 @@ impl Command {
             Self::Shade => "shade".to_string(),
             Self::Unshade => "unshade".to_string(),
             Self::PlaylistWindow => "playlist-window".to_string(),
+            Self::PlaylistWindowShade => "playlist-window-shade".to_string(),
+            Self::PlaylistWindowUnshade => "playlist-window-unshade".to_string(),
             Self::VisualizationWindow => "visualization-window".to_string(),
             Self::EqualizerPanel => "equalizer".to_string(),
             Self::LibraryPanel => "library".to_string(),

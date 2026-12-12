@@ -575,6 +575,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::TogglePlaylistWindowShade => {
             handlers::window::toggle_playlist_window_shade(player)
         }
+        Message::SetPlaylistWindowShade(shaded) => {
+            handlers::window::set_playlist_window_shade(player, shaded)
+        }
         Message::PlaylistWindowResizeDragged => {
             handlers::window::playlist_window_resize_dragged(player)
         }

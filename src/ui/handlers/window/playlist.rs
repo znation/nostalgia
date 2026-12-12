@@ -188,6 +188,22 @@ pub(in crate::ui) fn toggle_playlist_window_shade(player: &mut WinampPlayer) -> 
     }
 }
 
+/// A remote-control playlist shade request: roll the window up when `shaded`
+/// is true, restore it when false, and do nothing when it is already in that
+/// mode. The `playlist-window-shade`/`playlist-window-unshade` commands are
+/// idempotent, unlike the local toggle, so a second shade must not restore the
+/// window.
+pub(in crate::ui) fn set_playlist_window_shade(
+    player: &mut WinampPlayer,
+    shaded: bool,
+) -> Task<Message> {
+    if player.playlist_window_shaded == shaded {
+        Task::none()
+    } else {
+        toggle_playlist_window_shade(player)
+    }
+}
+
 /// The playlist editor window's size while shaded or unshaded: `size` clamped
 /// to at least [`PLAYLIST_WINDOW_SIZE`], or that width at
 /// [`views::SHADED_HEIGHT`] when shaded. Pure, so the resize target is pinned

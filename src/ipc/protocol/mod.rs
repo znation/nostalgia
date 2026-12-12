@@ -75,6 +75,10 @@ pub enum Command {
     Unshade,
     /// Toggle the separate playlist editor window open or closed.
     PlaylistWindow,
+    /// Roll the playlist editor window up into shade mode, idempotently.
+    PlaylistWindowShade,
+    /// Restore a shaded playlist editor window, idempotently.
+    PlaylistWindowUnshade,
     /// Toggle the separate visualization window open or closed.
     VisualizationWindow,
     /// Show or hide the docked equalizer section, like the `EQ` button, the

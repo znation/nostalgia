@@ -121,6 +121,14 @@ fn remote_flags_parse_to_their_commands() {
         CliAction::Remote(Command::PlaylistWindow)
     );
     assert_eq!(
+        run(&["--playlist-window-shade"]),
+        CliAction::Remote(Command::PlaylistWindowShade)
+    );
+    assert_eq!(
+        run(&["--playlist-window-unshade"]),
+        CliAction::Remote(Command::PlaylistWindowUnshade)
+    );
+    assert_eq!(
         run(&["--visualization-window"]),
         CliAction::Remote(Command::VisualizationWindow)
     );
@@ -1410,6 +1418,13 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         run(&["--rename-preset", "Fuzz Supreme", "extra"]),
         CliAction::ExtraArgument {
             flag: "--rename-preset".into(),
+            extra: "extra".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--playlist-window-shade", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--playlist-window-shade".into(),
             extra: "extra".into(),
         }
     );

@@ -67,6 +67,8 @@ impl Command {
             Self::Shade => Message::SetWindowShade(true),
             Self::Unshade => Message::SetWindowShade(false),
             Self::PlaylistWindow => Message::TogglePlaylistWindow,
+            Self::PlaylistWindowShade => Message::SetPlaylistWindowShade(true),
+            Self::PlaylistWindowUnshade => Message::SetPlaylistWindowShade(false),
             Self::VisualizationWindow => Message::ToggleVisualizationWindow,
             Self::EqualizerPanel => Message::ToggleEqualizerPanel,
             Self::LibraryPanel => Message::ToggleLibraryPanel,

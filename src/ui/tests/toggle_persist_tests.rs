@@ -269,6 +269,28 @@ fn toggle_playlist_window_shade_reaches_the_saved_snapshot() {
 }
 
 #[test]
+fn set_playlist_window_shade_saves_only_when_the_state_changes() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let _ = update(&mut player, Message::SetPlaylistWindowShade(true));
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1);
+    assert!(snapshots[0].playlist_window_shaded());
+    assert!(player.playlist_window_shaded);
+
+    let _ = update(&mut player, Message::SetPlaylistWindowShade(true));
+    assert_eq!(store.snapshots().len(), 1);
+
+    let _ = update(&mut player, Message::SetPlaylistWindowShade(false));
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 2);
+    assert!(!snapshots[1].playlist_window_shaded());
+    assert!(!player.playlist_window_shaded);
+}
+
+#[test]
 fn a_playlist_window_resize_reaches_the_saved_snapshot_once() {
     let (mut player, _state) = test_player();
     let store = MemorySettingsStore::default();

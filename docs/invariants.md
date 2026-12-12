@@ -2366,7 +2366,13 @@ docked library, from the same `WinampPlayer` state:
   double-click; `handlers::window::toggle_playlist_window_shade` flips
   `WinampPlayer::playlist_window_shaded` and, while the playlist id is stored, resizes that window
   to `playlist_window_target_size(shaded, playlist_window_size)` — the stored size (never below
-  550×320) unshaded, that width at `views::SHADED_HEIGHT` shaded. The shade batch clears the
+  550×320) unshaded, that width at `views::SHADED_HEIGHT` shaded. The remote
+  `playlist-window-shade`/`playlist-window-unshade` commands map to
+  `Message::SetPlaylistWindowShade`, whose handler
+  `handlers::window::set_playlist_window_shade` returns `Task::none()` when
+  `playlist_window_shaded` already matches the request and otherwise calls the same toggle, so a
+  repeated same-direction command changes nothing while the local `□` still flips both ways. The
+  shade batch clears the
   minimum before resizing and removes resizability after, and the unshade batch resizes before
   restoring the minimum and resizability, so the old 320px minimum cannot clamp the 14px strip.
   While the flag holds, `view_playlist` draws only
@@ -2460,8 +2466,11 @@ through `Message::TogglePlaylistWindow`.
 - `shaded_playlist_window_draws_the_strip_and_no_browse_rows` (in `src/ui/tests/playlist_window_tests.rs`)
 - `playlist_window_target_size_keeps_the_width_and_shades_to_14px` (in `src/ui/tests/window_tests.rs`)
 - `toggle_playlist_window_shade_flips_the_flag_and_resizes_only_when_open` (in `src/ui/tests/window_tests.rs`)
+- `set_playlist_window_shade_is_idempotent` (in `src/ui/tests/window_tests.rs`)
+- `set_playlist_window_shade_without_an_open_window_flips_only_the_flag` (in `src/ui/tests/window_tests.rs`)
 - `closing_and_reopening_the_playlist_window_keeps_the_shade` (in `src/ui/tests/window_tests.rs`)
 - `toggle_playlist_window_shade_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
+- `set_playlist_window_shade_saves_only_when_the_state_changes` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `saved_playlist_window_shade_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `main_window_view_keeps_the_main_title_bar` (in `src/ui/tests/playlist_window_tests.rs`)
 - `playlist_window_drag_schedules_work_only_with_an_open_playlist_id` (in `src/ui/tests/playlist_window_tests.rs`)
@@ -6171,7 +6180,12 @@ socket is resolved, exactly as `--volume` does. The window commands `playlist-wi
 `visualization-window` take no argument; each parses back from its wire line and maps to the
 shared toggle message (`Message::TogglePlaylistWindow`, `Message::ToggleVisualizationWindow`), so
 a remote toggle runs the same path as the local control, and an argument after either is refused
-by the same extra-argument check. The panel commands `equalizer` and `library` follow the same
+by the same extra-argument check. The playlist shade commands `playlist-window-shade` and
+`playlist-window-unshade` take no argument, parse back from their wire lines, and map to
+`Message::SetPlaylistWindowShade(true)` and `Message::SetPlaylistWindowShade(false)`, whose
+handler returns `Task::none()` when the window is already in that mode and otherwise runs the
+local toggle, so the pair is idempotent unlike the local control; an argument after either is
+refused by the same extra-argument check. The panel commands `equalizer` and `library` follow the same
 rule: each takes no argument, parses back from its wire line, and maps to
 `Message::ToggleEqualizerPanel` and `Message::ToggleLibraryPanel`, so a remote toggle runs the
 local handler and persists through the existing snapshot; an argument after either is refused by

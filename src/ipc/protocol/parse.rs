@@ -237,6 +237,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "shade" => Command::Shade,
         "unshade" => Command::Unshade,
         "playlist-window" => Command::PlaylistWindow,
+        "playlist-window-shade" => Command::PlaylistWindowShade,
+        "playlist-window-unshade" => Command::PlaylistWindowUnshade,
         "visualization-window" => Command::VisualizationWindow,
         "equalizer" => Command::EqualizerPanel,
         "library" => Command::LibraryPanel,
