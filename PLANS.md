@@ -154,6 +154,92 @@ their dispatch, one small destination enum replacing the move handler's boolean,
 two wire commands, focused menu/move/IPC/CLI tests, and four documentation updates — the same shape
 as the already-landed `--select-row` plan and small enough for one run.
 
+### Close whichever transient panel is showing from the command line with `--dismiss` (planned 2026-12-12 by the plan role)
+
+**Goal.** A plain or Shift-held Escape press closes whichever transient panel is showing, and
+`Message::EscapePressed` plus `handlers::window::escape_pressed` route that press to
+`WinampPlayer::close_transient_panels`. The remote control can open a panel or the browse context
+menu (`--options`, `--sort-menu`, `--file-info`, `--preferences`, `--jump-time`, `--jump-file`,
+`--about`, `--bookmarks`, `--save-list`, `--save-preset`, `--play-url`, `--open-browse-context`),
+but no command closes one generically: some panels only close by re-sending their own toggle, and
+the browse context menu opened by `--open-browse-context` has no closing command at all. Add
+`nostalgia --dismiss` (wire name `dismiss`), which closes whichever transient panel is showing
+exactly as a plain or Shift-held Escape press does, and is a no-op when none is open. It never
+opens a panel, exits the player, or touches the docked equalizer/library sections or the separate
+playlist and visualization windows.
+
+**Approach.** Add a no-argument `Command::Dismiss` variant beside the other panel commands and
+route it through the existing Escape path rather than a second closer, so the key and the remote
+command cannot drift. No new `Message`, handler, or player state is needed.
+
+**Files touched.**
+
+- `src/ipc/protocol/mod.rs`: `Command::Dismiss`, documented as closing the showing transient
+  panel exactly like Escape and as a no-op with none open.
+- `src/ipc/protocol/line.rs`: `Self::Dismiss => "dismiss".to_string()` in `Command::line`.
+- `src/ipc/protocol/parse.rs`: a `"dismiss" => Command::Dismiss,` arm in `parse_line`; the
+  function's trailing extra-token check then refuses a following argument in the standard form.
+- `src/ipc/protocol/dispatch.rs`: `Self::Dismiss => Message::EscapePressed` in
+  `Command::message`, with a comment naming the shared closer.
+- `src/cli/parse.rs`: `"--dismiss" => CliAction::Remote(Command::Dismiss)` in `parse`'s match.
+- `src/cli/help.rs`: `--dismiss` in `HELP_TEXT`'s remote list.
+- `README.md`: `--dismiss` in the remote-command list in the Usage summary.
+- `docs/usage.md`: `--dismiss` in the `## Remote control` invocation list, plus a clause in that
+  section's per-command prose saying it closes whichever transient panel is showing (including the
+  browse context menu) exactly like Escape, does nothing with none open, and leaves playback,
+  browse state, the docked sections, and the separate windows alone.
+- `docs/invariants.md`: extend `## Transient panel dismissal` (the remote route reaches
+  `close_transient_panels` through the same `Message::EscapePressed`, and is a no-op with no panel
+  open) and `## Command line` (the `dismiss` command takes no argument, parses back from its wire
+  line, and refuses an extra one), and add the new tests to both sections' **Pinned by** lists.
+
+**Tests.**
+
+- `src/ipc/tests.rs`: add `Command::Dismiss` to `every_command_parses_back_from_its_wire_line`,
+  `each_command_maps_to_its_player_message` (`Message::EscapePressed`), and the accepted-reply
+  list next to `open-browse-context`.
+- `src/cli/tests.rs`: `run(&["--dismiss"])` parses to
+  `CliAction::Remote(Command::Dismiss)`, and `run(&["--dismiss", "now"])` is the standard
+  `CliAction::ExtraArgument` naming `--dismiss` and `now`.
+- `src/ui/tests/panels_tests.rs`: a remote-dismiss test that opens Options through
+  `crate::ipc::Command::OptionsMenu.message()`, closes it with
+  `crate::ipc::Command::Dismiss.message()` while asserting no work is scheduled and playback,
+  mixer, and browse state are unchanged, and confirms a second dismiss with nothing open is a
+  no-op.
+- `src/ui/tests/browse_context_tests.rs`: extend the existing close test so the menu re-opened
+  through `crate::ipc::Command::OpenBrowseContext.message()` closes from
+  `crate::ipc::Command::Dismiss.message()`, leaving the selection and view unchanged — the panel no
+  toggle command can close.
+
+**Acceptance criteria.**
+
+- With any one of About, Options, File info, Jump to time, Preferences, Save preset, Save list,
+  Add to list, Play URL, Bookmarks, Sort, Jump to File, or the browse context menu showing,
+  `nostalgia --dismiss` closes it and the panel's own reopen command shows it again on the next
+  run; with none showing it exits 0 and changes nothing.
+- A dismiss closes the browse context menu opened by `--open-browse-context`, leaves the selected
+  row selected, and changes no view, rows, search state, playback, transport, mixer, or saved
+  setting; the docked equalizer and library sections and the separate playlist and visualization
+  windows keep their open state.
+- A dismiss schedules no task and persists nothing: the settings file is unchanged and a relaunch
+  starts with the same preferences.
+- `nostalgia --dismiss now` exits with status 2 and the standard unexpected-argument error naming
+  both `--dismiss` and `now`, before any socket is resolved.
+- `nostalgia --help`, `README.md`, and `docs/usage.md` name `--dismiss`, and the parser/help/wire
+  cross-checks pass; `docs/invariants.md`'s two sections describe the shared route and list the
+  new tests. `make check` passes.
+
+**Dedupe and scope.** Grepped `src`, `docs`, `README.md`, `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`,
+and `BUGS-FIXED.md` for `--dismiss`, `Dismiss`, `Command::Dismiss`, and `dismiss`-named commands:
+no remote command exists, and no planned or finished entry covers one. The waiting
+`--add-current-to-list` and saved-list move plans add saved-list routes only. Out of scope: a
+per-panel close command, any change to Escape's keymap, and any change to the docked sections or
+separate windows; those are not transient panels and Escape does not close them either.
+
+**Size.** One command variant across the protocol's four small tables, one CLI arm, one help line,
+four documentation updates, and focused IPC/CLI/UI tests — smaller than the already-landed
+`--select-row` plan and well within one run.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
