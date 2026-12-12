@@ -3,13 +3,14 @@
 //! output-device pick.
 
 use iced::Element;
-use iced::widget::{Button, Column, Row, Text};
+use iced::widget::{Button, Column, PickList, Row, Text};
 
-use crate::ui::{Message, theme};
+use crate::settings::keymap::ACTIONS;
+use crate::ui::{Message, style, theme};
 
 use super::modal::{modal_overlay, panel_column};
 use super::options::options_row_style;
-use super::{chrome_text_input, labeled_button};
+use super::{PANEL_TEXT_SIZE, chrome_text_input, labeled_button};
 
 /// The fade-length box's widget id, so the panel can focus it on opening.
 pub const PREFERENCES_FADE_INPUT_ID: &str = "nostalgia-preferences-fade";
@@ -33,6 +34,31 @@ pub const PREFERENCES_SKIN_PENDING_NOTE: &str = "Checking the skin pack";
 /// The skin row's note after an accepted or cleared path: the palette is
 /// installed before the first view, so the pick cannot recolor this launch.
 pub const PREFERENCES_SKIN_RESTART_NOTE: &str = "The skin applies at the next launch";
+
+/// The key row's labels and widget id, and its `Set`, `Clear`, `Default`, and
+/// `Reset all` buttons. The pick list lists the settings keymap's [`ACTIONS`]
+/// names; `Current:` shows the selected action's saved or classic binding.
+pub const PREFERENCES_KEY_ACTION_LABEL: &str = "Key action:";
+pub const PREFERENCES_KEY_CURRENT_LABEL: &str = "Current:";
+pub const PREFERENCES_KEY_NEW_LABEL: &str = "New binding:";
+pub const PREFERENCES_KEY_INPUT_ID: &str = "nostalgia-preferences-key";
+pub const PREFERENCES_KEY_PLACEHOLDER: &str = "j or ctrl+j";
+pub const PREFERENCES_KEY_SET_LABEL: &str = "Set";
+pub const PREFERENCES_KEY_CLEAR_LABEL: &str = "Clear";
+pub const PREFERENCES_KEY_DEFAULT_LABEL: &str = "Default";
+pub const PREFERENCES_KEY_RESET_LABEL: &str = "Reset all";
+
+/// The key row's note for an empty `Set`: the `Clear` button is how an action
+/// is unbound, so a blank box binds nothing.
+pub const PREFERENCES_KEY_EMPTY_NOTE: &str = "Type a key";
+
+/// The key row's note for a keysym the settings parser rejects.
+pub const PREFERENCES_KEY_MALFORMED_NOTE: &str =
+    "Enter a keysym (one key with optional ctrl+, shift+, alt+, or logo+)";
+
+/// The start of the key row's note when another saved override already claims
+/// the typed chord; the claiming action's name follows.
+pub const PREFERENCES_KEY_CLAIMED_NOTE: &str = "Already set to";
 
 /// The prefix of the skin row's note when the path cannot be loaded; the
 /// pack's own error text follows it.
@@ -142,6 +168,16 @@ pub struct PreferencesState<'a> {
     pub note: Option<&'a str>,
     /// The skin row's restart or load-failure note, drawn under its box.
     pub skin_note: Option<&'a str>,
+    /// The key row's selected action, one name from the settings keymap's
+    /// `ACTIONS` table. `'static` because it always comes from that table.
+    pub key_action: &'static str,
+    /// The selected action's current binding, drawn after `Current:`: a saved
+    /// keysym, `Unbound`, or the classic `<chord> (default)` label.
+    pub key_binding: String,
+    /// The key row's new-binding box text.
+    pub key_text: &'a str,
+    /// The key row's note after a refused submit, drawn under its buttons.
+    pub key_note: Option<&'a str>,
 }
 
 /// Stacks the transient Preferences panel over `base`.
@@ -153,11 +189,20 @@ pub struct PreferencesState<'a> {
 /// in the skin-file box publishes [`Message::PreferencesSkinSubmitted`], a
 /// device button publishes [`Message::PreferencesDevicePicked`], and the
 /// `Refresh` button beside the device label publishes
-/// [`Message::RefreshPreferencesDevices`]. The boxes
+/// [`Message::RefreshPreferencesDevices`]. The key row's pick list publishes
+/// [`Message::PreferencesKeyActionPicked`], its box publishes
+/// [`Message::PreferencesKeyBindingChanged`] and
+/// [`Message::PreferencesKeyBindingSubmitted`], and its `Set`, `Clear`,
+/// `Default`, and `Reset all` buttons publish the matching key-binding
+/// messages. The boxes
 /// show [`PreferencesState::fade_text`], [`PreferencesState::title_text`], and
 /// [`PreferencesState::skin_text`]; `skin_note` draws under the skin box when
 /// present; a non-empty [`PreferencesState::title_preview`] draws a `Preview:`
-/// line under the token hint; the device row lists `devices` (a `Default`
+/// line under the token hint; the key row lists every `ACTIONS` name, draws
+/// [`PreferencesState::key_binding`] after `Current:`, shows
+/// [`PreferencesState::key_text`] in its box, and draws
+/// [`PreferencesState::key_note`] under its buttons; the device row lists
+/// `devices` (a `Default`
 /// button when the list is empty) with `audio_device` highlighted; and the `note` a refused fade
 /// submit, failed enumeration, refused pick, or pending device switch stored
 /// draws beneath the rows when present. When `signed_in` holds and `signed_out`
@@ -210,6 +255,58 @@ pub fn view_preferences_overlay<'a>(
         ));
     if let Some(skin_note) = state.skin_note {
         content = content.push(Text::new(skin_note).color(theme::text()));
+    }
+    content = content
+        .push(Text::new(PREFERENCES_KEY_ACTION_LABEL).color(theme::text()))
+        .push(
+            PickList::new(
+                ACTIONS
+                    .iter()
+                    .map(|definition| definition.name)
+                    .collect::<Vec<_>>(),
+                Some(state.key_action),
+                Message::PreferencesKeyActionPicked,
+            )
+            .text_size(PANEL_TEXT_SIZE)
+            .font(theme::ui_font())
+            .style(|_theme, status| style::chrome_pick_list_style(status)),
+        )
+        .push(
+            Text::new(format!(
+                "{} {}",
+                PREFERENCES_KEY_CURRENT_LABEL, state.key_binding
+            ))
+            .color(theme::text()),
+        )
+        .push(Text::new(PREFERENCES_KEY_NEW_LABEL).color(theme::text()))
+        .push(chrome_text_input(
+            PREFERENCES_KEY_PLACEHOLDER,
+            state.key_text,
+            PREFERENCES_KEY_INPUT_ID,
+            Message::PreferencesKeyBindingChanged,
+            Message::PreferencesKeyBindingSubmitted,
+        ))
+        .push(
+            Row::new()
+                .push(labeled_button(
+                    PREFERENCES_KEY_SET_LABEL,
+                    Message::PreferencesKeyBindingSubmitted,
+                ))
+                .push(labeled_button(
+                    PREFERENCES_KEY_CLEAR_LABEL,
+                    Message::PreferencesKeyBindingCleared,
+                ))
+                .push(labeled_button(
+                    PREFERENCES_KEY_DEFAULT_LABEL,
+                    Message::PreferencesKeyBindingDefaulted,
+                ))
+                .push(labeled_button(
+                    PREFERENCES_KEY_RESET_LABEL,
+                    Message::PreferencesKeymapReset,
+                )),
+        );
+    if let Some(key_note) = state.key_note {
+        content = content.push(Text::new(key_note).color(theme::text()));
     }
     content = content.push(
         Row::new()

@@ -373,7 +373,7 @@ shows the last one that did succeed. The panel's button row reads `Save`, `Close
 `Delete`, since the remembered URL replaces itself only when a play succeeds. `Close`, a click on
 the backdrop, or Escape closes the panel without
 playing, and opening any other panel closes it too. The OPTIONS menu's `Preferences...` row
-(between `Play URL...` and `File info`) opens a transient `PREFERENCES` panel with four saved
+(between `Play URL...` and `File info`) opens a transient `PREFERENCES` panel with five saved
 settings. Its `Fade out (seconds):` box holds the saved fade-out length (two seconds until you
 change it): type a whole number from 1 to 10 and press Enter to save it — the next Shift+V,
 `Stop with fadeout`, or remote `--fade-out` fades over that many seconds (a remote fade sets the
@@ -399,7 +399,19 @@ large pack is read and decoded; the row shows `Checking the skin pack` while the
 new submit replaces a pending one. A saved or cleared path shows `The skin applies at the next
 launch`, because the palette is installed before the first view. A pack's `pledit.txt` supplies its `Normal`, `Current`,
 and `SelectedBG` row colors and its `NormalBG` list-well fill, so `NormalBG` replaces the base
-skin's pure-black browse and playlist well. The panel's `Output device:` row lists the host's
+skin's pure-black browse and playlist well. The panel's `Key action:` pick list selects one of
+the configurable classic actions from the keyboard table below, `Current:` shows that action's
+binding — a saved keysym, `Unbound` for a saved empty binding, or the classic chord followed by
+`(default)` (an action with two classic chords reads `a or ctrl+a (default)`) — and the `New
+binding:` box takes one keysym. `Set`, or Enter in the box, binds the selected action through the
+same parser the `key-<action>=` settings rows use, so the binding applies to the running window
+at once and is saved as the matching row. A malformed keysym keeps the panel open with
+`Enter a keysym (one key with optional ctrl+, shift+, alt+, or logo+)`, a chord another saved
+override already claims shows `Already set to <action>` naming the action that holds it, and an
+empty `Set` shows `Type a key`; none of them changes the keymap. `Clear` unbinds the action
+(`Unbound`, and nothing answers its old chord), `Default` drops only that action's override and
+restores its classic binding, and `Reset all` drops every override so the whole classic table
+returns. The panel's `Output device:` row lists the host's
 output devices and highlights the saved one; the list is looked up on a background task, so the
 window keeps responding while the backend answers (the row shows `Looking up the output devices;
 the audio backend has not answered yet` until then). Clicking a name routes playback there and
@@ -674,7 +686,8 @@ from a list row and the artist only when the track has one). The skin pack is th
 `skin=<path>` line (also edited through the Preferences panel's `Skin file:` box): a readable
 `.wsz` pack recolors the chrome at launch, and the base skin is used when the path cannot be
 read. The classic keyboard table is editable
-through `key-<action>=<keysym>` lines in the same file (a hand-edit: there is no menu row for it):
+through `key-<action>=<keysym>` lines in the same file, or through the Preferences panel's key
+row, which writes the same lines:
 the action names follow the classic keys — `next`, `previous`, `play`, `pause`, `stop`, `fade-out`,
 `repeat`, `shuffle`, `always-on-top`, `time-display`, `equalizer-panel`, `library-panel`, `preferences`, `jump-file`,
 `play-url`, `save-list`,

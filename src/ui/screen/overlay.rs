@@ -70,6 +70,10 @@ pub(super) fn apply_overlays<'a>(
                     .as_deref()
                     .or(player.preferences_note.as_deref()),
                 skin_note: player.preferences_skin_note.as_deref(),
+                key_action: player.preferences_key_action,
+                key_binding: player.keymap.binding_text(player.preferences_key_action),
+                key_text: &player.preferences_key_text,
+                key_note: player.preferences_key_note.as_deref(),
                 signed_in: player.apple_music_service.session().is_some()
                     && !player.sign_in_pending,
                 signed_out: player.signed_out && !player.sign_in_pending,

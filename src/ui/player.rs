@@ -635,6 +635,21 @@ pub(in crate::ui) struct WinampPlayer {
     /// still the newest check, so a slow earlier check cannot overwrite the
     /// path or note a later check sets. Layout-only and not persisted.
     pub(in crate::ui) preferences_skin_epoch: u64,
+    /// The Preferences key row's selected action: always one name from the
+    /// settings keymap's `ACTIONS` table. Opening the panel seeds the first
+    /// entry, and picking another action clears the box and note. Layout-only
+    /// and not persisted.
+    pub(in crate::ui) preferences_key_action: &'static str,
+    /// The Preferences key row's new-binding box text, cleared when the panel
+    /// opens, when the selected action changes, and after an accepted submit.
+    /// Layout-only and not persisted.
+    pub(in crate::ui) preferences_key_text: String,
+    /// The Preferences key row's inline note after a refused submit (an empty
+    /// box, a malformed keysym, or a chord another override claims), cleared
+    /// when the panel opens, the action changes, the text changes, or a
+    /// binding is accepted, cleared, defaulted, or reset. Layout-only and not
+    /// persisted.
+    pub(in crate::ui) preferences_key_note: Option<String>,
     /// The `.wsz` skin pack path the settings file carries as `skin=`, or
     /// `None` for the base skin. The palette was installed before the first
     /// view, so a pick made in Preferences applies at the next launch; the
@@ -951,6 +966,9 @@ impl WinampPlayer {
             preferences_skin_text: String::new(),
             preferences_skin_note: None,
             preferences_skin_epoch: 0,
+            preferences_key_action: crate::settings::keymap::ACTIONS[0].name,
+            preferences_key_text: String::new(),
+            preferences_key_note: None,
             skin_path: None,
             saved_playlists: Vec::new(),
             saved_playlist_remotes: BTreeMap::new(),

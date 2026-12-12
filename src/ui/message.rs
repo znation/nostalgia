@@ -1002,6 +1002,27 @@ pub(crate) enum Message {
         path: String,
         result: Result<(), crate::skin::SkinError>,
     },
+    // A press on the Preferences key row's action pick list: selects that
+    // configurable action and clears the new-binding box and note. Only a name
+    // from the settings keymap's `ACTIONS` table selects anything.
+    PreferencesKeyActionPicked(&'static str),
+    // A keystroke in the Preferences key row's new-binding box: stores the
+    // typed text and clears the row's note.
+    PreferencesKeyBindingChanged(String),
+    // Enter in the new-binding box or a press on `Set`: binds the selected
+    // action to the typed keysym through the settings parser, applying it to
+    // the running window at once and keeping the panel open with a note on
+    // refusal. An empty box shows the `Type a key` note and binds nothing.
+    PreferencesKeyBindingSubmitted,
+    // A press on the key row's `Clear`: unbinds the selected action with an
+    // empty override, leaving every other action's override alone.
+    PreferencesKeyBindingCleared,
+    // A press on the key row's `Default`: drops the selected action's saved
+    // override, restoring its classic binding and leaving the others alone.
+    PreferencesKeyBindingDefaulted,
+    // A press on the key row's `Reset all`: drops every saved override,
+    // restoring the whole classic table.
+    PreferencesKeymapReset,
     // Plain J: flips the transient Jump to File panel. Opening needs a showing
     // song list (Songs or All Songs), closes every other transient panel, and
     // while shaded first restores the window. The flag is not persisted.

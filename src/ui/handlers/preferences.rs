@@ -18,10 +18,12 @@
 use iced::Task;
 
 use crate::music_error::{AppleMusicError, AppleMusicErrorKind};
+use crate::settings::keymap::{ACTIONS, KeyBindingProblem};
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
 use crate::ui::views::{
     PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_LIST_PENDING_NOTE,
     PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_FADE_INPUT_ID, PREFERENCES_INVALID_NOTE,
+    PREFERENCES_KEY_CLAIMED_NOTE, PREFERENCES_KEY_EMPTY_NOTE, PREFERENCES_KEY_MALFORMED_NOTE,
     PREFERENCES_SIGNED_OUT_NOTE, PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_PENDING_NOTE,
     PREFERENCES_SKIN_RESTART_NOTE, PREFERENCES_TITLE_LINE_BREAK_NOTE,
 };
@@ -57,6 +59,9 @@ pub(in crate::ui) fn toggle_preferences(player: &mut WinampPlayer) -> Task<Messa
     player.preferences_skin_text = player.skin_path.clone().unwrap_or_default();
     player.preferences_note = None;
     player.preferences_skin_note = None;
+    player.preferences_key_action = ACTIONS[0].name;
+    player.preferences_key_text.clear();
+    player.preferences_key_note = None;
     player.preferences_devices.clear();
     player.preferences_device_note = Some(PREFERENCES_DEVICE_LIST_PENDING_NOTE.to_string());
     let devices = request_device_list(player, false);
@@ -358,6 +363,107 @@ pub(in crate::ui) fn preferences_skin_settled(
                 Some(format!("{PREFERENCES_SKIN_FAILURE_NOTE}: {error}"));
         }
     }
+    Task::none()
+}
+
+/// A press on the Preferences key row's action pick list: select a
+/// configurable action. A name outside [`ACTIONS`] changes nothing. A known
+/// pick clears the new-binding box and note, like the other rows' changes.
+pub(in crate::ui) fn preferences_key_action_picked(
+    player: &mut WinampPlayer,
+    action: &'static str,
+) -> Task<Message> {
+    if !player.preferences_open || !ACTIONS.iter().any(|definition| definition.name == action) {
+        return Task::none();
+    }
+    player.preferences_key_action = action;
+    player.preferences_key_text.clear();
+    player.preferences_key_note = None;
+    Task::none()
+}
+
+/// A keystroke in the Preferences key row's new-binding box: store the typed
+/// text and clear the row's note, so the next submit re-asks from a clean
+/// slate.
+pub(in crate::ui) fn preferences_key_binding_changed(
+    player: &mut WinampPlayer,
+    text: String,
+) -> Task<Message> {
+    if !player.preferences_open {
+        return Task::none();
+    }
+    player.preferences_key_text = text;
+    player.preferences_key_note = None;
+    Task::none()
+}
+
+/// Enter in the key row's new-binding box or a press on `Set`: bind the
+/// selected action through [`crate::settings::keymap::Keymap::set`], the same
+/// parser and refusal rules the `key-<action>=` rows use. The change applies
+/// to the running window at once because the shortcut mapper reads
+/// [`WinampPlayer::keymap`]. An empty box binds nothing and shows
+/// [`PREFERENCES_KEY_EMPTY_NOTE`]; a malformed keysym or one another saved
+/// override claims shows the matching note and leaves the map alone. An
+/// accepted binding clears the box and note.
+pub(in crate::ui) fn preferences_key_binding_submitted(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.preferences_open {
+        return Task::none();
+    }
+    let trimmed = player.preferences_key_text.trim();
+    if trimmed.is_empty() {
+        player.preferences_key_note = Some(PREFERENCES_KEY_EMPTY_NOTE.to_string());
+        return Task::none();
+    }
+    match player.keymap.set(player.preferences_key_action, trimmed) {
+        Ok(()) => {
+            player.preferences_key_text.clear();
+            player.preferences_key_note = None;
+        }
+        Err(KeyBindingProblem::AlreadyClaimed { action }) => {
+            player.preferences_key_note = Some(format!("{PREFERENCES_KEY_CLAIMED_NOTE} {action}"));
+        }
+        Err(KeyBindingProblem::MalformedKeysym | KeyBindingProblem::UnknownAction) => {
+            player.preferences_key_note = Some(PREFERENCES_KEY_MALFORMED_NOTE.to_string());
+        }
+    }
+    Task::none()
+}
+
+/// A press on the key row's `Clear`: unbind the selected action with an empty
+/// override, leaving every other action's override untouched, and clear the
+/// box and note.
+pub(in crate::ui) fn preferences_key_binding_cleared(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.preferences_open {
+        return Task::none();
+    }
+    let _ = player.keymap.set(player.preferences_key_action, "");
+    player.preferences_key_text.clear();
+    player.preferences_key_note = None;
+    Task::none()
+}
+
+/// A press on the key row's `Default`: drop the selected action's saved
+/// override, restoring its classic binding and leaving the other overrides
+/// alone, and clear the box and note.
+pub(in crate::ui) fn preferences_key_binding_defaulted(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.preferences_open {
+        return Task::none();
+    }
+    player.keymap.clear_override(player.preferences_key_action);
+    player.preferences_key_text.clear();
+    player.preferences_key_note = None;
+    Task::none()
+}
+
+/// A press on the key row's `Reset all`: drop every saved override, restoring
+/// the whole classic table, and clear the box and note.
+pub(in crate::ui) fn preferences_keymap_reset(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.preferences_open {
+        return Task::none();
+    }
+    player.keymap.clear_overrides();
+    player.preferences_key_text.clear();
+    player.preferences_key_note = None;
     Task::none()
 }
 

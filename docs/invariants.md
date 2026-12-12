@@ -1148,13 +1148,24 @@ stays exactly as before. An unknown action, malformed keysym, or keysym another 
 claims leaves that action with the binding it already had — its classic one unless an earlier
 row moved it — and reports the line, like every other unusable settings value, with the report
 naming which of the three rules it broke (and, for an already-claimed keysym, the action whose
-override holds it). Bindings the
+override holds it). The Preferences panel's key row is a second editor for the same map: its
+`Current:` line renders a saved chord as its canonical keysym, `Unbound` for a saved empty value,
+and `<chord> (default)` for an action with no override (two classic chords joined with `or`);
+`Set` calls `Keymap::set` with the same three refusal rules, `Clear` writes an empty value,
+`Default` calls `Keymap::clear_override`, and `Reset all` calls `Keymap::clear_overrides`. An
+accepted panel change updates the running window's map at once and reaches the settings snapshot
+through the same save point as every other setting. Bindings the
 mapper matches by physical key position (Alt+E, Alt+G,
 Alt+O, Alt+3, Ctrl+Shift+1), the top-row percent digits (`1`–`9` and `0`), keypad digits, media
 keys, and the transient panels' own Up/Down/Enter captures stay fixed.
 
-**Enforced by.** `src/settings/keymap.rs` parses and stores the overrides;
-`shortcuts::message_for_with` in `src/ui/shortcuts.rs` checks saved overrides first, then the
+**Enforced by.** `src/settings/keymap.rs` parses and stores the overrides, and its
+`binding_text`, `clear_override`, and `clear_overrides` helpers render and edit the saved map for
+the Preferences panel; the key-row handlers in `src/ui/handlers/preferences.rs` call
+`Keymap::set` (the same validator) and are reached by the `Message::PreferencesKeyActionPicked`,
+`PreferencesKeyBindingChanged`, `PreferencesKeyBindingSubmitted`,
+`PreferencesKeyBindingCleared`, `PreferencesKeyBindingDefaulted`, and `PreferencesKeymapReset`
+variants; `shortcuts::message_for_with` in `src/ui/shortcuts.rs` checks saved overrides first, then the
 untouched classic defaults, then suppresses a moved action's old defaults before falling through
 to `classic_message_for`. The subscription carries the adopted keymap into its recipe
 (`KeyboardListener` in `src/ui/subscriptions/mod.rs`), and its identity includes the keymap so a
@@ -1167,6 +1178,8 @@ changed table is a new subscription.
 - `a_second_override_for_the_same_keysym_is_rejected` (in `src/settings/keymap.rs`)
 - `set_reports_which_rule_refused_the_binding` (in `src/settings/keymap.rs`)
 - `an_already_claimed_refusal_names_the_claiming_action` (in `src/settings/keymap.rs`)
+- `binding_text_names_a_saved_chord_an_unbind_and_the_classic_default` (in `src/settings/keymap.rs`)
+- `clear_override_restores_one_action_and_clear_overrides_restores_every_action` (in `src/settings/keymap.rs`)
 - `keymap_lines_round_trip_and_report_their_bad_forms` (in `src/settings/tests.rs`)
 - `a_saved_keymap_rebinds_and_unbinds_next_without_changing_the_default_table` (in `src/ui/shortcuts/tests.rs`)
 - `a_saved_visualization_window_chord_replaces_ctrl_shift_e` (in `src/ui/shortcuts/tests.rs`)
@@ -1175,6 +1188,18 @@ changed table is a new subscription.
 - `a_saved_chord_replaces_its_actions_default` (in `src/ui/shortcuts/tests.rs`)
 - `the_keymap_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `saved_keymap_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
+- `toggle_preferences_seeds_the_first_key_action_and_an_empty_box` (in `src/ui/tests/preferences_tests.rs`)
+- `picking_a_key_action_moves_the_row_and_clears_the_box_and_note` (in `src/ui/tests/preferences_tests.rs`)
+- `setting_a_binding_applies_live_and_reaches_the_saved_snapshot` (in `src/ui/tests/preferences_tests.rs`)
+- `an_empty_set_shows_the_type_a_key_note_and_changes_nothing` (in `src/ui/tests/preferences_tests.rs`)
+- `a_malformed_keysym_shows_the_note_and_leaves_the_keymap_alone` (in `src/ui/tests/preferences_tests.rs`)
+- `a_claimed_keysym_names_the_claiming_action_and_changes_nothing` (in `src/ui/tests/preferences_tests.rs`)
+- `clear_unbinds_the_selected_action_and_leaves_the_others_alone` (in `src/ui/tests/preferences_tests.rs`)
+- `default_restores_one_classic_binding_and_keeps_the_other_overrides` (in `src/ui/tests/preferences_tests.rs`)
+- `reset_all_clears_every_override_and_the_next_snapshot` (in `src/ui/tests/preferences_tests.rs`)
+- `an_adopted_saved_binding_seeds_the_current_line` (in `src/ui/tests/preferences_tests.rs`)
+- `key_row_handlers_are_noops_while_the_panel_is_closed` (in `src/ui/tests/preferences_tests.rs`)
+- `preferences_key_row_draws_its_labels_and_buttons_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
 
 **History.** Added with the configurable-keymap plan on 2026-12-11; before it the classic table
 was hardcoded and only the settings file could edit it. The refused-row report was changed on
@@ -1182,6 +1207,9 @@ was hardcoded and only the settings file could edit it. The refused-row report w
 keysym) instead of the generic unusable-value wording. Later that day the already-claimed report
 began naming the action whose override holds the chord, and the refused-row guarantee was
 corrected to say the action keeps the binding it already had (not necessarily its classic one).
+Later that day the Preferences panel gained a key row that edits the same map live: it shows the
+current binding, binds through the same validator, unbinds with `Clear`, restores one action with
+`Default`, and drops every override with `Reset all`.
 
 ## Media keys
 

@@ -650,6 +650,22 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             path,
             result,
         } => handlers::preferences::preferences_skin_settled(player, epoch, path, result),
+        Message::PreferencesKeyActionPicked(action) => {
+            handlers::preferences::preferences_key_action_picked(player, action)
+        }
+        Message::PreferencesKeyBindingChanged(text) => {
+            handlers::preferences::preferences_key_binding_changed(player, text)
+        }
+        Message::PreferencesKeyBindingSubmitted => {
+            handlers::preferences::preferences_key_binding_submitted(player)
+        }
+        Message::PreferencesKeyBindingCleared => {
+            handlers::preferences::preferences_key_binding_cleared(player)
+        }
+        Message::PreferencesKeyBindingDefaulted => {
+            handlers::preferences::preferences_key_binding_defaulted(player)
+        }
+        Message::PreferencesKeymapReset => handlers::preferences::preferences_keymap_reset(player),
         Message::ToggleSavePreset => handlers::save_preset::toggle_save_preset(player),
         Message::SavePresetNameChanged(text) => {
             handlers::save_preset::save_preset_name_changed(player, text)

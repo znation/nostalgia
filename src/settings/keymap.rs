@@ -401,6 +401,41 @@ impl Keymap {
         Ok(())
     }
 
+    /// The label the Preferences panel's `Current:` line shows for `action`:
+    /// a saved chord as its canonical keysym, `Unbound` for a saved empty
+    /// value, and `<chord> (default)` for an action with no override, with
+    /// multiple classic chords joined by ` or `. An action name outside
+    /// [`ACTIONS`] has no binding and reads `Unbound`.
+    pub(crate) fn binding_text(&self, action: &str) -> String {
+        match self.overrides.get(action) {
+            Some(Some(chord)) => chord.to_string(),
+            Some(None) => "Unbound".to_string(),
+            None => match ACTIONS.iter().find(|definition| definition.name == action) {
+                Some(definition) => format!(
+                    "{} (default)",
+                    definition
+                        .defaults
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join(" or ")
+                ),
+                None => "Unbound".to_string(),
+            },
+        }
+    }
+
+    /// Drop one action's saved override, restoring its classic binding and
+    /// leaving every other override in place.
+    pub(crate) fn clear_override(&mut self, action: &str) {
+        self.overrides.remove(action);
+    }
+
+    /// Drop every saved override, restoring the whole classic table.
+    pub(crate) fn clear_overrides(&mut self) {
+        self.overrides.clear();
+    }
+
     /// The saved overrides in action-name order, for the settings writer and
     /// for the mapper's override-first pass.
     pub(crate) fn overrides(&self) -> impl Iterator<Item = (&&'static str, &Option<KeyChord>)> {
@@ -542,6 +577,39 @@ mod tests {
             keymap.set("play", "j"),
             Err(KeyBindingProblem::AlreadyClaimed { action: "next" })
         );
+    }
+
+    #[test]
+    fn binding_text_names_a_saved_chord_an_unbind_and_the_classic_default() {
+        let mut keymap = Keymap::default();
+        assert_eq!(keymap.binding_text("next"), "b (default)");
+        assert_eq!(
+            keymap.binding_text("always-on-top"),
+            "a or ctrl+a (default)"
+        );
+
+        assert!(keymap.set("next", "j").is_ok());
+        assert_eq!(keymap.binding_text("next"), "j");
+
+        assert!(keymap.set("play", "").is_ok());
+        assert_eq!(keymap.binding_text("play"), "Unbound");
+
+        assert_eq!(keymap.binding_text("not-an-action"), "Unbound");
+    }
+
+    #[test]
+    fn clear_override_restores_one_action_and_clear_overrides_restores_every_action() {
+        let mut keymap = Keymap::default();
+        assert!(keymap.set("next", "j").is_ok());
+        assert!(keymap.set("play", "k").is_ok());
+
+        keymap.clear_override("next");
+        assert_eq!(keymap.override_for("next"), None);
+        assert_eq!(keymap.binding_text("play"), "k");
+
+        keymap.clear_overrides();
+        assert!(keymap.overrides().next().is_none());
+        assert_eq!(keymap.binding_text("play"), "x (default)");
     }
 
     #[test]
