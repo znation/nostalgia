@@ -7563,10 +7563,19 @@ status row and the seek bar's scale describe the preview now sounding, not the o
 ended. A preload URL is validated exactly like a play's preview URL before it can reach the
 backend's network fetch; a rejected URL or a closed backend is logged by the UI without touching
 the committed play, and a failed preload download is logged on the worker and dropped, never
-surfaced as a play error. Preloading touches no shared state.
+surfaced as a play error. Preloading touches no shared state. The download runs on a named helper
+thread (`start_preload`), so it never holds the command loop: a `Stop`, `Pause`, `Resume`, volume,
+balance, seek, equalizer, or output-device command issued while it is in flight reaches the player
+at once instead of waiting out `PREVIEW_TIMEOUT` (30 s) on a stalled CDN. Player queries
+(`Position`, `Duration`, `PlaybackFormat`, `Spectrum`, `Finished`) are held until the download
+settles, so they describe the preview a following `Play` installs, as they always waited behind a
+synchronous download. A download superseded while in flight keeps running on its abandoned thread
+only until its own fetch returns; its result channel was dropped with the pending handle, so its
+reply can never install a preview.
 
 **Enforced by.** `audio::player::worker::Command::Preload` and the hold/supersede rules in
-`serve_commands` plus `install_preloaded` and `preload_failure_report` in
+`serve_commands`, with `PendingPreload`, `start_preload`, `settle_finished_preload`, and
+`observes_player`, plus `install_preloaded` and `preload_failure_report` in
 `src/audio/player/worker.rs` (the player factory is device-named and fallible, so a refused
 device stops the previous player and leaves none rather than an unheard swap); `audio::AudioOutput::preload` in `src/audio.rs` defaults to a
 no-op, `RodioOutput::preload` sends the command, and `RodioPlayer`'s format and length cells in
@@ -7586,6 +7595,7 @@ tests can pin the forwarding.
 - `a_preload_superseded_by_a_newer_queued_play_is_dropped` (in `src/audio/tests/worker.rs`)
 - `a_preload_a_mismatched_play_supersedes_is_dropped` (in `src/audio/tests/worker.rs`)
 - `a_stop_drops_a_held_preload` (in `src/audio/tests/worker.rs`)
+- `a_stop_a_pause_and_a_volume_change_are_served_during_a_preload_download` (in `src/audio/tests/worker.rs`)
 - `a_failed_preload_is_dropped_and_the_next_play_downloads_normally` (in `src/audio/tests/worker.rs`)
 - `a_second_append_updates_the_reported_format_and_duration` (in `src/audio/tests/worker.rs`)
 - `preload_failure_report_names_the_url_and_the_cause` (in `src/audio/tests/sources.rs`)

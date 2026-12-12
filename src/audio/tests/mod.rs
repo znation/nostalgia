@@ -41,12 +41,14 @@ use rodio::source::SeekError;
 /// Drives [`run_commands`] with a device-less factory, keeping the existing
 /// command-loop tests' `Fn() -> P` shape: a test that models devices calls
 /// [`run_commands`] directly with the device-named factory.
-fn serve_commands<P, D>(
+fn serve_commands<P, D, F>(
     receiver: mpsc::Receiver<Command>,
     create_player: impl Fn() -> P,
-    fetch: impl Fn(&str) -> Result<D, AppleMusicError>,
+    fetch: F,
 ) where
     P: WorkerPlayer<Preview = D>,
+    D: Send + 'static,
+    F: Fn(&str) -> Result<D, AppleMusicError> + Send + Sync + 'static,
 {
     run_commands(
         receiver,

@@ -1056,25 +1056,33 @@ fn a_preload_superseded_by_a_newer_queued_play_is_dropped() {
     let (players, create_player) = recording_players(&sender, Command::Preload("B".to_string()));
     let fetched = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&fetched);
-    // Queue both advances during the preload's download, so the preload's
-    // own drain finds them queued behind it. The sender clone is dropped
-    // with its use so the channel closes and the loop ends.
-    let queued = Arc::new(Mutex::new(Some(sender.clone())));
-    let queued_for_fetch = Arc::clone(&queued);
+    // Park the preload's download until both advances are queued behind it,
+    // so the worker's drain finds them waiting however the scheduling lands:
+    // the download runs on its own thread now, and a fake that sent them from
+    // inside `fetch` could race the worker taking the first one.
+    let (started, starts) = mpsc::channel();
+    let (release_download, releases) = mpsc::channel::<()>();
+    let started = Arc::new(Mutex::new(started));
+    let releases = Arc::new(Mutex::new(releases));
     let fetch = move |url: &str| -> Result<(), AppleMusicError> {
         seen.lock().unwrap().push(url.to_string());
-        if url == "B"
-            && let Some(queued_sender) = queued_for_fetch.lock().unwrap().take()
-        {
-            queued_sender.send(Command::Play("B".to_string())).unwrap();
-            queued_sender.send(Command::Play("C".to_string())).unwrap();
+        if url == "B" {
+            let _ = started.lock().unwrap().send(());
+            let _ = releases.lock().unwrap().recv();
         }
         Ok(())
     };
 
+    let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
     sender.send(Command::Play("A".to_string())).unwrap();
+    starts
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the preload download must start");
+    sender.send(Command::Play("B".to_string())).unwrap();
+    sender.send(Command::Play("C".to_string())).unwrap();
+    release_download.send(()).unwrap();
     drop(sender);
-    serve_commands(receiver, create_player, fetch);
+    worker.join().unwrap();
 
     assert_eq!(
         fetched.lock().unwrap().as_slice(),
@@ -1142,6 +1150,76 @@ fn a_stop_drops_a_held_preload() {
         players[0].stopped.load(Ordering::SeqCst),
         "the stop must still stop the previous player"
     );
+}
+
+// A preload download runs on a helper thread, so it cannot hold back the
+// transport: a Stop, a Pause, and a volume change issued while a stalled
+// preload is still downloading must reach the audible player at once. They
+// would otherwise wait out the download's whole bound (30s on a stalled CDN),
+// leaving the old preview sounding after the UI already shows it stopped.
+#[test]
+fn a_stop_a_pause_and_a_volume_change_are_served_during_a_preload_download() {
+    let (sender, receiver) = mpsc::channel();
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    let create_player = move || {
+        let player = RecordingPlayer::default();
+        recorded.lock().unwrap().push(player.clone());
+        player
+    };
+    // The preload's download stays parked inside `fetch` until the test
+    // releases it, so every command after it is issued mid-download.
+    let (download_started, starts) = mpsc::channel();
+    let (release_download, releases) = mpsc::channel::<()>();
+    let download_started = Arc::new(Mutex::new(download_started));
+    let releases = Arc::new(Mutex::new(releases));
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        if url == "preloaded" {
+            let _ = download_started.lock().unwrap().send(());
+            let _ = releases.lock().unwrap().recv();
+        }
+        Ok(())
+    };
+    let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    // The reply proves the Play installed before the preload is sent; this
+    // query arrives with no preload pending, so it is answered at once.
+    let (position_reply, position_replies) = mpsc::channel();
+    sender.send(Command::Position(position_reply)).unwrap();
+    position_replies.recv().unwrap();
+
+    sender
+        .send(Command::Preload("preloaded".to_string()))
+        .unwrap();
+    starts
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the preload download must start");
+
+    sender.send(Command::SetVolume(0.25)).unwrap();
+    sender.send(Command::Pause).unwrap();
+    sender.send(Command::Stop).unwrap();
+
+    // A query would be held behind the pending download, so the recording
+    // player is the observation point: wait for the controls to reach it.
+    let applied = || {
+        let players = players.lock().unwrap();
+        *players[0].volume.lock().unwrap() == 0.25
+            && players[0].paused.load(Ordering::SeqCst) == 1
+            && players[0].stopped.load(Ordering::SeqCst)
+    };
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while !applied() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(
+        applied(),
+        "the volume change, pause, and stop must reach the player while the preload downloads"
+    );
+
+    release_download.send(()).unwrap();
+    drop(sender);
+    worker.join().unwrap();
 }
 
 // A failed preload download is logged and dropped, and a later play of the
@@ -1224,9 +1302,9 @@ fn a_failed_preload_install_reports_the_selection_as_ended() {
 }
 
 // Blocks until the worker has finished the preload's download and is holding
-// it: the `Position` query sent beside the preload is answered only after the
-// preload arm completes, so the reply's arrival is a deterministic sync point
-// for the tests that continue sending after the hold.
+// it: a player query sent beside the preload is deferred while the preload is
+// pending and answered once the download settles, so the reply's arrival is a
+// deterministic sync point for the tests that continue sending after the hold.
 fn wait_for_preload(sender: &Sender<Command>) {
     let (reply, replies) = mpsc::channel();
     sender.send(Command::Position(reply)).unwrap();

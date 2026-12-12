@@ -5,6 +5,58 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A Stop, Pause, or volume change is not handled while a preload download is in flight (found by the robustness role 2026-12-12) — fixed 2026-12-12 by the bugfix role
+
+**Symptom.** After a play committed, the UI preloaded the likely successor with
+`Command::Preload`. `serve_commands_with` ran that download inside the worker's own command
+loop, so every command that arrived while it ran waited in the channel: the worker drained and
+acted on them only after `fetch` returned. A stalled CDN held the download for
+`preview::PREVIEW_TIMEOUT` (30 s). In that window the UI had already applied a Stop (the shared
+transport state read stopped) but the current preview kept sounding at its present gain;
+Pause, a volume or balance change, a seek, and an output-device switch were delayed the same
+way. The `SetDevice` arm's restart through `handle_play` and a `Play`'s own download still have
+the same shape (recorded separately under Open); the preload was the clearest fault because
+its work is speculative. The existing post-download supersession kept state consistent — a
+queued `Play` or `Stop` dropped the preview that was just downloaded — but it could not make
+that command take effect any earlier.
+
+**Reproduce.** In `src/audio/tests/worker.rs`, run `serve_commands` on a worker thread with a
+fetch fake that, for the successor URL, signals when it is entered and then blocks on a
+channel. Send `Play("A")` and let it install, send `Preload("B")`, wait for the entered
+signal, send `Stop`, then poll for a few hundred milliseconds for the recording player's
+`stop` call (or for a `Finished` query to answer). It does not happen until the fake is
+released; a worker that serves commands while the download runs would handle the Stop
+immediately.
+
+**Cause.** In `src/audio/player/worker.rs`, the `Command::Preload` arm called `fetch(&url)`
+synchronously and only afterwards called `drain_pending` and checked
+`supersedes_selection`; the loop could not observe the receiver while `fetch` ran, so up to
+30 s of delayed silence on a Stop was possible.
+
+**Fix sketch.** Take preview fetches off the command loop: a named helper thread fetches into
+a one-slot result bound to a preload generation and enqueues a wake command; the worker
+installs or discards that result on wake while still serving Stop/Pause/volume. The same seam
+should cover the `SetDevice` restart and the Play download, which share the root cause. A
+narrow first step that shrinks but does not close the window: drain queued commands before
+starting a preload fetch and skip the fetch when a queued Stop or Play already supersedes it.
+
+**Fix.** A `Preload` now starts its fetch on a named `nostalgia-preload` helper thread
+(`start_preload`) and stores a `PendingPreload` holding the URL and that one download's result
+channel. The loop keeps serving every command while the download runs — `Stop`, `Pause`,
+`Resume`, volume, balance, seeks, equalizer, device enumeration and switch, `Play`, and
+`Preload` — and defers only the player queries (`Position`, `Duration`, `PlaybackFormat`,
+`Spectrum`, `Finished`) until it settles, which is the order a query behind a synchronous
+download always had. A result is applied only while its own handle is still the pending
+download (`settle_finished_preload`), so a reply from a download superseded by a `Play`, a
+`Stop`, or a newer `Preload` is dropped with the handle. Play and device-switch downloads still
+run on the worker thread and still queue the commands behind them; that residual shape is
+recorded as its own Open entry. `docs/invariants.md`'s Preview preload guarantee, Enforced by,
+and Pinned by name the behavior and the new test.
+
+**Validation gap:** no-fake — the existing suite never held a preload download open, so
+confirming the delay needed a fetch fake that blocks on a channel, which no test support
+provided.
+
 ### A re-sign-in leaves the previous account's Albums, Songs, or search rows on screen (found by the security role 2026-12-12) — fixed 2026-12-12 by the bugfix role
 
 **Symptom.** When a browser sign-in replaces the stored `MusicKit` session with a different

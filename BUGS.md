@@ -36,42 +36,28 @@ The re-fire is structural, not chance: `applyStageFixUp` in `src/run/run-stage.t
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
+### A Stop, Pause, or volume change is not handled while a Play or device-switch preview download is in flight (found by the bugfix role 2026-12-12)
 
-### A Stop, Pause, or volume change is not handled while a preload download is in flight (found by the robustness role 2026-12-12)
-
-**Symptom.** After a play commits, the UI preloads the likely successor with
-`Command::Preload`. `serve_commands_with` runs that download inside the worker's own command
-loop, so every command that arrives while it runs waits in the channel: the worker drains and
-acts on them only after `fetch` returns. A stalled CDN holds the download for
-`preview::PREVIEW_TIMEOUT` (30 s). In that window the UI has already applied a Stop (the shared
-transport state reads stopped) but the current preview keeps sounding at its present gain;
-Pause, a volume or balance change, a seek, and an output-device switch are delayed the same
-way. The `SetDevice` arm's restart through `handle_play` and a `Play`'s own download have the
-same shape; the preload is the clearest fault because its work is speculative. The existing
-post-download supersession keeps state consistent — a queued `Play` or `Stop` drops the
-preview that was just downloaded — but it cannot make that command take effect any earlier.
+**Symptom.** A `Command::Play`, and a `Command::SetDevice`'s restart of the loaded URL, still
+download and decode on the worker's own command loop through `handle_play`. A stalled CDN
+holds that download for `preview::PREVIEW_TIMEOUT` (30 s), and every command behind it — Stop,
+Pause, a volume change, a newer Play — waits in the channel until it returns. The preload path
+now serves those commands during its download (see the Fixed entry above); these two paths
+share the old shape and the same delayed-silence failure.
 
 **Reproduce.** In `src/audio/tests/worker.rs`, run `serve_commands` on a worker thread with a
-fetch fake that, for the successor URL, signals when it is entered and then blocks on a
-channel. Send `Play("A")` and let it install, send `Preload("B")`, wait for the entered
-signal, send `Stop`, then poll for a few hundred milliseconds for the recording player's
-`stop` call (or for a `Finished` query to answer). It does not happen until the fake is
-released; a worker that serves commands while the download runs would handle the Stop
-immediately.
+fetch fake that blocks on a channel for the played URL. Send `Play("A")`, wait for the fake to
+be entered, send `Stop`, and poll the recording player's `stop` call for a couple of seconds:
+it does not happen until the fake is released.
 
-**Cause.** In `src/audio/player/worker.rs`, the `Command::Preload` arm calls `fetch(&url)`
-synchronously and only afterwards calls `drain_pending` and checks
-`supersedes_selection`; the loop cannot observe the receiver while `fetch` runs. The worker
-doc records the tradeoff ("The download runs here, so commands issued while it runs wait in
-the channel"), but up to 30 s of delayed silence on a Stop is not an acceptable failure path.
+**Cause.** `handle_play` calls `fetch(url)` synchronously inside the command loop; the loop
+cannot observe the receiver or act on the transport while it runs.
 
-**Fix sketch.** Take preview fetches off the command loop: a named helper thread fetches into
-a one-slot result bound to a preload generation and enqueues a wake command; the worker
-installs or discards that result on wake while still serving Stop/Pause/volume. The same seam
-should cover the `SetDevice` restart and the Play download, which share the root cause. A
-narrow first step that shrinks but does not close the window: drain queued commands before
-starting a preload fetch and skip the fetch when a queued Stop or Play already supersedes it.
-
+**Fix sketch.** Give the Play install and the device-switch restart the preload seam's shape:
+start the fetch on a helper thread bound to a play generation, keep serving transport, gain,
+and seek commands, and install or drop the decode when it lands while keeping the existing
+supersession rules and the `MAX_CONSECUTIVE_FETCH_FAILURES` accounting for a query answered
+before the install.
 
 ## Fixed
 

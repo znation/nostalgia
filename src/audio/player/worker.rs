@@ -9,10 +9,12 @@
 
 use std::collections::VecDeque;
 use std::fmt::Display;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::time::Duration;
 
 use crate::music_error::AppleMusicError;
+use crate::threads::spawn_named;
 
 use super::super::preview::{PreviewCache, fetch_audio_cached, preview_agent, stream_agent};
 use super::super::{EqSnapshot, PlaybackFormat, Spectrum};
@@ -22,15 +24,23 @@ use super::rodio_player::RodioPlayer;
 /// reporting the missing player as ended.
 const MAX_CONSECUTIVE_FETCH_FAILURES: u32 = 5;
 
+/// How often the worker checks a preload helper thread's result while a
+/// download is in flight. Commands still wake the loop immediately; this only
+/// bounds how long a finished download waits for the held-preview slot, so a
+/// short interval keeps a following `Play` from finding an empty slot without
+/// waking the loop often enough to matter.
+const PRELOAD_RESULT_POLL_INTERVAL: Duration = Duration::from_millis(10);
+
 /// A command sent from [`RodioOutput`](super::RodioOutput) to its worker thread.
 pub(in crate::audio) enum Command {
     /// Download, decode, and play the URL, replacing the current player.
     Play(String),
-    /// Download and decode the URL now and hold the decoded preview, so the
-    /// next [`Command::Play`] of the same URL can start without waiting for a
-    /// download. A held preload is dropped by any [`Command::Play`] (matched
-    /// or not), a [`Command::Stop`], and a `Preload` a queued `Play` or
-    /// `Stop` supersedes while it downloads.
+    /// Download and decode the URL on a helper thread and hold the decoded
+    /// preview, so the next [`Command::Play`] of the same URL can start
+    /// without waiting for a download. The worker keeps serving every other
+    /// command while the download runs; a held preload is dropped by any
+    /// [`Command::Play`] (matched or not), a [`Command::Stop`], and a newer
+    /// `Preload` that replaces it while it downloads.
     Preload(String),
     /// Pause the current player.
     Pause,
@@ -73,6 +83,21 @@ pub(in crate::audio) enum Command {
     Finished(Sender<Option<bool>>),
     /// Set the equalizer curve applied to the output.
     SetEqualizer(EqSnapshot),
+}
+
+/// A `Preload` download running on its own helper thread.
+///
+/// The result channel belongs to this one download and is read only while
+/// this handle is the worker's pending preload: dropping the handle for a
+/// download the UI has moved past (a `Play`, a `Stop`, or a newer `Preload`)
+/// drops the receiver too, so that download's late reply has nowhere to land
+/// and can never install a preview under a newer selection's name.
+struct PendingPreload<D> {
+    /// The URL the helper thread is downloading, so a repeated `Preload` of
+    /// the same URL starts no second download.
+    url: String,
+    /// The download's outcome, sent once by the helper thread.
+    result: Receiver<Result<D, AppleMusicError>>,
 }
 
 /// The player handle [`serve_commands`] drives.
@@ -193,7 +218,7 @@ pub(in crate::audio) fn run_worker(
         ))
     };
     let cache = PreviewCache::default();
-    serve_commands(receiver, &mut create_player, |url| {
+    serve_commands(receiver, &mut create_player, move |url| {
         fetch_audio_cached(&cache, preview_agent(), stream_agent(), url)
     });
 }
@@ -252,11 +277,17 @@ fn stop_and_drop_player<P: WorkerPlayer>(player: &mut Option<P>) {
 /// A `Preload` the UI issues after a play commit downloads and decodes the
 /// likely successor while the current preview still plays, so the next
 /// advance does not pay that wait: when the queued `Play` names the held
-/// URL, the worker installs the held preview instead of fetching. A preload
-/// the UI has moved past — a `Play` of another URL, a `Stop`, or a queued
-/// `Play` or `Stop` that arrives while the preload downloads — is dropped
-/// unheard, exactly like a superseded play, and the actual selection
-/// downloads normally.
+/// URL, the worker installs the held preview instead of fetching. The
+/// download runs on a helper thread, so the worker keeps serving every
+/// command that arrives meanwhile — a `Stop`, a `Pause`, a volume or balance
+/// change, a seek, or an output-device switch takes effect at once instead
+/// of waiting out up to `preview::PREVIEW_TIMEOUT` on a stalled CDN. Player
+/// queries (position, length, format, spectrum, and finished) are held until
+/// the download settles, because they describe the preview a `Play` installs
+/// rather than starting work of their own. A preload the UI has moved past —
+/// a `Play`, a `Stop`, or a newer `Preload` that arrives while it downloads —
+/// is dropped unheard, exactly like a superseded play, and the actual
+/// selection downloads normally.
 ///
 /// A failed `Play` download stops and drops the previous player before
 /// logging. By the time the worker downloads a selection, `play_track` has
@@ -271,21 +302,24 @@ fn stop_and_drop_player<P: WorkerPlayer>(player: &mut Option<P>) {
 /// [`MAX_CONSECUTIVE_FETCH_FAILURES`] failures in a row it answers `None`
 /// again, so Repeat cannot keep re-downloading unreachable previews.
 ///
-/// A download runs on this thread, so any command the caller issues meanwhile
-/// waits in the channel. Once a download finishes, [`handle_play`] drains those
-/// commands before installing the preview: if a later `Play` or a `Stop` is
-/// among them, the just-downloaded selection is already superseded, and
-/// installing it would play the old audio under the newer committed track's
-/// name. The stale preview is dropped and the queued commands are handled
-/// instead — and a queued `Play` that a still-newer queued `Play` supersedes is
-/// dropped before it is fetched, so one slow download cannot make the worker
-/// download every selection the user has already moved past.
-pub(in crate::audio) fn serve_commands<P, D>(
+/// A `Play` or a device switch still downloads on this thread, so the
+/// commands behind one of those downloads wait in the channel. Once it
+/// finishes, [`handle_play`] drains those commands before installing the
+/// preview: if a later `Play` or a `Stop` is among them, the just-downloaded
+/// selection is already superseded, and installing it would play the old
+/// audio under the newer committed track's name. The stale preview is dropped
+/// and the queued commands are handled instead — and a queued `Play` that a
+/// still-newer queued `Play` supersedes is dropped before it is fetched, so
+/// one slow download cannot make the worker download every selection the user
+/// has already moved past.
+pub(in crate::audio) fn serve_commands<P, D, F>(
     receiver: Receiver<Command>,
     create_player: impl FnMut(Option<&str>) -> Result<P, String>,
-    fetch: impl Fn(&str) -> Result<D, AppleMusicError>,
+    fetch: F,
 ) where
     P: WorkerPlayer<Preview = D>,
+    D: Send + 'static,
+    F: Fn(&str) -> Result<D, AppleMusicError> + Send + Sync + 'static,
 {
     serve_commands_with(
         receiver,
@@ -299,14 +333,17 @@ pub(in crate::audio) fn serve_commands<P, D>(
 /// can make it hang and prove the worker still handles the commands behind it.
 /// Production passes the bounded [`super::device::output_device_names`], which
 /// runs the platform call on its own helper thread.
-pub(in crate::audio) fn serve_commands_with<P, D>(
+pub(in crate::audio) fn serve_commands_with<P, D, F>(
     receiver: Receiver<Command>,
     mut create_player: impl FnMut(Option<&str>) -> Result<P, String>,
-    fetch: impl Fn(&str) -> Result<D, AppleMusicError>,
+    fetch: F,
     enumerate_devices: impl Fn() -> Result<Vec<String>, AppleMusicError>,
 ) where
     P: WorkerPlayer<Preview = D>,
+    D: Send + 'static,
+    F: Fn(&str) -> Result<D, AppleMusicError> + Send + Sync + 'static,
 {
+    let fetch = Arc::new(fetch);
     let mut player: Option<P> = None;
     let mut settings = PlaybackSettings::default();
     // The device the current player opened: `None` is the host default, and
@@ -329,14 +366,41 @@ pub(in crate::audio) fn serve_commands_with<P, D>(
     // matching `Play` to install without a download. At most one is held, so
     // the memory stays bounded by one decoded preview.
     let mut preload: Option<(String, D)> = None;
+    // The preload download currently running on its helper thread, if any.
+    // Its own result channel binds the reply to this download, so a reply
+    // that lands after the UI moved past it is dropped with the handle.
+    let mut pending_preload: Option<PendingPreload<D>> = None;
+    // Player queries that arrived while a preload downloaded. They describe
+    // the preview a `Play` installs, so they are answered once the download
+    // settles rather than against the preview that is on its way out — the
+    // same order a query behind a `Play` download has always waited in.
+    let mut deferred: VecDeque<Command> = VecDeque::new();
     loop {
+        // Publish a download that finished while the worker served other
+        // commands, so a `Play` that follows finds it held.
+        settle_finished_preload(&mut pending_preload, &mut preload);
+
         let command = match queued.pop_front() {
             Some(command) => command,
-            None => match receiver.recv() {
+            None if pending_preload.is_none() => match deferred.pop_front() {
+                Some(command) => command,
+                None => match receiver.recv() {
+                    Ok(command) => command,
+                    Err(_) => break,
+                },
+            },
+            None => match receiver.recv_timeout(PRELOAD_RESULT_POLL_INTERVAL) {
                 Ok(command) => command,
-                Err(_) => break,
+                Err(RecvTimeoutError::Timeout) => continue,
+                Err(RecvTimeoutError::Disconnected) => break,
             },
         };
+        // A preload download must not hold back the transport or the gain, so
+        // only the player queries wait for it to settle.
+        if pending_preload.is_some() && observes_player(&command) {
+            deferred.push_back(command);
+            continue;
+        }
         match command {
             Command::Play(url) => {
                 // Take everything already waiting, then skip a selection a
@@ -353,10 +417,17 @@ pub(in crate::audio) fn serve_commands_with<P, D>(
                 if superseded_before_any_reply(&queued) {
                     // Whatever the UI moved past this selection for can no
                     // longer be the next thing played, so the held preload —
-                    // matched to this selection or not — is dropped unheard.
+                    // matched to this selection or not — and any download
+                    // still in flight for it are dropped unheard.
                     preload = None;
+                    pending_preload = None;
                     continue;
                 }
+                // A new selection supersedes a preload still downloading: its
+                // audio is no longer the likely successor. This matches the
+                // synchronous behaviour, where a `Play` queued during the
+                // preload's download dropped the fetched preview.
+                pending_preload = None;
                 // A held preload naming this URL installs without a download:
                 // appended to the ended live player for a gapless advance, or
                 // through the fresh-player swap when the previous preview is
@@ -380,30 +451,22 @@ pub(in crate::audio) fn serve_commands_with<P, D>(
                         settings,
                         &mut create_player,
                         device_name.as_deref(),
-                        &fetch,
+                        &*fetch,
                     ),
                 };
                 current_url = (!failed).then(|| url.clone());
                 failed_fetches = if failed { failed_fetches + 1 } else { 0 };
             }
             Command::Preload(url) => {
-                // The download runs here, so commands issued while it runs
-                // wait in the channel; drain them once it finishes and drop
-                // the result when a queued `Play` or `Stop` supersedes it —
-                // the UI has already committed a newer state, so holding the
-                // preview would only delay the next install. A failed preload
-                // is logged and dropped: the next `Play` of the URL then
-                // downloads normally, as it did before the preload existed.
-                let fetched = fetch(&url);
-                drain_pending(&receiver, &mut queued);
-                let superseded = queued.iter().any(supersedes_selection);
-                preload = None;
-                match fetched {
-                    Ok(preview) if !superseded => preload = Some((url, preview)),
-                    Ok(_) => {}
-                    Err(error) => {
-                        eprintln!("{}", preload_failure_report(&url, &error));
-                    }
+                // A failed download is logged when it settles and dropped: the
+                // next `Play` of the URL then downloads normally, as it did
+                // before the preload existed. A repeated preload of the URL
+                // already downloading starts no second fetch.
+                if pending_preload
+                    .as_ref()
+                    .is_none_or(|pending| pending.url != url)
+                {
+                    pending_preload = start_preload(&url, &fetch);
                 }
             }
             Command::Pause => with_player(&player, WorkerPlayer::pause),
@@ -413,8 +476,10 @@ pub(in crate::audio) fn serve_commands_with<P, D>(
                 current_url = None;
                 failed_fetches = 0;
                 // Nothing will Play the held URL until a new selection
-                // commits, and that commit preloads its own successor.
+                // commits, and that commit preloads its own successor. A
+                // download still in flight for it is dropped unheard too.
                 preload = None;
+                pending_preload = None;
             }
             Command::SetVolume(new_volume) => {
                 settings.volume = new_volume;
@@ -462,7 +527,7 @@ pub(in crate::audio) fn serve_commands_with<P, D>(
                     settings,
                     &mut create_player,
                     device_name.as_deref(),
-                    &fetch,
+                    &*fetch,
                 );
                 if failed {
                     current_url = None;
@@ -539,17 +604,9 @@ fn supersedes_selection(command: &Command) -> bool {
 /// transport and gain commands in between act on whichever player is installed
 /// and decide neither way.
 fn superseded_before_any_reply(queued: &VecDeque<Command>) -> bool {
-    let first_decider = queued.iter().find(|command| {
-        supersedes_selection(command)
-            || matches!(
-                command,
-                Command::Finished(_)
-                    | Command::Position(_)
-                    | Command::Duration(_)
-                    | Command::PlaybackFormat(_)
-                    | Command::Spectrum(_)
-            )
-    });
+    let first_decider = queued
+        .iter()
+        .find(|command| supersedes_selection(command) || observes_player(command));
     first_decider.is_some_and(supersedes_selection)
 }
 
@@ -561,6 +618,76 @@ fn superseded_before_any_reply(queued: &VecDeque<Command>) -> bool {
 fn drain_pending(receiver: &Receiver<Command>, queued: &mut VecDeque<Command>) {
     while let Ok(command) = receiver.try_recv() {
         queued.push_back(command);
+    }
+}
+
+/// Whether `command` only asks about the player that is loaded — its position,
+/// length, format, spectrum, or finished state — rather than acting on the
+/// output. Those queries are held while a preload downloads so they describe
+/// the preview a `Play` installs, while every command that changes what is
+/// heard is served at once.
+fn observes_player(command: &Command) -> bool {
+    matches!(
+        command,
+        Command::Position(_)
+            | Command::Duration(_)
+            | Command::PlaybackFormat(_)
+            | Command::Spectrum(_)
+            | Command::Finished(_)
+    )
+}
+
+/// Starts `url`'s download on a named helper thread and returns the pending
+/// download that owns its one-slot result.
+///
+/// A thread that cannot start is reported and yields no pending download, so
+/// the next `Play` of the URL downloads normally instead of the worker waiting
+/// for a result that will never arrive.
+fn start_preload<D, F>(url: &str, fetch: &Arc<F>) -> Option<PendingPreload<D>>
+where
+    D: Send + 'static,
+    F: Fn(&str) -> Result<D, AppleMusicError> + Send + Sync + 'static,
+{
+    let (sender, result) = mpsc::channel();
+    let fetch = Arc::clone(fetch);
+    let thread_url = url.to_string();
+    let spawned = spawn_named("nostalgia-preload", move || {
+        let _ = sender.send(fetch(&thread_url));
+    });
+    match spawned {
+        Ok(()) => Some(PendingPreload {
+            url: url.to_string(),
+            result,
+        }),
+        Err(error) => {
+            eprintln!(
+                "audio preload failed for {url:?}: the download thread could not start: {error}"
+            );
+            None
+        }
+    }
+}
+
+/// Publishes a completed preload download into `held`, replacing any preview
+/// held for an earlier URL, or logs and drops a failed one.
+///
+/// The result is read from the pending download's own channel, so only the
+/// current download can land here; a superseded download's handle was dropped
+/// and its late reply has nowhere to go.
+fn settle_finished_preload<D>(
+    pending: &mut Option<PendingPreload<D>>,
+    held: &mut Option<(String, D)>,
+) {
+    let Some(finished) = pending.take() else {
+        return;
+    };
+    match finished.result.try_recv() {
+        Ok(Ok(preview)) => *held = Some((finished.url, preview)),
+        Ok(Err(error)) => {
+            eprintln!("{}", preload_failure_report(&finished.url, &error));
+        }
+        Err(TryRecvError::Empty) => *pending = Some(finished),
+        Err(TryRecvError::Disconnected) => {}
     }
 }
 
