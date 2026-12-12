@@ -371,12 +371,13 @@ impl AppleMusicService {
     }
 
     /// Resolves `ids` like [`Self::resolve_song`], keeping one entry per id —
-    /// `None` where the library cannot answer — so a caller that pairs ids
-    /// with songs (the signed-out Recently Played restore, a saved list's
-    /// rows) sees the answers line up with the ids it passed. Every id is
-    /// attempted, so a bad id cannot abort the walk. A request failure is
-    /// swallowed here, like `resolve_song`'s; a caller that needs it reported
-    /// uses [`Self::try_resolve_songs`].
+    /// `None` where the library cannot answer — so a caller that needs each
+    /// answer at its id's position (the signed-out Recently Played restore)
+    /// can line the two up, while a caller that wants only the answered rows
+    /// (a saved list) flattens the result. Every id is attempted, so a bad id
+    /// cannot abort the walk. A request failure is swallowed here, like
+    /// `resolve_song`'s; a caller that needs it reported uses
+    /// [`Self::try_resolve_songs`].
     ///
     /// A batch above [`WHOLE_LIBRARY_RESOLVE_THRESHOLD`] first resolves
     /// against one whole-library read and requests only the ids that read
