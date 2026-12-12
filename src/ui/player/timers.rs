@@ -8,9 +8,20 @@ use crate::ui::views;
 
 impl WinampPlayer {
     /// Whether the LCD timer must run: a mixer flash or a fade-out is counting
-    /// down, or the title has to scroll ([`Self::needs_marquee`]).
+    /// down, or — while the window is unshaded — the title has to scroll
+    /// ([`Self::needs_marquee`]).
+    ///
+    /// The shade strip draws no title and no mixer readout, so a rolled-up
+    /// window leaves the marquee out: its tick would only rebuild the bar for
+    /// a title nobody is showing. A fade-out still counts down, because the
+    /// fade must stop the transport while shaded, and a volume flash keeps its
+    /// countdown running so its timing does not freeze while the window is
+    /// rolled up. Unshading re-subscribes the marquee, which resumes from the
+    /// offset it stopped at.
     pub(in crate::ui) fn needs_lcd_tick(&self) -> bool {
-        self.mixer_flash_ticks > 0 || self.fade_out_ticks > 0 || self.needs_marquee()
+        self.mixer_flash_ticks > 0
+            || self.fade_out_ticks > 0
+            || (!self.shaded && self.needs_marquee())
     }
 
     /// Whether the Now Playing line is too long for the LCD's character
@@ -53,11 +64,21 @@ impl WinampPlayer {
         self.state.blocking_lock().is_playing
     }
 
-    /// Whether the spectrum poll is needed: only while playback is running.
-    /// Pause and Stop drop the timer, so the bars freeze at their last levels
-    /// instead of repainting the whole screen four times a second for an
-    /// unchanged strip (see [`crate::ui::subscriptions::subscriptions`]).
+    /// Whether the spectrum poll is needed: playback is running, and shade
+    /// mode has not put the bars out of every window's reach. Pause and Stop
+    /// drop the timer, so the bars freeze at their last levels instead of
+    /// repainting the whole screen four times a second for an unchanged strip.
+    ///
+    /// A hidden visualizer keeps the poll running, so showing it again draws
+    /// the current levels (see `views::visible_spectrum`); shade mode drops it
+    /// while no visualization window is open, because the shade strip draws no
+    /// visualizer and the tick would rebuild the rolled-up bar and every other
+    /// open window for bars nothing shows. An open visualization window draws
+    /// the same stored bars, so it keeps the poll. Unshading re-subscribes it,
+    /// and the stored bars update at the next quarter-second tick (see
+    /// [`crate::ui::subscriptions::subscriptions`]).
     pub(in crate::ui) fn needs_spectrum_poll(&self) -> bool {
         self.state.blocking_lock().is_playing
+            && !(self.shaded && self.visualization_window.is_none())
     }
 }

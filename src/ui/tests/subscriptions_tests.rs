@@ -428,7 +428,8 @@ fn the_position_timer_runs_only_while_there_is_a_position_to_refresh() {
 
 // The spectrum poll costs the same as the others: it is subscribed only while
 // playback runs, since a paused or stopped player keeps the last bars the view
-// already stored.
+// already stored. Shading the main window also drops it while no visualization
+// window is open, because the shade strip draws no visualizer.
 #[test]
 fn the_spectrum_timer_runs_only_while_playback_runs() {
     assert_eq!(subscription_count(Active::default()), 6);
@@ -449,10 +450,21 @@ fn the_spectrum_timer_runs_only_while_playback_runs() {
         9
     );
 
-    let (player, state) = test_player();
+    let (mut player, state) = test_player();
     assert!(!player.needs_spectrum_poll());
 
     state.blocking_lock().play();
+    assert!(player.needs_spectrum_poll());
+
+    // The shade strip draws no visualizer, so a rolled-up window leaves the
+    // poll out; an open visualization window still draws the same stored bars
+    // and keeps it subscribed.
+    player.shaded = true;
+    assert!(!player.needs_spectrum_poll());
+    player.visualization_window = Some(iced::window::Id::unique());
+    assert!(player.needs_spectrum_poll());
+    player.visualization_window = None;
+    player.shaded = false;
     assert!(player.needs_spectrum_poll());
 
     state.blocking_lock().pause();
@@ -532,6 +544,34 @@ fn autoscroll_off_silences_the_marquee_and_the_drag_guard_wins() {
     assert!(player.needs_lcd_tick());
     player.marquee_autoscroll = false;
     assert!(!player.needs_lcd_tick());
+}
+
+// The shade strip draws no title, so a rolled-up window leaves the marquee out
+// even for a line that scrolls when unshaded, while a fade-out still counts
+// down: the fade must stop the transport while shaded.
+#[test]
+fn shading_leaves_the_marquee_out_while_a_fade_still_counts_down() {
+    let (mut player, state) = test_player();
+    player.known_tracks.insert(
+        "song-2".to_string(),
+        known_track("A Title Too Long For The LCD", "The Sample Band", "2. "),
+    );
+    state.blocking_lock().current_track = Some("song-2".to_string());
+    assert!(player.needs_lcd_tick());
+
+    player.shaded = true;
+    assert!(!player.needs_lcd_tick());
+
+    player.fade_out_ticks = 1;
+    assert!(player.needs_lcd_tick());
+    player.fade_out_ticks = 0;
+
+    player.mixer_flash_ticks = 1;
+    assert!(player.needs_lcd_tick());
+    player.mixer_flash_ticks = 0;
+
+    player.shaded = false;
+    assert!(player.needs_lcd_tick());
 }
 
 // A slow UI must not kill the timer: the futures channel holds

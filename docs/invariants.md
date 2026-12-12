@@ -3749,7 +3749,10 @@ its internal id, whenever the id is in the known-track index:
   draws the current levels. Pause keeps the last drawing frozen, while Stop and a new selection
   clear it. A spectrum reply issued before a Stop or a new selection, or landing while a transport
   transition is in flight, is dropped. The spectrum poll is subscribed only while playback is
-  running.
+  running and shade mode has not rolled the bars out of every window's reach: hiding the
+  visualizer keeps it running, so showing the drawing again shows the current levels, but shade
+  mode drops it while no visualization window is open, because the shade strip draws no visualizer;
+  unshading re-subscribes it, and the stored bars update on the next tick.
   Each band with a positive peak also draws a 1 px gray marker above its bar: it never sits
   inside its bar and always stays inside the strip (`visualizer_peak_marker_bottom`, pinned by
   `visualizer_peak_marker_bottom_sits_on_or_above_its_bar_inside_the_strip` and
@@ -3852,8 +3855,11 @@ its internal id, whenever the id is in the known-track index:
   too-long line too: `marquee_autoscroll` false short-circuits `needs_marquee` ahead of the measure,
   so the roller coasts to a stop at its last offset instead of resetting, and turning autoscroll
   back on resumes the scroll from there. The autoscroll choice gates only `needs_marquee`; the
-  hand-scroll title drag and the LCD tick's mixer-flash and fade-out duties still run. The choice
-  persists as `autoscroll=`; a missing or malformed line falls back to autoscrolling.
+  hand-scroll title drag and the LCD tick's mixer-flash and fade-out duties still run. While
+  `WinampPlayer::shaded` holds, the shade strip draws no title, so the marquee is left out too; the
+  flash and fade-out duties still run, since the fade must stop the transport and the flash keeps
+  counting down so its timing does not freeze while the window is rolled up. The choice persists as
+  `autoscroll=`; a missing or malformed line falls back to autoscrolling.
 - The position poll is subscribed only while there is a position to refresh:
   `WinampPlayer::needs_position_poll` includes it while playback is running, the backend still holds
   a preview (paused, even before its first position reply, so a seek can still move it), or a stored
@@ -3894,7 +3900,9 @@ draws its `ANALYZER_BINS` one-pixel-wide bars or scope markers inside the row
 the reply under the same epoch and pending-transition guards as the position, format, and duration,
 `spectrum_tick` schedules the backend query, and `reset_position_readout` clears the bars on Stop
 and a new selection. `ui::subscriptions::subscriptions` subscribes `spectrum_ticks` only while
-`WinampPlayer::needs_spectrum_poll` reports that playback is running.
+`WinampPlayer::needs_spectrum_poll` reports that playback is running and shade mode has not put
+the bars out of every window's reach (a hidden visualizer still polls, and so does shade mode
+while a visualization window is open).
 `views::now_playing::now_playing_number` resolves `KnownTrack::number`,
 `handlers::playback::track_selected` records the selecting row's 1-based number, and
 `views::now_playing::now_playing_row` draws it (separately when the line fits, inside the window
@@ -4066,6 +4074,7 @@ rather than the panic unwinding the event loop.
 - `the_spectrum_thread_is_named_nostalgia_spectrum_poll` (in `src/ui/tests/timer_thread_tests.rs`)
 - `playback_spectrum_forwards_the_audio_output_spectrum` (in `src/apple_music/tests/audio_forwarding.rs`)
 - `the_marquee_timer_runs_only_while_the_lcd_needs_a_tick` (in `src/ui/tests/subscriptions_tests.rs`)
+- `shading_leaves_the_marquee_out_while_a_fade_still_counts_down` (in `src/ui/tests/subscriptions_tests.rs`)
 - `track_selected_resets_the_marquee_offset` (in `src/ui/tests/subscriptions_tests.rs`)
 - `a_refused_marquee_thread_ends_the_tick_stream_instead_of_panicking` (in `src/ui/tests/timer_thread_tests.rs`)
 - `a_refused_marquee_thread_reports_the_cause_and_the_loss` (in `src/ui/tests/timer_thread_tests.rs`)
