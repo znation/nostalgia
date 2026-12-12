@@ -234,6 +234,38 @@ fn canonical_pack_path_names_a_path_it_cannot_read() {
     assert!(message.contains("could not read"), "{message}");
 }
 
+// The remote `--set-skin` command canonicalizes and loads the pack in the
+// command process before it contacts the player, so a regular file on a wedged
+// mount could hold that command forever. The whole step must return a named
+// failure at the bound instead of waiting on the load.
+#[test]
+fn canonical_pack_path_reports_a_pack_load_that_does_not_finish() {
+    let path = temp_path("skin-canonical-hangs");
+    std::fs::write(&path, b"the injected load never reads this").unwrap();
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let started = std::time::Instant::now();
+
+    let error = canonical_pack_path_within(&path, Duration::from_millis(50), move |_canonical| {
+        let _ = held.recv();
+        Ok(())
+    })
+    .unwrap_err();
+
+    let elapsed = started.elapsed();
+    drop(release);
+    let message = error.to_string();
+    assert!(message.contains("did not finish within"), "{message}");
+    assert!(
+        message.contains(&path.display().to_string()),
+        "the report names the typed path: {message}"
+    );
+    assert!(
+        elapsed < Duration::from_secs(5),
+        "the bound must return instead of waiting on the load: {elapsed:?}"
+    );
+    let _ = std::fs::remove_file(&path);
+}
+
 // The saved path is carried on the remote command's UTF-8 line and stored as
 // text, so a canonical path with a non-UTF-8 byte would be saved lossily and
 // fail at the next launch. A symlink with a UTF-8 name can still resolve to a

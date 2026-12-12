@@ -2808,13 +2808,14 @@ settings directory can be left group-writable) and a raw terminal escape sequenc
 user's terminal. The pack file is read without trusting its path: the open is nonblocking
 on Unix, the metadata comes from the opened handle, and a non-regular file (a planted FIFO or a
 device such as `/dev/zero`) or a file larger than 64 MiB is refused as unreadable instead of being
-waited on or loaded whole. The launch's read runs before the iced application is built; the
-Preferences panel's check runs as a task on iced's executor, not inside `update`, because the read
-can involve up to 64 MiB and the unzip and BMP decode run over every recognized entry. Both load
-through `skin::run_load_within`, which runs the load on a named helper thread and waits at most
-`skin::LOAD_TIMEOUT` (30 s); a load still running at the deadline is abandoned (it exits when the
-filesystem call returns) and reported as unreadable, so a wedged mount cannot hang the launch or
-leave the Preferences row on `Checking the skin pack` forever. While a submitted non-empty
+waited on or loaded whole. The launch's read runs before the iced application is built; the Preferences panel's check runs as a task on iced's executor, not inside `update`, because the read
+can involve up to 64 MiB and the unzip and BMP decode run over every recognized entry. The launch
+and Preferences loads go through `skin::run_load_within`, which runs the load on a named helper
+thread and waits at most `skin::LOAD_TIMEOUT` (30 s); a load still running at the deadline is
+abandoned (it exits when the filesystem call returns) and reported as unreadable, so a wedged
+mount cannot hang the launch or leave the Preferences row on `Checking the skin pack` forever.
+The remote `--set-skin` command's canonicalize-and-load runs the same bounded way, in the command
+process, so a wedged mount refuses the pack with status 2 instead of holding the command forever. While a submitted non-empty
 path is checked the row shows `PREFERENCES_SKIN_PENDING_NOTE`; each submit bumps
 `WinampPlayer::preferences_skin_epoch` and its reply carries that count, so a reply a newer submit
 superseded changes no saved path or note. A remote `set-skin` saves the canonical absolute path the
@@ -2831,7 +2832,8 @@ nothing.
 
 **Enforced by.** `theme::boot_colors` and `theme::install_colors` in `src/ui/theme/boot.rs`, called by
 `init_ui` in `src/ui/mod.rs` before the iced application is built; `Colors::from_skin` in
-`src/ui/theme/skin.rs`; `Skin::load_file` and `skin::run_load_within` in `src/skin/mod.rs`; `WinampPlayer::{skin_path,
+`src/ui/theme/skin.rs`; `Skin::load_file`, `skin::run_load_within`, and
+`skin::canonical_pack_path` in `src/skin/mod.rs`; `WinampPlayer::{skin_path,
 preferences_skin_note, preferences_skin_epoch}`, `handlers::preferences::{preferences_skin_submitted,
 preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::skin` and the `skin=` codec in
 `src/settings/fields.rs` and `src/settings/text/{encode,mod}.rs`.
@@ -2853,6 +2855,7 @@ preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::sk
 - `canonical_pack_path_resolves_a_readable_pack_to_an_absolute_path` (in `src/skin/tests.rs`)
 - `canonical_pack_path_names_a_path_it_cannot_read` (in `src/skin/tests.rs`)
 - `canonical_pack_path_refuses_a_canonical_path_that_is_not_utf8` (in `src/skin/tests.rs`)
+- `canonical_pack_path_reports_a_pack_load_that_does_not_finish` (in `src/skin/tests.rs`)
 - `remote_skin_sets_and_clears_without_touching_the_panel` (in `src/ui/tests/preferences_tests.rs`)
 - `load_file_refuses_a_non_regular_pack_file_without_blocking` (in `src/skin/tests.rs`)
 - `run_load_within_returns_a_load_that_finishes` (in `src/skin/tests.rs`)
@@ -2862,6 +2865,11 @@ preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::sk
 - `skin_path_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)
 - `last_play_url_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)
 - `a_launch_skin_is_carried_into_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
+
+**History.** Added 2026-12-12 by the robustness role: the remote `--set-skin` command
+canonicalized and loaded the pack synchronously with no wall bound, so a regular file on a wedged
+mount could hold the command forever; that step now runs under `skin::LOAD_TIMEOUT` and reports
+an unreadable pack at the deadline.
 
 ## Settings persistence
 

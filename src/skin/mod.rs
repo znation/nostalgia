@@ -72,9 +72,9 @@ const MAX_PACK_BYTES: u64 = 64 * 1024 * 1024;
 ///
 /// The read is already capped and the open is nonblocking, but a regular file
 /// on a wedged mount (an unresponsive network home directory, say) can still
-/// hold a filesystem read forever. Both the launch's palette load and the
-/// Preferences row's check go through [`run_load_within`], so neither waits on
-/// such a read without a bound.
+/// hold a filesystem read forever. The launch's palette load, the Preferences
+/// row's check, and the remote `--set-skin` command's canonicalize-and-load all
+/// go through [`run_load_within`], so none waits on such a read without a bound.
 pub(crate) const LOAD_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// The thread name a bounded pack load carries, so a panic there is attributed
@@ -282,12 +282,41 @@ pub(crate) fn run_load_within<T: Send + 'static>(
 /// conversion would save a path that the next launch cannot reopen. A
 /// canonical path that is not valid UTF-8 is refused here instead.
 ///
+/// The canonicalize and load run together on [`run_load_within`]'s helper
+/// thread and are bounded by [`LOAD_TIMEOUT`]: a regular file on a wedged
+/// mount can hold either step forever, and the remote-control command that
+/// calls this must report a refused pack instead of hanging.
+///
 /// # Errors
 ///
 /// Returns [`SkinError`] when the path cannot be canonicalized, when the
 /// canonical path is not valid UTF-8, when the file it names cannot be read,
-/// or when [`Skin::load`] rejects its bytes.
+/// when [`Skin::load`] rejects its bytes, or when the whole step does not
+/// finish within [`LOAD_TIMEOUT`].
 pub(crate) fn canonical_pack_path(path: &Path) -> Result<PathBuf, SkinError> {
+    canonical_pack_path_within(path, LOAD_TIMEOUT, |canonical| {
+        load_file(canonical).map(|_skin| ())
+    })
+}
+
+/// [`canonical_pack_path`] with the pack load and the bound injected, so a test
+/// can prove a load that never returns is reported at the bound instead of
+/// holding the remote-control command forever.
+fn canonical_pack_path_within(
+    path: &Path,
+    timeout: Duration,
+    load: impl FnOnce(&Path) -> Result<(), SkinError> + Send + 'static,
+) -> Result<PathBuf, SkinError> {
+    run_load_within(path, timeout, move |typed| {
+        let canonical = canonicalize_pack_path(typed)?;
+        load(&canonical)?;
+        Ok(canonical)
+    })
+}
+
+/// The canonical absolute path `path` names, refusing one that is not valid
+/// UTF-8 because the remote-control line and the `skin=` setting carry text.
+fn canonicalize_pack_path(path: &Path) -> Result<PathBuf, SkinError> {
     let canonical = path.canonicalize().map_err(|error| {
         SkinError::new(
             None,
@@ -305,7 +334,6 @@ pub(crate) fn canonical_pack_path(path: &Path) -> Result<PathBuf, SkinError> {
                 .to_string(),
         ));
     }
-    load_file(&canonical)?;
     Ok(canonical)
 }
 
