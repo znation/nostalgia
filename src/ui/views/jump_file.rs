@@ -45,19 +45,38 @@ pub const JUMP_FILE_PAGE_ROWS: isize = 5;
 /// The query is split on whitespace and an index matches when its title
 /// contains every word as a case-insensitive substring, in any order; a blank
 /// query has no words and matches every index. [`MatchCache`] filters through
-/// this one function and the view, the highlight moves, and the submit handler
-/// all read that cached result, so the rows shown and the row Enter plays
-/// cannot drift.
+/// the same lowercased comparison, and the view, the highlight moves, and the
+/// submit handler all read its cached result, so the rows shown and the row
+/// Enter plays cannot drift.
 pub(crate) fn jump_file_matches(titles: &[String], query: &str) -> Vec<usize> {
-    jump_file_matches_within(titles, query, 0..titles.len())
+    // A blank query matches every index without reading a title, so it neither
+    // lowercases nor allocates one: opening the panel on a large library does
+    // not pay a full title pass it would only discard.
+    if query.split_whitespace().next().is_none() {
+        return (0..titles.len()).collect();
+    }
+    jump_file_matches_lower(&lowercase_titles(titles), query, 0..titles.len())
 }
 
-/// [`jump_file_matches`] restricted to `candidates`, the source indices a
-/// previous query already matched. Every title matching an extended query
-/// also matches the shorter query it extends, so typing on can check only the
-/// previous matches instead of rescanning the whole list.
-fn jump_file_matches_within(
-    titles: &[String],
+/// The titles lowercased for a case-insensitive filter, built once per list
+/// revision so typing on reuses them. Test builds count the titles sampled.
+fn lowercase_titles(titles: &[String]) -> Vec<String> {
+    titles
+        .iter()
+        .map(|title| {
+            #[cfg(test)]
+            LOWERCASE_TITLE_RUNS.with(|count| count.set(count.get() + 1));
+            title.to_lowercase()
+        })
+        .collect()
+}
+
+/// [`jump_file_matches`] over `lowercase_titles`, restricted to `candidates`,
+/// the source indices a previous query already matched. Every title matching
+/// an extended query also matches the shorter query it extends, so typing on
+/// can check only the previous matches instead of rescanning the whole list.
+fn jump_file_matches_lower(
+    lowercase_titles: &[String],
     query: &str,
     candidates: impl IntoIterator<Item = usize>,
 ) -> Vec<usize> {
@@ -71,8 +90,9 @@ fn jump_file_matches_within(
         .filter(|&index| {
             #[cfg(test)]
             TITLE_CHECKS.with(|count| count.set(count.get() + 1));
-            let title = titles[index].to_lowercase();
-            words.iter().all(|word| title.contains(word))
+            words
+                .iter()
+                .all(|word| lowercase_titles[index].contains(word))
         })
         .collect()
 }
@@ -84,6 +104,7 @@ fn jump_file_matches_within(
 thread_local! {
     static FILTER_RUNS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static TITLE_CHECKS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static LOWERCASE_TITLE_RUNS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// How many title lists the current test thread has filtered. Test-only.
@@ -99,6 +120,13 @@ pub(crate) fn title_check_count() -> usize {
     TITLE_CHECKS.with(std::cell::Cell::get)
 }
 
+/// How many titles the current test thread has lowercased, so a test can prove
+/// a typed query reuses the list revision's lowercased titles. Test-only.
+#[cfg(test)]
+pub(crate) fn lowercase_title_run_count() -> usize {
+    LOWERCASE_TITLE_RUNS.with(std::cell::Cell::get)
+}
+
 /// One Jump to File match list, kept in the player so the view, the highlight
 /// moves, and the submit handler reuse one filter result instead of each
 /// rescanning the whole showing list.
@@ -110,7 +138,9 @@ pub(crate) fn title_check_count() -> usize {
 /// an unchanged epoch (see `BrowseList::clear`/`fail`), the same gap
 /// [`MatchListKey`] covers for the built rows. A query that extends the cached
 /// one checks only the cached matches: every title matching the longer query
-/// also matches its prefix, so the dropped titles cannot match.
+/// also matches its prefix, so the dropped titles cannot match. The revision's
+/// lowercased titles are kept too, so typing on compares the same copies
+/// instead of lowercasing every candidate again.
 #[derive(Default)]
 pub(crate) struct MatchCache {
     key: Option<MatchCacheKey>,
@@ -120,6 +150,12 @@ pub(crate) struct MatchCache {
     /// view so a moved highlight can reuse them instead of formatting every
     /// match's label again.
     labels: Vec<Arc<str>>,
+    /// The current list revision's titles lowercased for the filter, built on
+    /// the first non-blank query and reused while the key still fits, so typing
+    /// on does not lowercase every candidate title again. Released when the
+    /// panel closes, since only an open panel reads it.
+    lowercase_titles: Vec<String>,
+    lowercase_titles_current: bool,
 }
 
 /// What a [`MatchCache`] result was filtered from: the list revision. The
@@ -156,7 +192,9 @@ impl MatchCache {
             .as_ref()
             .is_some_and(|key| key.fits(list, epoch, titles.len()));
         if !same_revision {
-            self.matches = jump_file_matches(titles, query);
+            self.lowercase_titles.clear();
+            self.lowercase_titles_current = false;
+            self.refilter(titles, query, None);
             self.cache_labels(titles);
             self.query.clear();
             self.query.push_str(query);
@@ -167,16 +205,39 @@ impl MatchCache {
             });
         } else if query != self.query {
             let previous = std::mem::take(&mut self.matches);
-            self.matches = if query.starts_with(self.query.as_str()) {
-                jump_file_matches_within(titles, query, previous)
-            } else {
-                jump_file_matches(titles, query)
-            };
+            let candidates = query.starts_with(self.query.as_str()).then_some(previous);
+            self.refilter(titles, query, candidates);
             self.cache_labels(titles);
             self.query.clear();
             self.query.push_str(query);
         }
         &self.matches
+    }
+
+    /// Filters `titles` into `self.matches`, from `candidates` when a previous
+    /// query's matches can be narrowed and from the whole list otherwise. A
+    /// blank query matches every index without reading or lowercasing a title;
+    /// any other query builds this revision's lowercased titles once and then
+    /// reuses them.
+    fn refilter(&mut self, titles: &[String], query: &str, candidates: Option<Vec<usize>>) {
+        let candidates = candidates.unwrap_or_else(|| (0..titles.len()).collect());
+        if query.split_whitespace().next().is_none() {
+            self.matches = candidates;
+            return;
+        }
+        if !self.lowercase_titles_current {
+            self.lowercase_titles = lowercase_titles(titles);
+            self.lowercase_titles_current = true;
+        }
+        self.matches = jump_file_matches_lower(&self.lowercase_titles, query, candidates);
+    }
+
+    /// Drops the lowercased titles, which only an open panel reads, so a large
+    /// list's copy does not sit in memory after the panel closes. The cached
+    /// matches and labels stay for a reopen with the same revision and query.
+    pub(crate) fn release_titles(&mut self) {
+        self.lowercase_titles.clear();
+        self.lowercase_titles_current = false;
     }
 
     /// Rebuilds the numbered labels for `matches` after the match list

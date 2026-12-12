@@ -276,7 +276,11 @@ fn highlight_moves_and_submit_reuse_one_filter_per_query() {
     let before = views::filter_run_count();
     let _ = update(&mut player, Message::ToggleJumpFile);
     let after_open = views::filter_run_count();
-    assert_eq!(after_open - before, 1, "opening filters the titles once");
+    assert_eq!(
+        after_open - before,
+        0,
+        "opening with a blank query reads no title"
+    );
 
     let _ = update(&mut player, Message::JumpFileSelectionDown);
     let _ = update(&mut player, Message::JumpFileSelectionDown);

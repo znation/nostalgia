@@ -3,7 +3,7 @@
 
 use super::super::jump_file::{
     JUMP_FILE_LIST_HEIGHT, MatchCache, filter_run_count, jump_file_matches, label_build_count,
-    match_list_build_count, match_row_build_count, title_check_count,
+    lowercase_title_run_count, match_list_build_count, match_row_build_count, title_check_count,
 };
 use super::super::{
     JUMP_FILE_LIST_PADDING, JUMP_FILE_PAGE_ROWS, JUMP_FILE_ROW_HEIGHT, JUMP_FILE_ROW_SPACING,
@@ -422,5 +422,98 @@ fn a_current_match_cache_saves_the_view_from_filtering_again() {
         cache.current(&CurrentView::Songs, titles.len(), 7, "mid"),
         None,
         "a changed query is not the cache"
+    );
+}
+
+#[test]
+fn a_typed_query_reuses_the_lowercased_titles_until_the_list_revision_changes() {
+    use crate::ui::CurrentView;
+
+    let titles: Vec<String> = ["Opening", "Middle", "Closing"]
+        .iter()
+        .map(|title| title.to_string())
+        .collect();
+    let mut cache = MatchCache::default();
+
+    let before = lowercase_title_run_count();
+    assert_eq!(
+        cache.matches(&CurrentView::Songs, &titles, 7, "ing"),
+        &[0, 2]
+    );
+    assert_eq!(
+        lowercase_title_run_count() - before,
+        titles.len(),
+        "the first filter lowercases each title once"
+    );
+
+    let before = lowercase_title_run_count();
+    assert_eq!(
+        cache.matches(&CurrentView::Songs, &titles, 7, "ing c"),
+        &[2]
+    );
+    assert_eq!(
+        lowercase_title_run_count() - before,
+        0,
+        "typing on reuses the revision's lowercased titles"
+    );
+
+    let before = lowercase_title_run_count();
+    assert_eq!(
+        cache.matches(&CurrentView::Songs, &titles, 8, "ing"),
+        &[0, 2]
+    );
+    assert_eq!(
+        lowercase_title_run_count() - before,
+        titles.len(),
+        "a new list revision lowercases its titles once"
+    );
+}
+
+#[test]
+fn releasing_the_lowercased_titles_makes_the_next_query_build_them_again() {
+    use crate::ui::CurrentView;
+
+    let titles: Vec<String> = ["Opening", "Middle", "Closing"]
+        .iter()
+        .map(|title| title.to_string())
+        .collect();
+    let mut cache = MatchCache::default();
+    assert_eq!(
+        cache.matches(&CurrentView::Songs, &titles, 7, "ing"),
+        &[0, 2]
+    );
+
+    cache.release_titles();
+    let before = lowercase_title_run_count();
+    assert_eq!(
+        cache.matches(&CurrentView::Songs, &titles, 7, "ing c"),
+        &[2]
+    );
+    assert_eq!(
+        lowercase_title_run_count() - before,
+        titles.len(),
+        "a released copy is rebuilt once for the next query"
+    );
+}
+
+#[test]
+fn a_blank_query_matches_every_title_without_lowercasing_any() {
+    use crate::ui::CurrentView;
+
+    let titles: Vec<String> = ["Opening", "Middle", "Closing"]
+        .iter()
+        .map(|title| title.to_string())
+        .collect();
+    let mut cache = MatchCache::default();
+
+    let before = lowercase_title_run_count();
+    assert_eq!(
+        cache.matches(&CurrentView::Songs, &titles, 4, ""),
+        &[0, 1, 2]
+    );
+    assert_eq!(
+        lowercase_title_run_count() - before,
+        0,
+        "a blank query needs no lowercased title"
     );
 }

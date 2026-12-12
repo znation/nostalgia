@@ -119,6 +119,9 @@ pub(in crate::ui) fn refresh_jump_file_matches(player: &mut WinampPlayer) {
 fn close_jump_file(player: &mut WinampPlayer) {
     player.jump_file_visible = false;
     player.jump_file_selected = None;
+    // Only an open panel filters; drop the lowercased title copy a large list
+    // would otherwise keep for the rest of the run.
+    player.jump_file_matches.release_titles();
 }
 
 /// Ctrl+J: flip the transient Jump to time panel. Opening needs a loaded

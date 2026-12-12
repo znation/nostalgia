@@ -4634,6 +4634,11 @@ preview:
   rescanning the whole title list. A query that starts with the cached one — the user typing on —
   checks only the cached matches, because every title matching the longer query also matches its
   prefix; any other changed query, list epoch, or title count filters the whole list again.
+  `MatchCache` also keeps the current list revision's titles lowercased, built on the first
+  non-blank query and reused until the list epoch or title count changes, so typing on does not
+  lowercase each candidate title again. A blank query matches every index without lowercasing a
+  title, and closing the panel releases the lowercased copy while the cached matches and labels
+  stay for a reopen with the same revision and query.
 - `views::jump_file::jump_file_row_label` prefixes a row with `index + 1`, the source position the
   same 0-based index has in the showing list, followed by `". "` and the cached title. Filtering
   therefore keeps each match's original number instead of renumbering the shown rows.
