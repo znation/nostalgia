@@ -160,6 +160,92 @@ message, one selection handler shaped like `play_selected_album`, one new origin
 flag with its parse/line/dispatch arms, focused service and UI tests, and the doc updates —
 roughly three hundred changed lines including tests.
 
+### Play a genre, year, or composer from its browse row's `Play genre`/`Play year`/`Play composer` row (planned 2026-12-12 by the plan role)
+
+**Goal.** The album and artist levels can play their row directly, but a Genres, Years, or
+Composers row only opens into `Songs`, so playing a whole group takes an extra press. Add a row
+directly after `Open` on those three levels — labelled `Play genre` on `Genres`, `Play year` on
+`Years`, and `Play composer` on `Composers` — that loads that row's songs into the shared `Songs`
+view exactly as opening the row does (same rows, same origin for Back) and starts the first song,
+so the Now Playing bar names it. A row with no selected index or a group with no songs changes
+nothing and starts nothing (an empty group shows an empty `Songs` list). Back returns to the group
+level with that row still selected. The three levels already hold each group's songs in memory, so
+no service read, saved-list change, or other playback change is added.
+
+**Approach.**
+
+- `src/ui/message/context.rs`: add `BrowseContextAction::PlayGroup`, documented as loading the
+  selected group's songs into `Songs` and starting the first, drawn only on `CurrentView::Genres`,
+  `CurrentView::Years`, and `CurrentView::Composers`, and publishing
+  `Message::PlayGroupSelected`.
+- `src/ui/handlers/browse/context.rs`: add a small pure helper beside `rows_are_albums` — e.g.
+  `rows_are_groups(view)` plus `play_group_label(view)` returning `"Play genre"`, `"Play year"`, or
+  `"Play composer"` — and, in `context_rows_for`, push the labelled `PlayGroup` row directly after
+  `Open` for those three views. Map the action to `Message::PlayGroupSelected` in
+  `browse_context_action`. The rest of the menu order is unchanged: row moves still precede `Sort`
+  and `Reload`.
+- `src/ui/message.rs`: add `PlayGroupSelected` beside `PlayAlbumSelected`.
+- `src/ui/handlers/browse/selection.rs`: add `play_selected_group(player) -> Task<Message>` beside
+  `play_selected_album`. It reads the showing group list (`player.genres`, `player.years`, or
+  `player.composers`) for its `epoch` and `selected()`, resolves that row through the list's
+  `select`, clones its songs, and stores them through the same `show_group_songs` body the open
+  path uses — which bumps the songs generation, sets `SongsOrigin::Genre`/`Year`/`Composer`, and
+  switches to `Songs` — then, when the stored list is non-empty, starts row 0 through
+  `handlers::playback::track_selected(player, player.songs.epoch, 0)`, the same call
+  `album_playback_loaded` makes. No selected row, a different view, or a group with no songs stores
+  nothing and starts nothing.
+- `src/ui/mod.rs`: dispatch `Message::PlayGroupSelected` to that handler.
+- Tests. `src/ui/tests/browse_context_tests.rs`: separate Genres/Years/Composers from `other_levels`
+  in `context_rows_for_lists_each_levels_actions` and expect `[Open, PlayGroup, Sort, Reload]`,
+  assert `PlayGroup` is absent from every other level, and add a test that choosing the row closes
+  the menu and publishes `Message::PlayGroupSelected`. `src/ui/tests/flat_lists_tests.rs`
+  (Genres), `src/ui/tests/years_tests.rs`, and `src/ui/tests/composers_tests.rs`: for each level,
+  selecting a row and dispatching `Message::PlayGroupSelected` shows that group's songs under
+  `Songs` with the matching `SongsOrigin`, and starts row 0 (drive the returned task to its
+  `TrackPlayed` commit as `a_track_selected_in_a_genre_plays_it` does); Back returns to the group
+  level with the row still selected; no selected row, an empty group, and a non-group view are
+  no-ops that store no rows and start nothing.
+- Docs. `docs/usage.md`'s browse context-menu paragraph names `Play genre`/`Play year`/`Play
+  composer` directly after `Open` on those levels, what each loads and starts, and its no-ops; the
+  Genres, Years, and Composers description says the row plays the group from its context menu.
+  `docs/invariants.md` `## Browse row context menu` adds the three rows, their group-only gate, and
+  the handler and test names.
+
+**Files touched.** `src/ui/message/context.rs`, `src/ui/message.rs`,
+`src/ui/handlers/browse/{context,selection}.rs`, `src/ui/mod.rs`,
+`src/ui/tests/{browse_context_tests,flat_lists_tests,years_tests,composers_tests}.rs`,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With `Genres` showing and a two-song genre row right-clicked, the menu reads `Open`, `Play
+  genre` (then any row-move rows), `Sort`, `Reload`. Choosing `Play genre` closes the menu,
+  switches to `Songs`, lists that genre's songs in the group's order, starts the first, and the Now
+  Playing bar names it. `Back` returns to `Genres` with that row still selected. The `Years` and
+  `Composers` levels do the same with `Play year` and `Play composer`.
+- The row is reached by keyboard the same way as the other context rows (Shift+F10, Down to it,
+  Enter) and does the same.
+- With no selected row, on any other view, or for a group holding no songs, the action changes no
+  view, list, selection, or playback; an empty group shows an empty `Songs` list and starts
+  nothing.
+- The group play rows are absent from the `Artists`, `Albums`, `All Albums`, `Recently Added`,
+  `Songs`, `All Songs`, `Recently Played`, and `Playlists` menus.
+- `docs/usage.md` and `docs/invariants.md` name the rows and their behavior; `make check` passes.
+
+**Dedupe and scope.** Checked `PLANS.md` `## Planned` (the `Play artist` entry and the pending
+saved/library `Play list` entry), a grep of `PLANS.md` and `PLANS-DONE.md` for "play genre", "play
+year", "play composer", and "PlayGroup" (the only hit is the `Play artist` plan naming a group
+row as out of scope), and `handlers/browse/context.rs`: none covers playing a group. This plan
+adds one action and one handler that touch no saved-list code and no service read, so it runs
+alongside the queued play plans even where it adds a branch to the same context/selection files.
+Out of scope: adding a group's songs to a saved list, a `--play-group` remote flag (opening the
+row and pressing Play already covers the command line), and any change to `Open` or `Play album`.
+
+**Size.** One context action and its message, one level-labelled row drawn on three views, one
+selection handler reusing the existing in-memory open path and the album play's start call,
+four focused test modules, and the doc updates — roughly two hundred changed lines including
+tests.
+
 ### Play a saved or library list from its Playlists row's `Play list` context row (planned 2026-12-12 by the plan role)
 
 **Goal.** Playlists is the one browse level whose context menu cannot start a row: `Open` replaces
