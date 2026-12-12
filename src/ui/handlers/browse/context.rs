@@ -35,6 +35,27 @@ fn rows_are_albums(view: &CurrentView) -> bool {
     )
 }
 
+/// Whether the showing level's rows are groups: the three lists whose rows
+/// open an in-memory group's songs and so offer the menu's direct play row.
+fn rows_are_groups(view: &CurrentView) -> bool {
+    matches!(
+        view,
+        CurrentView::Genres | CurrentView::Years | CurrentView::Composers
+    )
+}
+
+/// The direct play row's label on a group level: `Play genre`, `Play year`,
+/// or `Play composer`, naming the kind of row the menu was opened on. Only
+/// called for the three levels [`rows_are_groups`] names.
+fn play_group_label(view: &CurrentView) -> &'static str {
+    match view {
+        CurrentView::Genres => "Play genre",
+        CurrentView::Years => "Play year",
+        CurrentView::Composers => "Play composer",
+        other => unreachable!("{other:?} is not a group level"),
+    }
+}
+
 /// The saved-list rows a Playlists context menu may draw: `Rename list` and
 /// `Delete list` always, plus `Move list up` and `Move list down` only where a
 /// neighbour exists in stored order.
@@ -110,8 +131,11 @@ pub(in crate::ui) fn row_move_actions(player: &WinampPlayer) -> Option<RowMoveAc
 /// saved list's sentinel row, loading that list's songs and starting the first.
 /// When `saved_lists_exist` says at least one saved list exists,
 /// `Add album to list` follows `Play album` on the album levels, loading that
-/// album's songs and opening the `ADD TO LIST` panel instead of playing.
-/// The song lists also get `File info` for the row the menu
+/// album's songs and opening the `ADD TO LIST` panel instead of playing. The
+/// group levels (`Genres`, `Years`, and `Composers`) add `Play genre`,
+/// `Play year`, or `Play composer` directly after `Open`, the direct play of
+/// every song in the row's in-memory group. The song lists also get `File info`
+/// for the row the menu
 /// was opened on. Only the shared songs buffer (`CurrentView::Songs`) gets
 /// `Remove`, `Clear`, and `Remove duplicates` — the same levels
 /// `handlers::browse::ordering::remove_selected`, `remove_all`, and
@@ -157,6 +181,12 @@ pub(in crate::ui) fn context_rows_for(
         rows.push(BrowseContextRow {
             label: "Play list",
             action: BrowseContextAction::PlayList,
+        });
+    }
+    if rows_are_groups(view) {
+        rows.push(BrowseContextRow {
+            label: play_group_label(view),
+            action: BrowseContextAction::PlayGroup,
         });
     }
     if rows_are_albums(view) {
@@ -335,6 +365,7 @@ pub(in crate::ui) fn browse_context_action(
         BrowseContextAction::PlayAlbum => Message::PlayAlbumSelected,
         BrowseContextAction::PlayArtist => Message::PlayArtistSelected,
         BrowseContextAction::PlayList => Message::PlaySelectedPlaylist,
+        BrowseContextAction::PlayGroup => Message::PlayGroupSelected,
         BrowseContextAction::AddAlbumToList => Message::AddAlbumToListSelected,
         BrowseContextAction::FileInfo => Message::ToggleFileInfo,
         BrowseContextAction::PlayNext => Message::PlayNextSelected,

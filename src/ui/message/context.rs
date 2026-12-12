@@ -30,6 +30,12 @@ pub(crate) enum BrowseContextAction {
     /// list's sentinel, and publishes
     /// [`super::Message::PlaySelectedPlaylist`].
     PlayList,
+    /// Play every song of the group the menu was opened on: load the selected
+    /// genre's, year's, or composer's songs into the shared `Songs` list and
+    /// start the first. Only drawn on `Genres`, `Years`, and `Composers`,
+    /// where a row names a group, and publishes
+    /// [`super::Message::PlayGroupSelected`].
+    PlayGroup,
     /// Append the album the menu was opened on to a saved list: load its songs
     /// into the shared `Songs` list and open the `ADD TO LIST` panel for every
     /// fetched id in album order, without starting playback. Only drawn on the

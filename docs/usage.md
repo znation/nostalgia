@@ -191,12 +191,13 @@ any other song row. Every open of the list recomputes it, like the other flat li
 played songs take their spots at the top the next time you reopen it. `Genres` lists the library's genres by name, each with its song count and total playing time and any
 songs without a genre, or whose genre is spelled `Unknown` in any case, under `Unknown` last;
 opening a genre lists its songs, which play like any
-other song row. `Years` lists the library's release years oldest first, each with its song count and total playing time and
+other song row, and its context menu's `Play genre` row plays the whole genre directly. `Years` lists the library's release years oldest first, each with its song count and total playing time and
 any songs without a year under `Unknown` last; opening a year lists its songs, which play like any
-other song row. `Composers` lists the library's composers by name ignoring case, each with its song
+other song row, and its context menu's `Play year` row plays the whole year directly. `Composers` lists the library's composers by name ignoring case, each with its song
 count and total playing time and any songs without a composer, or whose composer is spelled `Unknown` in any
 case, under `Unknown` last; opening a composer lists its songs,
-which play like any other song row. Back from any of these lists
+which play like any other song row, and its context menu's `Play composer` row plays the whole
+composer directly. Back from any of these lists
 returns to the artists list, Back from songs opened through All Albums returns to All Albums, Back from songs opened through
 Recently Added returns to Recently Added, Back
 from songs opened through Playlists returns to Playlists, Back from a genre's songs returns to Genres, Back from a year's songs returns to Years, Back from a composer's songs returns to Composers, and Next/Previous step through the flat
@@ -208,7 +209,10 @@ playlist right-click, on Nostalgia's lists: the menu
 headings read `BROWSE`, and its rows are the browse button row's own actions. Every level offers
 `Open`, `Sort`, and `Reload`; the `Artists` level also offers `Play artist` directly after `Open`,
 which loads every song of that artist's albums in album order into the Songs view and starts the
-first one; the album levels (`Albums`, `All Albums`, and Recently Added) also
+first one; the `Genres`, `Years`, and `Composers` levels also offer `Play genre`, `Play year`, and
+`Play composer` directly after `Open`, which load that row's songs into the Songs view and start the
+first one, exactly as opening the row does (a group with no songs shows an empty Songs list and
+starts nothing); the album levels (`Albums`, `All Albums`, and Recently Added) also
 offer `Play album` directly after `Open`, which loads that album's songs and starts its first one;
 when at least one saved list exists they also offer `Add album to list` directly after `Play album`,
 which loads that album's songs and opens the append panel for all of them without starting playback.

@@ -367,6 +367,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         }
         Message::PlayAlbumSelected => handlers::browse::selection::play_selected_album(player),
         Message::PlayArtistSelected => handlers::browse::selection::play_selected_artist(player),
+        Message::PlayGroupSelected => handlers::browse::selection::play_selected_group(player),
         Message::AddAlbumToListSelected => {
             handlers::browse::selection::add_selected_album_to_list(player)
         }

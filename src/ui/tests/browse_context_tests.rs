@@ -356,11 +356,27 @@ fn context_rows_for_lists_each_levels_actions() {
             BrowseContextAction::Reload,
         ]
     );
-    let other_levels = [
-        CurrentView::Genres,
-        CurrentView::Years,
-        CurrentView::Composers,
-    ];
+    // The group levels' rows name a group, so they add the level's own direct
+    // play row directly after `Open`.
+    for (view, action) in [
+        (CurrentView::Genres, "Play genre"),
+        (CurrentView::Years, "Play year"),
+        (CurrentView::Composers, "Play composer"),
+    ] {
+        let rows = handlers::browse::context::context_rows_for(&view, None, false, false, None);
+        assert_eq!(
+            rows.iter().map(|row| row.action).collect::<Vec<_>>(),
+            [
+                BrowseContextAction::Open,
+                BrowseContextAction::PlayGroup,
+                BrowseContextAction::Sort,
+                BrowseContextAction::Reload,
+            ],
+            "{view:?}"
+        );
+        assert_eq!(rows[1].label, action, "{view:?}");
+    }
+    let other_levels: [CurrentView; 0] = [];
     for view in [
         CurrentView::Albums,
         CurrentView::AllAlbums,
@@ -422,6 +438,21 @@ fn context_rows_for_lists_each_levels_actions() {
         assert!(
             !actions_with_lists(&view, false).contains(&BrowseContextAction::PlayArtist),
             "{view:?} must draw no Play artist"
+        );
+    }
+    for view in [
+        CurrentView::Songs,
+        CurrentView::AllSongs,
+        CurrentView::RecentlyPlayed,
+        CurrentView::Artists,
+        CurrentView::Albums,
+        CurrentView::AllAlbums,
+        CurrentView::RecentlyAdded,
+        CurrentView::Playlists,
+    ] {
+        assert!(
+            !actions_with_lists(&view, false).contains(&BrowseContextAction::PlayGroup),
+            "{view:?} must draw no group play row"
         );
     }
     // The row moves follow Add all to list and precede Sort, in the same order
@@ -934,6 +965,40 @@ fn a_play_list_row_closes_the_menu_and_loads_the_playlists_songs() {
         |song| song.id.as_str(),
         &["song-1", "song-4"],
     );
+}
+
+#[test]
+fn a_play_group_row_closes_the_menu_and_switches_to_songs() {
+    let (mut player, _state) = test_player();
+    let _ = update(&mut player, Message::ShowGenres);
+    let mut songs = stepping_songs();
+    songs[0].genre = "Zydeco".to_string();
+    songs[1].genre = String::new();
+    songs[2].genre = "zydeco".to_string();
+    let _ = update(&mut player, Message::GenresLoaded(group_by_genre(songs)));
+    let epoch = player.genres.epoch;
+    let _ = right_press(&mut player, epoch, 0);
+
+    let _task = run_context_action(
+        &mut player,
+        BrowseContextAction::PlayGroup,
+        "PlayGroupSelected",
+    );
+
+    assert!(
+        !player.browse_context_open,
+        "a Play genre row left the menu open"
+    );
+    assert_view(&player, CurrentView::Songs);
+    assert_eq!(player.songs_origin, SongsOrigin::Genre);
+    let ids: Vec<&str> = player
+        .songs
+        .items
+        .iter()
+        .map(|song| song.id.as_str())
+        .collect();
+    assert_eq!(ids, ["song-1", "song-3"]);
+    assert!(!player.songs.loading);
 }
 
 #[test]

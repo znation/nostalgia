@@ -1,8 +1,11 @@
 use super::flat_lists_tests::{
     assert_back_returns_to_artists, assert_group_opens_its_songs_and_back_unwinds,
     assert_loaded_stores_rows_with_song_count_labels, assert_navigation_clears_the_search,
+    assert_play_group_plays_first_song_and_back_returns,
+    assert_play_group_with_an_empty_group_starts_nothing,
+    assert_play_group_without_a_selection_is_a_no_op,
     assert_show_fetches_the_list_and_switches_view, assert_stale_group_press_does_nothing,
-    assert_view_footer_counts_and_totals,
+    assert_view_footer_counts_and_totals, empty_group_row,
 };
 use super::*;
 
@@ -107,6 +110,44 @@ fn a_stale_year_press_does_nothing() {
         |epoch, index| Message::YearSelected { epoch, index },
         CurrentView::Years,
     );
+}
+
+#[tokio::test]
+async fn play_year_plays_the_selected_years_first_song_and_back_returns_to_years() {
+    let (mut player, state) = test_player();
+    let _ = update(&mut player, Message::ShowYears);
+    let _ = update(
+        &mut player,
+        Message::YearsLoaded(group_by_year(year_songs())),
+    );
+    let epoch = player.years.epoch;
+
+    assert_play_group_plays_first_song_and_back_returns(
+        (player, state),
+        epoch,
+        CurrentView::Years,
+        SongsOrigin::Year,
+        |player| player.years.selected(),
+    )
+    .await;
+}
+
+#[test]
+fn play_group_is_a_no_op_without_a_selected_year_on_another_view_or_for_an_empty_group() {
+    let mut player = player_with_years();
+    assert_play_group_without_a_selection_is_a_no_op(&mut player);
+
+    player.years.items = vec![empty_group_row("Empty")];
+    let epoch = player.years.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    assert_eq!(player.years.selected(), Some(0));
+    assert_play_group_with_an_empty_group_starts_nothing(&mut player, SongsOrigin::Year);
+
+    let mut player = player_with_years();
+    let epoch = player.years.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    player.current_view = CurrentView::Artists;
+    assert_play_group_without_a_selection_is_a_no_op(&mut player);
 }
 
 #[test]

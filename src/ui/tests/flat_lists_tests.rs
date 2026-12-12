@@ -60,6 +60,87 @@ pub(super) fn assert_group_opens_its_songs_and_back_unwinds(
     assert_view(&player, CurrentView::Artists);
 }
 
+/// Asserts that playing row 0 of a Genres, Years, or Composers list shows the
+/// group's first and third sample songs under the Songs view with `origin`,
+/// starts row 0, and that Back returns to `view` with row 0 still selected.
+/// `selected` reads that list's current selection.
+pub(super) async fn assert_play_group_plays_first_song_and_back_returns(
+    (mut player, state): (WinampPlayer, Arc<Mutex<AppState>>),
+    epoch: u64,
+    view: CurrentView,
+    origin: SongsOrigin,
+    selected: fn(&WinampPlayer) -> Option<usize>,
+) {
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    assert_eq!(selected(&player), Some(0));
+
+    let task = update(&mut player, Message::PlayGroupSelected);
+
+    assert_view(&player, CurrentView::Songs);
+    assert_eq!(player.songs_origin, origin);
+    let ids: Vec<&str> = player
+        .songs
+        .items
+        .iter()
+        .map(|song| song.id.as_str())
+        .collect();
+    assert_eq!(ids, ["song-1", "song-3"]);
+
+    drive_task(task, "play group", |message| match message {
+        Message::TrackPlayed { committed, .. } => assert!(committed),
+        other => panic!("unexpected playback task output: {other:?}"),
+    })
+    .await;
+    assert_eq!(state.lock().await.current_track.as_deref(), Some("song-1"));
+
+    let _ = update(&mut player, Message::Back);
+    assert_view(&player, view);
+    assert_eq!(selected(&player), Some(0));
+}
+
+/// Asserts that the group play is a no-op when the showing group list has no
+/// selected row: it schedules no task and changes no view, songs generation,
+/// origin, or rows.
+pub(super) fn assert_play_group_without_a_selection_is_a_no_op(player: &mut WinampPlayer) {
+    let view = player.current_view;
+    let origin = std::mem::discriminant(&player.songs_origin);
+    let epoch = player.songs.epoch;
+    let rows = player.songs.items.len();
+
+    assert_message_schedules_no_work(player, Message::PlayGroupSelected);
+
+    assert_eq!(player.current_view, view);
+    assert_eq!(std::mem::discriminant(&player.songs_origin), origin);
+    assert_eq!(player.songs.epoch, epoch);
+    assert_eq!(player.songs.items.len(), rows);
+}
+
+/// A group row with no songs, for the empty-group no-op tests.
+pub(super) fn empty_group_row(name: &str) -> SongGroup {
+    SongGroup {
+        name: name.to_string(),
+        songs: Vec::new(),
+    }
+}
+
+/// Asserts that playing an empty group row switches to the Songs view and
+/// stores an empty list there, but starts nothing: the returned task emits no
+/// playback message.
+pub(super) fn assert_play_group_with_an_empty_group_starts_nothing(
+    player: &mut WinampPlayer,
+    origin: SongsOrigin,
+) {
+    let task = update(player, Message::PlayGroupSelected);
+
+    assert_view(player, CurrentView::Songs);
+    assert_eq!(player.songs_origin, origin);
+    assert!(player.songs.items.is_empty());
+    assert!(
+        task_outputs(task, "play an empty group").is_empty(),
+        "an empty group must start nothing"
+    );
+}
+
 /// Asserts that a Show<Playlists|Genres|Years|Composers> press fetches that
 /// list from the seeded library (whose fetch run is `load_call`), stores the
 /// loaded rows under the view's own buffer, and switches to `view`, leaving
@@ -635,6 +716,44 @@ async fn a_track_selected_in_a_genre_plays_it() {
     .await;
 
     assert_eq!(state.lock().await.current_track.as_deref(), Some("song-3"));
+}
+
+#[tokio::test]
+async fn play_genre_plays_the_selected_genres_first_song_and_back_returns_to_genres() {
+    let (mut player, state) = test_player();
+    let _ = update(&mut player, Message::ShowGenres);
+    let _ = update(
+        &mut player,
+        Message::GenresLoaded(group_by_genre(genre_songs())),
+    );
+    let epoch = player.genres.epoch;
+
+    assert_play_group_plays_first_song_and_back_returns(
+        (player, state),
+        epoch,
+        CurrentView::Genres,
+        SongsOrigin::Genre,
+        |player| player.genres.selected(),
+    )
+    .await;
+}
+
+#[test]
+fn play_group_is_a_no_op_without_a_selected_genre_on_another_view_or_for_an_empty_group() {
+    let mut player = player_with_genres();
+    assert_play_group_without_a_selection_is_a_no_op(&mut player);
+
+    player.genres.items = vec![empty_group_row("Empty")];
+    let epoch = player.genres.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    assert_eq!(player.genres.selected(), Some(0));
+    assert_play_group_with_an_empty_group_starts_nothing(&mut player, SongsOrigin::Genre);
+
+    let mut player = player_with_genres();
+    let epoch = player.genres.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+    player.current_view = CurrentView::Artists;
+    assert_play_group_without_a_selection_is_a_no_op(&mut player);
 }
 
 #[test]

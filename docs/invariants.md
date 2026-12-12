@@ -1110,7 +1110,21 @@ holds the request's generation and `CurrentView::Songs` is showing, so a reply a
 another view is dropped without storing rows or playing. An empty list stores its empty Songs
 view and starts nothing, and a failed fetch takes the usual `SongsLoadFailed` path and plays
 nothing. `Open` still loads a playlist without starting playback, and a non-`Playlists` view or
-no selected row schedules nothing. `File info`
+no selected row schedules nothing. On the three group levels — `CurrentView::Genres` ,
+`CurrentView::Years` , and `CurrentView::Composers` — `Play genre` , `Play year` , and
+`Play composer` follow `Open` and map to `Message::PlayGroupSelected` , which
+`handlers::browse::selection::play_selected_group` runs: it reads the showing group list's epoch
+and selected row, stores that group's already-loaded songs through the same
+`show_group_songs` transition the open path uses (setting `SongsOrigin::Genre` , `SongsOrigin::Year` ,
+or `SongsOrigin::Composer` for Back), and, when the stored list is non-empty, starts row 0 through
+the same `handlers::playback::track_selected` call a row press makes. A non-group view or no
+selected row changes no view, list, selection, or playback; a group with no songs stores an empty
+Songs list and starts nothing. The rows are drawn only on those three levels (`context::rows_are_groups`),
+and `a_play_group_row_closes_the_menu_and_switches_to_songs` ,
+`play_genre_plays_the_selected_genres_first_song_and_back_returns_to_genres` ,
+`play_year_plays_the_selected_years_first_song_and_back_returns_to_years` , and
+`play_composer_plays_the_selected_composers_first_song_and_back_returns_to_composers` pin the
+menu row and the per-level play/Back behavior. `File info`
 appears on the three song levels — `CurrentView::Songs` , `CurrentView::AllSongs` , and
 `CurrentView::RecentlyPlayed` , the same levels `WinampPlayer::file_info_track` resolves a selected
 song from — and maps to the Alt+3 toggle `Message::ToggleFileInfo` , so it opens the panel for the

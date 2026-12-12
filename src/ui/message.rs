@@ -350,6 +350,12 @@ pub(crate) enum Message {
     // context menu's `Play artist` row publishes this; it is a different
     // fetch from the artist open, followed by row 0's play.
     PlayArtistSelected,
+    // The group levels' direct play: load the selected genre's, year's, or
+    // composer's already-grouped songs into the shared Songs list and start
+    // the first one. The context menu's `Play genre`, `Play year`, and `Play
+    // composer` rows publish this; it is the same in-memory transition as
+    // opening the row, followed by row 0's play.
+    PlayGroupSelected,
     // The album levels' append: load the selected album's songs into the
     // shared Songs list and open the `ADD TO LIST` panel for every fetched id
     // in album order, instead of playing. The context menu's `Add album to

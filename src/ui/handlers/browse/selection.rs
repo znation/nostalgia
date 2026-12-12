@@ -441,6 +441,60 @@ pub(in crate::ui) fn show_group_songs(
     scroll::scroll_browse_to_top()
 }
 
+/// The group levels' direct play: play the selected genre's, year's, or
+/// composer's songs, already grouped in memory. A non-group view or no selected
+/// row schedules nothing. Otherwise it resolves the selected row through its
+/// list, stores that group's songs through the same [`show_group_songs`]
+/// transition the open path uses — recording `SongsOrigin::Genre`,
+/// `SongsOrigin::Year`, or `SongsOrigin::Composer` for Back — and starts row 0
+/// through the same playback handler a row press goes through when the stored
+/// list is non-empty. A group with no songs stores an empty `Songs` list and
+/// starts nothing.
+pub(in crate::ui) fn play_selected_group(player: &mut WinampPlayer) -> Task<Message> {
+    let (songs, origin) = match player.current_view {
+        CurrentView::Genres => {
+            let epoch = player.genres.epoch;
+            let Some(index) = player.genres.selected() else {
+                return Task::none();
+            };
+            let Some(group) = player.genres.select(epoch, index) else {
+                return Task::none();
+            };
+            (group.songs.clone(), SongsOrigin::Genre)
+        }
+        CurrentView::Years => {
+            let epoch = player.years.epoch;
+            let Some(index) = player.years.selected() else {
+                return Task::none();
+            };
+            let Some(group) = player.years.select(epoch, index) else {
+                return Task::none();
+            };
+            (group.songs.clone(), SongsOrigin::Year)
+        }
+        CurrentView::Composers => {
+            let epoch = player.composers.epoch;
+            let Some(index) = player.composers.selected() else {
+                return Task::none();
+            };
+            let Some(group) = player.composers.select(epoch, index) else {
+                return Task::none();
+            };
+            (group.songs.clone(), SongsOrigin::Composer)
+        }
+        _ => return Task::none(),
+    };
+    let scroll = show_group_songs(player, songs, origin);
+    if player.songs.items.is_empty() {
+        return scroll;
+    }
+    let epoch = player.songs.epoch;
+    Task::batch([
+        scroll,
+        super::super::playback::track_selected(player, epoch, 0),
+    ])
+}
+
 /// A genre's row was opened: show the genre's songs, already grouped in
 /// memory, in the shared songs buffer and record the origin for Back. A stale
 /// epoch or out-of-range index is rejected like the playlist twin's. Starting
