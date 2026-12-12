@@ -193,13 +193,18 @@ any other song row. Every open of the list recomputes it, like the other flat li
 played songs take their spots at the top the next time you reopen it. `Genres` lists the library's genres by name, each with its song count and total playing time and any
 songs without a genre, or whose genre is spelled `Unknown` in any case, under `Unknown` last;
 opening a genre lists its songs, which play like any
-other song row, and its context menu's `Play genre` row plays the whole genre directly. `Years` lists the library's release years oldest first, each with its song count and total playing time and
+other song row, and its context menu's `Play genre` row plays the whole genre directly, while, once
+at least one saved list exists, its `Add genre to list` row opens the append panel with every song
+of that genre in its stored order without starting playback. `Years` lists the library's release years oldest first, each with its song count and total playing time and
 any songs without a year under `Unknown` last; opening a year lists its songs, which play like any
-other song row, and its context menu's `Play year` row plays the whole year directly. `Composers` lists the library's composers by name ignoring case, each with its song
+other song row, and its context menu's `Play year` row plays the whole year directly, while, once at
+least one saved list exists, its `Add year to list` row opens the append panel with every song of
+that year in its stored order without starting playback. `Composers` lists the library's composers by name ignoring case, each with its song
 count and total playing time and any songs without a composer, or whose composer is spelled `Unknown` in any
 case, under `Unknown` last; opening a composer lists its songs,
 which play like any other song row, and its context menu's `Play composer` row plays the whole
-composer directly. Back from any of these lists
+composer directly, while, once at least one saved list exists, its `Add composer to list` row opens
+the append panel with every song of that composer in its stored order without starting playback. Back from any of these lists
 returns to the artists list, Back from songs opened through All Albums returns to All Albums, Back from songs opened through
 Recently Added returns to Recently Added, Back
 from songs opened through Playlists returns to Playlists, Back from a genre's songs returns to Genres, Back from a year's songs returns to Years, Back from a composer's songs returns to Composers, and Next/Previous step through the flat
@@ -216,7 +221,10 @@ after `Play artist`, which loads that artist's songs and opens the append panel 
 without starting playback; the `Genres`, `Years`, and `Composers` levels also offer `Play genre`, `Play year`, and
 `Play composer` directly after `Open`, which load that row's songs into the Songs view and start the
 first one, exactly as opening the row does (a group with no songs shows an empty Songs list and
-starts nothing); the album levels (`Albums`, `All Albums`, and Recently Added) also
+starts nothing); when at least one saved list exists they also offer `Add genre to list`,
+`Add year to list`, and `Add composer to list` directly after that play row, which open the append
+panel for that group's already-loaded songs in stored order without fetching, switching view,
+changing the selection, or starting playback; the album levels (`Albums`, `All Albums`, and Recently Added) also
 offer `Play album` directly after `Open`, which loads that album's songs and starts its first one;
 when at least one saved list exists they also offer `Add album to list` directly after `Play album`,
 which loads that album's songs and opens the append panel for all of them without starting playback.
@@ -255,7 +263,9 @@ song of that artist's albums in album order into the Songs view and starts its f
 returns to `Artists` with that artist's row still selected, and an artist with no albums shows an
 empty Songs list and starts nothing, `Add artist to list` on `Artists` loads that artist's songs
 into the Songs view and opens the `ADD TO LIST` panel with every song in album order without
-starting playback, `Play album` on an album level loads that album's songs into
+starting playback, `Add genre to list`, `Add year to list`, and `Add composer to list` on those
+group levels open the `ADD TO LIST` panel with every song of the right-clicked group in its stored
+order without fetching, switching view, changing the selection, or starting playback, `Play album` on an album level loads that album's songs into
 the Songs view and starts its first song exactly as opening the album and opening its first row do,
 `Play list` on the Playlists level loads that library or saved list's songs and starts its first
 song, `Add album to list` on an
@@ -413,7 +423,9 @@ the current track instead — playing, paused, or restored stopped — and opens
 is current, the current track is a stream URL, or no saved list exists. `Add album to list` on an
 album row opens it with every song that album's fetch returns, in album order, and starts no
 playback. `Add artist to list` on an artist row opens it with every song of that artist's albums,
-in album order, and starts no playback. `Add all to list` opens the same
+in album order, and starts no playback. `Add genre to list`, `Add year to list`, and
+`Add composer to list` on a group row open it with every song of that group in stored order and
+start no playback. `Add all to list` opens the same
 panel with no row selected,
 holding every song the showing `Songs`, `All Songs`, or `Recently Played` list draws in showing
 order; a loading, failed, or empty list opens nothing. Beneath the box, every saved list draws in

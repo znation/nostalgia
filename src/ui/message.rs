@@ -356,6 +356,13 @@ pub(crate) enum Message {
     // composer` rows publish this; it is the same in-memory transition as
     // opening the row, followed by row 0's play.
     PlayGroupSelected,
+    // The group levels' append: open the `ADD TO LIST` panel for the selected
+    // genre's, year's, or composer's already-loaded songs in their stored
+    // order, without fetching, switching view, changing the selection, or
+    // starting playback. The context menu's `Add genre to list`, `Add year to
+    // list`, and `Add composer to list` rows publish this. A non-group view,
+    // no selected row, a stale epoch, or a group with no songs is a no-op.
+    AddGroupToListSelected,
     // The album levels' append: load the selected album's songs into the
     // shared Songs list and open the `ADD TO LIST` panel for every fetched id
     // in album order, instead of playing. The context menu's `Add album to

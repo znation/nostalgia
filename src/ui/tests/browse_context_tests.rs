@@ -368,11 +368,16 @@ fn context_rows_for_lists_each_levels_actions() {
         ]
     );
     // The group levels' rows name a group, so they add the level's own direct
-    // play row directly after `Open`.
-    for (view, action) in [
-        (CurrentView::Genres, "Play genre"),
-        (CurrentView::Years, "Play year"),
-        (CurrentView::Composers, "Play composer"),
+    // play row directly after `Open`; with saved lists the level's add row
+    // follows that play row, and without them it is absent.
+    for (view, play_label, add_label) in [
+        (CurrentView::Genres, "Play genre", "Add genre to list"),
+        (CurrentView::Years, "Play year", "Add year to list"),
+        (
+            CurrentView::Composers,
+            "Play composer",
+            "Add composer to list",
+        ),
     ] {
         let rows = handlers::browse::context::context_rows_for(&view, None, false, false, None);
         assert_eq!(
@@ -385,7 +390,27 @@ fn context_rows_for_lists_each_levels_actions() {
             ],
             "{view:?}"
         );
-        assert_eq!(rows[1].label, action, "{view:?}");
+        assert_eq!(rows[1].label, play_label, "{view:?}");
+        assert!(
+            !rows
+                .iter()
+                .any(|row| row.action == BrowseContextAction::AddGroupToList),
+            "{view:?} must draw no group add row without saved lists"
+        );
+        let rows = handlers::browse::context::context_rows_for(&view, None, true, false, None);
+        assert_eq!(
+            rows.iter().map(|row| row.action).collect::<Vec<_>>(),
+            [
+                BrowseContextAction::Open,
+                BrowseContextAction::PlayGroup,
+                BrowseContextAction::AddGroupToList,
+                BrowseContextAction::Sort,
+                BrowseContextAction::Reload,
+            ],
+            "{view:?}"
+        );
+        assert_eq!(rows[1].label, play_label, "{view:?}");
+        assert_eq!(rows[2].label, add_label, "{view:?}");
     }
     let other_levels: [CurrentView; 0] = [];
     for view in [
@@ -468,6 +493,10 @@ fn context_rows_for_lists_each_levels_actions() {
         assert!(
             !actions_with_lists(&view, false).contains(&BrowseContextAction::PlayGroup),
             "{view:?} must draw no group play row"
+        );
+        assert!(
+            !actions_with_lists(&view, false).contains(&BrowseContextAction::AddGroupToList),
+            "{view:?} must draw no group add row"
         );
     }
     // The row moves follow Add all to list and precede Sort, in the same order
@@ -1046,6 +1075,117 @@ fn a_play_group_row_closes_the_menu_and_switches_to_songs() {
         .collect();
     assert_eq!(ids, ["song-1", "song-3"]);
     assert!(!player.songs.loading);
+}
+
+#[test]
+fn an_add_group_to_list_row_opens_the_panel_for_the_selected_groups_songs() {
+    let (mut player, state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-0".to_string()],
+    }];
+    let _ = update(&mut player, Message::ShowGenres);
+    let mut songs = stepping_songs();
+    songs[0].genre = "Zydeco".to_string();
+    songs[1].genre = String::new();
+    songs[2].genre = "zydeco".to_string();
+    let _ = update(&mut player, Message::GenresLoaded(group_by_genre(songs)));
+    let epoch = player.genres.epoch;
+    let _ = right_press(&mut player, epoch, 0);
+    let songs_before: Vec<String> = player
+        .songs
+        .items
+        .iter()
+        .map(|song| song.id.clone())
+        .collect();
+    let songs_epoch = player.songs.epoch;
+    let playback_before = state.blocking_lock().current_track.clone();
+
+    let task = run_context_action(
+        &mut player,
+        BrowseContextAction::AddGroupToList,
+        "AddGroupToListSelected",
+    );
+
+    assert!(
+        !player.browse_context_open,
+        "an Add genre to list row left the menu open"
+    );
+    assert_view(&player, CurrentView::Genres);
+    assert_eq!(
+        player.genres.selected(),
+        Some(0),
+        "the right-clicked group must stay selected"
+    );
+    assert!(
+        player.add_to_list_open,
+        "an Add genre to list row must open the append panel"
+    );
+    assert_eq!(
+        player.add_to_list_songs,
+        ["song-1", "song-3"],
+        "the panel must carry the group's ids in stored order"
+    );
+    assert_eq!(player.add_to_list_name, "");
+    assert_eq!(player.add_to_list_note, None);
+    assert_eq!(
+        player
+            .songs
+            .items
+            .iter()
+            .map(|song| song.id.clone())
+            .collect::<Vec<_>>(),
+        songs_before,
+        "the shared songs list must be unchanged"
+    );
+    assert_eq!(player.songs.epoch, songs_epoch);
+    assert_eq!(
+        state.blocking_lock().current_track,
+        playback_before,
+        "opening the panel must not change playback"
+    );
+    assert!(
+        iced_runtime::task::into_stream(task).is_some(),
+        "the Add genre to list row must run the panel opener's focus work"
+    );
+}
+
+#[test]
+fn an_add_group_to_list_row_is_a_no_op_off_a_group_view_with_no_selection_or_with_no_songs() {
+    let (mut player, _state) = test_player();
+    player.current_view = CurrentView::Artists;
+    assert_no_task(update(&mut player, Message::AddGroupToListSelected));
+    assert!(
+        !player.add_to_list_open,
+        "off a group view the row must open nothing"
+    );
+
+    let _ = update(&mut player, Message::ShowGenres);
+    let _ = update(
+        &mut player,
+        Message::GenresLoaded(group_by_genre(stepping_songs())),
+    );
+    assert_eq!(player.genres.selected(), None);
+    assert_no_task(update(&mut player, Message::AddGroupToListSelected));
+    assert!(
+        !player.add_to_list_open,
+        "with no selected row the row must open nothing"
+    );
+
+    let _ = update(
+        &mut player,
+        Message::GenresLoaded(vec![Genre {
+            name: "Empty".to_string(),
+            songs: Vec::new(),
+        }]),
+    );
+    let epoch = player.genres.epoch;
+    let _ = right_press(&mut player, epoch, 0);
+    assert_no_task(update(&mut player, Message::AddGroupToListSelected));
+    assert!(
+        !player.add_to_list_open,
+        "a group with no songs must open nothing"
+    );
 }
 
 #[test]

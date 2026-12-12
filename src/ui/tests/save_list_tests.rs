@@ -4734,6 +4734,76 @@ fn an_album_append_panel_submits_every_album_id_in_order() {
     );
 }
 
+// A group-level append opens the panel for the selected group's ids and
+// submits them through the same bulk path as `Add all to list`, in the group's
+// stored order.
+#[test]
+fn a_group_append_panel_submits_every_group_id_in_order() {
+    let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(""));
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: vec!["song-9".to_string()],
+    }];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    player.current_view = CurrentView::Genres;
+    let _ = update(
+        &mut player,
+        Message::GenresLoaded(group_by_genre(numbered_songs(2))),
+    );
+    let epoch = player.genres.epoch;
+    let _ = update(&mut player, Message::BrowseRowContext { epoch, index: 0 });
+
+    let _ = update(&mut player, Message::AddGroupToListSelected);
+    assert!(
+        player.add_to_list_open,
+        "the group add row must open the panel"
+    );
+    assert_eq!(player.add_to_list_songs, ["song-0", "song-1"]);
+    assert_eq!(player.add_to_list_name, "");
+    let _ = update(
+        &mut player,
+        Message::AddToListNameChanged("mIX".to_string()),
+    );
+    let task = update(&mut player, Message::AddToListSubmitted);
+
+    assert!(!player.add_to_list_open, "the panel must close");
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-9", "song-0", "song-1"],
+        "the earlier id stays first, then the group ids in stored order"
+    );
+
+    let reply = futures::executor::block_on(task_output(task, "saved list bulk append sync"));
+    let Message::SavedListBulkAppendSynced {
+        name,
+        appended,
+        result,
+    } = &reply
+    else {
+        panic!("the group append task must map onto SavedListBulkAppendSynced, got {reply:?}");
+    };
+    assert_eq!(name, "Mix", "the reply names the list by its stored casing");
+    assert_eq!(*appended, 2);
+    result.as_ref().expect("the fake transport answers success");
+
+    let posts = stub.posts();
+    assert_eq!(posts.len(), 1, "exactly one bulk append POST");
+    assert_eq!(
+        posts[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists/p.7/tracks"
+    );
+    let body: serde_json::Value = serde_json::from_str(&posts[0].1).unwrap();
+    assert_eq!(
+        body["data"],
+        serde_json::json!([
+            {"id": "song-0", "type": "songs"},
+            {"id": "song-1", "type": "songs"}
+        ]),
+        "the one request must list the group ids in stored order"
+    );
+}
+
 // The bulk report names the saved list, the appended count, and the cause, so
 // a failed whole-list append is diagnosable from stderr alone.
 #[test]

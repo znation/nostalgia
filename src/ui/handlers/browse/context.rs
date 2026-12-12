@@ -56,6 +56,19 @@ fn play_group_label(view: &CurrentView) -> &'static str {
     }
 }
 
+/// The add-to-list row's label on a group level: `Add genre to list`,
+/// `Add year to list`, or `Add composer to list`, naming the kind of row the
+/// menu was opened on. Only called for the three levels [`rows_are_groups`]
+/// names.
+fn add_group_label(view: &CurrentView) -> &'static str {
+    match view {
+        CurrentView::Genres => "Add genre to list",
+        CurrentView::Years => "Add year to list",
+        CurrentView::Composers => "Add composer to list",
+        other => unreachable!("{other:?} is not a group level"),
+    }
+}
+
 /// The saved-list rows a Playlists context menu may draw: `Rename list` and
 /// `Delete list` always, plus `Move list up` and `Move list down` only where a
 /// neighbour exists in stored order.
@@ -136,7 +149,11 @@ pub(in crate::ui) fn row_move_actions(player: &WinampPlayer) -> Option<RowMoveAc
 /// playing. The
 /// group levels (`Genres`, `Years`, and `Composers`) add `Play genre`,
 /// `Play year`, or `Play composer` directly after `Open`, the direct play of
-/// every song in the row's in-memory group. The song lists also get `File info`
+/// every song in the row's in-memory group. When `saved_lists_exist` says at
+/// least one saved list exists, `Add genre to list`, `Add year to list`, or
+/// `Add composer to list` follows that play row, opening the `ADD TO LIST`
+/// panel for the group's already-loaded songs instead of playing. The song
+/// lists also get `File info`
 /// for the row the menu
 /// was opened on. Only the shared songs buffer (`CurrentView::Songs`) gets
 /// `Remove`, `Crop`, `Clear`, and `Remove duplicates` — the same levels
@@ -199,6 +216,12 @@ pub(in crate::ui) fn context_rows_for(
             label: play_group_label(view),
             action: BrowseContextAction::PlayGroup,
         });
+        if saved_lists_exist {
+            rows.push(BrowseContextRow {
+                label: add_group_label(view),
+                action: BrowseContextAction::AddGroupToList,
+            });
+        }
     }
     if rows_are_albums(view) {
         rows.push(BrowseContextRow {
@@ -379,6 +402,7 @@ pub(in crate::ui) fn browse_context_action(
         BrowseContextAction::AddArtistToList => Message::AddArtistToListSelected,
         BrowseContextAction::PlayList => Message::PlaySelectedPlaylist,
         BrowseContextAction::PlayGroup => Message::PlayGroupSelected,
+        BrowseContextAction::AddGroupToList => Message::AddGroupToListSelected,
         BrowseContextAction::AddAlbumToList => Message::AddAlbumToListSelected,
         BrowseContextAction::FileInfo => Message::ToggleFileInfo,
         BrowseContextAction::PlayNext => Message::PlayNextSelected,

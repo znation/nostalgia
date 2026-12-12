@@ -1183,7 +1183,20 @@ songs stores an empty Songs list and starts nothing. The rows are drawn only on 
 `play_year_plays_the_selected_years_first_song_and_back_returns_to_years` , and
 `play_composer_plays_the_selected_composers_first_song_and_back_returns_to_composers` pin the
 menu row and the per-level play/Back behavior; `remote_play_group_plays_the_selected_genres_first_song`
-pins the remote route end to end. `File info`
+pins the remote route end to end. Once at least one saved list exists, `Add genre to list` ,
+`Add year to list` , and `Add composer to list` follow that play row on the same three levels under
+the `!player.saved_playlists.is_empty()` gate; they map to `Message::AddGroupToListSelected` , which
+`handlers::save_list::open_add_group_to_list` runs: it reads the showing group list's epoch and
+selected row, resolves the group through the list's `select` , and opens the `ADD TO LIST` panel
+with that group's already-loaded `songs` ids in stored order through the shared private
+`open_add_to_list_for` , clearing the typed name and note and focusing the name box. It schedules
+no fetch and no Apple Music request, and leaves the view, selection, showing rows, shared `Songs`
+list, and playback unchanged. A non-group view, no selected row, a stale epoch, or a group with no
+songs is a no-op. `an_add_group_to_list_row_opens_the_panel_for_the_selected_groups_songs` and
+`an_add_group_to_list_row_is_a_no_op_off_a_group_view_with_no_selection_or_with_no_songs` pin the
+row, its panel contents, its unchanged state, and its no-ops;
+`a_group_append_panel_submits_every_group_id_in_order` pins the append and one mirrored bulk
+request. `File info`
 appears on the three song levels — `CurrentView::Songs` , `CurrentView::AllSongs` , and
 `CurrentView::RecentlyPlayed` , the same levels `WinampPlayer::file_info_track` resolves a selected
 song from — and maps to the Alt+3 toggle `Message::ToggleFileInfo` , so it opens the panel for the
@@ -1272,8 +1285,10 @@ stores the replied songs and opens the panel through the same `open_add_all_to_l
 `handlers::save_list::selected_saved_list` and `BrowseList::in_library_order` feed its
 `SavedListActions` , `handlers::save_list::rename_list_selected` is the `Rename list` row's handler,
 `handlers::save_list::rename_selected_saved_list` performs the remote `rename-list` command's direct
-rename, and `handlers::save_list::open_add_to_list` is the `Add to list` row's handler, and
-`handlers::save_list::open_add_all_to_list` is the `Add all to list` row's handler;
+rename, and `handlers::save_list::open_add_to_list` is the `Add to list` row's handler,
+`handlers::save_list::open_add_all_to_list` is the `Add all to list` row's handler, and
+`handlers::save_list::open_add_group_to_list` is the `Add genre to list` , `Add year to list` , and
+`Add composer to list` row's handler;
 `WinampPlayer::browse_context_open` is the flag `screen::overlay::apply_overlays` reads (and skips
 while shaded), and `close_transient_panels` and `transient_panel_open` are its closer and its read
 side.

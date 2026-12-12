@@ -97,6 +97,45 @@ pub(in crate::ui) fn open_add_all_to_list(player: &mut WinampPlayer) -> Task<Mes
     open_add_to_list_for(player, song_ids)
 }
 
+/// The browse context menu's `Add genre to list`, `Add year to list`, or
+/// `Add composer to list` row: open the `ADD TO LIST` panel carrying the
+/// selected group's already-loaded songs in their stored order. It is a no-op
+/// off `Genres`, `Years`, and `Composers`, with no selected row, on a stale
+/// epoch, or when the group has no songs. Opening closes every other transient
+/// panel, captures the ids, clears the box and note, and focuses and selects
+/// the name box exactly like the other openers. Returns only the focus/select
+/// task: no fetch and no Apple Music request is scheduled.
+pub(in crate::ui) fn open_add_group_to_list(player: &mut WinampPlayer) -> Task<Message> {
+    let Some(song_ids) = selected_group_song_ids(player) else {
+        return Task::none();
+    };
+    open_add_to_list_for(player, song_ids)
+}
+
+/// The selected group row's song ids in stored order, resolved through the
+/// showing list's epoch and selection. `None` off the three group levels, with
+/// no selected row, on a stale epoch, or for a group with no songs.
+fn selected_group_song_ids(player: &WinampPlayer) -> Option<Vec<String>> {
+    let ids = match player.current_view {
+        CurrentView::Genres => group_song_ids(&player.genres, |group| &group.songs),
+        CurrentView::Years => group_song_ids(&player.years, |group| &group.songs),
+        CurrentView::Composers => group_song_ids(&player.composers, |group| &group.songs),
+        _ => return None,
+    };
+    ids.filter(|ids| !ids.is_empty())
+}
+
+/// Reads `list`'s selected row through its epoch and returns that row's song
+/// ids in order. `None` while nothing is selected or the epoch is stale.
+fn group_song_ids<T>(
+    list: &BrowseList<T>,
+    songs_of: impl Fn(&T) -> &[Song],
+) -> Option<Vec<String>> {
+    let index = list.selected()?;
+    let group = list.select(list.epoch, index)?;
+    Some(songs_of(group).iter().map(|song| song.id.clone()).collect())
+}
+
 /// A keystroke in the `ADD TO LIST` box: store the typed name and clear the
 /// panel's inline note, so the next submit re-asks from a clean slate.
 pub(in crate::ui) fn add_to_list_name_changed(
