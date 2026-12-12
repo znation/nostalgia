@@ -23,7 +23,7 @@ use crate::ui::views::{
     PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_LIST_PENDING_NOTE,
     PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_FADE_INPUT_ID, PREFERENCES_INVALID_NOTE,
     PREFERENCES_SIGNED_OUT_NOTE, PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_PENDING_NOTE,
-    PREFERENCES_SKIN_RESTART_NOTE,
+    PREFERENCES_SKIN_RESTART_NOTE, PREFERENCES_TITLE_LINE_BREAK_NOTE,
 };
 use crate::ui::{Message, WinampPlayer};
 
@@ -363,14 +363,21 @@ pub(in crate::ui) fn preferences_skin_settled(
 
 /// Enter in the Preferences title-format box: the trimmed text becomes the
 /// player's track-name format and the panel closes; an empty box clears the
-/// format, restoring the built-in `<number><artist> - <title>` naming. No
-/// token is validated, since `presentation::format_track_text` renders an
-/// unknown token verbatim.
+/// format, restoring the built-in `<number><artist> - <title>` naming. A
+/// trimmed format carrying a `\n` or `\r` keeps the panel open with
+/// [`PREFERENCES_TITLE_LINE_BREAK_NOTE`] instead: the settings file stores the
+/// format on one row, and letting the writer flatten the break would make the
+/// saved format differ from the one this box accepted. No token is validated,
+/// since `presentation::format_track_text` renders an unknown token verbatim.
 pub(in crate::ui) fn preferences_title_submitted(player: &mut WinampPlayer) -> Task<Message> {
     if !player.preferences_open {
         return Task::none();
     }
     let trimmed = player.preferences_title_text.trim();
+    if trimmed.contains(['\n', '\r']) {
+        player.preferences_note = Some(PREFERENCES_TITLE_LINE_BREAK_NOTE.to_string());
+        return Task::none();
+    }
     player.title_format = if trimmed.is_empty() {
         None
     } else {

@@ -10,6 +10,7 @@ use crate::ui::views::{
     PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_LIST_PENDING_NOTE,
     PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_INVALID_NOTE, PREFERENCES_SIGNED_OUT_NOTE,
     PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_PENDING_NOTE, PREFERENCES_SKIN_RESTART_NOTE,
+    PREFERENCES_TITLE_LINE_BREAK_NOTE,
 };
 
 /// A player with the Preferences panel open over a recording backend, plus
@@ -265,6 +266,45 @@ fn preferences_title_submit_keeps_an_unknown_token_verbatim() {
     let _ = update(&mut player, Message::PreferencesTitleSubmitted);
     assert_eq!(player.title_format.as_deref(), Some("%x %t"));
     assert_eq!(player.window_title(), "%x Opening - nostalgia");
+}
+
+// A multi-line paste cannot become a format: the settings file stores the
+// format on one row, so the submit keeps the panel open with the note and
+// saves nothing rather than letting the writer flatten the break into a space.
+#[test]
+fn preferences_title_submit_refuses_a_line_break_and_saves_nothing() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    state.blocking_lock().play();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    for typed in ["  %a\n%t  ", "  %a\r%t  "] {
+        let _ = update(&mut player, Message::TogglePreferences);
+        let _ = update(
+            &mut player,
+            Message::PreferencesTitleChanged(typed.to_string()),
+        );
+        let saves_before = store.snapshots().len();
+        let _ = update(&mut player, Message::PreferencesTitleSubmitted);
+        assert!(
+            player.preferences_open,
+            "{typed:?} must keep the panel open"
+        );
+        assert_eq!(player.title_format, None, "{typed:?} must save nothing");
+        assert_eq!(
+            player.preferences_note.as_deref(),
+            Some(PREFERENCES_TITLE_LINE_BREAK_NOTE),
+            "{typed:?}"
+        );
+        assert_eq!(
+            store.snapshots().len(),
+            saves_before,
+            "{typed:?} must not reach the saved snapshot"
+        );
+        assert_eq!(player.preferences_title_text, typed);
+        let _ = update(&mut player, Message::TogglePreferences);
+    }
 }
 
 // The panel's preview reads the box text, not the saved format, and follows

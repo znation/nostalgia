@@ -383,7 +383,8 @@ format, or an empty box for the built-in `<number><artist> - <title>` naming: ty
 percent sign) and press
 Enter to save it — the window title and the scrolling Now Playing title use it, and an unknown
 token or a trailing `%` is shown verbatim rather than refused, while an empty box restores the
-built-in naming. A token whose source supplies no value renders empty. The token hint beneath the box is followed by a `Preview:` line that renders the
+built-in naming. A format carrying a line break keeps the panel open with `Use one line`, since
+the settings file stores the format on one row. A token whose source supplies no value renders empty. The token hint beneath the box is followed by a `Preview:` line that renders the
 box text against the playing track — or the sample library's first song when nothing is playing —
 so it updates as you type; an empty or all-spaces box previews the built-in naming against the
 same track. The preview saves nothing: Enter still saves the trimmed box text as before.

@@ -42,6 +42,12 @@ pub const PREFERENCES_SKIN_FAILURE_NOTE: &str = "Could not load the skin file";
 /// open until a whole number of seconds in 1..=10 is entered.
 pub const PREFERENCES_INVALID_NOTE: &str = "Enter a whole number of seconds (1-10)";
 
+/// The title box's note for a format carrying a line break. The settings file
+/// stores the format on one row, so the panel refuses to save a value the
+/// writer would flatten to a space (and the next launch would read back
+/// differently).
+pub const PREFERENCES_TITLE_LINE_BREAK_NOTE: &str = "Use one line";
+
 /// The tokens the track-name formatter reads, drawn beneath the title box:
 /// `%a`, `%t`, `%n`, `%l`, `%b`, `%y`, `%g`, `%c`, `%d`, `%r`, and `%%`.
 pub const PREFERENCES_TITLE_HINT: &str = "%a artist  %t title  %n number  %l length  %b album  %y year  %g genre  %c composer  %d disc  %r rating  %% percent";
