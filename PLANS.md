@@ -112,6 +112,76 @@ branches (group levels and Playlists) do not overlap the `Artists` block. Out of
 fetch reply plus its guard and dispatch, focused context and append tests, and two doc updates — roughly
 one hundred and eighty changed lines including tests.
 
+### Clear the library search from the command line with `--clear-search` (planned 2026-12-12 by the plan role)
+
+**Goal.** The search box's `Clear` button has no remote counterpart: `--search` submits a query,
+`--catalog-search` submits against the catalog, and neither empties a typed query, while `--back`
+only leaves an active search by stepping to Artists. Add `nostalgia --clear-search`, which does
+exactly what the `Clear` button does — empties the typed query and, only while a search is showing,
+returns to Artists with the search cleared — so a script can leave the library as it found it.
+
+**Approach.**
+
+- `src/ipc/protocol/mod.rs`: add `Command::ClearSearch` beside `Search`, documented as the `Clear`
+  button's remote form: it empties `search_query` and, while `search_active` is set, leaves the
+  search exactly as Back does; it fetches nothing and changes no view when no search is showing.
+- `src/ipc/protocol/line.rs`: render `Self::ClearSearch` as `"clear-search"`.
+- `src/ipc/protocol/parse.rs`: add `"clear-search" => Command::ClearSearch` to the one-word grammar
+  beside `"back"`, so an argument after it is refused by the existing extra-argument check.
+- `src/ipc/protocol/dispatch.rs`: map `Self::ClearSearch` to the existing `Message::ClearSearch`,
+  the message the `Clear` button already publishes, so the remote route runs the same handler
+  (`handlers::browse::search::clear_search`) and cannot drift from the button.
+- `src/cli/parse.rs`: map `"--clear-search"` to `CliAction::Remote(Command::ClearSearch)` beside
+  `--back`; `extra_or` then handles a trailing argument the same way as every other no-argument
+  flag.
+- `src/cli/help.rs`: add `--clear-search` to the remote-control block beside `--search` and
+  `--catalog-search`.
+- Tests. `src/ipc/tests.rs`: add `Command::ClearSearch` to
+  `every_command_parses_back_from_its_wire_line` (so `line()` and `parse_line` agree) and to the
+  message-mapping assertions (`Command::ClearSearch.message()` is `Message::ClearSearch`); add a
+  parse assertion for `clear-search` and a refusal for `clear-search extra`. `src/cli/tests.rs`:
+  assert `run(&["--clear-search"])` is `CliAction::Remote(Command::ClearSearch)` and that a second
+  argument is an `ExtraArgument` naming `--clear-search`. `src/ui/tests/search_tests.rs`: drive
+  `Command::ClearSearch.message()` with an active search and a typed query, and assert the same
+  result the `Clear` button test does (empty query, Artists view, search inactive, songs buffer
+  unchanged, browse list snapped to its top); drive it with no active search and a typed query and
+  assert only the query changes, with no scheduled work.
+- Docs. `docs/usage.md`'s remote-control command list and its search paragraph name
+  `--clear-search`, what it does while a search is showing and while it is not, and that it changes
+  no other list or playback; `README.md`'s `## Usage` command list gains `--clear-search` beside
+  `--search` and `--catalog-search`. `docs/invariants.md` `## Command line` gains the command and
+  its mapping to `Message::ClearSearch`, and `## Library search clearing` names the remote route.
+
+**Files touched.** `src/ipc/protocol/{mod,line,parse,dispatch}.rs`, `src/cli/{parse,help}.rs`,
+`src/ipc/tests.rs`, `src/cli/tests.rs`, `src/ui/tests/search_tests.rs`, `README.md`,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With a search showing and a typed query, `nostalgia --clear-search` empties the box, returns the
+  browse view to Artists with the search inactive and the list at its top, leaves the search-result
+  rows in the shared songs buffer, and starts no fetch; it is indistinguishable from pressing the
+  `Clear` button in the same state.
+- With no search showing and a typed query, the same command empties the box and leaves the view,
+  rows, selection, playback, and saved settings unchanged; it schedules no work.
+- `clear-search` is the canonical wire line and parses back to the command; an argument after it
+  is refused like one after `back`.
+- `nostalgia --clear-search` on a shell where no player is reachable fails with the usual
+  no-player line and status 1, and `--clear-search extra` exits with status 2 naming the extra
+  argument, without connecting.
+- `--help`, the README usage list, and `docs/usage.md` name the flag; `make check` passes.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`, `src`, and
+`docs` for "clear-search" and `ClearSearch`: the only existing pieces are the local `Clear` button,
+`Message::ClearSearch`, and its handler/tests; no entry or wire command covers clearing the search
+remotely. The queued Play genre, Play list, Crop, and Add artist plans touch browse context rows and
+selection, not the search box or the command vocabulary. Out of scope: changing the `Clear` button's
+behavior, adding an Escape-key clear, and any other search change.
+
+**Size.** One wire variant with its line, parser, and dispatch arms; one CLI flag; one help-text
+line; focused IPC, CLI, and UI tests; and three documentation updates — roughly one hundred changed
+lines including tests.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
