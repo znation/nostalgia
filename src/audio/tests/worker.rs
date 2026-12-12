@@ -763,6 +763,59 @@ fn a_failed_preview_leaves_no_position_to_report() {
     );
 }
 
+// A fetch that panics takes its helper thread down before it can send a
+// result, so the download's result channel disconnects. The worker must
+// treat that as a failed selection — stop the previous player, count the
+// failure, and answer the finished query as ended — rather than re-arming
+// the closed handle, which would spin and never answer a query again.
+#[test]
+fn a_play_whose_download_thread_ends_without_a_result_reports_the_selection_as_ended() {
+    let (sender, receiver) = mpsc::channel();
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    let create_player = move || {
+        let player = RecordingPlayer::default();
+        recorded.lock().unwrap().push(player.clone());
+        player
+    };
+    let fetch = |url: &str| -> Result<(), AppleMusicError> {
+        if url == "second" {
+            panic!("the preview download panicked");
+        }
+        Ok(())
+    };
+    let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
+
+    sender.send(Command::Play("first".to_string())).unwrap();
+    let (installed, installed_replies) = mpsc::channel();
+    sender.send(Command::Position(installed)).unwrap();
+    installed_replies
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the first play must install before the second starts");
+    sender.send(Command::Play("second".to_string())).unwrap();
+    let (finished, finished_replies) = mpsc::channel();
+    sender.send(Command::Finished(finished)).unwrap();
+    let ended = finished_replies.recv_timeout(Duration::from_secs(5));
+    drop(sender);
+
+    assert_eq!(
+        ended,
+        Ok(Some(true)),
+        "a download thread that ended without a result must report the selection as ended"
+    );
+    let players = players.lock().unwrap();
+    assert_eq!(
+        players.len(),
+        1,
+        "the failed download must not install a player"
+    );
+    assert!(
+        players[0].stopped.load(Ordering::SeqCst),
+        "the failed download must stop the previous player"
+    );
+    worker.join().unwrap();
+}
+
 // A balance set while stopped must carry to the player a later Play
 // creates, just as the remembered volume does.
 #[test]

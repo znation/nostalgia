@@ -7684,6 +7684,7 @@ the waiting queries while dropping deferred plays.
 - `a_superseded_queued_play_is_never_downloaded` (in `src/audio/tests/worker.rs`)
 - `a_play_superseded_by_a_queued_stop_is_never_downloaded` (in `src/audio/tests/worker.rs`)
 - `a_failed_preview_stops_the_previous_player` (in `src/audio/tests/worker.rs`)
+- `a_play_whose_download_thread_ends_without_a_result_reports_the_selection_as_ended` (in `src/audio/tests/worker.rs`)
 - `a_failed_preview_leaves_no_position_to_report` (in `src/audio/tests/worker.rs`)
 - `finished_query_reports_true_after_a_failed_download_until_stop` (in `src/audio/tests/worker.rs`)
 - `a_successful_play_resets_the_failed_fetch_count` (in `src/audio/tests/worker.rs`)
