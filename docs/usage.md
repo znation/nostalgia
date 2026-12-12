@@ -1270,10 +1270,10 @@ panel, restores a shaded window, changes playback, nor is saved. Both keep a que
 spaces and punctuation, so a query with spaces must be one quoted argument.
 `playlist-window`, `visualization-window`, `equalizer`,
 `library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `preferences`,
-`jump-time`, `jump-file`, `about`, `bookmarks`, `clear-bookmarks`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
+`jump-time`, `jump-file`, `about`, `bookmarks`, `clear-bookmarks`, `clear-search`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
 `autoscroll`, `eq-processing`, `eq-auto`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
-`last-track`, `back-10`, `forward-10`, `remove-selected`, `play-album`, `play-artist`, `play-next`, `remove-all`, `remove-duplicates`, `reverse-browse`,
+`last-track`, `back-10`, `forward-10`, `remove-selected`, `play-album`, `play-artist`, `play-group`, `play-next`, `remove-all`, `remove-duplicates`, `crop`, `reverse-browse`,
 `randomize-browse`, `move-row-up`, `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
 `move-list-up`, `move-list-down`, `delete-list`,
 `move-selection-up`, `move-selection-down`, `volume-up`, `volume-down`, `balance-left`,
