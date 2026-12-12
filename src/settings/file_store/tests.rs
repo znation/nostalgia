@@ -1179,19 +1179,23 @@ fn file_store_leaves_an_existing_settings_directory_mode_alone() {
     use std::os::unix::fs::PermissionsExt;
 
     let root = temporary_root("existing-dir-mode");
-    std::fs::create_dir_all(&root).unwrap();
-    let path = root.join("settings.ini");
-    std::fs::create_dir(&path).unwrap();
-    let mut permissions = std::fs::metadata(&path).unwrap().permissions();
-    permissions.set_mode(0o755);
-    std::fs::set_permissions(&path, permissions.clone()).unwrap();
+    let directory = root.join("nostalgia");
+    std::fs::create_dir_all(&directory).unwrap();
+    // A mode the save would never pick itself, so an unconditional
+    // `0700` on the directory the save creates around is visible.
+    std::fs::set_permissions(&directory, std::fs::Permissions::from_mode(0o750)).unwrap();
+    let path = directory.join("settings.ini");
     let store = FileStore::at(path.clone());
 
     store.save(&varied_settings());
 
+    assert!(
+        path.is_file(),
+        "the save must write through the pre-existing settings directory"
+    );
     assert_eq!(
-        std::fs::metadata(&path).unwrap().permissions().mode() & 0o777,
-        permissions.mode() & 0o777,
+        std::fs::metadata(&directory).unwrap().permissions().mode() & 0o777,
+        0o750,
         "an existing settings directory must keep its mode"
     );
     std::fs::remove_dir_all(&root).unwrap();
