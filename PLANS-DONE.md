@@ -5,6 +5,88 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the audio worker's device-switch and device-open tests out of `src/audio/tests/worker.rs` into a focused `device_switch.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/audio/tests/worker.rs` (2,473 lines) is the tree's largest test module and mixes
+four subjects: transport and player queries, preview-download supersession, the preload/gapless
+handoff, and the worker's output-device switching, enumeration, and open seam. The last is a
+self-contained block of thirteen tests at the file's end. Give it its own sibling module so the
+worker's playback tests and the device seam read separately, and keep shrinking `worker.rs`. No
+production code and no test-body changes.
+
+**Ground truth verified this run.** The block is contiguous: it starts at the `#[test]`
+immediately above `set_device_reopens_the_named_device_and_restarts_the_current_preview` and ends
+at the closing brace of `a_device_open_that_ends_without_a_result_reports_a_failure` (about 440
+lines). The next line is the comment that introduces
+`a_play_superseded_by_a_queued_stop_is_never_downloaded`, which stays in `worker.rs`. Thirteen
+tests in source order:
+`set_device_reopens_the_named_device_and_restarts_the_current_preview`,
+`a_refused_device_keeps_the_current_player_playing`,
+`a_device_switch_whose_preview_redownload_fails_reports_the_selection_as_ended`,
+`the_worker_reports_the_device_list_its_enumeration_returns`,
+`a_hung_device_enumeration_does_not_wedge_the_worker`,
+`a_hung_device_open_does_not_wedge_the_worker`,
+`a_device_open_answered_in_time_reports_what_it_opened`,
+`an_open_that_misses_its_bound_reports_a_timeout`,
+`a_device_open_whose_helper_cannot_start_reports_the_spawn_error`,
+`a_device_open_timeout_error_names_the_device_or_the_default`,
+`a_device_enumeration_whose_helper_cannot_start_reports_the_spawn_error`,
+`a_device_enumeration_that_ends_without_a_result_reports_a_failure`,
+`a_device_open_that_ends_without_a_result_reports_a_failure`.
+
+The block defines no helper of its own: every helper it uses (`RecordingPlayer`,
+`recording_players_without_queue`, `run_commands`, `run_commands_with`,
+`open_device_within`, `output_device_names_within`, `device_open_timeout_error`, and the device
+timeouts) is already reachable through the parent `src/audio/tests/mod.rs`, which is what the
+sibling modules `preview_download.rs`, `preview_stream.rs`, and `rodio_output.rs` already reach
+through `use super::*;`. One test names `super::super::player::device::open_device_within` fully
+qualified; the new module sits at the same depth, so that path is unchanged.
+
+**Approach.**
+
+1. `src/audio/tests/worker.rs`: cut the contiguous block, `#[test]` attributes and bodies
+   verbatim, leaving `a_second_append_updates_the_reported_format_and_duration` followed by
+   `a_play_superseded_by_a_queued_stop_is_never_downloaded`.
+2. New `src/audio/tests/device_switch.rs`: a `//!` doc naming the subject (the worker's
+   device switch and restart, its bounded device enumeration and open seam, and the errors each
+   reports), then `use super::*;`, then the moved block.
+3. `src/audio/tests/mod.rs`: register `mod device_switch;` above `mod preview_download;` (the
+   declarations are alphabetical).
+4. `docs/invariants.md`: retarget the sixteen `**Pinned by.**` bullets that name a moved test so
+   each parenthetical names `src/audio/tests/device_switch.rs` — two in `## Play download`
+   (`set_device_reopens_the_named_device_and_restarts_the_current_preview` and
+   `a_device_switch_whose_preview_redownload_fails_reports_the_selection_as_ended`), one of the
+   latter in `## Preview end`, and thirteen in `## Output device` (the eleven remaining moved
+   names plus those two).
+   `a_device_switch_during_a_play_download_keeps_the_pending_selection` is pinned in two places
+   but stays in `worker.rs`, so its bullets do not change.
+
+**Files touched.** `src/audio/tests/worker.rs`, `src/audio/tests/device_switch.rs` (new),
+`src/audio/tests/mod.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/audio/tests/device_switch.rs` defines exactly the thirteen tests above with their
+  comments, names, inputs, and assertions unchanged, and `src/audio/tests/worker.rs` defines
+  none of them.
+- Test discovery lists each moved test once under `audio::tests::device_switch` with its
+  original leaf name, `make test-one TEST=device_switch` runs them from the new home, and every
+  remaining `worker` test still runs.
+- The sixteen moved Pinned-by bullets resolve to `src/audio/tests/device_switch.rs`, the
+  repo-hygiene check `every_pinned_by_entry_names_a_test_its_file_defines` passes, and no other
+  Pinned-by bullet or guarantee wording changes.
+- `make check` exits 0; production code, `docs/usage.md`, and screenshots are unchanged.
+
+**Dedupe and scope.** This follows the landed audio-test splits (`preview_download.rs`,
+`preview_stream.rs`, `rodio_output.rs`, `sources.rs`), none of which covers these device tests,
+and no Planned or pending entry touches `src/audio/tests/worker.rs`. It leaves the worker's
+player-query, preview-supersession, and preload/gapless tests for later cuts. Out of scope: all
+production code and any assertion or wording change.
+
+**Size.** Thirteen tests plus their comments (about 440 lines) moved verbatim into a new sibling
+module, one module registration, and sixteen documentation retargets — no new production code and
+no test logic.
+
 ### Move the browse list's row-cache and layout-reuse tests out of `views/tests/browse.rs` into a focused `views/tests/browse_list.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/views/tests/browse.rs` (1,248 lines) mixes the row-label mappings, the shared

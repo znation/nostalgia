@@ -410,6 +410,7 @@ fn run_with_superseding_command(supersede: Command) -> (Vec<RecordingPlayer>, Ve
     (players, fetched)
 }
 
+mod device_switch;
 mod preview_download;
 mod preview_stream;
 mod rodio_output;
