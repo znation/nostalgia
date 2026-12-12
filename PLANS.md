@@ -22,6 +22,131 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 
 _None yet._
 
+### Add the remote `--add-group-to-list <name>` command for the selected genre, year, or composer (planned 2026-12-12 by the plan role)
+
+**Goal.** The `Genres`, `Years`, and `Composers` levels offer
+`Add genre to list`, `Add year to list`, and `Add composer to list` in the
+browse context menu, and the remote control appends the selected album or
+artist directly with `--add-album-to-list` and `--add-artist-to-list`; the same
+route is missing for a selected group, although those songs are already loaded
+in memory, so no fetch is needed. Add `--add-group-to-list <name>`, with the
+wire command `add-group-to-list <name>`, that appends every song of the
+selected genre, year, or composer row, in the group's stored order, to the
+saved list whose stored name matches ignoring ASCII case — without opening the
+`ADD TO LIST` panel, switching view, changing the selection, or starting
+playback.
+
+**Approach.** This is the remote twin of the landed context-menu row, so it
+reuses that row's in-memory id resolver instead of adding a fetch path.
+
+- `src/ui/handlers/save_list/append.rs`: add
+  `pub(in crate::ui) fn add_group_to_list(player: &mut WinampPlayer, name: &str)
+  -> Task<Message>` beside `add_all_to_list`. Take the ids from the existing
+  private `selected_group_song_ids` (already used by `open_add_group_to_list`),
+  find the list with `saved_playlist_index`, and push the ids through the same
+  private `append_songs_at` core `add_all_to_list` uses, so a duplicate adds a
+  copy and a signed-in mirrored list gets one bulk Apple Music append. No-op
+  off the three group levels, with no selected row, on a stale epoch, for a
+  group with no songs, or with an unknown name; no fetch, no panel, and no
+  session check is involved. The `mod.rs` re-export `pub(in crate::ui) use
+  self::append::*;` already exposes it.
+- `src/ui/message.rs`: add `AddGroupToListRemote(String)` beside
+  `AddArtistToListRemote`, documented as the remote direct append above — never
+  opening the panel, no fetch, no view/selection/playback change, no-op off the
+  three group levels or with no selected row or an unknown name.
+- `src/ui/mod.rs`: dispatch `Message::AddGroupToListRemote(name)` to
+  `handlers::save_list::add_group_to_list(player, &name)`.
+- `src/ipc/protocol/mod.rs`: add `Command::AddGroupToList(String)` after
+  `AddArtistToList`, with the same doc style; `parse.rs`: a
+  `remainder_argument(trimmed, "add-group-to-list", "saved list name",
+  Command::AddGroupToList)` arm beside `add-artist-to-list`; `line.rs`: a
+  `format!("add-group-to-list {name}")` arm; `dispatch.rs`: map to
+  `Message::AddGroupToListRemote(name.clone())`.
+- CLI: `src/cli/mod.rs` gains `CliAction::AddGroupToListArgument(Option<String>)`
+  beside `AddArtistToListArgument`; `src/cli/parse.rs` gains the
+  `"--add-group-to-list" => return add_group_to_list_action(&first, args)` arm and
+  an `add_group_to_list_action` helper built on `free_text_action` (the shape of
+  `add_artist_to_list_action`); `src/cli/errors.rs` gains
+  `add_group_to_list_argument_text` via `free_text_argument_text`;
+  `src/cli/help.rs` lists `--add-group-to-list <name>` after
+  `--add-artist-to-list <name>`; `src/main.rs` prints the new argument text and
+  exits 2 on the argument-error branch.
+- Tests. `src/cli/tests.rs`: add `add_group_to_list_takes_one_non_blank_name`
+  and `add_group_to_list_argument_text_names_the_rule_and_the_typed_value`
+  modeled on the `add_artist_to_list_*` pair, plus a `--add-group-to-list` row in
+  the extra-argument table. `src/ipc/tests.rs`: add the command to the
+  every-command round-trip list, a dispatch assertion mapping it to
+  `AddGroupToListRemote`, a wire-parse test like
+  `an_add_artist_to_list_line_without_a_name_is_refused` (spaces survive, bare,
+  blank, control-character, and unknown-suffix refusals), and an `ok`-echo entry
+  in the refusal list. `src/ui/tests/add_to_list_tests.rs`: add
+  `add_group_to_list_remote_appends_the_selected_groups_ids_with_the_panel_closed`
+  — show `Genres` with `Message::GenresLoaded(group_by_genre(stepping_songs()))`
+  as `an_add_group_to_list_row_opens_the_panel_for_the_selected_groups_songs`
+  does, select a group row, then assert the named list gains that group's ids
+  last in stored order (earlier id kept, a duplicate adds another copy), the
+  Playlists count follows, the panel stays closed, and the view, selection,
+  showing rows, shared `Songs` list, and playback are unchanged with no task; add
+  no-op cases off the group levels, with no selection, for an empty group, and
+  for an unknown name, and a signed-in case asserting one mirrored bulk append
+  carrying every id.
+- Docs. `docs/usage.md`: add `--add-group-to-list <name>` to the Remote control
+  flag list, a sentence after the `add-artist-to-list` paragraph describing the
+  direct group append and its no-ops (and that it needs a selected group row),
+  and the free-text argument rule in the usage-error block beside
+  `--add-artist-to-list`. `docs/invariants.md`: extend the `## Saved playlists`
+  `add_all_to_list`/append bullet with the group command's resolver and core, and
+  add the wire/CLI paragraph to `## Command line` beside `add-artist-to-list`,
+  naming the new tests where that section names its peers.
+
+**Acceptance criteria.**
+
+- With a genre, year, or composer row selected, a remote
+  `add-group-to-list "Morning Drive"` appends that group's song ids last, in its
+  stored order, to the saved list whose stored name matches ignoring ASCII case:
+  a pre-existing id keeps its place, a duplicate id already in the list adds
+  another copy, and the Playlists row's count follows. A signed-in list with a
+  recorded Apple Music id schedules exactly one bulk append carrying those ids;
+  a signed-out player schedules none.
+- The command opens no panel: `add_to_list_open` stays false, and the showing
+  view, selected row, showing rows, shared `Songs` list, and playback are
+  unchanged by a successful append.
+- Off `Genres`, `Years`, and `Composers`, with no selected row, for a group with
+  no songs, or with a name no saved list carries, the command changes no list
+  and schedules nothing; no fetch or Apple Music query is made in any case.
+- The wire line `add-group-to-list Morning Drive` parses to
+  `Command::AddGroupToList("Morning Drive")` and dispatches
+  `Message::AddGroupToListRemote("Morning Drive")`; a bare, blank, or
+  control-character-bearing argument is refused with
+  `add-group-to-list needs a saved list name` / `add-group-to-list takes a saved
+  list name with no control characters`.
+- `nostalgia --add-group-to-list "  Morning Drive  "` sends the trimmed name and
+  exits 0 against a running player; a missing, whitespace-only,
+  control-character-bearing, or extra argument prints the two-line
+  `--add-group-to-list` error and exits 2 before contacting the player.
+- `--help` lists `--add-group-to-list <name>`, `docs/usage.md` documents it, and
+  the `src/repo_hygiene.rs` guards that compare help flags to `docs/usage.md`
+  flags pass.
+- `make check` exits 0 with clippy's `-D warnings` clean.
+- The change touches no files outside `src/ui/handlers/save_list/append.rs`,
+  `src/ui/message.rs`, `src/ui/mod.rs`, `src/ipc/protocol/{mod,parse,line,dispatch}.rs`,
+  `src/cli/{mod,parse,errors,help,tests}.rs`, `src/main.rs`, `src/ipc/tests.rs`,
+  `src/ui/tests/add_to_list_tests.rs`, `docs/usage.md`, `docs/invariants.md`, and
+  `PLANS.md`.
+
+**Dedupe and scope.** Grepped `src`, `docs`, `README.md`, `PLANS.md`,
+`PLANS-DONE.md`, `BUGS.md`, and `BUGS-FIXED.md` for `add-group-to-list`,
+`AddGroupToListRemote`, and `add_group_to_list`: the only hits are the landed
+context-menu row's action, message, handler, and tests, and its done entry
+explicitly lists a remote `--add-group-to-list` flag as out of scope. No
+Planned or pending entry adds it. Out of scope: changing the context-menu rows,
+adding any fetch path, per-group flags, and the album/artist routes.
+
+**Size.** One in-memory handler beside `add_all_to_list`, one message and its
+dispatch, one wire command across three small match tables, one CLI flag with
+its error text, three test files' additions, and two documentation sections —
+no new dependency, no fetch, and no UI change.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
