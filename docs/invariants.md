@@ -2983,7 +2983,12 @@ plus one detection byte so an oversized file is not loaded whole. The save side 
 same cap: a snapshot whose encoded text exceeds it is refused before anything is staged, with
 one line naming the file, the attempted size and the limit (`oversized_settings_save_report`),
 leaving any previous file in place — so a save can never produce a file the next launch would
-treat as unreadable, reset to defaults, and refuse to overwrite. Because a second player may be
+treat as unreadable, reset to defaults, and refuse to overwrite. A merge can carry more than
+either file it read — this process's large saved list beside another player's large bookmark
+list, say — so the merged snapshot's encoded text is re-checked against the cap before it is
+written and refused the same way when it no longer fits
+(`a_merged_snapshot_over_the_cap_is_refused_and_leaves_the_file_alone` in
+`src/settings/file_store/tests/save_merge.rs`). Because a second player may be
 running against the same file, a save merges field by field with the file currently on disk: a
 field whose value differs from the store's merge base keeps this process's value, and a
 field this process left alone takes the on-disk value, so two players changing different
@@ -3546,6 +3551,7 @@ arm those controls press.
 - `the_merge_base_advances_when_a_published_write_fails_its_directory_sync` (in `src/settings/file_store/tests/save_merge.rs`)
 - `an_oversized_settings_file_is_refused_without_being_read_or_overwritten` (in `src/settings/file_store/tests/read_guards.rs`)
 - `a_save_over_the_read_cap_is_refused_and_leaves_the_file_alone` (in `src/settings/file_store/tests/read_guards.rs`)
+- `a_merged_snapshot_over_the_cap_is_refused_and_leaves_the_file_alone` (in `src/settings/file_store/tests/save_merge.rs`)
 - `oversized_settings_save_report_names_the_file_the_size_and_the_cap` (in `src/settings/file_store/tests/read_guards.rs`)
 - `a_non_regular_settings_path_is_treated_as_unreadable` (in `src/settings/file_store/tests/read_guards.rs`)
 - `a_fifo_settings_path_does_not_wait_for_a_writer` (in `src/settings/file_store/tests/read_guards.rs`)

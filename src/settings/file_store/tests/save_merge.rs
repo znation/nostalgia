@@ -1,6 +1,7 @@
 //! Save-time merging: two stores changing one file, a racing save, an unreadable
 //! file, unknown and damaged lines, the visualization-window-size field,
-//! reverting after a save, and the merge base through a failed directory sync.
+//! reverting after a save, a merge that outgrows the read cap, and the merge
+//! base through a failed directory sync.
 
 use super::*;
 
@@ -360,6 +361,88 @@ fn the_merge_base_advances_when_a_published_write_fails_its_directory_sync() {
             .volume,
         0.25,
         "a published save must advance the merge base even when its directory sync failed"
+    );
+
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A save merges this process's values with the file another player wrote. Both
+// files can sit under MAX_SETTINGS_BYTES on their own — this process's saved
+// list and the other player's bookmark list are each below it — while the merged
+// snapshot carries both and no longer fits. Writing it would leave a file the
+// next launch treats as unreadable, starts from defaults, and refuses to
+// overwrite, so the save must refuse the merged snapshot and leave the other
+// player's file byte for byte.
+#[test]
+fn a_merged_snapshot_over_the_cap_is_refused_and_leaves_the_file_alone() {
+    let root = scratch_dir("merged-over-cap");
+    std::fs::create_dir_all(&root).unwrap();
+    let path = root.join("settings.ini");
+
+    // A saved list just under the cap. The id text is arbitrary seam text; the
+    // list stays inside the parser's per-line id limit.
+    let long_id = "x".repeat(200);
+    let huge_list = crate::settings::SavedPlaylist {
+        name: "Huge".to_string(),
+        song_ids: vec![long_id; 4_000],
+    };
+    let mut seed = Settings::default();
+    seed.set_saved_playlists(vec![huge_list.clone()]);
+    let seed_text = seed.to_text();
+    assert!(
+        seed_text.len() as u64 <= MAX_SETTINGS_BYTES,
+        "the seeded snapshot must fit the cap"
+    );
+    FileStore::at(path.clone()).save(&seed);
+
+    let store = FileStore::at(path.clone());
+    let loaded = store.load().expect("the seeded file is readable");
+
+    // This process renames its saved list, so the merge keeps this snapshot's
+    // copy of the list rather than the file's.
+    let mut mine = loaded.clone();
+    mine.set_saved_playlists(vec![crate::settings::SavedPlaylist {
+        name: "Mine".to_string(),
+        song_ids: huge_list.song_ids.clone(),
+    }]);
+    let mine_text = mine.to_text();
+    assert!(
+        mine_text.len() as u64 <= MAX_SETTINGS_BYTES,
+        "this process's snapshot must fit the cap before the merge"
+    );
+
+    // The other player's file carries a large bookmark list and no saved
+    // lists; on its own it is well under the cap.
+    let mut theirs = Settings::default();
+    theirs.set_bookmarks(
+        (0..3_000)
+            .map(|index| format!("https://example.test/bookmark/{index}/{}", "y".repeat(96)))
+            .collect(),
+    );
+    let theirs_text = theirs.to_text();
+    assert!(
+        theirs_text.len() as u64 <= MAX_SETTINGS_BYTES,
+        "the other player's snapshot must fit the cap"
+    );
+    std::fs::write(&path, &theirs_text).unwrap();
+
+    let mut writes = 0;
+    store.save_with(&mine, |_path, _text| {
+        writes += 1;
+        crate::settings::atomic_write::WriteOutcome {
+            published: true,
+            result: Ok(()),
+        }
+    });
+
+    assert_eq!(
+        writes, 0,
+        "a merged snapshot over the cap must not be published"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap(),
+        theirs_text,
+        "the refused save must leave the other player's file byte for byte"
     );
 
     std::fs::remove_dir_all(&root).unwrap();
