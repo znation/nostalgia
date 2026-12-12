@@ -30,6 +30,12 @@ pub(in crate::ui) fn sign_in_again(player: &mut WinampPlayer) -> Task<Message> {
     // of the cache. The startup saved-token reseed is not a flow and keeps
     // the cache, which belongs to the account the token was saved for.
     player.browse_cache.clear();
+    // The recorded remote playlist ids are only as good as the account that
+    // created them. Drop them before the browser waits too, so a command that
+    // lands after the flow stores its new session cannot append, rename, or
+    // delete a playlist in the previous account before the finished reply
+    // runs.
+    player.saved_playlist_remotes.clear();
     player.sign_in_pending = true;
     query_into(
         &player.apple_music_service,

@@ -5364,6 +5364,16 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   the captured one and the named list still exists, so a sign-in, sign-out, rename, or delete
   during the fetch appends nothing. Pinned by the remote album append tests in
   `src/ui/tests/browse_context_tests.rs` and `src/ui/tests/save_list_tests.rs`.
+- The recorded remote playlist ids are account-bound. Boot adoption restores
+  `saved_playlist_remotes` only when the stored session's user token equals the saved
+  `music_kit_user_token=` line — the saved-token reseed, the one arrival path that names the
+  same account the ids came from. A browser sign-in that already replaced the session, a
+  sign-out, or a launch that stored no session leaves no such proof, so adoption keeps the
+  saved lists but starts with no remote ids. The panel's `Sign in again`/`Sign in` press and
+  its `Sign out` row also clear the map: the flow may reach another account, and a command
+  that lands after the new session is stored must not append, rename, or delete the previous
+  account's playlist. A failed flow therefore leaves no remote ids behind either; the local
+  lists stay and can be saved again.
 - `delete_list_submitted` (the panel's `Delete` button) removes the saved list matching the
   trimmed typed name case-insensitively, exactly that entry in stored position, and persists via
   the shared persist sweep; it refuses like the save flow — an empty name shows `Type a name`, a
@@ -5554,7 +5564,8 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 `set_` setters) and `settings::text`'s `user_playlist` and `user_playlist_remote` line handling
 (`parse_user_playlist`, `parse_user_playlist_remote`, capped by `parse_ids_capped`),
 `wire::parse_created_playlist_id`, `WinampPlayer::saved_playlist_remotes`,
-`Message::SavedListCopyResynced`,
+`WinampPlayer::adopt_saved_settings`, `handlers::preferences::sign_out`,
+`handlers::browse::sign_in::sign_in_again`, `Message::SavedListCopyResynced`,
 `AppleMusicService::delete_playlist`, `RestLibrary::delete_playlist`,
 `HttpTransport::delete`, `AppleMusicService::add_playlist_tracks`,
 `RestLibrary::add_playlist_tracks`, `wire::add_playlist_tracks_body`,
@@ -5640,6 +5651,10 @@ playlist_songs, show_group_songs}, switch_view}`,
 - `an_album_append_remote_reply_drops_a_renamed_list_or_a_changed_session` (in `src/ui/tests/save_list_tests.rs`)
 - `an_album_append_remote_reply_mirrors_one_bulk_request` (in `src/ui/tests/save_list_tests.rs`)
 - `a_signed_in_append_to_a_mirrored_list_posts_the_song` (in `src/ui/tests/save_list_tests.rs`)
+- `adopting_saved_settings_restores_the_remote_ids` (in `src/ui/tests/save_list_tests.rs`)
+- `adopting_saved_settings_drops_remote_ids_the_stored_session_does_not_own` (in `src/ui/tests/save_list_tests.rs`)
+- `preferences_sign_out_clears_the_session_and_the_saved_token` (in `src/ui/tests/preferences_tests.rs`)
+- `signing_in_again_after_signing_out_restores_the_session_and_the_panel` (in `src/ui/tests/preferences_tests.rs`)
 - `an_append_to_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
 - `append_failure_report_names_the_song_list_and_cause` (in `src/ui/tests/save_list_tests.rs`)
 - `a_failed_append_replaces_the_mirrored_lists_apple_music_copy` (in `src/ui/tests/save_list_tests.rs`)
@@ -7711,9 +7726,13 @@ while a MusicKit session is stored
 and no sign-in pending clears the session through `AppleMusicService::sign_out` (the single clear
 site, the inverse of `store_session`), latches `WinampPlayer::signed_out`, shows
 `PREFERENCES_SIGNED_OUT_NOTE`, and reloads the Artists list from the sample library; it touches
-no transport, volume, equalizer, or current-track state and leaves the panel open. The save path
+no transport, volume, equalizer, or current-track state and leaves the panel open. It also
+clears `saved_playlist_remotes`, so the account just signed out of leaves no remote playlist
+ids behind for a later account's append, rename, or delete. The save path
 writes no `music_kit_user_token=` line while that latch holds, even over a token the launch
-adopted; a finished `Sign in again` `Ok` clears the latch so a fresh session is saved. With no
+adopted; a finished `Sign in again` `Ok` clears the latch so a fresh session is saved. The
+`Sign in again`/`Sign in` press clears the same remote ids before the browser flow, because
+the flow can reach a different account. With no
 session stored the row is not drawn, and a press while the panel is closed or a sign-in is
 pending changes no session and no latch. After the press, while the latch holds and no sign-in is
 pending, the panel draws a `Sign in again` row instead of `Sign out` (the two never draw
@@ -7739,8 +7758,9 @@ adopted token.
 `retained_developer_token` field in `src/apple_music.rs` and `src/apple_music/session.rs`;
 `start_sign_in_with`'s refusal arm in `src/apple_music/threads.rs`;
 `WinampPlayer::signed_out` and `persist_settings_if_changed` in `src/ui/player.rs` and
-`src/ui/player/persist.rs`; `handlers::preferences::sign_out`; the `Ok` arm of
-`handlers::browse::sign_in::sign_in_again_finished`; `views::PREFERENCES_SIGN_OUT_LABEL`,
+`src/ui/player/persist.rs`; `handlers::preferences::sign_out`, which also clears
+`saved_playlist_remotes`; the press and `Ok` arms of
+`handlers::browse::sign_in::{sign_in_again, sign_in_again_finished}`; `views::PREFERENCES_SIGN_OUT_LABEL`,
 `PREFERENCES_SIGN_IN_LABEL`, `PREFERENCES_SIGN_IN_FRESH_LABEL`, `PREFERENCES_SIGNED_OUT_NOTE`,
 `PreferencesState::signed_in`, `PreferencesState::signed_out`,
 `PreferencesState::sign_in_available`, and `view_preferences_overlay`; and the `signed_in`,

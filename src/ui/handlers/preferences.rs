@@ -160,12 +160,15 @@ pub(in crate::ui) fn refresh_preferences_devices(player: &mut WinampPlayer) -> T
 /// signing out mid-flow would race the fresh session the flow is about to
 /// store. The press touches no transport, volume, equalizer, or current-track
 /// state; switching the browse to Artists and refetching it replaces the
-/// signed-in rows with the sample library's.
+/// signed-in rows with the sample library's. The recorded remote playlist ids
+/// go too: they name playlists in the account just signed out of, and a later
+/// sign-in may reach a different account.
 pub(in crate::ui) fn sign_out(player: &mut WinampPlayer) -> Task<Message> {
     if !player.preferences_open || player.sign_in_pending {
         return Task::none();
     }
     player.apple_music_service.sign_out();
+    player.saved_playlist_remotes.clear();
     player.signed_out = true;
     player.preferences_note = Some(PREFERENCES_SIGNED_OUT_NOTE.to_string());
     super::browse::lists::reload_library(player)

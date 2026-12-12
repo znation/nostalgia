@@ -551,9 +551,13 @@ stored, a `Sign out` button draws after the device rows: pressing it clears the 
 and the saved `music_kit_user_token=` line (even one this launch reused), shows
 `Signed out; using the sample library`, and switches the browse behind the panel to the sample
 library's artists while leaving the panel open and playback, volume, equalizer, and the current
-preview untouched. After that sign-out the `Sign out` row is replaced by a `Sign in again` row:
+preview untouched. It also forgets which Apple Music playlist each saved list mirrored, because
+those ids belong to the account just signed out of; the local saved lists stay. After that
+sign-out the `Sign out` row is replaced by a `Sign in again` row:
 pressing it reopens the browser sign-in with the same developer token the cleared session
-carried and marks the flow pending, so a second press while it runs does nothing. A successful
+carried and marks the flow pending, so a second press while it runs does nothing. The press
+forgets the recorded playlist ids before the flow starts, so a flow that reaches a different
+account cannot edit the previous account's copies. A successful
 flow restores the signed-in library, drops the signed-out note, and saves a fresh
 `music_kit_user_token=` line; a failed one keeps the row and the note to try again. A launch
 sign-in that fails, or whose thread cannot start, keeps the developer token it tried in memory

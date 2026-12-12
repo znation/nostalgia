@@ -2664,11 +2664,17 @@ fn the_old_copy_removal_report_names_the_list_and_the_old_id() {
 }
 
 // Adopting a saved snapshot at boot restores the remote-id map beside the
-// saved lists, so the next save rewrites the lines a past run stored.
+// saved lists when the launch reseeded the session from the same saved token,
+// so the next save rewrites the lines a past run stored.
 #[test]
 fn adopting_saved_settings_restores_the_remote_ids() {
     let (mut player, _state) = player_showing_songs();
+    player
+        .apple_music_service
+        .seed_session("ey1.dev.ey", "ey1.user.ey")
+        .unwrap();
     let mut saved = crate::settings::Settings::default();
+    saved.set_music_kit_user_token(Some("ey1.user.ey".to_string()));
     saved.set_saved_playlists(vec![crate::settings::SavedPlaylist {
         name: "Mix".to_string(),
         song_ids: vec!["song-1".to_string()],
@@ -2684,6 +2690,38 @@ fn adopting_saved_settings_restores_the_remote_ids() {
         player.saved_playlist_remotes.get("Mix").map(String::as_str),
         Some("p.1")
     );
+}
+
+// A browser sign-in can replace the session before the boot snapshot is
+// adopted, and a launch with no session has no account at all. Neither proves
+// the saved remote ids name the current account, so adoption drops them while
+// keeping the saved lists themselves.
+#[test]
+fn adopting_saved_settings_drops_remote_ids_the_stored_session_does_not_own() {
+    let (mut player, _state) = player_showing_songs();
+    player
+        .apple_music_service
+        .seed_session("ey2.dev.ey", "ey2.user.ey")
+        .unwrap();
+    let mut saved = crate::settings::Settings::default();
+    saved.set_music_kit_user_token(Some("ey1.user.ey".to_string()));
+    saved.set_saved_playlists(vec![crate::settings::SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: vec!["song-1".to_string()],
+    }]);
+    saved.set_saved_playlist_remotes(std::collections::BTreeMap::from([(
+        "Mix".to_string(),
+        "p.1".to_string(),
+    )]));
+
+    player.adopt_saved_settings(saved);
+
+    assert!(
+        player.saved_playlist_remotes.is_empty(),
+        "the previous account's remote id must not survive a session it does not name"
+    );
+    assert_eq!(player.saved_playlists.len(), 1);
+    assert_eq!(player.saved_playlists[0].name, "Mix");
 }
 
 // A saved-list Apple Music write is bound to the session it was issued under

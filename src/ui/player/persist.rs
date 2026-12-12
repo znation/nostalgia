@@ -287,7 +287,11 @@ impl WinampPlayer {
     /// `handlers::browse::lists::restore_view` opens it as a task, and the saved
     /// sign-in token is left alone too: `main` passed it to `init_service` for
     /// the seed, and the save path refreshes it from the service's session —
-    /// a session-less persist keeps the adopted value until a session lands
+    /// a session-less persist keeps the adopted value until a session lands.
+    /// The saved remote playlist ids are kept only when the stored session
+    /// names the same saved token `init_service` reseeded from; a browser
+    /// flow that replaced the session, or a launch with no session, leaves no
+    /// proof the ids belong to the current account, so they are dropped.
     pub(in crate::ui) fn adopt_saved_settings(&mut self, saved: Settings) {
         self.time_display = if saved.time_display_remaining() {
             views::TimeDisplay::Remaining
@@ -329,7 +333,20 @@ impl WinampPlayer {
         }
         self.custom_eq_presets = saved.eq_custom_presets().to_vec();
         self.saved_playlists = saved.saved_playlists().to_vec();
-        self.saved_playlist_remotes = saved.saved_playlist_remotes().clone();
+        // A recorded remote id belongs to the account that created it. Through
+        // a saved-token reseed the stored session carries exactly that token,
+        // which names the same account the ids came from; a browser sign-in,
+        // a sign-out, or a launch that stored no session cannot prove it, so
+        // start with no remote ids rather than let a later append, rename, or
+        // delete target the previous account's playlist.
+        let seeded_saved_token = saved.music_kit_user_token().is_some()
+            && self.apple_music_service.session_user_token().as_deref()
+                == saved.music_kit_user_token();
+        self.saved_playlist_remotes = if seeded_saved_token {
+            saved.saved_playlist_remotes().clone()
+        } else {
+            std::collections::BTreeMap::new()
+        };
         self.recently_played_seeded = saved.recently_played().to_vec();
         self.bookmarks = saved.bookmarks().to_vec();
         self.saved_settings = saved;

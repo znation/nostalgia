@@ -1230,6 +1230,8 @@ fn preferences_sign_out_clears_the_session_and_the_saved_token() {
         .seed_session("ey1.dev.ey", "ey1.user.ey")
         .unwrap();
     player.adopt_saved_settings(Settings::from_text("music_kit_user_token=ey1.adopted.ey\n"));
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Mix".to_string(), "p.1".to_string())]);
     let _ = update(&mut player, Message::TogglePreferences);
     player.current_view = CurrentView::Albums;
     let fade_before = player.fade_out_secs;
@@ -1238,6 +1240,10 @@ fn preferences_sign_out_clears_the_session_and_the_saved_token() {
     let _ = update(&mut player, Message::SignOut);
 
     assert!(player.apple_music_service.session().is_none());
+    assert!(
+        player.saved_playlist_remotes.is_empty(),
+        "the signed-out account's remote playlist ids must not stay recorded"
+    );
     assert!(
         player.signed_out,
         "the save path must latch that this run signed out"
@@ -1263,6 +1269,10 @@ fn preferences_sign_out_clears_the_session_and_the_saved_token() {
         .cloned()
         .expect("the press must save a snapshot");
     assert_eq!(snapshot.music_kit_user_token(), None);
+    assert!(
+        snapshot.saved_playlist_remotes().is_empty(),
+        "the saved file must carry no remote ids after a sign-out"
+    );
     assert!(
         !snapshot.to_text().contains("music_kit_user_token"),
         "the saved file must carry no token line after a sign-out"
@@ -1334,9 +1344,15 @@ fn signing_in_again_after_signing_out_restores_the_session_and_the_panel() {
         player.preferences_note.as_deref(),
         Some(PREFERENCES_SIGNED_OUT_NOTE)
     );
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Mix".to_string(), "p.1".to_string())]);
 
     let task = update(&mut player, Message::SignInAgain);
     assert!(player.sign_in_pending);
+    assert!(
+        player.saved_playlist_remotes.is_empty(),
+        "a browser flow that can reach another account must drop the old account's ids"
+    );
     assert_eq!(task.units(), 1, "the press must schedule the browser flow");
     let again = update(&mut player, Message::SignInAgain);
     assert_eq!(
