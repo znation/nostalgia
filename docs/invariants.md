@@ -7837,7 +7837,9 @@ download then stops and drops the previous player, logs the URL and cause, and c
 failed play. A successful install applies the remembered gain, balance, and equalizer and is paused
 when the user paused the download. A device switch that arrives while a `Play` downloads installs
 the new sink but does not restart the old URL, since the pending selection will install on that
-sink.
+sink. If the command sender closes while a committed
+selection still downloads, the worker keeps polling that download and installs (or fails) it —
+answering any deferred player query — before its loop stops.
 
 **Enforced by.** `start_download`, `start_play`, and `settle_finished_play` in
 `src/audio/player/worker/download.rs`, and the
@@ -7848,6 +7850,7 @@ queries before treating a newly drained `Play` as superseding the finished selec
 drained `Stop` as superseding it regardless.
 
 **Pinned by.**
+- `a_play_download_that_lands_after_the_sender_closes_still_installs_and_answers_the_query` (in `src/audio/tests/worker.rs`)
 - `a_stop_is_served_during_a_play_download` (in `src/audio/tests/worker.rs`)
 - `a_device_switch_during_a_play_download_keeps_the_pending_selection` (in `src/audio/tests/worker.rs`)
 - `a_play_behind_a_deferred_query_waits_for_the_pending_download` (in `src/audio/tests/worker.rs`)

@@ -1044,6 +1044,61 @@ fn controls_sent_during_a_play_download_reach_the_sounding_player() {
     );
 }
 
+// The UI may quit while a committed Play is still downloading, closing the
+// command sender. That download was already promised to the user, so it must
+// still install and answer the player query waiting behind it before the
+// worker stops, rather than being abandoned at the disconnect.
+#[test]
+fn a_play_download_that_lands_after_the_sender_closes_still_installs_and_answers_the_query() {
+    let (sender, receiver) = mpsc::channel();
+    let (players, create_player) = recording_players_without_queue();
+    let (download_started, starts) = mpsc::channel();
+    let (release_download, releases) = mpsc::channel::<()>();
+    let download_started = Arc::new(Mutex::new(download_started));
+    let releases = Arc::new(Mutex::new(releases));
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        if url == "B" {
+            let _ = download_started.lock().unwrap().send(());
+            let _ = releases.lock().unwrap().recv();
+        }
+        Ok(())
+    };
+    let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    let (installed_reply, installed_replies) = mpsc::channel();
+    sender.send(Command::Position(installed_reply)).unwrap();
+    installed_replies
+        .recv_timeout(Duration::from_secs(5))
+        .expect("A must install before B's download starts");
+
+    sender.send(Command::Play("B".to_string())).unwrap();
+    starts
+        .recv_timeout(Duration::from_secs(5))
+        .expect("B's download must start");
+    let (position, position_replies) = mpsc::channel();
+    sender.send(Command::Position(position)).unwrap();
+    drop(sender);
+    // Give the worker a moment to see the disconnect while B still downloads:
+    // a worker that stopped there would leave this query unanswered.
+    std::thread::sleep(Duration::from_millis(20));
+
+    release_download.send(()).unwrap();
+    assert_eq!(
+        position_replies.recv_timeout(Duration::from_secs(5)),
+        Ok(Some(Duration::from_secs(42))),
+        "a download committed before the sender closed must still install and answer the deferred query"
+    );
+    worker.join().unwrap();
+
+    let players = players.lock().unwrap();
+    assert_eq!(
+        players.len(),
+        2,
+        "B's preview must install after the sender has closed"
+    );
+}
+
 // A Stop sent while a Play download is in flight must take effect at once:
 // stop the sounding player and cancel the download instead of waiting out up
 // to PREVIEW_TIMEOUT (30s) on a stalled CDN.
