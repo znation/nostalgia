@@ -148,17 +148,17 @@ fn the_startup_fallback_report_names_the_cause_silence_and_restart() {
 #[test]
 fn a_device_failure_report_names_the_chosen_device() {
     assert_eq!(
-        set_device_failure_report("Speakers", &"no output device named \"Speakers\""),
+        set_device_failure_report(Some("Speakers"), &"no output device named \"Speakers\""),
         "selecting output device \"Speakers\" failed: no output device named \"Speakers\""
     );
 }
 
-// The empty name means the worker was trying its default device, so the
-// report must say "default" rather than quote an empty device name.
+// `None` means the worker was trying its default device, so the report must
+// say "default" rather than quote an empty device name.
 #[test]
 fn a_device_failure_report_names_the_default_when_no_device_is_chosen() {
     assert_eq!(
-        set_device_failure_report("", &"no device"),
+        set_device_failure_report(None, &"no device"),
         "selecting the default output device failed: no device"
     );
 }

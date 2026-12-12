@@ -7945,7 +7945,9 @@ is dropped on the helper rather than installed late) and the open reports
 current device playing as a refused open does. A refused helper spawn or one that ends without a
 result is reported as an open failure rather than falling back to the calling thread. A refused
 device logs
-`set_device_failure_report(name, error)` and leaves the current player sounding; picking the
+`set_device_failure_report(name, error)` — `name` is `None` for the host default, so an empty
+`SetDevice` reports a failed default open rather than quoting an empty name — and leaves the
+current player sounding; picking the
 current device answers `Ok` and changes nothing. A startup device open that fails for any cause
 logs `fallback_report(error)` — the opener's cause, that playback will be silent, and the
 check-the-device-and-restart recovery — and substitutes `SilentOutput`. The silent startup

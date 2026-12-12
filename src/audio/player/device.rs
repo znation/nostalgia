@@ -210,13 +210,15 @@ pub(in crate::audio) fn open_device_within<T: Send + 'static>(
     }
 }
 
-/// The stderr report for a refused device selection: names the device (or
-/// the default when `name` is empty) and the cause. Pure, like the other
-/// report helpers, so the contract is testable without capturing stderr.
-pub(crate) fn set_device_failure_report(name: &str, error: &impl Display) -> String {
-    if name.is_empty() {
-        format!("selecting the default output device failed: {error}")
-    } else {
-        format!("selecting output device {name:?} failed: {error}")
+/// The stderr report for a refused device selection: names the picked device,
+/// or says the default when `device` is `None`, and the cause. Taking the
+/// device as the same [`Option`] the open takes (rather than a `&str` whose
+/// empty value means the default) keeps a caller from labelling a failed
+/// default open with a quoted empty name. Pure, like the other report helpers,
+/// so the contract is testable without capturing stderr.
+pub(crate) fn set_device_failure_report(device: Option<&str>, error: &impl Display) -> String {
+    match device {
+        Some(name) => format!("selecting output device {name:?} failed: {error}"),
+        None => format!("selecting the default output device failed: {error}"),
     }
 }

@@ -434,7 +434,7 @@ pub(in crate::audio) fn serve_commands_with<P, D>(
                     Err(error) => {
                         eprintln!(
                             "{}",
-                            super::device::set_device_failure_report(name.as_str(), &error)
+                            super::device::set_device_failure_report(target, &error)
                         );
                         let _ = reply.send(Err(error));
                         continue;
@@ -642,10 +642,7 @@ where
                 stop_and_drop_player(player);
                 eprintln!(
                     "{}",
-                    super::device::set_device_failure_report(
-                        device_name.unwrap_or_default(),
-                        &error
-                    )
+                    super::device::set_device_failure_report(device_name, &error)
                 );
                 false
             }
@@ -709,7 +706,7 @@ where
             stop_and_drop_player(player);
             eprintln!(
                 "{}",
-                super::device::set_device_failure_report(device_name.unwrap_or_default(), &error)
+                super::device::set_device_failure_report(device_name, &error)
             );
             return true;
         }

@@ -329,7 +329,10 @@ impl WinampPlayer {
         if let Some(name) = self.audio_device.clone()
             && let Err(error) = self.apple_music_service.set_output_device(&name)
         {
-            eprintln!("{}", crate::audio::set_device_failure_report(&name, &error));
+            eprintln!(
+                "{}",
+                crate::audio::set_device_failure_report(Some(name.as_str()), &error)
+            );
         }
         self.custom_eq_presets = saved.eq_custom_presets().to_vec();
         self.saved_playlists = saved.saved_playlists().to_vec();
