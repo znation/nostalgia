@@ -108,25 +108,41 @@ fn showing_list(player: &mut WinampPlayer) -> &mut dyn ShowingList {
     }
 }
 
+/// The group at `epoch`/`index` in one in-memory group list, with the
+/// [`SongsOrigin`] Back returns to. A stale epoch or out-of-range index is
+/// `None`. Borrowed, so a caller that only reads the group (its ids, say) does
+/// not deep-clone every song in it.
+fn group_at(
+    list: &BrowseList<SongGroup>,
+    epoch: u64,
+    index: usize,
+    origin: SongsOrigin,
+) -> Option<(&SongGroup, SongsOrigin)> {
+    let group = list.select(epoch, index)?;
+    Some((group, origin))
+}
+
 /// The songs of the row at `epoch`/`index` in one in-memory group list, with
 /// the [`SongsOrigin`] Back returns to. A stale epoch or out-of-range index is
-/// `None`.
+/// `None`. The songs are cloned because the caller stores them as its own
+/// list; a caller that only reads them uses [`group_at`] through
+/// [`selected_group_ref`].
 fn group_songs_at(
     list: &BrowseList<SongGroup>,
     epoch: u64,
     index: usize,
     origin: SongsOrigin,
 ) -> Option<(Vec<Song>, SongsOrigin)> {
-    let group = list.select(epoch, index)?;
-    Some((group.songs.clone(), origin))
+    group_at(list, epoch, index, origin).map(|(group, origin)| (group.songs.clone(), origin))
 }
 
-/// The selected row's songs on a group level (Genres, Years, or Composers),
-/// with the [`SongsOrigin`] Back returns to, read from the list the showing
-/// view owns at that list's own epoch. `None` off those levels or with no
-/// selected row. The groups are already in memory, so this fetches nothing and
-/// changes no state.
-pub(super) fn selected_group(player: &WinampPlayer) -> Option<(Vec<Song>, SongsOrigin)> {
+/// The selected group row (Genres, Years, or Composers) and the
+/// [`SongsOrigin`] Back returns to, borrowed from the list the showing view
+/// owns at that list's own epoch. `None` off those levels or with no selected
+/// row. The groups are already in memory, so this fetches nothing and changes
+/// no state; callers that need owned songs clone them from here, while id-only
+/// callers read the existing rows.
+pub(super) fn selected_group_ref(player: &WinampPlayer) -> Option<(&SongGroup, SongsOrigin)> {
     let (list, origin) = match player.current_view {
         CurrentView::Genres => (&player.genres, SongsOrigin::Genre),
         CurrentView::Years => (&player.years, SongsOrigin::Year),
@@ -134,7 +150,14 @@ pub(super) fn selected_group(player: &WinampPlayer) -> Option<(Vec<Song>, SongsO
         _ => return None,
     };
     let index = list.selected()?;
-    group_songs_at(list, list.epoch, index, origin)
+    group_at(list, list.epoch, index, origin)
+}
+
+/// The selected row's songs on a group level, with the [`SongsOrigin`] Back
+/// returns to. The one deep clone the playback and open paths need to store
+/// the songs in their own list.
+pub(super) fn selected_group(player: &WinampPlayer) -> Option<(Vec<Song>, SongsOrigin)> {
+    selected_group_ref(player).map(|(group, origin)| (group.songs.clone(), origin))
 }
 
 /// Switches the browse view from a navigation action: shows `view`, leaves any

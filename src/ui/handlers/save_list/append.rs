@@ -136,12 +136,14 @@ pub(in crate::ui) fn open_add_group_to_list(player: &mut WinampPlayer) -> Task<M
     open_add_to_list_for(player, song_ids)
 }
 
-/// The selected group row's song ids in stored order, resolved through
-/// [`selected_group`]. `None` off the three group levels, with no selected row,
-/// on a stale epoch, or for a group with no songs.
+/// The selected group row's song ids in stored order, read from the group's
+/// already-loaded rows through [`selected_group_ref`]. `None` off the three
+/// group levels, with no selected row, on a stale epoch, or for a group with
+/// no songs. Only the ids are copied: the group's songs stay in its list
+/// instead of being deep-cloned just to read them.
 fn selected_group_song_ids(player: &WinampPlayer) -> Option<Vec<String>> {
-    let (songs, _) = selected_group(player)?;
-    (!songs.is_empty()).then(|| songs.into_iter().map(|song| song.id).collect())
+    let (group, _) = selected_group_ref(player)?;
+    (!group.songs.is_empty()).then(|| group.songs.iter().map(|song| song.id.clone()).collect())
 }
 
 /// A keystroke in the `ADD TO LIST` box: store the typed name and clear the
