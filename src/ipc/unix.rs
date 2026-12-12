@@ -241,27 +241,38 @@ mod transport {
     {
         let mut reported = false;
         for connection in connections {
-            match connection {
-                Ok(stream) => {
-                    reported = false;
-                    let (reply, after_reply) = reply_for(&stream, sender);
-                    let _ = (&stream).write_all(reply.as_bytes());
-                    if let Some(message) = after_reply {
-                        let _ = sender.send(message);
-                    }
-                }
-                // A signal interrupted the call, not the listener, so it is
-                // not reported and does not start a failure streak. Every
-                // error still pauses, so no error path can spin the loop.
+            let stream = match connection {
+                Ok(stream) => stream,
                 Err(error) => {
-                    if error.kind() != io::ErrorKind::Interrupted && !reported {
-                        reported = true;
-                        report(&error);
-                    }
-                    pause();
+                    note_accept_failure(&error, &mut reported, &mut report, &mut pause);
+                    continue;
                 }
+            };
+            reported = false;
+            let (reply, after_reply) = reply_for(&stream, sender);
+            let _ = (&stream).write_all(reply.as_bytes());
+            if let Some(message) = after_reply {
+                let _ = sender.send(message);
             }
         }
+    }
+
+    /// Records one failed `accept`: reports it unless it is an interrupted
+    /// signal or the streak is already reported, and always pauses so no
+    /// error path can spin the loop.
+    fn note_accept_failure(
+        error: &io::Error,
+        reported: &mut bool,
+        report: &mut dyn FnMut(&io::Error),
+        pause: &mut dyn FnMut(),
+    ) {
+        // A signal interrupted the call, not the listener, so it is not
+        // reported and does not start a failure streak.
+        if error.kind() != io::ErrorKind::Interrupted && !*reported {
+            *reported = true;
+            report(error);
+        }
+        pause();
     }
 
     /// The line reporting an `accept` failure the listener is about to retry.
@@ -338,15 +349,14 @@ mod transport {
             stream.set_read_timeout(Some(remaining))?;
             let room = (MAX_COMMAND_BYTES + 1).saturating_sub(bytes.len());
             let limit = room.min(chunk.len());
-            match stream.read(&mut chunk[..limit]) {
+            let read = match stream.read(&mut chunk[..limit]) {
                 Ok(0) => break,
-                Ok(read) => {
-                    if append_read(&mut bytes, &chunk[..read])? {
-                        break;
-                    }
-                }
+                Ok(read) => read,
                 Err(error) if retryable_read(error.kind()) => continue,
                 Err(error) => return Err(error),
+            };
+            if append_read(&mut bytes, &chunk[..read])? {
+                break;
             }
         }
         String::from_utf8(bytes).map_err(|_| {
