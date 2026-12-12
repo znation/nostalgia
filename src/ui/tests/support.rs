@@ -258,7 +258,7 @@ pub(super) fn seed_browse_lists(player: &mut WinampPlayer) {
     }];
 }
 
-/// Asserts the player has no rows in any of its browse buffers. The
+/// Asserts the player has no rows in any of its eleven browse buffers. The
 /// failure-arm test (which clears them all) and the startup test (which
 /// begins with them all empty) both pin this same "nothing loaded" shape, so
 /// the field check lives here once.
@@ -268,7 +268,12 @@ pub(super) fn assert_browse_lists_empty(player: &WinampPlayer) {
     assert!(player.songs.items.is_empty());
     assert!(player.all_songs.items.is_empty());
     assert!(player.all_albums.items.is_empty());
+    assert!(player.recently_added.items.is_empty());
+    assert!(player.recently_played.items.is_empty());
     assert!(player.playlists.items.is_empty());
+    assert!(player.genres.items.is_empty());
+    assert!(player.years.items.is_empty());
+    assert!(player.composers.items.is_empty());
 }
 
 /// The playback, mixer, and equalizer state a presentation-only control must

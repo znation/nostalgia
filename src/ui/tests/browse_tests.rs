@@ -988,23 +988,32 @@ fn albums_load_failed_stores_the_error_until_the_next_load() {
     assert!(player.albums.error.is_none());
 }
 
-// The Artists and Songs failure arms are distinct `update` arms from the
-// Albums one (each handles its own message variant), so driving only
-// `AlbumsLoadFailed` leaves the others unpinned — a copy-paste that routed
-// a songs failure into `artists.error`, say, would still compile and pass the
-// suite. This drives every browse failure and asserts each report lands in
-// its own list's error field with the others untouched, and that each failure
-// clears its own buffer and loading flag.
+// Every browse level has its own `update` arm and its own message variant,
+// so driving one failure leaves the others unpinned — a copy-paste that
+// routed a songs failure into `artists.error`, or a years failure into the
+// composers list, would still compile and pass the suite. This drives every
+// one of the eleven browse failures and asserts each report lands in its own
+// list's error field with the others untouched, and that each failure clears
+// its own buffer and loading flag.
 #[test]
 fn each_browse_failure_stores_its_report_in_its_own_list() {
     let (mut player, _state) = test_player();
     seed_browse_lists(&mut player);
+    player.recently_added.items = vec![sample_album()];
+    player.recently_played.items = vec![sample_song()];
+    player.years.items = group_by_year(vec![sample_song()]);
+    player.composers.items = group_by_composer(vec![sample_song()]);
     player.artists.loading = true;
     player.albums.loading = true;
     player.songs.loading = true;
     player.all_songs.loading = true;
     player.all_albums.loading = true;
+    player.recently_added.loading = true;
+    player.recently_played.loading = true;
     player.playlists.loading = true;
+    player.genres.loading = true;
+    player.years.loading = true;
+    player.composers.loading = true;
 
     let artists_report = "music-library fetch failed (loading favorite artists): artists boom";
     let albums_report =
@@ -1014,7 +1023,14 @@ fn each_browse_failure_stores_its_report_in_its_own_list() {
     let all_songs_report = "music-library fetch failed (loading all library songs): all songs boom";
     let all_albums_report =
         "music-library fetch failed (loading all library albums): all albums boom";
+    let recently_added_report =
+        "music-library fetch failed (loading recently added albums): recently added boom";
+    let recently_played_report =
+        "music-library fetch failed (loading recently played songs): recently played boom";
     let playlists_report = "music-library fetch failed (loading library playlists): playlists boom";
+    let genres_report = "music-library fetch failed (loading library genres): genres boom";
+    let years_report = "music-library fetch failed (loading library years): years boom";
+    let composers_report = "music-library fetch failed (loading library composers): composers boom";
 
     let _ = update(
         &mut player,
@@ -1038,7 +1054,27 @@ fn each_browse_failure_stores_its_report_in_its_own_list() {
     );
     let _ = update(
         &mut player,
+        Message::RecentlyAddedLoadFailed(recently_added_report.to_string()),
+    );
+    let _ = update(
+        &mut player,
+        Message::RecentlyPlayedLoadFailed(recently_played_report.to_string()),
+    );
+    let _ = update(
+        &mut player,
         Message::PlaylistsLoadFailed(playlists_report.to_string()),
+    );
+    let _ = update(
+        &mut player,
+        Message::GenresLoadFailed(genres_report.to_string()),
+    );
+    let _ = update(
+        &mut player,
+        Message::YearsLoadFailed(years_report.to_string()),
+    );
+    let _ = update(
+        &mut player,
+        Message::ComposersLoadFailed(composers_report.to_string()),
     );
 
     assert_browse_lists_empty(&player);
@@ -1047,13 +1083,29 @@ fn each_browse_failure_stores_its_report_in_its_own_list() {
     assert!(!player.songs.loading);
     assert!(!player.all_songs.loading);
     assert!(!player.all_albums.loading);
+    assert!(!player.recently_added.loading);
+    assert!(!player.recently_played.loading);
     assert!(!player.playlists.loading);
+    assert!(!player.genres.loading);
+    assert!(!player.years.loading);
+    assert!(!player.composers.loading);
     assert_eq!(player.artists.error.as_deref(), Some(artists_report));
     assert_eq!(player.albums.error.as_deref(), Some(albums_report));
     assert_eq!(player.songs.error.as_deref(), Some(songs_report));
     assert_eq!(player.all_songs.error.as_deref(), Some(all_songs_report));
     assert_eq!(player.all_albums.error.as_deref(), Some(all_albums_report));
+    assert_eq!(
+        player.recently_added.error.as_deref(),
+        Some(recently_added_report)
+    );
+    assert_eq!(
+        player.recently_played.error.as_deref(),
+        Some(recently_played_report)
+    );
     assert_eq!(player.playlists.error.as_deref(), Some(playlists_report));
+    assert_eq!(player.genres.error.as_deref(), Some(genres_report));
+    assert_eq!(player.years.error.as_deref(), Some(years_report));
+    assert_eq!(player.composers.error.as_deref(), Some(composers_report));
 }
 
 // `BrowseList::clear` runs on every navigation step and must reset all three
