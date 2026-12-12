@@ -112,11 +112,13 @@ fn user_playlist_selected_with(
 }
 
 /// One saved list's resolution as a task: resolve `song_ids` through
-/// `resolve_songs` in saved order under `timeout`, and map the outcome to the
-/// stamped browse reply — the songs on success, a `SongsLoadFailed` report
-/// naming `row_name` when the bound expires (after the report is echoed to
-/// stderr, as every fetch timeout's is). A resolution a newer songs request
-/// superseded maps to `Message::Ignored`, exactly as
+/// `try_resolve_songs` in saved order under `timeout`, and map the outcome to
+/// the stamped browse reply — the songs on success, a `SongsLoadFailed` report
+/// naming `row_name` when a lookup fails or the bound expires (after the
+/// report is echoed to stderr, as every browse failure's is). A 404 for a
+/// deleted song is an absent row, not a failed list; any other lookup failure
+/// fails the list instead of showing it silently shortened. A resolution a
+/// newer songs request superseded maps to `Message::Ignored`, exactly as
 /// [`crate::ui::loading::fetch_into`] does for a browse fetch.
 ///
 /// `timeout` is a parameter, not a use of [`SAVED_LIST_RESOLVE_TIMEOUT`], for
@@ -150,12 +152,7 @@ fn resolve_into_with(
     Task::perform(
         async move {
             with_timeout(timeout, async move {
-                service
-                    .resolve_songs(&song_ids)
-                    .await
-                    .into_iter()
-                    .flatten()
-                    .collect()
+                service.try_resolve_songs(&song_ids).await
             })
             .await
         },
@@ -166,16 +163,27 @@ fn resolve_into_with(
                 // browse fetch.
                 return Message::Ignored;
             }
+            let context = format!("opening saved song list {row_name:?}");
             let reply = match resolution {
-                Some(songs) if play => Message::UserPlaylistPlaybackLoaded(songs),
-                Some(songs) => Message::UserPlaylistLoaded(songs),
-                None => {
-                    let context = format!("opening saved song list {row_name:?}");
-                    let report = fetch_timeout_report(&context, timeout);
+                Some(Ok(songs)) => {
+                    let songs = songs.into_iter().flatten().collect();
+                    if play {
+                        Message::UserPlaylistPlaybackLoaded(songs)
+                    } else {
+                        Message::UserPlaylistLoaded(songs)
+                    }
+                }
+                Some(Err(error)) => {
+                    let report = fetch_failure_report(&context, &error);
                     eprintln!("{report}");
                     // The shared songs buffer is the one this resolution
                     // cleared, so its failure message is the one that clears
                     // the loading flag and shows the report in the panel.
+                    Message::SongsLoadFailed(report)
+                }
+                None => {
+                    let report = fetch_timeout_report(&context, timeout);
+                    eprintln!("{report}");
                     Message::SongsLoadFailed(report)
                 }
             };

@@ -1681,6 +1681,45 @@ async fn a_hung_saved_list_resolution_reports_a_failed_songs_list() {
     assert!(player.songs.items.is_empty());
 }
 
+// A saved-list lookup that fails for a reason other than a deleted song — a
+// transport failure here — must fail the songs list with a report naming the
+// list and the cause, not open a silently shortened list: a 404 means the
+// song is gone, but a network failure means the rows were never read.
+#[tokio::test]
+async fn a_failed_saved_list_lookup_fails_the_songs_list_instead_of_shortening_it() {
+    let (mut player, _state, _stub) =
+        signed_in_player_with(StubTransport::failing("library song down"));
+    player.saved_playlists.push(crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["i.1".to_string(), "i.2".to_string()],
+    });
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    let epoch = player.playlists.epoch;
+
+    let task = update(&mut player, Message::PlaylistSelected { epoch, index: 1 });
+    let reply = task_output(task, "failed saved-playlist open").await;
+    let report = match &reply {
+        Message::BrowseReply { reply, .. } => match reply.as_ref() {
+            Message::SongsLoadFailed(report) => report.clone(),
+            other => panic!("a failed resolution must fail the songs list, got {other:?}"),
+        },
+        other => panic!("the resolution reply must carry a browse stamp, got {other:?}"),
+    };
+    assert!(
+        report.contains("opening saved song list \"Morning Drive\"")
+            && report.contains("library song down"),
+        "the report must name the saved list and the cause, got {report:?}"
+    );
+
+    let _ = update(&mut player, reply);
+    assert!(!player.songs.loading);
+    assert!(player.songs.error.is_some());
+    assert!(player.songs.items.is_empty());
+}
+
 // The bound the production path applies is the browse fetches' one, so a
 // saved list gets no looser a budget than any other browse request. Format
 // the report with it to pin the seconds the shipped path states.

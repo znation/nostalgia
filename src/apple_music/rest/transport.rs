@@ -312,6 +312,12 @@ impl UreqTransport {
             // report can hint at the recovery — signing in again — without
             // parsing the status text.
             //
+            // A 404 names a resource that no longer exists, not a failed
+            // request. It is classified as `NotFound` so the saved-list id
+            // resolution can drop the deleted row while a transient failure on
+            // the same walk fails the list with a report instead of silently
+            // shortening it.
+            //
             // A 429 is Apple Music counting too many requests from this
             // token and asking the client to back off. It is classified as
             // `Throttled` so the UI's report can point at the transient
@@ -335,6 +341,7 @@ impl UreqTransport {
             }
             Err(match status.as_u16() {
                 401 | 403 => AppleMusicError::new_auth(message),
+                404 => AppleMusicError::new_not_found(message),
                 429 => AppleMusicError::new_throttled(message),
                 _ => AppleMusicError::new(message),
             })

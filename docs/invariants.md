@@ -5686,7 +5686,7 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   and the footer counts them. A failed fetch stores the report instead, so no sentinel exists
   against a list that never landed.
 - Opening a saved list clears the songs buffer, issues a songs-request generation, resolves each
-  id in saved order through `resolve_songs`, drops the ids the library no longer answers, and
+  id in saved order through `try_resolve_songs`, drops the ids Apple Music answers 404 for, and
   stores the songs through the group path under `SongsOrigin::UserPlaylist(name)`, where `name`
   is the saved list's stored name, wrapped in
   `BrowseReply` so a newer songs request supersedes the reply. The remote `open-list` command
@@ -5699,7 +5699,9 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   `SAVED_LIST_RESOLVE_TIMEOUT` (the browse fetches' `FETCH_TIMEOUT`): a resolution still running
   when the bound expires maps to `Message::SongsLoadFailed` carrying the fetch timeout's report
   naming the saved list, echoed to stderr, so the songs panel shows a failed list instead of
-  loading forever. Back returns to the Playlists
+  loading forever. A lookup that fails for any other reason (a transport error, a timeout, an
+  unreadable reply) fails the list the same way through `fetch_failure_report`, naming the saved
+  list and the failed id, rather than opening a shortened list with no error. Back returns to the Playlists
   view, and the rows play, sort, reverse, shuffle, and report exactly like a genre's songs.
   The panel is modal and its flag is never persisted.
 - The Playlists level's `Play list` row on a saved list's sentinel resolves the list through the
@@ -5805,6 +5807,7 @@ playlist_songs, show_group_songs}, switch_view}`,
 `Message::SongsLoadFailed`.
 
 **Pinned by.**
+- `a_failed_saved_list_lookup_fails_the_songs_list_instead_of_shortening_it` (in `src/ui/tests/save_list_tests.rs`)
 - `ctrl_s_opens_and_closes_the_save_list_panel` (in `src/ui/tests/save_list_tests.rs`)
 - `ctrl_s_is_a_noop_without_a_saveable_songs_list` (in `src/ui/tests/save_list_tests.rs`)
 - `toggle_save_list_is_a_noop_without_a_saveable_flat_song_list` (in `src/ui/tests/save_list_tests.rs`)
@@ -7221,6 +7224,33 @@ other REST failure. Extended 2026-12-11 by the feature role, landing the plan
 the only way to reach it was quitting; the report now carries the `Sign in again` button and
 the blocking flow it re-runs.
 
+## REST missing resources
+
+**Guarantee.** An Apple Music REST reply with HTTP status 404 — the named library resource no
+longer exists — is classified at the transport as `AppleMusicErrorKind::NotFound`, with its
+message byte-identical to a plain failure's. A saved-list id resolution treats that kind as an
+absent row and drops it, exactly as it drops an id the sample library cannot name; every other
+lookup failure (a transport error, a timeout, an unreadable reply) fails the whole resolution
+with the failing id in the cause, so opening a saved list cannot show a silently shortened list
+when the network fails. The failure is reported through the songs list's ordinary
+`SongsLoadFailed` path.
+
+**Enforced by.** `UreqTransport::request`'s non-success branch in
+`src/apple_music/rest/transport.rs` (the 404 → `AppleMusicError::new_not_found` classification),
+`AppleMusicService::try_resolve_songs` in `src/apple_music/browse.rs` (the NotFound → absent-row
+fold and the other-failure propagation), and `resolve_into_with` in
+`src/ui/handlers/save_list/open.rs` (the failed list and its report).
+
+**Pinned by.**
+- `new_not_found_carries_the_not_found_kind_and_renders_bare` (in `src/music_error.rs`)
+- `a_404_without_an_api_error_body_is_classified_as_not_found` (in `src/apple_music/rest/tests/transport.rs`)
+- `try_resolve_songs_keeps_a_not_found_id_as_an_absent_row` (in `src/apple_music/tests/browse_rest.rs`)
+- `try_resolve_songs_reports_a_transport_failure_with_its_id` (in `src/apple_music/tests/browse_rest.rs`)
+
+**History.** Added 2026-12-12 by the robustness role: `resolve_songs` folded every lookup
+failure to `None`, so a signed-in saved list opened on a failing network appeared complete but
+was silently missing every row whose request failed.
+
 ## REST rate limiting
 
 **Guarantee.** An Apple Music REST reply with HTTP status 429 — Apple Music counted too many
@@ -7229,7 +7259,7 @@ requests from this token and asks the client to back off — is classified at th
 that a `Retry-After` header naming a whole number of seconds is echoed into it as
 ` (retry after N s)`; an absent, blank, or unparseable `Retry-After` (HTTP dates included) is
 ignored and leaves the message bare. Every other non-success status keeps its classification
-(401/403 → `Auth`, the rest → `Other`). The browse failure report appends the recovery hint
+(401/403 → `Auth`, 404 → `NotFound`, the rest → `Other`). The browse failure report appends the recovery hint
 naming the wait-and-retry recovery (the Retry button, or reopening the failed list);
 non-throttled failures report
 byte-identically to a plain failure's format, and the auth hint is not appended on top. The Save

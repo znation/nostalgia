@@ -9,7 +9,7 @@ use super::sample::{
 };
 use super::threads::off_thread;
 use super::validation::{IdKind, ensure_id_is_valid};
-use super::{AppleMusicError, AppleMusicService};
+use super::{AppleMusicError, AppleMusicErrorKind, AppleMusicService};
 use crate::library::{Album, Artist, Playlist, Song, album_counts_by_artist};
 use crate::music_kit_auth::{MusicKitSession, user_token_storefront};
 use crate::sample_library::sample_library;
@@ -314,28 +314,42 @@ impl AppleMusicService {
     /// lookup, not a browse query, so a name the launch cannot fetch just
     /// keeps today's id-fallback bar text and the browse Retry path stays
     /// untouched. Resolution never panics, never returns a song for another
-    /// id, and never blocks iced's executor.
+    /// id, and never blocks iced's executor. A caller that must tell a
+    /// transport failure from an absent song uses
+    /// [`Self::try_resolve_songs`] instead.
     pub async fn resolve_song(&self, id: &str) -> Option<Song> {
-        if ensure_id_is_valid(id, IdKind::Track).is_err() {
-            return None;
-        }
-        if let Some(song) = sample_all_songs().into_iter().find(|song| song.id == id) {
-            return Some(song);
-        }
-        let session = self.session()?;
-        let rest = Arc::clone(&self.rest);
-        let id = id.to_string();
-        off_thread(move || rest.get_library_song(&session, &id))
-            .await
-            .ok()
-            .flatten()
+        self.lookup_song(id).await.ok().flatten()
     }
 
-    /// Resolves `ids` through [`AppleMusicService::resolve_song`], keeping one
-    /// entry per id — `None` where the library cannot answer — so a caller
-    /// that pairs ids with songs (the signed-out Recently Played restore, a
-    /// saved list's rows) sees the answers line up with the ids it passed.
-    /// Every id is attempted, so a bad id cannot abort the walk.
+    /// The blocking body [`Self::resolve_song`] and [`Self::try_resolve_songs`]
+    /// share: the sample library first, then the stored session's library.
+    /// An invalid id is `Ok(None)`, matching `resolve_song`'s documented
+    /// drop, while a failed request stays an error its caller can surface or
+    /// swallow.
+    async fn lookup_song(&self, id: &str) -> Result<Option<Song>, AppleMusicError> {
+        if ensure_id_is_valid(id, IdKind::Track).is_err() {
+            return Ok(None);
+        }
+        if let Some(song) = sample_all_songs().into_iter().find(|song| song.id == id) {
+            return Ok(Some(song));
+        }
+        let Some(session) = self.session() else {
+            return Ok(None);
+        };
+        let rest = Arc::clone(&self.rest);
+        let lookup_id = id.to_string();
+        off_thread(move || rest.get_library_song(&session, &lookup_id))
+            .await
+            .map(|song| song.filter(|song| song.id == id))
+    }
+
+    /// Resolves `ids` like [`Self::resolve_song`], keeping one entry per id —
+    /// `None` where the library cannot answer — so a caller that pairs ids
+    /// with songs (the signed-out Recently Played restore, a saved list's
+    /// rows) sees the answers line up with the ids it passed. Every id is
+    /// attempted, so a bad id cannot abort the walk. A request failure is
+    /// swallowed here, like `resolve_song`'s; a caller that needs it reported
+    /// uses [`Self::try_resolve_songs`].
     ///
     /// At most [`RESOLVE_CONCURRENCY`] lookups run at once, and the results
     /// stay in `ids` order. Each lookup is its own library request, so
@@ -345,11 +359,39 @@ impl AppleMusicService {
     pub async fn resolve_songs(&self, ids: &[String]) -> Vec<Option<Song>> {
         let mut songs = Vec::with_capacity(ids.len());
         for chunk in ids.chunks(RESOLVE_CONCURRENCY) {
-            songs.extend(
-                iced::futures::future::join_all(chunk.iter().map(|id| self.resolve_song(id))).await,
-            );
+            let results =
+                iced::futures::future::join_all(chunk.iter().map(|id| self.lookup_song(id))).await;
+            songs.extend(results.into_iter().map(Result::unwrap_or_default));
         }
         songs
+    }
+
+    /// [`Self::resolve_songs`]' twin that reports a lookup failure instead of
+    /// folding it to an absent song, so opening a saved list cannot show a
+    /// silently shortened list when the network fails. A 404 names a song the
+    /// library no longer holds and stays `None`; any other failure — a
+    /// transport error, a timeout, an unreadable reply — fails the whole walk
+    /// with the id it failed on named in the cause.
+    pub(crate) async fn try_resolve_songs(
+        &self,
+        ids: &[String],
+    ) -> Result<Vec<Option<Song>>, AppleMusicError> {
+        let mut songs = Vec::with_capacity(ids.len());
+        for chunk in ids.chunks(RESOLVE_CONCURRENCY) {
+            let results =
+                iced::futures::future::join_all(chunk.iter().map(|id| self.lookup_song(id))).await;
+            for (id, result) in chunk.iter().zip(results) {
+                match result {
+                    Ok(song) => songs.push(song),
+                    Err(error) if error.kind() == AppleMusicErrorKind::NotFound => songs.push(None),
+                    Err(error) => {
+                        let message = format!("{error} (resolving song id {id:?})");
+                        return Err(error.with_message(message));
+                    }
+                }
+            }
+        }
+        Ok(songs)
     }
 
     /// Every album in the library: the signed-in user's whole Apple Music

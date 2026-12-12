@@ -39,15 +39,21 @@ pub struct AppleMusicError {
 /// browse failure report, say — can read it without parsing the message.
 /// New constructors default to [`AppleMusicErrorKind::Other`]; only the REST
 /// transport's auth-rejection branch builds [`AppleMusicErrorKind::Auth`], its
-/// 429 branch builds [`AppleMusicErrorKind::Throttled`], the audio backend's
-/// bounded device-switch wait builds [`AppleMusicErrorKind::Timeout`], and a
-/// layer that re-labels a failure's message keeps the kind it carries.
+/// 404 branch builds [`AppleMusicErrorKind::NotFound`], its 429 branch builds
+/// [`AppleMusicErrorKind::Throttled`], the audio backend's bounded
+/// device-switch wait builds [`AppleMusicErrorKind::Timeout`], and a layer that
+/// re-labels a failure's message keeps the kind it carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AppleMusicErrorKind {
     /// Apple Music rejected the request's authorization — a stale or revoked
     /// `MusicKit` user token, an expired developer token. The recovery is
     /// signing in again.
     Auth,
+    /// The named library resource does not exist (an HTTP 404): a saved id
+    /// whose song was deleted, say. The resource is gone rather than the
+    /// request having failed, so a read-only id lookup can treat it as an
+    /// absent row instead of failing the whole walk.
+    NotFound,
     /// Apple Music counted too many requests from this token and answered
     /// HTTP 429, asking the client to back off. The failure is transient: the
     /// recovery is waiting a bit and retrying (the browse panel's Retry
@@ -59,8 +65,9 @@ pub enum AppleMusicErrorKind {
     /// a rejection.
     Timeout,
     /// Every other failure: a transport error, an unreadable or oversized
-    /// response body, a non-success status that is neither an auth rejection
-    /// nor a rate limit, an invalid id, a failed sign-in flow.
+    /// response body, a non-success status that is neither a missing resource,
+    /// an auth rejection, nor a rate limit, an invalid id, a failed sign-in
+    /// flow.
     Other,
 }
 
@@ -112,6 +119,21 @@ impl AppleMusicError {
 
     /// Builds a failure whose [`Display`](std::fmt::Display) output is
     /// `message` and whose [`kind`](AppleMusicError::kind) is
+    /// [`AppleMusicErrorKind::NotFound`] — the constructor the REST transport
+    /// uses for a 404 reply, where the named resource no longer exists. The
+    /// message text is unchanged from what a plain `new` would carry; only the
+    /// kind differs, so `Display`-based reports read the same and kind-aware
+    /// consumers can drop the absent row instead of failing the request.
+    #[must_use]
+    pub fn new_not_found(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            kind: AppleMusicErrorKind::NotFound,
+        }
+    }
+
+    /// Builds a failure whose [`Display`](std::fmt::Display) output is
+    /// `message` and whose [`kind`](AppleMusicError::kind) is
     /// [`AppleMusicErrorKind::Throttled`] — the constructor the REST transport
     /// uses for a 429 reply, where Apple Music counted too many requests from
     /// this token and asks the client to back off. The message text is
@@ -155,7 +177,8 @@ impl AppleMusicError {
     }
 
     /// The failure's category. `Other` for every failure but a transport
-    /// 401/403 reply (which is [`AppleMusicErrorKind::Auth`]), a transport 429
+    /// 401/403 reply (which is [`AppleMusicErrorKind::Auth`]), a transport 404
+    /// reply (which is [`AppleMusicErrorKind::NotFound`]), a transport 429
     /// reply (which is [`AppleMusicErrorKind::Throttled`]), and a bounded wait
     /// that missed its deadline (which is [`AppleMusicErrorKind::Timeout`]).
     #[must_use]
@@ -287,6 +310,22 @@ mod tests {
             AppleMusicError::new_timeout("m"),
             AppleMusicError::new("m"),
             "equal messages with different kinds differ"
+        );
+    }
+
+    // A 404 names a missing resource, not a failed request, so its kind is
+    // distinct from a plain failure and its `Display` stays bare like the
+    // other classified errors.
+    #[test]
+    fn new_not_found_carries_the_not_found_kind_and_renders_bare() {
+        assert_eq!(
+            AppleMusicError::new_not_found("x").kind(),
+            AppleMusicErrorKind::NotFound
+        );
+        assert_eq!(AppleMusicError::new("x").kind(), AppleMusicErrorKind::Other);
+        assert_eq!(
+            AppleMusicError::new_not_found("HTTP 404").to_string(),
+            "HTTP 404"
         );
     }
 

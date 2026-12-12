@@ -1156,6 +1156,45 @@ async fn resolve_song_returns_none_when_the_request_fails() {
     assert_eq!(song, None);
 }
 
+// A 404 names a song the library no longer holds, so a saved-list walk drops
+// that row and still succeeds; the 404 is the one lookup failure that is not a
+// failed list.
+#[tokio::test]
+async fn try_resolve_songs_keeps_a_not_found_id_as_an_absent_row() {
+    let stub = StubTransport::returning_results(&[Err(
+        crate::music_error::AppleMusicError::new_not_found("HTTP 404 Not Found"),
+    )]);
+    let service = signed_in_service(&stub);
+
+    let songs = service.try_resolve_songs(&[REST_SONG_ID.to_string()]).await;
+
+    assert_eq!(songs, Ok(vec![None]));
+    assert_single_call(
+        &stub,
+        "https://api.music.apple.com/v1/me/library/songs/rest-song",
+    );
+}
+
+// Every other lookup failure is reported rather than folded to an absent row:
+// otherwise opening a saved list on a failing network would show a silently
+// shortened list with no error. The cause names the id the walk failed on.
+#[tokio::test]
+async fn try_resolve_songs_reports_a_transport_failure_with_its_id() {
+    let stub = StubTransport::failing("library song down");
+    let service = signed_in_service(&stub);
+
+    let error = service
+        .try_resolve_songs(&[REST_SONG_ID.to_string()])
+        .await
+        .unwrap_err();
+
+    assert_eq!(error.kind(), crate::music_error::AppleMusicErrorKind::Other);
+    assert_eq!(
+        error.to_string(),
+        "library song down (resolving song id \"rest-song\")"
+    );
+}
+
 // A blank id, or one carrying a terminal control character, is rejected
 // before any library is consulted: no song carries such an id, so the answer
 // is `None` with no request.

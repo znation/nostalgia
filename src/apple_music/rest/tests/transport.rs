@@ -279,19 +279,19 @@ fn a_non_success_status_with_a_blank_api_error_detail_reports_just_the_status() 
     assert_eq!(error.to_string(), "HTTP 401 Unauthorized");
 }
 
-// The `None` arm of the same status check: a non-2xx response whose body is
-// not the documented error envelope has no cause to add, so the message names
-// only the status. Pinned so a regression cannot drop the status itself or
-// invent a cause from an unrelated body.
+// A 404 whose body is not the documented error envelope has no cause to add,
+// so the message names only the status. It is classified `NotFound` — the
+// missing resource is gone, not the request failed — which lets a saved-list
+// id walk drop that row without failing the whole list.
 #[test]
-fn a_non_success_status_without_an_api_error_body_reports_just_the_status() {
+fn a_404_without_an_api_error_body_is_classified_as_not_found() {
     let body = "Not found";
     let addr = serve_one_response(&http_response("404 Not Found", "text/plain", body));
 
     let url = format!("http://{addr}/me/library/artists");
     let error = UreqTransport::new().get(&url, &rest_session()).unwrap_err();
     assert_eq!(error.to_string(), "HTTP 404 Not Found");
-    assert_eq!(error.kind(), AppleMusicErrorKind::Other);
+    assert_eq!(error.kind(), AppleMusicErrorKind::NotFound);
 }
 
 // A 401 reply is Apple Music rejecting the request's authorization — a stale
