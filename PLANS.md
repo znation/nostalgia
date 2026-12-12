@@ -168,6 +168,72 @@ shrinking `transport_tests.rs`. No production code changes.
 registration, one module doc, and two documentation retargets — no production code and no test
 logic.
 
+### Move the iced window-title tests out of `window_tests.rs` into a focused `window_title_tests.rs` (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ui/tests/window_tests.rs` (1982 lines) still carries the playlist and
+visualization window lifecycles, docked positions and clamps, always-on-top levels, About /
+Options / File info panels, shade measurements, resizes, and the iced window's title. The title
+block is one contiguous subject — the title names the known current track (indexed, with the
+`[Paused]`/`[Stopped]` suffix) and follows the saved `title_format=` tokens — so give it a
+focused module and keep shrinking `window_tests.rs`. No production code changes.
+
+**Approach.**
+
+1. `src/ui/tests/window_tests.rs`: cut the one contiguous block from the comment beginning
+   "The iced window's title follows the Now Playing bar's known track:" above
+   `window_title_names_the_current_track` through the closing brace of
+   `window_title_renders_missing_composer_disc_and_rating_empty`. The block holds six tests —
+   `window_title_names_the_current_track`, `window_title_marks_a_paused_or_stopped_track`,
+   `window_title_follows_the_title_format_tokens`,
+   `window_title_renders_unknown_tokens_and_percents_verbatim`,
+   `window_title_renders_missing_album_year_and_genre_empty`, and
+   `window_title_renders_missing_composer_disc_and_rating_empty` — with their comments. It sits
+   between `toggle_window_shade_without_a_window_id_still_flips_the_flag` and
+   `playlist_window_target_size_keeps_the_width_and_shades_to_14px`. Leave every other test,
+   comment, and the `make_current_track_known` helper in place: four About / File info tests
+   that stay still call it.
+2. New `src/ui/tests/window_title_tests.rs`: a one-line `//!` doc naming the subject (the iced
+   window's title naming and title-format tokens), then `use super::*;`, then
+   `use super::window_tests::make_current_track_known;` (the import `panels_tests.rs` already
+   uses for the same helper), then the cut block verbatim.
+3. `src/ui/tests/mod.rs`: register `mod window_title_tests;` after `mod window_tests;` and
+   before `mod years_tests;`.
+4. `docs/invariants.md`: retarget the six Pinned-by citations that name moved tests —
+   `window_title_follows_the_title_format_tokens`,
+   `window_title_renders_missing_album_year_and_genre_empty`,
+   `window_title_renders_missing_composer_disc_and_rating_empty`, and
+   `window_title_renders_unknown_tokens_and_percents_verbatim` in the title-format section, and
+   `window_title_names_the_current_track` plus
+   `window_title_marks_a_paused_or_stopped_track` in the now-playing section — from
+   `src/ui/tests/window_tests.rs` to `src/ui/tests/window_title_tests.rs`. Prose mentions of
+   `WinampPlayer::window_title` name production code, not a test; leave them.
+
+**Files touched.** `src/ui/tests/window_tests.rs`, `src/ui/tests/window_title_tests.rs`,
+`src/ui/tests/mod.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/window_tests.rs` defines none of the six named tests, and
+  `src/ui/tests/window_title_tests.rs` defines all six with their original bodies and
+  comments; no other test body, helper, or assertion changes.
+- Test discovery lists each moved test once under `ui::tests::window_title_tests` with its leaf
+  name unchanged; `make test-one TEST=<leaf>` runs each of the six from the new home.
+- Behavior is unchanged: a known `song-1` titled "Opening" by "The Sample Band" with number
+  prefix "1. " gives `1. The Sample Band - Opening - nostalgia`, gains ` [Paused]` and
+  ` [Stopped]` off the playing state, keeps ` [Stopped]` across Stop, and falls back to
+  `nostalgia` (never suffixed) for no current track; the saved format tokens render album, year,
+  genre, composer, disc, and rating, with unknown tokens and `%%` verbatim and missing fields
+  empty.
+- Every Pinned-by line in `docs/invariants.md` naming one of the six moved tests resolves to
+  `src/ui/tests/window_title_tests.rs`; every other `window_tests.rs` pin still resolves to
+  `src/ui/tests/window_tests.rs`.
+- `make check` passes; production code, support helpers, `docs/usage.md`, and screenshots are
+  unchanged.
+
+**Size.** Six tests plus their comments (about 220 lines) moved verbatim, one module
+registration, one module doc, one helper import, and six documentation retargets — no production
+code and no test logic.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
