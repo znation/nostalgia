@@ -6,6 +6,7 @@
 //! `src/settings/cache/tests.rs`; these tests pin the handlers around them.
 
 use crate::settings::cache::{self, BrowseCache, CACHED_LIBRARY_NOTE};
+use crate::ui::loading::AUTH_RECOVERY_HINT;
 use std::path::Path;
 
 use super::*;
@@ -307,6 +308,44 @@ fn a_cached_serve_appends_the_note_to_the_list_footer() {
             .texts()
             .any(|text| text == format!("1 artist ({CACHED_LIBRARY_NOTE})")),
         "the cached-library note is missing from the laid-out footer: {:?}",
+        capture.fragments()
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// An auth-kind failure is the one browse failure the panel can fix in place,
+// so a cached serve must not hide it: the rows still serve with the note, and
+// the report stays on the list so the root view draws the `Sign in again`
+// button above the cached rows instead of leaving the stale token with no way
+// out.
+#[test]
+fn a_cached_serve_keeps_an_auth_failure_report_and_offers_sign_in_again() {
+    let root = scratch_root("cached-auth");
+    let mut player = player_cached_at(&root);
+    let mut artist = sample_artist();
+    artist.album_count = 2;
+    let _ = update(&mut player, Message::ArtistsLoaded(vec![artist]));
+    player.browse_cache.flush();
+
+    let report = format!(
+        "music-library fetch failed (loading favorite artists): HTTP 401 Unauthorized\
+         {AUTH_RECOVERY_HINT}"
+    );
+    let _ = update(&mut player, Message::ArtistsLoadFailed(report.clone()));
+
+    assert_eq!(player.artists.items.len(), 1, "the cached rows still serve");
+    assert_eq!(player.artists.note.as_deref(), Some(CACHED_LIBRARY_NOTE));
+    assert_eq!(
+        player.artists.error.as_deref(),
+        Some(report.as_str()),
+        "the auth recovery report must survive the cached serve"
+    );
+
+    player.current_view = crate::ui::CurrentView::Artists;
+    let capture = support::captured_root_view_text_bounds(&player);
+    assert!(
+        capture.texts().any(|text| text == "Sign in again"),
+        "the cached rows must still offer Sign in again: {:?}",
         capture.fragments()
     );
     std::fs::remove_dir_all(&root).unwrap();

@@ -295,6 +295,28 @@ fn scrollable_list_element(
     let mut column = Column::new().padding(BROWSE_LIST_PADDING);
     let mut is_empty = true;
 
+    // An auth-kind failure's report ends with the auth recovery hint (see
+    // `loading::report_names_auth_failure`) — the one failure the panel can
+    // fix in place. The button re-runs the `MusicKit` sign-in flow through
+    // `Message::SignInAgain`, so a stale token no longer means quitting and
+    // relaunching; every other report stays text-only. The report and button
+    // are drawn above the rows when the offline cache served them after that
+    // failure (the cached serve keeps the auth report on the list), so the
+    // recovery stays visible instead of hiding behind stale rows. Erase the
+    // button to `Element` before pushing: `Button` is invariant over its
+    // content lifetime, so its `Button<'static>` form cannot coerce into this
+    // column's `Element<'a>` — its element form can.
+    let auth_failure = report_names_auth_failure(&key.empty_label);
+    if auth_failure {
+        column = column.push(
+            Text::new(key.empty_label.clone())
+                .size(ROW_TEXT_SIZE)
+                .font(theme::ui_font()),
+        );
+        let button = super::super::labeled_button("Sign in again", Message::SignInAgain);
+        column = column.push(Element::from(button));
+    }
+
     for (position, (title, label, is_current)) in rows.iter().enumerate() {
         is_empty = false;
         let is_selected = key.selected == Some(position);
@@ -335,24 +357,12 @@ fn scrollable_list_element(
         column = column.push(row);
     }
 
-    if is_empty {
+    if is_empty && !auth_failure {
         column = column.push(
             Text::new(key.empty_label.clone())
                 .size(ROW_TEXT_SIZE)
                 .font(theme::ui_font()),
         );
-        // An auth-kind failure's report ends with the auth recovery hint
-        // (see `loading::report_names_auth_failure`) — the one failure the
-        // panel can fix in place. The button re-runs the `MusicKit` sign-in
-        // flow through `Message::SignInAgain`, so a stale token no longer
-        // means quitting and relaunching; every other report stays text-only.
-        // Erase the button to `Element` before pushing: `Button` is invariant
-        // over its content lifetime, so its `Button<'static>` form cannot
-        // coerce into this column's `Element<'a>` — its element form can.
-        if report_names_auth_failure(&key.empty_label) {
-            let button = super::super::labeled_button("Sign in again", Message::SignInAgain);
-            column = column.push(Element::from(button));
-        }
     }
 
     Scrollable::new(column)

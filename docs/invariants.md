@@ -453,7 +453,9 @@ like the settings writer). When a level's `*LoadFailed` fetch arrives and the ca
 non-empty rows for that level, the failure handler serves those rows through the level's ordinary
 store path instead of clearing to the report, and appends the note `cached library — not
 refreshed`, which the view appends to the list's footer, so stale rows are never mistaken for
-live ones. When the cache holds nothing usable for the level — no file, a corrupt file, or no
+live ones. An auth-kind report is kept on the list as well, beside the served rows, so the
+`Sign in again` recovery stays reachable (see "REST auth failures"); every other report is
+dropped by the serve. When the cache holds nothing usable for the level — no file, a corrupt file, or no
 rows — the report behavior is unchanged: the buffer empties and the report is stored. The note is
 dropped by every later store, clear, or fail, so a refreshed live list never keeps the stale
 marker. Writes go through `settings::atomic_write`, so a crash mid-write leaves the previous
@@ -626,6 +628,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_successful_load_after_a_cached_serve_clears_the_note` (in `src/ui/tests/browse_cache_tests.rs`)
 - `a_cached_playlists_serve_carries_no_saved_sentinel_rows` (in `src/ui/tests/browse_cache_tests.rs`)
 - `a_cached_serve_appends_the_note_to_the_list_footer` (in `src/ui/tests/browse_cache_tests.rs`)
+- `a_cached_serve_keeps_an_auth_failure_report_and_offers_sign_in_again` (in `src/ui/tests/browse_cache_tests.rs`)
 - `each_failure_level_serves_its_own_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
 - `replacing_or_clearing_or_failing_a_list_drops_the_cache_note` (in `src/ui/browse/tests.rs`)
 - `a_written_level_reads_back_through_the_same_key` (in `src/settings/cache/tests.rs`)
@@ -7379,7 +7382,8 @@ fetches reach the report through `fetch_into`/`fetch_level`, whose futures retur
 `AppleMusicError`, so a stale-sign-in failure is recognizable without parsing the status text. The browse failure report
 (both the stderr line and the text the `*LoadFailed` message shows in the browse panel) appends
 the recovery hint naming the `Sign in again` button, and the browse panel draws that button
-under the report on every level — the button re-runs the blocking `MusicKit` sign-in flow with
+under the report on every level — above the rows when the offline cache served them after the
+same failure (see "Offline browse cache") — the button re-runs the blocking `MusicKit` sign-in flow with
 the stored session's developer token on the named `nostalgia-signin` thread, stores the fresh
 session on success (leaving a failed flow's stored session in place), and refetches the
 artists list and any flat list showing the way `SessionReady` does; the flow is a no-op while
@@ -7411,6 +7415,7 @@ and reply arms).
 - `pressing_sign_in_again_without_a_stored_session_clears_pending_with_a_failed_reply` (in `src/ui/tests/sign_in_tests.rs`)
 - `a_failed_sign_in_reply_clears_pending_without_refetching` (in `src/ui/tests/sign_in_tests.rs`)
 - `a_finished_sign_in_again_refetches_the_showing_level_and_renders_its_rows` (in `src/ui/tests/sign_in_tests.rs`)
+- `a_cached_serve_keeps_an_auth_failure_report_and_offers_sign_in_again` (in `src/ui/tests/browse_cache_tests.rs`)
 - `sign_in_again_with_stores_the_fresh_session_over_the_stale_one` (in `src/apple_music/tests/threads_and_session.rs`)
 - `sign_in_again_with_a_failed_flow_keeps_the_session_and_reports_the_line` (in `src/apple_music/tests/threads_and_session.rs`)
 - `sign_in_again_without_a_session_names_the_missing_token` (in `src/apple_music/tests/threads_and_session.rs`)

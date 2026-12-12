@@ -656,7 +656,10 @@ async fn sign_in_again_repeats_the_stored_session_developer_token() {
 // The flow runs on the named sign-in thread, like the startup sign-in, so a
 // panic in the browser-and-callback flow is attributed to `nostalgia-signin`
 // rather than `<unnamed>`; and a thread that dies mid-flow surfaces as an
-// error rather than leaving the await pending forever.
+// error rather than leaving the await pending forever. The flow records the
+// thread it actually ran on and asserts the literal name, so routing the
+// re-authentication through an unnamed or differently named thread fails here
+// instead of only leaving a misleading crash report in production.
 #[tokio::test]
 async fn sign_in_again_runs_on_the_named_thread_and_surfaces_a_panic_as_an_error() {
     let service = test_service();
@@ -664,11 +667,22 @@ async fn sign_in_again_runs_on_the_named_thread_and_surfaces_a_panic_as_an_error
         .authenticate_with("developer-token", &|_| Ok(sign_in_session()))
         .unwrap();
 
+    let seen = Arc::new(std::sync::Mutex::new(None));
+    let seen_in_flow = Arc::clone(&seen);
     let error = service
-        .sign_in_again_with(|_| panic!("sign-in flow panicked"))
+        .clone()
+        .sign_in_again_with(move |_| {
+            *seen_in_flow.lock().unwrap() = std::thread::current().name().map(str::to_string);
+            panic!("sign-in flow panicked")
+        })
         .await
         .unwrap_err();
 
+    assert_eq!(
+        seen.lock().unwrap().as_deref(),
+        Some("nostalgia-signin"),
+        "the re-authentication flow must run on the named sign-in thread"
+    );
     assert_eq!(
         error.to_string(),
         "the sign-in thread ended without a result"

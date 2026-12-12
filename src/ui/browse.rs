@@ -103,7 +103,9 @@ pub(super) struct BrowseList<T> {
     /// `loading`); [`Self::clear`] drops it before a retry, and a successful
     /// reply clears it. The view shows it in place of the empty-list wording
     /// (see `views::browse::rows::text::browse_placeholder`), so a backend failure is not
-    /// mistaken for an empty library.
+    /// mistaken for an empty library — or, when the offline cache served the
+    /// rows after an auth-kind failure, above those rows so the report's
+    /// `Sign in again` button stays reachable (`handlers::browse::fetch`).
     pub(super) error: Option<String>,
     /// The note the offline-cache serve appended when this level's rows came
     /// from `crate::settings::cache` after a failed fetch, or `None` while the

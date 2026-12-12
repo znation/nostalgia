@@ -10,6 +10,7 @@ use iced::Task;
 use crate::settings::cache;
 use crate::settings::cache::{BrowseCache, CACHED_LIBRARY_NOTE};
 use crate::ui::browse::BrowseList;
+use crate::ui::loading::report_names_auth_failure;
 use crate::ui::{Message, WinampPlayer};
 
 use super::{store_albums, store_artists, store_grouped, store_songs};
@@ -22,6 +23,13 @@ use super::{store_albums, store_artists, store_grouped, store_songs};
 /// cache holds nothing usable — no file, a corrupt one, or no rows — the
 /// plain `report` is recorded and the buffer stays empty, unchanged from the
 /// pre-cache behavior. Leave the UI task-free either way.
+///
+/// An auth-kind report is the one failure the panel can fix in place, so a
+/// cached serve keeps that report on the list as well as the rows: the view
+/// draws the report and its `Sign in again` button above the served rows (see
+/// `views::browse::rows::scrollable_list`), so the cache never hides the only
+/// recovery the panel offers. Every other report is dropped by the serve, as
+/// it was before.
 fn fail_serving_cache<T: serde::de::DeserializeOwned + Send + 'static>(
     cache: &BrowseCache,
     level: &str,
@@ -29,9 +37,13 @@ fn fail_serving_cache<T: serde::de::DeserializeOwned + Send + 'static>(
     report: String,
     serve: impl FnOnce(&mut BrowseList<T>, Vec<T>),
 ) -> Task<Message> {
+    let auth_failure = report_names_auth_failure(&report);
     if let Some(rows) = cache.read_level(level).filter(|rows| !rows.is_empty()) {
         serve(list, rows);
         list.note = Some(CACHED_LIBRARY_NOTE.to_string());
+        if auth_failure {
+            list.error = Some(report);
+        }
         return Task::none();
     }
     list.fail(report);

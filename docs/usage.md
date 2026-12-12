@@ -810,13 +810,15 @@ stale-but-well-formed one (Apple Music has stopped answering it) seeds a session
 queries are not answered by the sample library —
 they reach Apple Music and fail with a browse-panel failure report naming the rejected sign-in
 ("Apple Music rejected the signed-in request — use the Sign in again button to re-authenticate")
-together with a `Sign in again` button drawn under that report on every browse level. Pressing
+together with a `Sign in again` button drawn under that report on every browse level (when the
+offline cache holds rows for that level they are served with the cached-library note, and the
+report and button stay above them, so the recovery is never hidden). Pressing
 it re-runs the browser sign-in flow with the same developer token on a background thread; a
 success stores the fresh session and refetches the failed list (the artists list and any flat
 list showing); a child level such as an artist's albums or an album's songs, or an active search,
 returns to Artists instead, so the previous account's rows are neither shown nor pressable and
 reopening the level fetches it against the fresh session. A stale token therefore no longer means
-quitting and relaunching, and a failure leaves the report and the button in place to try again. a throttled
+quitting and relaunching, and a failure leaves the report and the button in place to try again. A throttled
 query (Apple Music answering HTTP 429 after too
 many requests from your token — its report names the wait, `Apple Music is rate-limiting these
 requests — wait a bit, then retry (the Retry button, or reopen the list)`, and
