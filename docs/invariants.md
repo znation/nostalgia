@@ -3303,6 +3303,7 @@ arm those controls press.
 - `from_text_reports_each_unusable_line_and_still_loads_the_others` (in `src/settings/tests.rs`)
 - `a_malformed_duplicate_keeps_the_earlier_value_and_reports_the_skip` (in `src/settings/tests.rs`)
 - `from_text_caps_the_line_reports_and_sums_the_rest` (in `src/settings/tests.rs`)
+- `from_text_reports_exactly_the_cap_whole_and_summarizes_the_first_hidden_line` (in `src/settings/tests.rs`)
 - `from_text_echoes_a_line_of_exactly_the_report_limit_whole` (in `src/settings/tests.rs`)
 - `from_text_truncates_a_line_past_the_report_limit_and_marks_it` (in `src/settings/tests.rs`)
 - `from_text_escapes_terminal_control_characters_in_reports` (in `src/settings/tests.rs`)

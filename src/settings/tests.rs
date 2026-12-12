@@ -1988,6 +1988,42 @@ fn from_text_caps_the_line_reports_and_sums_the_rest() {
     assert_eq!(loaded, Settings::default());
 }
 
+// The cap boundary: MAX_LINE_REPORTS individual reports (20) print with no
+// closing summary, while the 21st unusable line is the first hidden one and
+// the summary names exactly it. A cap off by one would either print a bogus
+// "and 0 further" line at the cap or hide the 21st line without counting it.
+#[test]
+fn from_text_reports_exactly_the_cap_whole_and_summarizes_the_first_hidden_line() {
+    let at_cap: String = (1..=20)
+        .map(|number| format!("unknown_{number}=x\n"))
+        .collect();
+    let (_, reports) = Settings::from_text_with_reports(&at_cap);
+    assert_eq!(reports.len(), 20, "{reports:?}");
+    assert!(reports[0].contains("line 1"), "{:?}", reports[0]);
+    assert!(reports[19].contains("line 20"), "{:?}", reports[19]);
+    assert!(
+        !reports.iter().any(|report| report.contains("not reported")),
+        "a file exactly at the cap hides nothing: {reports:?}"
+    );
+
+    let past_cap: String = (1..=21)
+        .map(|number| format!("unknown_{number}=x\n"))
+        .collect();
+    let (_, reports) = Settings::from_text_with_reports(&past_cap);
+    assert_eq!(reports.len(), 21, "{reports:?}");
+    assert!(reports[19].contains("line 20"), "{:?}", reports[19]);
+    assert!(
+        reports.last().unwrap().contains("and 1 further"),
+        "{:?}",
+        reports
+    );
+    assert!(
+        reports.last().unwrap().contains("not reported"),
+        "{:?}",
+        reports
+    );
+}
+
 // A report echoes the offending line so a hand-edited stray line can be
 // located, but only up to the report's echo limit: a line no longer than
 // that is echoed whole, with no truncation marker.
