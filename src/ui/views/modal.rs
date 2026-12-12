@@ -142,6 +142,20 @@ pub(super) fn view_naming_panel<'a>(
     name: &'a str,
     note: Option<&'a str>,
 ) -> Element<'a, Message> {
+    view_naming_panel_with(panel, base, name, note, None)
+}
+
+/// Like [`view_naming_panel`], with `extra` content drawn after the note line
+/// and before the button row. The `ADD TO LIST` panel uses it for its saved-list
+/// pick list; the six other naming panels pass `None` through
+/// [`view_naming_panel`] and draw only the shared rows.
+pub(super) fn view_naming_panel_with<'a>(
+    panel: NamingPanel,
+    base: Element<'a, Message>,
+    name: &'a str,
+    note: Option<&'a str>,
+    extra: Option<Element<'a, Message>>,
+) -> Element<'a, Message> {
     let NamingPanel {
         heading,
         placeholder,
@@ -149,7 +163,7 @@ pub(super) fn view_naming_panel<'a>(
         on_input,
         submit,
         delete,
-        extra,
+        extra: extra_button,
         close,
     } = panel;
     let mut content = panel_column(heading).push(chrome_text_input(
@@ -162,8 +176,11 @@ pub(super) fn view_naming_panel<'a>(
     if let Some(note) = note {
         content = content.push(Text::new(note).color(theme::text()));
     }
+    if let Some(extra) = extra {
+        content = content.push(extra);
+    }
     let mut row = Row::new().spacing(10).push(labeled_button("Save", submit));
-    if let Some((label, message)) = extra {
+    if let Some((label, message)) = extra_button {
         row = row.push(labeled_button(label, message));
     }
     if let Some(delete) = delete {

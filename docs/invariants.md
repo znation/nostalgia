@@ -5418,6 +5418,17 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   and one remote copy remain. A sorted, reversed, shuffled, or searched view, a list with a stored
   id that did not resolve into a row, and every other origin move one-shot and leave the stored
   ids, the recorded remote id, and the settings unchanged with no request.
+- The `ADD TO LIST` panel draws its saved-list pick list beneath the box:
+  `views::view_add_to_list_overlay` passes `WinampPlayer::saved_playlists` to
+  `views::modal::view_naming_panel_with`, which draws the shared naming rows with that content
+  after the note line and before the button row. With no saved list stored it draws no pick
+  list; otherwise it draws a `Saved lists` label and one chrome button per saved list in stored
+  order, each publishing `Message::AddToListNameChanged` with the list's full stored name
+  (`views::saved_list_pick_label` clips a drawn label longer than 28 characters to 27 plus
+  `…`). The rows sit in a fixed-height `playlist_scrollable_style` scroller, so a long
+  saved-list set scrolls while the `Save`/`Close` row stays drawn. A pick changes only the box
+  and clears the note through the existing name-change handler; it appends nothing and closes
+  nothing, and typing still replaces the picked name.
 
 **Enforced by.** `Settings::saved_playlists` and `Settings::saved_playlist_remotes` (with their
 `set_` setters) and `settings::text`'s `user_playlist` and `user_playlist_remote` line handling
@@ -5529,6 +5540,9 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `add_playlist_tracks_surfaces_a_transport_failure_verbatim` (in `src/apple_music/rest/tests/library.rs`)
 - `closing_the_panel_clears_its_song_name_and_note` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_to_list_overlay_draws_its_heading_note_and_buttons` (in `src/ui/views/tests/chrome.rs`)
+- `add_to_list_overlay_lists_saved_lists_and_a_pick_fills_the_box` (in `src/ui/views/tests/chrome.rs`)
+- `add_to_list_overlay_draws_no_pick_list_without_saved_lists` (in `src/ui/views/tests/chrome.rs`)
+- `a_long_saved_list_name_draws_clipped_and_a_pick_fills_the_full_name` (in `src/ui/views/tests/chrome.rs`)
 - `add_to_list_overlay_save_and_close_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
 - `closing_or_reopening_the_naming_panel_drops_the_rename_mode` (in `src/ui/tests/save_list_tests.rs`)
 - `the_root_view_draws_the_rename_panel_for_a_rename_target` (in `src/ui/tests/overlay_tests.rs`)

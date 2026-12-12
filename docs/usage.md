@@ -380,7 +380,12 @@ song rather than the playing track. `Add album to list` on an album row opens it
 that album's fetch returns, in album order, and starts no playback. `Add all to list` opens the same
 panel with no row selected,
 holding every song the showing `Songs`, `All Songs`, or `Recently Played` list draws in showing
-order; a loading, failed, or empty list opens nothing. Type a saved list's name (any case) and
+order; a loading, failed, or empty list opens nothing. Beneath the box, every saved list draws in
+stored order as a pick list; clicking one fills the box with its full stored name without appending
+anything (and clears any earlier refusal note), leaving `Save` or Enter to append exactly as typing
+does. A name longer than 28 characters draws clipped with a trailing `…`, though the click still
+fills the full name, and a long saved-list set scrolls in a fixed-height list while `Save` and
+`Close` stay drawn below it. Type a saved list's name (any case) and
 press Enter or `Save` to append the captured song ids to the list in its stored position — the
 list keeps its name, its earlier ids keep their order, the appended ids follow in showing order,
 and a duplicate id adds a second copy, as Winamp's playlist editor does; every other saved list is

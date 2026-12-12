@@ -300,6 +300,7 @@ fn add_to_list_element() -> Element<'static, Message> {
         base,
         "Morning Drive",
         Some(crate::ui::naming::EMPTY_NAME_NOTE),
+        &[],
     )
 }
 
@@ -1406,12 +1407,113 @@ fn add_to_list_overlay_draws_its_heading_note_and_buttons() {
 #[test]
 fn add_to_list_overlay_without_a_note_draws_no_note() {
     let base: Element<'_, Message> = fill_base();
-    let mut element = super::super::view_add_to_list_overlay(base, "", None);
+    let mut element = super::super::view_add_to_list_overlay(base, "", None, &[]);
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
     let texts: Vec<&str> = capture.texts().collect();
     assert!(
         !texts.contains(&"Type a name"),
         "a fresh append panel must not pre-draw the empty-name note: {texts:?}"
+    );
+}
+
+// The append panel lists every saved list beneath the box in stored order, and
+// clicking one publishes exactly that list's name change, as typing does.
+#[test]
+fn add_to_list_overlay_lists_saved_lists_and_a_pick_fills_the_box() {
+    let saved_lists = [
+        crate::settings::SavedPlaylist {
+            name: "Commute".to_string(),
+            song_ids: Vec::new(),
+        },
+        crate::settings::SavedPlaylist {
+            name: "Mid".to_string(),
+            song_ids: Vec::new(),
+        },
+        crate::settings::SavedPlaylist {
+            name: "Evening".to_string(),
+            song_ids: Vec::new(),
+        },
+    ];
+    let mut renderer = layout_capture::headless_renderer();
+    let base: Element<'_, Message> = fill_base();
+    let mut element = super::super::view_add_to_list_overlay(base, "", None, &saved_lists);
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    let texts: Vec<&str> = capture.texts().collect();
+    let positions: Vec<usize> = ["Commute", "Mid", "Evening"]
+        .iter()
+        .map(|name| {
+            texts
+                .iter()
+                .position(|text| text == name)
+                .unwrap_or_else(|| panic!("the pick list must draw {name:?}: {texts:?}"))
+        })
+        .collect();
+    assert!(
+        texts.contains(&"Saved lists"),
+        "the pick list must carry its label: {texts:?}"
+    );
+    assert!(
+        positions.windows(2).all(|pair| pair[0] < pair[1]),
+        "the pick list must draw the saved lists in stored order: {texts:?}"
+    );
+
+    let base: Element<'_, Message> = fill_base();
+    let mut element = super::super::view_add_to_list_overlay(base, "", None, &saved_lists);
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    let bounds = capture.find("Mid");
+    let point = iced::Point::new(bounds.center_x(), bounds.center_y());
+    let messages = layout_capture::click_at(element, &mut renderer, point);
+    assert!(
+        matches!(messages.as_slice(), [Message::AddToListNameChanged(name)] if name == "Mid"),
+        "a pick must publish only its full stored name as a name change: {messages:?}"
+    );
+}
+
+// With no saved list stored, the append panel draws no pick list at all.
+#[test]
+fn add_to_list_overlay_draws_no_pick_list_without_saved_lists() {
+    let mut element = add_to_list_element();
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        !texts.contains(&"Saved lists"),
+        "an empty saved-list set must draw no pick list: {texts:?}"
+    );
+}
+
+// A long saved-list name draws clipped so it cannot widen the panel, while the
+// click still carries the full stored name for the box.
+#[test]
+fn a_long_saved_list_name_draws_clipped_and_a_pick_fills_the_full_name() {
+    let full = "abcdefghijklmnopqrstuvwxyzabcd";
+    let clipped = "abcdefghijklmnopqrstuvwxyza…";
+    let saved_lists = [crate::settings::SavedPlaylist {
+        name: full.to_string(),
+        song_ids: Vec::new(),
+    }];
+    let mut renderer = layout_capture::headless_renderer();
+    let base: Element<'_, Message> = fill_base();
+    let mut element = super::super::view_add_to_list_overlay(base, "", None, &saved_lists);
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.contains(&clipped),
+        "the long name must draw clipped to 27 characters plus an ellipsis: {texts:?}"
+    );
+    assert!(
+        !texts.contains(&full),
+        "the long name must not draw in full: {texts:?}"
+    );
+
+    let base: Element<'_, Message> = fill_base();
+    let mut element = super::super::view_add_to_list_overlay(base, "", None, &saved_lists);
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    let bounds = capture.find(clipped);
+    let point = iced::Point::new(bounds.center_x(), bounds.center_y());
+    let messages = layout_capture::click_at(element, &mut renderer, point);
+    assert!(
+        matches!(messages.as_slice(), [Message::AddToListNameChanged(name)] if name == full),
+        "the clipped pick must carry the full stored name: {messages:?}"
     );
 }
 

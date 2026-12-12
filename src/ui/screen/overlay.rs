@@ -113,6 +113,7 @@ pub(super) fn apply_overlays<'a>(
             base,
             &player.add_to_list_name,
             player.add_to_list_note,
+            &player.saved_playlists,
         );
     }
     if player.save_list_open {
