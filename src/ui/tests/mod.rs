@@ -47,6 +47,7 @@ mod flat_lists_tests;
 mod jump_file_tests;
 mod jump_tests;
 mod jump_time_tests;
+mod library_view_tests;
 mod loading_tests;
 mod mixer_backend_tests;
 mod mixer_drag_readout_tests;

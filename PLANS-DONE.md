@@ -5,6 +5,60 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the saved-library-view tests out of settings_tests.rs into a focused library_view_tests.rs (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/settings_tests.rs` (1,159 lines) still mixes several
+persistence topics in one file. Three tests and their one helper pin a single
+topic with no home module: which view the saved `library_view=` line records,
+how a launch reopens it, and how signing in refetches the flat list it shows.
+`src/ui/tests/` has no `library_view_tests.rs`, and the only references to these
+test names outside `settings_tests.rs` are their three `docs/invariants.md`
+pins, so moving them gives that behavior one home and keeps shrinking
+`settings_tests.rs`.
+
+**Approach and files.** In `src/ui/tests/settings_tests.rs`, cut this contiguous
+block (currently between
+`a_fresh_artists_reply_drops_the_saved_sort_permutation` and
+`saving_a_preset_reaches_the_saved_snapshot`) and paste it verbatim, assertions
+and inputs unchanged, at the end of a new `src/ui/tests/library_view_tests.rs`:
+
+- the `saved_library_view` helper, whose only caller is the first test below;
+- `library_view_reaches_the_saved_snapshot`;
+- `restore_view_opens_the_saved_list`;
+- `session_ready_refetches_only_the_flat_list_showing`.
+
+The new file opens with `use super::*;` — the helper and tests use only names
+already reachable from any child of `src/ui/tests` (`test_player`, `update`,
+`MemorySettingsStore`, `CurrentView`, `SongsOrigin`, and the fully qualified
+`crate::ui::handlers::browse::lists::restore_view`) — plus a one-line module
+comment naming the topic. Register `mod library_view_tests;` in
+`src/ui/tests/mod.rs` in alphabetical order, between `mod jump_time_tests;` and
+`mod loading_tests;`.
+
+In `docs/invariants.md`, retarget the three pins in `## Settings persistence`
+from `src/ui/tests/settings_tests.rs` to `src/ui/tests/library_view_tests.rs`.
+No production code changes, and no other test or doc changes; historical
+mentions in `PLANS-DONE.md` and `BUGS-FIXED.md` stay as they are.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/settings_tests.rs` no longer defines `saved_library_view`,
+  `library_view_reaches_the_saved_snapshot`,
+  `restore_view_opens_the_saved_list`, or
+  `session_ready_refetches_only_the_flat_list_showing`;
+  `src/ui/tests/library_view_tests.rs` defines all four with their bodies and
+  leading comments unchanged.
+- The test list (`cargo test --locked -- --list`) names the three tests under
+  the new module, and running them passes (`make test-one TEST=library_view`,
+  then `TEST=restore_view`, then `TEST=session_ready_refetches`).
+- The three `docs/invariants.md` pins name the new module, and the repo-hygiene
+  check that every pinned-by entry names a test its cited file defines (the
+  `every_pinned_by_entry_names_a_test_its_file_defines` test) passes.
+- `make check` exits 0.
+- The change touches no files outside `src/ui/tests/settings_tests.rs`, the new
+  `src/ui/tests/library_view_tests.rs`, `src/ui/tests/mod.rs`,
+  `docs/invariants.md`, and `PLANS.md`.
+
 ### Move the signed-out Recently Played persistence tests from `settings_tests.rs` into `recently_played_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/settings_tests.rs` still holds three tests of one topic — the saved
