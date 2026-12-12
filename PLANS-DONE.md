@@ -5,6 +5,110 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the Save/Rename/Delete preset overlay rendering tests out of `views/tests/chrome.rs` into a focused `views/tests/save_preset.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/views/tests/chrome.rs` (1,550 lines, 42 tests) has become the leftover bundle
+for surfaces whose view modules already have a same-named test sibling (`options.rs`,
+`file_info.rs`, `shade.rs`, `transport.rs`, …). One cohesive subject still sits inside it: the
+view rendering of the three preset naming overlays — the Save preset panel, the Rename preset
+panel, and the Delete preset panel. Give those eight tests a focused `save_preset.rs` sibling
+(named after their production module, `src/ui/views/save_preset.rs`) and keep shrinking
+`chrome.rs`. No production code and no test-body changes.
+
+**Ground truth verified this run.** The block is contiguous: it starts at the `#[test]` above
+`save_preset_overlay_draws_its_heading_note_and_buttons`, immediately after the closing brace of
+`preferences_key_row_draws_its_labels_and_buttons_publish_their_messages`, and ends at the
+closing brace of `delete_preset_overlay_buttons_and_backdrop_publish_their_messages`,
+immediately before the `// The Jump to time overlay draws…` comment above
+`jump_time_overlay_draws_a_refused_seek_note`. It holds eight tests in source order:
+`save_preset_overlay_draws_its_heading_note_and_buttons`,
+`save_preset_overlay_without_a_note_draws_no_note`,
+`save_preset_overlay_buttons_and_backdrop_publish_their_messages`,
+`rename_preset_overlay_draws_its_heading_note_and_buttons`,
+`rename_preset_overlay_uses_the_new_name_placeholder_and_prefills_the_name`,
+`rename_preset_overlay_buttons_and_backdrop_publish_their_messages`,
+`delete_preset_overlay_draws_its_heading_prefilled_name_and_buttons`, and
+`delete_preset_overlay_buttons_and_backdrop_publish_their_messages` (about 265 lines with their
+comments). The three element helpers `save_preset_element`, `rename_preset_element`, and
+`delete_preset_element` are defined above the block and each draws its overlay over
+`fill_base()`; they must stay behind because
+`panel_headings_draw_in_tape_gold_not_the_chrome_text_color` (which stays in `chrome.rs`) samples
+the `SAVE PRESET`, `RENAME PRESET`, and `DELETE PRESET` headings through them. The moved tests
+use no other helper private to `chrome.rs`: `Element`, `Message`, `layout_capture`, `fill_base`,
+`Operation`, `Id`, and `Rectangle` arrive through `mod.rs`'s `use super::*;` glob, the tests'
+own local `use iced::advanced::widget::operation::TextInput;` lines move with them, and their
+`super::super::view_*_preset_overlay` / `super::super::SAVE_PRESET_INPUT_ID` paths resolve to the
+same `views` items from a sibling module at the same nesting depth. `grep` finds no
+`views/tests/save_preset.rs`, no pending change naming this split, and no Done entry carrying
+the preset-overlay rendering tests; the pending splits move `preferences_tests.rs`,
+`save_list_tests.rs`, and `window_tests.rs` tests and touch none of these files.
+
+**Approach and files.**
+
+1. `src/ui/views/tests/chrome.rs`: cut the one contiguous block from the `#[test]` above
+   `save_preset_overlay_draws_its_heading_note_and_buttons` through the closing brace of
+   `delete_preset_overlay_buttons_and_backdrop_publish_their_messages`, keeping every comment
+   and local `use` inside it. Change `fn save_preset_element`, `fn rename_preset_element`, and
+   `fn delete_preset_element` to `pub(super) fn` with their bodies and surrounding helpers
+   unchanged, and leave `panel_headings_draw_in_tape_gold_not_the_chrome_text_color`, every
+   remaining test, and every other helper in place.
+2. Create `src/ui/views/tests/save_preset.rs`: a `//!` doc naming the subject (the Save, Rename,
+   and Delete preset overlays: their headings, stored notes, boxes and prefilled names, button
+   rows, and the messages their buttons and backdrops publish), then `use super::*;`, then
+   `use super::chrome::{delete_preset_element, rename_preset_element, save_preset_element};`,
+   then the cut block verbatim.
+3. `src/ui/views/tests/mod.rs`: register `mod save_preset;` between `mod playlist;` and
+   `mod seek_wheel;`, keeping the declarations alphabetical.
+4. `docs/invariants.md`: in `## Save preset panel`, retarget the seven Pinned-by bullets that
+   name moved tests from `src/ui/views/tests/chrome.rs` to
+   `src/ui/views/tests/save_preset.rs` — the two Save preset drawing/button tests, the three
+   Rename preset tests, and the two Delete preset tests. The eighth moved test,
+   `save_preset_overlay_without_a_note_draws_no_note`, has no pin and needs none. No other
+   Pinned-by line or guarantee wording changes; `panel_headings_draw_in_tape_gold_not_the_chrome_text_color`
+   keeps its `chrome.rs` pin in the sections that name it.
+
+**Files touched.** `src/ui/views/tests/chrome.rs`, `src/ui/views/tests/save_preset.rs` (new),
+`src/ui/views/tests/mod.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/views/tests/chrome.rs` defines none of the eight named tests, and its diff removes
+  nothing else; `panel_headings_draw_in_tape_gold_not_the_chrome_text_color` and every other
+  remaining test keep their bodies, and the three `*_preset_element` helpers keep theirs with
+  only their visibility widened.
+- `src/ui/views/tests/save_preset.rs` defines exactly those eight tests with their comments,
+  `#[test]` attributes, names, inputs, local `use` lines, and assertions unchanged.
+- Behavior is unchanged: the Save preset overlay draws `SAVE PRESET`, the stored `EMPTY_NAME_NOTE`,
+  and `Save`, `Delete`, and `Close` in that left-to-right order, publishing
+  `SavePresetSubmitted`, `DeletePresetSubmitted`, and one `ToggleSavePreset` from `Close` and
+  from the backdrop; a fresh Save panel with no stored note draws no note; the Rename preset
+  overlay draws `RENAME PRESET`, the note, and only `Save` and `Close` (no `Delete`, no
+  `Rename`), shows `New name` for an empty box and the stored name when prefilled, and publishes
+  `RenamePresetSubmitted` and `ToggleSavePreset`; the Delete preset overlay draws `DELETE PRESET`,
+  the note, and only `Delete` and `Close` (no `Save`), prefills the applied custom's stored name
+  `Morning Drive`, and publishes `DeletePresetSubmitted` and `ToggleSavePreset`.
+- Test discovery lists each moved test once under `ui::views::tests::save_preset` with its
+  original leaf name, `make test-one TEST=save_preset` runs them from the new home, and every
+  remaining `chrome` test still runs.
+- The seven moved Pinned-by lines in `docs/invariants.md` resolve to
+  `src/ui/views/tests/save_preset.rs`, the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes, and no other Pinned-by line or
+  guarantee wording changes.
+- `make check` exits 0; production code, `docs/usage.md`, `src/ui/tests/mod.rs`, other view test
+  modules, and screenshots are unchanged.
+
+**Dedupe and scope.** The landed OPTIONS (`views/tests/options.rs`) and File info
+(`views/tests/file_info.rs`) extractions are the pattern this follows; neither covers these
+overlays. This does not re-plan the pending Preferences skin-pack, saved-list song-move, or
+playlist-window splits, and it leaves the About, Jump to time, Save list, Play URL, Add to list,
+Preferences, and title-bar/panel-heading tests in `chrome.rs` for later cuts. Out of scope: all
+production code, the handler-level preset tests under `src/ui/tests/`, and any assertion or
+wording change.
+
+**Size.** Eight adjacent tests plus their comments (about 265 lines) moved verbatim into a new
+sibling module, one module registration, three helper visibility widenings plus one import, and
+seven documentation retargets — no new production code and no test logic.
+
 ### Move the saved-list song-move and reorder-resync tests out of `save_list_tests.rs` into a focused `saved_list_move_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/save_list_tests.rs` (1,480 lines) still mixes the Save list button and

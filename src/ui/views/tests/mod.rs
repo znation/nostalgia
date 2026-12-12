@@ -249,6 +249,7 @@ mod nav_buttons;
 mod now_playing;
 mod options;
 mod playlist;
+mod save_preset;
 mod seek_wheel;
 mod shade;
 mod sort_menu;
