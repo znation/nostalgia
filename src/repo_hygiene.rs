@@ -172,6 +172,7 @@ mod tests {
             "--save-preset",
             "--remove-selected",
             "--remove-all",
+            "--remove-duplicates",
             "--reverse-browse",
             "--randomize-browse",
             "--move-row-up",

@@ -71,6 +71,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::SavePreset,
         Command::RemoveSelected,
         Command::RemoveAll,
+        Command::RemoveDuplicates,
         Command::EqProcessing,
         Command::EqAuto,
         Command::ReverseBrowse,
@@ -287,6 +288,10 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::RemoveAll.message(),
         Message::RemoveAllBrowse
+    ));
+    assert!(matches!(
+        Command::RemoveDuplicates.message(),
+        Message::RemoveDuplicatesBrowse
     ));
     assert!(matches!(
         Command::EqProcessing.message(),
@@ -730,6 +735,7 @@ fn an_unknown_or_malformed_line_is_refused() {
         "save-preset now",
         "remove-selected now",
         "remove-all now",
+        "remove-duplicates now",
         "reverse-browse now",
         "randomize-browse now",
         "move-row-up now",
@@ -805,6 +811,10 @@ fn an_accepted_reply_is_not_a_refusal() {
         None
     );
     assert_eq!(refusal("ok remove-all\n", &Command::RemoveAll), None);
+    assert_eq!(
+        refusal("ok remove-duplicates\n", &Command::RemoveDuplicates),
+        None
+    );
     assert_eq!(refusal("ok eq-processing\n", &Command::EqProcessing), None);
     assert_eq!(refusal("ok eq-auto\n", &Command::EqAuto), None);
     assert_eq!(

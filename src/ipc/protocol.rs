@@ -24,8 +24,9 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// commands open their transient menus, the file-info and preferences
 /// commands toggle their transient panels, the jump-time, jump-file, about,
 /// and bookmarks commands toggle their transient panels, the save-list and save-preset
-/// commands toggle their naming panels, the remove-selected and remove-all
-/// commands run the Delete and Ctrl+Shift+Delete row edits, the reverse-browse
+/// commands toggle their naming panels, the remove-selected, remove-all, and
+/// remove-duplicates commands run the Delete, Ctrl+Shift+Delete, and row menu's
+/// `Remove duplicates` row edits, the reverse-browse
 /// and randomize-browse commands reorder the showing list like Ctrl+R and
 /// Ctrl+Shift+R, the move-row commands move its selected row like Alt+Up,
 /// Alt+Down, Alt+Shift+Up, and Alt+Shift+Down, the search and
@@ -175,6 +176,9 @@ pub enum Command {
     RemoveSelected,
     /// Clear the showing **Songs** list, like Ctrl+Shift+Delete.
     RemoveAll,
+    /// Remove every later copy of a repeated song from the showing **Songs**
+    /// list, keeping the first, like the row context menu's `Remove duplicates`.
+    RemoveDuplicates,
     /// Toggle the equalizer's on/off processing flag, like the equalizer
     /// panel's ON button.
     EqProcessing,
@@ -380,6 +384,7 @@ impl Command {
             Self::SavePreset => "save-preset".to_string(),
             Self::RemoveSelected => "remove-selected".to_string(),
             Self::RemoveAll => "remove-all".to_string(),
+            Self::RemoveDuplicates => "remove-duplicates".to_string(),
             Self::EqProcessing => "eq-processing".to_string(),
             Self::EqAuto => "eq-auto".to_string(),
             Self::ReverseBrowse => "reverse-browse".to_string(),
@@ -491,6 +496,7 @@ impl Command {
             Self::SavePreset => Message::ToggleSavePreset,
             Self::RemoveSelected => Message::RemoveSelectedBrowse,
             Self::RemoveAll => Message::RemoveAllBrowse,
+            Self::RemoveDuplicates => Message::RemoveDuplicatesBrowse,
             Self::EqProcessing => Message::ToggleEqualizer,
             Self::EqAuto => Message::ToggleEqAuto,
             Self::ReverseBrowse => Message::ReverseBrowse,
@@ -593,7 +599,8 @@ fn remainder_argument(
 /// [`Command::VolumeDown`], [`Command::BalanceLeft`],
 /// [`Command::BalanceRight`], [`Command::FadeStop`],
 /// [`Command::FirstTrack`], [`Command::LastTrack`],
-/// [`Command::RemoveSelected`] and [`Command::RemoveAll`], the relative seeks
+/// [`Command::RemoveSelected`], [`Command::RemoveAll`], and
+/// [`Command::RemoveDuplicates`], the relative seeks
 /// [`Command::SeekBack`] and [`Command::SeekForward`], the ten-song jumps
 /// [`Command::BackTen`] and [`Command::ForwardTen`], and the browse-navigation
 /// commands [`Command::Back`] and [`Command::ReloadLibrary`], take no
@@ -674,6 +681,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "save-preset" => Command::SavePreset,
         "remove-selected" => Command::RemoveSelected,
         "remove-all" => Command::RemoveAll,
+        "remove-duplicates" => Command::RemoveDuplicates,
         "repeat" => Command::Repeat,
         "shuffle" => Command::Shuffle,
         "stop-after-current" => Command::StopAfterCurrent,

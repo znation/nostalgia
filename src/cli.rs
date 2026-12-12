@@ -98,7 +98,7 @@ Remote control (sent to the running player):
   --eq-processing, --eq-auto
   --options, --sort-menu
   --save-list, --save-preset
-  --remove-selected, --remove-all
+  --remove-selected, --remove-all, --remove-duplicates
   --reverse-browse, --randomize-browse
   --move-row-up, --move-row-down, --move-row-to-top, --move-row-to-bottom
   --move-list-up, --move-list-down
@@ -184,6 +184,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--save-preset" => CliAction::Remote(Command::SavePreset),
         "--remove-selected" => CliAction::Remote(Command::RemoveSelected),
         "--remove-all" => CliAction::Remote(Command::RemoveAll),
+        "--remove-duplicates" => CliAction::Remote(Command::RemoveDuplicates),
         "--file-info" => CliAction::Remote(Command::FileInfo),
         "--preferences" => CliAction::Remote(Command::Preferences),
         "--jump-time" => CliAction::Remote(Command::JumpTime),
@@ -768,6 +769,10 @@ mod tests {
         assert_eq!(
             run(&["--remove-all"]),
             CliAction::Remote(Command::RemoveAll)
+        );
+        assert_eq!(
+            run(&["--remove-duplicates"]),
+            CliAction::Remote(Command::RemoveDuplicates)
         );
         assert_eq!(run(&["--file-info"]), CliAction::Remote(Command::FileInfo));
         assert_eq!(
@@ -1466,6 +1471,13 @@ mod tests {
             }
         );
         assert_eq!(
+            run(&["--remove-duplicates", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--remove-duplicates".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
             run(&["--file-info", "now"]),
             CliAction::ExtraArgument {
                 flag: "--file-info".into(),
@@ -1626,6 +1638,7 @@ mod tests {
             "--sort-menu",
             "--save-list",
             "--save-preset",
+            "--remove-duplicates",
             "--reverse-browse",
             "--randomize-browse",
             "--move-row-up",

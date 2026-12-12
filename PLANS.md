@@ -28,69 +28,6 @@ different parts, so nothing is left half-converted between merges.
 
 _None yet._
 
-### Drive the Songs list's `Remove duplicates` action from the command line with `--remove-duplicates` (planned 2026-12-11 by the plan role)
-
-**Goal.** The row context menu's `Remove duplicates` has no remote command while its neighbours
-`Remove` and `Clear` have `--remove-selected` and `--remove-all`. Add `--remove-duplicates` (wire
-name `remove-duplicates`) that publishes the existing `Message::RemoveDuplicatesBrowse`, so a
-script runs exactly the menu row: on the showing shared **Songs** list it drops later copies of a
-repeated song id and keeps the first, and on a saved list's songs opened from its Playlists row
-with no search active it also shortens that list's stored ids (and, once the pending saved-list
-dedupe resync plan lands, replaces the Apple Music copy through the same message). It is a no-op,
-without an error, on every other view and level, on a loading/empty/failed list, and when no
-duplicate exists. No new message, key binding, setting, or persisted field is added.
-
-**Approach.**
-
-- `src/ipc/protocol.rs`: add `Command::RemoveDuplicates` directly after `RemoveAll`, documented
-  like its neighbours as running the context menu's `Remove duplicates`; add the `line()` arm
-  `"remove-duplicates"`, the `message()` arm `Message::RemoveDuplicatesBrowse`, and the
-  `parse_line()` arm `"remove-duplicates" => Command::RemoveDuplicates`. Extend the `Command`
-  enum's module-level doc sentence that names `remove-selected` and `remove-all`, and the
-  `parse_line` doc's no-argument command list, so both name the new command and its one-shot,
-  shared-Songs-only nature.
-- `src/cli.rs`: add `"--remove-duplicates" => CliAction::Remote(Command::RemoveDuplicates)`
-  beside `--remove-all`, and add the flag to `HELP_TEXT`'s remote-control block. The flag takes
-  no argument, so the existing `extra_or` path refuses a trailing word with a usage error and
-  exit status 2, like `--remove-all`.
-- Tests. `src/ipc/tests.rs`: add `Command::RemoveDuplicates` to
-  `every_command_parses_back_from_its_wire_line`; add its mapping assertion to
-  `each_command_maps_to_its_player_message`; add `"remove-duplicates now"` to
-  `an_unknown_or_malformed_line_is_refused`; add `refusal("ok remove-duplicates\n", &
-  Command::RemoveDuplicates)` to `an_accepted_reply_is_not_a_refusal`. `src/cli.rs`: add the flag
-  to `remote_flags_parse_to_their_commands`, the help needles in
-  `help_text_names_every_flag_and_variable`, and an `ExtraArgument` case to
-  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`.
-  `src/repo_hygiene.rs`: add `"--remove-duplicates"` to
-  `the_readme_documents_the_cli_flags`'s flag list, and add the flag to `README.md`'s usage
-  paragraph's flag run, so the hygiene test finds it there.
-- Docs. `docs/usage.md`: add the flag to both remote flag lists (the `nostalgia --...` run and
-  the no-argument list), and extend the sentence that says `remove-selected`/`remove-all` remove
-  the selected row or clear the list so it also says `remove-duplicates` drops later copies of a
-  repeated song, keeping the first: one-shot and local, no persisted setting of its own, and a
-  no-op with no duplicate, a loading/empty/failed list, or any view or level other than the
-  shared `Songs` list, while a saved list's songs also get their stored ids shortened like the
-  menu row. `docs/invariants.md` `## Browse row removal`'s **Enforced by** sentence that names
-  the remote `remove-selected` and `remove-all` commands gains `remove-duplicates`.
-
-**Files touched.** `src/ipc/protocol.rs`, `src/cli.rs`, `src/ipc/tests.rs`, `src/repo_hygiene.rs`,
-`README.md`, `docs/usage.md`, `docs/invariants.md`.
-
-**Acceptance criteria.**
-
-- With a running player showing a Songs list whose ids repeat, `nostalgia --remove-duplicates`
-  exits 0 and the player shows one row per id with each first copy kept, the same rows the
-  context menu's `Remove duplicates` leaves; a saved list shown from its Playlists row also has
-  its stored `user_playlist` ids shortened, surviving a reopen, and with a signed-in copy the
-  same Apple Music resync the menu row schedules runs.
-- `nostalgia --remove-duplicates` on the Artists, Albums, or Playlists view, on a flat song list,
-  on a Songs list with no duplicate, and on a loading, empty, or failed list exits 0 and leaves
-  the rows, the stored lists, the recorded Apple Music ids, and the settings file unchanged.
-- `nostalgia --remove-duplicates now` prints the usage error naming `--remove-duplicates` and the
-  extra word and exits 2; `nostalgia --help` lists the flag; `README.md` names it; and the wire
-  word `remove-duplicates extra` is refused by the listener rather than acted on.
-- `make check` passes.
-
 ### Remote control: queue the selected browse row with `--play-next` (planned 2026-12-11 by the plan role)
 
 **Goal.** A remote command can do the browse context menu's `Play next` (and Jump to File's

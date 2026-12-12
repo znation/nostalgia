@@ -102,7 +102,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--shade`, `--unshade`, `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`,
 `--eq-processing`, `--eq-auto`,
 `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`, `--preferences`,
-`--remove-selected`, `--remove-all`, `--reverse-browse`, `--randomize-browse`,
+`--remove-selected`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`,
 `--move-row-up`, `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`,
 `--move-list-up`, `--move-list-down`,
 `--move-selection-up`, `--move-selection-down`,
