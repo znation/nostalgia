@@ -40,6 +40,7 @@ mod browse_cache_tests;
 mod browse_context_move_row_tests;
 mod browse_context_open_tests;
 mod browse_context_remote_append_tests;
+mod browse_context_row_action_tests;
 mod browse_context_tests;
 mod browse_known_tracks_tests;
 mod browse_tests;
