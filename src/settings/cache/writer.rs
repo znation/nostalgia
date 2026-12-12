@@ -218,10 +218,7 @@ fn persist_forever(mailbox: &Mailbox, driver: &BrowseCache) {
                     driver.write_level_queued(&level, rows.as_ref(), write);
                 }));
                 if outcome.is_err() {
-                    *driver.levels.lock().unwrap_or_else(PoisonError::into_inner) = None;
-                    if let Some(path) = driver.path.as_deref() {
-                        eprintln!("{}", super::reports::cache_write_panic_report(path));
-                    }
+                    report_panic(driver, super::reports::cache_write_panic_report);
                 }
             }
             Job::Clear(clear) => {
@@ -229,10 +226,7 @@ fn persist_forever(mailbox: &Mailbox, driver: &BrowseCache) {
                     clear(driver);
                 }));
                 if outcome.is_err() {
-                    *driver.levels.lock().unwrap_or_else(PoisonError::into_inner) = None;
-                    if let Some(path) = driver.path.as_deref() {
-                        eprintln!("{}", super::reports::cache_clear_panic_report(path));
-                    }
+                    report_panic(driver, super::reports::cache_clear_panic_report);
                 } else {
                     driver.finish_clear();
                 }
@@ -241,5 +235,15 @@ fn persist_forever(mailbox: &Mailbox, driver: &BrowseCache) {
                 let _ = done.send(());
             }
         }
+    }
+}
+
+/// Drops the in-memory snapshot after a contained panic and, when the cache has
+/// a path, reports that panic through `report` — the write or clear report,
+/// which names the failed operation differently.
+fn report_panic(driver: &BrowseCache, report: fn(&Path) -> String) {
+    *driver.levels.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    if let Some(path) = driver.path.as_deref() {
+        eprintln!("{}", report(path));
     }
 }

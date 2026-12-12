@@ -175,34 +175,7 @@ pub(super) fn parse_http_request(buffer: &[u8]) -> io::Result<Option<HttpRequest
     let mut content_length = None;
     let mut host = None;
     for line in lines {
-        if let Some((name, value)) = line.split_once(':') {
-            if name.eq_ignore_ascii_case("transfer-encoding") {
-                return Err(refused("Transfer-Encoding is not supported"));
-            } else if name.eq_ignore_ascii_case("content-length") {
-                // RFC 7230's field value is `1*DIGIT`: Rust's integer parser
-                // would also accept a leading `+`, so reject every non-digit
-                // before parsing instead of letting a signed length through as
-                // a body boundary the sender did not write.
-                let raw = value.trim();
-                if raw.is_empty() || !raw.bytes().all(|byte| byte.is_ascii_digit()) {
-                    return Err(refused("the Content-Length is not a number"));
-                }
-                let parsed = raw
-                    .parse()
-                    .map_err(|_| refused("the Content-Length is too large"))?;
-                content_length = Some(repeated_header(
-                    content_length,
-                    parsed,
-                    "conflicting Content-Length headers",
-                )?);
-            } else if name.eq_ignore_ascii_case("host") {
-                host = Some(repeated_header(
-                    host,
-                    value.trim().to_string(),
-                    "conflicting Host headers",
-                )?);
-            }
-        }
+        parse_header_line(line, &mut content_length, &mut host)?;
     }
 
     // Refuse an oversized declared body *before* reading it: `checked_add`
@@ -225,6 +198,48 @@ pub(super) fn parse_http_request(buffer: &[u8]) -> io::Result<Option<HttpRequest
         host,
         body: buffer[body_start..body_end].to_vec(),
     }))
+}
+
+/// Handles one header line: refuses a transfer coding, and records a valid
+/// `Content-Length` or `Host` into `content_length`/`host`. A line without a
+/// colon is ignored like the other headers this server does not read, and a
+/// repeated header must match the earlier copy (see [`repeated_header`]).
+fn parse_header_line(
+    line: &str,
+    content_length: &mut Option<usize>,
+    host: &mut Option<String>,
+) -> io::Result<()> {
+    let Some((name, value)) = line.split_once(':') else {
+        return Ok(());
+    };
+    if name.eq_ignore_ascii_case("transfer-encoding") {
+        return Err(refused("Transfer-Encoding is not supported"));
+    }
+    if name.eq_ignore_ascii_case("content-length") {
+        // RFC 7230's field value is `1*DIGIT`: Rust's integer parser
+        // would also accept a leading `+`, so reject every non-digit
+        // before parsing instead of letting a signed length through as
+        // a body boundary the sender did not write.
+        let raw = value.trim();
+        if raw.is_empty() || !raw.bytes().all(|byte| byte.is_ascii_digit()) {
+            return Err(refused("the Content-Length is not a number"));
+        }
+        let parsed = raw
+            .parse()
+            .map_err(|_| refused("the Content-Length is too large"))?;
+        *content_length = Some(repeated_header(
+            content_length.take(),
+            parsed,
+            "conflicting Content-Length headers",
+        )?);
+    } else if name.eq_ignore_ascii_case("host") {
+        *host = Some(repeated_header(
+            host.take(),
+            value.trim().to_string(),
+            "conflicting Host headers",
+        )?);
+    }
+    Ok(())
 }
 
 /// The error for a request the server will not serve: it is too large or
