@@ -372,6 +372,29 @@ fn sign_out_clears_the_session_and_its_saved_token() {
     assert_eq!(service.session_user_token(), None);
 }
 
+// A browse fetch binds its reply to the session generation it was issued
+// under. Both session transitions must advance it: storing a session (a
+// re-sign-in, a seed, or the browser flow) and clearing one (sign-out), so no
+// reply issued under the old account can store rows after either.
+#[test]
+fn storing_and_clearing_a_session_advance_the_session_generation() {
+    let service = test_service();
+    let initial = service.session_generation();
+    assert!(service.session_is_current(initial));
+
+    service.seed_session("ey1.dev.ey", "ey1.user.ey").unwrap();
+    let stored = service.session_generation();
+    assert_ne!(stored, initial);
+    assert!(!service.session_is_current(initial));
+    assert!(service.session_is_current(stored));
+
+    service.sign_out();
+    let signed_out = service.session_generation();
+    assert_ne!(signed_out, stored);
+    assert!(!service.session_is_current(stored));
+    assert!(service.session_is_current(signed_out));
+}
+
 // A sign-out retains the cleared session's developer token in memory, so the
 // Preferences panel's `Sign in again` row can reopen the browser flow: the
 // flow receives that token and its fresh session is stored over the cleared

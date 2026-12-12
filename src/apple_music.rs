@@ -33,6 +33,7 @@
 //! the UI can re-issue that query against the real library.
 
 use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
 use tokio::sync::Mutex;
 
 use crate::audio;
@@ -102,6 +103,11 @@ pub struct AppleMusicService {
     /// [`AppleMusicService::wait_for_session`] awaits it, so a session that
     /// lands after the UI's first browse fetch still triggers a re-fetch.
     session_ready: Arc<tokio::sync::Notify>,
+    /// Counts stored-session replacements. A browse fetch captures this when
+    /// it is issued, and its reply is applied only while the value is still
+    /// current, so a reply read under the previous account cannot write its
+    /// rows after a re-sign-in stored the next one.
+    session_generation: Arc<AtomicU64>,
     rest: Arc<rest::RestLibrary>,
     state: Arc<Mutex<AppState>>,
     audio: Arc<dyn audio::AudioOutput>,
@@ -290,6 +296,7 @@ impl AppleMusicService {
             session: Arc::new(std::sync::Mutex::new(None)),
             retained_developer_token: Arc::new(std::sync::Mutex::new(None)),
             session_ready: Arc::new(tokio::sync::Notify::new()),
+            session_generation: Arc::new(AtomicU64::new(0)),
             rest: Arc::new(rest::RestLibrary::new(transport)),
             state,
             audio,

@@ -65,6 +65,7 @@ fn a_stale_recently_played_reply_is_ignored() {
         &mut player,
         Message::BrowseReply {
             issued: stale,
+            session: 0,
             reply,
         },
     );
@@ -236,6 +237,7 @@ fn a_superseded_recently_played_fetch_does_not_overwrite_the_played_rows() {
         &mut player,
         Message::BrowseReply {
             issued: stale,
+            session: 0,
             reply: Box::new(Message::RecentlyPlayedLoaded(second_album_songs())),
         },
     );
@@ -481,6 +483,7 @@ fn a_boot_sample_fetch_reply_is_dropped_after_the_restore() {
         &mut player,
         Message::BrowseReply {
             issued: boot_fetch,
+            session: 0,
             reply: Box::new(Message::RecentlyPlayedLoaded(songs)),
         },
     );

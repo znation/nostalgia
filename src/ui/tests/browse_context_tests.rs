@@ -930,6 +930,7 @@ fn an_album_append_reply_after_back_or_another_view_opens_no_panel() {
         &mut player,
         Message::BrowseReply {
             issued,
+            session: 0,
             reply: Box::new(Message::AlbumSongsToAddLoaded(second_album_songs())),
         },
     );
@@ -954,6 +955,7 @@ fn an_album_append_reply_after_back_or_another_view_opens_no_panel() {
         &mut player,
         Message::BrowseReply {
             issued: stale,
+            session: 0,
             reply: Box::new(Message::AlbumSongsToAddLoaded(second_album_songs())),
         },
     );

@@ -510,9 +510,11 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::PlaylistsLoadFailed(report) => {
             handlers::browse::fetch::playlists_load_failed(player, report)
         }
-        Message::BrowseReply { issued, reply } => {
-            handlers::browse::fetch::browse_reply(player, issued, reply)
-        }
+        Message::BrowseReply {
+            issued,
+            session,
+            reply,
+        } => handlers::browse::fetch::browse_reply(player, issued, session, reply),
         Message::TrackPlayed {
             generation,
             committed,

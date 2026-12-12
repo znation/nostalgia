@@ -5,6 +5,47 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A browse fetch started under the old account can still write its rows after a re-sign-in finishes (found by the security role 2026-12-12) — fixed 2026-12-12 by the bugfix role
+
+**Symptom.** After `Sign in again` finishes as account B, a fetch that started while account A
+was still stored can land, write A's rows to `browse-cache.json`, and store them in the browse
+list; a later failed fetch for that level then serves A's rows as B's library, with the
+`cached library — not refreshed` note.
+
+**Source, sink and path.** The source is A's REST reply, captured by a fetch issued before
+`AppleMusicService::store_session` stored B. The reply travels as `Message::BrowseReply` through
+`browse_reply`'s per-list `is_current` check, which compares only the list's request generation,
+not the session; `artists_loaded`, `albums_loaded`, and `songs_loaded` then call
+`BrowseCache::write_level`. `store_session` clears the in-memory `RestLibrary` caches and
+`sign_in_again_finished` clears the offline cache, but neither invalidates an in-flight UI fetch
+nor guards its later write. The sink is `fail_serving_cache`, which reads that level and renders
+it. The gap left after the 2026-12-12 fix is the reply that lands *after*
+`SignInAgainFinished(Ok)`: the panel's `session_ready` refetches only Artists and the showing flat
+list, so an in-flight Albums or Songs reply is still current and writes A's rows.
+
+**Reproduce.** Sign in as A, start a fetch for Albums (or Songs), press `Sign in again` and
+complete it as B; let the old fetch land after `SignInAgainFinished(Ok)`, then make B's fetch for
+that level fail. Before a fix the list shows A's cached rows; the during-flow half of this path is
+now cleared by the successful-reply clear pinned by
+`a_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_rows_cached`.
+
+**Fix sketch.** Bind each browse fetch (or at least its cache write) to a session or account
+generation captured when the fetch is issued, bump it on `store_session`/`sign_in_again`, and drop
+a reply whose generation is stale before it stores rows or writes the cache.
+
+**Fix.** `AppleMusicService::store_session` and `sign_out` now bump a session generation on
+`AppleMusicService`, and a browse fetch captures it when issued. `loading::fetch_into` (and the
+saved-list resolver in `handlers::save_list::open`) stamps the generation on
+`Message::BrowseReply` and drops a reply whose session changed before it is mapped; `browse_reply`
+re-checks it on the UI thread before any `*Loaded` handler stores rows or calls
+`BrowseCache::write_level`. The new regression test in the existing UI suite drives an Albums
+reply to its stamp before the press, completes `SignInAgainFinished(Ok)`, then feeds the old reply:
+it leaves the Albums list empty and the cache's albums level unset. `docs/invariants.md`'s Browse
+reply freshness and Offline browse cache sections name the guarantee, its enforcement, and the
+test.
+
+**Validation gap:** none — the new UI test reproduced the old rows and cache write before the fix and passes after it.
+
 ### A `SetDevice` whose named output-device open wedges leaves the audio worker stuck (found by the robustness role 2026-12-12) — fixed 2026-12-12 by the bugfix role
 
 **Symptom.** Picking a device in Preferences (or applying a saved `audio_device=`) can block

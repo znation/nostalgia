@@ -451,18 +451,23 @@ pub(in crate::ui) fn genres_load_failed(
     )
 }
 
-/// A browse reply stamped with the generation that produced it. The
-/// executor-thread check in `fetch_into` already dropped replies a newer
-/// request had superseded when they were mapped. This re-checks the stamp on
-/// the UI thread, where the store happens, closing the window between that
-/// check and this handler: a navigation there issues a newer request, and
-/// the stale reply must not repopulate the list (or record its error) over
-/// it.
+/// A browse reply stamped with the request and session generations that
+/// produced it. The executor-thread checks in `fetch_into` already dropped
+/// replies a newer request or a stored session had superseded when they were
+/// mapped. This re-checks both stamps on the UI thread, where the store
+/// happens, closing the window between those checks and this handler: a
+/// navigation there issues a newer request, and a re-sign-in there stores a
+/// new session, and in either case the stale reply must not repopulate the
+/// list, record its error, or write the previous account's rows to the cache.
 pub(in crate::ui) fn browse_reply(
     player: &mut WinampPlayer,
     issued: u64,
+    session: u64,
     reply: Box<Message>,
 ) -> Task<Message> {
+    if !player.apple_music_service.session_is_current(session) {
+        return Task::none();
+    }
     let current = match reply.as_ref() {
         Message::ArtistsLoaded(_) | Message::ArtistsLoadFailed(_) => {
             player.artists.is_current(issued)

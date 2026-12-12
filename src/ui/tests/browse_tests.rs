@@ -492,6 +492,7 @@ fn play_album_with_no_songs_plays_nothing() {
         &mut player,
         Message::BrowseReply {
             issued,
+            session: 0,
             reply: Box::new(Message::AlbumPlaybackLoaded(Vec::new())),
         },
     );
@@ -512,6 +513,7 @@ fn a_play_album_reply_after_leaving_songs_is_dropped() {
         &mut player,
         Message::BrowseReply {
             issued,
+            session: 0,
             reply: Box::new(Message::AlbumPlaybackLoaded(second_album_songs())),
         },
     );

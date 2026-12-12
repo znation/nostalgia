@@ -203,6 +203,38 @@ async fn a_stale_albums_reply_superseded_before_update_is_not_stored() {
     assert!(player.albums.loading);
 }
 
+// A browse reply is bound to the session it was issued under too. A fetch
+// that started before a re-sign-in stored another session must map to
+// `Message::Ignored`, not to a `*Loaded` message that would write the old
+// account's rows after `SignInAgainFinished`. Replace the session after the
+// fetch is issued but before its task is driven, which is the completion
+// order a slow backend produces.
+#[tokio::test]
+async fn a_browse_reply_mapped_after_a_session_replacement_is_ignored() {
+    let (mut player, _state) = test_player();
+    let generation = player.albums.begin_fetch();
+    let task = fetch_into(
+        &player.apple_music_service,
+        "loading albums for artist \"artist-1\"".to_string(),
+        generation,
+        std::time::Duration::from_secs(1),
+        |service| async move { service.get_albums_by_artist("artist-1").await },
+        Message::AlbumsLoaded,
+        Message::AlbumsLoadFailed,
+    );
+
+    player
+        .apple_music_service
+        .seed_session("ey2.dev.ey", "ey2.user.ey")
+        .unwrap();
+
+    let reply = task_output(task, "albums fetch across a session replacement").await;
+    assert!(
+        matches!(reply, Message::Ignored),
+        "a reply from before the stored session must be dropped, got {reply:?}"
+    );
+}
+
 // `BrowseReply` names every browse list in its own match arm, but only the
 // Artists, Songs, and Albums arms had their UI-thread re-check pinned. The
 // three flat lists behind the Artists view's buttons are fetched the same
@@ -227,6 +259,7 @@ fn stale_flat_list_replies_superseded_before_update_are_not_stored() {
                 &mut player,
                 Message::BrowseReply {
                     issued: stale.issued(),
+                    session: 0,
                     reply: Box::new($loaded),
                 },
             );
@@ -241,6 +274,7 @@ fn stale_flat_list_replies_superseded_before_update_are_not_stored() {
                 &mut player,
                 Message::BrowseReply {
                     issued: stale.issued(),
+                    session: 0,
                     reply: Box::new($failed("stale error".to_string())),
                 },
             );
@@ -255,6 +289,7 @@ fn stale_flat_list_replies_superseded_before_update_are_not_stored() {
                 &mut player,
                 Message::BrowseReply {
                     issued: current.issued(),
+                    session: 0,
                     reply: Box::new($loaded),
                 },
             );
@@ -270,6 +305,7 @@ fn stale_flat_list_replies_superseded_before_update_are_not_stored() {
                 &mut player,
                 Message::BrowseReply {
                     issued: current.issued(),
+                    session: 0,
                     reply: Box::new($failed("current error".to_string())),
                 },
             );

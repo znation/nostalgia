@@ -145,9 +145,71 @@ fn a_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_rows_cached() {
         None,
         "the successful flow drops rows the previous account wrote while it waited"
     );
+    assert_eq!(
+        std::fs::read_to_string(root.join(cache::CACHE_FILE_NAME)).unwrap(),
+        "{}",
+        "the cache file is empty too"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// The late half of the same gap: a fetch that started under the old account
+// can be mapped to a reply before the flow stores the new session and still be
+// pending when the successful reply runs. The panel's refetch names only the
+// artists list and the showing flat list, so an Albums reply is still current
+// by its per-list generation after the sign-in finishes. Without binding the
+// reply to the session it was issued under, it stores the old account's rows
+// and writes them back to the cache the finished flow just cleared.
+#[test]
+fn a_browse_reply_that_started_before_a_re_sign_in_cannot_write_its_rows_after_it_finishes() {
+    let root = scratch_root("sign-in-after-finish");
+    let mut player = player_cached_at(&root);
+
+    // Issue an Albums fetch under the old session and drive it to a stamped
+    // reply while its list generation is still current. The sample library
+    // supplies the rows because no session is stored yet.
+    let generation = player.albums.begin_fetch();
+    let task = fetch_into(
+        &player.apple_music_service,
+        "loading albums for artist \"artist-1\"".to_string(),
+        generation,
+        std::time::Duration::from_secs(1),
+        |service| async move { service.get_albums_by_artist("artist-1").await },
+        Message::AlbumsLoaded,
+        Message::AlbumsLoadFailed,
+    );
+    let reply = futures::executor::block_on(task_output(task, "albums fetch before sign-in"));
     assert!(
-        !root.join(cache::CACHE_FILE_NAME).exists(),
-        "the cache file is gone too"
+        matches!(
+            &reply,
+            Message::BrowseReply { reply, .. }
+                if matches!(reply.as_ref(), Message::AlbumsLoaded(albums) if !albums.is_empty())
+        ),
+        "the driven fetch must produce a stamped non-empty albums reply, got {reply:?}"
+    );
+
+    // The press clears the cache, the flow stores account B, and its success
+    // refetches Artists and the showing flat list — not Albums.
+    let _ = update(&mut player, Message::SignInAgain);
+    player
+        .apple_music_service
+        .seed_session("ey2.dev.ey", "ey2.user.ey")
+        .unwrap();
+    let _ = update(&mut player, Message::SignInAgainFinished(Ok(())));
+
+    // The old account's Albums reply lands after the flow finished. It must
+    // neither show its rows nor put them back in the cache.
+    let _ = update(&mut player, reply);
+    assert!(
+        player.albums.items.is_empty(),
+        "a reply issued before the re-sign-in stored the old account's rows"
+    );
+    assert_eq!(
+        player
+            .browse_cache
+            .read_level::<crate::library::Album>(cache::LEVEL_ALBUMS),
+        None,
+        "a reply issued before the re-sign-in wrote the old account's rows back to the cache"
     );
     std::fs::remove_dir_all(&root).unwrap();
 }

@@ -15,6 +15,8 @@
 //! tried in the same field, so Preferences can offer a `Sign in` row and
 //! rerun the flow without a relaunch.
 
+use std::sync::atomic::Ordering;
+
 use crate::music_kit_auth::MusicKitSession;
 use crate::music_kit_auth::{validate_developer_token, validate_user_token};
 
@@ -75,7 +77,27 @@ impl AppleMusicService {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         *stored = Some(session);
+        // Advance after the new session is visible, so a browse fetch issued
+        // in the window between the two steps may be dropped as stale but can
+        // never capture the new generation while still reading the old
+        // session. A reply issued under the old generation is dropped before
+        // it stores rows or writes the offline cache.
+        self.session_generation.fetch_add(1, Ordering::SeqCst);
         self.session_ready.notify_one();
+    }
+
+    /// The generation of the currently stored session (or of the signed-out
+    /// state). A browse fetch captures this when it is issued; its reply is
+    /// applied only while [`Self::session_is_current`] still answers true.
+    pub(crate) fn session_generation(&self) -> u64 {
+        self.session_generation.load(Ordering::SeqCst)
+    }
+
+    /// Whether `generation` is still the generation of the current session.
+    /// `false` after [`Self::store_session`] or [`Self::sign_out`] replaced
+    /// the session a fetch was issued under.
+    pub(crate) fn session_is_current(&self, generation: u64) -> bool {
+        self.session_generation.load(Ordering::SeqCst) == generation
     }
 
     /// Clears the stored session — the Preferences panel's `Sign out`, the
@@ -98,6 +120,10 @@ impl AppleMusicService {
             self.retain_developer_token(&session.developer_token);
         }
         *stored = None;
+        // A fetch issued under the cleared session must not store or cache its
+        // rows after the sign-out, exactly as a reply from before a re-sign-in
+        // is dropped by the generation bump in [`Self::store_session`].
+        self.session_generation.fetch_add(1, Ordering::SeqCst);
     }
 
     /// Copies `token` into the in-memory `retained_developer_token`, so

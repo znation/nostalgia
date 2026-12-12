@@ -1,6 +1,6 @@
 //! Opening a stored list: turn its saved song ids into the showing Songs list,
-//! with the browse-reply generation and timeout that a failed or superseded
-//! resolution needs.
+//! with the browse-reply request and session generations and the timeout that
+//! a failed or superseded resolution needs.
 //!
 //! The stored-list lookups live in the parent [`super`].
 
@@ -91,6 +91,8 @@ pub(in crate::ui) fn resolve_into(
     row_name: String,
 ) -> Task<Message> {
     let service = service.clone();
+    let reply_service = service.clone();
+    let session = service.session_generation();
     Task::perform(
         async move {
             with_timeout(timeout, async move {
@@ -104,9 +106,10 @@ pub(in crate::ui) fn resolve_into(
             .await
         },
         move |resolution| {
-            if !generation.is_current() {
-                // A newer songs request for the same level supersedes this
-                // resolution, exactly as a browse fetch does.
+            if !generation.is_current() || !reply_service.session_is_current(session) {
+                // A newer songs request for the same level, or a stored
+                // session, supersedes this resolution, exactly as it does a
+                // browse fetch.
                 return Message::Ignored;
             }
             let reply = match resolution {
@@ -123,6 +126,7 @@ pub(in crate::ui) fn resolve_into(
             };
             Message::BrowseReply {
                 issued: generation.issued(),
+                session,
                 reply: Box::new(reply),
             }
         },

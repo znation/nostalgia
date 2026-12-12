@@ -616,16 +616,19 @@ pub(crate) enum Message {
     GenresLoadFailed(String),
     YearsLoadFailed(String),
     ComposersLoadFailed(String),
-    // A browse reply stamped with the generation that produced it. The
-    // mapper's `RequestGeneration::is_current` check runs on iced's executor
+    // A browse reply stamped with the request and session generations that
+    // produced it. The mapper's `RequestGeneration::is_current` and
+    // `AppleMusicService::session_is_current` checks run on iced's executor
     // thread; `update` stores the reply later on the UI thread, and a
-    // navigation in that window bumps the list's generation. The arm re-checks
-    // the stamp against the target list before dispatching, so a reply a newer
-    // request superseded is dropped instead of overwriting the newer list (or
-    // its error). Only `loading::fetch_into` constructs this, and only with
-    // the `*Loaded`/`*LoadFailed` message above.
+    // navigation or a stored session can change in that window. The arm
+    // re-checks both stamps before dispatching, so a reply a newer request or
+    // a re-sign-in superseded is dropped instead of overwriting the newer
+    // list (or its error) or writing the previous account's rows to the cache.
+    // `loading::fetch_into` and the saved-list resolver construct this, and
+    // only with the `*Loaded`/`*LoadFailed` message above.
     BrowseReply {
         issued: u64,
+        session: u64,
         reply: Box<Message>,
     },
     // A browse reply that a newer request for the same list has superseded.

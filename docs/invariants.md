@@ -361,9 +361,11 @@ playing/selected text. `views::browse::rows::scrollable_list` puts
 ## Browse reply freshness
 
 **Guarantee.** A fetched browse reply — success or failure — is stored only when no newer request
-has been issued for that list. A slow reply from an abandoned request must not overwrite the newer
-list or record its error over it. A selection press likewise resolves a row only while the list
-that rendered it is still current: a press that outlived its list is a no-op.
+has been issued for that list and no newer session has been stored. A slow reply from an abandoned
+request must not overwrite the newer list or record its error over it, and a reply issued before a
+re-sign-in or sign-out must not store its rows or write them to the offline cache after the session
+changed. A selection press likewise resolves a row only while the list that rendered it is still
+current: a press that outlived its list is a no-op.
 
 **Enforced by.** Two checks on `RequestGeneration` in `src/ui/loading.rs` and `BrowseList` in
 `src/ui/browse.rs`:
@@ -376,6 +378,11 @@ that rendered it is still current: a press that outlived its list is a no-op.
   `src/ui/handlers/browse/fetch.rs`),
   closing the window where a navigation issues a newer request between the executor check and
   the store.
+- `AppleMusicService::session_generation`/`session_is_current` in
+  `src/apple_music/session.rs` count stored-session replacements: `store_session` and `sign_out`
+  bump the generation, and both `loading::fetch_into` and the saved-list `resolve_into` in
+  `src/ui/handlers/save_list/open.rs` capture it with the request generation and re-check it at
+  mapping and at the store, before any `*Loaded` handler can write rows or the cache.
 - `BrowseList::select` rejects a selection whose epoch no longer matches the list's epoch (the
   list was replaced after the row rendered) or whose index no longer names a row.
   `store`/`store_with_row_text` bump the epoch on replacement; `clear` deliberately leaves it alone,
@@ -389,6 +396,9 @@ that rendered it is still current: a press that outlived its list is a no-op.
 - `a_stale_songs_reply_superseded_before_update_is_not_stored` (in `src/ui/tests/loading_tests.rs`)
 - `a_stale_albums_reply_superseded_before_update_is_not_stored` (in `src/ui/tests/loading_tests.rs`)
 - `stale_flat_list_replies_superseded_before_update_are_not_stored` (in `src/ui/tests/loading_tests.rs`)
+- `a_browse_reply_mapped_after_a_session_replacement_is_ignored` (in `src/ui/tests/loading_tests.rs`)
+- `a_browse_reply_that_started_before_a_re_sign_in_cannot_write_its_rows_after_it_finishes` (in `src/ui/tests/browse_cache_tests.rs`)
+- `storing_and_clearing_a_session_advance_the_session_generation` (in `src/apple_music/tests/threads_and_session.rs`)
 - `selection_messages_with_a_stale_epoch_or_index_do_nothing` (in `src/ui/tests/browse_tests.rs`)
 
 **History.** Reconstructed from "A browse reply is stored after a newer request was issued, so a
@@ -484,7 +494,10 @@ flow `apple_music::init_service` runs when no usable saved token exists, which o
 before `init_ui` attaches the cache. The panel flow clears again when it finishes successfully
 (`sign_in_again_finished`): the previous session stays stored while the browser waits, so a fetch
 that lands during the flow writes its rows back after the press-time clear, and those rows belong
-to the account that was signed in when the fetch started. The startup saved-token reseed does not
+to the account that was signed in when the fetch started. A reply that started before the flow is
+bound to the session generation it was issued under, so one that lands after the finished flow
+stored the next session is dropped before it stores rows or writes the cache, even when its list
+was not among the levels the finished flow refetches. The startup saved-token reseed does not
 clear: it stores the
 session the saved token names, so the cache belongs to the same account. A launch with
 `APPLE_MUSIC_DEVELOPER_TOKEN` unset or blank starts no flow and keeps the cache too.
