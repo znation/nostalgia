@@ -2451,7 +2451,10 @@ store to `WinampPlayer` and restores the snapshot through
 `window_position`, `playlist_window_position`, `playlist_window_size`,
 `visualization_window_position`, and `visualization_window_size` and records
 the snapshot; `update` calls
-`WinampPlayer::persist_settings_if_changed` once after every message, and that method copies
+`WinampPlayer::persist_settings_if_changed` after every message that can
+change the snapshot (the backend position and spectrum polls and the marquee's
+own ticks skip it, since their handlers change no persisted value), and that
+method copies
 the player-owned values onto the snapshot `Settings::from_state` builds, then compares that
 snapshot against the last one before calling `settings::seam::SettingsWriter::save`. It also copies
 `WinampPlayer::visualization_window.is_some()` and
@@ -2496,6 +2499,8 @@ no-op behavior. `shortcuts::message_for` maps `A` and Ctrl+A to `Message::Toggle
 arm those controls press.
 
 **Pinned by.**
+- `settings_neutral_poll_messages_skip_the_save_point` (in `src/ui/tests/settings_tests.rs`)
+- `a_marquee_tick_during_a_fade_still_runs_the_save_point` (in `src/ui/tests/settings_tests.rs`)
 - `resume_position_lines_round_trip_and_skip_the_malformed_values` (in `src/settings/tests.rs`)
 - `note_lines_round_trip_and_skip_the_malformed_values` (in `src/settings/tests.rs`)
 - `a_later_note_line_replaces_an_earlier_one_for_the_same_id` (in `src/settings/tests.rs`)

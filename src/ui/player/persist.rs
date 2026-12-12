@@ -13,9 +13,24 @@ use super::{CurrentView, SongsOrigin, WinampPlayer};
 use crate::ui::handlers::window::{PLAYLIST_WINDOW_SIZE, VISUALIZATION_WINDOW_SIZE};
 use crate::ui::views;
 
+// Counts the save-point entries the current test thread performs, so a test
+// can prove a poll that changes no persisted value does not rebuild and
+// compare the snapshot.
+#[cfg(test)]
+thread_local! {
+    static PERSIST_RUNS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many times the current test thread entered the save point. Test-only.
+#[cfg(test)]
+pub(in crate::ui) fn persist_run_count() -> usize {
+    PERSIST_RUNS.with(std::cell::Cell::get)
+}
+
 impl WinampPlayer {
     /// Save the mixer and equalizer values when the current state differs from
-    /// the last saved snapshot. `update` calls this once after every message,
+    /// the last saved snapshot. `update` calls this after every message that can
+    /// change the snapshot,
     /// so a changed volume, balance, toggle, or equalizer value is written
     /// without a save call in each handler; an unchanged snapshot writes
     /// nothing, which keeps timer and backend poll messages from touching the
@@ -40,6 +55,8 @@ impl WinampPlayer {
     /// With no store attached (tests, and before `init_ui` attaches the
     /// production one) this returns before taking the state lock.
     pub(in crate::ui) fn persist_settings_if_changed(&mut self) {
+        #[cfg(test)]
+        PERSIST_RUNS.with(|count| count.set(count.get() + 1));
         if self.settings_store.is_none() {
             return;
         }
@@ -81,8 +98,8 @@ impl WinampPlayer {
         // The four player-owned list fields are compared against the last
         // saved snapshot by reference, so an unchanged message decides without
         // copying the lists. A saved list's id vector grows with every row of
-        // the browse page it was saved from, and `update` calls this after
-        // every message, including every timer and backend poll.
+        // the browse page it was saved from, and `update` calls this after every
+        // message that can change the snapshot.
         let lists_match = self.saved_settings.eq_custom_presets() == self.custom_eq_presets
             && self.saved_settings.saved_playlists() == self.saved_playlists
             && self.saved_settings.saved_playlist_remotes() == &self.saved_playlist_remotes

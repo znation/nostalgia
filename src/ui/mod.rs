@@ -40,6 +40,8 @@ mod years;
 
 pub(crate) use message::Message;
 pub(crate) use message::{OptionsChoice, OptionsRow, ReplayLookup};
+#[cfg(test)]
+pub(in crate::ui) use player::persist_run_count;
 pub(in crate::ui) use player::{
     CurrentView, PlayNext, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer,
 };
@@ -227,6 +229,16 @@ fn boot(
 /// actions in `handlers::window`. The table carries no behavior of its own,
 /// so a change to one concern stays in that concern's module.
 fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
+    // The backend polls and the marquee's own ticks change no persisted value,
+    // so the save point skips them: it would otherwise rebuild the settings
+    // snapshot and compare the saved lists several times a second while a
+    // preview plays. A marquee tick during a fade is not neutral — its final
+    // tick stops the transport — so it keeps the save point.
+    let skips_settings_persist = match &message {
+        Message::SpectrumTick | Message::PositionTick | Message::Spectrum { .. } => true,
+        Message::MarqueeTick => player.fade_out_ticks == 0,
+        _ => false,
+    };
     let task = match message {
         Message::PlayPause => handlers::playback::play_pause(player),
         Message::Play => handlers::playback::play(player),
@@ -657,10 +669,13 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::Ignored => handlers::browse::fetch::ignored(player),
         Message::TransportSettled => handlers::playback::transport_settled(player),
     };
-    // Every message goes through this one save point, so a settings change is
-    // persisted without a save call in each handler. The snapshot comparison
-    // inside the helper keeps timer and poll messages from writing.
-    player.persist_settings_if_changed();
+    // Every message that can change the snapshot goes through this one save
+    // point, so a settings change is persisted without a save call in each
+    // handler. The snapshot comparison inside the helper keeps an unchanged
+    // message from writing.
+    if !skips_settings_persist {
+        player.persist_settings_if_changed();
+    }
     // The Jump to File view and its highlight moves read one cached match
     // list; refresh it here so the update that changed the showing list or the
     // typed query filters once instead of in the view and again on a move.

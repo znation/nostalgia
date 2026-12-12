@@ -36,6 +36,8 @@ use super::years::Year;
 use super::{Message, transport, views};
 
 mod persist;
+#[cfg(test)]
+pub(in crate::ui) use persist::persist_run_count;
 mod presentation;
 mod timers;
 
