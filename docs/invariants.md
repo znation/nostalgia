@@ -6892,6 +6892,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `remote_play_url_with_an_invalid_scheme_keeps_the_panel_open_with_the_report` (in `src/ui/tests/play_url_tests.rs`)
 - `a_failed_remote_album_append_fetch_is_reported_not_an_empty_album` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_failed_remote_artist_append_fetch_is_reported_not_an_empty_artist` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_remote_songs_to_add_reply_maps_an_error_and_a_timeout_to_the_report` (in `src/ui/tests/browse_context_tests.rs`)
 - `open_list_takes_one_non_blank_name` (in `src/cli/tests.rs`)
 - `open_list_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests.rs`)
 - `an_open_list_line_without_a_name_is_refused` (in `src/ipc/tests.rs`)

@@ -1735,6 +1735,64 @@ fn a_failed_remote_artist_append_fetch_is_reported_not_an_empty_artist() {
     assert!(!player.add_to_list_open, "the reply opened the panel");
 }
 
+// The two failure tests above drive a returned error through the real fetch.
+// The fetch is also bounded by `FETCH_TIMEOUT`, and the timeout arm must
+// report through `RemoteSongsToAddFailed` too rather than load an empty song
+// list, which is the indistinguishable-from-no-songs failure the reply
+// exists to prevent. Waiting out the real 30-second bound is not a unit test,
+// so this pins the shared mapping the album and artist commands both use:
+// a returned error and a timeout each build the failure reply naming the
+// context, the timeout one naming its bound.
+#[test]
+fn a_remote_songs_to_add_reply_maps_an_error_and_a_timeout_to_the_report() {
+    use crate::apple_music::AppleMusicError;
+    use crate::ui::handlers::browse::selection::remote_songs_to_add_reply;
+
+    fn loaded(songs: Vec<Song>) -> Message {
+        Message::AlbumSongsToAddRemoteLoaded {
+            name: "Commute".to_string(),
+            session: None,
+            songs,
+        }
+    }
+
+    let context = "adding album \"First Record\" (id \"album-1\") songs to saved list \"Commute\"";
+
+    match remote_songs_to_add_reply(context, Some(Ok(vec![sample_song()])), loaded) {
+        Message::AlbumSongsToAddRemoteLoaded {
+            name,
+            session,
+            songs,
+        } => {
+            assert_eq!(name, "Commute");
+            assert!(session.is_none());
+            assert_eq!(songs.len(), 1);
+            assert_eq!(songs[0].id, "song-1");
+        }
+        other => panic!("a successful fetch must reply with the songs, got {other:?}"),
+    }
+
+    match remote_songs_to_add_reply(
+        context,
+        Some(Err(AppleMusicError::new("library lookup down"))),
+        loaded,
+    ) {
+        Message::RemoteSongsToAddFailed { report } => assert_eq!(
+            report,
+            "music-library fetch failed (adding album \"First Record\" (id \"album-1\") songs to saved list \"Commute\"): library lookup down"
+        ),
+        other => panic!("a failed fetch must report its cause, got {other:?}"),
+    }
+
+    match remote_songs_to_add_reply(context, None, loaded) {
+        Message::RemoteSongsToAddFailed { report } => assert_eq!(
+            report,
+            "music-library fetch failed (adding album \"First Record\" (id \"album-1\") songs to saved list \"Commute\"); timed out after 30s"
+        ),
+        other => panic!("a timed-out fetch must report, not load an empty list, got {other:?}"),
+    }
+}
+
 #[test]
 fn a_remote_album_append_is_a_no_op_off_the_album_levels_with_no_row_or_an_unknown_name() {
     // Off the album levels there is no album row to fetch.

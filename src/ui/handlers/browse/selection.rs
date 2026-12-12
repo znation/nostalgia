@@ -12,6 +12,7 @@
 
 use iced::Task;
 
+use crate::apple_music::AppleMusicError;
 use crate::library::{Album, Song};
 use crate::timeout::with_timeout;
 use crate::ui::loading::{FETCH_TIMEOUT, fetch_failure_report, fetch_timeout_report, query_into};
@@ -30,6 +31,30 @@ use super::{
 /// id is escaped instead of reaching the panel or terminal raw.
 fn fetch_context(action: &str, name: &str, id: &str) -> String {
     format!("{action} {name:?} (id {id:?})")
+}
+
+/// The reply for a remote `add-album-to-list` or `add-artist-to-list`
+/// fetch: its loaded songs when the fetch answered, or
+/// [`Message::RemoteSongsToAddFailed`] carrying the failure report when it
+/// returned an error or timed out. `loaded` builds the level's
+/// `*SongsToAddRemoteLoaded` message, so both commands share one set of
+/// failure arms and neither can turn a network failure back into an empty
+/// song list. Kept apart from the fetch so the timeout arm is testable
+/// without waiting out [`FETCH_TIMEOUT`].
+pub(in crate::ui) fn remote_songs_to_add_reply(
+    context: &str,
+    result: Option<Result<Vec<Song>, AppleMusicError>>,
+    loaded: impl FnOnce(Vec<Song>) -> Message,
+) -> Message {
+    match result {
+        Some(Ok(songs)) => loaded(songs),
+        Some(Err(error)) => Message::RemoteSongsToAddFailed {
+            report: fetch_failure_report(context, &error),
+        },
+        None => Message::RemoteSongsToAddFailed {
+            report: fetch_timeout_report(context, FETCH_TIMEOUT),
+        },
+    }
 }
 
 /// An artist's row was pressed: step down to the Albums level and fetch that
@@ -129,18 +154,14 @@ pub(in crate::ui) fn add_selected_album_to_list_remote(
             })
             .await
         },
-        move |songs| match songs {
-            Some(Ok(songs)) => Message::AlbumSongsToAddRemoteLoaded {
-                name,
-                session,
-                songs,
-            },
-            Some(Err(error)) => Message::RemoteSongsToAddFailed {
-                report: fetch_failure_report(&context, &error),
-            },
-            None => Message::RemoteSongsToAddFailed {
-                report: fetch_timeout_report(&context, FETCH_TIMEOUT),
-            },
+        move |songs| {
+            remote_songs_to_add_reply(&context, songs, move |songs| {
+                Message::AlbumSongsToAddRemoteLoaded {
+                    name,
+                    session,
+                    songs,
+                }
+            })
         },
     )
 }
@@ -190,18 +211,14 @@ pub(in crate::ui) fn add_selected_artist_to_list_remote(
             })
             .await
         },
-        move |songs| match songs {
-            Some(Ok(songs)) => Message::ArtistSongsToAddRemoteLoaded {
-                name,
-                session,
-                songs,
-            },
-            Some(Err(error)) => Message::RemoteSongsToAddFailed {
-                report: fetch_failure_report(&context, &error),
-            },
-            None => Message::RemoteSongsToAddFailed {
-                report: fetch_timeout_report(&context, FETCH_TIMEOUT),
-            },
+        move |songs| {
+            remote_songs_to_add_reply(&context, songs, move |songs| {
+                Message::ArtistSongsToAddRemoteLoaded {
+                    name,
+                    session,
+                    songs,
+                }
+            })
         },
     )
 }
