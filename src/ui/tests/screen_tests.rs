@@ -452,7 +452,13 @@ fn root_view_offers_back_retry_and_flat_list_buttons_only_where_they_belong() {
 // shade mode never draws it even if the flag is left set.
 #[test]
 fn options_panel_draws_over_the_player_and_drops_out_in_shade_mode() {
-    let (mut player, _state) = test_player();
+    let (mut player, state) = test_player();
+    // Leave Repeat and Shuffle different, so the menu labels prove each row
+    // reads its own shared flag instead of matching by coincidence.
+    {
+        let mut state = state.blocking_lock();
+        state.toggle_repeat();
+    }
     player.options_visible = true;
 
     let normal = captured_root_view_text_bounds(&player);
@@ -461,6 +467,20 @@ fn options_panel_draws_over_the_player_and_drops_out_in_shade_mode() {
         assert!(
             texts.contains(&expected),
             "the options menu must draw {expected:?}: {texts:?}"
+        );
+    }
+    // Each label appears once, on its own options row; the opposite labels
+    // appear nowhere. A swapped row-to-flag mapping would flip both counts.
+    for (label, expected) in [
+        ("Repeat: On", 1),
+        ("Shuffle: Off", 1),
+        ("Repeat: Off", 0),
+        ("Shuffle: On", 0),
+    ] {
+        let drew = normal.texts().filter(|text| *text == label).count();
+        assert_eq!(
+            drew, expected,
+            "the options menu must mirror the shared flags for {label:?}: {texts:?}"
         );
     }
 
