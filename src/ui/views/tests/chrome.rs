@@ -206,6 +206,7 @@ fn panel_headings_draw_in_tape_gold_not_the_chrome_text_color() {
         ("JUMP TO TIME", jump_time_element()),
         ("SAVE PRESET", save_preset_element()),
         ("RENAME PRESET", rename_preset_element()),
+        ("DELETE PRESET", delete_preset_element()),
         ("SAVE LIST", save_list_element()),
         ("ADD TO LIST", add_to_list_element()),
         ("PLAY URL", play_url_element()),
@@ -271,6 +272,15 @@ fn rename_preset_element() -> Element<'static, Message> {
     super::super::view_rename_preset_overlay(
         base,
         "Very Fuzzed",
+        Some(crate::ui::naming::EMPTY_NAME_NOTE),
+    )
+}
+
+fn delete_preset_element() -> Element<'static, Message> {
+    let base: Element<'_, Message> = fill_base();
+    super::super::view_delete_preset_overlay(
+        base,
+        "Morning Drive",
         Some(crate::ui::naming::EMPTY_NAME_NOTE),
     )
 }
@@ -1168,6 +1178,85 @@ fn rename_preset_overlay_buttons_and_backdrop_publish_their_messages() {
     );
     for target in ["Close", "BACKDROP"] {
         let mut element = rename_preset_element();
+        let capture = layout_capture::capture_text(&mut element, &renderer);
+        let point = if target == "BACKDROP" {
+            iced::Point::new(2.0, capture.size().height - 2.0)
+        } else {
+            let bounds = capture.find(target);
+            iced::Point::new(bounds.center_x(), bounds.center_y())
+        };
+        let messages = layout_capture::click_at(element, &mut renderer, point);
+        assert!(
+            matches!(messages.as_slice(), [Message::ToggleSavePreset]),
+            "{target} must publish one ToggleSavePreset: {messages:?}"
+        );
+    }
+}
+
+// The delete overlay heads itself `DELETE PRESET`, prefills the applied
+// custom's stored name, and draws the stored note plus only `Delete` and
+// `Close`: no `Save` button, because the panel only deletes.
+#[test]
+fn delete_preset_overlay_draws_its_heading_prefilled_name_and_buttons() {
+    use iced::advanced::widget::operation::TextInput;
+
+    #[derive(Default)]
+    struct CapturedInput(String);
+    impl Operation for CapturedInput {
+        fn traverse(&mut self, operate: &mut dyn FnMut(&mut dyn Operation)) {
+            operate(self);
+        }
+        fn text_input(&mut self, id: Option<&Id>, _bounds: Rectangle, state: &mut dyn TextInput) {
+            if id == Some(&Id::new(crate::ui::views::SAVE_PRESET_INPUT_ID)) {
+                self.0 = state.text().to_string();
+            }
+        }
+    }
+
+    let renderer = layout_capture::headless_renderer();
+    let mut element = delete_preset_element();
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    let texts: Vec<&str> = capture.texts().collect();
+    for expected in [
+        "DELETE PRESET",
+        crate::ui::naming::EMPTY_NAME_NOTE,
+        "Delete",
+        "Close",
+    ] {
+        assert!(
+            texts.contains(&expected),
+            "the Delete preset overlay must draw {expected:?}: {texts:?}"
+        );
+    }
+    assert!(
+        !texts.contains(&"Save"),
+        "the Delete preset overlay must draw no Save button: {texts:?}"
+    );
+
+    let mut element = delete_preset_element();
+    let mut captured = CapturedInput::default();
+    layout_capture::operate(&mut element, &renderer, &mut captured);
+    assert_eq!(captured.0, "Morning Drive");
+}
+
+#[test]
+fn delete_preset_overlay_buttons_and_backdrop_publish_their_messages() {
+    let mut renderer = layout_capture::headless_renderer();
+    let mut element = delete_preset_element();
+    let capture = layout_capture::capture_text(&mut element, &renderer);
+    let bounds = capture.find("Delete");
+    let messages = layout_capture::click_at(
+        element,
+        &mut renderer,
+        iced::Point::new(bounds.center_x(), bounds.center_y()),
+    );
+    assert!(
+        matches!(messages.as_slice(), [Message::DeletePresetSubmitted]),
+        "Delete must publish one DeletePresetSubmitted: {messages:?}"
+    );
+
+    for target in ["Close", "BACKDROP"] {
+        let mut element = delete_preset_element();
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let point = if target == "BACKDROP" {
             iced::Point::new(2.0, capture.size().height - 2.0)

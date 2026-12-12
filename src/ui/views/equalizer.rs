@@ -120,8 +120,9 @@ pub(super) fn preset_pick_list_label(preset: Option<Preset>) -> &'static str {
 }
 
 /// Builds the pick list's items for one refresh: the `Save preset…` row
-/// first, then `Rename preset…` when `has_applied_custom`, then the built-ins
-/// in [`PRESETS`] order, then `customs` in stored order. Rebuilt every
+/// first, then `Rename preset…` and `Delete preset…` when `has_applied_custom`,
+/// then the built-ins in [`PRESETS`] order, then `customs` in stored order.
+/// Rebuilt every
 /// refresh — [`PRESETS`] is static, but a saved custom's row appears the
 /// moment the naming panel saves it — and pure so the order is testable
 /// without an iced `Element`. The closed label still resolves through
@@ -131,10 +132,11 @@ pub(super) fn preset_choices(
     customs: &[CustomPreset],
     has_applied_custom: bool,
 ) -> Vec<PresetChoice> {
-    let mut choices = Vec::with_capacity(PRESETS.len() + customs.len() + 2);
+    let mut choices = Vec::with_capacity(PRESETS.len() + customs.len() + 3);
     choices.push(PresetChoice::Save);
     if has_applied_custom {
         choices.push(PresetChoice::Rename);
+        choices.push(PresetChoice::Delete);
     }
     choices.extend(PRESETS.iter().copied().map(PresetChoice::BuiltIn));
     choices.extend(customs.iter().cloned().map(PresetChoice::Custom));
@@ -466,8 +468,9 @@ pub fn view_equalizer(
                     .push(spacer(8.0))
                     .push(
                         // The items are a fresh `Vec<PresetChoice>` per
-                        // refresh (see [`preset_choices`]): the save row, the
-                        // built-ins, and the saved customs. The selection stays
+                        // refresh (see [`preset_choices`]): the save, rename,
+                        // and delete rows, the built-ins, and the saved
+                        // customs. The selection stays
                         // the standing applied `Preset` mapped onto the choice
                         // enum, so the closed label resolves through
                         // `preset_pick_list_label` unchanged — an applied

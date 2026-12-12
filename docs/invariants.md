@@ -4611,7 +4611,8 @@ name:
   open the panel; a built-in pick (and `handlers::mixer::apply_auto_preset`) clears
   `WinampPlayer::applied_custom_preset`, while a custom pick stores that saved custom's name in
   it. `PresetChoice::Rename` routes to `handlers::save_preset::open_rename_preset` instead (see
-  the rename bullet below).
+  the rename bullet below), and `PresetChoice::Delete` routes to
+  `handlers::save_preset::open_delete_preset` (see the delete-row bullet below).
 - `save_preset_submitted` (Enter or the panel's `Save` button) is a no-op while
   `rename_preset_target` is set, so the plain panel never renames; otherwise it saves nothing
   and keeps the panel
@@ -4677,6 +4678,18 @@ name:
   `rename_preset_target` in both branches and `close_transient_panels` clears it too, so any
   close or other panel opener drops rename mode. The renamed list reaches the settings file
   through the same shared persist sweep, and no Apple Music request is scheduled.
+- `open_delete_preset` (`PresetChoice::Delete`, the pick list's `Delete preset…` row) is a no-op
+  unless `applied_custom_preset` names a preset still in `custom_eq_presets`; a stale name clears
+  the field and opens nothing. On success it uses the Save panel's open path — closing every
+  other transient panel, restoring a shaded window, focusing and selecting the name box — then
+  sets `delete_preset_open` and `save_preset_name` to the stored name and clears the note. The
+  panel is drawn as `DELETE PRESET` with the `Preset name` placeholder, the prefilled name, and
+  `Save`, `Delete`, `Close` buttons; `Save`, `Delete`, and Enter all publish
+  `DeletePresetSubmitted`, so they share `delete_preset_submitted` with the plain Save panel.
+  Opening the panel plain or in rename mode clears `delete_preset_open` through
+  `open_naming_panel`, `toggle_save_preset` clears it in both branches, and
+  `close_transient_panels` clears it, so Escape, `Close`, the backdrop, or another panel opener
+  all leave the plain Save panel next time. The flag is layout-only and never persisted.
 - The new or replaced list reaches the settings file through the shared
   `persist_settings_if_changed` sweep, as repeated `eq_custom_preset=<name>:<preamp>,<band>,…,<band>`
   lines; parsing skips a line without a `:`, a blank name, the wrong field count, or a
@@ -4689,26 +4702,31 @@ name:
 - `views::view_save_preset_overlay` stacks `SAVE PRESET`, the name box, the panel's inline note
   when one is stored, and `Save`, `Delete`, and `Close` buttons through
   `views::modal::view_naming_panel` (which wraps `views::modal::modal_overlay`); the Save list
-  panel draws the same shape from the same helper. When `rename_preset_target` is set the overlay
+  panel draws the same shape from the same helper. When `delete_preset_open` is set the overlay
+  branch draws `views::view_delete_preset_overlay` first: `DELETE PRESET`, the same box
+  prefilled with the applied custom's stored name, the note, and only `Delete` and `Close`;
+  its `Delete` and Enter publish `DeletePresetSubmitted`. Otherwise, when
+  `rename_preset_target` is set the overlay
   branch draws `views::view_rename_preset_overlay` instead: `RENAME PRESET`, the same box, the
   note, and only `Save` and `Close`. The Save panel's `Close` and the backdrop each publish one
   `ToggleSavePreset`; its `Save` and Enter publish `SavePresetSubmitted`; its `Delete` publishes
   `DeletePresetSubmitted`. The rename panel's `Save` and Enter publish `RenamePresetSubmitted`,
   and its `Close` and the backdrop publish `ToggleSavePreset`.
-  The shade branch never draws either.
+  The shade branch never draws any of them.
 
 **Enforced by.** `equalizer::CustomPreset`, `equalizer::PresetChoice`, and
-`equalizer::{SAVE_PRESET_LABEL, RENAME_PRESET_LABEL}`,
+`equalizer::{SAVE_PRESET_LABEL, RENAME_PRESET_LABEL, DELETE_PRESET_LABEL}`,
 `handlers::mixer::{eq_preset_selected, apply_auto_preset}`,
-`handlers::save_preset::{toggle_save_preset, open_rename_preset, save_preset_name_changed,
+`handlers::save_preset::{toggle_save_preset, open_rename_preset, open_delete_preset,
+save_preset_name_changed,
 save_preset_submitted, rename_preset_submitted, delete_preset_submitted, delete_preset_by_name,
 rename_applied_preset, rename_saved_preset, remove_custom_preset}`,
 `naming::checked_name`, `WinampPlayer::{custom_eq_presets, applied_custom_preset,
-rename_preset_target, close_transient_panels,
+rename_preset_target, delete_preset_open, close_transient_panels,
 transient_panel_open, persist_settings_if_changed, adopt_saved_settings}`, `Settings`'s
 `eq_custom_presets` field and `settings::text`'s `eq_custom_preset` line handling, and
 `views::save_preset::{view_save_preset_overlay, view_rename_preset_overlay,
-PRESET_TAKEN_NAME_NOTE}`.
+view_delete_preset_overlay, PRESET_TAKEN_NAME_NOTE}`.
 
 **Pinned by.**
 - `from_curve_clamps_the_whole_curve` (in `src/equalizer.rs`)
@@ -4737,17 +4755,24 @@ PRESET_TAKEN_NAME_NOTE}`.
 - `rename_applied_preset_accepts_the_same_name_in_new_casing` (in `src/ui/tests/rename_preset_tests.rs`)
 - `rename_applied_preset_is_a_no_op_for_every_refused_case` (in `src/ui/tests/rename_preset_tests.rs`)
 - `closing_or_reopening_the_panel_drops_the_rename_mode` (in `src/ui/tests/rename_preset_tests.rs`)
+- `the_delete_row_opens_the_prefilled_delete_panel_for_an_applied_custom` (in `src/ui/tests/delete_preset_tests.rs`)
+- `the_delete_row_is_a_noop_without_an_applied_custom_or_a_stale_name` (in `src/ui/tests/delete_preset_tests.rs`)
+- `confirming_the_delete_panel_removes_only_the_named_custom_and_closes` (in `src/ui/tests/delete_preset_tests.rs`)
+- `closing_the_delete_panel_removes_nothing` (in `src/ui/tests/delete_preset_tests.rs`)
 - `saving_a_preset_reaches_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
 - `the_saved_custom_presets_are_adopted_at_launch` (in `src/ui/tests/settings_tests.rs`)
 - `eq_custom_preset_lines_round_trip_and_skip_the_malformed_ones` (in `src/settings/tests.rs`)
 - `eq_custom_curve_parse_stops_at_one_field_past_the_curve` (in `src/settings/text/keys.rs`)
 - `preset_choices_list_save_then_the_builtins_then_the_saved_customs` (in `src/ui/views/tests/equalizer.rs`)
 - `preset_choices_offer_rename_only_with_an_applied_custom` (in `src/ui/views/tests/equalizer.rs`)
+- `preset_choices_offer_delete_only_with_an_applied_custom` (in `src/ui/views/tests/equalizer.rs`)
 - `save_preset_overlay_draws_its_heading_note_and_buttons` (in `src/ui/views/tests/chrome.rs`)
 - `save_preset_overlay_buttons_and_backdrop_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
 - `rename_preset_overlay_draws_its_heading_note_and_buttons` (in `src/ui/views/tests/chrome.rs`)
 - `rename_preset_overlay_uses_the_new_name_placeholder_and_prefills_the_name` (in `src/ui/views/tests/chrome.rs`)
 - `rename_preset_overlay_buttons_and_backdrop_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
+- `delete_preset_overlay_draws_its_heading_prefilled_name_and_buttons` (in `src/ui/views/tests/chrome.rs`)
+- `delete_preset_overlay_buttons_and_backdrop_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
 - `escape_closes_each_transient_panel_without_touching_anything_else` (in `src/ui/tests/panels_tests.rs`)
 
 ## Play URL panel

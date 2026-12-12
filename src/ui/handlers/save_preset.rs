@@ -1,6 +1,6 @@
 //! The `Save preset…` pick-list rows' naming panel handlers: opening and
-//! closing the panel, its rename mode, the typed name, and the Save, Rename,
-//! and Delete submissions.
+//! closing the panel, its rename and delete modes, the typed name, and the
+//! Save, Rename, and Delete submissions.
 //!
 //! The panel is a transient naming panel over the equalizer, so these handlers
 //! own the `WinampPlayer::save_preset_*` fields, the
@@ -40,6 +40,7 @@ fn is_built_in_name(name: &str) -> bool {
 /// layout-only and not persisted.
 pub(in crate::ui) fn toggle_save_preset(player: &mut WinampPlayer) -> Task<Message> {
     player.rename_preset_target = None;
+    player.delete_preset_open = false;
     if player.save_preset_open {
         player.save_preset_open = false;
         return Task::none();
@@ -53,6 +54,7 @@ pub(in crate::ui) fn toggle_save_preset(player: &mut WinampPlayer) -> Task<Messa
 fn open_naming_panel(player: &mut WinampPlayer, name: &str) -> Task<Message> {
     player.close_transient_panels();
     player.save_preset_open = true;
+    player.delete_preset_open = false;
     player.save_preset_name.clear();
     player.save_preset_name.push_str(name);
     player.save_preset_note = None;
@@ -81,6 +83,27 @@ pub(in crate::ui) fn open_rename_preset(player: &mut WinampPlayer) -> Task<Messa
     }
     let task = open_naming_panel(player, &target);
     player.rename_preset_target = Some(target);
+    task
+}
+
+/// The pick list's `Delete preset…` row: like [`open_rename_preset`], guard
+/// [`WinampPlayer::applied_custom_preset`] against a stale name and reuse the
+/// same open path, but set [`WinampPlayer::delete_preset_open`] instead of the
+/// rename target and prefill the box for [`delete_preset_submitted`].
+pub(in crate::ui) fn open_delete_preset(player: &mut WinampPlayer) -> Task<Message> {
+    let Some(target) = player.applied_custom_preset.clone() else {
+        return Task::none();
+    };
+    if !player
+        .custom_eq_presets
+        .iter()
+        .any(|saved| saved.name == target)
+    {
+        player.applied_custom_preset = None;
+        return Task::none();
+    }
+    let task = open_naming_panel(player, &target);
+    player.delete_preset_open = true;
     task
 }
 
@@ -272,6 +295,7 @@ pub(in crate::ui) fn delete_preset_submitted(player: &mut WinampPlayer) -> Task<
     let name = name.to_string();
     if remove_custom_preset(player, &name) {
         player.save_preset_open = false;
+        player.delete_preset_open = false;
         player.save_preset_note = None;
     } else {
         player.save_preset_note = Some(NO_SUCH_PRESET_NOTE);

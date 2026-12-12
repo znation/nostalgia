@@ -692,8 +692,27 @@ fn preset_choices_offer_rename_only_with_an_applied_custom() {
     let with = preset_choices(customs, true);
     assert_eq!(with[0], PresetChoice::Save);
     assert_eq!(with[1], PresetChoice::Rename);
-    assert_eq!(with[2], PresetChoice::BuiltIn(PRESETS[0]));
+    assert_eq!(with[2], PresetChoice::Delete);
+    assert_eq!(with[3], PresetChoice::BuiltIn(PRESETS[0]));
     assert_eq!(with[with.len() - 1], PresetChoice::Custom(custom));
+}
+
+// The delete row follows the rename row, and only while a saved custom is
+// applied: a built-in or hand-tuned curve leaves it out.
+#[test]
+fn preset_choices_offer_delete_only_with_an_applied_custom() {
+    let custom = CustomPreset::from_curve(String::from("Very Fuzzed"), 0.0, [0.0; BAND_COUNT]);
+    let customs = std::slice::from_ref(&custom);
+
+    let without = preset_choices(customs, false);
+    assert!(!without.contains(&PresetChoice::Delete));
+    assert_eq!(without.len(), PRESETS.len() + 2);
+
+    let with = preset_choices(customs, true);
+    assert_eq!(with.len(), PRESETS.len() + 4);
+    assert_eq!(with[1], PresetChoice::Rename);
+    assert_eq!(with[2], PresetChoice::Delete);
+    assert_eq!(with[3], PresetChoice::BuiltIn(PRESETS[0]));
 }
 
 #[test]

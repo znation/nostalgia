@@ -116,12 +116,18 @@ pub const SAVE_PRESET_LABEL: &str = "Save preset\u{2026}";
 /// anything (see `crate::ui::handlers::save_preset::open_rename_preset`).
 pub const RENAME_PRESET_LABEL: &str = "Rename preset\u{2026}";
 
-/// One equalizer pick-list item: the save row, the rename row, a built-in
-/// curve, or a name the user saved.
+/// The pick list's row that deletes the saved custom it last applied, drawn
+/// directly after [`RENAME_PRESET_LABEL`] only while one is applied. Selecting
+/// it opens the transient naming panel in delete mode instead of applying
+/// anything (see `crate::ui::handlers::save_preset::open_delete_preset`).
+pub const DELETE_PRESET_LABEL: &str = "Delete preset\u{2026}";
+
+/// One equalizer pick-list item: the save row, the rename and delete rows, a
+/// built-in curve, or a name the user saved.
 ///
 /// `Display` renders each variant's row label — [`SAVE_PRESET_LABEL`] for
-/// `Save`, [`RENAME_PRESET_LABEL`] for `Rename`, the curve's own name
-/// otherwise — and `PartialEq + Clone` match
+/// `Save`, [`RENAME_PRESET_LABEL`] for `Rename`, [`DELETE_PRESET_LABEL`] for
+/// `Delete`, the curve's own name otherwise — and `PartialEq + Clone` match
 /// iced's `PickList` item requirements; no `Copy`, because [`CustomPreset`]
 /// holds a `String`. The `Preset`-taking state path
 /// ([`crate::state::AppState::apply_eq_preset`] and the mixer handlers') is
@@ -133,6 +139,10 @@ pub enum PresetChoice {
     /// The row after `Save`, shown only while a saved custom is applied; it
     /// opens the naming panel in rename mode for that saved custom.
     Rename,
+    /// The row after `Rename`, shown only while a saved custom is applied; it
+    /// opens the naming panel in delete mode, prefilled with that preset's
+    /// name.
+    Delete,
     /// One of the built-in [`PRESETS`] curves.
     BuiltIn(Preset),
     /// One of the player's saved [`CustomPreset`] curves.
@@ -144,6 +154,7 @@ impl std::fmt::Display for PresetChoice {
         match self {
             Self::Save => f.write_str(SAVE_PRESET_LABEL),
             Self::Rename => f.write_str(RENAME_PRESET_LABEL),
+            Self::Delete => f.write_str(DELETE_PRESET_LABEL),
             Self::BuiltIn(preset) => write!(f, "{preset}"),
             Self::Custom(preset) => write!(f, "{preset}"),
         }
@@ -307,8 +318,9 @@ pub fn clamp_gain(gain: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::{
-        BAND_COUNT, BAND_FREQUENCIES, BAND_HZ, CustomPreset, GAIN_MAX_DB, GAIN_MIN_DB, PRESETS,
-        PresetChoice, RENAME_PRESET_LABEL, SAVE_PRESET_LABEL, clamp_gain, preset_for_genre,
+        BAND_COUNT, BAND_FREQUENCIES, BAND_HZ, CustomPreset, DELETE_PRESET_LABEL, GAIN_MAX_DB,
+        GAIN_MIN_DB, PRESETS, PresetChoice, RENAME_PRESET_LABEL, SAVE_PRESET_LABEL, clamp_gain,
+        preset_for_genre,
     };
     use crate::test_support::rock_preset;
 
@@ -419,6 +431,7 @@ mod tests {
     fn preset_choices_render_their_own_labels() {
         assert_eq!(PresetChoice::Save.to_string(), SAVE_PRESET_LABEL);
         assert_eq!(PresetChoice::Rename.to_string(), RENAME_PRESET_LABEL);
+        assert_eq!(PresetChoice::Delete.to_string(), DELETE_PRESET_LABEL);
         assert_eq!(
             PresetChoice::BuiltIn(PRESETS[0]).to_string(),
             PRESETS[0].name

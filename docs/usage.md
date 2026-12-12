@@ -667,7 +667,15 @@ put, `eq_preset=` is untouched, and the new name survives relaunches. Renaming r
 bad names as saving — blank, a colon, a line break — plus a built-in's name and a name another
 saved custom already uses (`A preset has that name`), keeping the panel open. The row is absent
 when no saved custom is applied, and applying a built-in or deleting the applied custom removes
-it. The
+it. While a saved custom is applied, the pick list also offers `Delete preset…` directly after
+`Rename preset…`: choosing it opens `DELETE PRESET` with that preset's stored name already in
+the box, selected, so one press of `Delete` (or Enter) removes the saved custom exactly as the
+Save panel's `Delete` button or `nostalgia --delete-preset` does. Only that saved row
+disappears: the applied curve and the `Custom` label stay, no other saved custom, `eq_preset=`,
+AUTO, or playback changes, and the shortened list survives relaunches. `Close`, the backdrop,
+Escape, or opening another panel cancels with nothing removed and leaves the plain `SAVE
+PRESET` panel with an empty box next time. The delete row follows the same rule as the rename
+row: it is absent while a built-in or hand-tuned curve is applied. The
 panel's button row reads `Save`, `Delete`, `Close`: the box's Enter keeps submitting `Save`, and
 deleting is the button only — typing a saved custom's name (any case) and pressing `Delete`
 removes that custom and its pick-list row, keeping every other saved custom in stored order, and

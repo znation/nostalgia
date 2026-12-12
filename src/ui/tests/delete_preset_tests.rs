@@ -282,3 +282,143 @@ fn delete_named_preset_is_a_no_op_for_neither_entry_nor_panel() {
         );
     }
 }
+
+// Choosing `Delete preset…` opens the naming panel in delete mode for the
+// saved custom the pick list last applied: the stored name is prefilled, no
+// rename target is set, no note is shown, and any other transient panel
+// closes.
+#[test]
+fn the_delete_row_opens_the_prefilled_delete_panel_for_an_applied_custom() {
+    let (mut player, _state) = test_player();
+    let saved = CustomPreset::from_curve(String::from("Morning Drive"), -1.0, [0.0; BAND_COUNT]);
+    player.custom_eq_presets.push(saved.clone());
+    let _ = update(
+        &mut player,
+        Message::EqPresetSelected(PresetChoice::Custom(saved)),
+    );
+    player.jump_time_visible = true;
+
+    let _ = update(&mut player, Message::EqPresetSelected(PresetChoice::Delete));
+
+    assert!(player.save_preset_open);
+    assert!(player.delete_preset_open);
+    assert!(!player.jump_time_visible);
+    assert_eq!(player.rename_preset_target, None);
+    assert_eq!(player.save_preset_name, "Morning Drive");
+    assert_eq!(player.save_preset_note, None);
+    assert_eq!(
+        player.applied_custom_preset.as_deref(),
+        Some("Morning Drive")
+    );
+    assert_eq!(player.custom_eq_presets.len(), 1);
+}
+
+// Without an applied saved custom — a fresh launch, after a built-in pick, or
+// with a stale applied name — the delete row is not offered and dispatching
+// its message opens nothing.
+#[test]
+fn the_delete_row_is_a_noop_without_an_applied_custom_or_a_stale_name() {
+    let (mut player, _state) = test_player();
+    player.custom_eq_presets.push(CustomPreset::from_curve(
+        String::from("Morning Drive"),
+        -1.0,
+        [0.0; BAND_COUNT],
+    ));
+
+    let _ = update(&mut player, Message::EqPresetSelected(PresetChoice::Delete));
+    assert!(!player.save_preset_open);
+    assert!(!player.delete_preset_open);
+
+    let _ = update(
+        &mut player,
+        Message::EqPresetSelected(PresetChoice::BuiltIn(rock_preset())),
+    );
+    let _ = update(&mut player, Message::EqPresetSelected(PresetChoice::Delete));
+    assert!(!player.save_preset_open);
+    assert!(!player.delete_preset_open);
+    assert_eq!(player.applied_custom_preset, None);
+
+    player.applied_custom_preset = Some(String::from("Gone"));
+    let _ = update(&mut player, Message::EqPresetSelected(PresetChoice::Delete));
+    assert!(!player.save_preset_open);
+    assert!(!player.delete_preset_open);
+    assert_eq!(player.applied_custom_preset, None);
+    assert_eq!(player.custom_eq_presets.len(), 1);
+}
+
+// Confirming the delete panel removes only the prefilled name: the other
+// saved custom keeps its stored position and curve, the panel closes, the
+// applied name clears, the live curve and `Custom` label stay, and the next
+// settings snapshot carries the shortened `eq_custom_preset=` list.
+#[test]
+fn confirming_the_delete_panel_removes_only_the_named_custom_and_closes() {
+    let (mut player, state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    let morning = CustomPreset::from_curve(String::from("Morning Drive"), -1.0, [0.0; BAND_COUNT]);
+    let studio = CustomPreset::from_curve(String::from("My Studio"), 2.5, [0.0; BAND_COUNT]);
+    player.custom_eq_presets.push(morning.clone());
+    player.custom_eq_presets.push(studio.clone());
+    let _ = update(
+        &mut player,
+        Message::EqPresetSelected(PresetChoice::Custom(morning.clone())),
+    );
+
+    let _ = update(&mut player, Message::EqPresetSelected(PresetChoice::Delete));
+    let _ = update(&mut player, Message::DeletePresetSubmitted);
+
+    assert!(!player.save_preset_open);
+    assert!(!player.delete_preset_open);
+    assert_eq!(player.save_preset_note, None);
+    assert_eq!(player.custom_eq_presets.len(), 1);
+    assert_eq!(player.custom_eq_presets[0].name, "My Studio");
+    assert_eq!(player.custom_eq_presets[0].preamp, studio.preamp);
+    assert_eq!(player.custom_eq_presets[0].bands, studio.bands);
+    assert_eq!(player.applied_custom_preset, None);
+    let state = state.blocking_lock();
+    assert_eq!(state.eq_preamp(), morning.preamp);
+    assert_eq!(state.eq_bands(), morning.bands);
+    assert_eq!(state.eq_preset(), None);
+    drop(state);
+    let snapshots = store.snapshots();
+    let saved = snapshots.last().expect("the delete persisted a snapshot");
+    assert!(
+        !saved.to_text().contains("eq_custom_preset=Morning Drive:"),
+        "the saved snapshot must drop the deleted preset: {}",
+        saved.to_text()
+    );
+    assert_eq!(saved.eq_custom_presets().len(), 1);
+    assert_eq!(saved.eq_custom_presets()[0].name, "My Studio");
+}
+
+// Closing the delete panel removes nothing, and reopening the pick list's
+// `Save preset…` row draws the plain panel with an empty box.
+#[test]
+fn closing_the_delete_panel_removes_nothing() {
+    let (mut player, _state) = test_player();
+    let saved = CustomPreset::from_curve(String::from("Morning Drive"), -1.0, [0.0; BAND_COUNT]);
+    player.custom_eq_presets.push(saved.clone());
+    let _ = update(
+        &mut player,
+        Message::EqPresetSelected(PresetChoice::Custom(saved)),
+    );
+    let _ = update(&mut player, Message::EqPresetSelected(PresetChoice::Delete));
+
+    let _ = update(&mut player, Message::ToggleSavePreset);
+
+    assert!(!player.save_preset_open);
+    assert!(!player.delete_preset_open);
+    assert_eq!(player.custom_eq_presets.len(), 1);
+    assert_eq!(player.custom_eq_presets[0].name, "Morning Drive");
+    assert_eq!(
+        player.applied_custom_preset.as_deref(),
+        Some("Morning Drive")
+    );
+
+    let _ = update(&mut player, Message::ToggleSavePreset);
+    assert!(player.save_preset_open);
+    assert!(!player.delete_preset_open);
+    assert_eq!(player.rename_preset_target, None);
+    assert_eq!(player.save_preset_name, "");
+    assert_eq!(player.custom_eq_presets.len(), 1);
+}

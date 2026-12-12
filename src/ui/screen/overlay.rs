@@ -123,7 +123,13 @@ pub(super) fn apply_overlays<'a>(
         };
     }
     if player.save_preset_open {
-        return if player.rename_preset_target.is_some() {
+        return if player.delete_preset_open {
+            views::view_delete_preset_overlay(
+                base,
+                &player.save_preset_name,
+                player.save_preset_note,
+            )
+        } else if player.rename_preset_target.is_some() {
             views::view_rename_preset_overlay(
                 base,
                 &player.save_preset_name,

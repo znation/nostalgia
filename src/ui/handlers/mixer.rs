@@ -272,8 +272,9 @@ pub(in crate::ui) fn apply_named_preset(player: &mut WinampPlayer, name: &str) -
 /// the same `mutate_equalizer` path with the shared clamped setters, which
 /// leave the selection `None`, so the closed pick-list label keeps reading
 /// `Custom` for it, and records its name as the applied custom; the save row
-/// applies nothing — it opens the naming panel instead — and the rename row
-/// opens that same panel prefilled with the applied custom's name.
+/// applies nothing — it opens the naming panel instead — the rename row
+/// opens that same panel prefilled for a rename, and the delete row opens it
+/// prefilled in delete mode.
 pub(in crate::ui) fn eq_preset_selected(
     player: &mut WinampPlayer,
     choice: PresetChoice,
@@ -294,6 +295,7 @@ pub(in crate::ui) fn eq_preset_selected(
         }
         PresetChoice::Save => super::save_preset::toggle_save_preset(player),
         PresetChoice::Rename => super::save_preset::open_rename_preset(player),
+        PresetChoice::Delete => super::save_preset::open_delete_preset(player),
     }
 }
 

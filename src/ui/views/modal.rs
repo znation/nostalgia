@@ -21,7 +21,7 @@ const PANEL_MAX_WIDTH: f32 = 420.0;
 /// start from [`panel_column`] share this one value, so only this line moves
 /// if the chrome is retuned. The Options menu keeps its own tighter 8-px
 /// spacing and does not use it.
-const PANEL_ROW_SPACING: f32 = 10.0;
+pub(super) const PANEL_ROW_SPACING: f32 = 10.0;
 
 /// Draws a modal panel's heading: `title` at [`PANEL_TEXT_SIZE`] in
 /// [`theme::title_tape()`], the tape-gold color every panel's title shares.

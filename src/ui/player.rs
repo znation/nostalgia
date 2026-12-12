@@ -537,14 +537,20 @@ pub(in crate::ui) struct WinampPlayer {
     /// The stored name of the saved custom the pick list last applied, or
     /// `None` when a built-in or hand-tuned curve is live. It is layout state,
     /// not persisted, and only controls whether the pick list offers the
-    /// `Rename preset…` row. A built-in pick or an AUTO preset clears it; a
-    /// custom pick sets it; deleting or renaming that saved custom keeps it in
-    /// step with the new name (or clears it when the preset is gone).
+    /// `Rename preset…` and `Delete preset…` rows. A built-in pick or an AUTO
+    /// preset clears it; a custom pick sets it; deleting or renaming that
+    /// saved custom keeps it in step with the new name (or clears it when the
+    /// preset is gone).
     pub(in crate::ui) applied_custom_preset: Option<String>,
     /// The stored name the `RENAME PRESET` panel is renaming, or `None` while
-    /// the naming panel saves a new preset or is closed. Layout state, not
-    /// persisted; closing any transient panel clears it.
+    /// the naming panel saves a new preset, deletes one, or is closed. Layout
+    /// state, not persisted; closing any transient panel clears it.
     pub(in crate::ui) rename_preset_target: Option<String>,
+    /// Whether the naming panel is drawn in delete mode (`DELETE PRESET`)
+    /// for the saved custom named by [`Self::applied_custom_preset`]. Layout
+    /// state, not persisted; opening the panel plain or in rename mode, and
+    /// closing any transient panel, clears it.
+    pub(in crate::ui) delete_preset_open: bool,
     /// The save-list naming panel's inline note after a refused save (`Type
     /// a name` or `Use it without a colon`), cleared when the panel opens or
     /// the name changes. Layout-only and not persisted.
@@ -978,6 +984,7 @@ impl WinampPlayer {
             custom_eq_presets: Vec::new(),
             applied_custom_preset: None,
             rename_preset_target: None,
+            delete_preset_open: false,
             save_list_open: false,
             rename_list_target: None,
             save_list_name: String::new(),
@@ -1053,6 +1060,7 @@ impl WinampPlayer {
         self.jump_time_visible = false;
         self.save_preset_open = false;
         self.rename_preset_target = None;
+        self.delete_preset_open = false;
         self.save_list_open = false;
         self.rename_list_target = None;
         self.add_to_list_open = false;

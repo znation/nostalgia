@@ -26,6 +26,8 @@ together was one run's worth of re-derived assertions too many). They cross-refe
 parts 2–4 each scope whole controls — a control's face, size and glyphs never land in
 different parts, so nothing is left half-converted between merges.
 
+_None yet._
+
 ### Add the right-clicked album's songs to a saved list with an `Add album to list` context row (planned 2026-12-12 by the plan role)
 
 **Goal.** On the three album levels the context menu offers `Play album`, but there is no way to
@@ -136,97 +138,6 @@ no saved list exists.
 reply variant, one enum parameter and one handler in the album fetch path, one loaded handler and
 its reply guard, one view-test expectation change, and focused tests and docs — roughly a hundred
 and eighty changed lines including tests.
-
-### Delete the applied saved equalizer preset from its pick-list row (planned 2026-12-12 by the plan role)
-
-**Goal.** When a saved custom equalizer curve is the one last applied, the pick list offers
-`Save preset…` and `Rename preset…`, but its only delete route is to open the Save panel and
-retype the preset's exact name before pressing `Delete`. Winamp's preset menu deletes the preset
-it names. Add a `Delete preset…` row directly after `Rename preset…`, under the same "a saved
-custom is applied" condition: choosing it opens a `DELETE PRESET` panel with that preset's stored
-name already in the box and selected, so one press of `Delete` (or Enter) removes it — exactly the
-removal the Save panel's `Delete` button and the remote `--delete-preset` already perform — and
-`Close`, the backdrop, or Escape cancels with nothing removed. The row is absent while a built-in
-or hand-tuned curve is applied. No other saved preset, the live curve, `eq_preset=`, AUTO,
-playback, or any setting changes.
-
-**Approach.**
-
-- `src/equalizer.rs`: add a `Delete` unit variant to `PresetChoice` beside `Rename`, with
-  `DELETE_PRESET_LABEL: &str = "Delete preset\u{2026}"` beside the two existing labels, a
-  `Display` arm, and its line in `preset_choices_render_their_own_labels`.
-- `src/ui/views/equalizer.rs`: `preset_choices` pushes `PresetChoice::Delete` immediately after
-  `PresetChoice::Rename` when `has_applied_custom` (the caller already passes
-  `player.applied_custom_preset.is_some()` from `views::player_panels`), so the order is `Save`,
-  `Rename`, `Delete`, built-ins, customs. Update that function's doc comment and the panel
-  comment.
-- `src/ui/handlers/mixer.rs`: `eq_preset_selected` maps `PresetChoice::Delete` to the new
-  `handlers::save_preset::open_delete_preset`.
-- `src/ui/handlers/save_preset.rs`: add `open_delete_preset`, mirroring `open_rename_preset`: it
-  requires `applied_custom_preset` to name a still-stored custom (a stale name is cleared and the
-  call is a no-op), then opens the panel through `open_naming_panel(player, &target)` and sets
-  `delete_preset_open`. `delete_preset_submitted` already validates and removes the typed name
-  and closes the panel; clear `delete_preset_open` on its success. `toggle_save_preset` and
-  `close_transient_panels` clear `delete_preset_open` like `rename_preset_target`, so Escape,
-  `Close`, the backdrop, and opening another panel all leave the plain Save panel next time.
-- `src/ui/player.rs`: add `delete_preset_open: bool` beside `rename_preset_target`, documented as
-  layout-only and never persisted, initialized `false` in the constructor, and cleared in
-  `close_transient_panels`.
-- `src/ui/views/save_preset.rs`: add `DELETE_PRESET_HEADING: &str = "DELETE PRESET"` and
-  `view_delete_preset_overlay(base, name, note)` built from `panel_column(DELETE_PRESET_HEADING)`,
-  `chrome_text_input("Preset name", name, SAVE_PRESET_INPUT_ID,
-  Message::SavePresetNameChanged, Message::DeletePresetSubmitted)`, the stored note when present,
-  and `Delete` (`Message::DeletePresetSubmitted`) and `Close` (`Message::ToggleSavePreset`)
-  buttons through `modal_overlay` with the backdrop also publishing `ToggleSavePreset`; export it
-  from `src/ui/views/mod.rs`.
-- `src/ui/screen/overlay.rs`: inside the `player.save_preset_open` branch, draw
-  `view_delete_preset_overlay` when `delete_preset_open`, else the rename overlay when
-  `rename_preset_target.is_some()`, else the save overlay.
-- Tests. `src/ui/views/tests/equalizer.rs`: add
-  `preset_choices_offer_delete_only_with_an_applied_custom` and keep the existing ordering tests
-  asserting the new position. `src/ui/tests/delete_preset_tests.rs`:
-  `the_delete_row_opens_the_prefilled_delete_panel_for_an_applied_custom`,
-  `the_delete_row_is_a_noop_without_an_applied_custom_or_a_stale_name`,
-  `confirming_the_delete_panel_removes_only_the_named_custom_and_closes`, and
-  `closing_the_delete_panel_removes_nothing`. `src/ui/views/tests/chrome.rs`: the delete overlay
-  shows the prefilled name, `Delete` publishes one `DeletePresetSubmitted`, and `Close` and the
-  backdrop each publish `ToggleSavePreset`.
-- Docs. `docs/usage.md`'s equalizer preset paragraph gains the `Delete preset…` row, its
-  prefilled box, and its cancel rules. `docs/invariants.md` `## Save preset panel` gains a
-  `PresetChoice::Delete` bullet, names `open_delete_preset`, `delete_preset_open`, and
-  `view_delete_preset_overlay` in **Enforced by**, and adds the new tests to **Pinned by**.
-
-**Dedupe and scope.** The Save panel's `Delete` (`delete_preset_submitted`, landed 2026-10-29)
-and the remote `--delete-preset` (`delete_preset_by_name`, landed 2026-12-11) are different
-routes to the same removal; this adds the pick-list route only and reuses `delete_preset_submitted`
-and `remove_custom_preset` unchanged. No `PLANS.md` `## Planned` entry (including the queued
-`--add-all-to-list` plan), no `PLANS-DONE.md` entry, and no open bug covers a pick-list delete
-row: `grep` for `Delete preset` in `src` finds only the Save panel's button, the remote command,
-and their tests. It shares no file with the queued add-all-to-list plan except the different
-`docs/usage.md` and `docs/invariants.md` sections, and touches no `ipc`, `cli`, or `apple_music`
-module.
-
-**Acceptance criteria.**
-
-- With a saved custom `Morning Drive` applied from the pick list, reopening the pick list offers
-  `Save preset…`, `Rename preset…`, `Delete preset…`, then the built-ins and `Morning Drive` last;
-  applying a built-in preset (or letting AUTO apply one) removes both the rename and delete rows.
-- Choosing `Delete preset…` draws `DELETE PRESET` with `Morning Drive` already in the name box and
-  selected; the stored curve, the `Custom` label, `eq_preset=`, AUTO, every other saved preset,
-  and playback are unchanged while the panel is open.
-- Pressing `Delete` or Enter there removes only `Morning Drive` from the saved customs and closes
-  the panel; the pick list then lacks its row as well as `Rename preset…` and `Delete preset…`,
-  the applied curve and `Custom` label stay, and the next settings save writes an
-  `eq_custom_preset=` list without that entry.
-- Typing another saved custom's name in the same box and pressing `Delete` removes that one
-  instead; a blank, colon-bearing, line-break, built-in, or unknown name keeps the panel open with
-  the existing inline note and removes nothing.
-- `Close`, a backdrop press, or Escape closes the panel and removes no preset; reopening `Save
-  preset…` shows the plain SAVE PRESET panel with an empty box, and `make check` passes.
-
-**Size.** One enum variant with its label and `Display` arm, two handler functions with one state
-flag, one overlay view, one dispatch line, four focused handler tests, one view test, and the doc
-updates — roughly a hundred and fifty changed lines including tests.
 
 ## Done
 
