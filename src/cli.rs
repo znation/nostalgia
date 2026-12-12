@@ -85,6 +85,10 @@ pub enum CliAction {
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
     EqPresetArgument(Option<String>),
+    /// `--eq-bands` without a gain, or with one that is not a whole number of
+    /// decibels from -12 to 12. `value` is the argument as typed, lossily
+    /// rendered, or `None` when the flag ended the line.
+    EqBandsArgument(Option<String>),
     /// `--rename-preset` without a value, or with a whitespace-only or
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
@@ -147,8 +151,9 @@ Remote control (sent to the running player):
   --shade, --unshade
   --playlist-window, --visualization-window
   --equalizer, --library
-  --eq-processing, --eq-auto, --eq-preset <name>, --rename-preset <name>
-  --delete-preset <name>, --eq-preamp <-12..12>, --eq-band <1-10> <db>
+  --eq-processing, --eq-auto, --eq-bands <db>
+  --eq-preset <name>, --rename-preset <name>, --delete-preset <name>
+  --eq-preamp <-12..12>, --eq-band <1-10> <db>
   --options, --sort-menu
   --save-list, --save-list-as <name>, --save-preset
   --remove-selected, --play-next, --remove-all, --remove-duplicates
@@ -223,6 +228,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--eq-preset" => return eq_preset_action(&first, args),
         "--eq-preamp" => return eq_preamp_action(&first, args),
         "--eq-band" => return eq_band_action(&first, args),
+        "--eq-bands" => return eq_bands_action(&first, args),
         "--rename-preset" => return rename_preset_action(&first, args),
         "--reverse-browse" => CliAction::Remote(Command::ReverseBrowse),
         "--randomize-browse" => CliAction::Remote(Command::RandomizeBrowse),
@@ -650,6 +656,25 @@ fn eq_preset_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> Cli
     extra_or(flag, args, CliAction::Remote(Command::EqPreset(name)))
 }
 
+/// Parses `--eq-bands` and the argument after it: a whole number of decibels
+/// from [`GAIN_MIN_DB`] to [`GAIN_MAX_DB`] is a [`CliAction::Remote`] all-bands
+/// command, a missing or unusable gain is [`CliAction::EqBandsArgument`], and
+/// an argument after the gain is the same extra-argument error every other
+/// flag reports.
+fn eq_bands_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::EqBandsArgument(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let Ok(gain) = value.parse::<i8>() else {
+        return CliAction::EqBandsArgument(Some(value));
+    };
+    if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&f32::from(gain)) {
+        return CliAction::EqBandsArgument(Some(value));
+    }
+    extra_or(flag, args, CliAction::Remote(Command::EqBands(gain)))
+}
+
 /// Parses `--rename-preset` and the argument after it, with the same shape and
 /// rules as [`eq_preset_action`]: the trimmed name must be non-blank and free
 /// of control characters, and it rides the wire as the `rename-preset`
@@ -889,6 +914,17 @@ pub fn rename_list_argument_text(value: &Option<String>) -> String {
 /// in the shared free-text rule's wording.
 pub fn eq_preset_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--eq-preset", "preset name", value)
+}
+
+/// The two-line error printed for `--eq-bands` without a usable gain, with its
+/// typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn eq_bands_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--eq-bands needs a whole number of decibels from -12 to 12"),
+        Some(value) => error_text(&format!(
+            "--eq-bands takes a whole number of decibels from -12 to 12, not {value:?}"
+        )),
+    }
 }
 
 /// The two-line error printed for `--rename-preset` without a usable preset
@@ -1983,6 +2019,47 @@ mod tests {
         let refused = eq_preset_argument_text(&Some("   ".to_string()));
         assert!(refused.contains("--eq-preset"));
         assert!(refused.contains("\"   \""), "{refused}");
+        assert_eq!(refused.lines().count(), 2, "{refused}");
+    }
+
+    #[test]
+    fn eq_bands_flag_takes_one_whole_db_value() {
+        for gain in [-12, 0, 3, 12] {
+            assert_eq!(
+                run(&["--eq-bands", &gain.to_string()]),
+                CliAction::Remote(Command::EqBands(gain)),
+                "{gain}"
+            );
+        }
+        for value in ["13", "-13", "1.5", "loud"] {
+            assert_eq!(
+                run(&["--eq-bands", value]),
+                CliAction::EqBandsArgument(Some(value.to_string())),
+                "{value}"
+            );
+        }
+        assert_eq!(run(&["--eq-bands"]), CliAction::EqBandsArgument(None));
+        assert_eq!(
+            run(&["--eq-bands", "3", "extra"]),
+            CliAction::ExtraArgument {
+                flag: "--eq-bands".into(),
+                extra: "extra".into(),
+            }
+        );
+    }
+
+    #[test]
+    fn eq_bands_argument_text_names_the_rule_and_the_typed_value() {
+        let missing = eq_bands_argument_text(&None);
+        assert!(missing.contains("--eq-bands"));
+        assert!(
+            missing.contains("-12") && missing.contains("12"),
+            "{missing}"
+        );
+        assert_eq!(missing.lines().count(), 2, "{missing}");
+        let refused = eq_bands_argument_text(&Some("13".to_string()));
+        assert!(refused.contains("--eq-bands"));
+        assert!(refused.contains("\"13\""), "{refused}");
         assert_eq!(refused.lines().count(), 2, "{refused}");
     }
 

@@ -68,6 +68,7 @@ mod randomize_tests;
 mod readouts_tests;
 mod recently_added_tests;
 mod recently_played_tests;
+mod remote_eq_bands_tests;
 mod remote_menus_tests;
 mod remote_panels_tests;
 mod remote_sort_tests;

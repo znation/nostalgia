@@ -87,6 +87,7 @@ impl Command {
             Self::EqBand(band, gain) => format!("eq-band {} {gain}", band + 1),
             Self::DeletePreset(name) => format!("delete-preset {name}"),
             Self::EqPreset(name) => format!("eq-preset {name}"),
+            Self::EqBands(gain) => format!("eq-bands {gain}"),
             Self::RenamePreset(name) => format!("rename-preset {name}"),
             Self::ReverseBrowse => "reverse-browse".to_string(),
             Self::RandomizeBrowse => "randomize-browse".to_string(),

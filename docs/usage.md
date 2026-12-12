@@ -864,7 +864,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--fade-stop`, `--next`, `--prev`, `--next-album`, `--prev-album`, `--first-track`,
 `--last-track`, `--back-10`, `--forward-10`, `--back`, `--reload-library`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
-`--eq-auto`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
+`--eq-auto`, `--eq-bands <db>`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
 `--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--file-info`,
 `--remove-selected`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
@@ -986,7 +986,12 @@ its argument after trimming, ignoring ASCII case: a built-in such as `Full Bass 
 name are saved, so a relaunch restores both — while a saved custom such as `My Studio` applies
 that custom's preamp and bands, leaves the closed pick-list label reading `Custom`, and is
 remembered only through the saved preamp and band values (the rename row still opens for it); a
-name matching neither changes no curve, preset, saved preset, or setting. `eq-preamp` sets the preamp
+name matching neither changes no curve, preset, saved preset, or setting. `eq-bands <db>` sets all
+ten bands to that whole number of decibels from -12 through 12, exactly as a press on the
+panel's `+12 DB`, `0 DB`, or `-12 DB` scale label does: the pick list reads `Custom` and a preset
+selection clears, the preamp, the ON and AUTO flags, the panel's shown/hidden state, playback,
+and every list stay as they are, and the curve is forwarded to the audio backend. `eq-bands 0`
+flattens the bands without selecting the Flat preset or touching the preamp. `eq-preamp` sets the preamp
 to one whole number of decibels from -12 to 12, and `eq-band` sets one band: its band number is
 one-based, left to right, so `1` is the `60HZ` slider and `10` the `16KHZ` slider, and its gain is
 also a whole number from -12 to 12. Both set exactly that gain through the same clamped setter and
@@ -1156,6 +1161,9 @@ characters: a missing or whitespace-only value, a value with an embedded control
 a newline (the socket carries one command per line), or a value followed by an extra argument
 prints the same usage error and exits with status 2 without contacting the player; surrounding
 whitespace is trimmed, so a quoted name with padding reaches the player as the name itself.
+`--eq-bands` needs one whole number of decibels from -12 to 12: a missing value, a fractional or
+non-numeric value, a value outside the range, or a value followed by an extra argument prints the
+same usage error and exits with status 2 without contacting the player.
 `--eq-preamp` needs one whole number of decibels from -12 to 12: a missing or unusable value, or a
 value followed by an extra argument, prints the same usage error and exits with status 2 without
 contacting the player. `--eq-band` needs a one-based band number from 1 to 10 followed by one whole

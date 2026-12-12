@@ -279,6 +279,13 @@ pub enum Command {
     /// does, a saved custom name applies its curve and labels the pick list
     /// `Custom`, and a name matching neither changes nothing.
     EqPreset(String),
+    /// Set every equalizer band to one whole-decibel gain from -12 through +12,
+    /// like a press on the dB scale labels: it stores the gain in all ten
+    /// bands, clears the preset selection, leaves the preamp, the on/off and
+    /// AUTO flags, panel visibility, playback, and every list alone, and
+    /// forwards the curve to the audio backend. It opens no panel and adds no
+    /// persisted setting.
+    EqBands(i8),
     /// Rename the saved custom equalizer preset the pick list last applied to
     /// the whole trimmed argument as its new name, exactly as the `RENAME
     /// PRESET` panel's `Save` does after it accepts the name: in place,

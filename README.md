@@ -101,7 +101,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--next-album`, `--prev-album`, `--first-track`, `--last-track`, `--back-10`, `--forward-10`,
 `--back`, `--reload-library`,
 `--shade`, `--unshade`, `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`,
-`--eq-processing`, `--eq-auto`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
+`--eq-processing`, `--eq-auto`, `--eq-bands <db>`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
 `--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`,
 `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--file-info`, `--preferences`,
 `--remove-selected`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`,

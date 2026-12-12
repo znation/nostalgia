@@ -230,7 +230,9 @@ pub(in crate::ui) fn eq_band_remote(
 }
 
 /// A press on an equalizer dB scale label. It sets no `mixer_drag`: a click
-/// has no release to clear an LCD readout.
+/// has no release to clear an LCD readout. The remote `--eq-bands` flag also
+/// calls this through `Message::EqBandsSetAll`, so the two routes share the
+/// preset clearing and leave the preamp and flags alone.
 pub(in crate::ui) fn eq_bands_set_all(player: &mut WinampPlayer, gain: f32) -> Task<Message> {
     mutate_equalizer(player, |state| state.set_all_eq_bands(gain))
 }

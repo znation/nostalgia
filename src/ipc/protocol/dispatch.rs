@@ -126,6 +126,9 @@ impl Command {
             Self::EqBand(band, gain) => Message::EqBandRemote(*band, f32::from(*gain)),
             Self::DeletePreset(name) => Message::DeleteNamedPreset(name.clone()),
             Self::EqPreset(name) => Message::ApplyNamedEqPreset(name.clone()),
+            // The dB scale label's own message, so the remote route and the
+            // label cannot drift.
+            Self::EqBands(gain) => Message::EqBandsSetAll(f32::from(*gain)),
             Self::RenamePreset(name) => Message::RenameAppliedPreset(name.clone()),
             Self::ReverseBrowse => Message::ReverseBrowse,
             Self::RandomizeBrowse => Message::RandomizeBrowse,

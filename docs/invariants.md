@@ -3112,17 +3112,23 @@ row takes the same tint from the stored preamp gain.
 
 ## Equalizer scale shortcuts
 
-**Guarantee.** A press on an equalizer dB scale label (`+12 DB`, `0 DB`, `-12 DB`) stores that
-label's clamped gain in all ten bands, clears the preset selection, leaves the preamp, the on/off
-flag and the LCD readout untouched, and forwards the curve to the audio backend.
+**Guarantee.** A press on an equalizer dB scale label (`+12 DB`, `0 DB`, `-12 DB`) or the remote
+`eq-bands <db>` command stores that gain in all ten bands, clears the preset selection, leaves the
+preamp, the on/off flag, the AUTO flag, panel visibility, and the LCD readout untouched, and
+forwards the curve to the audio backend.
 
 **Enforced by.** `db_scale_column` in `src/ui/views/equalizer.rs`,
-`handlers::mixer::eq_bands_set_all`, and `AppState::set_all_eq_bands`.
+`handlers::mixer::eq_bands_set_all`, `AppState::set_all_eq_bands`, and the `eq-bands`
+`Command` in `src/ipc/protocol/`, whose dispatch maps to the label's own
+`Message::EqBandsSetAll`.
 
 **Pinned by.**
 - `set_all_eq_bands_clamps_every_band_and_clears_the_preset` (in `src/state/tests.rs`)
 - `eq_scale_click_sets_every_band_and_keeps_the_preamp` (in `src/ui/tests/mixer_tests.rs`)
 - `pressing_a_db_scale_label_sets_every_band_to_its_gain` (in `src/ui/views/tests/equalizer.rs`)
+- `remote_eq_bands_sets_every_band_and_leaves_the_rest_alone` (in `src/ui/tests/remote_eq_bands_tests.rs`)
+- `remote_eq_bands_zero_flattens_bands_without_the_flat_preset` (in `src/ui/tests/remote_eq_bands_tests.rs`)
+- `an_eq_bands_gain_outside_or_not_a_whole_number_is_refused` (in `src/ipc/tests.rs`)
 
 ## Auto-load presets
 
@@ -5496,7 +5502,16 @@ as the equalizer panel's ON and AUTO buttons: `eq-processing` flips `AppState::e
 forwards the resulting curve through `mutate_equalizer`, while `eq-auto` flips only
 `AppState::eq_auto` and schedules no backend work; both persist through the existing settings
 snapshot, and neither changes the docked equalizer section's shown/hidden state, curve, or
-preset. An argument after either is refused by the same extra-argument check. The `eq-preset`
+preset. An argument after either is refused by the same extra-argument check. The `eq-bands`
+command carries one whole number of decibels from -12 through 12: `parse_line` reads the next
+token as an `i8` and refuses a missing, fractional, out-of-range, or extra argument with a
+one-line reason naming the -12..12 whole-dB rule. Its wire line is `eq-bands <db>` and it maps to
+`Message::EqBandsSetAll(f32::from(db))`, the dB scale label's own message, whose handler
+`handlers::mixer::eq_bands_set_all` stores the gain in all ten bands through
+`AppState::set_all_eq_bands`, clearing the preset selection while leaving the preamp, the on/off
+and AUTO flags, panel visibility, playback, and every list alone; it opens no panel and adds no
+persisted setting. `--eq-bands` parses the same range and exits with status 2 before the socket
+is resolved for a missing, fractional, out-of-range, or extra value. The `eq-preset`
 command carries a preset name: `parse_line` handles that name before the whitespace split and
 takes the whole trimmed remainder, so a name's own spaces and punctuation survive, while a bare or
 blank `eq-preset`, or a name containing a control character, is refused with `eq-preset needs a

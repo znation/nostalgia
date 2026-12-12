@@ -101,6 +101,10 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::EqBand(9, 12),
         Command::DeletePreset("My Studio".to_string()),
         Command::EqPreset("Full Bass & Treble".to_string()),
+        Command::EqBands(-12),
+        Command::EqBands(0),
+        Command::EqBands(3),
+        Command::EqBands(12),
         Command::RenamePreset("Fuzz Supreme".to_string()),
         Command::ReverseBrowse,
         Command::RandomizeBrowse,
@@ -382,6 +386,10 @@ fn each_command_maps_to_its_player_message() {
     match Command::EqPreset("Full Bass & Treble".to_string()).message() {
         Message::ApplyNamedEqPreset(name) => assert_eq!(name, "Full Bass & Treble"),
         other => panic!("eq-preset mapped to {other:?}"),
+    }
+    match Command::EqBands(3).message() {
+        Message::EqBandsSetAll(gain) => assert_eq!(gain, 3.0),
+        other => panic!("eq-bands mapped to {other:?}"),
     }
     match Command::RenamePreset("Fuzz Supreme".to_string()).message() {
         Message::RenameAppliedPreset(name) => assert_eq!(name, "Fuzz Supreme"),
@@ -1154,6 +1162,18 @@ fn a_malformed_fade_out_is_refused() {
     ] {
         assert!(parse_line(line).is_err(), "{line:?}");
     }
+}
+
+#[test]
+fn an_eq_bands_gain_outside_or_not_a_whole_number_is_refused() {
+    for line in ["eq-bands", "eq-bands 13", "eq-bands -13", "eq-bands 1.5"] {
+        let reason = parse_line(line).expect_err(line);
+        assert!(
+            reason.contains("-12") && reason.contains("12"),
+            "{line:?}: {reason}"
+        );
+    }
+    assert!(parse_line("eq-bands 3 4").is_err());
 }
 
 #[test]

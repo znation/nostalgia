@@ -284,9 +284,10 @@ impl AppState {
     }
 
     /// Store one clamped gain into every band and clear the preset selection,
-    /// since the curve is now custom. The equalizer's dB scale labels are the
-    /// only caller through `handlers::mixer::eq_bands_set_all`. It leaves the
-    /// preamp alone, as Winamp's labels do.
+    /// since the curve is now custom. The equalizer's dB scale labels call
+    /// this through `handlers::mixer::eq_bands_set_all`, and the remote
+    /// `--eq-bands` flag shares that handler. It leaves the preamp alone, as
+    /// Winamp's labels do.
     pub fn set_all_eq_bands(&mut self, gain: f32) {
         self.eq_bands = [equalizer::clamp_gain(gain); equalizer::BAND_COUNT];
         self.eq_preset = None;

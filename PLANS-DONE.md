@@ -5,6 +5,92 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Set every equalizer band to one gain from the command line with `--eq-bands <db>` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** A press on the equalizer's dB scale labels is the only way to set all ten band sliders
+to one gain at once; the remote control toggles processing and AUTO, applies a named preset, and
+(once the pending `--eq-preamp`/`--eq-band` plan lands) sets one gain, but nothing sets every band
+together. Add `--eq-bands <db>` (wire `eq-bands <db>`), where `<db>` is a whole number of decibels
+from `GAIN_MIN_DB` (-12) through `GAIN_MAX_DB` (+12). It stores that gain in all ten bands exactly
+as the `+12 DB`, `0 DB`, and `-12 DB` labels do — through `Message::EqBandsSetAll` and
+`handlers::mixer::eq_bands_set_all` — so the preset selection clears, while the preamp, the
+on/off and AUTO flags, panel visibility, playback, and every other list stay as they are, and the
+new curve is forwarded to the audio backend. It opens no panel, sets no `mixer_drag`, flashes no
+LCD readout, and adds no persisted setting. `--eq-bands 0` flattens the ten bands without
+selecting the built-in Flat preset or touching the preamp. This is not the pending
+`--eq-band <band> <db>` command (one band) or `--eq-preset` (a whole named curve including its
+preamp).
+
+**Approach.**
+
+- `src/ipc/protocol/mod.rs`: add `Command::EqBands(i8)` beside `EqPreset`, documented as the
+  whole-dB all-bands route through the dB scale label's own handler, its preset clearing, and its
+  untouched preamp and flags.
+- `src/ipc/protocol/line.rs`: `Self::EqBands(gain) => format!("eq-bands {gain}")`.
+- `src/ipc/protocol/parse.rs`: add an `"eq-bands"` arm that reads the next whitespace token,
+  parses `i8`, and refuses unless `f32::from(gain)` is within
+  `equalizer::GAIN_MIN_DB..=equalizer::GAIN_MAX_DB`. A missing, malformed, fractional, or
+  out-of-range value gets the existing one-line reason shape naming the -12..12 whole-dB rule,
+  and the trailing-token check refuses an extra argument. Extend the function doc and `# Errors`
+  list.
+- `src/ipc/protocol/dispatch.rs`: `Self::EqBands(gain) => Message::EqBandsSetAll(f32::from(*gain))`,
+  naming the label's own message in the doc so the two routes cannot drift.
+- `src/ui/handlers/mixer.rs` and `src/state.rs`: update the `eq_bands_set_all` and
+  `set_all_eq_bands` docs that call the dB scale labels the only caller, naming the remote route
+  as the second caller.
+- `src/cli.rs`: import `GAIN_MIN_DB`/`GAIN_MAX_DB`; add `"--eq-bands" => return
+  eq_bands_action(&first, args)`; add `CliAction::EqBandsArgument(Option<String>)`, a
+  `fn eq_bands_action` (parse `i8`, convert and range-check, then `extra_or`), a
+  `pub fn eq_bands_argument_text`, and a `--eq-bands <db>` line to `HELP_TEXT` beside
+  `--eq-preset`.
+- `src/main.rs`: print `cli::eq_bands_argument_text` and exit 2 for the new variant.
+- Tests: `src/ipc/tests.rs` adds `Command::EqBands(-12)`, `(0)`, `(3)`, and `(12)` to
+  `every_command_parses_back_from_its_wire_line`, the `Message::EqBandsSetAll` mapping to
+  `each_command_maps_to_its_player_message`, and a refusal test over `eq-bands`, `eq-bands 13`,
+  `eq-bands -13`, `eq-bands 1.5`, and `eq-bands 3 4`. `src/cli.rs` adds
+  `eq_bands_flag_takes_one_whole_db_value` (the accepted values and the missing, 13, -13, 1.5, and
+  extra-argument refusals) and an `eq_bands_argument_text` wording test; the help-text and README
+  inventory tests cover the docs once `HELP_TEXT` and the README carry the flag. A new
+  `src/ui/tests/remote_eq_bands_tests.rs` (registered in `src/ui/tests/mod.rs`) drives
+  `Command::EqBands(3).message()` through `update` and asserts every `eq_bands()` entry is `3.0`,
+  `eq_preset` is `None`, the preamp and the `eq_enabled`/`eq_auto` flags are unchanged,
+  `mixer_drag` is still `None`, and `eq_panel_visible` is unchanged; a second case dispatches
+  `Command::EqBands(0)` from a preset-applied state with a `+4` preamp and asserts the bands are
+  flat, the preset is cleared, and the preamp stays `4.0`.
+- Docs: `README.md`'s remote flag list; `docs/usage.md`'s flag list, its equalizer paragraph
+  beside `eq-preset` (what it does, the -12..=12 whole-dB range, and the untouched preamp, panel,
+  and flags), and its exit-2 paragraph; `docs/invariants.md` `## Equalizer scale shortcuts` (the
+  remote caller and the new test names) and `## Command line` (the `eq-bands` command).
+
+**Files touched.** `src/ipc/protocol/mod.rs`, `src/ipc/protocol/line.rs`,
+`src/ipc/protocol/parse.rs`, `src/ipc/protocol/dispatch.rs`, `src/ipc/tests.rs`,
+`src/ui/handlers/mixer.rs` (doc), `src/state.rs` (doc), `src/cli.rs`, `src/main.rs`,
+`src/ui/tests/mod.rs`, `src/ui/tests/remote_eq_bands_tests.rs`, `README.md`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With a running player showing the equalizer panel, flat bands, a `+4` preamp, and no saved
+  preset, `nostalgia --eq-bands 3` exits 0; every band slider reads `3.0`, the pick-list label
+  reads `Custom`, the preamp still reads `+4`, the panel stays shown, playback and the other
+  browse lists are unchanged, and the next settings save writes `eq_band_0=` through
+  `eq_band_9=` as `3` while `eq_preamp=4` stays.
+- `nostalgia --eq-bands -12` and `nostalgia --eq-bands 12` exit 0 and pin the bands at the range
+  ends; `nostalgia --eq-bands 0` flattens the ten bands without selecting the Flat preset or
+  changing the preamp.
+- `nostalgia --eq-bands` (no value), `--eq-bands 13`, `--eq-bands -13`, `--eq-bands 1.5`, and
+  `--eq-bands 3 extra` each print the two-line usage error naming `--eq-bands` and exit 2 before
+  the socket is resolved.
+- A running player accepts the wire line `eq-bands 3` with `ok eq-bands 3` and applies it;
+  `eq-bands`, `eq-bands 13`, and `eq-bands 3 4` are refused with a reason naming the -12..12
+  whole-dB rule and change nothing; `nostalgia --eq-bands 3` sends exactly `eq-bands 3`.
+- `nostalgia --help` lists `--eq-bands <db>`; `README.md` and `docs/usage.md` name it;
+  `docs/invariants.md` records the remote route and its tests; `make check` passes.
+
+**Size.** One command variant and its line, message, and parse arms; one CLI action, parser,
+error text, and exit arm; doc-comment updates; one focused UI test module; and the ipc and CLI
+test additions — a few dozen changed lines plus tests.
+
 ### Set the equalizer preamp and one band from the command line with `--eq-preamp <db>` and `--eq-band <band> <db>` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** The equalizer's preamp and ten band sliders are local-only: `--eq-preset` applies a whole

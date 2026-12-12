@@ -164,6 +164,10 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::eq_preset_argument_text(&value));
             std::process::exit(2);
         }
+        cli::CliAction::EqBandsArgument(value) => {
+            eprintln!("{}", cli::eq_bands_argument_text(&value));
+            std::process::exit(2);
+        }
         cli::CliAction::RenamePresetArgument(value) => {
             eprintln!("{}", cli::rename_preset_argument_text(&value));
             std::process::exit(2);

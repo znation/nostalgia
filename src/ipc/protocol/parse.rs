@@ -138,7 +138,8 @@ fn reject_extra_sort_argument(
 /// whole number of seconds, a fade-out length that is not a whole number from
 /// 1 to 10 seconds, an eq-preamp gain that is not a whole number from -12 to
 /// 12, an eq-band band number that is not a whole number from 1 to 10 or a
-/// band gain that is not a whole number from -12 to 12, a visualizer mode that
+/// band gain that is not a whole number from -12 to 12, an `eq-bands` gain
+/// that is not a whole number of decibels from -12 to 12, a visualizer mode that
 /// is not one of the three accepted
 /// words, a view name that is not one of the eight accepted words, a sort
 /// field that is not one of the six accepted words or a token after it, or an
@@ -321,6 +322,20 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
             // The wire spelling is one-based; the command stores the
             // zero-based slider index `AppState::set_eq_band` takes.
             Command::EqBand(band - 1, gain)
+        }
+        "eq-bands" => {
+            let Some(value) = parts.next() else {
+                return Err("eq-bands needs a whole number of decibels from -12 to 12".to_string());
+            };
+            let gain: i8 = value.parse().map_err(|_| {
+                format!("eq-bands gain {value:?} is not a whole number of decibels from -12 to 12")
+            })?;
+            if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&f32::from(gain)) {
+                return Err(format!(
+                    "eq-bands gain {value:?} is not a whole number of decibels from -12 to 12"
+                ));
+            }
+            Command::EqBands(gain)
         }
         "reverse-browse" => Command::ReverseBrowse,
         "randomize-browse" => Command::RandomizeBrowse,
