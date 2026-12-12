@@ -1049,8 +1049,9 @@ async fn get_song_by_id_uses_the_rest_library_when_signed_in() {
 // A signed-in id lookup that the library refuses — a stale id Apple answers
 // 404 for — surfaces the error rather than quietly returning a sample song:
 // the caller's replay path logs it and leaves the transport stopped, so a
-// silent fallback would play the wrong track. The stub body carries a sample
-// id, so a fallback-on-error regression would return "Opening".
+// silent fallback would play the wrong track. The id asked for is a sample
+// id, so a fallback-on-error regression would return the sample song
+// "Opening".
 #[tokio::test]
 async fn get_song_by_id_fails_when_the_signed_in_lookup_fails() {
     let stub = StubTransport::failing("song lookup down");
