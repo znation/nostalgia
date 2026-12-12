@@ -170,6 +170,82 @@ Extend the enum, `line`, `message`, and `parse_line` doc comments to name both c
 - `docs/usage.md` lists both flags and their behavior, `--help` and `README.md` name both,
   `docs/invariants.md` records the mapping, and `make check` passes.
 
+### Remote control: step the browse selection with `--move-selection-up` and `--move-selection-down` (planned 2026-12-11 by the plan role)
+
+**Goal.** Ctrl+Up and Ctrl+Down step the showing list's selection bar one row, the playlist
+editor's selection keys, but no remote command reaches that step, so a script cannot move the
+selection before opening it with the planned `--open-selected`. Add two no-argument commands that
+map to the existing `Message::MoveBrowseSelectionUp` and `Message::MoveBrowseSelectionDown`, so a
+remote press behaves exactly like the chord and the rebindable `move-browse-selection-up` and
+`move-browse-selection-down` actions. Each step is one-shot and local to the showing list: the rows
+stay where they are, no epoch is bumped, the current view, search state, other lists, playback,
+and settings are left alone, and the newly selected row is scrolled into view only when it was
+outside the viewport. No selection, the target edge, a loading or failed list, and a repeat at an
+edge are no-ops. No new message, handler, or setting is added.
+
+**Approach.**
+
+- `src/ipc/protocol.rs`: add `Command::MoveSelectionUp` and `Command::MoveSelectionDown` at the end
+  of the `Command` enum, after its current last variant (`RandomizeBrowse` today; pending plans
+  also append variants, so add at the end as it stands when implemented), each documented as the
+  remote twin of its chord and rebindable action. `line()` returns `"move-selection-up"` and
+  `"move-selection-down"`; `message()` returns the two existing `Message::MoveBrowseSelection*`
+  values. `parse_line` gets one-word arms for those names so the existing trailing extra-argument
+  check refuses `move-selection-up now` and its sibling. Extend the enum, `line`, `message`, and
+  `parse_line` doc comments to name both.
+- `src/cli.rs`: map `--move-selection-up` and `--move-selection-down` to those commands in
+  `parse`'s flag match beside the list-edit flags, and add them to `HELP_TEXT`'s remote block.
+- Tests: `src/ipc/tests.rs` adds both to `every_command_parses_back_from_its_wire_line`, adds
+  their message mappings to `each_command_maps_to_its_player_message`, adds `"move-selection-up
+  now"` and its sibling to `an_unknown_or_malformed_line_is_refused`, and adds `"ok
+  move-selection-up\n"` and its sibling to `an_accepted_reply_is_not_a_refusal`. `src/cli.rs` adds
+  both to `remote_flags_parse_to_their_commands`, to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`, and to
+  `help_text_names_every_flag_and_variable`. `src/repo_hygiene.rs` adds both to
+  `the_readme_documents_the_cli_flags`'s flag list. `src/ui/tests/move_selection_tests.rs` adds
+  `remote_selection_steps_run_the_same_handler`: load three artists, select the first, dispatch
+  `crate::ipc::Command::MoveSelectionDown.message()`, and assert the selection moves to the second
+  row while the rows keep their order and the epoch is unchanged; dispatch `MoveSelectionUp` and
+  assert it returns; assert the view, search, other lists, and current track are unchanged, and
+  that a press with no selection and one at each edge change nothing.
+- `docs/usage.md` `## Remote control`: add both flags to the command list and describe them beside
+  the local Ctrl+Up/Ctrl+Down behavior: each steps the showing list's selection bar one row, keeps
+  the rows and epoch as they were, reveals the landed row only as far as needed, and leaves the
+  view, search, other lists, playback, and settings unchanged; without a selection, at the edge it
+  would pass, or on a loading or failed list it does nothing. Both take no argument and refuse
+  one; add them to the no-argument list.
+- `docs/invariants.md` `## Command line`: after the `reverse-browse`/`randomize-browse` paragraph,
+  record that the two `move-selection-*` commands take no argument, parse back from their wire
+  lines, and map to `Message::MoveBrowseSelectionUp`/`MoveBrowseSelectionDown`, so each runs the
+  same one-shot handler as its chord and rebindable action; add the new UI test name to that
+  section's `Pinned by`. `## Browse selection`'s `**Enforced by.**` names the remote routes beside
+  the Ctrl+Up/Ctrl+Down mapping.
+- `README.md`'s Usage remote-flag list gets both flags.
+
+**Files touched.** `src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`,
+`src/repo_hygiene.rs`, `src/ui/tests/move_selection_tests.rs`, `docs/usage.md`,
+`docs/invariants.md`, `README.md`.
+
+**Acceptance criteria.**
+
+- With the Artists view showing `a`, `b`, `c` in that order and `a` selected, `nostalgia
+  --move-selection-down` exits 0 and the selection bar moves to `b` while the list still shows
+  `a`, `b`, `c` and the list's epoch is unchanged; `nostalgia --move-selection-up` moves it back
+  to `a`. Each press leaves the current view, search query, other lists, current track, and
+  playback unchanged.
+- Stepping the selection to a row outside the visible rows scrolls the list just far enough to
+  show it, and stepping to a row already visible does not scroll, exactly like Ctrl+Up/Ctrl+Down.
+- With no selected row, with the selection already at the edge the step would pass, or on a
+  loading or failed list, the matching command exits 0 and changes no selection, row, or epoch. A
+  step in a saved list's songs stays one-shot exactly like the chord: no saved-list id or setting
+  changes.
+- `--move-selection-up` or `--move-selection-down` followed by another argument prints the usual
+  two-line usage error and exits 2 without contacting the player; the listener refuses the wire
+  lines `move-selection-up now` and `move-selection-down now` with the unexpected-argument error,
+  while the bare lines are accepted and echoed.
+- `docs/usage.md` lists both flags and their behavior, `--help` and `README.md` name both,
+  `docs/invariants.md` records the mapping, and `make check` passes.
+
 ## Done
 
 ### Share one song-grouping module between the Genres and Years lists (planned 2026-10-29 by the plan role) — done 2026-12-11 by the feature role
