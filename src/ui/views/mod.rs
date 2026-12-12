@@ -78,7 +78,9 @@ pub(crate) use browse::{
 };
 pub use browse_context::view_browse_context_overlay;
 pub use equalizer::view_equalizer;
-pub use file_info::{NOTE_EDIT_INPUT_ID, view_file_info_overlay, view_note_edit_overlay};
+pub use file_info::{
+    NOTE_EDIT_INPUT_ID, NOTE_EDIT_LINE_BREAK_NOTE, view_file_info_overlay, view_note_edit_overlay,
+};
 #[cfg(test)]
 pub(crate) use jump_file::filter_run_count;
 pub use jump_file::{

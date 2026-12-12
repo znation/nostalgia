@@ -2364,7 +2364,10 @@ without the line boots with no resume position. Each user note rides beside it a
 trimmed text for that song's id under the shared state lock — an empty or blank text removes
 the entry — and the persist after the message saves the map as `note-<song-id>=<one line>` rows,
 one per noted song, in id order (a note equal to the saved one writes nothing, like every
-unchanged message). Unlike the resume position, the map keeps every entry when the play moves.
+unchanged message). The box's submit refuses a `\r`/`\n` in the trimmed text before dispatching
+(keeping the box open with `views::file_info::NOTE_EDIT_LINE_BREAK_NOTE`), so it sends only the
+one line the file can carry; the writer's flattening below stays as the guard for a note no panel
+authored. Unlike the resume position, the map keeps every entry when the play moves.
 A `note-<id>=` line's codec: the value is the note text kept verbatim (the writer flattens a
 line break to spaces, like the id rows), an empty value and an id-less key are unusable lines
 reported like every other, a repeated id loads as the later row, and a file without the rows
@@ -2552,6 +2555,7 @@ arm those controls press.
 - `resume_position_lines_round_trip_and_skip_the_malformed_values` (in `src/settings/tests.rs`)
 - `note_lines_round_trip_and_skip_the_malformed_values` (in `src/settings/tests.rs`)
 - `a_later_note_line_replaces_an_earlier_one_for_the_same_id` (in `src/settings/tests.rs`)
+- `note_edit_submit_refuses_a_line_break_and_saves_nothing` (in `src/ui/tests/file_info_tests.rs`)
 - `a_later_resume_line_replaces_an_earlier_one_for_the_same_id` (in `src/settings/tests.rs`)
 - `a_saved_resume_position_seeks_the_fresh_preview_once` (in `src/apple_music/tests/play_track.rs`)
 - `a_refused_resume_seek_is_reported_without_failing_the_play` (in `src/apple_music/tests/play_track.rs`)
@@ -3835,17 +3839,21 @@ The Play URL row's keyboard route through `options_activate` fixed 2026-12-11 by
   resolution `file_info_track` names — and without one the flag stays as it was. Opening
   prefills `WinampPlayer::note_edit_text` with the named track's saved note (an empty box when
   none is saved) and focuses and selects the box. A keystroke stores the text through
-  `Message::NoteEditChanged`. While the flag holds, `views::view_note_edit_overlay` — the shared
-  naming panel (`EDIT NOTE` heading, no `Delete` row, since a cleared box submitted is the
-  deletion) — stacks over the panel: `Close` and the backdrop each publish one
-  `Message::ToggleNoteEdit`, and `Save` and Enter in the box publish one
-  `Message::NoteEditSubmitted`. The submit closes the box, resolves the track's id, and
+  `Message::NoteEditChanged` and clears `WinampPlayer::note_edit_note`. While the flag holds,
+  `views::view_note_edit_overlay` — the shared naming panel (`EDIT NOTE` heading, no `Delete`
+  row, since a cleared box submitted is the deletion) — stacks over the panel: `Close` and the
+  backdrop each publish one `Message::ToggleNoteEdit`, and `Save` and Enter in the box publish
+  one `Message::NoteEditSubmitted`. A trimmed text carrying a `\n` or `\r` keeps the box open,
+  stores `views::file_info::NOTE_EDIT_LINE_BREAK_NOTE` in `WinampPlayer::note_edit_note` (which
+  the overlay draws under the box), and dispatches nothing: the settings file stores each note
+  on one `note-<song-id>=` row. Any other submit closes the box, resolves the track's id, and
   dispatches `Message::SaveNote { id, text }`, whose handler
   (`handlers::file_info::save_note`) stores the trimmed text as that song's note under the
   shared state lock or removes the song's note when the text is empty or blank; the persist
   after the message writes the file's `note-<song-id>=` row (see `## Settings persistence`).
-  Closing File info itself (`Alt+3` again, or Escape through `close_transient_panels`) also
-  clears the box's flag and text.
+  Opening the box and a successful submit clear the refusal note, as does every close —
+  including File info itself (`Alt+3` again, or Escape through `close_transient_panels`), which
+  also clears the box's flag and text.
 - `Close` and the backdrop each publish one
   `Message::ToggleFileInfo`; a press on the panel's
   chrome publishes `Message::Ignored`. The shade branch never draws the panel.
@@ -3853,6 +3861,7 @@ The Play URL row's keyboard route through `options_activate` fixed 2026-12-11 by
 **Enforced by.** `shortcuts::file_info_shortcut`,
 `views::now_playing::indicator::lcd_indicator_message`, `handlers::window::toggle_file_info`,
 `WinampPlayer::file_info_track_id`, `WinampPlayer::file_info_note`,
+`WinampPlayer::note_edit_note`, `views::file_info::NOTE_EDIT_LINE_BREAK_NOTE`,
 `views::file_info::view_file_info_overlay`, `views::file_info::view_note_edit_overlay`,
 `views::modal::modal_overlay`, `views::modal::view_naming_panel`,
 `views::now_playing::format_playback_prefix`, `views::now_playing::channel_mode_label`,
@@ -3883,6 +3892,8 @@ note_edit_submitted, save_note}`, `artwork::{ArtworkCache, ArtworkFailure, load}
 - `only_a_server_error_timeout_or_throttled_status_is_retryable` (in `src/artwork.rs`)
 - `a_transient_failure_can_be_claimed_again_while_a_permanent_one_stays_known` (in `src/artwork.rs`)
 - `a_transient_artwork_failure_is_retried_on_a_reopen_and_a_permanent_one_is_not` (in `src/ui/tests/file_info_tests.rs`)
+- `note_edit_submit_refuses_a_line_break_and_saves_nothing` (in `src/ui/tests/file_info_tests.rs`)
+- `note_edit_overlay_draws_a_stored_refusal_note` (in `src/ui/views/tests/file_info.rs`)
 - `artwork_failure_report_names_the_url_and_whether_it_will_be_retried` (in `src/ui/handlers/file_info.rs`)
 - `artwork_failure_report_escapes_control_characters_in_the_url` (in `src/ui/handlers/file_info.rs`)
 - `songs_from_album_maps_the_artwork_url_at_the_fixed_panel_size` (in `src/apple_music/rest/tests/song_attributes.rs`)

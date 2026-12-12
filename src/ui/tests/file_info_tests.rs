@@ -1,5 +1,7 @@
 use super::*;
 
+use crate::ui::views::NOTE_EDIT_LINE_BREAK_NOTE;
+
 #[test]
 fn file_info_panel_draws_the_loaded_previews_format() {
     let (mut player, state) = test_player();
@@ -513,6 +515,59 @@ fn edit_note_saves_and_draws_the_note() {
     assert!(
         texts.iter().any(|text| text == "Notes: Great take"),
         "the panel must draw the saved note: {texts:?}"
+    );
+}
+
+// A multi-line paste cannot become a note: the settings file stores each note
+// on one `note-<id>=` row, so the submit keeps the box open with the note and
+// saves nothing rather than letting the writer flatten the break into a space.
+#[test]
+fn note_edit_submit_refuses_a_line_break_and_saves_nothing() {
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Opening");
+    player.file_info_visible = true;
+    let _ = update(&mut player, Message::ToggleNoteEdit);
+
+    for typed in ["  Great\ntake  ", "  Great\rtake  "] {
+        let _ = update(&mut player, Message::NoteEditChanged(typed.to_string()));
+        let _ = update(&mut player, Message::NoteEditSubmitted);
+        assert!(player.note_edit_open, "{typed:?} must keep the box open");
+        assert_eq!(
+            player.note_edit_note,
+            Some(NOTE_EDIT_LINE_BREAK_NOTE),
+            "{typed:?}"
+        );
+        assert_eq!(
+            player.note_edit_text, typed,
+            "{typed:?} must keep the box text"
+        );
+        assert!(
+            !state.blocking_lock().notes.contains_key("song-1"),
+            "{typed:?} must save nothing"
+        );
+    }
+
+    // The root view draws the refusal through the overlay, so the user can read
+    // why the box stayed open.
+    let capture = captured_root_view_text_bounds(&player);
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.contains(&NOTE_EDIT_LINE_BREAK_NOTE),
+        "the refused box must draw its reason: {texts:?}"
+    );
+
+    // Typing clears the refusal, so a clean note then saves and closes the box.
+    let _ = update(&mut player, Message::NoteEditChanged("Great take".into()));
+    assert_eq!(player.note_edit_note, None);
+    let _ = update(&mut player, Message::NoteEditSubmitted);
+    assert!(!player.note_edit_open, "a clean submit closes the box");
+    assert_eq!(
+        state
+            .blocking_lock()
+            .notes
+            .get("song-1")
+            .map(String::as_str),
+        Some("Great take")
     );
 }
 

@@ -20,6 +20,7 @@ use crate::ui::{Message, WinampPlayer};
 /// so the panel lands back on File info. The flag is layout-only and not
 /// persisted.
 pub(in crate::ui) fn toggle_note_edit(player: &mut WinampPlayer) -> Task<Message> {
+    player.note_edit_note = None;
     if player.note_edit_open {
         player.note_edit_open = false;
         return Task::none();
@@ -35,24 +36,33 @@ pub(in crate::ui) fn toggle_note_edit(player: &mut WinampPlayer) -> Task<Message
     focus_input(views::NOTE_EDIT_INPUT_ID)
 }
 
-/// A keystroke in the Edit note box: store the typed text. The box carries no
-/// inline note (the shared naming panel draws `note` only when a handler
-/// stored one), so there is nothing to clear.
+/// A keystroke in the Edit note box: store the typed text and clear the box's
+/// refusal note, so the next submit re-asks from a clean slate.
 pub(in crate::ui) fn note_edit_changed(player: &mut WinampPlayer, text: String) -> Task<Message> {
     player.note_edit_text = text;
+    player.note_edit_note = None;
     Task::none()
 }
 
 /// Enter or `Save` in the Edit note box: with the panel open, resolve the
 /// File info panel's track id, close the box (landing back on File info), and
-/// dispatch [`Message::SaveNote`] with the typed text. A track the panel can
-/// no longer resolve closes the box without writing; the user reopens it for
-/// whatever File info names next.
+/// dispatch [`Message::SaveNote`] with the typed text. A trimmed note carrying
+/// a `\n` or `\r` keeps the box open with [`views::NOTE_EDIT_LINE_BREAK_NOTE`]
+/// instead: the settings file stores each note on one `note-<id>=` row, and
+/// letting the writer flatten the break would make the saved note differ from
+/// the one this box accepted. A track the panel can no longer resolve closes
+/// the box without writing; the user reopens it for whatever File info names
+/// next.
 pub(in crate::ui) fn note_edit_submitted(player: &mut WinampPlayer) -> Task<Message> {
     if !player.note_edit_open {
         return Task::none();
     }
+    if player.note_edit_text.trim().contains(['\n', '\r']) {
+        player.note_edit_note = Some(views::NOTE_EDIT_LINE_BREAK_NOTE);
+        return Task::none();
+    }
     player.note_edit_open = false;
+    player.note_edit_note = None;
     let Some(id) = player.file_info_track_id() else {
         return Task::none();
     };

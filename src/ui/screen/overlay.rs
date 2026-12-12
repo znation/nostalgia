@@ -79,7 +79,7 @@ pub(super) fn apply_overlays<'a>(
         );
     }
     if player.note_edit_open && player.file_info_visible {
-        return views::view_note_edit_overlay(base, &player.note_edit_text);
+        return views::view_note_edit_overlay(base, &player.note_edit_text, player.note_edit_note);
     }
     if player.file_info_visible {
         return match player.file_info_track() {

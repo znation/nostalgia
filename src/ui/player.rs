@@ -415,6 +415,11 @@ pub(in crate::ui) struct WinampPlayer {
     /// note (an empty box when none is saved) each time it opens. Cleared
     /// when the File info panel closes; not persisted.
     pub(in crate::ui) note_edit_text: String,
+    /// Why the Edit note box kept itself open on its last submit — the
+    /// one-line note text a line break is refused with — or `None`. Set on a
+    /// refusal and cleared on opening, on each keystroke, and on every close,
+    /// like the other naming panels' refusal notes.
+    pub(in crate::ui) note_edit_note: Option<&'static str>,
     /// Whether the transient Jump to time panel is drawn over the normal-mode
     /// tree. `Message::ToggleJumpTime` flips it; it is closed at launch and
     /// deliberately not persisted. At most one of this,
@@ -908,6 +913,7 @@ impl WinampPlayer {
             file_info_visible: false,
             note_edit_open: false,
             note_edit_text: String::new(),
+            note_edit_note: None,
             jump_time_visible: false,
             jump_time_query: String::new(),
             jump_time_note: None,
@@ -985,6 +991,7 @@ impl WinampPlayer {
         self.file_info_visible = false;
         self.note_edit_open = false;
         self.note_edit_text.clear();
+        self.note_edit_note = None;
         self.jump_time_visible = false;
         self.save_preset_open = false;
         self.rename_preset_target = None;

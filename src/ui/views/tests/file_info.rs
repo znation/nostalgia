@@ -1,4 +1,4 @@
-use super::super::file_info::{ARTWORK_ID, ARTWORK_SIZE};
+use super::super::file_info::{ARTWORK_ID, ARTWORK_SIZE, NOTE_EDIT_LINE_BREAK_NOTE};
 use super::*;
 
 fn file_info_element(
@@ -329,7 +329,7 @@ fn file_info_overlay_draws_the_saved_note_and_omits_it_without_one() {
 #[test]
 fn note_edit_overlay_draws_its_heading_and_row() {
     let base: Element<'_, Message> = fill_base();
-    let mut element = super::super::view_note_edit_overlay(base, "Great take");
+    let mut element = super::super::view_note_edit_overlay(base, "Great take", None);
     let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
     let texts: Vec<String> = capture.texts().map(str::to_owned).collect();
     for expected in ["EDIT NOTE", "Save", "Close"] {
@@ -341,6 +341,21 @@ fn note_edit_overlay_draws_its_heading_and_row() {
     assert!(
         texts.iter().all(|text| text != "Delete"),
         "the Edit note panel must draw no Delete row: {texts:?}"
+    );
+}
+
+// A refused submit keeps the box open with its reason under the box, so the
+// panel says why the note was not saved.
+#[test]
+fn note_edit_overlay_draws_a_stored_refusal_note() {
+    let base: Element<'_, Message> = fill_base();
+    let mut element =
+        super::super::view_note_edit_overlay(base, "Great\ntake", Some(NOTE_EDIT_LINE_BREAK_NOTE));
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    let texts: Vec<String> = capture.texts().map(str::to_owned).collect();
+    assert!(
+        texts.iter().any(|text| text == NOTE_EDIT_LINE_BREAK_NOTE),
+        "the refused Edit note panel must draw its reason: {texts:?}"
     );
 }
 

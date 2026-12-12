@@ -52,6 +52,10 @@ const NOTES_LABEL: &str = "Notes: ";
 /// The Edit note box's widget id, so the panel can focus it on opening.
 pub const NOTE_EDIT_INPUT_ID: &str = "nostalgia-note-edit";
 
+/// The note the Edit note box shows for a note carrying a line break, which
+/// the settings file's one-row-per-note format cannot carry.
+pub const NOTE_EDIT_LINE_BREAK_NOTE: &str = "Use one line";
+
 /// The File info panel's cover-art widget id, so the view test can confirm the
 /// image element is laid out when a handle is available.
 pub const ARTWORK_ID: &str = "nostalgia-file-info-artwork";
@@ -78,18 +82,20 @@ const NOTE_EDIT_NAMING: NamingPanel = NamingPanel {
 };
 
 /// Stacks the transient Edit note naming panel over `base`, prefilled with
-/// `text`.
+/// `text` and showing `note` under the box when the handler stored a refusal.
 ///
 /// The panel is modal (see [`view_naming_panel`]): `Close` and the backdrop
 /// each publish [`Message::ToggleNoteEdit`] — the File info flag stays up
 /// underneath, so the panel lands back on File info — while `Save` and Enter
 /// in the box publish [`Message::NoteEditSubmitted`] (an empty text deletes
-/// the note). No state or playback is touched here.
+/// the note). A refused submit keeps the panel open and carries its reason in
+/// `note`. No state or playback is touched here.
 pub fn view_note_edit_overlay<'a>(
     base: Element<'a, Message>,
     text: &'a str,
+    note: Option<&'a str>,
 ) -> Element<'a, Message> {
-    view_naming_panel(NOTE_EDIT_NAMING, base, text, None)
+    view_naming_panel(NOTE_EDIT_NAMING, base, text, note)
 }
 
 /// Stacks the transient File info panel for `track` over `base`.
