@@ -3059,18 +3059,18 @@ directory the same way: when the socket sits beside the settings file, the liste
 before the first save, so an umask-default directory it created would leave the later
 save's owner-only guard refusing to write (`src/ipc/unix.rs`'s `bind` calls the same
 `create_owner_only_dir`; test `a_listener_created_socket_directory_is_owner_only` in
-`src/ipc/tests.rs`). The listener also applies the save's privacy check to an existing directory and
+`src/ipc/tests/socket_path.rs`). The listener also applies the save's privacy check to an existing directory and
 refuses to bind in one owned by another account or writable by group or other accounts, so
 another account cannot replace the socket path that `bind`'s path-based permission change follows
 or answer its clients
 (`settings_directory_is_private`; tests `a_listener_refuses_a_socket_directory_other_accounts_can_write`
 and `a_listener_refuses_a_socket_path_through_a_group_writable_ancestor`
-in `src/ipc/tests.rs`). It is stricter still about search permission: `bind` creates the socket with
+in `src/ipc/tests/socket_path.rs`). It is stricter still about search permission: `bind` creates the socket with
 the umask's mode and only then chmods it to `0600`, so a directory group or other accounts can
 search would let one of them connect during that window and keep the descriptor after the chmod.
 The listener therefore refuses a directory with any group or other execute bit as well
 (`socket_directory_is_private`; test
-`a_listener_refuses_a_socket_directory_other_accounts_can_search` in `src/ipc/tests.rs`). A
+`a_listener_refuses_a_socket_directory_other_accounts_can_search` in `src/ipc/tests/socket_path.rs`). A
 client applies the same directory rule before it connects
 (`trusted_socket_destination` in `src/ipc/unix.rs`), so a `--flag` invocation started with a
 different `XDG_RUNTIME_DIR` cannot hand its command to a socket another account bound at the same
@@ -3472,10 +3472,10 @@ arm those controls press.
 - `file_store_refuses_a_settings_path_through_a_group_writable_ancestor` (in `src/settings/file_store/tests.rs`)
 - `file_store_refuses_a_settings_link_into_a_group_writable_target_directory` (in `src/settings/file_store/tests.rs`)
 - `an_owner_created_directory_link_in_a_private_tree_is_still_private` (in `src/settings/file_store/tests.rs`)
-- `a_listener_created_socket_directory_is_owner_only` (in `src/ipc/tests.rs`)
-- `a_listener_refuses_a_socket_directory_other_accounts_can_write` (in `src/ipc/tests.rs`)
-- `a_listener_refuses_a_socket_directory_other_accounts_can_search` (in `src/ipc/tests.rs`)
-- `a_listener_refuses_a_socket_path_through_a_group_writable_ancestor` (in `src/ipc/tests.rs`)
+- `a_listener_created_socket_directory_is_owner_only` (in `src/ipc/tests/socket_path.rs`)
+- `a_listener_refuses_a_socket_directory_other_accounts_can_write` (in `src/ipc/tests/socket_path.rs`)
+- `a_listener_refuses_a_socket_directory_other_accounts_can_search` (in `src/ipc/tests/socket_path.rs`)
+- `a_listener_refuses_a_socket_path_through_a_group_writable_ancestor` (in `src/ipc/tests/socket_path.rs`)
 - `a_client_refuses_a_socket_in_a_directory_another_account_can_control` (in `src/ipc/tests.rs`)
 - `two_launches_replacing_the_same_stale_socket_leave_one_live_listener` (in `src/ipc/tests.rs`)
 - `file_store_still_saves_through_a_symlink_its_owner_created` (in `src/settings/file_store/tests.rs`)
