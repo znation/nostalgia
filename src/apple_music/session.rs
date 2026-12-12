@@ -164,7 +164,7 @@ impl AppleMusicService {
 
     /// Runs `authorize` for `developer_token` on this service and logs whether
     /// the session was stored — through the [`super::Reporter`] seam, so a test can
-    /// record the failure line a direct `eprintln!` would leave on stdout only.
+    /// record the failure line a direct `eprintln!` would leave on stderr only.
     /// The success progress line stays a plain `println!`: it is not a failure
     /// the seam exists for. A failed flow first retains `developer_token`
     /// through [`Self::retain_developer_token`], so the Preferences panel can
