@@ -588,7 +588,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             name,
             song_id,
             result,
-        } => handlers::save_list::saved_list_append_synced(&name, &song_id, result),
+        } => handlers::save_list::saved_list_append_synced(player, &name, &song_id, result),
         Message::SavedListCopyResynced {
             name,
             ids,

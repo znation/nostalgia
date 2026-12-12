@@ -145,18 +145,28 @@ pub(in crate::ui) fn append_into(
 }
 
 /// The mirrored append settled: on `Err` log the failure through
-/// [`append_failure_report`]; on either outcome change no player state and
-/// schedule nothing. The local append and the recorded remote id stand, and a
-/// success needs only the log line's absence.
+/// [`append_failure_report`] and replace the list's Apple Music copy through
+/// [`resync_saved_list_copy`]. The local append and panel close were committed
+/// before the request ran, so a failed addition would otherwise leave the
+/// remote copy permanently missing the song the local list already holds; the
+/// resync creates one copy from the stored ids and removes the old one through
+/// the same stale-reply guard a removal or reorder uses. A list deleted,
+/// renamed, or emptied since the request, an unmirrored list, and a signed-out
+/// player schedule nothing, and a success changes no state and schedules
+/// nothing.
 pub(in crate::ui) fn saved_list_append_synced(
+    player: &mut WinampPlayer,
     name: &str,
     song_id: &str,
     result: Result<(), AppleMusicError>,
 ) -> Task<Message> {
-    if let Err(err) = result {
-        eprintln!("{}", append_failure_report(name, song_id, &err));
+    match result {
+        Ok(()) => Task::none(),
+        Err(err) => {
+            eprintln!("{}", append_failure_report(name, song_id, &err));
+            resync_saved_list_copy(player, name)
+        }
     }
-    Task::none()
 }
 
 /// Formats the mirrored-append failure report: names the appended song, the

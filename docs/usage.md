@@ -359,7 +359,9 @@ playlist editor does; every other saved list is untouched and the panel closes. 
 shows `Use one line`, and a name no saved list carries shows `No such playlist`; each keeps the
 panel open and adds nothing. When you are signed in and the list has an Apple Music copy, the
 same append also adds the song to that playlist — without creating a second playlist, renaming
-it, or refetching anything; a failed addition is logged and leaves both copies as they were.
+it, or refetching anything; a failed addition is logged and the list's Apple Music copy is then
+replaced from its stored songs, so the two copies converge instead of the remote one staying
+without the appended song.
 Signed out, or for a list never saved to Apple Music, the append sends nothing, so that remote
 copy stays unchanged until the next save. The append refetches nothing, and the showing rows,
 selection, playback, and current view are untouched. `Close`, a click

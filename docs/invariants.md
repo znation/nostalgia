@@ -4740,12 +4740,16 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   `POST /me/library/playlists/{id}/tracks` whose body
   (`wire::add_playlist_tracks_body`) carries the one `songs` entry; the request is never
   retried, and `SavedListAppendSynced` reports its outcome through
-  `saved_list_append_synced`, which logs a failure with `append_failure_report` and changes no
-  state. A signed-out player or a list with no recorded id sends no Apple Music request and
-  schedules no sync task, so that remote copy waits for the next save. Either way the local
-  append and panel close are committed first and are never rolled back by a failed request,
-  and no browse fetch is scheduled; the shared persist sweep stores the changed
-  `user_playlist=` line. The showing rows, selection, playback, and current view are untouched.
+  `saved_list_append_synced`. A failure is logged with `append_failure_report` and then repairs
+  the half-done mirror: `resync_saved_list_copy` replaces the remote copy from the list's stored
+  ids through the same create-then-record-then-delete sequence and stale-reply guard a removal
+  or reorder uses, so the local copy the failed append already committed is not left missing
+  from Apple Music. A success changes no state and schedules nothing. A signed-out player or a
+  list with no recorded id sends no Apple Music request and schedules no sync task, so that
+  remote copy waits for the next save. Either way the local append and panel close are
+  committed first and are never rolled back by a failed request, and no browse fetch is
+  scheduled; the shared persist sweep stores the changed `user_playlist=` line. The showing
+  rows, selection, playback, and current view are untouched.
 - `delete_list_submitted` (the panel's `Delete` button) removes the saved list matching the
   trimmed typed name case-insensitively, exactly that entry in stored position, and persists via
   the shared persist sweep; it refuses like the save flow — an empty name shows `Type a name`, a
@@ -4948,6 +4952,7 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `a_signed_in_append_to_a_mirrored_list_posts_the_song` (in `src/ui/tests/save_list_tests.rs`)
 - `an_append_to_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
 - `append_failure_report_names_the_song_list_and_cause` (in `src/ui/tests/save_list_tests.rs`)
+- `a_failed_append_replaces_the_mirrored_lists_apple_music_copy` (in `src/ui/tests/save_list_tests.rs`)
 - `a_signed_in_rename_of_a_mirrored_list_renames_the_remote_playlist` (in `src/ui/tests/save_list_tests.rs`)
 - `a_rename_to_the_same_name_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
 - `a_rename_of_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
