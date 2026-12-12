@@ -388,6 +388,14 @@ pub(in crate::ui) struct WinampPlayer {
     /// the token the launch adopted; a finished `Sign in again` clears it so
     /// a fresh session is always saved. False at launch and never persisted.
     pub(in crate::ui) signed_out: bool,
+    /// Whether the save carrying the sign-out's token removal has been
+    /// confirmed written. The persist path flushes that one save before the
+    /// update returns, because the writer otherwise coalesces a burst for up
+    /// to 500 ms and a process killed in that window would leave the token in
+    /// the file. A failed flush leaves it false so the next changed save
+    /// retries; a finished `Sign in again` resets it. False at launch and
+    /// never persisted.
+    pub(in crate::ui) sign_out_saved: bool,
     /// Whether the normal-mode `NOSTALGIA EQUALIZER` band and equalizer panel
     /// are drawn. `Message::ToggleEqualizerPanel` flips it; it is open on a
     /// first launch and is saved and restored by `persist_settings_if_changed`
@@ -961,6 +969,7 @@ impl WinampPlayer {
             stop_after_current: false,
             sign_in_pending: false,
             signed_out: false,
+            sign_out_saved: false,
             eq_panel_visible: true,
             library_panel_visible: true,
             about_visible: false,

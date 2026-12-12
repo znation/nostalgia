@@ -266,6 +266,14 @@ impl WinampPlayer {
         snapshot.set_recently_played(recently_played);
         if let Some(store) = self.settings_store.as_deref() {
             store.save(&snapshot);
+            // A sign-out must not wait out the writer's coalescing window: a
+            // process killed before that write leaves the old token in the
+            // file, and the next launch signs the user back in. Flush just
+            // this one save, bounded; a failure is reported by the writer and
+            // leaves the latch false so a later changed save retries.
+            if self.signed_out && !self.sign_out_saved {
+                self.sign_out_saved = store.flush();
+            }
         }
         self.saved_settings = snapshot;
     }

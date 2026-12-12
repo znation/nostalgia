@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 
 use super::{
     BackgroundWriter, CoalesceWindow, SettingsWriter, writer_close_timeout_report,
-    writer_death_report, writer_save_panic_report, writer_spawn_failure_report,
+    writer_death_report, writer_flush_timeout_report, writer_save_panic_report,
+    writer_spawn_failure_report,
 };
 use crate::settings::Settings;
 
@@ -554,4 +555,81 @@ fn a_continuous_stream_of_saves_still_writes_periodically() {
         "a continuous stream must still write periodically, not only at shutdown"
     );
     drop(writer);
+}
+
+// Without a flush, a save sits in the mailbox until the coalescing window
+// ends (up to 500 ms in production). The sign-out flow asks for its token
+// removal to reach the file before the update returns, so the flush must end
+// that wait and confirm the write instead of returning while it is pending.
+#[test]
+fn a_flush_writes_the_pending_snapshot_before_the_coalesce_window_ends() {
+    let store = RecordingStore::default();
+    let writer = BackgroundWriter::with_spawn(
+        store.clone(),
+        CoalesceWindow {
+            quiet: Duration::from_secs(30),
+            longest: Duration::from_secs(30),
+        },
+        |work| crate::threads::spawn_named_joined("nostalgia-settings-writer", work),
+    );
+    let settings = with_volume(0.8);
+    writer.save(&settings);
+    assert!(
+        store.snapshots().is_empty(),
+        "the write must still be inside a 30s coalescing window"
+    );
+
+    assert!(
+        writer.flush(),
+        "a flush must confirm that the pending snapshot reached the store"
+    );
+    assert_eq!(store.snapshots(), vec![settings]);
+}
+
+// A save can wedge in the worker (an fsync on a hung network mount). A flush
+// must not wait forever for it, and must not report durability it could not
+// confirm: it returns `false` at its bound, leaving the caller's latch unset.
+#[test]
+fn a_flush_past_a_wedged_save_returns_false_at_its_bound() {
+    let gate = Gate::default();
+    let store = RecordingStore {
+        gate: Some(gate.clone()),
+        ..RecordingStore::default()
+    };
+    let mut writer = BackgroundWriter::new(store.clone());
+    writer.flush_wait = Duration::from_millis(100);
+    writer.save(&with_volume(0.1));
+    gate.wait_until_entered();
+
+    let started = Instant::now();
+    let flushed = writer.flush();
+    let elapsed = started.elapsed();
+    // Release the worker either way, so the test does not leave it blocked.
+    gate.release();
+
+    assert!(!flushed, "a flush must not claim a wedged save is durable");
+    assert!(
+        elapsed >= Duration::from_millis(100),
+        "the flush must actually wait out its bound, took {elapsed:?}"
+    );
+    assert!(
+        elapsed < Duration::from_secs(5),
+        "the flush must return at its bound rather than waiting out the save, took {elapsed:?}"
+    );
+}
+
+// The report for a flush that gave up names the wait and the possible loss, so
+// a save that asked for durability is diagnosable instead of silently assumed
+// written.
+#[test]
+fn the_writer_flush_timeout_report_names_the_wait_and_the_possible_loss() {
+    let report = writer_flush_timeout_report(Duration::from_secs(5));
+    assert!(
+        report.contains("5s"),
+        "the report names the bound: {report}"
+    );
+    assert!(
+        report.contains("may not have been written"),
+        "the report names the possible loss: {report}"
+    );
 }

@@ -178,6 +178,7 @@ pub(in crate::ui) fn sign_out(player: &mut WinampPlayer) -> Task<Message> {
     player.saved_playlist_remotes.clear();
     player.browse_cache.clear();
     player.signed_out = true;
+    player.sign_out_saved = false;
     player.preferences_note = Some(PREFERENCES_SIGNED_OUT_NOTE.to_string());
     super::browse::lists::reload_library(player)
 }

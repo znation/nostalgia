@@ -70,6 +70,48 @@ fn preferences_sign_out_clears_the_session_and_the_saved_token() {
     );
 }
 
+// The writer coalesces a burst of saves for up to 500 ms, so a process killed
+// right after a sign-out would leave the old token in the settings file and
+// the next launch would sign the user back in. The sign-out's save is flushed
+// before the update returns, and only that one save: later changed saves are
+// not made to wait on the filesystem.
+#[test]
+fn sign_out_flushes_its_save_so_a_kill_cannot_keep_the_token() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player
+        .apple_music_service
+        .seed_session("ey1.dev.ey", "ey1.user.ey")
+        .unwrap();
+    player.adopt_saved_settings(Settings::from_text("music_kit_user_token=ey1.adopted.ey\n"));
+    let _ = update(&mut player, Message::TogglePreferences);
+
+    let _ = update(&mut player, Message::SignOut);
+
+    assert_eq!(
+        store.flush_count(),
+        1,
+        "the sign-out save must be flushed before the update returns"
+    );
+    assert!(
+        player.sign_out_saved,
+        "a confirmed flush must mark the sign-out durable"
+    );
+    assert_eq!(
+        store.snapshots().last().unwrap().music_kit_user_token(),
+        None,
+        "the flushed snapshot must carry no token"
+    );
+
+    let _ = update(&mut player, Message::ToggleTimeDisplay);
+    assert_eq!(
+        store.flush_count(),
+        1,
+        "only the sign-out save needs the bounded flush"
+    );
+}
+
 // A saved token this run adopted is kept on every save until the panel's
 // `Sign out` row is pressed.
 #[test]

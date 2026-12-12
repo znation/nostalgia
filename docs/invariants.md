@@ -2936,7 +2936,11 @@ per change, and dropping the writer flushes the pending snapshot at once without
 (`a_settling_burst_stays_queued_until_the_window_ends`, `a_lone_save_is_written_without_dropping_the_writer`,
 `a_burst_of_saves_collapses_to_the_latest_snapshot`, and
 `a_continuous_stream_of_saves_still_writes_periodically` in `src/settings/writer/tests.rs`), so intermediate
-snapshots may be skipped and only the newest written. An update that leaves the snapshot
+snapshots may be skipped and only the newest written. One save skips that wait: the save
+carrying a sign-out's token removal calls the writer's bounded `flush`, which writes the pending
+snapshot at once and returns only after it reached the store (or after the bound expires, reported
+by `writer_flush_timeout_report` and treated as not written), so a process killed before the burst
+window ends cannot leave the signed-in token in the file. An update that leaves the snapshot
 unchanged writes nothing. Reads and writes go through the state's clamped
 setters, so out-of-range values from a file cannot push shared state outside its documented ranges.
 The path is `NOSTALGIA_SETTINGS_PATH` when set and non-empty, else an absolute `$XDG_CONFIG_HOME`'s
@@ -3570,6 +3574,9 @@ arm those controls press.
 - `the_writer_death_report_names_the_fallback` (in `src/settings/writer/tests.rs`)
 - `a_wedged_save_does_not_hold_up_shutdown` (in `src/settings/writer/tests.rs`)
 - `the_writer_close_timeout_report_names_the_wait_and_the_possible_loss` (in `src/settings/writer/tests.rs`)
+- `a_flush_writes_the_pending_snapshot_before_the_coalesce_window_ends` (in `src/settings/writer/tests.rs`)
+- `a_flush_past_a_wedged_save_returns_false_at_its_bound` (in `src/settings/writer/tests.rs`)
+- `the_writer_flush_timeout_report_names_the_wait_and_the_possible_loss` (in `src/settings/writer/tests.rs`)
 - `a_changed_setting_is_saved_once_and_unchanged_updates_are_not` (in `src/ui/tests/save_point_tests.rs`)
 - `repeat_and_equalizer_changes_reach_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
 - `toggle_time_display_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
@@ -8527,7 +8534,10 @@ while an `Err` reply keeps the `Sign in` row, and a stored session's token wins 
 copy on a retry. The retained token is an in-memory copy only — never written to the settings
 file, never logged — so a relaunch after a sign-out or a failed launch sign-in still starts on
 the sample library with no saved token. A run that never presses the row keeps saving the
-adopted token.
+adopted token. The press's own save does not wait out the settings writer's coalescing window: the
+persist path flushes it before the update returns, so a crash or kill immediately after the press
+cannot leave the token in the file for the next launch to adopt. A failed flush is reported and
+leaves [`WinampPlayer::sign_out_saved`] false, so the next changed save tries again.
 
 **Enforced by.** `AppleMusicService::sign_out`, `sign_in_again_with`,
 `retain_developer_token`, `has_retained_developer_token`, `sign_in`'s failure arm, and the
@@ -8547,6 +8557,7 @@ adopted token.
 - `sign_out_clears_the_session_and_its_saved_token` (in `src/apple_music/tests/threads_and_session.rs`)
 - `sign_out_before_a_session_and_a_later_seed_still_works` (in `src/apple_music/tests/threads_and_session.rs`)
 - `preferences_sign_out_clears_the_session_and_the_saved_token` (in `src/ui/tests/preferences_sign_out_tests.rs`)
+- `sign_out_flushes_its_save_so_a_kill_cannot_keep_the_token` (in `src/ui/tests/preferences_sign_out_tests.rs`)
 - `an_adopted_token_survives_saves_without_a_sign_out` (in `src/ui/tests/preferences_sign_out_tests.rs`)
 - `sign_out_with_the_panel_closed_or_a_sign_in_pending_is_a_noop` (in `src/ui/tests/preferences_sign_out_tests.rs`)
 - `sign_in_again_after_sign_out_repeats_the_retained_developer_token` (in `src/apple_music/tests/threads_and_session.rs`)

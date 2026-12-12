@@ -34,6 +34,15 @@ const WRITER_THREAD_NAME: &str = "nostalgia-settings-writer";
 /// so a healthy but slow save still finishes.
 const WRITER_CLOSE_WAIT: Duration = Duration::from_secs(5);
 
+/// How long a durable flush waits for the pending snapshot to reach the store.
+///
+/// A sign-out asks for the save that removes the token to be written before
+/// the update returns, so a process killed before the writer's coalescing
+/// window ends cannot leave the token in the file. The wait is bounded like
+/// the drop's: a save wedged on a hung filesystem is reported and the flush
+/// fails rather than blocking the UI thread forever.
+const WRITER_FLUSH_WAIT: Duration = Duration::from_secs(5);
+
 /// How long the writer waits for a burst of saves to go quiet before it
 /// writes the newest one.
 ///
@@ -118,6 +127,10 @@ pub struct BackgroundWriter<W: SettingsWriter + Clone> {
     /// the production deadline; the field is private, so only this module sets
     /// it.
     close_wait: Duration,
+    /// How long [`SettingsWriter::flush`] waits for the pending snapshot,
+    /// normally [`WRITER_FLUSH_WAIT`]. A test lowers it for the same reason as
+    /// `close_wait`.
+    flush_wait: Duration,
 }
 
 impl<W: SettingsWriter + Clone + 'static> BackgroundWriter<W> {
@@ -153,6 +166,7 @@ impl<W: SettingsWriter + Clone + 'static> BackgroundWriter<W> {
                 // Nothing to report yet: the worker is running.
                 reported: AtomicBool::new(false),
                 close_wait: WRITER_CLOSE_WAIT,
+                flush_wait: WRITER_FLUSH_WAIT,
             },
             Err(error) => {
                 eprintln!("{}", writer_spawn_failure_report(&error));
@@ -163,6 +177,7 @@ impl<W: SettingsWriter + Clone + 'static> BackgroundWriter<W> {
                     // `new` reported this loss already, so `save` stays quiet.
                     reported: AtomicBool::new(true),
                     close_wait: WRITER_CLOSE_WAIT,
+                    flush_wait: WRITER_FLUSH_WAIT,
                 }
             }
         }
@@ -194,6 +209,75 @@ impl<W: SettingsWriter + Clone> BackgroundWriter<W> {
     }
 }
 
+impl<W: SettingsWriter + Clone> BackgroundWriter<W> {
+    /// Writes the pending snapshot now instead of waiting out the coalescing
+    /// window, then waits up to [`Self::flush_wait`] for the newest save
+    /// called before it (and any write already in flight) to finish. `true`
+    /// means that save reached the store, either directly or as the content
+    /// of a newer successful write. A panicking write for that save, a
+    /// snapshot lost inside a dead worker's save, or an expired bound returns
+    /// `false`, and a failed wait is reported rather than turned into a
+    /// silent success.
+    fn flush_within(&self, wait: Duration) -> bool {
+        let deadline = Instant::now() + wait;
+        let mut slot = self.mailbox.lock();
+        // The newest save called before this flush is the one it must wait
+        // for: either still in the mailbox, or already taken by the worker
+        // and in flight. A save whose write panicked before this leaves
+        // `last_panicked_id` naming it, so an idle mailbox still reports that
+        // loss instead of claiming durability.
+        let target = slot.pending_id.or(slot.in_progress_id).or_else(|| {
+            (slot.last_panicked_id == Some(slot.written_id)).then_some(slot.written_id)
+        });
+        let Some(target) = target else {
+            return true;
+        };
+        slot.flush_urgent = true;
+        self.mailbox.ready.notify_all();
+        loop {
+            if slot.written_id >= target {
+                slot.flush_urgent = false;
+                // A newer snapshot that reached the store supersedes this
+                // one's content, so a panic on an older id no longer counts.
+                return slot.last_panicked_id != Some(target);
+            }
+            // A worker that died with a save in flight or a snapshot still
+            // queued cannot confirm either. Write the pending snapshot here,
+            // as `save` does for a dead worker, so the sign-out still reaches
+            // the file; a snapshot lost inside the dead worker's save is
+            // reported as not durable.
+            if !self.worker_running() {
+                let pending = slot.latest.take();
+                slot.pending_id = None;
+                slot.flush_urgent = false;
+                let lost_in_flight = slot.in_progress_id.take().is_some();
+                drop(slot);
+                if let Some(settings) = pending {
+                    self.store.save(&settings);
+                    return true;
+                }
+                if lost_in_flight {
+                    eprintln!("{}", writer_flush_timeout_report(wait));
+                }
+                return !lost_in_flight;
+            }
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                slot.flush_urgent = false;
+                drop(slot);
+                eprintln!("{}", writer_flush_timeout_report(wait));
+                return false;
+            }
+            let (next, _) = self
+                .mailbox
+                .ready
+                .wait_timeout(slot, remaining)
+                .unwrap_or_else(PoisonError::into_inner);
+            slot = next;
+        }
+    }
+}
+
 impl<W: SettingsWriter + Clone> SettingsWriter for BackgroundWriter<W> {
     fn save(&self, settings: &Settings) {
         if !self.worker_running() {
@@ -202,9 +286,15 @@ impl<W: SettingsWriter + Clone> SettingsWriter for BackgroundWriter<W> {
         }
         {
             let mut slot = self.mailbox.lock();
+            slot.next_save_id += 1;
+            slot.pending_id = Some(slot.next_save_id);
             slot.latest = Some(settings.clone());
         }
         self.mailbox.ready.notify_one();
+    }
+
+    fn flush(&self) -> bool {
+        self.flush_within(self.flush_wait)
     }
 }
 
@@ -268,6 +358,16 @@ pub(super) fn writer_close_timeout_report(wait: Duration) -> String {
     )
 }
 
+/// The line for a flush whose save was still running at its bound: it names
+/// the wait and the possible loss, so a save that asked for durability is not
+/// silently treated as written.
+pub(super) fn writer_flush_timeout_report(wait: Duration) -> String {
+    format!(
+        "nostalgia: the settings save did not finish within {wait:?}; the change it carried \
+         may not have been written"
+    )
+}
+
 /// The line for a settings save that panicked on the worker thread: names
 /// the possible loss and says the writer continues, so a contained panic is
 /// not mistaken for a dead writer whose later saves run on the caller.
@@ -304,6 +404,23 @@ impl Mailbox {
 struct Slot {
     latest: Option<Settings>,
     closed: bool,
+    /// A flush asked for the pending snapshot to skip the rest of the
+    /// coalescing window.
+    flush_urgent: bool,
+    /// The id of the save sitting in `latest`, or `None` when the mailbox is
+    /// empty. Ids increase with every queued save, so a flush can name the
+    /// newest save it must wait for even when coalescing skipped older ones.
+    pending_id: Option<u64>,
+    /// The id of the save the worker has taken and is writing now, if any. A
+    /// flush waits for this write too, not only for a snapshot still queued.
+    in_progress_id: Option<u64>,
+    /// The id the next queued save gets.
+    next_save_id: u64,
+    /// The newest save id the worker has finished attempting to write.
+    written_id: u64,
+    /// The id of the last attempted write when it panicked, or `None` when it
+    /// succeeded. A flush for that id reports failure instead of durability.
+    last_panicked_id: Option<u64>,
 }
 
 /// Writes each snapshot the mailbox holds, skipping any a newer save
@@ -320,10 +437,28 @@ fn persist_forever<W: SettingsWriter>(mailbox: &Mailbox, store: &W, coalesce: Co
     while let Some(settings) = next_snapshot(mailbox, coalesce) {
         let outcome =
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| store.save(&settings)));
+        {
+            let mut slot = mailbox.lock();
+            let written = slot.in_progress_id.take().unwrap_or(slot.written_id);
+            slot.written_id = written;
+            slot.last_panicked_id = outcome.is_err().then_some(written);
+            mailbox.ready.notify_all();
+        }
         if outcome.is_err() {
             eprintln!("{}", writer_save_panic_report());
         }
     }
+}
+
+/// Takes the newest pending snapshot for the worker to write, recording that
+/// a write is now in progress and ending a flush's urgency with it.
+fn take_latest(slot: &mut Slot) -> Option<Settings> {
+    let settings = slot.latest.take();
+    if settings.is_some() {
+        slot.flush_urgent = false;
+        slot.in_progress_id = slot.pending_id.take();
+    }
+    settings
 }
 
 /// Takes the newest snapshot the mailbox holds, waiting on its condvar for
@@ -347,7 +482,7 @@ fn next_snapshot(mailbox: &Mailbox, coalesce: CoalesceWindow) -> Option<Settings
         // A pending snapshot is written even when the writer was dropped: the
         // drop only says no more will arrive.
         if slot.closed {
-            return slot.latest.take();
+            return take_latest(&mut slot);
         }
         if slot.latest.is_none() {
             slot = mailbox
@@ -356,11 +491,16 @@ fn next_snapshot(mailbox: &Mailbox, coalesce: CoalesceWindow) -> Option<Settings
                 .unwrap_or_else(PoisonError::into_inner);
             continue;
         }
+        // A flush asked for this snapshot now, so the quiet window does not
+        // apply; the worker writes it on the next turn.
+        if slot.flush_urgent {
+            return take_latest(&mut slot);
+        }
         let longest = *longest_wait.get_or_insert_with(|| Instant::now() + coalesce.longest);
         let now = Instant::now();
         let wake = (now + coalesce.quiet).min(longest);
         if now >= wake {
-            return slot.latest.take();
+            return take_latest(&mut slot);
         }
         let (next, timeout) = mailbox
             .ready
@@ -371,7 +511,7 @@ fn next_snapshot(mailbox: &Mailbox, coalesce: CoalesceWindow) -> Option<Settings
         // window; a timeout is the window ending, so the newest pending
         // snapshot is written.
         if timeout.timed_out() {
-            return slot.latest.take();
+            return take_latest(&mut slot);
         }
     }
 }

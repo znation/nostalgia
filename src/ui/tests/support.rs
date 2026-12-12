@@ -441,6 +441,7 @@ pub(super) fn assert_message_clamps(
 #[derive(Clone, Default)]
 pub(super) struct MemorySettingsStore {
     saved: Arc<std::sync::Mutex<Vec<Settings>>>,
+    flushes: Arc<std::sync::Mutex<usize>>,
 }
 
 impl MemorySettingsStore {
@@ -448,11 +449,21 @@ impl MemorySettingsStore {
     pub(super) fn snapshots(&self) -> Vec<Settings> {
         self.saved.lock().unwrap().clone()
     }
+
+    /// How many times the save path asked for a durable flush.
+    pub(super) fn flush_count(&self) -> usize {
+        *self.flushes.lock().unwrap()
+    }
 }
 
 impl SettingsWriter for MemorySettingsStore {
     fn save(&self, settings: &Settings) {
         self.saved.lock().unwrap().push(settings.clone());
+    }
+
+    fn flush(&self) -> bool {
+        *self.flushes.lock().unwrap() += 1;
+        true
     }
 }
 

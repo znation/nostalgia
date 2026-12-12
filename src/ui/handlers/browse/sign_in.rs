@@ -82,6 +82,7 @@ pub(in crate::ui) fn sign_in_again_finished(
             // A fresh session is always saved, even if this run signed out
             // before re-authenticating; the signed-out note no longer applies.
             player.signed_out = false;
+            player.sign_out_saved = false;
             player.preferences_note = None;
             // The press-time clear runs before the browser flow, but the old
             // session stays stored while the flow waits, so a fetch can still
