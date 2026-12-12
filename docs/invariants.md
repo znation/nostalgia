@@ -7663,6 +7663,7 @@ the waiting queries while dropping deferred plays.
 **Pinned by.**
 - `a_stop_is_served_during_a_play_download` (in `src/audio/tests/worker.rs`)
 - `a_device_switch_during_a_play_download_keeps_the_pending_selection` (in `src/audio/tests/worker.rs`)
+- `a_play_behind_a_deferred_query_waits_for_the_pending_download` (in `src/audio/tests/worker.rs`)
 - `controls_sent_during_a_play_download_reach_the_sounding_player` (in `src/audio/tests/worker.rs`)
 - `a_preview_superseded_during_its_download_is_not_installed` (in `src/audio/tests/worker.rs`)
 - `a_preview_superseded_by_stop_during_its_download_is_not_installed` (in `src/audio/tests/worker.rs`)

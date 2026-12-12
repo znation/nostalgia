@@ -1092,6 +1092,98 @@ fn a_device_switch_during_a_play_download_keeps_the_pending_selection() {
     );
 }
 
+// A Play that arrives while a player query is already waiting for the
+// pending selection must be held behind that query: the query describes the
+// selection downloading now, so the download finishes and the query is
+// answered against it before the newer selection starts. This pins the
+// `pending_play.is_some() && deferred.iter().any(observes_player)` hold in
+// `Command::Play`, named in docs/invariants.md's Play download section;
+// without it the newer selection drops the pending download, so its player
+// never installs and the query answers against the newer player instead.
+#[test]
+fn a_play_behind_a_deferred_query_waits_for_the_pending_download() {
+    let (sender, receiver) = mpsc::channel();
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    // Give each installed player a position of its own, so the deferred
+    // query's reply says which player answered it.
+    let next_position = Arc::new(Mutex::new(10_u64));
+    let create_player = move || {
+        let player = RecordingPlayer::default();
+        *player.position.lock().unwrap() = Duration::from_secs(*next_position.lock().unwrap());
+        *next_position.lock().unwrap() += 1;
+        recorded.lock().unwrap().push(player.clone());
+        player
+    };
+    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&fetched);
+    let (download_started, starts) = mpsc::channel();
+    let (release_download, releases) = mpsc::channel::<()>();
+    let download_started = Arc::new(Mutex::new(download_started));
+    let releases = Arc::new(Mutex::new(releases));
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        seen.lock().unwrap().push(url.to_string());
+        if url == "B" {
+            let _ = download_started.lock().unwrap().send(());
+            let _ = releases.lock().unwrap().recv();
+        }
+        Ok(())
+    };
+    let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    let (a_reply, a_replies) = mpsc::channel();
+    sender.send(Command::Position(a_reply)).unwrap();
+    assert_eq!(
+        a_replies.recv_timeout(Duration::from_secs(5)).unwrap(),
+        Some(Duration::from_secs(10)),
+        "A must install before B's download starts"
+    );
+
+    sender.send(Command::Play("B".to_string())).unwrap();
+    starts
+        .recv_timeout(Duration::from_secs(5))
+        .expect("B's download must start");
+
+    // The query waits for B's player, and C arrives behind it: C must not
+    // cancel B's download, or the query would answer against C.
+    let (b_reply, b_replies) = mpsc::channel();
+    sender.send(Command::Position(b_reply)).unwrap();
+    sender.send(Command::Play("C".to_string())).unwrap();
+
+    release_download.send(()).unwrap();
+    assert_eq!(
+        b_replies.recv_timeout(Duration::from_secs(5)).unwrap(),
+        Some(Duration::from_secs(11)),
+        "the deferred query must be answered against the pending B player"
+    );
+
+    drop(sender);
+    worker.join().unwrap();
+
+    assert_eq!(
+        fetched.lock().unwrap().as_slice(),
+        ["A", "B", "C"],
+        "both committed selections download once"
+    );
+    let players = players.lock().unwrap();
+    assert_eq!(
+        players.len(),
+        3,
+        "B installs despite C waiting, then C installs a fresh player"
+    );
+    assert_eq!(
+        players[1].appended.load(Ordering::SeqCst),
+        1,
+        "B's downloaded preview must be appended to its player"
+    );
+    assert_eq!(
+        players[2].appended.load(Ordering::SeqCst),
+        1,
+        "C must start only after B's query is answered"
+    );
+}
+
 // The supersession check above names `Command::Stop` as well as
 // `Command::Play`: a Stop that arrives while a Play is downloading means
 // the user has already silenced playback, so installing the
