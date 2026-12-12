@@ -37,6 +37,12 @@ fn artists() -> Vec<Artist> {
     vec![sample_artist()]
 }
 
+fn age_file(path: &Path, seconds: u64) {
+    let file = std::fs::File::options().write(true).open(path).unwrap();
+    file.set_modified(SystemTime::now() - std::time::Duration::from_secs(seconds))
+        .unwrap();
+}
+
 // `Artist::album_count` is derived display data serde skips, so a cached
 // row reads back with it zeroed: the cache keeps the library's shape, and
 // the serving handler recomposes the labels from that shape.
@@ -486,6 +492,39 @@ fn a_first_launch_cache_write_creates_the_settings_tree_owner_only() {
             "group/world bits set on {component}: {mode:o}"
         );
     }
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A cache write killed between staging and its rename leaves its hidden
+// sibling behind. The next write sweeps that debris once it is old enough,
+// while leaving a fresh temp (which may belong to a write still in flight)
+// and another file's temp alone.
+#[test]
+fn a_cache_write_sweeps_a_stale_temp_left_by_a_killed_write() {
+    let root = scratch_dir("stale-temp");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    let stale = root.join(format!(".{CACHE_FILE_NAME}.tmp-999999-0"));
+    let fresh = root.join(format!(".{CACHE_FILE_NAME}.tmp-999999-1"));
+    let unrelated = root.join(".other.json.tmp-999999-0");
+    std::fs::write(&stale, "partial").unwrap();
+    std::fs::write(&fresh, "in flight").unwrap();
+    std::fs::write(&unrelated, "other file's temp").unwrap();
+    age_file(&stale, 1200);
+
+    cache.write_level(LEVEL_ARTISTS, &artists());
+
+    assert!(
+        !stale.exists(),
+        "a cache write must sweep the stale temp a killed write left"
+    );
+    assert!(
+        fresh.exists(),
+        "a fresh temp may belong to an in-flight write"
+    );
+    assert!(
+        unrelated.exists(),
+        "another file's temp is not the cache's to remove"
+    );
     std::fs::remove_dir_all(&root).unwrap();
 }
 

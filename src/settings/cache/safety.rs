@@ -6,6 +6,7 @@
 use std::io;
 use std::path::Path;
 
+use super::super::atomic_write::sweep_stale_temporaries;
 use super::reports::{foreign_cache_symlink_report, unsafe_cache_dir_report};
 
 /// Applies the write path's directory and link guards before anything is
@@ -13,7 +14,8 @@ use super::reports::{foreign_cache_symlink_report, unsafe_cache_dir_report};
 /// directory writable by group or other accounts, and refuses a
 /// `browse-cache.json` symlink owned by another account. Returns `Ok(false)`
 /// when a guard refused the write (after reporting it) and the caller must
-/// stop.
+/// stop. Once the location passes, it also sweeps stale staging temps a
+/// killed cache write left behind.
 ///
 /// The cache write also applies the settings save's two link guards before
 /// staging anything. A group- or world-writable directory can hold a
@@ -27,7 +29,16 @@ pub(super) fn prepare_cache_write(path: &Path) -> io::Result<bool> {
         return Ok(true);
     };
     crate::settings::file_store::create_owner_only_dir(dir)?;
-    cache_location_is_safe(path)
+    let safe = cache_location_is_safe(path)?;
+    if safe {
+        // A cache write killed before its rename leaves its hidden staging
+        // sibling behind, and no load sweeps it (unlike the settings save's
+        // load). Sweep only once the location is safe, and only temps old
+        // enough not to belong to a write still in flight, so a crash cannot
+        // accumulate multi-megabyte siblings across launches.
+        sweep_stale_temporaries(path);
+    }
+    Ok(safe)
 }
 
 /// Applies the settings save's directory and link guards to a cache path:

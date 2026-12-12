@@ -428,6 +428,11 @@ writable target directory is refused with the directory report, and a foreign li
 the chain or an uninspectable target directory is refused with the OS-level cause
 (`settings_link_target_directory_if_unsafe`, shared with the settings save; test
 `a_cache_link_into_a_group_writable_target_directory_is_refused` in
+`src/settings/cache/tests.rs`). Once the location passes those guards, the write sweeps the
+hidden staging siblings a killed cache write left behind — only this cache file's own temp prefix,
+only once they are older than the settings save's stale-temp age, so a write still in flight in
+another process is left alone (`sweep_stale_temporaries`, shared with the settings save; test
+`a_cache_write_sweeps_a_stale_temp_left_by_a_killed_write` in
 `src/settings/cache/tests.rs`). A write that would publish a merged file larger than the same 16 MiB read cap is refused
 before the write: the previously cached text for that level is put back in the in-memory
 snapshot, the file is left untouched, and the skip is reported with the level, the size it would
@@ -483,6 +488,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `cache_oversized_write_report_names_the_size_the_cap_and_the_loss` (in `src/settings/cache/tests.rs`)
 - `read_level_refuses_a_non_regular_cache_file_without_blocking` (in `src/settings/cache/tests.rs`)
 - `a_first_launch_cache_write_creates_the_settings_tree_owner_only` (in `src/settings/cache/tests.rs`)
+- `a_cache_write_sweeps_a_stale_temp_left_by_a_killed_write` (in `src/settings/cache/tests.rs`)
 - `a_group_writable_settings_directory_refuses_a_planted_cache_symlink` (in `src/settings/cache/tests.rs`)
 - `a_group_writable_settings_directory_refuses_a_planted_cache_symlink_on_read` (in `src/settings/cache/tests.rs`)
 - `a_cache_symlink_its_owner_created_in_a_private_directory_is_still_followed` (in `src/settings/cache/tests.rs`)
