@@ -2,8 +2,9 @@
 //! file back into a snapshot, key by key, with a bad line skipped so the
 //! setting keeps its default or the value an earlier line set. The other
 //! direction — rendering a snapshot for the file — lives
-//! in `encode`, each key's parse rule in `keys`, and the stderr report
-//! wording in `reports`.
+//! in `encode`, the rules for the keys whose line carries more than one piece
+//! (custom presets, saved lists, recently played, resume positions, presets,
+//! band indexes) in `keys`, and the stderr report wording in `reports`.
 
 use super::library_view::LibraryView;
 use super::visualizer_mode::VisualizerMode;

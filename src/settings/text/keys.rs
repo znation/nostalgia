@@ -1,5 +1,7 @@
-//! The parse rule each recognized `key=value` line follows: one method per
-//! key or key family, dispatched by [`Settings::from_text_with_reports`].
+//! The parse rules for the keys whose line carries more than one piece — one
+//! method per such key or key family, dispatched by
+//! [`Settings::from_text_with_reports`], which parses the plain scalar keys
+//! itself.
 
 use std::sync::Arc;
 
