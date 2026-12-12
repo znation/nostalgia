@@ -44,6 +44,36 @@ async fn play_url_rollback_leaves_a_newer_plays_flag_alone() {
     assert_eq!(calls.get(), 2);
 }
 
+// Like a track play, a URL play reply can complete after a newer one has
+// already committed. The guard runs under the transport and state locks
+// before anything is written, so a superseded reply must leave the newer
+// URL as the current track and must not start the older one alongside it.
+#[tokio::test]
+async fn a_superseded_url_play_leaves_the_newer_url_in_place() {
+    let (service, state, recording) = recording_service();
+    let newer = "https://example.test/newer.mp3";
+    let older = "https://example.test/older.mp3";
+
+    service.play_url(newer, || true).await.unwrap();
+    service
+        .play_url(older, || false)
+        .await
+        .expect("a superseded reply reports success without playing");
+
+    assert_playback_state(&state, Some(&format!("url:{newer}")), true).await;
+    assert_eq!(
+        recording.calls(),
+        vec![
+            AudioCall::SetVolume(0.5),
+            AudioCall::SetBalance(0.0),
+            AudioCall::SetEqualizer(EqSnapshot::default()),
+            AudioCall::Play(newer.to_string()),
+        ],
+        "the older URL must not reach the backend"
+    );
+    assert!(service.has_remembered_preview());
+}
+
 // `play_url` starts the backend as `set_volume -> set_balance ->
 // set_equalizer -> play`, at the sliders' values. A backend that cannot set
 // the gain must stop the chain before it starts the URL, or the stream would
