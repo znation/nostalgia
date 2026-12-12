@@ -823,6 +823,16 @@ pub(crate) enum Message {
     // library. Saving the same name (any case) again replaces that list's
     // ids in place.
     SaveListSubmitted,
+    // A remote-control `save-list-as` command: saves the showing song list's
+    // ids, in showing order, under the given name exactly as the Save list
+    // panel's `Save` button does — replacing a matching saved list in place
+    // or appending a new one, and offering it to Apple Music when signed in.
+    // It never opens or closes the Save list panel and leaves its typed name
+    // and rename target alone; a signed-in sync may set the panel's note line
+    // and sync epoch. A blank, colon-bearing, or line-break name, and any
+    // view but the shared Songs, flat All Songs, or flat Recently Played
+    // list, or an empty, loading, or failed one, is a no-op.
+    SaveListAsRemote(String),
     // Enter or the rename panel's `Save` button: renames the saved song list
     // the panel was opened on to the trimmed typed name, keeping its song ids
     // and stored position and updating its showing Playlists row. Refuses an

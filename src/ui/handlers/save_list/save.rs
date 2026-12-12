@@ -91,6 +91,33 @@ pub(in crate::ui) fn save_list_submitted(player: &mut WinampPlayer) -> Task<Mess
     else {
         return Task::none();
     };
+    let Some(_songs) = saveable_songs(player) else {
+        return Task::none();
+    };
+    let name = name.to_string();
+    let signed_out = player.apple_music_service.session().is_none();
+    let task = commit_showing_list(player, &name);
+    if signed_out {
+        player.save_list_open = false;
+        player.save_list_note = None;
+    }
+    task
+}
+
+/// The commit half the Save list panel and the remote `save-list-as` command
+/// share: store the showing song list's ids, in showing order, under `name`.
+/// An existing save whose name matches ignoring ASCII case is replaced in
+/// place — keeping its stored name, position, and Apple Music id — otherwise
+/// the list pushes onto the end. The Playlists view may be a cached parent
+/// list the user returns to with Back, which does not refetch, so its sentinel
+/// rows update now.
+///
+/// A signed-out player has no library to write to: the local save ends here
+/// and no request is issued. A signed-in player also offers the list to the
+/// user's Apple Music library (see [`sync_into`]), setting the panel's note
+/// line and bumping its sync epoch exactly as a panel save does; the local
+/// save has already committed either way.
+fn commit_showing_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
     let Some(songs) = saveable_songs(player) else {
         return Task::none();
     };
@@ -105,8 +132,6 @@ pub(in crate::ui) fn save_list_submitted(player: &mut WinampPlayer) -> Task<Mess
     }
     let service = player.apple_music_service.clone();
     if service.session().is_none() {
-        player.save_list_open = false;
-        player.save_list_note = None;
         // The Playlists view may be a cached parent list the user returns to
         // with Back, which does not refetch; update its sentinel rows now so
         // the save is visible there without a reload.
@@ -124,10 +149,30 @@ pub(in crate::ui) fn save_list_submitted(player: &mut WinampPlayer) -> Task<Mess
         song_ids,
     );
     // The Playlists view may be a cached parent list the user returns to with
-    // Back, which does not refetch; update its sentinel rows now so the save
-    // is visible there without a reload.
+    // Back, which does not refetch; update its sentinel rows now so the save is
+    // visible there without a reload.
     refresh_saved_playlist_rows(player);
     task
+}
+
+/// The remote-control `save-list-as` command: save the showing song list's
+/// ids, in showing order, under `name`, exactly as the Save list panel's
+/// `Save` button does (see [`commit_showing_list`]).
+///
+/// It never opens or closes the Save list panel and leaves its typed name and
+/// rename target alone; a signed-in sync may still set the panel's note line
+/// and sync epoch. It is a silent no-op, returning no task, when the trimmed
+/// name is empty, contains `:`, or carries a line break (the settings line
+/// cannot carry those), or when the showing view is not Songs, All Songs, or
+/// Recently Played, or that list is empty, loading, or failed.
+pub(in crate::ui) fn save_showing_list_as(player: &mut WinampPlayer, name: &str) -> Task<Message> {
+    let Ok(name) = naming::checked_name(name) else {
+        return Task::none();
+    };
+    if !can_save_showing_list(player) {
+        return Task::none();
+    }
+    commit_showing_list(player, name)
 }
 
 /// The signed-in save's Apple Music half as a task: create a playlist named

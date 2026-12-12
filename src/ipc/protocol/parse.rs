@@ -5,9 +5,10 @@ use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS, VisualizerMode};
 
 /// Parses one command whose value is the whole remainder of the line after
 /// `name`, trimmed: `play-url`'s, `bookmark`'s, and `delete-bookmark`'s URL,
-/// `search`'s and `catalog-search`'s query, `open-list`'s, `add-to-list`'s, and
-/// `rename-list`'s saved-list names, and `eq-preset`'s, `delete-preset`'s, and
-/// `rename-preset`'s preset names all carry spaces and punctuation, so they
+/// `search`'s and `catalog-search`'s query, `open-list`'s, `add-to-list`'s,
+/// `rename-list`'s, and `save-list-as`'s saved-list names, and `eq-preset`'s,
+/// `delete-preset`'s, and `rename-preset`'s preset names all carry spaces and
+/// punctuation, so they
 /// cannot use the one-word grammar [`parse_line`] applies to the other
 /// commands.
 ///
@@ -84,8 +85,9 @@ fn reject_extra_sort_argument(
 /// [`Command::SortDescending`] one of the six field words, and for
 /// [`Command::PlayUrl`], [`Command::Bookmark`], [`Command::DeleteBookmark`],
 /// [`Command::Search`], [`Command::CatalogSearch`], [`Command::OpenList`],
-/// [`Command::RenameList`], [`Command::DeletePreset`], [`Command::EqPreset`],
-/// [`Command::RenamePreset`], and [`Command::AddToList`] the whole remainder of
+/// [`Command::RenameList`], [`Command::SaveListAs`], [`Command::DeletePreset`],
+/// [`Command::EqPreset`], [`Command::RenamePreset`], and [`Command::AddToList`]
+/// the whole remainder of
 /// the line after the name,
 /// trimmed, so a URL's, query's, saved-list name's, or preset name's own spaces
 /// and punctuation survive. The panel commands
@@ -122,8 +124,8 @@ fn reject_extra_sort_argument(
 /// Returns the reason the line is not a command, ready to send back to the
 /// client: an empty line, an unknown command name, a `play-url`, `bookmark`, or
 /// `delete-bookmark` with no URL or a URL containing a control character, an
-/// `open-list`, `rename-list`, `add-to-list`, or `delete-preset` with no name or
-/// a name containing a control character, an `eq-preset` or `rename-preset`
+/// `open-list`, `rename-list`, `add-to-list`, `save-list-as`, or `delete-preset`
+/// with no name or a name containing a control character, an `eq-preset` or `rename-preset`
 /// with no preset name or a name containing a control character, a `search` or
 /// `catalog-search` with no query or a query containing a control character, a
 /// volume or balance level that is not
@@ -199,6 +201,14 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "add-to-list",
         "saved list name",
         Command::AddToList,
+    ) {
+        return result;
+    }
+    if let Some(result) = remainder_argument(
+        trimmed,
+        "save-list-as",
+        "saved list name",
+        Command::SaveListAs,
     ) {
         return result;
     }

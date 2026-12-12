@@ -55,6 +55,10 @@ pub enum CliAction {
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
     OpenListArgument(Option<String>),
+    /// `--save-list-as` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed, lossily
+    /// rendered, or `None` when the flag ended the line.
+    SaveListAsArgument(Option<String>),
     /// `--delete-preset` without a value, or with a whitespace-only or
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
@@ -136,7 +140,7 @@ Remote control (sent to the running player):
   --eq-processing, --eq-auto, --eq-preset <name>, --rename-preset <name>
   --delete-preset <name>
   --options, --sort-menu
-  --save-list, --save-preset
+  --save-list, --save-list-as <name>, --save-preset
   --remove-selected, --play-next, --remove-all, --remove-duplicates
   --reverse-browse, --randomize-browse
   --move-row-up, --move-row-down, --move-row-to-top, --move-row-to-bottom
@@ -229,6 +233,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--options" => CliAction::Remote(Command::OptionsMenu),
         "--sort-menu" => CliAction::Remote(Command::SortMenu),
         "--save-list" => CliAction::Remote(Command::SaveList),
+        "--save-list-as" => return save_list_as_action(&first, args),
         "--save-preset" => CliAction::Remote(Command::SavePreset),
         "--delete-preset" => return delete_preset_action(&first, args),
         "--remove-selected" => CliAction::Remote(Command::RemoveSelected),
@@ -513,6 +518,18 @@ fn open_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> Cli
     extra_or(flag, args, CliAction::Remote(Command::OpenList(name)))
 }
 
+/// Parses `--save-list-as` and the argument after it, with the same shape and
+/// rules as [`open_list_action`]: the trimmed name must be non-blank and free
+/// of control characters, and it rides the wire as the `save-list-as`
+/// command's whole remainder, so the listener's `ok` echo names the same name.
+fn save_list_as_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let name = match trimmed_remote_argument(&mut args) {
+        Ok(name) => name,
+        Err(value) => return CliAction::SaveListAsArgument(value),
+    };
+    extra_or(flag, args, CliAction::Remote(Command::SaveListAs(name)))
+}
+
 /// Parses `--delete-preset` and the argument after it: a non-blank value with
 /// no control character is a [`CliAction::Remote`] delete-preset command
 /// carrying the preset name with its surrounding whitespace trimmed, a
@@ -754,6 +771,12 @@ pub fn delete_bookmark_argument_text(value: &Option<String>) -> String {
 /// name, in the shared free-text rule's wording.
 pub fn open_list_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--open-list", "saved list name", value)
+}
+
+/// The two-line error printed for `--save-list-as` without a usable saved list
+/// name, in the shared free-text rule's wording.
+pub fn save_list_as_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--save-list-as", "saved list name", value)
 }
 
 /// The two-line error printed for `--delete-preset` without a usable preset
@@ -1308,6 +1331,10 @@ mod tests {
         assert_eq!(run(&["--options"]), CliAction::Remote(Command::OptionsMenu));
         assert_eq!(run(&["--sort-menu"]), CliAction::Remote(Command::SortMenu));
         assert_eq!(run(&["--save-list"]), CliAction::Remote(Command::SaveList));
+        assert_eq!(
+            run(&["--save-list-as", "  Morning Drive  "]),
+            CliAction::Remote(Command::SaveListAs("Morning Drive".to_string()))
+        );
         assert_eq!(
             run(&["--save-preset"]),
             CliAction::Remote(Command::SavePreset)
@@ -1904,6 +1931,40 @@ mod tests {
     }
 
     #[test]
+    fn save_list_as_takes_one_non_blank_name() {
+        assert_eq!(
+            run(&["--save-list-as", "  Morning Drive  "]),
+            CliAction::Remote(Command::SaveListAs("Morning Drive".to_string()))
+        );
+        assert_eq!(
+            run(&["--save-list-as", "Morning Drive?"]),
+            CliAction::Remote(Command::SaveListAs("Morning Drive?".to_string()))
+        );
+        assert_eq!(
+            run(&["--save-list-as"]),
+            CliAction::SaveListAsArgument(None)
+        );
+        for value in ["", "   ", "\t", "Morning\tDrive", "Morning\nDrive"] {
+            assert_eq!(
+                run(&["--save-list-as", value]),
+                CliAction::SaveListAsArgument(Some(value.to_string())),
+                "{value:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn save_list_as_argument_text_names_the_rule_and_the_typed_value() {
+        let missing = save_list_as_argument_text(&None);
+        assert!(missing.contains("--save-list-as"));
+        assert!(missing.contains("saved list name"), "{missing}");
+        let refused = save_list_as_argument_text(&Some("   ".to_string()));
+        assert!(refused.contains("--save-list-as"));
+        assert!(refused.contains("\"   \""), "{refused}");
+        assert_eq!(refused.lines().count(), 2, "{refused}");
+    }
+
+    #[test]
     fn search_flags_take_one_non_blank_query() {
         assert_eq!(
             run(&["--search", "  far away?  "]),
@@ -2370,6 +2431,13 @@ mod tests {
             CliAction::ExtraArgument {
                 flag: "--save-list".into(),
                 extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--save-list-as", "Morning Drive", "extra"]),
+            CliAction::ExtraArgument {
+                flag: "--save-list-as".into(),
+                extra: "extra".into(),
             }
         );
         assert_eq!(

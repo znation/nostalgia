@@ -328,7 +328,10 @@ re-saving keeps a single copy instead of adding another; a failed create leaves 
 shows the failure note, and a failed removal is reported on the terminal while the new copy stays
 recorded. The saved list stays local either way; pressing
 `Save` again saves and offers it again, and the panel's backdrop, `Close` button, or Escape closes
-it once the note is showing. The panel's button row reads
+it once the note is showing. The remote `--save-list-as <name>` command saves the same showing
+ids under the trimmed name through the same replace-or-append and Apple Music create path without
+opening, closing, or editing this panel; a colon or line-break name, a non-song view, and an empty,
+loading, or failed list are silent no-ops there. The panel's button row reads
 `Save`, `Delete`, `Close`: the box's Enter keeps submitting `Save`, and deleting is the button only
 — typing a saved list's name (any case) and pressing `Delete` removes that list, keeping every
 other saved list in stored order, and the shortened list survives relaunches. A Playlists list
@@ -861,7 +864,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--fade-stop`, `--next`, `--prev`, `--next-album`, `--prev-album`, `--first-track`,
 `--last-track`, `--back-10`, `--forward-10`, `--back`, `--reload-library`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
-`--eq-auto`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-preset`, `--file-info`,
+`--eq-auto`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--file-info`,
 `--remove-selected`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
 `--move-list-down`, `--delete-list`, `--move-selection-up`,
@@ -1017,7 +1020,14 @@ view shows a loaded, failed-free, non-empty list and doing nothing otherwise —
 toggles the preset naming panel exactly
 like the pick list's `Save preset…` row and always opens. Both start with an empty name box, close
 any other transient panel, restore a shaded window first, take no value, and change no setting;
-neither saves anything by itself, because a name still has to be typed and submitted in the panel. `repeat`, `shuffle`, and
+neither saves anything by itself, because a name still has to be typed and submitted in the panel.
+`save-list-as <name>` saves the showing song list's ids under the trimmed name exactly as the
+panel's `Save` does, but without opening or changing the panel: an existing saved list whose name
+matches ignoring ASCII case is replaced in place (keeping its stored name, position, and recorded
+Apple Music id), otherwise the list is appended, and a signed-in player offers it to Apple Music
+through the same create path while a signed-out one saves locally and sends nothing. It is a
+silent no-op that exits 0 off the shared `Songs`, flat `All Songs`, or flat `Recently Played`
+view, on an empty, loading, or failed list, or with a name containing `:` or a line break. `repeat`, `shuffle`, and
 `always-on-top` toggle the same flags as the `R`/`S`/`A` keys and the
 `Repeat: On/Off`, `Shuffle: On/Off`, and `Always on Top: On/Off` OPTIONS rows, and the setting is
 saved like the local toggles, `time-display` switches the large readout between elapsed and
@@ -1128,12 +1138,12 @@ that exits 0, and the shortened list persists as `bookmark=` rows at the next se
 whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument prints the same usage
 error and exits with status 2 without contacting the player. Surrounding whitespace is trimmed, so
-a quoted query with padding reaches the player as the query itself. `--open-list` and
-`--rename-list` each need one non-blank saved list name with no control characters: a missing or
-whitespace-only value, a value with an embedded control character such as a newline (the socket
-carries one command per line), or a value followed by an extra argument prints the same usage error
-and exits with status 2 without contacting the player; surrounding whitespace is trimmed, so a
-quoted name with padding reaches the player as the name itself. `--eq-preset` needs one non-blank preset name with no control
+a quoted query with padding reaches the player as the query itself. `--open-list`,
+`--rename-list`, and `--save-list-as` each need one non-blank saved list name with no control
+characters: a missing or whitespace-only value, a value with an embedded control character such as
+a newline (the socket carries one command per line), or a value followed by an extra argument
+prints the same usage error and exits with status 2 without contacting the player; surrounding
+whitespace is trimmed, so a quoted name with padding reaches the player as the name itself. `--eq-preset` needs one non-blank preset name with no control
 characters: a missing or whitespace-only value, a value with an embedded control character such as
 a newline (the socket carries one command per line), or a value followed by an extra argument
 prints the same usage error and exits with status 2 without contacting the player; surrounding

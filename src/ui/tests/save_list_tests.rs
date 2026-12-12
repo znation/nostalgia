@@ -457,6 +457,176 @@ fn saving_the_same_name_again_replaces_the_saved_ids() {
 // The panel's `Delete` button removes the saved list matching the typed
 // name in any case, in its stored position: the other list keeps its stored
 // position and its ids.
+// The remote `save-list-as` command saves the showing list without opening,
+// closing, or editing the Save list panel, and carries the wire command's
+// name straight through to the same save the panel's `Save` does.
+#[test]
+fn save_showing_list_as_saves_the_showing_ids_without_the_panel() {
+    let (mut player, _state) = player_showing_songs();
+    player.save_list_name = "typed".to_string();
+    player.rename_list_target = Some("Earlier".to_string());
+
+    let task = update(
+        &mut player,
+        Message::SaveListAsRemote("  Morning Drive ".to_string()),
+    );
+
+    assert!(iced_runtime::task::into_stream(task).is_none());
+    assert!(!player.save_list_open);
+    assert_eq!(player.save_list_name, "typed");
+    assert_eq!(player.rename_list_target, Some("Earlier".to_string()));
+    assert_eq!(player.saved_playlists.len(), 1);
+    let saved = &player.saved_playlists[0];
+    assert_eq!(saved.name, "Morning Drive");
+    assert_eq!(
+        saved.song_ids,
+        player
+            .songs
+            .items
+            .iter()
+            .map(|song| song.id.clone())
+            .collect::<Vec<_>>()
+    );
+
+    let (mut routed, _state) = player_showing_songs();
+    let _ = update(
+        &mut routed,
+        crate::ipc::Command::SaveListAs("Morning Drive".to_string()).message(),
+    );
+    assert_eq!(routed.saved_playlists.len(), 1);
+    assert_eq!(routed.saved_playlists[0].name, "Morning Drive");
+    assert_eq!(
+        routed.saved_playlists[0].song_ids,
+        player.saved_playlists[0].song_ids
+    );
+}
+
+// The same remote save covers both flat song views, not just the shared Songs
+// list.
+#[test]
+fn save_showing_list_as_saves_the_flat_song_lists_ids() {
+    let expected: Vec<String> = numbered_songs(2)
+        .iter()
+        .map(|song| song.id.clone())
+        .collect();
+    for view in [CurrentView::AllSongs, CurrentView::RecentlyPlayed] {
+        let (mut player, _state) = player_showing_flat_songs(&view);
+        let task = update(
+            &mut player,
+            Message::SaveListAsRemote("Morning Drive".to_string()),
+        );
+        assert!(iced_runtime::task::into_stream(task).is_none(), "{view:?}");
+        assert_eq!(player.saved_playlists.len(), 1, "{view:?}");
+        assert_eq!(player.saved_playlists[0].name, "Morning Drive", "{view:?}");
+        assert_eq!(player.saved_playlists[0].song_ids, expected, "{view:?}");
+        assert!(!player.save_list_open, "{view:?}");
+    }
+}
+
+// A name matching an existing save in any case replaces that list's ids in
+// place: its stored name, position, and recorded remote id stay, and the
+// following list is untouched.
+#[test]
+fn save_showing_list_as_replaces_the_named_list_in_place() {
+    let (mut player, _state) = player_showing_songs();
+    player.saved_playlists = vec![
+        crate::settings::SavedPlaylist {
+            name: "Morning Drive".to_string(),
+            song_ids: vec!["a".to_string()],
+        },
+        crate::settings::SavedPlaylist {
+            name: "Evening Drive".to_string(),
+            song_ids: vec!["b".to_string()],
+        },
+    ];
+    player
+        .saved_playlist_remotes
+        .insert("Morning Drive".to_string(), "p.morning".to_string());
+
+    let _ = update(
+        &mut player,
+        Message::SaveListAsRemote("morning drive".to_string()),
+    );
+
+    assert_eq!(player.saved_playlists.len(), 2);
+    assert_eq!(player.saved_playlists[0].name, "Morning Drive");
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        numbered_songs(2)
+            .iter()
+            .map(|song| song.id.clone())
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(player.saved_playlists[1].name, "Evening Drive");
+    assert_eq!(player.saved_playlists[1].song_ids, vec!["b".to_string()]);
+    assert_eq!(
+        player
+            .saved_playlist_remotes
+            .get("Morning Drive")
+            .map(String::as_str),
+        Some("p.morning")
+    );
+}
+
+// Every refused case is a silent no-op that schedules nothing: the saved
+// lists, remote ids, and every panel field stay exactly as they were.
+#[test]
+fn save_showing_list_as_is_a_noop_for_every_refused_case() {
+    fn assert_noop(player: &mut WinampPlayer, name: &str, why: &str) {
+        let saved = player.saved_playlists.clone();
+        let remotes = player.saved_playlist_remotes.clone();
+        let open = player.save_list_open;
+        let typed = player.save_list_name.clone();
+        let target = player.rename_list_target.clone();
+        let note = player.save_list_note;
+        let task = update(player, Message::SaveListAsRemote(name.to_string()));
+        assert!(iced_runtime::task::into_stream(task).is_none(), "{why}");
+        assert_eq!(player.saved_playlists, saved, "{why}");
+        assert_eq!(player.saved_playlist_remotes, remotes, "{why}");
+        assert_eq!(player.save_list_open, open, "{why}");
+        assert_eq!(player.save_list_name, typed, "{why}");
+        assert_eq!(player.rename_list_target, target, "{why}");
+        assert_eq!(player.save_list_note, note, "{why}");
+    }
+
+    fn seeded_player() -> (WinampPlayer, Arc<Mutex<AppState>>) {
+        let (mut player, state) = player_showing_songs();
+        player.saved_playlists = vec![crate::settings::SavedPlaylist {
+            name: "Kept".to_string(),
+            song_ids: vec!["song-1".to_string()],
+        }];
+        player
+            .saved_playlist_remotes
+            .insert("Kept".to_string(), "p.kept".to_string());
+        player.save_list_open = true;
+        player.save_list_name = "typed".to_string();
+        player.rename_list_target = Some("Kept".to_string());
+        (player, state)
+    }
+
+    let (mut player, _state) = seeded_player();
+    assert_noop(&mut player, "A:name", "a colon name");
+
+    let (mut player, _state) = seeded_player();
+    assert_noop(&mut player, "My List\neq_auto=on", "a line-break name");
+
+    let (mut player, _state) = seeded_player();
+    player.current_view = CurrentView::Artists;
+    assert_noop(&mut player, "Morning Drive", "the Artists view");
+
+    let (mut player, _state) = seeded_player();
+    let _ = update(&mut player, Message::SongsLoaded(Vec::new()));
+    assert_noop(&mut player, "Morning Drive", "an empty list");
+
+    let (mut player, _state) = seeded_player();
+    player.songs.loading = true;
+    assert_noop(&mut player, "Morning Drive", "a loading list");
+
+    let (mut player, _state) = seeded_player();
+    player.songs.error = Some("boom".to_string());
+    assert_noop(&mut player, "Morning Drive", "a failed list");
+}
+
 #[test]
 fn delete_list_submitted_removes_the_named_saved_list() {
     let (mut player, _state) = player_showing_songs();
@@ -2089,6 +2259,62 @@ fn a_signed_in_save_posts_once_and_reports_the_created_playlist() {
     );
     let body: serde_json::Value = serde_json::from_str(&posts[0].1).unwrap();
     assert_eq!(body["attributes"]["name"], "Mix");
+    assert_eq!(body["relationships"]["tracks"]["data"][0]["id"], "song-0");
+    assert_eq!(body["relationships"]["tracks"]["data"][1]["id"], "song-1");
+}
+
+// The remote save's signed-in half is the panel save's: one create POST
+// carrying the trimmed name and showing ids, the created playlist id recorded
+// against the saved list, and the panel never opened by the remote command.
+#[test]
+fn a_signed_in_save_list_as_posts_once_and_records_the_created_playlist() {
+    let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(
+        crate::test_support::CREATED_PLAYLIST_BODY,
+    ));
+    let task = update(
+        &mut player,
+        Message::SaveListAsRemote("  Morning Drive ".to_string()),
+    );
+
+    assert!(!player.save_list_open);
+    assert_eq!(
+        player.save_list_note,
+        Some(views::SAVE_LIST_SYNC_SAVING_NOTE)
+    );
+    assert_eq!(player.saved_playlists.len(), 1);
+
+    let synced = futures::executor::block_on(task_output(task, "save list as sync"));
+    let Message::SaveListSynced { name, result, .. } = &synced else {
+        panic!("the sync task must map onto SaveListSynced, got {synced:?}");
+    };
+    assert_eq!(name, "Morning Drive");
+    result.as_ref().expect("the fake transport answers success");
+    let cleanup = update(&mut player, synced);
+    assert!(
+        iced_runtime::task::into_stream(cleanup).is_none(),
+        "a first save has no old remote copy to remove"
+    );
+
+    assert_eq!(
+        player.save_list_note,
+        Some(views::SAVE_LIST_SYNC_SUCCESS_NOTE)
+    );
+    assert!(!player.save_list_open);
+    assert_eq!(
+        player
+            .saved_playlist_remotes
+            .get("Morning Drive")
+            .map(String::as_str),
+        Some("p.1")
+    );
+    let posts = stub.posts();
+    assert_eq!(posts.len(), 1);
+    assert_eq!(
+        posts[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists"
+    );
+    let body: serde_json::Value = serde_json::from_str(&posts[0].1).unwrap();
+    assert_eq!(body["attributes"]["name"], "Morning Drive");
     assert_eq!(body["relationships"]["tracks"]["data"][0]["id"], "song-0");
     assert_eq!(body["relationships"]["tracks"]["data"][1]["id"], "song-1");
 }

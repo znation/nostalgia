@@ -4832,6 +4832,17 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   accepted save bump the epoch, so a reply from a save issued before the panel was closed
   and reopened, superseded by a newer save, or issued before a rename panel opened, changes
   the note line not at all (a failure is still logged on stderr).
+- `save_showing_list_as` (a remote `save-list-as` command) saves the showing song list's
+  ids, in showing order, under the trimmed argument through the same private
+  `commit_showing_list` core `save_list_submitted` calls after its panel and name checks: an
+  existing saved list whose name matches ignoring ASCII case is replaced in place (keeping its
+  stored name, stored position, and recorded Apple Music id), otherwise the list appends, and
+  the Playlists sentinel rows update. A signed-in player schedules the same `sync_into` create
+  (setting `save_list_note` and bumping `save_list_sync_epoch`), while a signed-out player saves
+  locally and sends no request. It never writes `save_list_open`, `save_list_name`, or
+  `rename_list_target`, and it is a silent no-op that schedules nothing for a blank,
+  colon-bearing, or line-break name, a view other than `Songs`, `All Songs`, or
+  `Recently Played`, or an empty, loading, or failed list.
 - A successful signed-in save's create reply names the Apple Music playlist it made:
   `wire::parse_created_playlist_id` decodes the documented `{"data":[{"id":"…"}]}` reply
   into that id, while an empty `data` array, a blank id, or a body that is not that envelope is
@@ -5074,6 +5085,7 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 `AppleMusicService::rename_playlist`, `RestLibrary::rename_playlist`,
 `HttpTransport::patch`, `wire::rename_playlist_body`,
 `naming::checked_name`, `handlers::save_list::{toggle_save_list, save_list_name_changed, save_list_submitted,
+save_showing_list_as, commit_showing_list,
 sync_into, save_list_synced, save_list_old_copy_removed, remote_copy_removal_report,
 sync_failure_report, append_into, saved_list_append_synced, append_failure_report,
 resync_saved_list_copy, saved_list_copy_resynced, saved_list_copy_failure_report,
@@ -5097,6 +5109,11 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `toggle_save_list_is_a_noop_without_a_saveable_flat_song_list` (in `src/ui/tests/save_list_tests.rs`)
 - `the_save_list_panel_opens_on_the_flat_song_lists` (in `src/ui/tests/save_list_tests.rs`)
 - `save_list_submitted_saves_the_flat_song_lists_ids` (in `src/ui/tests/save_list_tests.rs`)
+- `save_showing_list_as_saves_the_showing_ids_without_the_panel` (in `src/ui/tests/save_list_tests.rs`)
+- `save_showing_list_as_saves_the_flat_song_lists_ids` (in `src/ui/tests/save_list_tests.rs`)
+- `save_showing_list_as_replaces_the_named_list_in_place` (in `src/ui/tests/save_list_tests.rs`)
+- `save_showing_list_as_is_a_noop_for_every_refused_case` (in `src/ui/tests/save_list_tests.rs`)
+- `a_signed_in_save_list_as_posts_once_and_records_the_created_playlist` (in `src/ui/tests/save_list_tests.rs`)
 - `message_for_maps_ctrl_s_to_save_list` (in `src/ui/shortcuts/tests.rs`)
 - `a_saved_save_list_chord_replaces_ctrl_s` (in `src/ui/shortcuts/tests.rs`)
 - `delete_selected_saved_list_removes_the_row_and_the_saved_entry` (in `src/ui/tests/save_list_tests.rs`)
@@ -5528,7 +5545,7 @@ lines, and map to `Message::ToggleJumpTime`, `Message::ToggleJumpFile`, `Message
 and `Message::ToggleBookmarks`, so each remote toggle runs the same handler as Ctrl+J, J, the
 title bar's `M` button, and the OPTIONS `Bookmarks...` row, including its guard (a known preview
 length, a showing song list, or none), its close of every other transient panel, and its shade
-restore; an argument after any of them is refused by the same extra-argument check. The naming-panel commands `save-list` and `save-preset` take no argument,
+restore; an argument after any of them is refused by the same extra-argument check. The naming-panel toggles `save-list` and `save-preset` take no argument,
 parse back from their wire lines, and map to `Message::ToggleSaveList` and
 `Message::ToggleSavePreset`, so each remote toggle runs the local handler: `save-list` opens only
 while the shared Songs view shows a loaded, failed-free, non-empty list and does nothing
@@ -5759,7 +5776,19 @@ panel. `--rename-list` takes one non-blank saved list name with surrounding whit
 no control character (matching `parse_line` and the handler), so the client's `ok` comparison sees
 the same name the listener echoed: a missing or whitespace-only value, a value containing a
 control character, or a value followed by an extra argument exits with status 2 before the socket
-is resolved. The `delete-preset` command carries a
+is resolved. The `save-list-as` command carries a saved list's name the same way: `parse_line`
+takes the whole trimmed remainder, so a name's spaces and punctuation survive, while a bare or
+blank `save-list-as`, or a name containing a control character, is refused with `save-list-as needs
+a saved list name` / `save-list-as takes a saved list name with no control characters`. Its wire
+line is `save-list-as <name>` and it maps to `Message::SaveListAsRemote(name)`, whose handler
+`handlers::save_list::save_showing_list_as` trims the name, refuses a blank, colon-bearing, or
+line-break name, and saves through the same `commit_showing_list` core the panel uses: it never
+opens, closes, or edits the Save list panel, a non-song view and an empty, loading, or failed list
+are no-ops, and a signed-in player schedules the same Apple Music create the panel does.
+`--save-list-as` takes one non-blank saved list name with surrounding whitespace trimmed and no
+control character (matching `parse_line` and the handler): a missing or whitespace-only value, a
+value containing a control character, or a value followed by an extra argument exits with status 2
+before the socket is resolved. The `delete-preset` command carries a
 preset name: `parse_line` handles it before the whitespace split and takes the whole trimmed
 remainder, so a saved custom's name with spaces and punctuation survives, while a bare or blank
 `delete-preset`, or a name containing a control character, is refused with `delete-preset needs a

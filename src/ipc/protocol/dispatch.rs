@@ -114,6 +114,7 @@ impl Command {
             Self::Search(query) => Message::SearchRemote(query.clone()),
             Self::CatalogSearch(query) => Message::CatalogSearchRemote(query.clone()),
             Self::SaveList => Message::ToggleSaveList,
+            Self::SaveListAs(name) => Message::SaveListAsRemote(name.clone()),
             Self::SavePreset => Message::ToggleSavePreset,
             Self::RemoveSelected => Message::RemoveSelectedBrowse,
             Self::PlayNext => Message::PlayNextSelected,

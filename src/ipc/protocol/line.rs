@@ -73,6 +73,7 @@ impl Command {
             Self::Search(query) => format!("search {query}"),
             Self::CatalogSearch(query) => format!("catalog-search {query}"),
             Self::SaveList => "save-list".to_string(),
+            Self::SaveListAs(name) => format!("save-list-as {name}"),
             Self::SavePreset => "save-preset".to_string(),
             Self::RemoveSelected => "remove-selected".to_string(),
             Self::PlayNext => "play-next".to_string(),

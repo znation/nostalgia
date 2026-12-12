@@ -33,7 +33,8 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// rows without touching that panel, the file-info and preferences
 /// commands toggle their transient panels, the jump-time, jump-file, about,
 /// and bookmarks commands toggle their transient panels, the save-list and save-preset
-/// commands toggle their naming panels, the remove-selected, remove-all, and
+/// commands toggle their naming panels, the save-list-as command saves the
+/// showing song list under a name without opening that panel, the remove-selected, remove-all, and
 /// remove-duplicates commands run the Delete, Ctrl+Shift+Delete, and row menu's
 /// `Remove duplicates` row edits, the reverse-browse
 /// and randomize-browse commands reorder the showing list like Ctrl+R and
@@ -213,6 +214,13 @@ pub enum Command {
     /// Toggle the Save list naming panel, like Ctrl+S, the browse row's
     /// `Save list` button, and the row context menu's `Save list`.
     SaveList,
+    /// Save the showing song list's ids, in showing order, under the given
+    /// name, exactly as the Save list panel's `Save` does but without opening
+    /// or changing that panel; a signed-in player also offers it to Apple
+    /// Music. A blank, colon-bearing, or line-break name, and any view but
+    /// the shared Songs, flat All Songs, or flat Recently Played list, or an
+    /// empty, loading, or failed one, is a no-op.
+    SaveListAs(String),
     /// Toggle the Save preset naming panel, like the equalizer pick list's
     /// `Save preset…` row.
     SavePreset,
