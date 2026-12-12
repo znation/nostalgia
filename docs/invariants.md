@@ -1745,15 +1745,15 @@ current binding, binds through the same validator, unbinds with `Clear`, restore
 `Message::PlayPause`; Play to `Message::Play`, Pause to `Message::Pause`, Stop to
 `Message::Stop`, Next track to `Message::NextTrack`, and Previous track to
 `Message::PreviousTrack`. The Play, Pause, and Stop mappings are the same explicit messages the
-on-screen controls and the classic X, C, V letters send; Next and Previous map to the same
-messages the B and Z keys send, not to the on-screen buttons' `Message::NextButton` /
-`Message::PreviousButton`, so a Ctrl-held media key keeps stepping one song instead of jumping
-to the list's edge. Each of those keys obeys that control's existing Shuffle, Repeat, and
-end-of-list rules and changes no browse, search, or LCD state beyond what the control already
-changes; the media Play/Pause key instead toggles playback through `Message::PlayPause`, which
-no on-screen control or letter dispatches. `Message::Pause` resumes a paused preview rather than
-keeping it paused. Ctrl/Alt/Logo chords with these keys stay unbound, and a key release binds
-nothing.
+classic X, C, and V letters send, and Play and Pause are also what the on-screen Play and Pause
+controls send; Next and Previous map to the same messages the B and Z keys send, not to the
+on-screen buttons' `Message::NextButton` / `Message::PreviousButton`, so the buttons' Ctrl+click
+edge jump stays a button-only behavior and never leaks into a media key. Each of those keys obeys
+that control's existing Shuffle, Repeat, and end-of-list rules and changes no browse, search, or
+LCD state beyond what the control already changes; the media Play/Pause key instead toggles
+playback through `Message::PlayPause`, which no on-screen control or letter dispatches.
+`Message::Pause` resumes a paused preview rather than keeping it paused. Ctrl/Alt/Logo chords with
+these keys stay unbound, and a key release binds nothing.
 
 **Enforced by.** `shortcuts::shortcut` in `src/ui/shortcuts.rs` maps the six `key::Named::Media…`
 variants to those messages after its Control/Alt/Logo chord guard.
