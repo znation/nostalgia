@@ -468,6 +468,66 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
+    fn age_file(path: &Path, seconds: u64) {
+        let file = File::options().write(true).open(path).unwrap();
+        file.set_modified(SystemTime::now() - Duration::from_secs(seconds))
+            .unwrap();
+    }
+
+    // The sweep removes only this settings file's own temp siblings, and only
+    // the ones old enough to be debris: a fresh sibling may belong to a save
+    // still in flight, and another file's temp or an unrelated file is not
+    // this file's to remove.
+    #[test]
+    fn sweep_removes_a_stale_temp_and_keeps_fresh_or_unrelated_files() {
+        let root = temporary_root("sweep-arms");
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("settings.ini");
+        std::fs::write(&path, "volume=0.25\n").unwrap();
+
+        let stale = root.join(".settings.ini.tmp-999-0");
+        std::fs::write(&stale, "volume=0.9\nre").unwrap();
+        age_file(&stale, 1200);
+        let fresh = root.join(".settings.ini.tmp-999-1");
+        std::fs::write(&fresh, "volume=0.9\n").unwrap();
+        let other_target = root.join(".browse-cache.ini.tmp-999-0");
+        std::fs::write(&other_target, "rows").unwrap();
+        age_file(&other_target, 1200);
+        let unrelated = root.join("notes.txt");
+        std::fs::write(&unrelated, "keep").unwrap();
+        age_file(&unrelated, 1200);
+
+        sweep_temporaries_older_than(&path, STALE_TEMP_AGE);
+
+        assert!(!stale.exists());
+        assert!(fresh.exists());
+        assert!(other_target.exists());
+        assert!(unrelated.exists());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    // A temp whose modified time is ahead of this process's clock cannot have
+    // its age measured, so the sweep must keep it rather than treat it as
+    // infinitely old; the zero max age would otherwise remove every temp it
+    // could measure.
+    #[test]
+    fn sweep_keeps_a_temp_whose_modified_time_is_ahead_of_the_clock() {
+        let root = temporary_root("sweep-future");
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("settings.ini");
+        std::fs::write(&path, "volume=0.25\n").unwrap();
+        let future = root.join(".settings.ini.tmp-999-0");
+        std::fs::write(&future, "volume=0.9\nre").unwrap();
+        let file = File::options().write(true).open(&future).unwrap();
+        file.set_modified(SystemTime::now() + Duration::from_secs(3600))
+            .unwrap();
+
+        sweep_temporaries_older_than(&path, Duration::ZERO);
+
+        assert!(future.exists());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
     // A symlinked settings file must stay a symlink: the save replaces the
     // file it points at, and publishes it owner-only rather than carrying a
     // group/world bit the target had.

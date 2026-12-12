@@ -2401,7 +2401,8 @@ interrupted, or crashed write leaves the previous file intact instead of a trunc
 staged file is created with the mode it will end up with, so the staged bytes are never readable
 beyond the mode the rename publishes them under; a failed
 write or rename removes the temp file, and a load sweeps temp files a killed save left behind once
-they are old enough not to belong to an in-flight save. A symlinked settings file in a private
+they are old enough not to belong to an in-flight save (only this settings file's own temp
+siblings are swept, and a temp whose modified time is ahead of the clock is kept). A symlinked settings file in a private
 settings directory that its owner created stays a link: the
 save, the directory sync, and the stale-temp sweep all follow it to the file and directory it points
 at, so the link is never replaced; a dangling link or a missing file is used as the path given, and a brand-new file is created
@@ -2847,6 +2848,8 @@ arm those controls press.
 - `file_store_sweeps_a_stale_temp_file_left_by_a_killed_save` (in `src/settings/file_store/tests.rs`)
 - `the_sweep_covers_a_bare_file_name_in_the_current_directory` (in `src/settings/file_store/tests.rs`)
 - `the_sweep_follows_a_symlink_to_the_targets_directory` (in `src/settings/file_store/tests.rs`)
+- `sweep_removes_a_stale_temp_and_keeps_fresh_or_unrelated_files` (in `src/settings/atomic_write.rs`)
+- `sweep_keeps_a_temp_whose_modified_time_is_ahead_of_the_clock` (in `src/settings/atomic_write.rs`)
 - `a_failed_half_write_leaves_the_previous_settings_file_intact` (in `src/settings/atomic_write.rs`)
 - `staged_settings_are_synced_before_the_rename_and_a_failed_sync_keeps_the_old_file` (in `src/settings/atomic_write.rs`)
 - `saving_through_a_symlink_updates_its_target_and_publishes_owner_only` (in `src/settings/atomic_write.rs`)
