@@ -5,6 +5,85 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the session-token persistence tests out of settings_tests.rs into a focused session_token_tests.rs (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/settings_tests.rs` (844 lines) still mixes several
+persistence topics in one file, and five tests with their in-body comments pin
+a single topic: the sign-in token the service holds reaching the saved
+`music_kit_user_token=` line, an unchanged token writing nothing, a launch that
+adopted a saved token keeping that line through a session-less persist, the
+landed session replacing the adopted token, and a session-less run writing no
+token line. `src/ui/tests/` has no `session_token_tests.rs`, and the only
+references to these test names outside `settings_tests.rs` are five
+`docs/invariants.md` pins in `## Settings persistence`. Moving them gives the
+topic one home and continues shrinking `settings_tests.rs`, independent of the
+queued saved-list-opening move and the pending resume-position move.
+
+**Approach and files.** In `src/ui/tests/settings_tests.rs`, cut two
+non-contiguous blocks and append them in this order to a new
+`src/ui/tests/session_token_tests.rs`, verbatim — assertions, inputs, and
+comments unchanged:
+
+- `the_stored_sessions_token_reaches_the_saved_snapshot`, whose `#[test]` sits
+  immediately after `saved_current_track_survives_the_persist_round_trip` and
+  immediately before `a_saved_song_list_reaches_the_saved_snapshot`; it has no
+  leading comment.
+- from the `#[test]` line above `an_unchanged_token_writes_nothing` through the
+  closing brace of `a_sessionless_run_saves_no_token_line` — four contiguous
+  tests with their in-body comments; the block follows the resume-position
+  tests and precedes the comment above
+  `a_fresh_artists_reply_drops_the_saved_sort_permutation`, so cut by these
+  names rather than by that neighbor, which the pending resume-position plan
+  may move away.
+
+The new file opens with `use super::*;` — and no
+`use std::collections::BTreeMap;`, which none of the five tests needs — plus a
+one-line module comment naming the topic. `test_player`,
+`MemorySettingsStore`, `Settings`, `Message`, and `update` are reachable from
+any child of `src/ui/tests`. Register `mod session_token_tests;` in
+`src/ui/tests/mod.rs` in alphabetical order, between `mod select_row_tests;`
+and `mod settings_tests;`.
+
+In `docs/invariants.md`, retarget the five token pins in
+`## Settings persistence` from `src/ui/tests/settings_tests.rs` to
+`src/ui/tests/session_token_tests.rs`:
+`the_stored_sessions_token_reaches_the_saved_snapshot`,
+`an_unchanged_token_writes_nothing`, `a_sessionless_run_saves_no_token_line`,
+`a_sessionless_run_keeps_the_adopted_saved_token`, and
+`the_landed_sessions_token_replaces_the_adopted_one`. No production code
+changes, and historical mentions in `PLANS-DONE.md` and `BUGS-FIXED.md` stay
+as they are.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/settings_tests.rs` no longer defines any of the five named
+  tests; `src/ui/tests/session_token_tests.rs` defines all five with their
+  bodies and comments unchanged.
+- `cargo test --locked -- --list` names the five tests under
+  `ui::tests::session_token_tests`, and running each by name with
+  `make test-one TEST=<test name>` passes.
+- The five `docs/invariants.md` pins name
+  `src/ui/tests/session_token_tests.rs`, and the repo-hygiene check that every
+  pinned-by entry names a test its cited file defines (the
+  `every_pinned_by_entry_names_a_test_its_file_defines` test) passes.
+- `make check` exits 0.
+- The change touches no files outside `src/ui/tests/settings_tests.rs`, the new
+  `src/ui/tests/session_token_tests.rs`, `src/ui/tests/mod.rs`,
+  `docs/invariants.md`, and `PLANS.md`.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS-FIXED.md`,
+`src/ui/tests/`, and `docs/invariants.md` for the five test names and for
+`session_token`: no planned, pending, or finished entry moves this block, and
+no `session_token_tests.rs` exists. The pending resume-position and
+saved-list-opening entries edit `settings_tests.rs` and `save_list_tests.rs`,
+so both are independent of this move. Out of scope: the equalizer-auto,
+current-track, note, skin, saved-list, preset, and window persistence tests,
+and all production code.
+
+**Size.** Five tests (about 120 lines) moved verbatim in two blocks, one module
+registration, and five documentation pins — no production code and no test
+logic.
+
 ### Move the resume-position tests out of settings_tests.rs into a focused resume_position_tests.rs (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/settings_tests.rs` (987 lines) still mixes several

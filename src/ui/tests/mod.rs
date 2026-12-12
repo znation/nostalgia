@@ -92,6 +92,7 @@ mod seek_drag_tests;
 mod seek_preview_tests;
 mod seek_wheel_tests;
 mod select_row_tests;
+mod session_token_tests;
 mod settings_tests;
 mod shade_tests;
 mod shortcuts_tests;
