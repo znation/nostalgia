@@ -389,8 +389,9 @@ transient naming panel over the showing list, like Winamp's playlist editor's Sa
 type a name and press Enter (or the panel's `Save` button) to save the showing song list's song
 ids under that name in showing order — the rows themselves are not copied — with an empty box
 keeping the panel open with an inline `Type a name` note, a name containing `:` showing
-`Use it without a colon` (the settings line's separator is the colon), and a name carrying a line
-break (a multi-line paste can put one in the box) showing `Use one line`; typing clears the note.
+`Use it without a colon` (the settings line's separator is the colon), a name carrying a line
+break (a multi-line paste can put one in the box) showing `Use one line`, and a name carrying any
+other control character showing `Use plain text`; typing clears the note.
 Saving over an existing list's name (any case) keeps one saved list and replaces only its ids,
 keeping the name as first saved, and the showing list is left showing. With no Apple Music session
 stored, the save is local only and the panel closes with it. With a session stored, the panel stays
@@ -408,14 +409,15 @@ recorded. The saved list stays local either way; pressing
 `Save` again saves and offers it again, and the panel's backdrop, `Close` button, or Escape closes
 it once the note is showing. The remote `--save-list-as <name>` command saves the same showing
 ids under the trimmed name through the same replace-or-append and Apple Music create path without
-opening, closing, or editing this panel; a colon or line-break name, a non-song view, and an empty,
+opening, closing, or editing this panel; a colon-bearing name, a non-song view, and an empty,
 loading, or failed list are silent no-ops there. The panel's button row reads
 `Save`, `Delete`, `Close`: the box's Enter keeps submitting `Save`, and deleting is the button only
 — typing a saved list's name (any case) and pressing `Delete` removes that list, keeping every
 other saved list in stored order, and the shortened list survives relaunches. A Playlists list
 already loaded keeps the removed list's row until that view is fetched again; the next fetch
 rebuilds the rows without it. A name carrying a line break (a multi-line paste can put one in the
-box) shows the same `Use one line` note the save flow uses. An unmatching name shows an inline
+box) shows the same `Use one line` note the save flow uses, and any other control character shows
+`Use plain text`. An unmatching name shows an inline
 `No such playlist` note and removes nothing (with the panel staying open, like every other refused
 name); deleting a list whose songs are showing changes nothing about the showing rows or
 playback — it touches only the saved list. The panel's backdrop, `Close` button, or Escape closes
@@ -458,7 +460,8 @@ list keeps its name, its earlier ids keep their order, the appended ids follow i
 and a duplicate id adds a second copy, as Winamp's playlist editor does; every other saved list is
 untouched and the panel closes. An empty box shows
 `Type a name`, a name containing `:` shows `Use it without a colon`, a name carrying a line break
-shows `Use one line`, and a name no saved list carries shows `No such playlist`; each keeps the
+shows `Use one line`, any other control character shows `Use plain text`, and a name no saved list
+carries shows `No such playlist`; each keeps the
 panel open and adds nothing. When you are signed in and the list has an Apple Music copy, the
 same append also adds the song to that playlist — without creating a second playlist, renaming
 it, or refetching anything. An `Add all to list` append adds every captured id in one request, in
@@ -746,8 +749,9 @@ type a name and press Enter (or the panel's `Save` button) to save the equalizer
 Escape, or opening any other panel closes it. An empty name keeps the panel open with an inline
 `Type a name` note, a name already used by a built-in (any case) shows an inline `Already a
 preset` note and saves nothing, a name containing `:` shows `Use it without a colon` (the
-settings line's separator is the colon), and a name carrying a line break (a multi-line paste
-can put one in the box) shows `Use one line`; typing clears the note. Saving over an existing custom's
+settings line's separator is the colon), a name carrying a line break (a multi-line paste
+can put one in the box) shows `Use one line`, and a name carrying any other control character
+shows `Use plain text`; typing clears the note. Saving over an existing custom's
 name (any case) keeps one row and replaces only its curve, keeping the name as first saved.
 While a saved custom is the curve the pick list last applied, the pick list also offers
 `Rename preset…` directly after `Save preset…`: choosing it opens `RENAME PRESET` over the
@@ -756,7 +760,7 @@ equalizer with that preset's stored name in the box, selected so typing replaces
 position, preamp, and band gains, so applying it afterwards yields the same curve; the pick-list
 row shows the new name and, for the applied preset, the playing curve and the `Custom` label stay
 put, `eq_preset=` is untouched, and the new name survives relaunches. Renaming refuses the same
-bad names as saving — blank, a colon, a line break — plus a built-in's name and a name another
+bad names as saving — blank, a colon, a control character — plus a built-in's name and a name another
 saved custom already uses (`A preset has that name`), keeping the panel open. The row is absent
 when no saved custom is applied, and applying a built-in or deleting the applied custom removes
 it. While a saved custom is applied, the pick list also offers `Delete preset…` directly after
@@ -782,12 +786,11 @@ same in-place rename is available from the command line with `nostalgia --rename
 it renames the applied saved custom exactly as this panel's `Save` does, keeping its stored
 position, preamp, and band gains and following the applied name, without opening or touching the
 panel. With no applied custom, a stale applied name, a built-in's name, a name another saved
-custom already uses, or a colon or line-break name it changes nothing and exits 0. The save
+custom already uses, or a colon-bearing name it changes nothing and exits 0. The save
 route is also remote: `nostalgia --save-preset-as <name>` stores the live curve under the name
 exactly as this panel's `Save` does after its box is filled — replacing a matching custom in
 place or appending a new one — without opening or touching the panel and without applying or
-changing the live curve. A built-in, blank, colon-bearing, or line-break name changes nothing
-and exits 0.
+changing the live curve. A built-in or colon-bearing name changes nothing and exits 0.
 The pick list then offers the saved curves after the built-ins; choosing one applies its whole curve
 (and the closed label reads `Custom` while it is applied, exactly as a hand-tuned curve does),
 and the saved list survives relaunches in the settings file; an applied custom relaunches with
@@ -1261,14 +1264,14 @@ or changing that panel: an existing saved custom matching ignoring ASCII case ha
 replaced in place, keeping its stored name and position, otherwise a saved custom is appended,
 and the changed `eq_custom_preset=` list persists. It never applies the saved curve and changes
 no live curve, ON/AUTO, applied custom, `eq_preset=`, pick-list label, playback, or other saved
-preset; a built-in or blank, colon-bearing, or line-break name is a silent no-op that exits 0.
+preset; a built-in or colon-bearing name is a silent no-op that exits 0.
 `save-list-as <name>` saves the showing song list's ids under the trimmed name exactly as the
 panel's `Save` does, but without opening or changing the panel: an existing saved list whose name
 matches ignoring ASCII case is replaced in place (keeping its stored name, position, and recorded
 Apple Music id), otherwise the list is appended, and a signed-in player offers it to Apple Music
 through the same create path while a signed-out one saves locally and sends nothing. It is a
 silent no-op that exits 0 off the shared `Songs`, flat `All Songs`, or flat `Recently Played`
-view, on an empty, loading, or failed list, or with a name containing `:` or a line break. `repeat`, `shuffle`, and
+view, on an empty, loading, or failed list, or with a name containing `:`. `repeat`, `shuffle`, and
 `always-on-top` toggle the same flags as the `R`/`S`/`A` keys and the
 `Repeat: On/Off`, `Shuffle: On/Off`, and `Always on Top: On/Off` OPTIONS rows, and the setting is
 saved like the local toggles, `time-display` switches the large readout between elapsed and
@@ -1373,15 +1376,14 @@ panel: matching ignoring ASCII case replaces the existing custom's curve in plac
 stored name and position, otherwise a custom is appended, and the changed `eq_custom_preset=`
 list persists. It never applies the saved curve and leaves the live curve, ON/AUTO, the applied
 custom, `eq_preset=`, the pick-list label, playback, and every other saved preset untouched; a
-built-in, blank, colon-bearing, or line-break name changes nothing and exits 0. `rename-preset`
+built-in or colon-bearing name changes nothing and exits 0. `rename-preset`
 renames the saved custom the pick list last applied to the
 whole trimmed argument as its new name, exactly as the `RENAME PRESET` panel's `Save` does,
 without opening or touching that panel: the target keeps its stored position, preamp, and band
 gains, the applied name follows the rename, and the renamed `eq_custom_preset=` list persists,
 while the playing curve, the `Custom` label, AUTO, `eq_preset=`, the live sliders, and every panel
-field stay untouched. A blank, colon-bearing, or line-break name, a built-in's name, a name
-another saved custom already uses, no applied custom, and a stale applied name all change nothing
-and exit 0. `search` submits a query exactly like typing it into the
+field stay untouched. A colon-bearing name, a built-in's name, a name another saved custom already
+uses, no applied custom, and a stale applied name all change nothing and exit 0. `search` submits a query exactly like typing it into the
 `Search library` box and pressing Enter: the player switches to the Songs view, replaces the
 showing list with the library matches, leaves the trimmed query in the box, and marks the results
 as a search, so Back returns to Artists. `catalog-search` does the same through the `Search
@@ -1482,8 +1484,8 @@ colon-bearing name is accepted and changes nothing.
 whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument prints the same usage
 error and exits with status 2 without contacting the player; surrounding whitespace is trimmed,
-so a quoted name with padding reaches the player as the name itself. A built-in, blank,
-colon-bearing, or line-break name is accepted and changes nothing.
+so a quoted name with padding reaches the player as the name itself. A built-in or colon-bearing
+name is accepted and changes nothing.
 `--set-note` needs one non-blank note with no control characters: a missing or whitespace-only
 value, a value with an embedded control character such as a newline (the socket carries one
 command per line), or a value followed by an extra argument prints the same usage error and exits

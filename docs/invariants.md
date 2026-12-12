@@ -5092,9 +5092,10 @@ name:
   and keeps the panel
   open with an inline note when the trimmed name is empty (`Type a name`), matches a built-in
   preset's name case-insensitively (`Already a preset`), contains `:` (`Use it without a
-  colon`, because the settings line's separator is the colon), or carries a `\n` or `\r` (`Use
+  colon`, because the settings line's separator is the colon), carries a `\n` or `\r` (`Use
   one line`, since the settings file is line-based and a multi-line paste can put one in the
-  box); a keystroke in the box clears the note. On success it saves the applied curve — the
+  box), or carries any other control character (`Use plain text`, the remote commands' rule); a
+  keystroke in the box clears the note. On success it saves the applied curve — the
   shared state's stored preamp and band gains — as a `CustomPreset` built through `from_curve`,
   which clamps every gain; an existing save of the same name (case-insensitive) is replaced in
   place, its stored name kept, otherwise the curve pushes onto the end of the list. The saved
@@ -5103,7 +5104,8 @@ name:
 - `delete_preset_submitted` (the panel's `Delete` button) removes the saved custom matching
   the trimmed typed name and closes the panel, refusing the same shapes as the save path: an
   empty name keeps the panel open with `Type a name`, a name containing `:` shows `Use it
-  without a colon`, a line break shows `Use one line`, a name matching a built-in's
+  without a colon`, a line break shows `Use one line`, any other control character shows `Use
+  plain text`, a name matching a built-in's
   case-insensitively shows `Already a preset` and refuses the name (built-ins refuse
   deletion), and a name matching no saved custom shows `No such preset` while keeping the
   panel open. A matching custom is removed exactly, in stored order, from
@@ -5128,7 +5130,7 @@ name:
   shared persist sweep, and the shared curve and every equalizer setting stay untouched.
 - `save_preset_by_name` (`Message::SavePresetAsRemote`, the remote `save-preset-as` command)
   trims and validates the name with `naming::checked_name` (so a blank, colon-bearing, or
-  line-break name changes nothing) and shares `store_custom_preset` with
+  control-character-bearing name changes nothing) and shares `store_custom_preset` with
   `save_preset_submitted`: it reads the live preamp and band gains from the shared state, builds
   a `CustomPreset` through `from_curve`, and either replaces the first saved custom whose name
   matches ignoring ASCII case — keeping its stored name and position — or appends a new one.
@@ -5139,7 +5141,7 @@ name:
   the changed list reaches the settings file through the shared persist sweep.
 - `rename_applied_preset` (`Message::RenameAppliedPreset`, the remote `rename-preset`
   command) trims and validates the name with `naming::checked_name` (so blank, `:`, and
-  line-break names change nothing), changes nothing unless `applied_custom_preset` names a
+  control-character-bearing names change nothing), changes nothing unless `applied_custom_preset` names a
   preset still in `custom_eq_presets` exactly, and then shares `rename_saved_preset` with
   `rename_preset_submitted`: the target's name changes in place keeping its preamp, bands, and
   stored position, `applied_custom_preset` follows when it named the target, and a built-in's or
@@ -5154,7 +5156,7 @@ name:
   panel is drawn as `RENAME PRESET` with the `New name` placeholder and no `Delete` button.
   `rename_preset_submitted` (Enter or `Save`) is a no-op unless `save_preset_open` and
   `rename_preset_target` are both set; a target that has disappeared closes the panel and changes
-  nothing. It refuses the save flow's blank, `:`, line-break, and built-in names plus a name that
+  nothing. It refuses the save flow's blank, `:`, control-character, and built-in names plus a name that
   case-insensitively matches a *different* saved custom (`A preset has that name`), each keeping
   the panel open and changing neither `custom_eq_presets` nor the target. Otherwise it changes
   the target entry's name in place — keeping its preamp, bands, and stored position — updates
@@ -5225,6 +5227,7 @@ view_delete_preset_overlay, PRESET_TAKEN_NAME_NOTE}`.
 - `saving_over_an_existing_custom_replaces_only_its_curve` (in `src/ui/tests/save_preset_panel_tests.rs`)
 - `save_preset_submitted_refuses_empty_builtin_and_colon_names` (in `src/ui/tests/save_preset_validation_tests.rs`)
 - `save_preset_submitted_refuses_a_name_with_a_line_break` (in `src/ui/tests/save_preset_validation_tests.rs`)
+- `checked_name_refuses_a_control_character_the_remote_commands_refuse` (in `src/ui/naming.rs`)
 - `save_preset_as_remote_saves_the_live_curve_with_the_panel_closed` (in `src/ui/tests/named_preset_tests.rs`)
 - `save_preset_as_remote_replaces_a_matching_custom_and_keeps_its_stored_name` (in `src/ui/tests/named_preset_tests.rs`)
 - `save_preset_as_remote_is_a_noop_for_a_builtin_or_an_unusable_name` (in `src/ui/tests/named_preset_tests.rs`)
@@ -5505,7 +5508,8 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   an existing one replaces that list's ids in place and keeps its stored name as first saved;
   otherwise the list pushes onto the end. The showing list is untouched by saving (Winamp's save
   clears nothing in the playlist editor). A name carrying a `\n` or `\r` is refused the same
-  way, with `Use one line`, like the Save preset panel's line-break refusal. A signed-out save
+  way, with `Use one line`, and any other control character with `Use plain text`, like the Save
+  preset panel's refusal. A signed-out save
   closes the panel with the save and issues no request; a signed-in save keeps the panel open
   while the list is also offered to the user's Apple Music library — one POST of the name and
   the ids in saved order through `AppleMusicService::create_playlist` and
@@ -5528,7 +5532,7 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   (setting `save_list_note` and bumping `save_list_sync_epoch`), while a signed-out player saves
   locally and sends no request. It never writes `save_list_open`, `save_list_name`, or
   `rename_list_target`, and it is a silent no-op that schedules nothing for a blank,
-  colon-bearing, or line-break name, a view other than `Songs`, `All Songs`, or
+  colon-bearing, or control-character-bearing name, a view other than `Songs`, `All Songs`, or
   `Recently Played`, or an empty, loading, or failed list.
 - A successful signed-in save's create reply names the Apple Music playlist it made:
   `wire::parse_created_playlist_id` decodes the documented `{"data":[{"id":"…"}]}` reply
@@ -5570,8 +5574,9 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   track. Opening closes every other transient panel, clears the box and note, and schedules only
   the focus/select work. `add_to_list_name_changed` stores the typed name and clears the note.
   `add_to_list_submitted` is a no-op with the panel closed or no captured song id, refuses like
-  the save flow — `Type a name`, `Use it without a colon`, and `Use one line` each keep the panel
-  open and change no list — and shows `No such playlist` for a name no saved list carries. On
+  the save flow — `Type a name`, `Use it without a colon`, `Use one line`, and `Use plain text`
+  each keep the panel open and change no list — and shows `No such playlist` for a name no saved
+  list carries. On
   success it appends the captured id to exactly that list's `song_ids`, keeping the list's name
   and stored position, its earlier ids' order, and every other saved list untouched; a duplicate
   id appends a second copy. The panel then closes and clears its song, name, and note. The
@@ -5708,8 +5713,9 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 - `delete_list_submitted` (the panel's `Delete` button) removes the saved list matching the
   trimmed typed name case-insensitively, exactly that entry in stored position, and persists via
   the shared persist sweep; it refuses like the save flow — an empty name shows `Type a name`, a
-  name containing `:` shows `Use it without a colon`, and a name carrying a `\n` or `\r` (a
-  multi-line paste) shows `Use one line` — each with no removal, a name no saved list
+  name containing `:` shows `Use it without a colon`, a name carrying a `\n` or `\r` (a
+  multi-line paste) shows `Use one line`, and any other control character shows `Use plain text`
+  — each with no removal, a name no saved list
   carries shows `No such playlist` with the panel staying open and the typed name kept, and the
   button acts only while the panel is open. Deleting a list whose songs are currently showing
   touches only the saved list: the showing rows, the playing track, and the transport are
@@ -5757,8 +5763,8 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   note), and schedules only the focus/select work.
 - `rename_list_submitted` commits rename mode: it is a no-op with the panel closed or no target,
   and refuses like the save flow — an empty name (`Type a name`), a name containing `:`
-  (`Use it without a colon`), and a line-break name (`Use one line`) each keep the panel open and
-  change nothing. A target whose saved list has disappeared closes the panel and changes nothing,
+  (`Use it without a colon`), a line-break name (`Use one line`), and any other control
+  character (`Use plain text`) each keep the panel open and change nothing. A target whose saved list has disappeared closes the panel and changes nothing,
   and a new name case-insensitively matching a *different* saved list shows `A list has that
   name` and changes nothing. Otherwise the target entry takes the trimmed name in place, keeping
   its song ids and stored position, and the showing Playlists sentinel row with the old name is
@@ -5789,16 +5795,17 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   and a stale sentinel change nothing. The entry keeps its song ids and stored position, its
   sentinel row and `saved_playlist_remotes` id move to the new name, and a pending resolution is
   re-recorded under it. A casing-only change to the target's own name is accepted; an empty,
-  colon-bearing, or line-break-bearing name and a name another saved list carries change nothing
+  colon-bearing, or control-character-bearing name and a name another saved list carries change nothing
   and draw no note. Signed in with a recorded remote id and a changed name it schedules the same
   `rename_remote` request; signed out or unmirrored it renames only locally. It opens no panel,
   schedules no fetch, and leaves the panel's box, note, target, and sync epoch untouched.
 - The persisted form is a `user_playlist=<name>:<id>,<id>,…` line per saved list; the file is
   line-based, so the writer flattens `\r`/`\n` to spaces in both a saved list's name and its
-  song ids (the naming panel refuses a line-break name outright; the ids are copied verbatim
-  from the showing list with no panel to refuse at, so the writer guard is their only
-  defense). Parsing trims the name and skips a line without a `:`, a whitespace-only name, or an
-  empty id list, keeps a whole list round-tripping through `to_text` → `from_text` untouched,
+  song ids (the naming panel refuses a control-character name outright and the loader skips a
+  hand-edited one; the ids are copied verbatim from the showing list with no panel to refuse
+  at, so the writer guard is their only defense). Parsing trims the name and skips a line
+  without a `:`, a whitespace-only name, a name carrying a control character, or an empty id
+  list, keeps a whole list round-tripping through `to_text` → `from_text` untouched,
   and keeps only the leading 4,096 ids of a single
   `user_playlist=` line, stopping the split past them. The line is unbounded up to the settings
   file's 1 MiB read cap, so a damaged or hand-edited row could otherwise seed hundreds of
@@ -5808,7 +5815,7 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   `user_playlist_remote=<name>:<playlist-id>` line, written after every `user_playlist=` line
   in the map's name order and only for a non-empty name and id; both halves are flattened
   through `one_line`. Parsing trims both halves and skips a line without a `:`, a whitespace-only
-  name or id, or a name no
+  name or id, a name or id carrying a control character, or a name no
   already-parsed `user_playlist=` line carries — so a remote line placed before its saved-list
   line is skipped, and a file the writer produced reads back — and a later line for the same
   name replaces an earlier one.
@@ -6438,7 +6445,7 @@ name with no control characters`. Its wire line is `rename-preset <name>` and it
 validates the name with `naming::checked_name` and, only when `applied_custom_preset` still names
 a saved custom, shares `rename_saved_preset` with the rename panel's `Save`: the target keeps its
 stored position, preamp, and bands, the applied name follows, and a built-in, taken, stale, empty,
-colon-bearing, or line-break name changes nothing and schedules no work. It never opens, closes,
+colon-bearing, or control-character-bearing name changes nothing and schedules no work. It never opens, closes,
 or edits the Save preset panel or its fields. `--rename-preset` takes one non-blank preset name
 with surrounding whitespace trimmed and no control character (matching `parse_line` and the
 handler), so the client's `ok` comparison sees the same name the listener echoed: a missing or
@@ -6912,7 +6919,7 @@ blank `save-list-as`, or a name containing a control character, is refused with 
 a saved list name` / `save-list-as takes a saved list name with no control characters`. Its wire
 line is `save-list-as <name>` and it maps to `Message::SaveListAsRemote(name)`, whose handler
 `handlers::save_list::save_showing_list_as` trims the name, refuses a blank, colon-bearing, or
-line-break name, and saves through the same `commit_showing_list` core the panel uses: it never
+control-character-bearing name, and saves through the same `commit_showing_list` core the panel uses: it never
 opens, closes, or edits the Save list panel, a non-song view and an empty, loading, or failed list
 are no-ops, and a signed-in player schedules the same Apple Music create the panel does.
 `--save-list-as` takes one non-blank saved list name with surrounding whitespace trimmed and no
@@ -6927,8 +6934,8 @@ characters`. Its wire line is `save-preset-as <name>` and it maps to
 `handlers::save_preset::save_preset_by_name` validates the name with `naming::checked_name` and
 shares `store_custom_preset` with the Save panel's `Save`: an existing saved custom matching
 ignoring ASCII case has only its curve replaced in place, keeping its stored name and position,
-otherwise a new custom is appended, and a built-in, blank, colon-bearing, or line-break name
-changes nothing and schedules no work. It never opens, closes, or edits the Save preset panel,
+otherwise a new custom is appended, and a built-in, blank, colon-bearing, or
+control-character-bearing name changes nothing and schedules no work. It never opens, closes, or edits the Save preset panel,
 applies the saved curve, or changes the live curve, ON/AUTO, `eq_preset`, the applied custom, the
 pick-list label, playback, or any other saved preset. `--save-preset-as` takes one non-blank
 preset name with surrounding whitespace trimmed and no control character (matching `parse_line`

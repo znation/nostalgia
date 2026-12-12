@@ -410,6 +410,7 @@ fn user_playlist_lines_round_trip_and_skip_the_malformed_ones() {
                 user_playlist=:song-1\n\
                 user_playlist=   :song-1\n\
                 user_playlist=Empty list:\n\
+                user_playlist=Bad\u{1b}Name:song-1\n\
                 ignore-me=x\n";
     let settings = Settings::from_text(text);
     assert_eq!(settings.saved_playlists().len(), 1);
@@ -477,6 +478,12 @@ fn user_playlist_remote_lines_round_trip_and_skip_the_malformed_ones() {
     let out_of_order =
         Settings::from_text("user_playlist_remote=Mix:p.1\nuser_playlist=Mix:song-1\n");
     assert!(out_of_order.saved_playlist_remotes().is_empty());
+
+    // The naming panel and the remote commands both refuse a name or id with
+    // a control character, so a hand-edited line must not smuggle one in.
+    let control =
+        Settings::from_text("user_playlist=Mix:song-1\nuser_playlist_remote=Mix:p.\u{1b}2\n");
+    assert!(control.saved_playlist_remotes().is_empty());
 }
 
 // A saved list's line is as unbounded as the Recently Played line: a damaged
@@ -718,6 +725,7 @@ fn eq_custom_preset_lines_round_trip_and_skip_the_malformed_ones() {
                 eq_custom_preset=   :1,2,3,4,5,6,7,8,9,10,11\n\
                 eq_custom_preset=Short:1,2,3\n\
                 eq_custom_preset=NaN gain:0,1,2,3,4,5,6,7,8,9,NaN\n\
+                eq_custom_preset=Bad\u{1b}Name:2.5,1,2,3,4,5,6,7,8,9,10\n\
                 eq_custom_preset=Clamped:99,-99,0,0,0,0,0,0,0,0,0\n";
     let settings = Settings::from_text(text);
     assert_eq!(settings.eq_custom_presets().len(), 2);

@@ -16,11 +16,19 @@ pub(crate) const COLON_NAME_NOTE: &str = "Use it without a colon";
 /// its settings line in two.
 pub(crate) const LINE_BREAK_NAME_NOTE: &str = "Use one line";
 
-/// Trims `raw` and, when the settings file cannot carry the result, returns
-/// the note the panel shows instead. A name is refused when it is empty, when
-/// it contains `:` (the settings line's field separator), or when it carries a
-/// `\n` or `\r` (the file is line-based, and a multi-line paste can put one in
-/// the box). Otherwise the trimmed name is returned to save.
+/// The note a panel shows for a name carrying any other control character.
+/// The remote commands refuse the same names, so a panel-built name stays
+/// reachable from either route.
+pub(crate) const CONTROL_NAME_NOTE: &str = "Use plain text";
+
+/// Trims `raw` and, when the settings file or the remote protocol cannot carry
+/// the result, returns the note the panel shows instead. A name is refused
+/// when it is empty, when it contains `:` (the settings line's field
+/// separator), when it carries a `\n` or `\r` (the file is line-based, and a
+/// multi-line paste can put one in the box), or when it carries any other
+/// control character (the remote commands and CLI take a name with no control
+/// characters, so a panel must not mint one they would refuse). Otherwise the
+/// trimmed name is returned to save.
 pub(crate) fn checked_name(raw: &str) -> Result<&str, &'static str> {
     let name = raw.trim();
     if name.is_empty() {
@@ -31,6 +39,9 @@ pub(crate) fn checked_name(raw: &str) -> Result<&str, &'static str> {
     }
     if name.contains(['\n', '\r']) {
         return Err(LINE_BREAK_NAME_NOTE);
+    }
+    if name.chars().any(char::is_control) {
+        return Err(CONTROL_NAME_NOTE);
     }
     Ok(name)
 }
@@ -67,6 +78,12 @@ mod tests {
         assert_eq!(checked_name("mix:tape"), Err(COLON_NAME_NOTE));
         assert_eq!(checked_name("mix\ntape"), Err(LINE_BREAK_NAME_NOTE));
         assert_eq!(checked_name("mix\rtape"), Err(LINE_BREAK_NAME_NOTE));
+    }
+
+    #[test]
+    fn checked_name_refuses_a_control_character_the_remote_commands_refuse() {
+        assert_eq!(checked_name("mix\ttape"), Err(CONTROL_NAME_NOTE));
+        assert_eq!(checked_name("mix\u{1b}[31mtape"), Err(CONTROL_NAME_NOTE));
     }
 
     #[test]

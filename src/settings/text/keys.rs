@@ -27,6 +27,15 @@ fn parse_ids_capped(value: &str, limit: usize) -> Vec<String> {
         .collect()
 }
 
+/// Whether `text` carries a control character. A saved list or preset name
+/// and a saved list's remote playlist id come from the naming panels or the
+/// remote commands, which both refuse control characters, so a hand-edited
+/// line carrying one is skipped like any other malformed value instead of
+/// smuggling a name or id neither route would create.
+fn carries_control(text: &str) -> bool {
+    text.chars().any(char::is_control)
+}
+
 /// Parses a custom curve's comma-separated gains into its preamp and bands.
 /// `None` means a malformed or NaN gain, or a field count other than
 /// [`equalizer::BAND_COUNT`] + 1.
@@ -52,13 +61,14 @@ fn parse_eq_custom_curve<'a>(
 
 impl Settings {
     /// Apply an `eq_custom_preset` line as `<name>:<preamp>,<band>,…,<band>`.
-    /// A line without a `:`, a blank name, a field count other than
-    /// `BAND_COUNT + 1`, or a malformed-or-NaN gain is skipped like the other
-    /// malformed-value lines, and the return says which: `true` only when a
-    /// preset was pushed, so the caller can report the skipped forms. The
-    /// text before the first `:` is trimmed before it becomes the name, so a
-    /// hand-edited padded line stores the same name the Save preset panel's
-    /// trimmed name would, and a whitespace-only one is blank and skipped.
+    /// A line without a `:`, a blank name, a name carrying a control
+    /// character, a field count other than `BAND_COUNT + 1`, or a
+    /// malformed-or-NaN gain is skipped like the other malformed-value lines,
+    /// and the return says which: `true` only when a preset was pushed, so the
+    /// caller can report the skipped forms. The text before the first `:` is
+    /// trimmed before it becomes the name, so a hand-edited padded line stores
+    /// the same name the Save preset panel's trimmed name would, and a
+    /// whitespace-only one is blank and skipped.
     /// `from_curve` clamps the gains it keeps; the field scan stops one field
     /// past the expected curve, so a damaged line's long tail is neither split
     /// nor collected.
@@ -72,7 +82,7 @@ impl Settings {
             return false;
         };
         let name = name.trim();
-        if name.is_empty() {
+        if name.is_empty() || carries_control(name) {
             return false;
         }
         let Some(numbers) = parse_eq_custom_curve(curve.split(',')) else {
@@ -130,13 +140,13 @@ impl Settings {
     }
 
     /// Apply a `user_playlist` line as `<name>:<id>,<id>,…,<id>`. A line
-    /// without a `:`, a blank name, or one whose trimmed, comma-split id
-    /// tokens are all empty is skipped like the other malformed-value lines,
-    /// and the return says which: `true` only when a list was pushed, so the
-    /// caller can report the skipped forms. The text before the first `:` is
-    /// trimmed before it becomes the name, so a hand-edited padded line stores
-    /// the same name the Save list panel's trimmed name would, and a
-    /// whitespace-only one is blank and skipped. Repeated lines each push one
+    /// without a `:`, a blank or control-character-bearing name, or one whose
+    /// trimmed, comma-split id tokens are all empty is skipped like the other
+    /// malformed-value lines, and the return says which: `true` only when a
+    /// list was pushed, so the caller can report the skipped forms. The text
+    /// before the first `:` is trimmed before it becomes the name, so a
+    /// hand-edited padded line stores the same name the Save list panel's
+    /// trimmed name would, and a whitespace-only one is blank and skipped. Repeated lines each push one
     /// saved list in file order, and ids arrived with by the player (an id the
     /// library no longer answers is dropped at open time) are kept verbatim
     /// here, except
@@ -149,7 +159,7 @@ impl Settings {
             return false;
         };
         let name = name.trim();
-        if name.is_empty() {
+        if name.is_empty() || carries_control(name) {
             return false;
         }
         let song_ids = parse_ids_capped(ids, SAVED_PLAYLIST_ID_LIMIT);
@@ -166,20 +176,20 @@ impl Settings {
 
     /// Apply a `user_playlist_remote` line as `<name>:<playlist-id>`: the
     /// Apple Music playlist a signed-in save created for the saved list named
-    /// `name`. A line without a `:`, a blank name, a blank id, or a name no
-    /// saved list already parsed from a `user_playlist=` line carries is
-    /// skipped like the other malformed-value lines, and the return says
-    /// which: `true` only when the map gained an entry, so the caller can
-    /// report the skipped forms. A later line for the same name replaces an
-    /// earlier one. The writer emits every `user_playlist=` line before the
-    /// remote lines, so a file it wrote reads back in one pass.
+    /// `name`. A line without a `:`, a blank or control-character-bearing name
+    /// or id, or a name no saved list already parsed from a `user_playlist=`
+    /// line carries is skipped like the other malformed-value lines, and the
+    /// return says which: `true` only when the map gained an entry, so the
+    /// caller can report the skipped forms. A later line for the same name
+    /// replaces an earlier one. The writer emits every `user_playlist=` line
+    /// before the remote lines, so a file it wrote reads back in one pass.
     pub(super) fn parse_user_playlist_remote(&mut self, value: &str) -> bool {
         let Some((name, id)) = value.split_once(':') else {
             return false;
         };
         let name = name.trim();
         let id = id.trim();
-        if name.is_empty() || id.is_empty() {
+        if name.is_empty() || id.is_empty() || carries_control(name) || carries_control(id) {
             return false;
         }
         if !self.saved_playlists.iter().any(|saved| saved.name == name) {
