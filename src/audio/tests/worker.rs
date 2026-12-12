@@ -816,6 +816,62 @@ fn a_play_whose_download_thread_ends_without_a_result_reports_the_selection_as_e
     worker.join().unwrap();
 }
 
+// A preload fetch that panics takes its helper thread down before it can send
+// a result, so the download's channel disconnects. The preload is advisory:
+// the worker must drop the pending handle, leave the sounding preview alone,
+// and still answer a player query after it. Re-arming the closed handle
+// instead leaves every later player query waiting behind a download that can
+// never settle.
+#[test]
+fn a_preload_whose_download_thread_ends_without_a_result_keeps_serving_player_queries() {
+    let (sender, receiver) = mpsc::channel();
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    let create_player = move || {
+        let player = RecordingPlayer::default();
+        recorded.lock().unwrap().push(player.clone());
+        player
+    };
+    let (entered, entered_downloads) = mpsc::channel();
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        if url == "successor" {
+            entered.send(()).unwrap();
+            panic!("the preload download panicked");
+        }
+        Ok(())
+    };
+    let worker = std::thread::spawn(move || serve_commands(receiver, create_player, fetch));
+
+    sender.send(Command::Play("first".to_string())).unwrap();
+    let (installed, installed_replies) = mpsc::channel();
+    sender.send(Command::Position(installed)).unwrap();
+    installed_replies
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the first play must install");
+    sender
+        .send(Command::Preload("successor".to_string()))
+        .unwrap();
+    entered_downloads
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the preload must reach its download");
+    let (position, position_replies) = mpsc::channel();
+    sender.send(Command::Position(position)).unwrap();
+    let reported = position_replies.recv_timeout(Duration::from_secs(5));
+    drop(sender);
+
+    assert_eq!(
+        reported,
+        Ok(Some(Duration::from_secs(42))),
+        "a preload download that ended without a result must not hide the sounding preview"
+    );
+    assert_eq!(
+        players.lock().unwrap().len(),
+        1,
+        "a failed preload must not build a player"
+    );
+    worker.join().unwrap();
+}
+
 // A balance set while stopped must carry to the player a later Play
 // creates, just as the remembered volume does.
 #[test]

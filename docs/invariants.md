@@ -7627,7 +7627,10 @@ at once instead of waiting out `PREVIEW_TIMEOUT` (30 s) on a stalled CDN. Player
 settles, so they describe the preview a following `Play` installs, as they always waited behind a
 synchronous download. A download superseded while in flight keeps running on its abandoned thread
 only until its own fetch returns; its result channel was dropped with the pending handle, so its
-reply can never install a preview.
+reply can never install a preview. A download whose helper thread ends without sending a result
+is dropped the same way: the worker clears the pending handle, leaves the sounding preview and
+any held preload untouched, and answers later player queries instead of waiting on a channel that
+can never produce one.
 
 **Enforced by.** `audio::player::worker::Command::Preload` and the hold/supersede rules in
 `serve_commands`, with `PendingPreload` and `observes_player` in
@@ -7654,6 +7657,7 @@ tests can pin the forwarding.
 - `a_stop_drops_a_held_preload` (in `src/audio/tests/worker.rs`)
 - `a_stop_a_pause_and_a_volume_change_are_served_during_a_preload_download` (in `src/audio/tests/worker.rs`)
 - `a_failed_preload_is_dropped_and_the_next_play_downloads_normally` (in `src/audio/tests/worker.rs`)
+- `a_preload_whose_download_thread_ends_without_a_result_keeps_serving_player_queries` (in `src/audio/tests/worker.rs`)
 - `a_second_append_updates_the_reported_format_and_duration` (in `src/audio/tests/worker.rs`)
 - `preload_failure_report_names_the_url_and_the_cause` (in `src/audio/tests/sources.rs`)
 - `preload_preview_forwards_the_url_to_the_audio_backend` (in `src/apple_music/tests/audio_forwarding.rs`)
