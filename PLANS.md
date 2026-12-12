@@ -93,4 +93,109 @@ stamp, lock, report, and symlink tests that stay, and any assertion or wording c
 **Size.** Three adjacent tests plus their comments (about 130 lines) moved verbatim, one module
 registration and three documentation retargets — no production code and no test logic.
 
+### Move the Preferences overlay tests out of `src/ui/views/tests/chrome.rs` into a focused `views/tests/preferences.rs` (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ui/views/tests/chrome.rs` (1,284 lines, 34 tests) is the leftover bundle for view
+surfaces whose production modules already have same-named test siblings (`options.rs`,
+`save_preset.rs`, `file_info.rs`, `shade.rs`, …). Its Preferences overlay tests are one cohesive
+subject: the panel's heading, settings labels, and Close; its key row; the omitted Preview line;
+the device, skin, sign-out, sign-in-again, and retained-launch-token rows; and the refused-note
+and backdrop behavior. Give those ten tests a focused `preferences.rs` sibling (named after
+`src/ui/views/preferences.rs`) and keep shrinking `chrome.rs`. No production code and no
+test-body changes.
+
+**Ground truth verified this run.** The block is contiguous: it starts at the `// The
+title-token hint…` comment above `the_title_token_hint_names_the_composer_disc_and_rating_tokens`,
+immediately after the closing brace of
+`play_url_overlay_buttons_and_backdrop_publish_their_messages`, and ends at the closing brace of
+`preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop`, immediately before
+the `// The Jump to time overlay draws…` comment above
+`jump_time_overlay_draws_a_refused_seek_note`. It holds ten tests in source order:
+`the_title_token_hint_names_the_composer_disc_and_rating_tokens`,
+`preferences_overlay_draws_its_heading_label_and_close`,
+`preferences_key_row_draws_its_labels_and_buttons_publish_their_messages`,
+`preferences_overlay_omits_the_preview_line_without_preview_text`,
+`preferences_overlay_draws_device_names_and_publishes_a_pick`,
+`preferences_overlay_draws_the_skin_row_and_its_note`,
+`preferences_overlay_draws_sign_out_only_when_signed_in`,
+`preferences_overlay_draws_sign_in_again_only_after_signing_out`,
+`preferences_overlay_draws_sign_in_for_a_retained_launch_token`, and
+`preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop` (about 512 lines
+with their comments). There is no local `use` inside the block.
+
+The helper `preferences_element` must stay in `chrome.rs` because
+`panel_headings_draw_in_tape_gold_not_the_chrome_text_color` (which stays) samples the
+`PREFERENCES` heading through it; widen it to `pub(super) fn` with its body unchanged, and have
+the new module import it with `use super::chrome::preferences_element;`. Every other name the
+moved tests use — `Element`, `Message`, `layout_capture`, `fill_base` — arrives through
+`mod.rs`'s `use super::*;` glob, and their `super::super::view_preferences_overlay`,
+`super::super::PreferencesState`, and `super::super::preferences::PREFERENCES_*` paths resolve
+to the same `views` items from a sibling module at the same nesting depth.
+
+**Approach and files.**
+
+1. `src/ui/views/tests/chrome.rs`: cut the one contiguous block from the `// The title-token
+   hint…` comment above `the_title_token_hint_names_the_composer_disc_and_rating_tokens` through
+   the closing brace of `preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop`,
+   keeping every comment and `#[test]` attribute. Change `fn preferences_element` to
+   `pub(super) fn`, leaving its body and the helpers around it unchanged, and leave
+   `panel_headings_draw_in_tape_gold_not_the_chrome_text_color`, every other test, and every
+   other helper in place.
+2. Create `src/ui/views/tests/preferences.rs`: a `//!` doc naming the subject (the Preferences
+   overlay: its heading, settings labels, key row, Preview line, device/skin/account rows,
+   stored notes, buttons, and backdrop), then `use super::*;`, then
+   `use super::chrome::preferences_element;`, then the cut block verbatim.
+3. `src/ui/views/tests/mod.rs`: register `mod preferences;` between `mod now_playing;` and
+   `mod options;`, keeping the declarations alphabetical.
+4. `docs/invariants.md`: retarget the eight Pinned-by bullets that name a moved test and cite
+   `src/ui/views/tests/chrome.rs` to cite `src/ui/views/tests/preferences.rs` instead: the
+   `the_title_token_hint_names_the_composer_disc_and_rating_tokens` line; the
+   `preferences_overlay_draws_its_heading_label_and_close` line; the
+   `preferences_key_row_draws_its_labels_and_buttons_publish_their_messages` line; the
+   `preferences_overlay_draws_device_names_and_publishes_a_pick` line; the
+   `preferences_overlay_draws_sign_out_only_when_signed_in` line; the
+   `preferences_overlay_draws_sign_in_again_only_after_signing_out` line; the
+   `preferences_overlay_draws_sign_in_for_a_retained_launch_token` line; and the
+   `preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop` line. The
+   `preferences_overlay_omits_the_preview_line_without_preview_text` and
+   `preferences_overlay_draws_the_skin_row_and_its_note` tests carry no pin. Guarantee wording
+   and every other invariant section stay unchanged.
+
+**Acceptance criteria.**
+
+- `src/ui/views/tests/chrome.rs` defines none of the ten named tests, and its diff removes
+  nothing else; `panel_headings_draw_in_tape_gold_not_the_chrome_text_color` and every other
+  remaining test keep their bodies, and `preferences_element` keeps its body with only its
+  visibility widened.
+- `src/ui/views/tests/preferences.rs` defines exactly those ten tests with their comments,
+  `#[test]` attributes, names, inputs, and assertions unchanged.
+- Behavior is unchanged: the Preferences overlay draws `PREFERENCES`, `Fade out (seconds):`,
+  `Title format:`, the title-token hint naming `%c composer`, `%d disc`, and `%r rating`, the
+  preview line, `Output device:`, and `Close`; the key row, device row, skin row, sign-out,
+  sign-in-again, and retained-launch-token rows publish their documented messages and appear
+  under the documented signed-in/signed-out conditions; a blank preview draws no `Preview:`
+  line; and `Close` and the backdrop each publish one `TogglePreferences`.
+- Test discovery lists each moved test once under `ui::views::tests::preferences` with its
+  original leaf name, `make test-one TEST=preferences` runs them from the new home, and every
+  remaining `chrome` test still runs.
+- The eight moved Pinned-by lines in `docs/invariants.md` resolve to
+  `src/ui/views/tests/preferences.rs`, the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes, and no other Pinned-by line or
+  guarantee wording changes.
+- `make check` exits 0; production code, `docs/usage.md`, `src/ui/tests/mod.rs`, other view test
+  modules, and screenshots are unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `src/ui/views/tests/chrome.rs`, and
+`docs/invariants.md`: the landed Save/Rename/Delete preset extraction from this same file
+explicitly left the Preferences tests in `chrome.rs` for later cuts, and no Planned entry,
+no pending plan, and no Done entry covers this cut. The pending changes touch
+`src/settings/cache/tests.rs` and `src/apple_music/rest/tests/library.rs`, not this file. Out of
+scope: production code, the About, Jump to time, Save list, Play URL, Add to list,
+title-bar, and panel-heading tests that stay, the handler-level Preferences tests under
+`src/ui/tests/`, and any assertion or wording change.
+
+**Size.** Ten adjacent tests plus their comments (about 512 lines) moved verbatim into a new
+sibling module, one module registration, one visibility widening, and eight documentation
+retargets — no new production code and no test logic.
+
 ## Done
