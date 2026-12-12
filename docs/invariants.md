@@ -4354,7 +4354,7 @@ both apply. `views::view_shade_strip` is re-exported by `src/ui/views/mod.rs`.
 - `shade_root_readout_previews_the_seek_drag` (in `src/ui/tests/shade_tests.rs`)
 - `shade_target_size_is_the_title_bar_plus_the_strip` (in `src/ui/tests/shade_tests.rs`)
 - `title_bar_height_pins_the_shade_strip` (in `src/ui/tests/shade_tests.rs`)
-- `root_view_footer_shows_elapsed_over_total` (in `src/ui/tests/screen_tests.rs`)
+- `root_view_footer_shows_elapsed_over_total` (in `src/ui/tests/root_view_border_footer_tests.rs`)
 - `window_id_resolved_measures_a_restored_shade` (in `src/ui/tests/window_tests.rs`)
 - `window_id_resolved_batches_a_saved_level_with_a_restored_shade_measurement` (in `src/ui/tests/window_tests.rs`)
 - `toggle_window_shade_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
@@ -6258,9 +6258,9 @@ and total strings; its shaded branch returns before that push.
 - `mini_transport_readout_appends_the_known_total` (in `src/ui/views/tests/shade.rs`)
 - `compact_readout_toggles_time_display_only_while_not_stopped` (in `src/ui/views/tests/shade.rs`)
 - `main_transport_and_shade_strip_share_glyphs_order_and_widths` (in `src/ui/views/tests/shade.rs`)
-- `normal_root_view_draws_the_library_strip_beneath_the_browse_list` (in `src/ui/tests/screen_tests.rs`)
+- `normal_root_view_draws_the_library_strip_beneath_the_browse_list` (in `src/ui/tests/root_view_border_footer_tests.rs`)
 - `shade_strip_draws_only_while_shaded` (in `src/ui/tests/shade_tests.rs`)
-- `root_view_footer_shows_elapsed_over_total` (in `src/ui/tests/screen_tests.rs`)
+- `root_view_footer_shows_elapsed_over_total` (in `src/ui/tests/root_view_border_footer_tests.rs`)
 - `toggle_library_panel_hides_and_restores_the_library_section` (in `src/ui/tests/panels_tests.rs`)
 
 **History.** Added 2026-10-23 with the mockups' library-panel transport row; the shade strip was
