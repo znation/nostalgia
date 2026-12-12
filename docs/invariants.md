@@ -2957,8 +2957,8 @@ error, what the user loses (settings return to their defaults, or the changes si
 file are lost) and how to recover (make that path writable, or point `NOSTALGIA_SETTINGS_PATH`
 at a writable file path). `FileStore::load` reads through
 `read_settings_file`, which opens nonblocking on Unix and checks the opened handle's metadata
-(refusing one that is not a regular file), then `read_settings_bytes` caps the read at
-`MAX_SETTINGS_BYTES` plus one detection byte. The store records a failed
+(refusing one that is not a regular file), then the shared `regular_file::read_bounded` caps
+the read at `MAX_SETTINGS_BYTES` plus one detection byte. The store records a failed
 read in a flag shared across the store's clones (an `Arc<AtomicBool>`, so the `BackgroundWriter`'s
 clone sees it), and `save` checks it before creating a directory or a temp file and refuses with
 `unreadable_settings_save_report`.

@@ -17,7 +17,7 @@ use std::fmt;
 use std::io::{self, Cursor, Read};
 use std::path::Path;
 
-use crate::regular_file::open_regular_file;
+use crate::regular_file::{open_regular_file, read_bounded};
 use crate::report_text::escaped_report_text;
 
 /// The images a classic skin may supply, in canonical lower-case form.
@@ -208,20 +208,12 @@ pub fn load_file(path: &Path) -> Result<Skin, SkinError> {
 /// The open is nonblocking on Unix and the metadata comes from the opened
 /// handle, so a path swapped between naming and opening still cannot make the
 /// read block on a FIFO, and a character device such as `/dev/zero` is refused
-/// rather than read forever. The length check and the bounded read both enforce
-/// the cap, so a file whose reported length is unreliable (a device may report
-/// zero) is still bounded.
+/// rather than read forever. [`read_bounded`] enforces [`MAX_PACK_BYTES`] on
+/// both the reported and the actual length, so a file whose reported length is
+/// unreliable (a device may report zero) is still bounded.
 fn read_pack_file(path: &Path) -> io::Result<Vec<u8>> {
     let (file, metadata) = open_regular_file(path, "the skin pack path is not a regular file")?;
-    if metadata.len() > MAX_PACK_BYTES {
-        return Err(oversized_pack_error());
-    }
-    let mut bytes = Vec::new();
-    file.take(MAX_PACK_BYTES + 1).read_to_end(&mut bytes)?;
-    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_PACK_BYTES {
-        return Err(oversized_pack_error());
-    }
-    Ok(bytes)
+    read_bounded(file, metadata.len(), MAX_PACK_BYTES, oversized_pack_error)
 }
 
 /// The error for a pack file larger than [`MAX_PACK_BYTES`], naming the cap so

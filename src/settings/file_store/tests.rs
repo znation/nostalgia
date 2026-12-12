@@ -430,7 +430,9 @@ fn understated_settings_lengths_still_enforce_the_read_cap() {
     for length in [MAX_SETTINGS_BYTES - 1, MAX_SETTINGS_BYTES] {
         let mut reader = io::Cursor::new(vec![b'x'; length as usize]);
         assert_eq!(
-            read_settings_bytes(&mut reader, 0).unwrap().len(),
+            read_bounded(&mut reader, 0, MAX_SETTINGS_BYTES, oversized_settings_error)
+                .unwrap()
+                .len(),
             length as usize
         );
         assert_eq!(reader.position(), length);
@@ -438,7 +440,9 @@ fn understated_settings_lengths_still_enforce_the_read_cap() {
 
     let mut reader = io::Cursor::new(vec![b'x'; (MAX_SETTINGS_BYTES + 100) as usize]);
     assert_eq!(
-        read_settings_bytes(&mut reader, 0).unwrap_err().kind(),
+        read_bounded(&mut reader, 0, MAX_SETTINGS_BYTES, oversized_settings_error)
+            .unwrap_err()
+            .kind(),
         io::ErrorKind::InvalidData
     );
     assert_eq!(reader.position(), MAX_SETTINGS_BYTES + 1);

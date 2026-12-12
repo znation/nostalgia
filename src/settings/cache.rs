@@ -11,14 +11,14 @@
 
 use std::collections::BTreeMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::io::{self, Read};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
 use serde::{Serialize, de::DeserializeOwned};
 
-use crate::regular_file::open_regular_file;
+use crate::regular_file::{open_regular_file, read_bounded};
 
 use super::atomic_write::write_atomically;
 
@@ -562,14 +562,7 @@ fn read_cache_file(path: &Path) -> io::Result<(Vec<u8>, FileStamp)> {
         ));
     }
     let (file, metadata) = open_regular_file(path, "the cache path is not a regular file")?;
-    if metadata.len() > MAX_CACHE_BYTES {
-        return Err(oversized_cache_error());
-    }
-    let mut bytes = Vec::new();
-    file.take(MAX_CACHE_BYTES + 1).read_to_end(&mut bytes)?;
-    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_CACHE_BYTES {
-        return Err(oversized_cache_error());
-    }
+    let bytes = read_bounded(file, metadata.len(), MAX_CACHE_BYTES, oversized_cache_error)?;
     Ok((bytes, FileStamp::of(&metadata)))
 }
 

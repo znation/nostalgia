@@ -8,13 +8,13 @@
 
 use std::ffi::OsString;
 use std::fmt;
-use std::io::{self, Read};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
-use crate::regular_file::open_regular_file;
+use crate::regular_file::{open_regular_file, read_bounded};
 
 use super::Settings;
 use super::atomic_write::{WriteOutcome, sweep_stale_temporaries, write_atomically_reported};
@@ -371,7 +371,7 @@ const MAX_SETTINGS_BYTES: u64 = 1024 * 1024;
 /// runs on the startup thread before the window opens, so either fault leaves
 /// the player unable to start. On Unix a nonblocking open prevents a FIFO
 /// from waiting for a writer, even if the path or its symlink changes. Metadata
-/// is checked on the opened handle before reading. The read bound also covers
+/// is checked on the opened handle before reading. [`read_bounded`] also covers
 /// unreliable lengths (`/proc` files report zero).
 fn read_settings_file(path: &Path) -> io::Result<Vec<u8>> {
     let (file, metadata) = open_regular_file(path, "the settings path is not a regular file")?;
@@ -385,22 +385,12 @@ fn read_settings_file(path: &Path) -> io::Result<Vec<u8>> {
             ),
         )
     })?;
-    read_settings_bytes(file, metadata.len())
-}
-
-/// Check the reported length and bound the actual read independently of it.
-fn read_settings_bytes(reader: impl Read, reported_len: u64) -> io::Result<Vec<u8>> {
-    if reported_len > MAX_SETTINGS_BYTES {
-        return Err(oversized_settings_error());
-    }
-    let mut bytes = Vec::new();
-    reader
-        .take(MAX_SETTINGS_BYTES + 1)
-        .read_to_end(&mut bytes)?;
-    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > MAX_SETTINGS_BYTES {
-        return Err(oversized_settings_error());
-    }
-    Ok(bytes)
+    read_bounded(
+        file,
+        metadata.len(),
+        MAX_SETTINGS_BYTES,
+        oversized_settings_error,
+    )
 }
 
 /// The error for a settings file larger than [`MAX_SETTINGS_BYTES`], naming
