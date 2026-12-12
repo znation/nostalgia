@@ -28,6 +28,8 @@ different parts, so nothing is left half-converted between merges.
 
 ### Vendor and register the pixel faces the chrome's text will render in (part 1/4 of the pixel-font split) (planned 2026-10-30 by the plan role)
 
+**Needs review 2026-12-11 by feature: plan defect — part 1/4 is already implemented on main and archived done.** Commit `8f77eab76` ("Register the vendored Silkscreen/Tiny5 pixel faces with a capture test") landed this exact entry, and its done-stamped copy sits at `PLANS-DONE.md:10791`; reviewer commit `2a98acf5e` re-materialized the whole split after parts 1–4 had landed. The current code still carries the deliverable: `theme::UI_FONT_FAMILY`/`SHAPE_FONT_FAMILY` and `theme::ui_font()`/`shape_font()` (`src/ui/theme.rs:369`), both `.font(include_bytes!(…))` registrations (`src/ui/mod.rs:137`), `load_vendored_fonts()` in `headless_renderer()` (`src/ui/layout_capture.rs:66`), and `headless_captures_resolve_the_vendored_pixel_faces` pinning the 100.0 px `NOSTALGIA` width and the 8.0 px two-color `▶` (`src/ui/layout_capture.rs:441`). This entry is a stale duplicate, not work to build; the split's other three parts are likewise done in `PLANS-DONE.md` (lines 10937, 10987, 10876) while still listed under `## Planned`.
+
 **Goal.** Every label the app draws renders in iced's default face (the system sans;
 `grep -rn '\.font(\|Font::' src/` finds none set in production — the only `Font` in
 `src/` is `layout_capture.rs`'s `Font::default()`), so the chrome has none of the
