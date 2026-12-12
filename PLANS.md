@@ -20,6 +20,77 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 
 ## Planned
 
+### Move the preset, add-to-list, and search remainder refusals out of `src/ipc/tests.rs` into `remainder_commands.rs` (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ipc/tests.rs` (2,320 lines) still holds eleven remainder-refusal tests that the
+landed `remainder_commands.rs` split explicitly left behind. They pin one subject: commands whose
+value is the whole remainder of the line — `eq-preset`, `rename-preset`, `delete-preset`, the
+seven `add-*-to-list` commands, and `search`/`catalog-search` — each refuse a bare, blank, or
+control-bearing value and trim a good one. Move them verbatim into the module that already holds
+that subject. No production code and no test-body changes.
+
+**Ground truth verified this run.** The block is contiguous. It starts at the comment
+"// `eq-preset` takes the whole remainder as the preset name, trimmed," above
+`an_eq_preset_line_without_a_name_is_refused`, immediately after the closing brace of
+`visualization_mode_commands_take_no_argument`, and ends at the closing brace of
+`a_search_line_without_a_query_is_refused`, immediately before the comment above
+`a_play_url_with_an_embedded_control_character_is_refused`. It holds eleven tests in source
+order: `an_eq_preset_line_without_a_name_is_refused`,
+`a_rename_preset_line_without_a_name_is_refused`,
+`a_delete_preset_line_without_a_name_is_refused`,
+`an_add_to_list_line_without_a_name_is_refused`,
+`an_add_current_to_list_line_without_a_name_is_refused`,
+`an_add_all_to_list_line_without_a_name_is_refused`,
+`an_add_album_to_list_line_without_a_name_is_refused`,
+`an_add_artist_to_list_line_without_a_name_is_refused`,
+`an_add_list_to_list_line_without_a_name_is_refused`,
+`an_add_group_to_list_line_without_a_name_is_refused`, and
+`a_search_line_without_a_query_is_refused`. The block carries no helper: it calls only
+`parse_line` and builds `Command` values, both of which `use super::*;` already resolves in
+`remainder_commands.rs`. `a_play_url_with_an_embedded_control_character_is_refused` and the
+cap and listener tests stay in `tests.rs`.
+
+**Approach and files.**
+
+- `src/ipc/tests.rs`: cut the one contiguous block (about 400 lines) from that comment through the
+  closing brace of `a_search_line_without_a_query_is_refused`. `mod remainder_commands;` is
+  already registered, so the module list does not change.
+- `src/ipc/tests/remainder_commands.rs`: append the block verbatim after
+  `a_set_output_device_line_without_a_device_is_refused`, the file's current last test, keeping
+  each comment and `#[test]`.
+- `docs/invariants.md`: retarget the single pinned-by line that names a moved test —
+  `a_search_line_without_a_query_is_refused` — from `(in `src/ipc/tests.rs`)` to
+  `(in `src/ipc/tests/remainder_commands.rs`)`. The other ten carry no pinned-by line.
+
+**Acceptance criteria.**
+
+- `src/ipc/tests.rs` defines none of the eleven listed tests, and
+  `src/ipc/tests/remainder_commands.rs` defines all eleven with their comments, `#[test]`
+  attributes, inputs, and assertions unchanged; the diff removes nothing else from `tests.rs`
+  beyond the moved block.
+- Test discovery lists the eleven tests under `ipc::tests::remainder_commands`;
+  `make test-one TEST=remainder_commands` runs them and passes; the suite stays green.
+- Behavior is unchanged: a bare or blank `eq-preset` is refused with `eq-preset needs a preset
+  name`; `  search  far away? ` still yields `Command::Search("far away?")`; and
+  `catalog-search  catalog hit\r\n` still yields `Command::CatalogSearch("catalog hit")`.
+- Every pinned-by line naming a moved test in `docs/invariants.md` cites
+  `src/ipc/tests/remainder_commands.rs`, so `every_pinned_by_entry_names_a_test_its_file_defines`
+  passes.
+- `make check` exits 0; production code, `docs/usage.md`, other test modules, and screenshots are
+  unchanged.
+
+**Dedupe and scope.** The landed split "Move the remainder-valued command refusal tests out of
+`src/ipc/tests.rs` into a focused `remainder_commands.rs` module" (PLANS-DONE.md) names these
+"preset-name and add-to-list-name refusal tests that stay in `tests.rs`" as out of scope, so this
+plan takes exactly that remainder; the contiguous search refusal moves with them because it
+shares the subject and sits inside the same block. No entry in PLANS.md `## Planned`, no pending
+plan, and no other finished plan covers it. Out of scope: production code, the cap,
+control-character, and socket-lifecycle tests that follow the block, and any assertion or wording
+change.
+
+**Size.** Eleven adjacent tests plus comments (about 400 lines) moved verbatim, one documentation
+retarget — no new production code and no test logic.
+
 ### Move the audio worker's device-switch and device-open tests out of `src/audio/tests/worker.rs` into a focused `device_switch.rs` (planned 2026-12-12 by the plan role)
 
 **Goal.** `src/audio/tests/worker.rs` (2,473 lines) is the tree's largest test module and mixes
