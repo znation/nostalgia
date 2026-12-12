@@ -5,6 +5,91 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the remote `add-current-to-list` command tests out of `add_to_list_tests.rs` into a focused `add_to_list_current_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/add_to_list_tests.rs` (1,812 lines) now holds seven groups: the `ADD TO
+LIST` panel flows, the `add-selected-to-list` route, the four `add-current-to-list` remote tests,
+the `add-all-to-list` route, the `add-group-to-list` route, the `add-list-to-list` route, and the
+OPTIONS-menu row. The four `add_current_to_list_remote_*` tests are one contiguous
+block with no helper of its own, and they pin one subject: the remote command appends the
+*playing* track (never the selected row) to a saved list by name with the panel closed. Move them
+verbatim into a new module beside `add_to_list_tests.rs`, so the panel flows, the per-row routes,
+and the remote command each read in one place. No production code and no test-body change.
+
+**Approach and files.**
+
+- `src/ui/tests/add_to_list_tests.rs`: cut the one contiguous block from the `#[test]`
+  attribute immediately above `fn add_current_to_list_remote_appends_the_current_id_with_the_panel_closed`
+  through the closing brace of
+  `add_current_to_list_remote_schedules_one_remote_append_and_none_signed_out`, which is
+  immediately followed by the doc comment "A player showing three loaded songs on `view` …"
+  above `fn add_all_player`. The block is about 202 lines and holds these four tests in source
+  order: `add_current_to_list_remote_appends_the_current_id_with_the_panel_closed`,
+  `add_current_to_list_remote_keeps_a_duplicate_and_the_targets_casing`,
+  `add_current_to_list_remote_is_a_noop_without_a_current_track_a_url_track_or_an_unknown_name`,
+  and `add_current_to_list_remote_schedules_one_remote_append_and_none_signed_out`. Its `URL`
+  constant is declared inside the no-op test, so nothing from the block stays behind.
+- `src/ui/tests/add_to_list_tests.rs`: make the two fixtures the moved block uses reachable from a
+  sibling module by changing `fn saved(` and `fn songs_player_with_selection(` to
+  `pub(super) fn saved(` and `pub(super) fn songs_player_with_selection(`. Both stay in this file
+  and keep serving the tests that remain; their bodies and signatures do not change.
+- `src/ui/tests/mod.rs`: register `mod add_to_list_current_tests;` beside `mod add_to_list_tests;`.
+- New `src/ui/tests/add_to_list_current_tests.rs`: a `//!` doc naming the coverage (the remote
+  `add-current-to-list` command appends the current track, not the selected row, to a saved list
+  by name with the `ADD TO LIST` panel closed), then
+  `use super::add_to_list_tests::{saved, songs_player_with_selection};` followed by
+  `use super::*;`, then the moved block verbatim in source order. `saved` and
+  `songs_player_with_selection` resolve through the first import, since a private item of a sibling
+  module needs `pub(super)`; every other name the block uses (`test_player`, `update`, `Message`,
+  `assert_no_task`, `MemorySettingsStore`, `StubTransport`, `AppleMusicService`,
+  `sign_in_session`, `task_output`, `WinampPlayer`, `AppState`, `Arc`, `Mutex`) resolves through
+  `use super::*;` as it does today, because the test module's own helpers and its `support::*` and
+  `crate::test_support` imports are visible to its child modules. The new file needs no further
+  import.
+- `docs/invariants.md`: in the "Saved playlists" section's pinned-by list, retarget the four
+  lines naming these tests — `add_current_to_list_remote_appends_the_current_id_with_the_panel_closed`,
+  `add_current_to_list_remote_keeps_a_duplicate_and_the_targets_casing`,
+  `add_current_to_list_remote_is_a_noop_without_a_current_track_a_url_track_or_an_unknown_name`,
+  and `add_current_to_list_remote_schedules_one_remote_append_and_none_signed_out` — from
+  `(in `src/ui/tests/add_to_list_tests.rs`)` to
+  `(in `src/ui/tests/add_to_list_current_tests.rs`)`. The `add_current_to_list` guarantee prose
+  names no file, so no prose change is needed.
+
+**Files touched.** `src/ui/tests/add_to_list_tests.rs`, `src/ui/tests/add_to_list_current_tests.rs`,
+`src/ui/tests/mod.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/add_to_list_tests.rs` defines none of the four listed tests, and
+  `src/ui/tests/add_to_list_current_tests.rs` defines all four with their `#[test]` attributes,
+  names, comments, and bodies unchanged; the diff removes nothing else from `add_to_list_tests.rs`
+  beyond the moved block and the two `pub(super)` markers.
+- Test discovery lists the four tests under `ui::tests::add_to_list_current_tests`;
+  `make test-one TEST=add_to_list_current` runs them and passes; the suite stays green.
+- Behavior is unchanged: with `current_track` set to `song-1` and the selected row on `song-0`,
+  `Message::AddCurrentToListRemote("Mix")` appends `song-1` to the list named `Mix` and opens no
+  panel; a duplicate appends a second copy and keeps the stored name's casing; no current track,
+  a `url:` stream, or an unknown name changes no list and schedules nothing; and a signed-in
+  mirrored list schedules exactly one remote append while a signed-out player still lands the
+  local append.
+- Every pinned-by line naming one of the four moved tests in `docs/invariants.md` cites
+  `src/ui/tests/add_to_list_current_tests.rs`, so the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/ui/tests/` for the four test names, `add_to_list_current`, and
+`add_to_list_tests`: `PLANS-DONE.md` records the feature that *added* these four tests; no entry
+moves them, and no `add_to_list_current_tests` module exists. Neither pending plan
+(`extra_arguments`, the Preferences title-format move) touches this file. Out of scope: the
+`add-all-to-list`, `add-group-to-list`, `add-list-to-list`, and OPTIONS-menu blocks that remain
+in `add_to_list_tests.rs`, the shared fixtures beyond the two `pub(super)` markers, and
+production code.
+
+**Size.** Four tests (about 202 lines) moved verbatim, two visibility markers, one module
+registration, one module doc, and four documentation pins — no production code and no test
+logic.
+
 ### Move the Preferences title-format tests out of `preferences_tests.rs` into a focused `preferences_title_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/preferences_tests.rs` (1,621 lines) covers the Preferences panel's
