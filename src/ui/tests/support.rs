@@ -203,6 +203,25 @@ pub(super) fn player_in_albums() -> WinampPlayer {
     player
 }
 
+/// A player showing the Playlists view: one fetched library playlist, then one
+/// sentinel row per saved list name in `names`.
+pub(super) fn player_showing_playlists(names: &[&str]) -> (WinampPlayer, Arc<Mutex<AppState>>) {
+    let (mut player, state) = test_player();
+    player.saved_playlists = names
+        .iter()
+        .map(|name| crate::settings::SavedPlaylist {
+            name: (*name).to_string(),
+            song_ids: vec!["song-1".to_string()],
+        })
+        .collect();
+    player.current_view = CurrentView::Playlists;
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    (player, state)
+}
+
 /// Rolls `player` up into window-shade mode with its pre-shade size known, so
 /// a toggle message sent from the shaded window has a size to restore to.
 pub(super) fn shade_with_known_size(player: &mut WinampPlayer) {
