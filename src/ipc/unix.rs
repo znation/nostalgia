@@ -79,82 +79,97 @@ mod transport {
         path: &Path,
         before_replace: impl FnOnce(),
     ) -> io::Result<UnixListener> {
-        if let Some(parent) = path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-        {
-            // The fallback socket sits beside the settings file, so the
-            // listener may create the settings tree before the first save
-            // does. Build it owner-only like the save and the browse cache:
-            // the default umask can make a new directory group-writable, and
-            // the save deliberately leaves an existing directory's mode alone
-            // before refusing to write a token-bearing file into it.
-            crate::settings::file_store::create_owner_only_dir(parent)?;
-            // `create_owner_only_dir` leaves an existing directory's mode
-            // alone, so a legacy group-writable settings directory is still
-            // writable by another account. Such an account could unlink the
-            // socket and leave a symlink at its name, which the
-            // `set_permissions` below follows, or answer the client itself.
-            // Refuse to bind there, exactly as the settings save refuses to
-            // stage a token-bearing file there, rather than trust a directory
-            // another account can change.
-            if !crate::settings::file_store::settings_directory_is_private(parent)? {
-                return Err(io::Error::new(
-                    io::ErrorKind::PermissionDenied,
-                    "the remote-control socket directory or a directory above it is writable by group or other accounts, so another account could replace the socket; make every directory on that path owner-only (chmod 700)",
-                ));
-            }
-            // `bind` creates the socket with the umask's mode and only then
-            // chmods it to `0600`, so a directory another account can search
-            // would let that account connect during the window and keep the
-            // descriptor after the chmod. Refuse to bind there, rather than
-            // relying on the socket's own mode being restored quickly.
-            if !crate::settings::file_store::socket_directory_is_private(parent)? {
-                return Err(io::Error::new(
-                    io::ErrorKind::PermissionDenied,
-                    "the remote-control socket directory or a directory above it is reachable by group or other accounts, so another account could connect before the socket is made owner-only; make every directory on that path owner-only (chmod 700)",
-                ));
-            }
-        }
+        check_socket_directory(path)?;
         let listener = match UnixListener::bind(path) {
             Ok(listener) => listener,
             Err(error) if error.kind() == io::ErrorKind::AddrInUse => {
-                if UnixStream::connect(path).is_ok() {
-                    return Err(another_player_error(path));
-                }
-                // The probe failed, so the file is a stale socket from a
-                // player that exited without cleaning up. Two launches can
-                // reach this point together; the lock makes one wait, and the
-                // re-probe under it sees the socket that launch has since
-                // bound instead of unlinking it and taking over its path.
-                before_replace();
-                let _lock = SocketLock::acquire(path).map_err(|error| {
-                    io::Error::new(
-                        error.kind(),
-                        format!(
-                            "could not serialize replacing the stale remote-control socket at {}: \
-                             {error}",
-                            path.display()
-                        ),
-                    )
-                })?;
-                if UnixStream::connect(path).is_ok() {
-                    return Err(another_player_error(path));
-                }
-                // A launch that crashed while replacing the file can leave no
-                // path at all; binding a fresh socket is the right recovery,
-                // so a missing file is not an error here.
-                match std::fs::remove_file(path) {
-                    Ok(()) => {}
-                    Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-                    Err(error) => return Err(error),
-                }
-                UnixListener::bind(path)?
+                replace_stale_socket(path, before_replace)?
             }
             Err(error) => return Err(error),
         };
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
         Ok(listener)
+    }
+
+    /// Refuses a socket path whose directory another account can change.
+    fn check_socket_directory(path: &Path) -> io::Result<()> {
+        let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        else {
+            return Ok(());
+        };
+        // The fallback socket sits beside the settings file, so the listener
+        // may create the settings tree before the first save does. Build it
+        // owner-only like the save and the browse cache: the default umask can
+        // make a new directory group-writable, and the save deliberately
+        // leaves an existing directory's mode alone before refusing to write a
+        // token-bearing file into it.
+        crate::settings::file_store::create_owner_only_dir(parent)?;
+        // `create_owner_only_dir` leaves an existing directory's mode alone,
+        // so a legacy group-writable settings directory is still writable by
+        // another account. Such an account could unlink the socket and leave a
+        // symlink at its name, which the `set_permissions` in `bind_with_hook`
+        // follows, or answer the client itself. Refuse to bind there, exactly
+        // as the settings save refuses to stage a token-bearing file there,
+        // rather than trust a directory another account can change.
+        if !crate::settings::file_store::settings_directory_is_private(parent)? {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "the remote-control socket directory or a directory above it is writable by group or other accounts, so another account could replace the socket; make every directory on that path owner-only (chmod 700)",
+            ));
+        }
+        // `bind` creates the socket with the umask's mode and only then chmods
+        // it to `0600`, so a directory another account can search would let
+        // that account connect during the window and keep the descriptor
+        // after the chmod. Refuse to bind there, rather than relying on the
+        // socket's own mode being restored quickly.
+        if !crate::settings::file_store::socket_directory_is_private(parent)? {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "the remote-control socket directory or a directory above it is reachable by group or other accounts, so another account could connect before the socket is made owner-only; make every directory on that path owner-only (chmod 700)",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Replaces a stale socket file, serializing the replacement with another
+    /// launch that reached the same stale path.
+    fn replace_stale_socket(
+        path: &Path,
+        before_replace: impl FnOnce(),
+    ) -> io::Result<UnixListener> {
+        if UnixStream::connect(path).is_ok() {
+            return Err(another_player_error(path));
+        }
+        // The probe failed, so the file is a stale socket from a player that
+        // exited without cleaning up. Two launches can reach this point
+        // together; the lock makes one wait, and the re-probe under it sees
+        // the socket that launch has since bound instead of unlinking it and
+        // taking over its path.
+        before_replace();
+        let _lock = SocketLock::acquire(path).map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!(
+                    "could not serialize replacing the stale remote-control socket at {}: \
+                     {error}",
+                    path.display()
+                ),
+            )
+        })?;
+        if UnixStream::connect(path).is_ok() {
+            return Err(another_player_error(path));
+        }
+        // A launch that crashed while replacing the file can leave no path at
+        // all; binding a fresh socket is the right recovery, so a missing file
+        // is not an error here.
+        match std::fs::remove_file(path) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+        UnixListener::bind(path)
     }
 
     /// The error for a socket another player is already listening on.
@@ -199,27 +214,42 @@ mod transport {
                 .mode(0o600)
                 .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
                 .open(&lock_path)?;
-            let deadline = Instant::now() + SOCKET_LOCK_WAIT;
-            loop {
-                match rustix::fs::flock(&file, rustix::fs::FlockOperation::NonBlockingLockExclusive)
-                {
-                    Ok(()) => return Ok(Self { _file: file }),
-                    Err(error) => {
-                        let error = io::Error::from(error);
-                        if error.kind() != io::ErrorKind::WouldBlock {
-                            return Err(error);
-                        }
-                        if Instant::now() >= deadline {
-                            return Err(io::Error::new(
-                                io::ErrorKind::TimedOut,
-                                format!(
-                                    "another launch held the socket replacement lock for more \
-                                     than {SOCKET_LOCK_WAIT:?}"
-                                ),
-                            ));
-                        }
-                        std::thread::sleep(SOCKET_LOCK_POLL);
-                    }
+            wait_for_lock(&file, Instant::now() + SOCKET_LOCK_WAIT)?;
+            Ok(Self { _file: file })
+        }
+    }
+
+    /// Waits for the lock on `file` until `deadline`, polling every
+    /// [`SOCKET_LOCK_POLL`].
+    fn wait_for_lock(file: &std::fs::File, deadline: Instant) -> io::Result<()> {
+        loop {
+            if try_lock(file)? {
+                return Ok(());
+            }
+            if Instant::now() >= deadline {
+                return Err(io::Error::new(
+                    io::ErrorKind::TimedOut,
+                    format!(
+                        "another launch held the socket replacement lock for more than \
+                         {SOCKET_LOCK_WAIT:?}"
+                    ),
+                ));
+            }
+            std::thread::sleep(SOCKET_LOCK_POLL);
+        }
+    }
+
+    /// One non-blocking lock attempt: `true` when it was acquired, `false`
+    /// when another launch holds it, and an error for a real lock failure.
+    fn try_lock(file: &std::fs::File) -> io::Result<bool> {
+        match rustix::fs::flock(file, rustix::fs::FlockOperation::NonBlockingLockExclusive) {
+            Ok(()) => Ok(true),
+            Err(error) => {
+                let error = io::Error::from(error);
+                if error.kind() == io::ErrorKind::WouldBlock {
+                    Ok(false)
+                } else {
+                    Err(error)
                 }
             }
         }

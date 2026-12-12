@@ -523,7 +523,7 @@ mod tests {
             report,
             "music-library fetch failed (loading favorite artists): \
              HTTP 401 Unauthorized: Invalid developer token; Apple Music rejected the \
-             signed-in request — sign in again and restart the player"
+             signed-in request — use the Sign in again button to re-authenticate"
         );
     }
 
