@@ -497,3 +497,142 @@ fn decode_preview(url: &str, body: Arc<[u8]>) -> Result<DecodedPreview, AppleMus
         body,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use std::io::{self, Read};
+    use std::time::Duration;
+
+    use super::{MPEG_SYNC_SEARCH_BYTES, read_stream_head};
+    use crate::audio::buffering::BufferingReader;
+
+    /// One scripted result of a [`ScriptedReader`] read.
+    enum Step {
+        Bytes(Vec<u8>),
+        Interrupted,
+        Error(io::Error),
+        Eof,
+    }
+
+    /// A `Read` that returns exactly the steps it was built with, so the head
+    /// reader's retry, failure, and end-of-stream arms can be driven without a
+    /// network or a live server.
+    struct ScriptedReader {
+        steps: std::collections::VecDeque<Step>,
+        pending: Vec<u8>,
+    }
+
+    impl ScriptedReader {
+        fn new(steps: Vec<Step>) -> Self {
+            Self {
+                steps: steps.into(),
+                pending: Vec::new(),
+            }
+        }
+
+        /// A source that yields `bytes` in as many reads as the caller's
+        /// buffer requires, then end-of-file.
+        fn bytes(bytes: &[u8]) -> Self {
+            Self::new(vec![Step::Bytes(bytes.to_vec()), Step::Eof])
+        }
+    }
+
+    impl Read for ScriptedReader {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if self.pending.is_empty() {
+                match self.steps.pop_front() {
+                    Some(Step::Bytes(bytes)) => self.pending = bytes,
+                    Some(Step::Interrupted) => {
+                        return Err(io::Error::from(io::ErrorKind::Interrupted));
+                    }
+                    Some(Step::Error(error)) => return Err(error),
+                    Some(Step::Eof) | None => return Ok(0),
+                }
+            }
+            let take = self.pending.len().min(buf.len());
+            buf[..take].copy_from_slice(&self.pending[..take]);
+            self.pending.drain(..take);
+            Ok(take)
+        }
+    }
+
+    fn head_of(reader: ScriptedReader) -> io::Result<(BufferingReader<ScriptedReader>, Vec<u8>)> {
+        read_stream_head(BufferingReader::new(reader), Duration::from_secs(5))
+    }
+
+    // The reader is the mp3 decoder's source, so the head must stop exactly at
+    // the window the frame check inspects: one byte more would consume audio
+    // the decoder can no longer read, one byte fewer would shrink the check.
+    #[test]
+    fn read_stream_head_reads_exactly_the_sync_search_window() {
+        let data: Vec<u8> = (0..(MPEG_SYNC_SEARCH_BYTES + 512))
+            .map(|offset| (offset % 251) as u8)
+            .collect();
+        let (mut reader, head) =
+            head_of(ScriptedReader::bytes(&data)).expect("a readable stream must produce a head");
+
+        assert_eq!(head.len(), MPEG_SYNC_SEARCH_BYTES);
+        assert_eq!(head, data[..MPEG_SYNC_SEARCH_BYTES]);
+
+        let mut rest = Vec::new();
+        reader
+            .read_to_end(&mut rest)
+            .expect("the same reader must continue the stream");
+        assert_eq!(rest, data[MPEG_SYNC_SEARCH_BYTES..]);
+    }
+
+    // A stream shorter than the search window ends before the window fills; that
+    // is a whole short head for the caller's frame check to refuse, not a read
+    // error and not a reason to wait for the bound.
+    #[test]
+    fn read_stream_head_returns_a_short_stream_at_eof() {
+        let data = [0xAAu8; 100];
+        let (mut reader, head) = head_of(ScriptedReader::bytes(&data))
+            .expect("a stream that ends before the window is a short head, not a failure");
+
+        assert_eq!(head, data);
+        let mut rest = Vec::new();
+        reader
+            .read_to_end(&mut rest)
+            .expect("the exhausted reader must report end-of-file");
+        assert!(
+            rest.is_empty(),
+            "the whole stream was consumed into the head"
+        );
+    }
+
+    // A signal interrupted the read before any byte arrived; the head reader
+    // must retry rather than report the signal as a failed stream.
+    #[test]
+    fn read_stream_head_retries_an_interrupted_read() {
+        let reader = ScriptedReader::new(vec![
+            Step::Interrupted,
+            Step::Bytes(b"abc".to_vec()),
+            Step::Eof,
+        ]);
+        let (_, head) = head_of(reader).expect("an interrupted read must be retried");
+
+        assert_eq!(head, b"abc");
+    }
+
+    // A failure partway through the head must surface as that failure, not as
+    // the short-head success above: the two reach the user as different reports
+    // (a read failure versus no mp3 frame in the first bytes).
+    #[test]
+    fn read_stream_head_propagates_a_mid_read_error() {
+        let reader = ScriptedReader::new(vec![
+            Step::Bytes(b"ab".to_vec()),
+            Step::Error(io::Error::new(
+                io::ErrorKind::ConnectionReset,
+                "connection reset by peer",
+            )),
+        ]);
+        let error = match head_of(reader) {
+            Ok(_) => panic!("a mid-read failure must not look like a short head"),
+            Err(error) => error,
+        };
+
+        assert_eq!(error.kind(), io::ErrorKind::ConnectionReset);
+        assert_eq!(error.to_string(), "connection reset by peer");
+    }
+}
