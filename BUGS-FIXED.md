@@ -1521,24 +1521,27 @@ awk '
 **Cause.** `adfc5b8fd` (2026-10-29, "organize: Split `ui/handlers/browse.rs` into
 `selection`, `lists`, and `ordering` submodules") rewrote each moved item's doc
 block one line shorter. The parent file carries the missing first line at lines 27,
-37, 329, 546, 666, 686 and 702 of
+37, 329, 546, 666, 686 and 702 — plus line 678 for `fetch_at_top` — of
 `git show adfc5b8fd^:src/ui/handlers/browse.rs` — for `switch_view`, "`/// Switches
 the browse view from a navigation action: shows \`view\`, leaves any\``" sits above
-the line that block now starts with. `git show adfc5b8fd` drops those seven first
-lines and adds no replacement, so one commit is responsible for all seven.
+the line that block now starts with. `git show adfc5b8fd` drops those eight first
+lines and adds no replacement, so one commit is responsible for all eight.
 
 **Fix.** Restored each first line from the parent blob cited above (every one is
-still recoverable from git) so each block reads as a sentence again. Six blocks were
-restored: the seventh, `sort_browse`, had already been rewritten whole by the SORT
-panel commit `d06b6a38`, so its block opens
+still recoverable from git) so each block reads as a sentence again. Six of the
+seven listed blocks were restored; the seventh, `sort_browse`, had already been
+rewritten whole by the SORT panel commit `d06b6a38`, so its block opens
 "Ctrl+1 or the Sort panel's Title/Name rows: reorder the showing list…" and needed
-nothing. This is prose only: no behavior changes, and no test can cover it — the
-class has been fixed once before (a truncated `set_balance` doc comment, fixed
-2026-10-26) and the plan role already ruled an automatable prose checker dishonest, so
-the check is the one-liner in Reproduce, worth running after any module split.
+nothing. The same parent comparison also caught `fetch_at_top`'s dropped first line
+(parent line 678), which the lowercase scan missed because its surviving line starts
+with a capital; it is restored too. This is prose only: no behavior changes, and no
+test can cover it — the class has been fixed once before (a truncated `set_balance`
+doc comment, fixed 2026-10-26) and the plan role already ruled an automatable prose
+checker dishonest, so the check is the one-liner in Reproduce, worth running after
+any module split.
 
 **Validation gap:** no-observability (closest fit) — the entry's own scan reproduces
-the truncation, but nothing in `make check` reads private doc prose, so the seven
+the truncation, but nothing in `make check` reads private doc prose, so the truncated
 blocks left no failing trace in the suite; comparing the current source against
 `git show adfc5b8fd^` confirmed each missing line. No behavior changed, so no
 behavior regression test applies.
