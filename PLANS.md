@@ -26,6 +26,34 @@ together was one run's worth of re-derived assertions too many). They cross-refe
 parts 2–4 each scope whole controls — a control's face, size and glyphs never land in
 different parts, so nothing is left half-converted between merges.
 
+### Keep only the selected song from the command line with a `crop` command and `--crop` flag (planned 2026-12-12 by the plan role)
+
+**Goal.** Three of the shared **Songs** list's four edit actions already have a remote command — `remove-selected`, `remove-all`, and `remove-duplicates` — but `Crop` has none, so a script driving a running player cannot keep just the selected row. Add the no-argument remote command `crop` (CLI `--crop`) that delivers the row's own message, so it keeps the selected row at the top and selected, shortens the stored saved list and resyncs its Apple Music copy when the rows came from one, and is a no-op exactly where the row is.
+
+**Approach.**
+
+- `src/ipc/protocol/mod.rs`: add `Crop` to `Command` beside `RemoveAll` and `RemoveDuplicates`, documented like those siblings as the row context menu's `Crop` (keep only the selected row of the showing **Songs** list, at the top and selected) and with the same no-op list: off `CurrentView::Songs`, with no selection, with fewer than two rows, or on a loading or failed list.
+- `src/ipc/protocol/line.rs`: render `Self::Crop => "crop".to_string()` beside `remove-all`/`remove-duplicates`.
+- `src/ipc/protocol/parse.rs`: add `"crop" => Command::Crop` beside the other one-word edit arms (`"remove-all"`, `"remove-duplicates"`). It takes no argument, so it stays out of the `remainder_argument` block and `crop now` is refused like `remove-all now`.
+- `src/ipc/protocol/dispatch.rs`: map `Self::Crop => Message::CropBrowse` beside the other removal dispatches.
+- `src/cli/parse.rs`: add `"--crop" => CliAction::Remote(Command::Crop)` in the no-argument group beside `--remove-selected`/`--remove-all`/`--remove-duplicates`.
+- `src/cli/help.rs`: add `--crop` to the `--remove-selected, …` line of `HELP_TEXT`; the inventory tests then require the CLI table, help text, and wire parser to agree.
+- Tests. `src/ipc/tests.rs`: add `Command::Crop` to `every_command_parses_back_from_its_wire_line`'s list, add a `"crop now"` entry beside the other one-word extra-token refusals, add `refusal("ok crop\n", &Command::Crop)` to the accepted-echo check, and assert `Command::Crop.message()` is `Message::CropBrowse`. `src/cli/tests.rs`: assert `run(&["--crop"])` is `CliAction::Remote(Command::Crop)` and that `run(&["--crop", "now"])` is the `--crop` extra-argument error. `src/ui/tests/crop_tests.rs`: add a test that drives `update` with `Command::Crop.message()` over the three-row Songs list and gets the same kept-top-selected result the direct `Message::CropBrowse` test asserts, so the remote path is pinned end to end.
+- Docs. `docs/usage.md`'s Remote control paragraph adds `--crop` to the flag list and says it keeps the showing shared `Songs` list's selected row exactly like the context menu's `Crop`, with the same no-ops; `README.md`'s Usage flag list adds `--crop` beside `--remove-all`/`--remove-duplicates`. `docs/invariants.md` `## Browse row removal` adds the remote `crop` command to its **Enforced by** remote-control sentence and list.
+
+**Files touched.** `src/ipc/protocol/mod.rs`, `src/ipc/protocol/line.rs`, `src/ipc/protocol/parse.rs`, `src/ipc/protocol/dispatch.rs`, `src/cli/parse.rs`, `src/cli/help.rs`, `src/ipc/tests.rs`, `src/cli/tests.rs`, `src/ui/tests/crop_tests.rs`, `docs/usage.md`, `docs/invariants.md`, `README.md`.
+
+**Acceptance criteria.**
+
+- With the Songs view showing `song-1, song-2, song-3` and row 2 selected, `nostalgia --crop` exits 0 and leaves the player showing only `song-2`, at the top and selected, with the view, the playing track, and every other list unchanged. A saved list shown from its stored order is shortened to the kept id, its Playlists count following the menu row's rule, and its mirrored copy is resynced exactly as the row does.
+- On `All Songs`, `Recently Played`, or any other view, or on Songs with no selection, one row, or a loading or failed list, `--crop` is accepted (the wire replies `ok crop`, the CLI exits 0) and changes no rows, saved list, remote copy, playback, or selection.
+- `crop` with no argument parses as `Command::Crop`; `crop now` is refused with an error naming the command, and `--crop now` exits 2 with the `--crop` extra-argument error, like `--remove-all now`.
+- `--help`, `README.md`, and `docs/usage.md` list `--crop`, and the usage sentence names the same effect and no-ops as the context row; `make check` passes.
+
+**Dedupe and scope.** Grepped `src`, `docs`, `README.md`, `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, and `BUGS-FIXED.md` for `--crop`, `"crop"`, `Command::Crop`, and `CropBrowse`: the `Crop` row and its `Message::CropBrowse` handler are done, but no remote command reaches them, and no Planned entry or pending plan adds one. This adds one wire/CLI spelling of the existing edit and changes no UI behavior, no saved-list rule, and no Apple Music request.
+
+**Size.** One enum variant, one line/parse/dispatch arm each, one CLI arm plus one help line, three focused test additions and one end-to-end remote test, and the usage/README/invariants doc updates — well under one hundred and fifty changed lines including tests.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
