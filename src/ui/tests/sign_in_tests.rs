@@ -317,12 +317,13 @@ fn a_finished_sign_in_again_refetches_the_showing_level_and_renders_its_rows() {
 
 // A successful re-authentication stores a fresh session, so the press-time
 // snapshot of the previous account's remote ids is stale: the success must
-// drop it rather than restore it. A copy a save recorded during the flow
-// belongs to the stored map and must survive; restoring the snapshot's older
-// id for the same list would make the next save create a duplicate remote
-// playlist.
+// drop it rather than restore it. A save reply that landed during the flow
+// ran under the previous session, so the id it recorded names that account's
+// playlist too; the success must drop that as well, and its save point must
+// persist the map without it, so a later append, rename, or delete under the
+// new account cannot reach the old playlist.
 #[test]
-fn a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save() {
+fn a_successful_re_sign_in_drops_the_snapshot_and_the_flows_recorded_id() {
     let (mut player, _state) = signed_in_player();
     let store = MemorySettingsStore::default();
     player.settings_store = Some(Box::new(store.clone()));
@@ -334,7 +335,7 @@ fn a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save() {
     let _ = update(&mut player, Message::SignInAgain);
     assert!(player.saved_playlist_remotes.is_empty());
     // The map entry a save's `record_remote_copy` writes when its create reply
-    // lands mid-flow.
+    // lands mid-flow, still under the previous session.
     player
         .saved_playlist_remotes
         .insert("Morning Drive".to_string(), "playlist-9".to_string());
@@ -349,22 +350,15 @@ fn a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save() {
         player.saved_playlist_remotes_before_sign_in.is_none(),
         "a successful reply must drop the previous account's snapshot"
     );
-    assert_eq!(
-        player
-            .saved_playlist_remotes
-            .get("Morning Drive")
-            .map(String::as_str),
-        Some("playlist-9"),
-        "the success must not restore the snapshot's older id over the flow's save"
+    assert!(
+        player.saved_playlist_remotes.is_empty(),
+        "the success must drop the id a during-flow save recorded under the previous account"
     );
-    assert_eq!(
-        store
-            .snapshots()
-            .last()
-            .and_then(|saved| saved.saved_playlist_remotes().get("Morning Drive"))
-            .map(String::as_str),
-        Some("playlist-9"),
-        "the success's save point must persist the flow's fresher remote id"
+    let saved = store.snapshots();
+    let last = saved.last().expect("the success must persist a save point");
+    assert!(
+        last.saved_playlist_remotes().is_empty(),
+        "the success's save point must persist no previous-account remote id"
     );
 }
 
