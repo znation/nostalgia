@@ -109,6 +109,43 @@ pub(super) fn cache_clear_failure_report(path: &Path, error: &io::Error) -> Stri
     )
 }
 
+/// The diagnostic for a cache read whose helper did not finish within the
+/// deadline: names the file, the wait, and that this level serves no cached
+/// rows, so a cache that stops falling back on a wedged mount is diagnosable.
+pub(super) fn cache_read_timeout_report(path: &Path, timeout: std::time::Duration) -> String {
+    format!(
+        "could not read the offline browse cache at {} within {timeout:?}; no cached rows were \
+         served for this level (the filesystem may be unresponsive)",
+        report_path(path)
+    )
+}
+
+/// The diagnostic for a cache read refused because the concurrent read cap is
+/// spent on helpers still blocked on the filesystem: names the file, the cap,
+/// and that this level serves no cached rows, so repeated hangs cannot
+/// accumulate helper threads silently.
+pub(super) fn cache_read_busy_report(path: &Path, cap: usize) -> String {
+    format!(
+        "could not read the offline browse cache at {}: all {cap} cache read threads are still \
+         blocked on the filesystem; no cached rows were served for this level",
+        report_path(path)
+    )
+}
+
+/// The diagnostic for a cache read helper that could not be started or ended
+/// without a result: names the file, the cause, and that this level serves no
+/// cached rows.
+pub(super) fn cache_read_thread_failure_report(
+    path: &Path,
+    error: &impl std::fmt::Display,
+) -> String {
+    format!(
+        "could not read the offline browse cache at {}: {error}; no cached rows were served for \
+         this level",
+        report_path(path)
+    )
+}
+
 /// The diagnostic for a cache read or update refused because the settings
 /// directory is writable by group or other accounts: names the directory, why
 /// the read or update stopped, and the mode fix, so a cache that stops being

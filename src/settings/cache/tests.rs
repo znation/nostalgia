@@ -677,6 +677,82 @@ fn read_level_refuses_a_non_regular_cache_file_without_blocking() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// A regular file on a wedged mount can hold the cache's metadata call or read
+// forever. `read_level` runs on iced's update thread when a failed fetch falls
+// back to the cache, so it must give up at its deadline rather than freeze the
+// player, and a helper that cannot be cancelled must keep a bounded number of
+// slots. This stalls the read through the test hook and proves both.
+#[test]
+fn read_level_abandons_a_stalled_read_and_refuses_another_when_the_cap_is_spent() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::{Duration, Instant};
+
+    let root = scratch_dir("read-stall");
+    let settings = root.join("settings.ini");
+    let cache = BrowseCache::beside_settings(Some(&settings));
+    cache.write_level_blocking(LEVEL_ARTISTS, &artists());
+
+    let active: &'static AtomicUsize = Box::leak(Box::new(AtomicUsize::new(0)));
+    let (started_sender, started) = std::sync::mpsc::channel();
+    let (release, released) = std::sync::mpsc::channel::<()>();
+    let stalled_cache = cache.clone();
+    let stalled = std::thread::spawn(move || {
+        stalled_cache.read_level_within::<Artist>(
+            LEVEL_ARTISTS,
+            Duration::from_millis(20),
+            1,
+            active,
+            move || {
+                let _ = started_sender.send(());
+                let _ = released.recv();
+            },
+        )
+    });
+    started
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the stalled read helper starts");
+    assert_eq!(
+        stalled.join().expect("the bounded read returns"),
+        None,
+        "a read past its deadline must serve no cached rows"
+    );
+    assert_eq!(
+        active.load(Ordering::SeqCst),
+        1,
+        "the abandoned helper still holds its slot until its read ends"
+    );
+
+    assert_eq!(
+        cache.read_level_within::<Artist>(
+            LEVEL_ARTISTS,
+            Duration::from_secs(5),
+            1,
+            active,
+            || panic!("a read at the cap must not start a helper"),
+        ),
+        None,
+        "a read while the only slot is stuck is refused"
+    );
+    assert_eq!(active.load(Ordering::SeqCst), 1);
+
+    release.send(()).expect("the stalled helper is released");
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while active.load(Ordering::SeqCst) != 0 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(
+        active.load(Ordering::SeqCst),
+        0,
+        "a finished helper frees its slot"
+    );
+
+    let rows = cache
+        .read_level_within::<Artist>(LEVEL_ARTISTS, Duration::from_secs(5), 1, active, || {})
+        .expect("a read after the slot is freed serves the cached rows");
+    assert_eq!(rows.len(), 1);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // A first launch's boot fetch can land — and write the cache — before
 // the first settings save runs, so the tree the cache builds is the one
 // that will hold the later token-bearing settings file. It must be the

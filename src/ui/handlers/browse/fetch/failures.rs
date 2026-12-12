@@ -22,7 +22,7 @@ use super::{store_albums, store_artists, store_grouped, store_songs};
 /// cache holds nothing usable — no file, a corrupt one, or no rows — the
 /// plain `report` is recorded and the buffer stays empty, unchanged from the
 /// pre-cache behavior. Leave the UI task-free either way.
-fn fail_serving_cache<T: serde::de::DeserializeOwned>(
+fn fail_serving_cache<T: serde::de::DeserializeOwned + Send + 'static>(
     cache: &BrowseCache,
     level: &str,
     list: &mut BrowseList<T>,

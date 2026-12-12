@@ -5,15 +5,46 @@
 use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{MutexGuard, PoisonError};
+use std::time::Duration;
 
 use serde::de::DeserializeOwned;
 
 use crate::regular_file::{open_regular_file, read_bounded};
 
+use super::reports::{
+    cache_read_busy_report, cache_read_thread_failure_report, cache_read_timeout_report,
+};
 use super::safety::cache_location_is_safe;
 use super::{BrowseCache, FileStamp, Levels, MAX_CACHE_BYTES};
+
+/// How long a browse-cache read may run before its caller gives up and serves
+/// no cached rows.
+///
+/// The read is capped and opens nonblocking, but a regular file on a wedged
+/// mount (an unresponsive network home directory, say) can still hold a
+/// filesystem read or a metadata call forever. `read_level` runs on iced's
+/// update thread when a failed fetch falls back to the cache, so it owns a
+/// deadline rather than waiting on such a call without a bound.
+const CACHE_READ_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// How many abandoned cache-read helper threads may still be blocked on the
+/// filesystem before another read is refused.
+///
+/// A blocking read cannot be cancelled: a helper that hits the deadline keeps
+/// its thread and open file until the filesystem call finally returns. A
+/// server or mount that wedges every read would otherwise leave one thread per
+/// failed fetch behind, so the cap bounds that accumulation; the cache is
+/// best-effort, so refusing a read only means no cached rows for that level.
+const MAX_CACHE_READ_THREADS: usize = 4;
+
+/// The process-wide count of cache-read helper threads that have not ended.
+static CACHE_READ_THREADS: AtomicUsize = AtomicUsize::new(0);
+
+/// The name a bounded cache-read helper carries, so a panic there is attributed
+/// to `nostalgia-browse-cache-read` rather than to an unnamed thread.
+const CACHE_READ_THREAD_NAME: &str = "nostalgia-browse-cache-read";
 
 impl BrowseCache {
     /// The cache's serialized levels, reading and parsing the file on the
@@ -97,11 +128,54 @@ impl BrowseCache {
     /// across its file write and sync, and a read must not stall iced's update
     /// thread behind that. A busy or stat-mismatched snapshot falls through to
     /// the direct read, which sees whatever the file holds now.
+    ///
+    /// The whole read, including the snapshot's stamp check, runs on a named
+    /// helper thread and is waited on at most [`CACHE_READ_TIMEOUT`]. A wedged
+    /// mount can hold `metadata` or the file read forever, and this call runs
+    /// on iced's update thread when a failed fetch falls back to the cache; at
+    /// the deadline the call serves no rows instead of freezing the player.
+    /// At most [`MAX_CACHE_READ_THREADS`] such helpers may still be blocked on
+    /// the filesystem; a read beyond that cap is refused immediately rather
+    /// than spawning another thread that may never end.
     #[must_use]
-    pub fn read_level<T: DeserializeOwned>(&self, level: &str) -> Option<Vec<T>> {
+    pub fn read_level<T: DeserializeOwned + Send + 'static>(&self, level: &str) -> Option<Vec<T>> {
         if self.pending_clears.load(Ordering::SeqCst) > 0 {
             return None;
         }
+        self.path.as_ref()?;
+        self.read_level_within(
+            level,
+            CACHE_READ_TIMEOUT,
+            MAX_CACHE_READ_THREADS,
+            &CACHE_READ_THREADS,
+            || {},
+        )
+    }
+
+    /// [`Self::read_level`] with the deadline, cap, counter, and a hook run on
+    /// the helper before it reads injected, so a test can stall the read and
+    /// prove it is abandoned and counted without wedging a real filesystem.
+    pub(super) fn read_level_within<T: DeserializeOwned + Send + 'static>(
+        &self,
+        level: &str,
+        timeout: Duration,
+        cap: usize,
+        active: &'static AtomicUsize,
+        before_read: impl FnOnce() + Send + 'static,
+    ) -> Option<Vec<T>> {
+        let path = self.path.as_ref()?;
+        let cache = self.clone();
+        let level = level.to_string();
+        run_read_within(path, timeout, cap, active, move || {
+            before_read();
+            cache.read_level_now(&level)
+        })
+    }
+
+    /// The synchronous read body [`Self::read_level`] runs on its bounded
+    /// helper thread: serve from the snapshot when its stamp still matches,
+    /// otherwise read the file and refill the snapshot.
+    fn read_level_now<T: DeserializeOwned>(&self, level: &str) -> Option<Vec<T>> {
         let path = self.path.as_ref()?;
         if let Some(text) = self.fresh_level_text(level) {
             return text.and_then(|text| serde_json::from_str(&text).ok());
@@ -161,6 +235,65 @@ impl BrowseCache {
     }
 }
 
+/// Frees one [`CACHE_READ_THREADS`] slot when its helper thread ends, whether
+/// it returns rows, finds none, or unwinds. The spawn-failure path drops the
+/// closure before any thread runs, and this guard with it.
+struct CacheReadSlot(&'static AtomicUsize);
+
+impl Drop for CacheReadSlot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Runs `read` on a named helper thread and waits at most `timeout` for its
+/// rows, refusing a new helper once `cap` earlier ones are still blocked.
+///
+/// A blocking filesystem read cannot be cancelled, so a helper that hits the
+/// deadline is abandoned — it frees its slot whenever the call finally returns
+/// — and the caller serves no cached rows. The counter is incremented before
+/// the spawn and freed by a guard inside the helper, so a spawn failure or a
+/// panic also frees it. The failure paths report; the caller only sees `None`,
+/// because the cache is best-effort and the fetch's own failure report is the
+/// user-visible fallback.
+fn run_read_within<T: Send + 'static>(
+    path: &Path,
+    timeout: Duration,
+    cap: usize,
+    active: &'static AtomicUsize,
+    read: impl FnOnce() -> Option<T> + Send + 'static,
+) -> Option<T> {
+    if active.fetch_add(1, Ordering::SeqCst) >= cap {
+        active.fetch_sub(1, Ordering::SeqCst);
+        eprintln!("{}", cache_read_busy_report(path, cap));
+        return None;
+    }
+    let slot = CacheReadSlot(active);
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let work = Box::new(move || {
+        let _slot = slot;
+        let _ = sender.send(read());
+    });
+    if let Err(error) = crate::threads::spawn_named(CACHE_READ_THREAD_NAME, work) {
+        eprintln!("{}", cache_read_thread_failure_report(path, &error));
+        return None;
+    }
+    match receiver.recv_timeout(timeout) {
+        Ok(rows) => rows,
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+            eprintln!("{}", cache_read_timeout_report(path, timeout));
+            None
+        }
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+            eprintln!(
+                "{}",
+                cache_read_thread_failure_report(path, &"the read thread ended without a result")
+            );
+            None
+        }
+    }
+}
+
 /// The cache file's serialized level texts, copied from the raw JSON each
 /// level's value occupies, or `None` when its bytes are not a JSON object.
 /// Every value is kept exactly as written, so serving one level never pays to
@@ -176,13 +309,14 @@ fn raw_level_texts(bytes: &[u8]) -> Option<BTreeMap<String, String>> {
 
 /// Reads the cache file without trusting its path or reported length.
 ///
-/// Both [`BrowseCache::read_level`] and the one file read the first
-/// [`BrowseCache::write_level`] does happen on iced's update thread, and the settings
-/// directory beside the file can be one another account wrote while a legacy
-/// install left it group-writable (or can still hold a file it planted before
-/// the directory was tightened). A plain `read_to_string` there would block the
-/// UI forever on a planted FIFO and read a device such as `/dev/zero` — or any
-/// oversized file — until memory ran out. The open is nonblocking on Unix and
+/// The one file read the first [`BrowseCache::write_level`] does can happen on
+/// iced's update thread when the writer thread could not start, and the
+/// settings directory beside the file can be one another account wrote while a
+/// legacy install left it group-writable (or can still hold a file it planted
+/// before the directory was tightened). A plain `read_to_string` there would
+/// block the UI forever on a planted FIFO and read a device such as
+/// `/dev/zero` — or any oversized file — until memory ran out. The open is
+/// nonblocking on Unix and
 /// the metadata comes from the opened handle, so a path swapped between naming
 /// and opening still cannot make the read block; the length check and the
 /// bounded read then refuse an oversized file even when its reported length is
