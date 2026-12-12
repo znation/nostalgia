@@ -6191,16 +6191,17 @@ the same way: `read_reply_within` works from one `IO_TIMEOUT` deadline for the w
 each read with only the time left, so a socket path owned by something that drips a byte before
 every per-read timeout cannot hold a `--flag` invocation for up to `MAX_REPLY_BYTES` timeouts; a
 reply not whole by the deadline is a timeout naming the bound, not an empty reply taken as a
-refusal. README.md's usage prose and the `--help` text document every flag
-`cli::parse` accepts, checked against the parser's match arms and the help text
-rather than a hand-maintained list, and README never claims the program takes
-no CLI flags.
+refusal. README.md's usage prose, `docs/usage.md`'s control reference, and the
+`--help` text document every flag `cli::parse` accepts, checked against the
+parser's match arms and the help text rather than a hand-maintained list, and
+README never claims the program takes no CLI flags. `docs/usage.md` names no
+flag the parser rejects, so a removed flag cannot linger as stale prose.
 
 **Enforced by.** `cli::parse`, `cli::unrecognized_text`, and `main` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/main.rs`), and `ipc::send`,
 `ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
 `ipc::listener_unresolved_socket_path_report` for remote-control failures (`src/ipc/client.rs`,
-`src/ipc/socket_path.rs`, and `src/ipc/unix.rs`), and the README scan in `src/repo_hygiene.rs`
-for README.md's prose.
+`src/ipc/socket_path.rs`, and `src/ipc/unix.rs`), and the CLI-documentation scans in `src/repo_hygiene.rs`
+for README.md's prose and `docs/usage.md`'s flag list.
 
 **Pinned by.**
 
@@ -6223,6 +6224,7 @@ for README.md's prose.
 - `a_client_failure_report_escapes_terminal_controls_in_the_socket_path` (in `src/ipc/tests.rs`)
 - `a_duplicate_listener_error_escapes_terminal_controls_in_the_socket_path` (in `src/ipc/tests.rs`)
 - `the_readme_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
+- `the_usage_reference_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
 - `seek_takes_a_non_negative_whole_number_of_seconds` (in `src/cli/tests.rs`)
 - `quit_flag_parses_to_the_quit_command` (in `src/cli/tests.rs`)
 - `balance_takes_a_whole_number_from_zero_to_one_hundred` (in `src/cli/tests.rs`)

@@ -197,6 +197,33 @@ mod tests {
         );
     }
 
+    /// `docs/usage.md` must name every flag the `--help` text lists, and must
+    /// not name a flag the parser rejects. It is the full usage reference a
+    /// user reads for the controls, so a flag documented only in `--help`
+    /// leaves that reference stale, while prose naming a removed flag sends a
+    /// user to a status-2 usage error. Both sides are derived from the source:
+    /// [`crate::cli::HELP_TEXT`] is the user-facing list and
+    /// [`crate::cli::inventory::accepted`] reads the parser's own match arms.
+    #[test]
+    fn the_usage_reference_documents_the_cli_flags() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let usage =
+            std::fs::read_to_string(root.join("docs/usage.md")).expect("docs/usage.md is readable");
+        let help_flags = crate::cli::inventory::flags_in(crate::cli::HELP_TEXT);
+        let usage_flags = crate::cli::inventory::flags_in(&usage);
+        let undocumented: Vec<String> = help_flags.difference(&usage_flags).cloned().collect();
+        assert!(
+            undocumented.is_empty(),
+            "docs/usage.md does not document the flags the --help text lists: {undocumented:?}"
+        );
+        let accepted = crate::cli::inventory::accepted();
+        let stale: Vec<String> = usage_flags.difference(&accepted).cloned().collect();
+        assert!(
+            stale.is_empty(),
+            "docs/usage.md names flags src/cli/parse.rs does not accept: {stale:?}"
+        );
+    }
+
     /// README.md's `## Usage` must stay a brief summary that points at
     /// `docs/usage.md`, not a second copy of the control reference. The drift this
     /// pins: README's Usage grew into a near-duplicate of `docs/usage.md` and
