@@ -1604,6 +1604,28 @@ row gave it.
 - `now_playing_visualizer_row_draws_one_pixel_wide_column_per_bin` (in `src/ui/views/tests/visualizer.rs`)
 - `visualizer_row_press_publishes_the_mode_cycle` (in `src/ui/views/tests/visualizer.rs`)
 
+## Equalizer response curve caching
+
+**Guarantee.** The equalizer's response curve row reuses its built trace columns, dim guide, and
+band markers and their resolved layout across view rebuilds while the stored band gains stay the
+same. The main window is rebuilt for every message, including the position, spectrum, and marquee
+polls, which cannot move the curve; those rebuilds no longer build the
+`RESPONSE_CURVE_COLUMNS` trace columns, the equal number of guide dots, and the band markers
+again. A gain change — a slider drag or wheel, a preset pick, or a remote command — changes the
+key and rebuilds the row, so the drawn trace is always the one the stored gains describe, and the
+row keeps its fixed `RESPONSE_CURVE_HEIGHT` for every curve either way.
+
+**Enforced by.** `views::equalizer::response_curve_row` wraps the row
+`build_response_curve_row` builds in `views::browse::rows::lazy::LazyRow`, keyed by
+`ResponseCurveKey` (the `[f32; BAND_COUNT]` gains, compared by value). The row passes
+`LazyRow::with_size_hint` its own fill-width, fixed-`RESPONSE_CURVE_HEIGHT` hint, so a parent
+`Column::push` sees the same size hint the uncached row gave it.
+
+**Pinned by.**
+- `response_curve_row_reuses_its_layout_until_the_bands_change` (in `src/ui/views/tests/equalizer.rs`)
+- `response_curve_row_keeps_its_height_and_draws_one_segment_per_column` (in `src/ui/views/tests/equalizer.rs`)
+- `response_curve_guide_draws_the_zero_db_line_and_band_markers_behind_the_trace` (in `src/ui/views/tests/equalizer.rs`)
+
 ## Browse album running times
 
 **Guarantee.** Each album row in the per-artist Albums view and the flat All Albums view shows the

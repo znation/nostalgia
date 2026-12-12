@@ -418,6 +418,54 @@ fn response_curve_guide_draws_the_zero_db_line_and_band_markers_behind_the_trace
     );
 }
 
+// The curve row is cached by the band gains it plots: an unchanged curve
+// reuses the built trace, guide, and markers and their resolved layout, while
+// a gain change rebuilds them. The main window is rebuilt on every message —
+// the position and marquee polls included — so an uncached row would rebuild
+// the 64 trace columns and guide dots for messages that cannot move them.
+#[test]
+fn response_curve_row_reuses_its_layout_until_the_bands_change() {
+    fn row(first_gain: f32) -> iced::Element<'static, Message, iced::Theme, ()> {
+        let mut bands = [0.0; BAND_COUNT];
+        bands[0] = first_gain;
+        response_curve_row(&bands)
+    }
+
+    let before = layout_computation_count();
+    let mut first = row(0.0);
+    let mut tree = Tree::new(first.as_widget());
+    let _ = first
+        .as_widget_mut()
+        .layout(&mut tree, &(), &layout_capture::limits());
+    assert_eq!(
+        layout_computation_count() - before,
+        1,
+        "the first view lays the row out once"
+    );
+
+    let mut same = row(0.0);
+    tree.diff(same.as_widget());
+    let _ = same
+        .as_widget_mut()
+        .layout(&mut tree, &(), &layout_capture::limits());
+    assert_eq!(
+        layout_computation_count() - before,
+        1,
+        "unchanged bands reuse the row's resolved layout"
+    );
+
+    let mut changed = row(GAIN_MAX_DB);
+    tree.diff(changed.as_widget());
+    let _ = changed
+        .as_widget_mut()
+        .layout(&mut tree, &(), &layout_capture::limits());
+    assert_eq!(
+        layout_computation_count() - before,
+        2,
+        "a band change rebuilds the row"
+    );
+}
+
 #[test]
 fn preamp_slider_style_matches_the_band_tint_for_its_gain() {
     use iced::Background;

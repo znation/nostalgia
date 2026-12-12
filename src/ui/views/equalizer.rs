@@ -18,6 +18,7 @@ use crate::ui::{Message, bevel, style, theme};
 
 use iced::widget::Button;
 
+use super::browse::rows::LazyRow;
 use super::{EQ_STEP, fixed_width_toggle_button, spacer, toggle_button};
 
 /// The horizontal gap between adjacent equalizer band columns. Without it the labels sit edge to
@@ -267,14 +268,50 @@ pub(super) fn preamp_slider_style(preamp: f32, status: slider::Status) -> slider
 /// below keep their places. The preamp is not plotted: it is a uniform gain
 /// offset, not a bend in the curve. Generic over the theme and renderer so the
 /// tests can lay it out with iced's null renderer.
-pub(super) fn response_curve_row<'a, Theme, Renderer>(
+///
+/// The row is cached by [`ResponseCurveKey`]: its built trace, guide, and
+/// markers depend only on the stored band gains, so a view refresh that leaves
+/// them alone — a position, spectrum, or marquee poll, or a mouse move — reuses
+/// the built element and its resolved layout instead of rebuilding the 64
+/// trace columns and guide dots. A band change (a slider drag, wheel, preset
+/// pick, or remote command) revises the key and rebuilds the row.
+pub(super) fn response_curve_row<Theme, Renderer>(
     bands: &[f32; BAND_COUNT],
-) -> Element<'a, Message, Theme, Renderer>
+) -> Element<'static, Message, Theme, Renderer>
 where
-    Theme: iced::widget::container::Catalog + 'a,
-    <Theme as iced::widget::container::Catalog>::Class<'a>:
-        From<iced::widget::container::StyleFn<'a, Theme>>,
-    Renderer: iced::advanced::Renderer + 'a,
+    Theme: iced::widget::container::Catalog + 'static,
+    <Theme as iced::widget::container::Catalog>::Class<'static>:
+        From<iced::widget::container::StyleFn<'static, Theme>>,
+    Renderer: iced::advanced::Renderer + 'static,
+{
+    LazyRow::with_size_hint(
+        ResponseCurveKey { bands: *bands },
+        iced::Size::new(Length::Fill, Length::Fixed(RESPONSE_CURVE_HEIGHT)),
+        |key: &ResponseCurveKey| -> Element<'static, Message, Theme, Renderer> {
+            build_response_curve_row(key.bands)
+        },
+    )
+    .into()
+}
+
+/// The response curve row's cache key: the band gains it plots, compared by
+/// value. Nothing else the row draws varies, so an unchanged curve can reuse
+/// the built row and its layout.
+#[derive(Clone, Copy, PartialEq)]
+struct ResponseCurveKey {
+    bands: [f32; BAND_COUNT],
+}
+
+/// Builds the uncached row [`response_curve_row`] hands to its [`LazyRow`].
+/// Owns the gains it plots, so the cached element is `'static`.
+fn build_response_curve_row<Theme, Renderer>(
+    bands: [f32; BAND_COUNT],
+) -> Element<'static, Message, Theme, Renderer>
+where
+    Theme: iced::widget::container::Catalog + 'static,
+    <Theme as iced::widget::container::Catalog>::Class<'static>:
+        From<iced::widget::container::StyleFn<'static, Theme>>,
+    Renderer: iced::advanced::Renderer + 'static,
 {
     let guide_style = |_theme: &Theme| container::Style {
         background: Some(theme::lcd_green_dim().into()),
@@ -314,7 +351,7 @@ where
 
     let line_span = RESPONSE_CURVE_HEIGHT - RESPONSE_CURVE_LINE_HEIGHT;
     let mut row = Row::new().width(Length::Fill).height(Length::Fill);
-    for offset in response_curve_offsets(bands, RESPONSE_CURVE_COLUMNS) {
+    for offset in response_curve_offsets(&bands, RESPONSE_CURVE_COLUMNS) {
         let above = (1.0 - offset) * line_span;
         let below = offset * line_span;
         let segment = Container::new(Space::new())
