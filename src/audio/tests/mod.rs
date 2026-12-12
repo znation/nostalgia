@@ -415,5 +415,6 @@ mod preload;
 mod preview_download;
 mod preview_stream;
 mod rodio_output;
+mod seeking;
 mod sources;
 mod worker;
