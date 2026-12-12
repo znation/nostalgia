@@ -522,6 +522,41 @@ impl Command {
     }
 }
 
+/// Parses one command whose value is the whole remainder of the line after
+/// `name`, trimmed: `play-url`'s URL, `search`'s and `catalog-search`'s query,
+/// and `open-list`'s saved-list name all carry spaces and punctuation, so they
+/// cannot use the one-word grammar [`parse_line`] applies to the other
+/// commands.
+///
+/// Returns `None` when `trimmed` does not start with `name`, or when the text
+/// after it does not start with whitespace, so a longer word is not mistaken
+/// for the command. For the command itself, a bare name or a value carrying a
+/// control character is `Some(Err(reason))`; otherwise `Some(Ok(command))`
+/// wraps the trimmed value. The control character is refused because the line
+/// carries one command: a newline would split it, and any other control would
+/// reach the UI and the reply echo raw.
+fn remainder_argument(
+    trimmed: &str,
+    name: &str,
+    noun: &str,
+    command: fn(String) -> Command,
+) -> Option<Result<Command, String>> {
+    let rest = trimmed.strip_prefix(name)?;
+    if rest.is_empty() {
+        return Some(Err(format!("{name} needs a {noun}")));
+    }
+    if !rest.starts_with(char::is_whitespace) {
+        return None;
+    }
+    let value = rest.trim();
+    if value.chars().any(char::is_control) {
+        return Some(Err(format!(
+            "{name} takes a {noun} with no control characters"
+        )));
+    }
+    Some(Ok(command(value.to_string())))
+}
+
 /// Parses one socket line into a [`Command`].
 ///
 /// The grammar is one command per line: a lower-case command name, for
@@ -575,64 +610,25 @@ impl Command {
 /// argument after a command that takes none.
 pub fn parse_line(line: &str) -> Result<Command, String> {
     let trimmed = line.trim();
-    // A URL carries its own punctuation and may contain spaces, so `play-url`
-    // takes the whole remainder rather than the next whitespace-delimited
-    // word. Any other name still falls through to the one-word grammar below.
-    if trimmed == "play-url" {
-        return Err("play-url needs a URL".to_string());
+    // A URL, a search query, and a saved list's name all carry their own
+    // spaces and punctuation, so the four commands below take the whole
+    // remainder rather than the next whitespace-delimited word. Any other
+    // name still falls through to the one-word grammar below.
+    if let Some(result) = remainder_argument(trimmed, "play-url", "URL", Command::PlayUrl) {
+        return result;
     }
-    if let Some(rest) = trimmed.strip_prefix("play-url")
-        && rest.starts_with(char::is_whitespace)
+    if let Some(result) = remainder_argument(trimmed, "search", "query", Command::Search) {
+        return result;
+    }
+    if let Some(result) =
+        remainder_argument(trimmed, "catalog-search", "query", Command::CatalogSearch)
     {
-        let url = rest.trim();
-        // The line carries one command, and the URL is taken whole, so a
-        // control character inside it (after the surrounding whitespace is
-        // trimmed) cannot ride the protocol: a newline would split the line,
-        // and any other control would reach the UI and the reply echo raw.
-        if url.chars().any(char::is_control) {
-            return Err("play-url takes a URL with no control characters".to_string());
-        }
-        return Ok(Command::PlayUrl(url.to_string()));
+        return result;
     }
-    // A search query, like a URL, may carry spaces and punctuation, so the two
-    // search names take the whole remainder rather than the next word.
-    if trimmed == "search" {
-        return Err("search needs a query".to_string());
-    }
-    if let Some(rest) = trimmed.strip_prefix("search")
-        && rest.starts_with(char::is_whitespace)
+    if let Some(result) =
+        remainder_argument(trimmed, "open-list", "saved list name", Command::OpenList)
     {
-        let query = rest.trim();
-        if query.chars().any(char::is_control) {
-            return Err("search takes a query with no control characters".to_string());
-        }
-        return Ok(Command::Search(query.to_string()));
-    }
-    if trimmed == "catalog-search" {
-        return Err("catalog-search needs a query".to_string());
-    }
-    if let Some(rest) = trimmed.strip_prefix("catalog-search")
-        && rest.starts_with(char::is_whitespace)
-    {
-        let query = rest.trim();
-        if query.chars().any(char::is_control) {
-            return Err("catalog-search takes a query with no control characters".to_string());
-        }
-        return Ok(Command::CatalogSearch(query.to_string()));
-    }
-    // A saved list's name carries spaces and punctuation too, so `open-list`
-    // takes the whole remainder rather than the next word.
-    if trimmed == "open-list" {
-        return Err("open-list needs a saved list name".to_string());
-    }
-    if let Some(rest) = trimmed.strip_prefix("open-list")
-        && rest.starts_with(char::is_whitespace)
-    {
-        let name = rest.trim();
-        if name.chars().any(char::is_control) {
-            return Err("open-list takes a saved list name with no control characters".to_string());
-        }
-        return Ok(Command::OpenList(name.to_string()));
+        return result;
     }
     let mut parts = line.split_whitespace();
     let Some(name) = parts.next() else {
