@@ -694,6 +694,14 @@ pub(in crate::ui) struct WinampPlayer {
     /// lines, reloaded by [`Self::adopt_saved_settings`] and re-saved by
     /// [`Self::persist_settings_if_changed`]. Not held in [`AppState`].
     pub(in crate::ui) saved_playlist_remotes: BTreeMap<String, String>,
+    /// The remote ids the `Sign in again` press took out of
+    /// [`Self::saved_playlist_remotes`] while the browser flow runs. A failed
+    /// flow leaves the previous session stored and restores this snapshot, so
+    /// a failed re-authentication does not cost the local lists their
+    /// recorded Apple Music copies; a successful flow drops it because the
+    /// fresh session may name another account. Layout-only and never
+    /// persisted.
+    pub(in crate::ui) saved_playlist_remotes_before_sign_in: Option<BTreeMap<String, String>>,
     /// The Jump to File panel's highlighted match, as the source index of the
     /// showing list. `None` means the first match, as on opening or after
     /// typing a new filter; Up and Down move it within the filtered matches.
@@ -1005,6 +1013,7 @@ impl WinampPlayer {
             skin_path: None,
             saved_playlists: Vec::new(),
             saved_playlist_remotes: BTreeMap::new(),
+            saved_playlist_remotes_before_sign_in: None,
             jump_file_visible: false,
             jump_file_query: String::new(),
             jump_file_selected: None,

@@ -110,6 +110,60 @@ async fn a_failed_sign_in_reply_clears_pending_without_refetching() {
     );
 }
 
+// A failed flow stores no fresh session, so the account the press cleared the
+// remote ids for is still the stored one. The press must therefore put those
+// ids back instead of leaving every local saved list without its Apple Music
+// copy, which the next save would turn into a duplicate playlist. The restored
+// map must also reach the saved snapshot again: the press's own persist wrote
+// the empty map while the flow was pending.
+#[test]
+fn a_failed_re_sign_in_restores_the_remote_playlist_ids_it_cleared() {
+    let (mut player, _state) = signed_in_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player
+        .saved_playlist_remotes
+        .insert("Morning Drive".to_string(), "playlist-1".to_string());
+    let _ = update(&mut player, Message::Ignored);
+    assert_eq!(
+        store
+            .snapshots()
+            .last()
+            .and_then(|saved| saved.saved_playlist_remotes().get("Morning Drive")),
+        Some(&"playlist-1".to_string()),
+        "the baseline save must carry the recorded remote id"
+    );
+
+    let _task = update(&mut player, Message::SignInAgain);
+    assert!(
+        player.saved_playlist_remotes.is_empty(),
+        "the press must clear the previous account's remote ids while the flow runs"
+    );
+
+    let _ = update(
+        &mut player,
+        Message::SignInAgainFinished(Err(AppleMusicError::new("flow failed"))),
+    );
+
+    assert_eq!(
+        player
+            .saved_playlist_remotes
+            .get("Morning Drive")
+            .map(String::as_str),
+        Some("playlist-1"),
+        "a failed flow must restore the remote ids the press cleared"
+    );
+    assert_eq!(
+        store
+            .snapshots()
+            .last()
+            .and_then(|saved| saved.saved_playlist_remotes().get("Morning Drive"))
+            .map(String::as_str),
+        Some("playlist-1"),
+        "the failed flow's reply must persist the restored remote id"
+    );
+}
+
 // A successful re-authentication replaces the failed report with a live
 // refetch: the arm clears the pending flag, re-issues the artists fetch (the
 // same arms a startup sign-in runs), and the fetch that lands fills the list.

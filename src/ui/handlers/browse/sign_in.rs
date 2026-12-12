@@ -34,8 +34,10 @@ pub(in crate::ui) fn sign_in_again(player: &mut WinampPlayer) -> Task<Message> {
     // created them. Drop them before the browser waits too, so a command that
     // lands after the flow stores its new session cannot append, rename, or
     // delete a playlist in the previous account before the finished reply
-    // runs.
-    player.saved_playlist_remotes.clear();
+    // runs. Keep them so a failed flow, which leaves that previous session
+    // stored, can restore them; a successful flow drops the snapshot.
+    player.saved_playlist_remotes_before_sign_in =
+        Some(std::mem::take(&mut player.saved_playlist_remotes));
     player.sign_in_pending = true;
     query_into(
         &player.apple_music_service,
@@ -55,7 +57,11 @@ pub(in crate::ui) fn sign_in_again(player: &mut WinampPlayer) -> Task<Message> {
 /// Artists instead: its rows were loaded under the previous account, and
 /// reopening the level refetches it against the fresh session. `Err` was
 /// already reported by the service; clearing the pending flag is all the arm
-/// adds, so the latch and the recovery row stay.
+/// adds, so the latch and the recovery row stay. No fresh session was stored,
+/// so the previous session still names the account the press's snapshot came
+/// from: the remote playlist ids the press cleared are restored rather than
+/// lost, and a mapping a save created during the flow wins over the snapshot's
+/// older one for the same list.
 pub(in crate::ui) fn sign_in_again_finished(
     player: &mut WinampPlayer,
     result: Result<(), AppleMusicError>,
@@ -63,6 +69,7 @@ pub(in crate::ui) fn sign_in_again_finished(
     player.sign_in_pending = false;
     match result {
         Ok(()) => {
+            player.saved_playlist_remotes_before_sign_in = None;
             // A fresh session is always saved, even if this run signed out
             // before re-authenticating; the signed-out note no longer applies.
             player.signed_out = false;
@@ -90,6 +97,13 @@ pub(in crate::ui) fn sign_in_again_finished(
             }
             lists::session_ready(player)
         }
-        Err(_) => Task::none(),
+        Err(_) => {
+            if let Some(previous) = player.saved_playlist_remotes_before_sign_in.take() {
+                for (name, id) in previous {
+                    player.saved_playlist_remotes.entry(name).or_insert(id);
+                }
+            }
+            Task::none()
+        }
     }
 }
