@@ -226,9 +226,9 @@ pub(super) fn fetch_at_top(task: Task<Message>) -> Task<Message> {
 /// [`fetch_at_top`]'s scroll as one update-loop operation. Every navigation
 /// and search arm that replaces the visible level repeats exactly this
 /// composition, so the ordering lives here once. The Artists-level load
-/// (`fetch::load_artists`) stays unwrapped: boot and
-/// Retry fill a list that is already showing, and only `Reload`, which also
-/// switches the view, batches the scroll itself.
+/// (`fetch::load_artists`) stays unwrapped: boot, Retry, and the post-sign-in
+/// refresh (`lists::session_ready`) fill a list that is already showing, and
+/// only `Reload`, which also switches the view, batches the scroll itself.
 pub(super) fn fetch_level_at_top<T, Fut>(
     list: &mut BrowseList<T>,
     service: &AppleMusicService,
