@@ -73,7 +73,7 @@ shown; it returns false only for `CurrentView::Artists`. `shortcuts::message_for
 `src/ui/shortcuts.rs` maps Backspace to `Message::Back`, after its Control/Alt/Logo chord guard.
 `browse::lists::reload_library` in `src/ui/handlers/browse/lists.rs`, routed from `Message::ReloadLibrary`,
 clears the search flag and view and calls `fetch_at_top(fetch::load_artists(player))`;
-`views::browse::view_reload_button` in `src/ui/views/browse.rs` is pushed into the nav row by
+`views::browse::view_reload_button` in `src/ui/views/browse/controls.rs` is pushed into the nav row by
 `views::view_browse_nav_buttons`. `shortcuts::shortcut` in `src/ui/shortcuts.rs` maps F5 to
 `Message::ReloadLibrary` after its Control/Alt/Logo chord guard.
 
@@ -140,7 +140,7 @@ Ctrl+Shift+R, Ctrl+P, Ctrl+J, Ctrl+W, Ctrl+A, Ctrl+T, Ctrl+V, Ctrl+Shift+Delete,
 Ctrl+Down, Ctrl+S, Ctrl+D, and Ctrl+F1) remains the window manager's. Shade mode builds no search box, so Ctrl+F there is a
 no-op.
 
-**Enforced by.** `views::browse::BROWSE_SEARCH_ID` in `src/ui/views/browse.rs`, passed as the `id`
+**Enforced by.** `views::browse::BROWSE_SEARCH_ID` in `src/ui/views/browse/controls.rs`, passed as the `id`
 argument of `views::chrome_text_input` (the shared text-input builder in `src/ui/views/mod.rs`,
 which applies it with `.id(..)`) by `views::browse::view_search_box` (used by the re-exported
 `views::browse::view_search_row`), gives the text input a stable focus target.
@@ -742,7 +742,7 @@ same field list; `browse::ordering::sort_field_selected` clears the panel flag f
 `screen::overlay::apply_overlays` on the `sort_menu_open` flag
 `WinampPlayer::close_transient_panels` and `WinampPlayer::transient_panel_open` account for;
 `browse::lists::back` restores that order on the list Back returns to (those lists stay in memory
-while a child is open), and `views::view_browse_nav_buttons` in `src/ui/views/browse.rs` pushes
+while a child is open), and `views::view_browse_nav_buttons` in `src/ui/views/browse/controls.rs` pushes
 `view_top_button`, `view_sort_button`, and `view_reload_button` into one `Row`, so Sort and Reload
 draw beside Top.
 
@@ -1924,7 +1924,7 @@ new session visible.
   `NOSTALGIA LIBRARY` immediately above the browse controls; the section bands emit no messages
   and are absent in shade mode.
 
-**Enforced by.** `views::view_browse_nav_buttons` in `src/ui/views/browse.rs` pushes the Top, Sort,
+**Enforced by.** `views::view_browse_nav_buttons` in `src/ui/views/browse/controls.rs` pushes the Top, Sort,
 and Reload buttons into one `Row`; `views::view_flat_list_buttons` in the same module pushes the
 eight flat-list buttons into one `Row`. `views::view_transport_controls`,
 `views::transport::transport_buttons`, and `views::transport::transport_glyphs` in
