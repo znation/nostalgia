@@ -201,8 +201,8 @@ fn playlists_are_indexed_with_their_songs_in_named_order() {
 }
 
 /// Every song in `library`, in library order: all of `album-1`'s songs,
-/// then `album-2`'s, then `album-3`'s. The two content tests below walk the
-/// whole library in this order to pin one song field at a time, and both
+/// then `album-2`'s, then `album-3`'s. The content tests below walk the
+/// whole library in this order to pin one song field at a time, and each
 /// would otherwise repeat the same album-id list and `flat_map` chain; it
 /// lives here once so adding or reordering an album touches one place.
 fn songs_in_library_order(library: &SampleLibrary) -> impl Iterator<Item = &Song> {

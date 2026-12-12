@@ -3,16 +3,11 @@ use crate::equalizer::{BAND_COUNT, GAIN_MAX_DB, GAIN_MIN_DB};
 use crate::test_support::rock_preset;
 
 /// Runs `mutation` on `state` and asserts it leaves `current_track` and
-/// `volume` untouched. Every `AppState` mutation but `play`, `pause`, and
-/// the volume setters (`set_volume`, `nudge_volume`) uses this helper or
-/// its own isolation test — the Repeat, Manual advance and Shuffle toggles
-/// reach it through `assert_toggle_flips_only_its_flag`, while
-/// `toggle_playing`, `stop` and the equalizer setters (`toggle_equalizer`,
-/// `set_eq_preamp`, `set_eq_band`, `apply_eq_preset`) call it directly,
-/// while `set_balance` is pinned by `set_balance_changes_only_the_balance`
-/// — so the snapshot-then-compare sequence lives here once instead of at
-/// each call site. Each test pins its own field's new value separately;
-/// this helper only pins the two fields the mutation must not disturb.
+/// `volume` untouched, so the snapshot-then-compare sequence lives here
+/// once instead of at each call site. A mutation that writes either of
+/// those two fields cannot use it and needs its own guard. Each test pins
+/// its own field's new value separately; this helper only pins the two
+/// fields the mutation must not disturb.
 fn assert_keeps_track_and_volume(state: &mut AppState, mutation: impl FnOnce(&mut AppState)) {
     let track = state.current_track.clone();
     let volume = state.volume();

@@ -1,7 +1,8 @@
 use super::*;
 use crate::settings::keymap::Keymap;
 
-/// Which six of `subscriptions`' eight inputs a test turns on; the other two stay off.
+/// Which of `subscriptions`' boolean inputs a test turns on; every field a
+/// test leaves alone stays off.
 #[derive(Default)]
 struct Active {
     marquee: bool,
