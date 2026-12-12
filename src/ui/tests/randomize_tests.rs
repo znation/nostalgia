@@ -1,18 +1,6 @@
 use super::browse::ordering::shuffled_order;
 use super::*;
 
-fn album(id: &str) -> Album {
-    Album {
-        id: id.to_string(),
-        title: id.to_string(),
-        artist_id: "artist-1".to_string(),
-        artist: "Band".to_string(),
-        duration_ms: 0,
-        year: None,
-        artwork_url: None,
-    }
-}
-
 const SEEDS: [u64; 5] = [0, 1, 42, 0xDEAD_BEEF, u64::MAX];
 
 #[test]
@@ -149,7 +137,12 @@ fn back_restores_a_randomized_albums_list_to_library_order() {
     let mut player = player_in_albums();
     let _ = update(
         &mut player,
-        Message::AlbumsLoaded(vec![album("b"), album("c"), album("a"), album("d")]),
+        Message::AlbumsLoaded(vec![
+            sample_album_with_id("b"),
+            sample_album_with_id("c"),
+            sample_album_with_id("a"),
+            sample_album_with_id("d"),
+        ]),
     );
 
     player.albums.shuffle_rows(7);

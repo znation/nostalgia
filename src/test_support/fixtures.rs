@@ -94,6 +94,22 @@ pub(crate) fn sample_album() -> Album {
     }
 }
 
+/// An album whose id and title are both `id`, by `artist-1` / "Band", for
+/// list-order tests that only compare ids. It stays separate from
+/// [`sample_album`], whose title and artist differ, because the randomize and
+/// reverse suites rely on the id doubling as the title.
+pub(crate) fn sample_album_with_id(id: &str) -> Album {
+    Album {
+        id: id.to_string(),
+        title: id.to_string(),
+        artist_id: "artist-1".to_string(),
+        artist: "Band".to_string(),
+        duration_ms: 0,
+        year: None,
+        artwork_url: None,
+    }
+}
+
 /// The representative playlist fixture.
 pub(crate) fn sample_playlist() -> Playlist {
     Playlist {
