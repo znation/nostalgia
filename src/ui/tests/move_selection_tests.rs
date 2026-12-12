@@ -165,3 +165,71 @@ fn the_chords_step_the_all_songs_list_too() {
 
     assert_eq!(player.all_songs.selected(), Some(order.len() - 2));
 }
+
+// The remote command carries the same message as the chord, so it must run the
+// same one-shot step: the rows and epoch stay as they were, and nothing outside
+// the showing list changes.
+#[test]
+fn remote_selection_steps_run_the_same_handler() {
+    let (mut player, state) = test_player();
+    let _ = update(
+        &mut player,
+        Message::ArtistsLoaded(vec![artist("a"), artist("b"), artist("c")]),
+    );
+    player.current_view = CurrentView::Artists;
+    player.search_query = "echo".to_string();
+    player.search_active = true;
+    state.blocking_lock().current_track = Some("song-2".to_string());
+    let state_before = format!("{:?}", *state.blocking_lock());
+    let songs_epoch = player.songs.epoch;
+    let epoch = player.artists.epoch;
+    select(&mut player, epoch, 0);
+
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::MoveSelectionDown.message(),
+    );
+    assert_eq!(player.artists.selected(), Some(1));
+    assert_eq!(artist_names(&player), ["a", "b", "c"]);
+    assert_eq!(player.artists.epoch, epoch);
+
+    let _ = update(&mut player, crate::ipc::Command::MoveSelectionUp.message());
+    assert_eq!(player.artists.selected(), Some(0));
+    assert_eq!(artist_names(&player), ["a", "b", "c"]);
+    assert_eq!(player.artists.epoch, epoch);
+
+    assert_view(&player, CurrentView::Artists);
+    assert_eq!(player.search_query, "echo");
+    assert!(player.search_active);
+    assert_eq!(player.songs.epoch, songs_epoch);
+    assert_eq!(format!("{:?}", *state.blocking_lock()), state_before);
+
+    let (mut unselected, _state) = test_player();
+    let _ = update(
+        &mut unselected,
+        Message::ArtistsLoaded(vec![artist("a"), artist("b"), artist("c")]),
+    );
+    let epoch = unselected.artists.epoch;
+    let _ = update(
+        &mut unselected,
+        crate::ipc::Command::MoveSelectionDown.message(),
+    );
+    assert_eq!(unselected.artists.selected(), None);
+    assert_eq!(unselected.artists.epoch, epoch);
+
+    select(&mut unselected, epoch, 0);
+    let _ = update(
+        &mut unselected,
+        crate::ipc::Command::MoveSelectionUp.message(),
+    );
+    assert_eq!(unselected.artists.selected(), Some(0));
+
+    select(&mut unselected, epoch, 2);
+    let _ = update(
+        &mut unselected,
+        crate::ipc::Command::MoveSelectionDown.message(),
+    );
+    assert_eq!(unselected.artists.selected(), Some(2));
+    assert_eq!(artist_names(&unselected), ["a", "b", "c"]);
+    assert_eq!(unselected.artists.epoch, epoch);
+}

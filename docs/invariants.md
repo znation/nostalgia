@@ -294,7 +294,9 @@ stored index then names a different row.
 selected row; `BrowseList::selected` exposes it to the view, and `BrowseList::move_selection`
 implements the keyboard step with its no-op rules. `shortcuts::shortcut` maps Ctrl+Up and
 Ctrl+Down (Shift held included) to `Message::MoveBrowseSelectionUp`/`MoveBrowseSelectionDown`
-while the plain arrows keep the volume nudge and the Alt arrows the row moves.
+while the plain arrows keep the volume nudge and the Alt arrows the row moves, and the remote
+`move-selection-up`/`move-selection-down` commands in `src/ipc/protocol.rs` map to the same two
+messages, so a remote press runs the same handler.
 `browse::selection::move_browse_selection` in `src/ui/handlers/browse/selection.rs` routes the two
 messages over the eleven views and schedules `scroll::reveal_browse_row` only when the selection
 changed; the tests `message_for_maps_ctrl_arrows_to_move_the_browse_selection`
@@ -4945,7 +4947,16 @@ Ctrl+Shift+R and the rebindable `reverse-browse` and `randomize-browse` actions 
 runs the same one-shot handler: it reorders only the showing list's loaded rows, bumps that
 list's epoch, clears its selection, and leaves the current view, the search state, the other
 lists, playback, and settings alone; a loading, failed, empty, or single-row list is a no-op. An
-argument after either is refused by the same extra-argument check. The `move-row-up`,
+argument after either is refused by the same extra-argument check. The `move-selection-up` and
+`move-selection-down` commands take no argument, parse back from their wire lines, and map to
+`Message::MoveBrowseSelectionUp` and `Message::MoveBrowseSelectionDown` — the same messages
+Ctrl+Up, Ctrl+Down, and the rebindable `move-browse-selection-up` and `move-browse-selection-down`
+actions publish — so each remote press runs the same one-shot handler: it steps only the showing
+list's selection bar one row, keeps the rows and that list's epoch as they were, reveals the landed
+row only as far as needed, and leaves the current view, the search state, the other lists,
+playback, and settings alone; no selection, the edge the step would pass, a loading or failed
+list, and a repeat at an edge are no-ops. An argument after either is refused by the same
+extra-argument check. The `move-row-up`,
 `move-row-down`, `move-row-to-top`, and `move-row-to-bottom` commands take no argument, parse back
 from their wire lines, and map to `Message::MoveSelectedRowUp`, `Message::MoveSelectedRowDown`,
 `Message::MoveSelectedRowToTop`, and `Message::MoveSelectedRowToBottom` — the same messages the Alt
@@ -5087,6 +5098,7 @@ CLI flags.
 - `remote_reverse_flips_the_showing_list` (in `src/ui/tests/reverse_tests.rs`)
 - `remote_randomize_shuffles_the_showing_list` (in `src/ui/tests/randomize_tests.rs`)
 - `remote_row_moves_run_the_same_handlers` (in `src/ui/tests/move_row_tests.rs`)
+- `remote_selection_steps_run_the_same_handler` (in `src/ui/tests/move_selection_tests.rs`)
 - `remote_always_on_top_command_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/window_tests.rs`)
 - `a_malformed_seek_is_refused` (in `src/ipc/tests.rs`)
 - `visualizer_takes_one_of_the_three_saved_mode_words` (in `src/cli.rs`)

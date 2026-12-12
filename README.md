@@ -103,6 +103,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`, `--preferences`,
 `--remove-selected`, `--remove-all`, `--reverse-browse`, `--randomize-browse`,
 `--move-row-up`, `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`,
+`--move-selection-up`, `--move-selection-down`,
 `--open-selected`, `--open-browse-context`,
 `--jump-time`, `--jump-file`, `--about`,
 `--repeat`, `--shuffle`, `--always-on-top`,

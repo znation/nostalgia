@@ -190,6 +190,14 @@ pub enum Command {
     /// Move the showing list's selected row to its last row, like
     /// Alt+Shift+Down and the rebindable `move-row-to-bottom` action.
     MoveRowToBottom,
+    /// Step the showing list's selection one row up, like Ctrl+Up and the
+    /// rebindable `move-browse-selection-up` action: one-shot and local to
+    /// that list.
+    MoveSelectionUp,
+    /// Step the showing list's selection one row down, like Ctrl+Down and the
+    /// rebindable `move-browse-selection-down` action: one-shot and local to
+    /// that list.
+    MoveSelectionDown,
     /// Open the showing browse list's selected row, like the `Open` button,
     /// Enter, and the rebindable `open-selected` action: drill into an artist,
     /// album, playlist, genre, year, or composer, or play a song, and a no-op
@@ -205,8 +213,9 @@ impl Command {
     /// The canonical wire line for this command: the listener parses exactly
     /// this spelling (such as `first-track`, `last-track`, `back-10`,
     /// `forward-10`, `reverse-browse`, `randomize-browse`, `move-row-up`,
-    /// `move-row-down`, `move-row-to-top`, `move-row-to-bottom`, `open-selected`,
-    /// or `open-browse-context`), so a client never sends a form the listener
+    /// `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
+    /// `move-selection-up`, `move-selection-down`, `open-selected`, or
+    /// `open-browse-context`), so a client never sends a form the listener
     /// would reject.
     #[must_use]
     pub fn line(&self) -> String {
@@ -268,6 +277,8 @@ impl Command {
             Self::MoveRowDown => "move-row-down".to_string(),
             Self::MoveRowToTop => "move-row-to-top".to_string(),
             Self::MoveRowToBottom => "move-row-to-bottom".to_string(),
+            Self::MoveSelectionUp => "move-selection-up".to_string(),
+            Self::MoveSelectionDown => "move-selection-down".to_string(),
             Self::OpenSelected => "open-selected".to_string(),
             Self::OpenBrowseContext => "open-browse-context".to_string(),
         }
@@ -280,6 +291,8 @@ impl Command {
     /// row-move messages [`Message::MoveSelectedRowUp`],
     /// [`Message::MoveSelectedRowDown`], [`Message::MoveSelectedRowToTop`], and
     /// [`Message::MoveSelectedRowToBottom`] are the Alt chords' own messages.
+    /// The selection-step messages [`Message::MoveBrowseSelectionUp`] and
+    /// [`Message::MoveBrowseSelectionDown`] are the Ctrl chords' own messages.
     #[must_use]
     pub(crate) fn message(&self) -> Message {
         match self {
@@ -346,6 +359,8 @@ impl Command {
             Self::MoveRowDown => Message::MoveSelectedRowDown,
             Self::MoveRowToTop => Message::MoveSelectedRowToTop,
             Self::MoveRowToBottom => Message::MoveSelectedRowToBottom,
+            Self::MoveSelectionUp => Message::MoveBrowseSelectionUp,
+            Self::MoveSelectionDown => Message::MoveBrowseSelectionDown,
             Self::OpenSelected => Message::OpenSelected,
             Self::OpenBrowseContext => Message::OpenBrowseContext,
         }
@@ -371,7 +386,8 @@ impl Command {
 /// [`Command::EqAuto`], [`Command::ReverseBrowse`],
 /// [`Command::RandomizeBrowse`], [`Command::MoveRowUp`],
 /// [`Command::MoveRowDown`], [`Command::MoveRowToTop`],
-/// [`Command::MoveRowToBottom`], [`Command::OpenSelected`],
+/// [`Command::MoveRowToBottom`], [`Command::MoveSelectionUp`],
+/// [`Command::MoveSelectionDown`], [`Command::OpenSelected`],
 /// [`Command::OpenBrowseContext`], [`Command::FadeStop`],
 /// [`Command::FirstTrack`], [`Command::LastTrack`],
 /// [`Command::RemoveSelected`] and [`Command::RemoveAll`], the relative seeks
@@ -492,6 +508,8 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "move-row-down" => Command::MoveRowDown,
         "move-row-to-top" => Command::MoveRowToTop,
         "move-row-to-bottom" => Command::MoveRowToBottom,
+        "move-selection-up" => Command::MoveSelectionUp,
+        "move-selection-down" => Command::MoveSelectionDown,
         "open-selected" => Command::OpenSelected,
         "open-browse-context" => Command::OpenBrowseContext,
         "volume" => {

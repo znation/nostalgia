@@ -77,6 +77,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::MoveRowDown,
         Command::MoveRowToTop,
         Command::MoveRowToBottom,
+        Command::MoveSelectionUp,
+        Command::MoveSelectionDown,
         Command::OpenSelected,
         Command::OpenBrowseContext,
     ];
@@ -285,6 +287,14 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::MoveRowToBottom.message(),
         Message::MoveSelectedRowToBottom
+    ));
+    assert!(matches!(
+        Command::MoveSelectionUp.message(),
+        Message::MoveBrowseSelectionUp
+    ));
+    assert!(matches!(
+        Command::MoveSelectionDown.message(),
+        Message::MoveBrowseSelectionDown
     ));
     assert!(matches!(
         Command::OpenSelected.message(),
@@ -581,6 +591,8 @@ fn an_unknown_or_malformed_line_is_refused() {
         "move-row-down now",
         "move-row-to-top now",
         "move-row-to-bottom now",
+        "move-selection-up now",
+        "move-selection-down now",
         "open-selected now",
         "open-browse-context now",
         "searchx",
@@ -652,6 +664,14 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok open-selected\n", &Command::OpenSelected), None);
     assert_eq!(
         refusal("ok open-browse-context\n", &Command::OpenBrowseContext),
+        None
+    );
+    assert_eq!(
+        refusal("ok move-selection-up\n", &Command::MoveSelectionUp),
+        None
+    );
+    assert_eq!(
+        refusal("ok move-selection-down\n", &Command::MoveSelectionDown),
         None
     );
     assert_eq!(
