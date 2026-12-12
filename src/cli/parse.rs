@@ -181,6 +181,27 @@ where
     extra_or(flag, args, CliAction::Remote(command(number)))
 }
 
+/// Parses a required word after `flag`, maps it with `from_key`, then applies
+/// the same extra-argument guard every flag reports. `invalid` names the flag's
+/// own argument error and `command` wraps an accepted word. The single-value
+/// word flags share this skeleton, the word twin of [`number_action`].
+fn word_action<T>(
+    flag: &str,
+    mut args: impl Iterator<Item = OsString>,
+    invalid: impl FnOnce(Option<String>) -> CliAction,
+    from_key: impl FnOnce(&str) -> Option<T>,
+    command: impl FnOnce(T) -> Command,
+) -> CliAction {
+    let Some(value) = args.next() else {
+        return invalid(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let Some(word) = from_key(&value) else {
+        return invalid(Some(value));
+    };
+    extra_or(flag, args, CliAction::Remote(command(word)))
+}
+
 /// Parses a required whole-number level from 0 to 100 after `flag`, then the
 /// same extra-argument guard every flag reports. `invalid` names the flag's
 /// own argument error and `command` wraps an accepted level.
@@ -320,30 +341,28 @@ fn fade_out_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliActio
 /// mode words is a [`CliAction::Remote`] visualizer command, a missing or
 /// unusable word is [`CliAction::VisualizerArgument`], and an argument after
 /// the word is the same extra-argument error every other flag reports.
-fn visualizer_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::VisualizerArgument(None);
-    };
-    let value = value.to_string_lossy().into_owned();
-    let Some(mode) = VisualizerMode::from_key(&value) else {
-        return CliAction::VisualizerArgument(Some(value));
-    };
-    extra_or(flag, args, CliAction::Remote(Command::Visualizer(mode)))
+fn visualizer_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    word_action(
+        flag,
+        args,
+        CliAction::VisualizerArgument,
+        VisualizerMode::from_key,
+        Command::Visualizer,
+    )
 }
 
 /// Parses `--view` and the argument after it: one of the eight root-view
 /// words is a [`CliAction::Remote`] view command, a missing or unusable name
 /// is [`CliAction::ViewArgument`], and an argument after the name is the same
 /// extra-argument error every other flag reports.
-fn view_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::ViewArgument(None);
-    };
-    let value = value.to_string_lossy().into_owned();
-    let Some(name) = ViewName::from_key(&value) else {
-        return CliAction::ViewArgument(Some(value));
-    };
-    extra_or(flag, args, CliAction::Remote(Command::View(name)))
+fn view_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    word_action(
+        flag,
+        args,
+        CliAction::ViewArgument,
+        ViewName::from_key,
+        Command::View,
+    )
 }
 
 /// Parses `--sort` and `--sort-desc` and the argument after each: one of the
@@ -353,23 +372,19 @@ fn view_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliActio
 /// flag reports.
 fn sort_action(
     flag: &str,
-    mut args: impl Iterator<Item = OsString>,
+    args: impl Iterator<Item = OsString>,
     command: fn(SortField) -> Command,
 ) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::SortArgument {
+    word_action(
+        flag,
+        args,
+        |value| CliAction::SortArgument {
             flag: flag.to_string(),
-            value: None,
-        };
-    };
-    let value = value.to_string_lossy().into_owned();
-    let Some(field) = SortField::from_key(&value) else {
-        return CliAction::SortArgument {
-            flag: flag.to_string(),
-            value: Some(value),
-        };
-    };
-    extra_or(flag, args, CliAction::Remote(command(field)))
+            value,
+        },
+        SortField::from_key,
+        command,
+    )
 }
 
 /// Takes a remote command's free-text argument and applies the rule shared by
