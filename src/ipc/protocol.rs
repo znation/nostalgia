@@ -220,6 +220,18 @@ pub enum Command {
     /// Scroll the showing browse list forward one page, like Page Down and the
     /// rebindable `scroll-page-down` action: only the scroll offset moves.
     ScrollPageDown,
+    /// Raise the volume by one slider step, like the Up arrow, keypad 8, the
+    /// volume wheel, and the rebindable `volume-up` action.
+    VolumeUp,
+    /// Lower the volume by one slider step, like the Down arrow, keypad 2, the
+    /// volume wheel, and the rebindable `volume-down` action.
+    VolumeDown,
+    /// Move the balance one slider step left, like Shift+Left and the
+    /// rebindable `balance-left` action.
+    BalanceLeft,
+    /// Move the balance one slider step right, like Shift+Right and the
+    /// rebindable `balance-right` action.
+    BalanceRight,
 }
 
 impl Command {
@@ -229,8 +241,9 @@ impl Command {
     /// `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
     /// `move-selection-up`, `move-selection-down`, `open-selected`,
     /// `open-browse-context`, `scroll-top`, `scroll-bottom`, `scroll-page-up`,
-    /// or `scroll-page-down`), so a client never sends a form the listener
-    /// would reject.
+    /// `scroll-page-down`, `volume-up`, `volume-down`, `balance-left`, or
+    /// `balance-right`), so a client never sends a form the listener would
+    /// reject.
     #[must_use]
     pub fn line(&self) -> String {
         match self {
@@ -299,6 +312,10 @@ impl Command {
             Self::ScrollBottom => "scroll-bottom".to_string(),
             Self::ScrollPageUp => "scroll-page-up".to_string(),
             Self::ScrollPageDown => "scroll-page-down".to_string(),
+            Self::VolumeUp => "volume-up".to_string(),
+            Self::VolumeDown => "volume-down".to_string(),
+            Self::BalanceLeft => "balance-left".to_string(),
+            Self::BalanceRight => "balance-right".to_string(),
         }
     }
 
@@ -315,6 +332,10 @@ impl Command {
     /// [`Message::ScrollBrowseToBottom`], [`Message::ScrollBrowsePageUp`], and
     /// [`Message::ScrollBrowsePageDown`] are the Home, End, Page Up, Page Down,
     /// and `Top` button's own messages.
+    /// The volume-step messages [`Message::VolumeUp`] and
+    /// [`Message::VolumeDown`] are the Up/Down arrows' own messages, and the
+    /// balance-step messages [`Message::BalanceLeft`] and
+    /// [`Message::BalanceRight`] are the Shift chords' own messages.
     #[must_use]
     pub(crate) fn message(&self) -> Message {
         match self {
@@ -389,6 +410,10 @@ impl Command {
             Self::ScrollBottom => Message::ScrollBrowseToBottom,
             Self::ScrollPageUp => Message::ScrollBrowsePageUp,
             Self::ScrollPageDown => Message::ScrollBrowsePageDown,
+            Self::VolumeUp => Message::VolumeUp,
+            Self::VolumeDown => Message::VolumeDown,
+            Self::BalanceLeft => Message::BalanceLeft,
+            Self::BalanceRight => Message::BalanceRight,
         }
     }
 }
@@ -416,7 +441,9 @@ impl Command {
 /// [`Command::MoveSelectionDown`], [`Command::OpenSelected`],
 /// [`Command::OpenBrowseContext`], [`Command::ScrollTop`],
 /// [`Command::ScrollBottom`], [`Command::ScrollPageUp`],
-/// [`Command::ScrollPageDown`], [`Command::FadeStop`],
+/// [`Command::ScrollPageDown`], [`Command::VolumeUp`],
+/// [`Command::VolumeDown`], [`Command::BalanceLeft`],
+/// [`Command::BalanceRight`], [`Command::FadeStop`],
 /// [`Command::FirstTrack`], [`Command::LastTrack`],
 /// [`Command::RemoveSelected`] and [`Command::RemoveAll`], the relative seeks
 /// [`Command::SeekBack`] and [`Command::SeekForward`], the ten-song jumps
@@ -544,6 +571,10 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "scroll-bottom" => Command::ScrollBottom,
         "scroll-page-up" => Command::ScrollPageUp,
         "scroll-page-down" => Command::ScrollPageDown,
+        "volume-up" => Command::VolumeUp,
+        "volume-down" => Command::VolumeDown,
+        "balance-left" => Command::BalanceLeft,
+        "balance-right" => Command::BalanceRight,
         "volume" => {
             let Some(value) = parts.next() else {
                 return Err("volume needs a level from 0 to 100".to_string());

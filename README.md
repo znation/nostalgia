@@ -109,8 +109,9 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--jump-time`, `--jump-file`, `--about`,
 `--repeat`, `--shuffle`, `--always-on-top`,
 `--time-display`, `--autoscroll`, `--stop-after-current`, `--manual-advance`, `--fade-stop`,
-`--volume <0-100>`,
-`--balance <0-100>`, `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
+`--volume <0-100>`, `--volume-up`, `--volume-down`,
+`--balance <0-100>`, `--balance-left`, `--balance-right`,
+`--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
 `--visualizer <spectrum|scope|off>`,
 `--play-url <url>`, `--search <query>`, `--catalog-search <query>`, and `--quit` each send one command over a
 local socket and exit 0, or print an error and exit 1 when no player answers. Any

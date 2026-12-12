@@ -784,7 +784,8 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--scroll-page-down`, `--preferences`,
 `--jump-time`, `--jump-file`, `--about`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
-`--manual-advance`, `--volume <0-100>`, `--balance <0-100>`,
+`--manual-advance`, `--volume <0-100>`, `--volume-up`, `--volume-down`,
+`--balance <0-100>`, `--balance-left`, `--balance-right`,
 `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
 `--visualizer <spectrum|scope|off>`, `--play-url <url>`, `--search <query>`, and
 `--catalog-search <query>` each
@@ -893,7 +894,12 @@ flag exactly like Ctrl+V and its OPTIONS row (the one-shot is not saved), `manua
 the OPTIONS row's Manual playlist advance flag and is saved like Repeat and Shuffle, `volume` sets
 the same 0–100 level the
 slider shows, `balance` sets the same balance the slider shows with 0 hard
-left, 50 center, and 100 hard right, `seek` moves the loaded preview to that many whole seconds from its start
+left, 50 center, and 100 hard right, `volume-up`/`volume-down` nudge the volume one slider step up
+or down and `balance-left`/`balance-right` nudge the balance one slider step left or right through
+the same clamped setter and backend forward as the arrow keys and Shift+Left/Right and the
+rebindable `volume-up`/`volume-down`/`balance-left`/`balance-right` actions, flashing the same
+`Volume: N%` or `Balance: N% Left|Right` readout for the same four marquee ticks and clamping at
+the ends, `seek` moves the loaded preview to that many whole seconds from its start
 exactly as releasing the seek bar does, `seek-back` and `seek-forward` step the playing preview five
 seconds back or forward exactly like the Left and Right arrows, keypad 7 and 9, and the OPTIONS
 `Back 5 seconds` and `Fwd 5 seconds` rows — changing nothing when no preview is loaded — and
@@ -919,8 +925,9 @@ spaces and punctuation, so a query with spaces must be one quoted argument.
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
 `last-track`, `back-10`, `forward-10`, `remove-selected`, `remove-all`, `reverse-browse`,
 `randomize-browse`, `move-row-up`, `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
-`move-selection-up`, `move-selection-down`, `open-selected`, `open-browse-context`, `scroll-top`,
-`scroll-bottom`, `scroll-page-up`, `scroll-page-down`, `back`, and
+`move-selection-up`, `move-selection-down`, `volume-up`, `volume-down`, `balance-left`,
+`balance-right`, `open-selected`, `open-browse-context`, `scroll-top`, `scroll-bottom`,
+`scroll-page-up`, `scroll-page-down`, `back`, and
 `reload-library` take no argument and refuse one in the same usage-error style as a
 malformed `volume` level. `--fade-out` needs one whole number of seconds from 1 to 10: a missing
 value, zero, a value above 10, a fractional or non-numeric value, or a value followed by an extra

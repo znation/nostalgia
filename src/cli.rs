@@ -101,8 +101,8 @@ Remote control (sent to the running player):
   --repeat, --shuffle, --always-on-top
   --stop-after-current, --manual-advance
   --time-display, --autoscroll
-  --volume <0-100>
-  --balance <0-100>
+  --volume <0-100>, --volume-up, --volume-down
+  --balance <0-100>, --balance-left, --balance-right
   --seek <seconds>
   --seek-back, --seek-forward
   --fade-out <seconds>
@@ -183,6 +183,10 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--always-on-top" => CliAction::Remote(Command::AlwaysOnTop),
         "--time-display" => CliAction::Remote(Command::TimeDisplay),
         "--autoscroll" => CliAction::Remote(Command::Autoscroll),
+        "--volume-up" => CliAction::Remote(Command::VolumeUp),
+        "--volume-down" => CliAction::Remote(Command::VolumeDown),
+        "--balance-left" => CliAction::Remote(Command::BalanceLeft),
+        "--balance-right" => CliAction::Remote(Command::BalanceRight),
         "--volume" => return volume_action(&first, args),
         "--balance" => return balance_action(&first, args),
         "--seek" => return seek_action(&first, args),
@@ -700,6 +704,19 @@ mod tests {
             run(&["--autoscroll"]),
             CliAction::Remote(Command::Autoscroll)
         );
+        assert_eq!(run(&["--volume-up"]), CliAction::Remote(Command::VolumeUp));
+        assert_eq!(
+            run(&["--volume-down"]),
+            CliAction::Remote(Command::VolumeDown)
+        );
+        assert_eq!(
+            run(&["--balance-left"]),
+            CliAction::Remote(Command::BalanceLeft)
+        );
+        assert_eq!(
+            run(&["--balance-right"]),
+            CliAction::Remote(Command::BalanceRight)
+        );
         assert_eq!(run(&["--seek-back"]), CliAction::Remote(Command::SeekBack));
         assert_eq!(
             run(&["--seek-forward"]),
@@ -1048,6 +1065,34 @@ mod tests {
             run(&["--scroll-page-down", "now"]),
             CliAction::ExtraArgument {
                 flag: "--scroll-page-down".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--volume-up", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--volume-up".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--volume-down", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--volume-down".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--balance-left", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--balance-left".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--balance-right", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--balance-right".into(),
                 extra: "now".into(),
             }
         );
@@ -1414,7 +1459,11 @@ mod tests {
             "--time-display",
             "--autoscroll",
             "--volume",
+            "--volume-up",
+            "--volume-down",
             "--balance",
+            "--balance-left",
+            "--balance-right",
             "--seek",
             "--seek",
             "--seek-back",

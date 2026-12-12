@@ -4982,7 +4982,18 @@ reorders only the showing list's loaded rows, bumps that list's epoch, keeps the
 and reveals it, and leaves the current view, the search state, the other lists, playback, and
 settings alone; no selection, the edge a one-place move would pass, a loading or failed list, and a
 repeat at an edge are no-ops. An argument after any of them is refused by the same extra-argument
-check. The browse-open commands
+check. The `volume-up` and `volume-down` commands take no argument, parse back from their wire
+lines, and map to `Message::VolumeUp` and `Message::VolumeDown` — the same messages the Up and Down
+arrows, keypad 8 and 2, and the rebindable `volume-up` and `volume-down` actions publish — and the
+`balance-left` and `balance-right` commands likewise take no argument, parse back from their wire
+lines, and map to `Message::BalanceLeft` and `Message::BalanceRight` — the same messages Shift+Left
+and Shift+Right and the rebindable `balance-left` and `balance-right` actions publish. Each remote
+press runs the same `handlers::mixer::{volume_up, volume_down, balance_left, balance_right}` path as
+its local control: one `views::VOLUME_STEP` or `views::BALANCE_STEP` toward the named end through
+the same clamped setter and audio-backend forward, the same `Volume: N%` or
+`Balance: N% Left|Right` readout for the same four marquee ticks, the changed level saved through
+the same settings snapshot, and clamping at the ends. An argument after any of them is refused by
+the same extra-argument check. The browse-open commands
 `open-selected` and `open-browse-context` take no argument, parse back from their wire lines, and
 map to `Message::OpenSelected` and `Message::OpenBrowseContext` — the same messages the `Open`
 button and Enter and Shift+F10 publish — so each runs the same handler: `open-selected` opens the
@@ -5124,6 +5135,8 @@ CLI flags.
 - `remote_randomize_shuffles_the_showing_list` (in `src/ui/tests/randomize_tests.rs`)
 - `remote_row_moves_run_the_same_handlers` (in `src/ui/tests/move_row_tests.rs`)
 - `remote_selection_steps_run_the_same_handler` (in `src/ui/tests/move_selection_tests.rs`)
+- `remote_volume_steps_flash_and_clamp_like_the_arrows` (in `src/ui/tests/volume_input_tests.rs`)
+- `remote_balance_steps_flash_and_clamp_like_the_shift_chords` (in `src/ui/tests/balance_input_tests.rs`)
 - `remote_always_on_top_command_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/window_tests.rs`)
 - `a_malformed_seek_is_refused` (in `src/ipc/tests.rs`)
 - `visualizer_takes_one_of_the_three_saved_mode_words` (in `src/cli.rs`)

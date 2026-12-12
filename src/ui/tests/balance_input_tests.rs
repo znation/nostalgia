@@ -62,3 +62,49 @@ fn repeated_balance_keys_clamp_at_both_ends() {
     assert_eq!(balance(&state), -1.0);
     assert!(root_view_draws(&player, "Balance: 100% Left"));
 }
+
+#[test]
+fn remote_balance_steps_flash_and_clamp_like_the_shift_chords() {
+    let (mut player, state) = test_player();
+    seed_current_title(&mut player, &state, "Tune");
+    let volume_before = state.blocking_lock().volume();
+    let current_before = state.blocking_lock().current_track.clone();
+
+    assert_message_schedules_no_work(&mut player, crate::ipc::Command::BalanceRight.message());
+    assert!((balance(&state) - views::BALANCE_STEP).abs() < f32::EPSILON);
+    assert!(root_view_draws(&player, "Balance: 1% Right"));
+    assert!(!root_view_draws(&player, "Tune"));
+    assert_eq!(player.mixer_flash_ticks, 4);
+
+    for _ in 0..3 {
+        let _ = update(&mut player, Message::MarqueeTick);
+    }
+    assert!(root_view_draws(&player, "Balance: 1% Right"));
+    let _ = update(&mut player, Message::MarqueeTick);
+    assert!(root_view_draws(&player, "Tune"));
+    assert_eq!(player.mixer_flash_ticks, 0);
+
+    assert_message_schedules_no_work(&mut player, crate::ipc::Command::BalanceLeft.message());
+    assert_eq!(balance(&state), 0.0);
+    assert!(root_view_draws(&player, "Balance: Center"));
+
+    assert_message_schedules_no_work(&mut player, crate::ipc::Command::BalanceLeft.message());
+    assert!((balance(&state) + views::BALANCE_STEP).abs() < f32::EPSILON);
+    assert!(root_view_draws(&player, "Balance: 1% Left"));
+
+    for _ in 0..300 {
+        let _ = update(&mut player, crate::ipc::Command::BalanceRight.message());
+    }
+    assert_eq!(balance(&state), 1.0);
+    assert!(root_view_draws(&player, "Balance: 100% Right"));
+
+    for _ in 0..300 {
+        let _ = update(&mut player, crate::ipc::Command::BalanceLeft.message());
+    }
+    assert_eq!(balance(&state), -1.0);
+    assert!(root_view_draws(&player, "Balance: 100% Left"));
+
+    assert_eq!(state.blocking_lock().volume(), volume_before);
+    assert_eq!(state.blocking_lock().current_track, current_before);
+    assert!(!state.blocking_lock().is_playing);
+}

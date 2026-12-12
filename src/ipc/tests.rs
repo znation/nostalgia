@@ -85,6 +85,10 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::ScrollBottom,
         Command::ScrollPageUp,
         Command::ScrollPageDown,
+        Command::VolumeUp,
+        Command::VolumeDown,
+        Command::BalanceLeft,
+        Command::BalanceRight,
     ];
     for command in commands {
         assert_eq!(
@@ -323,6 +327,16 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::ScrollPageDown.message(),
         Message::ScrollBrowsePageDown
+    ));
+    assert!(matches!(Command::VolumeUp.message(), Message::VolumeUp));
+    assert!(matches!(Command::VolumeDown.message(), Message::VolumeDown));
+    assert!(matches!(
+        Command::BalanceLeft.message(),
+        Message::BalanceLeft
+    ));
+    assert!(matches!(
+        Command::BalanceRight.message(),
+        Message::BalanceRight
     ));
 }
 
@@ -619,6 +633,10 @@ fn an_unknown_or_malformed_line_is_refused() {
         "scroll-bottom now",
         "scroll-page-up now",
         "scroll-page-down now",
+        "volume-up now",
+        "volume-down now",
+        "balance-left now",
+        "balance-right now",
         "searchx",
         "catalog-searchx",
     ] {
@@ -632,6 +650,10 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok fade-stop\n", &Command::FadeStop), None);
     assert_eq!(refusal("  ok volume 25\r\n", &Command::Volume(25)), None);
     assert_eq!(refusal("ok balance 50\n", &Command::Balance(50)), None);
+    assert_eq!(refusal("ok volume-up\n", &Command::VolumeUp), None);
+    assert_eq!(refusal("ok volume-down\n", &Command::VolumeDown), None);
+    assert_eq!(refusal("ok balance-left\n", &Command::BalanceLeft), None);
+    assert_eq!(refusal("ok balance-right\n", &Command::BalanceRight), None);
     assert_eq!(
         refusal("ok stop-after-current\n", &Command::StopAfterCurrent),
         None
