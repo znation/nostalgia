@@ -493,10 +493,10 @@ pub(crate) enum Message {
     // Like the Top and End keys it schedules only a one-page `scroll_by` on
     // the browse list's stable widget id and changes no state.
     ScrollBrowsePageDown,
-    // The browse view's Sort button: reorder the showing list alphabetically
-    // by its rows' rendered text. The handler bumps that list's epoch so a
-    // press rendered before the sort is rejected, and leaves every other list
-    // and the playback state alone.
+    // Ctrl+Shift+1: reorder the showing list alphabetically by its rows'
+    // rendered text. The handler bumps that list's epoch so a press rendered
+    // before the sort is rejected, and leaves every other list and the
+    // playback state alone.
     SortBrowse,
     // The browse view's Sort button: open the transient Sort panel listing the
     // fields the showing level can sort by and an Ascending/Descending pair.

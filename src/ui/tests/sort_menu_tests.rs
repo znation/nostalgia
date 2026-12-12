@@ -252,23 +252,49 @@ fn a_sort_field_the_showing_level_does_not_offer_changes_nothing() {
         "a refused sort must not bump the epoch"
     );
 
-    // And Title on the artists level is accepted — it is that level's own Name
-    // field — so the gate is the field list, not the whole message.
+    // The group levels match the field list too: every group arm builds the
+    // name key regardless of the message's field, so an Artist press on the
+    // artists level is only a no-op because the gate refuses it. Seed the list
+    // name-ascending so a refused press that leaked through would visibly
+    // reorder it, and check the accepted Name press does reorder it.
     let (mut player, _state) = test_player();
     player.current_view = CurrentView::Artists;
     player.artists.items = vec![
-        Artist {
-            id: "b".to_string(),
-            name: "Beta".to_string(),
-            album_count: 0,
-        },
         Artist {
             id: "a".to_string(),
             name: "alpha".to_string(),
             album_count: 0,
         },
+        Artist {
+            id: "b".to_string(),
+            name: "Beta".to_string(),
+            album_count: 0,
+        },
     ];
     player.artists.loading = false;
+    let epoch = player.artists.epoch;
+    let _ = update(
+        &mut player,
+        Message::SortFieldSelected(SortField::Artist, SortOrder::Descending),
+    );
+    let names: Vec<String> = player
+        .artists
+        .items
+        .iter()
+        .map(|a| a.name.clone())
+        .collect();
+    assert_eq!(
+        names,
+        ["alpha", "Beta"],
+        "an Artist press on the artists level must not sort by name"
+    );
+    assert_eq!(
+        player.artists.epoch, epoch,
+        "a refused group-level sort must not bump the epoch"
+    );
+
+    // Name is that level's own field, so the same press with Name is accepted
+    // and actually reorders the list.
     let _ = update(
         &mut player,
         Message::SortFieldSelected(SortField::Name, SortOrder::Descending),
@@ -280,6 +306,11 @@ fn a_sort_field_the_showing_level_does_not_offer_changes_nothing() {
         .map(|a| a.name.clone())
         .collect();
     assert_eq!(names, ["Beta", "alpha"]);
+    assert_eq!(
+        player.artists.epoch,
+        epoch.wrapping_add(1),
+        "the accepted Name sort must bump the epoch"
+    );
 }
 
 #[test]

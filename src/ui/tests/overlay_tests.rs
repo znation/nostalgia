@@ -17,6 +17,21 @@ fn player_showing_options() -> WinampPlayer {
     player
 }
 
+// The Sort panel's own view is pinned in `views::tests::sort_menu`; this pin
+// is the root view's `apply_overlays` branch that draws it when the button's
+// flag is set. The default Artists level offers the single Name field.
+#[test]
+fn the_root_view_draws_the_sort_panel_when_its_flag_is_set() {
+    let (mut player, _state) = test_player();
+    player.sort_menu_open = true;
+
+    let capture = captured_root_view_text_bounds(&player);
+    let texts: Vec<&str> = capture.texts().collect();
+    for expected in ["SORT", "Name: Asc", "Name: Desc", "Close"] {
+        assert!(texts.contains(&expected), "{expected:?} missing: {texts:?}");
+    }
+}
+
 // The handler that opens About while the options menu is open clears its
 // flag (window_tests pins that), so these flags are set directly to isolate
 // `apply_overlays`' own order: whichever pair of flags ends up set together,

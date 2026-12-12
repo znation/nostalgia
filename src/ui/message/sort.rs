@@ -29,8 +29,9 @@ pub(crate) enum SortField {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SortOrder {
     /// Smallest key first — the order [`crate::ui::message::Message::SortBrowse`]
-    /// gives.
+    /// gives; a key that is absent sorts last.
     Ascending,
-    /// Largest key first: the exact reverse of [`Self::Ascending`].
+    /// Largest key first: the reverse of [`Self::Ascending`] where the keys
+    /// differ, with an absent key still last.
     Descending,
 }

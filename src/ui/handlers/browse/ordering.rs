@@ -65,8 +65,8 @@ pub(in crate::ui) fn sort_fields_for(view: &CurrentView) -> &'static [SortField]
     }
 }
 
-/// Ctrl+1 or the Sort panel's Title/Name rows: reorder the showing list
-/// alphabetically by each row's rendered text, case-insensitively, ascending.
+/// Ctrl+Shift+1: reorder the showing list alphabetically by each row's
+/// rendered text, case-insensitively, ascending.
 ///
 /// That is exactly the Sort panel's Name field row, so this defers to
 /// [`sort_field_browse`] with [`SortField::Name`] in ascending order. The
@@ -204,8 +204,8 @@ fn sort_song_list(list: &mut BrowseList<Song>, field: SortField, descending: boo
 /// The Length key for a song or album row: `duration_ms`, or `None` when it is
 /// `0` — the sentinel the library uses for "the source reported no length",
 /// which the song-list footer marks with a trailing `+`. `None` sorts last in
-/// either direction, so a row of unknown length never leads the shortest-first
-/// order nor trails the longest-first one.
+/// either direction, so a row of unknown length sorts last whether the known
+/// lengths run shortest-first or longest-first.
 fn unknown_length_last(duration_ms: u64) -> Option<u64> {
     (duration_ms != 0).then_some(duration_ms)
 }

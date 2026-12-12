@@ -14030,20 +14030,23 @@ and descending sorts by title, artist, album, track number, and length; a
 library of thousands of songs is unsortable by anything but display text today.
 
 **Approach:** make the Sort button open a SORT panel (the `modal_overlay` +
-`panel_column` pattern from `src/ui/views/modal.rs`, an `OptionsRow`-style
-selection list like the OPTIONS overlay) whose rows depend on the showing
-level: song lists offer Title, Artist, Album, Track #, Length; album lists
-Title, Artist, Year; artist/playlist/group lists Name; plus an
-Ascending/Descending pair. Publish `Message::SortChoice { field, descending }`;
-the handler keeps the per-level match in `handlers/browse/ordering.rs` and
-builds the key function per field (`Song` already carries `album`,
-`track_number`, `duration_ms`; `Album` carries `year`). For descending, reverse
-the order vector inside `reorder_with` rather than chaining `reverse_rows`, so
-the composed permutation `restore_library_order` inverts stays one step.
+`panel_heading` chrome from `src/ui/views/modal.rs`, with the OPTIONS overlay's
+tighter 8-px row spacing) whose rows depend on the showing level: song lists
+offer Title, Artist, Album, Track #, Length; album lists Title, Artist, Year,
+Length; artist/playlist/group lists Name; plus an Ascending/Descending pair.
+Publish `Message::SortFieldSelected(SortField, SortOrder)`; the handler keeps
+the per-level field list and match in `handlers/browse/ordering.rs` and builds
+the key function per field (`Song` already carries `album`, `track_number`,
+`duration_ms`; `Album` carries `year`, `duration_ms`), with an absent key
+sorting last in either direction. For descending, apply the direction inside
+the same `reorder_with` (a reversed comparator) rather than chaining
+`reverse_rows`, so the composed permutation `restore_library_order` inverts
+stays one step.
 
 **Files touched:** `src/ui/message.rs`, `src/ui/handlers/browse/ordering.rs`,
 `src/ui/views/browse.rs` (button opens the panel), a new sort panel in
-`src/ui/views/`, its tests, `docs/usage.md`.
+`src/ui/views/`, `src/ui/player.rs` and `src/ui/screen/overlay.rs` (the panel
+flag and overlay), its tests, `docs/usage.md`, `docs/invariants.md`.
 
 **Acceptance:** choosing Length on a songs list reorders rows by
 `duration_ms` (test seeds three songs out of length order); Descending on
