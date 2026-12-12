@@ -5,6 +5,91 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the remote-control failure-report tests out of `src/ipc/tests.rs` into `failure_reports.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ipc/tests.rs` (2,922 lines) mixes the wire protocol, the socket path resolver, the
+client's failure reports, and the listener's transport and socket-directory guards. Ten tests pin
+one subject: the messages remote control prints when a command is refused, unanswered,
+unreachable, unsafe, oversized, or cannot resolve a socket path, and when a second listener
+refuses a path. Move them verbatim into `src/ipc/tests/failure_reports.rs` so the failure text
+reads in one place. No production code and no test-body changes.
+
+**Approach and files.**
+
+- `src/ipc/tests.rs`: cut the one contiguous block from the `#[test]` immediately above
+  `a_reply_other_than_acceptance_is_reported_as_refused` through the closing brace of
+  `the_listener_unresolved_socket_path_report_names_the_same_variables`, immediately before the
+  `#[test]` above `the_runtime_directory_wins_when_it_is_absolute`. It holds these ten tests in
+  source order: `a_reply_other_than_acceptance_is_reported_as_refused`,
+  `a_refusal_reason_escapes_terminal_controls`,
+  `a_refusal_report_does_not_claim_no_player_answered`,
+  `an_unsafe_destination_report_does_not_claim_no_player_answered`,
+  `an_unreachable_report_names_the_socket_and_the_io_error`,
+  `an_unanswered_report_names_the_socket_and_says_the_command_may_have_run`,
+  `a_client_failure_report_escapes_terminal_controls_in_the_socket_path`,
+  `a_duplicate_listener_error_escapes_terminal_controls_in_the_socket_path`,
+  `the_unresolved_socket_path_report_names_the_variables_that_resolve_one`, and
+  `the_listener_unresolved_socket_path_report_names_the_same_variables`. Add `mod failure_reports;`
+  beside the existing imports and change the module's first `//!` line to "Tests for the
+  remote-control protocol, socket path, client transport, and listener transport." The three
+  `socket_path` resolution tests (`the_runtime_directory_wins_when_it_is_absolute`,
+  `a_relative_or_empty_runtime_directory_falls_back_to_the_settings_file`, and
+  `no_runtime_directory_and_no_settings_path_resolve_no_socket`) and every listener-transport,
+  socket-directory security, client-transport, and parsing test stay in `tests.rs`.
+- New `src/ipc/tests/failure_reports.rs`: a `//!` doc naming the refused, unanswered, unreachable,
+  unsafe, oversized, unresolved-path, and duplicate-listener reports, then `use super::*;`
+  followed by the moved block in source order. Every name the block uses (`refusal`, `SendFailure`,
+  `MAX_COMMAND_BYTES`, `socket_path`, `spawn_listener`, `unresolved_socket_path_report`,
+  `listener_unresolved_socket_path_report`, `test_socket_path`, and `Path`) resolves through the
+  parent's imports, so the module needs no other import.
+- `docs/invariants.md`: retarget the nine `(in `src/ipc/tests.rs`)` pin lines naming a moved test —
+  `a_client_failure_report_escapes_terminal_controls_in_the_socket_path`,
+  `a_duplicate_listener_error_escapes_terminal_controls_in_the_socket_path`,
+  `a_reply_other_than_acceptance_is_reported_as_refused`,
+  `a_refusal_reason_escapes_terminal_controls`,
+  `a_refusal_report_does_not_claim_no_player_answered`,
+  `an_unreachable_report_names_the_socket_and_the_io_error`,
+  `the_unresolved_socket_path_report_names_the_variables_that_resolve_one`,
+  `the_listener_unresolved_socket_path_report_names_the_same_variables`, and
+  `an_unanswered_report_names_the_socket_and_says_the_command_may_have_run` — to
+  `(in `src/ipc/tests/failure_reports.rs`)`. `an_unsafe_destination_report_does_not_claim_no_player_answered`
+  has no pin. Leave every pin naming a test that stays.
+
+**Files touched.** `src/ipc/tests.rs`, new `src/ipc/tests/failure_reports.rs`,
+`docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ipc/tests.rs` defines none of the ten listed test functions, and
+  `src/ipc/tests/failure_reports.rs` defines all ten with their comments, `#[test]` and
+  `#[cfg(unix)]` attributes, inputs, and assertions unchanged; the diff removes nothing else from
+  `tests.rs` beyond that block.
+- Test discovery lists the ten tests under `ipc::tests::failure_reports`;
+  `make test-one TEST=unresolved_socket_path_report` runs and passes both unresolved-path tests;
+  `make test-one TEST=escapes_terminal_controls_in_the_socket_path` runs and passes both escape
+  tests; the suite stays green.
+- Every pinned-by line naming a moved test in `docs/invariants.md` cites
+  `src/ipc/tests/failure_reports.rs`, so the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- Behavior is unchanged: a reply other than `ok …` is reported as refused; an unreachable player
+  reports that no running player answered, an unanswered command reports that it may still have
+  been applied, and an unsafe destination reports that the send was refused; control and
+  direction-override characters in a reply or socket path are escaped rather than printed raw,
+  including in the oversized failure variant; and both unresolved-path reports name
+  `XDG_RUNTIME_DIR`, `NOSTALGIA_SETTINGS_PATH`, `XDG_CONFIG_HOME`, and `HOME`.
+- `make check` exits 0.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`, `src/ipc/`,
+and `docs/invariants.md` for the ten test names, `failure_reports`, and `src/ipc/tests`: no
+planned, finished, or in-flight change moves these tests; the two in-flight plans are saved-list
+test splits in other files and the in-flight bug is audio. No `src/ipc/tests/` directory or
+`failure_reports` module exists. Out of scope: production code, the socket-path resolution tests
+that stay, and the listener-transport, socket-directory security, client-transport, protocol
+parsing, and UI tests.
+
+**Size.** Ten tests (about 173 lines) moved verbatim, one module registration, one module doc,
+and nine documentation pins — no production code and no test logic.
+
 ### Move the bulk-append panel and failure tests out of `save_list_tests.rs` into `saved_list_bulk_append_tests.rs` (Bulk-append split, part 1/2: planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/save_list_tests.rs` still mixes the whole-list append to a saved list —
