@@ -65,9 +65,11 @@ key binding, or persisted field is added.
 - `src/ui/mod.rs`: dispatch `Message::RenameAppliedPreset(name)` to
   `handlers::save_preset::rename_applied_preset(player, &name)` beside the
   `Message::RenamePresetSubmitted` arm.
-- `src/ipc/protocol.rs`: add `Command::RenamePreset(String)` beside `EqPreset`; `line()` renders
-  `rename-preset {name}`, `message()` returns `Message::RenameAppliedPreset(name.clone())`, and
-  `parse_line` routes it through `remainder_argument(trimmed, "rename-preset", "preset name",
+- `src/ipc/protocol/mod.rs`: add `Command::RenamePreset(String)` beside `EqPreset`. In
+  `src/ipc/protocol/line.rs`, `line()` renders `rename-preset {name}`; in
+  `src/ipc/protocol/dispatch.rs`, `message()` returns `Message::RenameAppliedPreset(name.clone())`;
+  and in `src/ipc/protocol/parse.rs`, `parse_line` routes it through
+  `remainder_argument(trimmed, "rename-preset", "preset name",
   Command::RenamePreset)` before the one-word grammar. Name `rename-preset` in the whole-remainder
   and error doc lists, and note the missing-name and control-character refusals.
 - `src/cli.rs`: add `CliAction::RenamePresetArgument(Option<String>)` beside `EqPresetArgument`, a
@@ -113,7 +115,8 @@ key binding, or persisted field is added.
   `Message::RenameAppliedPreset` mapping, and the missing-name/control-character refusal.
 
 **Files touched.** `src/ui/handlers/save_preset.rs`, `src/ui/message.rs`, `src/ui/mod.rs`,
-`src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`, `src/main.rs`,
+`src/ipc/protocol/mod.rs`, `src/ipc/protocol/line.rs`, `src/ipc/protocol/dispatch.rs`,
+`src/ipc/protocol/parse.rs`, `src/ipc/tests.rs`, `src/cli.rs`, `src/main.rs`,
 `src/ui/tests/rename_preset_tests.rs`, `README.md`, `docs/usage.md`, `docs/invariants.md`.
 
 **Acceptance criteria.**

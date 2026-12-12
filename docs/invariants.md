@@ -299,8 +299,8 @@ selected row; `BrowseList::selected` exposes it to the view, and `BrowseList::mo
 implements the keyboard step with its no-op rules. `shortcuts::shortcut` maps Ctrl+Up and
 Ctrl+Down (Shift held included) to `Message::MoveBrowseSelectionUp`/`MoveBrowseSelectionDown`
 while the plain arrows keep the volume nudge and the Alt arrows the row moves, and the remote
-`move-selection-up`/`move-selection-down` commands in `src/ipc/protocol.rs` map to the same two
-messages, so a remote press runs the same handler.
+`move-selection-up`/`move-selection-down` commands in `src/ipc/protocol/dispatch.rs` map to the
+same two messages, so a remote press runs the same handler.
 `browse::selection::move_browse_selection` in `src/ui/handlers/browse/selection.rs` routes the two
 messages over the eleven views and schedules `scroll::reveal_browse_row` only when the selection
 changed; the tests `message_for_maps_ctrl_arrows_to_move_the_browse_selection`
@@ -887,7 +887,7 @@ and `save_list::saved_list_copy_failure_report` in `src/ui/handlers/save_list/ma
 `Message::RemoveDuplicatesBrowse` in the `update` dispatch table,
 guarding on `CurrentView::Songs`), the remote-control `remove-selected`, `remove-all`, and
 `remove-duplicates` commands
-in `src/ipc/protocol.rs` (which dispatch the same messages, so the guard and epoch bump are
+in `src/ipc/protocol/dispatch.rs` (which dispatch the same messages, so the guard and epoch bump are
 shared, not duplicated), the plain-Delete arm of `shortcut` in `src/ui/shortcuts.rs`
 (which withholds the mapping from any modifier chord, Shift included, unlike the other named-key
 bindings on that gate), and the Ctrl+Shift+Delete arm of the Control block in `shortcut` (which
