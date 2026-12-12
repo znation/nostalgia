@@ -96,6 +96,86 @@ panel, add-selected, add-all, add-list, and OPTIONS blocks, and the parent's `sa
 **Size.** Three tests and one fixture (about 247 lines) moved verbatim, one module registration,
 and one module doc — no production code, no test logic, and no documentation pins.
 
+### Move the saved-keymap and moved-chord shortcut tests out of `src/ui/shortcuts/tests.rs` into a focused `saved_keymap_tests.rs` (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ui/shortcuts/tests.rs` (1,622 lines) mixes the default binding table, the saved
+keymap override behaviour, and the mapping tests for every named key, digit, and media key. The
+override subject is one contiguous block of nine tests: a saved override rebinding or unbinding
+an action without touching the default table, a moved chord and a moved letter swallowing the
+action's old default, the default Shift+B/Shift+Z album steps, a moved named key swallowing its
+shifted default, and the saved Ctrl+P, Ctrl+L, and Ctrl+Shift+E overrides. Move them verbatim
+into `src/ui/shortcuts/tests/saved_keymap_tests.rs` so the override and moved-chord behaviour
+reads in one place. No production code and no test-body changes.
+
+**Approach and files.**
+
+- `src/ui/shortcuts/tests.rs`: cut the one contiguous block from the `#[test]` immediately above
+  `a_saved_keymap_rebinds_and_unbinds_next_without_changing_the_default_table` through the
+  closing brace of `a_saved_visualization_window_chord_replaces_ctrl_shift_e`, which is
+  immediately followed by the `#[test]` above `message_for_maps_each_bound_letter`. It holds
+  these nine tests in source order: `a_saved_keymap_rebinds_and_unbinds_next_without_changing_the_default_table`,
+  `a_saved_chord_replaces_its_actions_default`, `a_moved_letter_action_swallows_its_shifted_default`,
+  `message_for_maps_shift_b_and_shift_z_to_the_album_steps`,
+  `a_moved_album_action_leaves_its_shifted_chord_unbound`,
+  `a_moved_named_key_action_swallows_its_shifted_default`,
+  `a_saved_preferences_chord_replaces_ctrl_p`, `a_saved_play_url_chord_replaces_ctrl_l`, and
+  `a_saved_visualization_window_chord_replaces_ctrl_shift_e`. The block uses no helper or import
+  that the staying tests do not also need: `key_pressed`, `numpad_pressed`, `digit_pressed`, the
+  `assert_maps!` and `assert_unbound!` macros, and `assert_letter_bindings` all stay in
+  `tests.rs`, and `assert_letter_bindings` is still called by the staying
+  `message_for_maps_each_bound_letter` and `shortcut_matches_letters_case_insensitively`.
+- `src/ui/shortcuts/tests.rs`: in the cut block's place — after `assert_letter_bindings` and
+  before `message_for_maps_each_bound_letter` — declare `mod saved_keymap_tests;`. That position
+  keeps the declaration after the `macro_rules!` definitions for `assert_maps!` and
+  `assert_unbound!` at the top of the file, so the child module can call both macros.
+- New `src/ui/shortcuts/tests/saved_keymap_tests.rs`: a `//!` doc naming the saved keymap
+  overrides, the moved chords that swallow an action's old default, and the default Shift+B and
+  Shift+Z album steps, then `use super::*;`, followed by the moved block in source order. Every
+  name the block uses — `Keymap`, `message_for`, `message_for_with`, `key_pressed`, `Key`,
+  `Modifiers`, `Message`, and `key` — reaches it through the parent test module's own
+  `use super::*;` glob.
+- `docs/invariants.md`: retarget the nine pinned-by lines naming a moved test from
+  `(in `src/ui/shortcuts/tests.rs`)` to
+  `(in `src/ui/shortcuts/tests/saved_keymap_tests.rs`)`: seven in the `## Configurable keymap`
+  section, `a_saved_preferences_chord_replaces_ctrl_p` in the Options/Preferences section, and
+  `a_saved_play_url_chord_replaces_ctrl_l` in the Play URL section. The staying pins for
+  `message_for_maps_ctrl_p_to_preferences`, `message_for_maps_ctrl_l_to_play_url`, and
+  `every_configurable_default_chord_publishes_its_action` keep `src/ui/shortcuts/tests.rs`.
+
+**Files touched.** `src/ui/shortcuts/tests.rs`,
+`src/ui/shortcuts/tests/saved_keymap_tests.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/shortcuts/tests.rs` defines none of the nine listed tests; `saved_keymap_tests.rs`
+  defines all nine with their comments, `#[test]` attributes, inputs, and assertions unchanged;
+  the diff removes nothing else from `tests.rs` beyond the moved block.
+- Test discovery lists the nine tests under `ui::shortcuts::tests::saved_keymap_tests`;
+  `make test-one TEST=saved_keymap` runs them and passes; the suite stays green.
+- Behavior is unchanged: with no overrides plain `b` maps `Message::NextTrack` and plain `n` maps
+  nothing; after `Keymap::set("next", "j")`, plain `j` maps `Message::NextTrack` and plain `b`
+  maps nothing; on the default map Shift+B and Shift+Z map `Message::NextAlbum` and
+  `Message::PreviousAlbum`; after `set("preferences", "ctrl+shift+k")`, Ctrl+Shift+K maps
+  `Message::TogglePreferences` and Ctrl+P maps nothing; after `set("play-url", "")`, Ctrl+L
+  maps nothing.
+- Every pinned-by line naming a moved test in `docs/invariants.md` cites
+  `src/ui/shortcuts/tests/saved_keymap_tests.rs`, so the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `docs/invariants.md`, and
+`src/ui/shortcuts/` for the nine test names, `saved_keymap_tests`, and `assert_letter_bindings`:
+no plan moves these tests, and no `saved_keymap_tests` module exists. The finished
+`preferences_key_tests` split moved the Preferences panel's key-row tests out of
+`src/ui/tests/preferences_tests.rs`, not these; the finished `shortcuts_tests` builds are in
+`src/ui/tests/`, a different file. The pending plans (saved-list resolution in
+`save_list_tests.rs`, add-group in `add_to_list_tests.rs`, and path resolution in
+`src/settings/file_store/tests.rs`) touch other files. Out of scope: production code, the
+staying default-map tests, and the helper macros and functions, which all remain in `tests.rs`.
+
+**Size.** Nine tests (about 338 lines) moved verbatim, one module registration, one module doc,
+and nine documentation retargets — no production code and no test logic.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
