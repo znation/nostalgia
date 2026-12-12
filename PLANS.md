@@ -111,6 +111,128 @@ group.
 one in-memory panel opener beside `open_add_all_to_list`, focused context-menu and append tests, and
 two documentation updates — a small change that reuses the panel's existing submit and mirroring.
 
+### Select the numbered browse row from the command line with `--select-row <row>` (planned 2026-12-12 by the plan role)
+
+**Goal.** Almost every row command the remote control offers acts on the showing browse list's
+*selected* row — `open-selected`, `remove-selected`, `crop`, `play-album`, `play-artist`,
+`play-next`, `add-album-to-list`, the `move-row-*` rows, `delete-list`, `rename-list` — but no
+remote command selects a row. `move-selection-up`/`move-selection-down` only step relative to an
+existing selection and are a no-op with nothing selected, `view` replaces the rows and clears the
+selection, and `open-selected` requires a selection already. A script that opens a view therefore
+cannot reach any of those commands. Add `nostalgia --select-row <row>`, which selects the showing
+browse list's `<row>`th row, counting from 1 like the row numbers the lists draw, without opening
+it: exactly what one press on that row does (the blue selection bar, revealed if it is off
+screen), and nothing else. Selecting the row that is already selected leaves it selected and does
+not open it, unlike a second click.
+
+**Approach.**
+
+- `src/ipc/protocol/mod.rs`: add `SelectRow(usize)` beside `MoveSelectionUp`/`MoveSelectionDown`,
+  documented as the one-based row selected on whichever level is showing: it selects and reveals
+  that row without opening, playing, fetching, or changing the view, and is a no-op with a row
+  number past the list, an empty list, or a loading or failed list; one-shot, changing no setting.
+- `src/ipc/protocol/line.rs`: render `Self::SelectRow(row) => format!("select-row {row}")` beside
+  the `move-selection-*` arms.
+- `src/ipc/protocol/parse.rs`: add a `"select-row"` arm beside `"move-selection-up"` that reads
+  one argument, parses `usize`, and refuses a missing value (`select-row needs a row number from
+  1 up`) or one that is not a whole number of 1 or more (`select-row row {value:?} is not a whole
+  number from 1 up`, which also covers `0` and negatives); the shared trailing-token check after
+  the match refuses an extra argument with the existing `unexpected argument … after …` message.
+- `src/ipc/protocol/dispatch.rs`: map `Self::SelectRow(row) => Message::SelectRowRemote(row)`.
+- `src/ui/message.rs`: add `SelectRowRemote(usize)` beside `MoveBrowseSelectionUp`/
+  `MoveBrowseSelectionDown`, documented with the same no-open guarantee.
+- `src/ui/mod.rs`: dispatch it to `handlers::browse::selection::select_row_remote`.
+- `src/ui/handlers/browse.rs`: add `fn has_loaded_rows(&self) -> bool;` to the `ShowingList`
+  trait and forward it to `BrowseList::has_loaded_rows` in the `impl<T> ShowingList for
+  BrowseList<T>`, beside `select_row`.
+- `src/ui/handlers/browse/selection.rs`: add `select_row_remote(player, row)`, the remote twin of
+  `select_row`: take `row.checked_sub(1)` (a `None` is a no-op), take `showing_list(player)`,
+  return `Task::none()` when `!has_loaded_rows()`, read its `epoch()`, call its `select_row(epoch,
+  index)`, and schedule `scroll::reveal_browse_row(index)` only when that returns `Some(false)`
+  (a selection that changed). It must ignore the `Some(true)` already-selected answer instead of
+  calling `open_row`, so the remote command never opens a row; a `None` (out of range) is a no-op.
+- `src/cli/parse.rs`: add `"--select-row" => return select_row_action(&first, args)` beside
+  `--seek`, with `select_row_action` mirroring `seek_action`: parse the lossily rendered argument
+  as `usize`, require `>= 1`, and otherwise return `CliAction::SelectRowArgument`, then `extra_or`
+  the `Command::SelectRow(row)`.
+- `src/cli/mod.rs` and `src/cli/errors.rs`: add `SelectRowArgument(Option<String>)` beside
+  `SeekArgument` and `select_row_argument_text` printing, in the two-line `error_text` shape,
+  `--select-row needs a row number from 1 up` for `None` and `--select-row takes a row number
+  from 1 up, not {value:?}` for a typed value; `src/main.rs` prints it for the new variant.
+- `src/cli/help.rs`: add `--select-row <row>` after `--move-selection-down` on the
+  `--move-selection-up, --move-selection-down` line (or its own line), so the inventory and README
+  guards see it.
+- Tests. `src/ipc/tests.rs`: add `Command::SelectRow(1)` and `Command::SelectRow(12)` to
+  `every_command_parses_back_from_its_wire_line`, `refusal("ok select-row 3\n",
+  &Command::SelectRow(3))` to the accepted-echo list, and `Command::SelectRow(3).message()`
+  matching `Message::SelectRowRemote(3)`; add a test refusing `select-row`, `select-row 0`,
+  `select-row -1`, `select-row 1.5`, `select-row x`, and `select-row 2 extra`. `src/cli/tests.rs`:
+  assert `run(&["--select-row", "1"])` and `run(&["--select-row", "3"])` are the remote command,
+  the `SelectRowArgument` cases for missing, `0`, `-2`, `1.5`, and non-numeric values, the
+  argument-text wording, and the extra-argument error. Add `src/ui/tests/select_row_tests.rs`
+  (registered in `src/ui/tests/mod.rs`): `remote_select_row_selects_the_numbered_row_without_opening`
+  (three loaded artists, nothing selected: the message leaves row 2 selected with
+  `assert_message_schedules_no_work`, the view on `Artists`, and no songs stored or playing);
+  `remote_select_row_does_not_open_the_already_selected_row` (select row 1 with a press, then send
+  the remote message for row 1 twice: the row stays selected, the view stays `Artists`, and no
+  task opens anything); `remote_select_row_beyond_the_rows_changes_nothing` (a row past the end, a
+  loading list, a failed list, and an empty list: the selection and view are unchanged and no task
+  is scheduled); and `remote_select_row_reveals_the_selected_row` (a row past the viewport bottom
+  schedules the same reveal `assert_task_reveals_browse_row` checks for a selection step). Cover
+  a song level in one of these (for example an `AllSongs` list with a row selected) so the shared
+  `ShowingList` path is exercised on both a browse level and a song level.
+- Docs. `docs/usage.md`: add `--select-row <row>` to the remote-control flag list beside
+  `--move-selection-down`, add a sentence after the `move-selection-up`/`move-selection-down`
+  prose naming the 1-based row, the selection-only effect, the reveal, the idempotent
+  already-selected behavior, and every no-op, and add its missing/zero/non-numeric/extra-argument
+  rule beside the `--seek` rule. `README.md`: add `--select-row <row>` beside
+  `--move-selection-down` in the Usage flag list. `docs/invariants.md` `## Browse selection`:
+  name the remote `select-row` command beside the `open-selected` route in the guarantee and
+  `Enforced by` prose, and add the new test names to its `Pinned by` list.
+
+**Files touched.** `src/ipc/protocol/{mod,line,parse,dispatch}.rs`, `src/cli/{mod,parse,errors,help}.rs`,
+`src/main.rs`, `src/ui/{message,mod}.rs`, `src/ui/handlers/browse.rs`,
+`src/ui/handlers/browse/selection.rs`, `src/ipc/tests.rs`, `src/cli/tests.rs`,
+`src/ui/tests/{mod.rs,select_row_tests.rs}`, `README.md`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With `Artists` loaded, nothing selected, and the window showing, `nostalgia --select-row 3`
+  exits 0 and the third artist row draws the blue selection bar (scrolling it into view when it is
+  off screen); the view stays `Artists`, the rows and their order stay as they were, no album
+  fetch starts, no song plays, and no setting or saved list changes.
+- The same command on a song list (`Songs`, `All Songs`, or `Recently Played`) selects that song
+  row without playing it or changing the Now Playing bar, and on the `Genres`, `Years`,
+  `Composers`, `Playlists`, `Albums`, `All Albums`, and `Recently Added` levels selects that level's
+  row without opening it.
+- `--select-row 2` twice leaves row 2 selected and opens nothing the second time: the view, rows,
+  and playback are unchanged, exactly one selection happened, and no task is scheduled by the
+  repeat. A row number past the showing list's rows, an empty list, and a loading or failed list
+  each change nothing and are accepted (the wire replies `ok select-row <row>`, the CLI exits 0).
+- `select-row <row>` is the canonical wire line and parses back to `Command::SelectRow`; a
+  missing value, `select-row 0`, a negative, a non-numeric, a fractional, or an extra token is
+  refused with the `select-row` message and changes nothing. `--select-row` without a usable row,
+  followed by an extra argument, or given a zero, negative, fractional, or non-numeric value exits
+  with status 2 naming the flag and typed value without connecting to the player.
+- `--help`, `README.md`, and `docs/usage.md` list `--select-row <row>`, the usage prose names the
+  same effect and no-ops, and `make check` passes.
+
+**Dedupe and scope.** Grepped `src`, `docs`, `README.md`, `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`,
+and `BUGS-FIXED.md` for `select-row`, `SelectRowRemote`, `select_row_remote`, and
+`SelectRowArgument`: none exists. `Message::SelectRow { epoch, index }` is the rendered-row press
+whose second delivery opens the row, and `--move-selection-up`/`--move-selection-down` step the
+selection relative to where it already is, so neither gives a script a way to pick a row by
+number; `--open-selected` needs a selection already and `--view` clears it. No entry in
+`## Planned`, and no finished plan, adds a numbered selection command: the queued group-level
+add row and the landed remote `play-group` and `add-artist-to-list` commands all touch different
+vocabulary. Out of scope: changing the row press, the
+keyboard selection keys, or any command that acts on the selected row.
+
+**Size.** One enum variant, one line/parse/dispatch arm each, one message and its dispatch, one
+trait method and its impl arm, one handler, one CLI flag with its error text, focused IPC/CLI
+assertions plus one four-test UI module, and three documentation updates — a few hundred changed
+lines including tests, comparable to the landed `--play-album` remote command.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
