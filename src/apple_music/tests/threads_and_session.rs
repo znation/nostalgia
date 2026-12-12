@@ -562,26 +562,8 @@ async fn a_sign_in_thread_that_cannot_start_is_reported_through_the_reporter_sea
     assert_eq!(observed.session(), Some(rest_session()));
 }
 
-/// A unique private directory for a startup cache test, removed by the caller.
-fn startup_cache_scratch(label: &str) -> std::path::PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let root = std::env::temp_dir().join(format!(
-        "nostalgia-startup-cache-{label}-{}-{nanos}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&root).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
-        permissions.set_mode(0o700);
-        std::fs::set_permissions(&root, permissions).unwrap();
-    }
-    root
-}
+// A unique private directory for a startup cache test, removed by the caller.
+use crate::test_support::scratch_dir as startup_cache_scratch;
 
 // The startup browser flow is a sign-in flow like the panel's `Sign in again`:
 // it can end in another account than the cached rows came from, so the cache

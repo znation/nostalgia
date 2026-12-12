@@ -12,6 +12,8 @@ use super::boot::{boot_colors_with, cached_theme};
 use super::skin::{color, contrast, darken, lighten, scale};
 use super::*;
 
+use crate::test_support::unique_temp_path as temp_path;
+
 #[test]
 fn palette_uses_the_named_base_skin_colors() {
     let palette = winamp_theme().palette();
@@ -478,14 +480,6 @@ fn boot_colors_maps_a_readable_pack_without_a_report() {
     assert_eq!(colors.window_background, color(face));
     assert_eq!(colors.button_face, lighten(color(face), 0.35));
     assert_eq!(colors.lcd_green, Colors::base().lcd_green);
-}
-
-fn temp_path(label: &str) -> std::path::PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    std::env::temp_dir().join(format!("nostalgia-{label}-{}-{nanos}", std::process::id()))
 }
 
 /// A stored zip whose only entry is a 1×1 24-bpp `main.bmp` of `face`.

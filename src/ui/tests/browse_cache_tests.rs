@@ -6,36 +6,14 @@
 //! `src/settings/cache/tests.rs`; these tests pin the handlers around them.
 
 use crate::settings::cache::{self, BrowseCache, CACHED_LIBRARY_NOTE};
-use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::path::Path;
 
 use super::*;
 use support::test_player;
 
-/// A unique scratch directory the cache can be pointed at, removed by the
-/// caller after its test.
-fn scratch_root(label: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let root = std::env::temp_dir().join(format!(
-        "nostalgia-ui-cache-{label}-{}-{nanos}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&root).unwrap();
-    // The cache write refuses a group- or world-writable settings directory;
-    // this host's umask can make a fresh temp directory 0775, so the scratch
-    // root these tests use as that directory must be private.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
-        permissions.set_mode(0o700);
-        std::fs::set_permissions(&root, permissions).unwrap();
-    }
-    root
-}
+// A unique private scratch directory the cache can be pointed at, removed by
+// the caller after its test.
+use crate::test_support::scratch_dir as scratch_root;
 
 fn player_cached_at(root: &Path) -> WinampPlayer {
     let (mut player, _state) = test_player();

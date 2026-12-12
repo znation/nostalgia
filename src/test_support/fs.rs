@@ -3,16 +3,22 @@
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-/// A unique scratch directory under the system temp directory, created
-/// owner-only so settings and cache reads accept it as a configuration
-/// directory.
-pub(crate) fn scratch_dir(label: &str) -> std::path::PathBuf {
+/// A unique path under the system temp directory, not created: tests that
+/// want a file write to it, tests that want a directory pass it to
+/// [`scratch_dir`].
+pub(crate) fn unique_temp_path(label: &str) -> std::path::PathBuf {
     let nanos = SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .expect("the clock is after the epoch")
         .as_nanos();
-    let root =
-        std::env::temp_dir().join(format!("nostalgia-{label}-{}-{nanos}", std::process::id()));
+    std::env::temp_dir().join(format!("nostalgia-{label}-{}-{nanos}", std::process::id()))
+}
+
+/// A unique scratch directory under the system temp directory, created
+/// owner-only so settings and cache reads accept it as a configuration
+/// directory.
+pub(crate) fn scratch_dir(label: &str) -> std::path::PathBuf {
+    let root = unique_temp_path(label);
     std::fs::create_dir_all(&root).expect("the scratch directory is creatable");
     // A permissive umask can leave a fresh directory group-writable, which
     // settings and cache reads refuse; model the normal owner-only config dir.

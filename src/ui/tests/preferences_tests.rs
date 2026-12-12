@@ -6,6 +6,7 @@ use super::*;
 
 use super::window_tests::make_current_track_known;
 use crate::settings::{DEFAULT_FADE_OUT_SECS, MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS};
+use crate::test_support::unique_temp_path;
 use crate::ui::views::{
     PREFERENCES_DEVICE_FAILURE_NOTE, PREFERENCES_DEVICE_LIST_PENDING_NOTE,
     PREFERENCES_DEVICE_PENDING_NOTE, PREFERENCES_INVALID_NOTE, PREFERENCES_SKIN_FAILURE_NOTE,
@@ -305,25 +306,12 @@ fn preferences_fade_length_survives_the_saved_snapshot() {
     assert_eq!(player.preferences_fade_text, "3");
 }
 
-/// A unique scratch path under the system temp directory, so concurrent runs
-/// and other agents' temp files cannot collide with these tests' packs.
-fn scratch_path(label: &str) -> std::path::PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    std::env::temp_dir().join(format!(
-        "nostalgia-skin-{label}-{}-{nanos}.wsz",
-        std::process::id()
-    ))
-}
-
 /// A minimal readable `.wsz` pack: one stored zip entry holding a 1×1 24-bpp
 /// `main.bmp`. The caller removes the path when done.
 fn write_fixture_pack(label: &str) -> std::path::PathBuf {
     use std::io::Write;
 
-    let path = scratch_path(label);
+    let path = unique_temp_path(label).with_extension("wsz");
     let mut bmp = vec![0u8; 58];
     bmp[0..2].copy_from_slice(b"BM");
     bmp[2..6].copy_from_slice(&58u32.to_le_bytes());
@@ -500,7 +488,7 @@ fn preferences_skin_submit_rejects_a_missing_pack_and_keeps_the_previous_path() 
     let store = MemorySettingsStore::default();
     player.settings_store = Some(Box::new(store.clone()));
     player.skin_path = Some("/packs/previous.wsz".to_string());
-    let missing = scratch_path("missing");
+    let missing = unique_temp_path("missing").with_extension("wsz");
     let _ = std::fs::remove_file(&missing);
 
     let _ = update(&mut player, Message::TogglePreferences);

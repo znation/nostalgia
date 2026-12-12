@@ -5,6 +5,8 @@ use std::time::Duration;
 
 use super::*;
 
+use crate::test_support::unique_temp_path as temp_path;
+
 const FACE: [u8; 3] = [0x10, 0x10, 0x20];
 const OTHER: [u8; 3] = [0x40, 0x50, 0x60];
 const GLYPH: [u8; 3] = [0x00, 0xcc, 0x44];
@@ -663,14 +665,6 @@ fn rejects_a_pack_whose_entries_add_up_over_the_total_size_cap() {
         message.contains(names.last().unwrap().as_str()),
         "{message}"
     );
-}
-
-fn temp_path(label: &str) -> std::path::PathBuf {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    std::env::temp_dir().join(format!("nostalgia-{label}-{}-{nanos}", std::process::id()))
 }
 
 fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {
