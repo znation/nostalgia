@@ -5,6 +5,90 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the saved-list persistence tests out of settings_tests.rs into a focused saved_list_persist_tests.rs (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/settings_tests.rs` still mixes several persistence
+subjects, and six of its tests pin one: a newly saved list reaching the snapshot
+and its `user_playlist=` line, a moved list persisting its new order, a saved
+list's remote Apple Music id reaching the snapshot, a scalar save carrying the
+saved lists and notes it moved from the old snapshot, saved lists restored on
+boot, and removing a song from an opened saved list shortening its line.
+`src/ui/tests/` has focused modules for the saved-list opening and reordering
+tests (`saved_list_open_tests.rs`, `saved_list_order_tests.rs`) but none for
+saved-list persistence. Moving these six gives that behavior one home and keeps
+shrinking `settings_tests.rs`, independent of the queued resume-position and
+session-token extractions.
+
+**Approach and files.** In `src/ui/tests/settings_tests.rs`, move two blocks
+verbatim — assertions, inputs, and comments unchanged — to a new
+`src/ui/tests/saved_list_persist_tests.rs`:
+
+- the contiguous block from the `#[test]` above
+  `a_saved_song_list_reaches_the_saved_snapshot` through the closing `}` of
+  `saved_song_lists_are_restored_on_boot`: those five tests and every comment
+  between them, nothing else;
+- the block from the comment above
+  `removing_a_saved_list_song_reaches_the_saved_snapshot` through that test's
+  closing `}` at the end of the file.
+
+The new file opens with a `//!` topic comment, then
+`use std::collections::BTreeMap;` and `use super::*;` (the prologue
+`settings_tests.rs` uses; only
+`a_saved_lists_remote_id_reaches_the_saved_snapshot` and
+`a_scalar_save_keeps_the_saved_lists_it_moved_from_the_old_snapshot` name
+`BTreeMap`). Moving the last `BTreeMap` uses out leaves `settings_tests.rs`'s
+own import unused, so it is dropped from that file's prologue. Register
+`mod saved_list_persist_tests;` in `src/ui/tests/mod.rs` in alphabetical order,
+between `mod saved_list_order_tests;` and `mod screen_tests;`.
+
+In `docs/invariants.md`, retarget the five `## Settings persistence` pins that
+name moved tests from `src/ui/tests/settings_tests.rs` to
+`src/ui/tests/saved_list_persist_tests.rs`:
+`a_saved_song_list_reaches_the_saved_snapshot`,
+`a_moved_saved_list_persists_its_new_order`,
+`a_saved_lists_remote_id_reaches_the_saved_snapshot`,
+`removing_a_saved_list_song_reaches_the_saved_snapshot`, and
+`saved_song_lists_are_restored_on_boot`. The
+`a_scalar_save_keeps_the_saved_lists_it_moved_from_the_old_snapshot` test has no
+pin. No production code changes, and no other test or doc changes; historical
+mentions in `PLANS-DONE.md` and `BUGS-FIXED.md` stay as they are.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/settings_tests.rs` no longer defines
+  `a_saved_song_list_reaches_the_saved_snapshot`,
+  `a_moved_saved_list_persists_its_new_order`,
+  `a_saved_lists_remote_id_reaches_the_saved_snapshot`,
+  `a_scalar_save_keeps_the_saved_lists_it_moved_from_the_old_snapshot`,
+  `saved_song_lists_are_restored_on_boot`, or
+  `removing_a_saved_list_song_reaches_the_saved_snapshot`;
+  `src/ui/tests/saved_list_persist_tests.rs` defines all six with their bodies
+  and leading comments unchanged.
+- The test list (`cargo test --locked -- --list`) names the six tests under
+  the `ui::tests::saved_list_persist_tests` module, and running each by name
+  with `make test-one TEST=<test name>` passes.
+- Each of the five `docs/invariants.md` pins names the new module, and the
+  repo-hygiene check that every pinned-by entry names a test its cited file
+  defines (the `every_pinned_by_entry_names_a_test_its_file_defines` test)
+  passes.
+- `make check` exits 0.
+- The change touches no files outside `src/ui/tests/settings_tests.rs`, the new
+  `src/ui/tests/saved_list_persist_tests.rs`, `src/ui/tests/mod.rs`,
+  `docs/invariants.md`, and `PLANS.md`.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS-FIXED.md`,
+`src/ui/tests/`, and `docs/invariants.md` for the five test names and for
+`session_token`: no planned, pending, or finished entry moves this block, and
+no `session_token_tests.rs` exists. The pending resume-position and
+saved-list-opening entries edit `settings_tests.rs` and `save_list_tests.rs`,
+so both are independent of this move. Out of scope: the equalizer-auto,
+current-track, note, skin, saved-list, preset, and window persistence tests,
+and all production code.
+
+**Size.** Five tests (about 120 lines) moved verbatim in two blocks, one module
+registration, and five documentation pins — no production code and no test
+logic.
+
 ### Move the session-token persistence tests out of settings_tests.rs into a focused session_token_tests.rs (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/settings_tests.rs` (844 lines) still mixes several
