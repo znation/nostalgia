@@ -6833,7 +6833,7 @@ to a plain failure's format, draw no button, and never carry the auth hint.
 
 **Enforced by.** `UreqTransport::request`'s non-success branch in
 `src/apple_music/rest/transport.rs` (the 401/403 → `AppleMusicError::new_auth` classification)
-and `fetch_failure_report`/`report_names_auth_failure` in `src/ui/loading.rs` (the hint, held
+and `fetch_failure_report`/`report_names_auth_failure` in `src/ui/loading/reports.rs` (the hint, held
 in `AUTH_RECOVERY_HINT`, and the suffix predicate the placeholder button keys on);
 `AppleMusicService::sign_in_again`/`sign_in_again_with` in `src/apple_music/session.rs` with
 `threads::sign_in_on_thread` in `src/apple_music/threads.rs` (the repeated flow and its
@@ -6846,9 +6846,9 @@ and reply arms).
 - `an_http_500_reply_classifies_as_other` (in `src/apple_music/rest/tests/transport.rs`)
 - `new_auth_carries_the_auth_kind_and_new_the_other_kind` (in `src/music_error.rs`)
 - `the_kind_survives_clone_and_equality` (in `src/music_error.rs`)
-- `an_auth_error_report_appends_the_sign_in_hint` (in `src/ui/loading.rs`)
-- `fetch_failure_report_names_the_fetch_and_includes_the_error` (in `src/ui/loading.rs`)
-- `the_auth_hint_marks_its_report_and_only_its_report` (in `src/ui/loading.rs`)
+- `an_auth_error_report_appends_the_sign_in_hint` (in `src/ui/loading/reports.rs`)
+- `fetch_failure_report_names_the_fetch_and_includes_the_error` (in `src/ui/loading/reports.rs`)
+- `the_auth_hint_marks_its_report_and_only_its_report` (in `src/ui/loading/reports.rs`)
 - `an_auth_failure_placeholder_draws_the_sign_in_again_button_under_it` (in `src/ui/views/tests/browse.rs`)
 - `a_failure_without_the_auth_hint_draws_no_sign_in_again_button` (in `src/ui/views/tests/browse.rs`)
 - `root_view_offers_sign_in_again_only_for_an_auth_failure` (in `src/ui/tests/screen_tests.rs`)
@@ -6886,7 +6886,7 @@ byte-identically to a plain failure's format, and the auth hint is not appended 
 `src/apple_music/rest/transport.rs` (the 429 → `AppleMusicError::new_throttled` classification
 and the `Retry-After` echo), `RestLibrary::fetch_parsed` in `src/apple_music/rest/paging.rs`
 (which names a later page with `AppleMusicError::with_message`, keeping the transport's kind),
-and `fetch_failure_report` in `src/ui/loading.rs` (the hint, held in `THROTTLED_RECOVERY_HINT`).
+and `fetch_failure_report` in `src/ui/loading/reports.rs` (the hint, held in `THROTTLED_RECOVERY_HINT`).
 
 **Pinned by.**
 - `an_http_429_reply_is_classified_as_throttled_with_the_retry_after` (in `src/apple_music/rest/tests/transport.rs`)
@@ -6896,7 +6896,7 @@ and `fetch_failure_report` in `src/ui/loading.rs` (the hint, held in `THROTTLED_
 - `a_classified_failure_keeps_its_kind_through_the_page_naming` (in `src/apple_music/rest/tests/paging.rs`)
 - `new_throttled_carries_the_throttled_kind_and_renders_bare` (in `src/music_error.rs`)
 - `the_throttled_kind_survives_clone_and_equality` (in `src/music_error.rs`)
-- `a_throttled_error_report_appends_the_retry_hint` (in `src/ui/loading.rs`)
+- `a_throttled_error_report_appends_the_retry_hint` (in `src/ui/loading/reports.rs`)
 
 **History.** Added 2026-10-30 by the feature role, landing the plan "Surface Apple Music's HTTP
 429 in the browse failure reports" — a throttled fetch reported a bare `HTTP 429`

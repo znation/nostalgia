@@ -657,8 +657,8 @@ async fn fetch_into_schedules_fetch_and_maps_result_to_loaded_message() {
 // `Err` must yield the matching `*LoadFailed` message carrying the formatted
 // report (which names the failed query and includes the backend's cause),
 // not a `*Loaded` message with an empty list that the panel would misread as
-// an empty library. `fetch_failure_report` is tested in `loading`'s test
-// module, but no test drives a failing fetch *through* `fetch_into` — the real
+// an empty library. `fetch_failure_report` is tested in the reports test
+// modules, but no test drives a failing fetch *through* `fetch_into` — the real
 // service always succeeds, so the error path is reachable only by injecting a
 // failing fetch closure, which is exactly what this does. A regression that
 // swallowed the error would leave the browse panel claiming the library is
