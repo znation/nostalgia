@@ -135,6 +135,97 @@ classification and text; one request handler, one reply variant, and a small sha
 focused IPC, CLI, and UI tests; and three documentation updates — a few hundred changed lines
 including tests, mirroring the already-landed album remote append.
 
+### Play the selected Genres, Years, or Composers row from the command line with `--play-group` (planned 2026-12-12 by the plan role)
+
+**Goal.** The context rows `Play album`, `Play artist`, and `Play list` each have a remote command
+(`--play-album`, `--play-artist`, `--open-list` plus `--play`), and the group levels' `Play genre`,
+`Play year`, and `Play composer` rows landed with none: a script driving a running player cannot
+start a whole group in one command. Add the no-argument remote command `play-group` (CLI
+`--play-group`) that delivers the row's own message, so it loads the selected group's songs into
+the shared `Songs` view and starts the first one, and is a no-op exactly where the row is.
+
+**Approach.**
+
+- `src/ipc/protocol/mod.rs`: add `PlayGroup` to `Command` beside `PlayArtist`, documented like that
+  sibling as the row context menu's `Play genre`/`Play year`/`Play composer` on `CurrentView::Genres`,
+  `CurrentView::Years`, and `CurrentView::Composers` only: it loads that group's already-fetched songs
+  into the Songs view and starts the first one. It is a no-op with no selected row, on every other
+  view, or on a loading or failed list, and changes no setting or saved data, never persisted.
+- `src/ipc/protocol/line.rs`: render `Self::PlayGroup => "play-group".to_string()` beside
+  `play-album`/`play-artist`.
+- `src/ipc/protocol/parse.rs`: add `"play-group" => Command::PlayGroup` beside the other one-word
+  play arms. It takes no argument, so it stays out of the `remainder_argument` block and
+  `play-group now` is refused like `play-album now`.
+- `src/ipc/protocol/dispatch.rs`: map `Self::PlayGroup => Message::PlayGroupSelected` beside the
+  album and artist dispatches; `Message::PlayGroupSelected` and
+  `handlers::browse::selection::play_selected_group` already do the work, so no handler changes.
+- `src/cli/parse.rs`: add `"--play-group" => CliAction::Remote(Command::PlayGroup)` in the
+  no-argument group beside `--play-album`/`--play-artist`.
+- `src/cli/help.rs`: add `--play-group` to the `--remove-selected, --play-album, --play-artist, …`
+  line of `HELP_TEXT`; the inventory tests then require the CLI table, help text, and wire parser
+  to agree.
+- Tests. `src/ipc/tests.rs`: add `Command::PlayGroup` to `every_command_parses_back_from_its_wire_line`'s
+  list, add `"play-group now"` to the one-word extra-token refusals, add
+  `refusal("ok play-group\n", &Command::PlayGroup)` to the accepted-echo check, and assert
+  `Command::PlayGroup.message()` is `Message::PlayGroupSelected`. `src/cli/tests.rs`: assert
+  `run(&["--play-group"])` is `CliAction::Remote(Command::PlayGroup)` and that
+  `run(&["--play-group", "now"])` is the `--play-group` extra-argument error. `src/ui/tests/flat_lists_tests.rs`:
+  make `assert_play_group_plays_first_song_and_back_returns` take the `Message` it dispatches
+  (existing callers pass `Message::PlayGroupSelected`) and add
+  `remote_play_group_plays_the_selected_genres_first_song`, which drives the same Genres setup with
+  `Command::PlayGroup.message()`, so the remote path is pinned end to end; the Years and Composers
+  tests keep exercising the shared handler those levels dispatch to.
+- Docs. `docs/usage.md`'s Remote control flag list adds `--play-group` beside `--play-artist`, and
+  its behavior prose gains a `play-group` sentence after the `play-artist` one naming the three
+  levels, the matching context row, what it loads and starts, and its no-ops. `README.md`'s Usage
+  flag list adds `--play-group` beside `--play-artist`. `docs/invariants.md` `## Browse row context
+  menu` adds the remote-control `play-group` command to the group-level `Play genre`/`Play year`/
+  `Play composer` sentence and its pinned test list, matching how the artist and album sentences
+  name their remote commands.
+
+**Files touched.** `src/ipc/protocol/mod.rs`, `src/ipc/protocol/line.rs`, `src/ipc/protocol/parse.rs`,
+`src/ipc/protocol/dispatch.rs`, `src/cli/parse.rs`, `src/cli/help.rs`, `src/ipc/tests.rs`,
+`src/cli/tests.rs`, `src/ui/tests/flat_lists_tests.rs`, `docs/usage.md`, `docs/invariants.md`,
+`README.md`.
+
+**Acceptance criteria.**
+
+- With `Genres` showing and a two-song genre row selected, `nostalgia --play-group` exits 0, the
+  player switches to `Songs` showing that genre's songs in the group's order, starts the first one,
+  and the Now Playing bar names it; `Back` returns to `Genres` with that row still selected. The
+  same holds for a selected `Years` row and a selected `Composers` row, each recording the matching
+  origin for Back.
+- With a group row selected but no songs in it, the command is accepted (the wire replies
+  `ok play-group`, the CLI exits 0) and shows an empty `Songs` list without starting anything, as
+  the context row does.
+- On `Artists`, `Albums`, `All Albums`, `Recently Added`, `Songs`, `All Songs`, `Recently Played`,
+  or `Playlists`, with no selected row on a group level, or on a loading or failed group list, the
+  command is accepted (the wire replies `ok play-group`, the CLI exits 0) and changes no view,
+  list, selection, origin, or playback.
+- `play-group` with no argument parses as `Command::PlayGroup`; a `play-group now` wire line is
+  refused with a reason naming the command and the extra token, and `nostalgia --play-group now`
+  exits 2 with the `--play-group` extra-argument error, like `--play-album now`.
+- `--help`, `README.md`, and `docs/usage.md` list `--play-group`, the usage sentence names the same
+  effect and no-ops as the context row, and `make check` passes.
+
+**Dedupe and scope.** Grepped `src`, `docs`, `README.md`, `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`,
+and `BUGS-FIXED.md` for `play-group`, `Command::PlayGroup`, `PlayGroupSelected`, and
+`--play-group`: the `PlayGroup` context action, its `Message::PlayGroupSelected` handler, and the
+per-level play tests are done, but no wire or CLI form reaches them. The finished group-play plan
+listed a `--play-group` flag as out of scope because opening the row and pressing Play covers the
+command line, and the finished `Play list` plan ruled out `--play-list` the same way. This entry
+adds it anyway because that two-step route does not cover a script: `--open-selected` loads the
+group into `Songs`, but `--play` only starts the showing list's selected or first row when nothing
+is current, so a script driving a player that is already playing cannot start the group without a
+third `--stop`. No Planned entry or pending change adds the command; the queued `crop` and
+`add-artist-to-list` entries touch different vocabulary. This adds one wire/CLI spelling of the
+existing row and changes no UI behavior, no saved-list rule, and no Apple Music request.
+
+**Size.** One enum variant, one line/parse/dispatch arm each, one CLI arm plus one help line, four
+focused test additions and one end-to-end remote test behind a two-line helper signature change,
+and the usage/README/invariants doc updates — well under one hundred and fifty changed lines
+including tests.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
