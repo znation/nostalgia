@@ -5,6 +5,97 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the saved-list rename tests out of `save_list_tests.rs` into a focused `saved_list_rename_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/save_list_tests.rs` (4,623 lines) is still the repo's
+largest test file, and its delete, opening, and reordering topics have already
+moved to focused modules. Ten contiguous tests still pin the saved-list rename
+paths — the Playlists context menu's `Rename list` row opening the shared naming
+panel, the panel's `Save` committing a rename, and the remote `rename-list`
+command's `rename_selected_saved_list` — in the middle of the save and Apple
+Music-mirroring tests. Move them verbatim into a new
+`src/ui/tests/saved_list_rename_tests.rs` so renaming a saved list reads on its
+own. No production code and no test body changes.
+
+**Approach and files.**
+
+- `src/ui/tests/save_list_tests.rs`: cut the contiguous run that starts at the
+  comment `// The Playlists context menu's `Rename list` row opens the shared naming panel`
+  and ends at the closing brace of
+  `closing_or_reopening_the_naming_panel_drops_the_rename_mode` — the block
+  immediately after `save_showing_list_as_is_a_noop_for_every_refused_case` and
+  immediately before the comment for
+  `playlists_loaded_appends_a_sentinel_row_per_saved_list`. Paste it verbatim
+  (leading comments, `#[test]` attributes, and assertions unchanged). It defines
+  exactly these ten tests, in source order:
+  `rename_list_selected_prefills_the_panel_with_the_rows_name`,
+  `rename_list_submitted_renames_in_place_keeping_ids_and_order`,
+  `rename_list_submitted_changes_only_its_own_name_case`,
+  `rename_list_submitted_refuses_blank_colon_line_break_and_taken_names`,
+  `rename_list_submitted_is_a_noop_with_the_panel_closed_or_a_stale_target`,
+  `rename_selected_saved_list_renames_in_place_without_the_panel`,
+  `rename_selected_saved_list_changes_only_its_own_name_case`,
+  `rename_selected_saved_list_refuses_taken_and_invalid_names`,
+  `rename_selected_saved_list_is_a_noop_off_a_live_saved_sentinel`, and
+  `closing_or_reopening_the_naming_panel_drops_the_rename_mode`.
+- New `src/ui/tests/saved_list_rename_tests.rs`: a one-line `//!` doc naming
+  its topic and `use super::*;`, like the other extracted modules
+  (`saved_list_delete_tests.rs`). The moved tests use only names already in
+  scope there — `player_showing_playlists` and `assert_no_task` from
+  `src/ui/tests/support.rs`, `numbered_songs` from `crate::test_support`,
+  `update`, `Message`, `WinampPlayer`, `CurrentView`, and fully qualified
+  `crate::settings::SavedPlaylist`/`crate::ui::naming::*` — so no new import
+  list or helper move is needed.
+- `src/ui/tests/mod.rs`: register `mod saved_list_rename_tests;` in the
+  alphabetical list, after `mod saved_list_persist_tests;`.
+- `docs/invariants.md`: retarget the ten `**Pinned by.**` lines that name a
+  moved test from `(in `src/ui/tests/save_list_tests.rs`)` to
+  `(in `src/ui/tests/saved_list_rename_tests.rs`)`. All ten live in the
+  `## Saved playlists` section (nine in one list, and
+  `closing_or_reopening_the_naming_panel_drops_the_rename_mode` in the later
+  view-level list). The guarantee wording and every other section stay
+  unchanged.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/save_list_tests.rs` no longer defines any of the ten listed
+  tests, and `src/ui/tests/saved_list_rename_tests.rs` defines all ten with
+  their comments and assertion bodies unchanged; the diff removes nothing else
+  from `save_list_tests.rs`.
+- Test discovery lists the ten tests under
+  `ui::tests::saved_list_rename_tests`, and `make test-one TEST=rename_list_submitted`
+  runs and passes the four panel-rename tests; the suite stays green.
+- All ten `docs/invariants.md` pins for the moved tests cite
+  `src/ui/tests/saved_list_rename_tests.rs`, so the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- Behavior is unchanged: renaming `Morning Drive` to `morning drive` stores the
+  new casing in place while keeping its position, song ids, and remote id;
+  renaming to a taken name keeps both lists as they were with the refusal note
+  showing; renaming with the panel closed or a stale target, or off a live
+  saved-list sentinel, changes nothing; and closing the panel clears
+  `rename_list_target` so the next open is save mode with an empty box.
+- `make check` exits 0 with clippy's `-D warnings` clean.
+- The change touches no files outside `src/ui/tests/save_list_tests.rs`,
+  `src/ui/tests/saved_list_rename_tests.rs`, `src/ui/tests/mod.rs`,
+  `docs/invariants.md`, and `PLANS.md`.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`,
+`BUGS-FIXED.md`, `src/ui/tests/`, and `docs/invariants.md` for
+`saved_list_rename`, every one of the ten test names, and the earlier split
+modules: no module, plan, or pending change moves them. The finished
+`saved_list_delete`, `saved_list_open`, and `saved_list_order` moves each named
+other topics and left the rename tests in place; the pending parse-report plan
+touches `src/settings/tests.rs`, and the pending output-device plan touches
+CLI/IPC, preferences handling, and `docs/usage.md`, not `save_list_tests.rs`.
+Out of scope: the signed-in mirroring tests for a renamed list (the
+`a_signed_in_rename_*`, `a_remote_rename_*`, `a_rename_*`, and
+`an_older_rename_success_*` tests, which stay with the Apple Music sync tests),
+the save-panel tests, production code, and any behavior change.
+
+**Size.** Ten tests (about 360 lines) moved verbatim with their comments, one
+`//!` doc line, one `use super::*;`, one `mod` declaration, and ten
+documentation pins — no production code and no test logic.
+
 ### Set or clear the saved output device from the command line with `--set-output-device <name>` and `--clear-output-device` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** The Preferences panel's device row is the only way to change the
