@@ -2850,6 +2850,7 @@ preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::sk
 - `boot_colors_maps_a_readable_pack_without_a_report` (in `src/ui/theme/tests.rs`)
 - `reads_a_pack_from_the_path_it_is_given` (in `src/skin/tests.rs`)
 - `load_file_names_a_missing_path` (in `src/skin/tests.rs`)
+- `load_file_names_a_malformed_pack_path` (in `src/skin/tests.rs`)
 - `a_skin_error_escapes_terminal_controls_in_an_entry_name` (in `src/skin/tests.rs`)
 - `load_file_refuses_a_pack_file_larger_than_the_cap` (in `src/skin/tests.rs`)
 - `a_skin_check_does_not_block_the_update_thread` (in `src/ui/tests/preferences_tests.rs`)

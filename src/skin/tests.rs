@@ -205,6 +205,29 @@ fn load_file_names_a_missing_path() {
     assert!(message.contains("could not read"), "{message}");
 }
 
+// A file whose bytes are not a pack is read fine and rejected by the loader,
+// so the path must be named there too: otherwise two selected packs with the
+// same defect produce the same report and the reader cannot tell which file
+// to fix. A rejected entry keeps its own name alongside the path.
+#[test]
+fn load_file_names_a_malformed_pack_path() {
+    let path = temp_path("skin-malformed");
+    let shown = path.display().to_string();
+
+    std::fs::write(&path, b"not a zip archive").unwrap();
+    let message = load_file(&path).unwrap_err().to_string();
+
+    let main = bmp_32(2, 2);
+    std::fs::write(&path, zip_of(&[("main.bmp", &main)])).unwrap();
+    let entry_message = load_file(&path).unwrap_err().to_string();
+    let _ = std::fs::remove_file(&path);
+
+    assert!(message.contains(&shown), "{message}");
+    assert!(message.contains("not a zip archive"), "{message}");
+    assert!(entry_message.contains(&shown), "{entry_message}");
+    assert!(entry_message.contains("main.bmp"), "{entry_message}");
+}
+
 // `canonical_pack_path` returns the absolute path the launch can reopen, and
 // only after the pack at that path loaded.
 #[test]

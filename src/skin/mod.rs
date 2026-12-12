@@ -197,14 +197,15 @@ impl Skin {
 /// Reads a pack from the file at `path`.
 ///
 /// This is the launch path's entry point: it reads the file and hands the
-/// bytes to [`Skin::load`], naming the path when the file cannot be read.
+/// bytes to [`Skin::load`], naming the path whether the file cannot be read
+/// or its bytes are rejected.
 ///
 /// # Errors
 ///
 /// Returns [`SkinError`] when the file cannot be read or [`Skin::load`]
-/// rejects its bytes. A path that is not a regular file, or whose file is
-/// larger than [`MAX_PACK_BYTES`], is reported as unreadable before its
-/// contents are read.
+/// rejects its bytes, naming the path in either case. A path that is not a
+/// regular file, or whose file is larger than [`MAX_PACK_BYTES`], is reported
+/// as unreadable before its contents are read.
 pub fn load_file(path: &Path) -> Result<Skin, SkinError> {
     let bytes = read_pack_file(path).map_err(|error| {
         SkinError::new(
@@ -215,7 +216,7 @@ pub fn load_file(path: &Path) -> Result<Skin, SkinError> {
             ),
         )
     })?;
-    Skin::load(&bytes)
+    Skin::load(&bytes).map_err(|error| error.naming_pack_path(path))
 }
 
 /// Runs `load` on a named helper thread and waits at most `timeout` for its
@@ -393,6 +394,20 @@ impl SkinError {
             entry: entry.map(str::to_string),
             reason: reason.into(),
         }
+    }
+
+    /// Returns this failure with `path` named as the pack that could not be
+    /// read, so a decode failure says which file it came from as well as
+    /// which entry (or pack-level reason) was rejected. [`load_file`] applies
+    /// it to every error [`Skin::load`] returns. The path is debug-escaped
+    /// like the file-read reports: it is file text headed for the terminal.
+    fn naming_pack_path(mut self, path: &Path) -> Self {
+        self.reason = format!(
+            "could not read {}: {}",
+            escaped_report_text(&path.display().to_string()),
+            self.reason
+        );
+        self
     }
 }
 
