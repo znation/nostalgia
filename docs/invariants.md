@@ -7723,14 +7723,14 @@ preload request; the `RecordingAudio` fake records `AudioCall::Preload` so the s
 tests can pin the forwarding.
 
 **Pinned by.**
-- `a_matching_preload_advances_gaplessly_without_a_stop_or_download` (in `src/audio/tests/worker.rs`)
-- `a_matching_preload_still_swaps_players_while_the_previous_plays` (in `src/audio/tests/worker.rs`)
-- `a_failed_preload_install_reports_the_selection_as_ended` (in `src/audio/tests/worker.rs`)
-- `a_preload_superseded_by_a_newer_queued_play_is_dropped` (in `src/audio/tests/worker.rs`)
-- `a_preload_a_mismatched_play_supersedes_is_dropped` (in `src/audio/tests/worker.rs`)
-- `a_stop_drops_a_held_preload` (in `src/audio/tests/worker.rs`)
-- `a_stop_a_pause_and_a_volume_change_are_served_during_a_preload_download` (in `src/audio/tests/worker.rs`)
-- `a_failed_preload_is_dropped_and_the_next_play_downloads_normally` (in `src/audio/tests/worker.rs`)
+- `a_matching_preload_advances_gaplessly_without_a_stop_or_download` (in `src/audio/tests/preload.rs`)
+- `a_matching_preload_still_swaps_players_while_the_previous_plays` (in `src/audio/tests/preload.rs`)
+- `a_failed_preload_install_reports_the_selection_as_ended` (in `src/audio/tests/preload.rs`)
+- `a_preload_superseded_by_a_newer_queued_play_is_dropped` (in `src/audio/tests/preload.rs`)
+- `a_preload_a_mismatched_play_supersedes_is_dropped` (in `src/audio/tests/preload.rs`)
+- `a_stop_drops_a_held_preload` (in `src/audio/tests/preload.rs`)
+- `a_stop_a_pause_and_a_volume_change_are_served_during_a_preload_download` (in `src/audio/tests/preload.rs`)
+- `a_failed_preload_is_dropped_and_the_next_play_downloads_normally` (in `src/audio/tests/preload.rs`)
 - `a_preload_whose_download_thread_ends_without_a_result_keeps_serving_player_queries` (in `src/audio/tests/worker.rs`)
 - `a_second_append_updates_the_reported_format_and_duration` (in `src/audio/tests/worker.rs`)
 - `preload_failure_report_names_the_url_and_the_cause` (in `src/audio/tests/sources.rs`)
