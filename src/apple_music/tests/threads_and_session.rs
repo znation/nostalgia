@@ -562,9 +562,10 @@ fn startup_cache_scratch(label: &str) -> std::path::PathBuf {
 
 // The startup browser flow is a sign-in flow like the panel's `Sign in again`:
 // it can end in another account than the cached rows came from, so the cache
-// must be gone before the flow starts. The starter asserts that from inside
-// the flow, which is the first moment a session could be stored and a fetch
-// issued under the new account.
+// must be cleared before the flow starts. The clear publishes an empty file
+// (so another player's in-memory snapshot is invalidated), not a removal. The
+// starter asserts that from inside the flow, which is the first moment a
+// session could be stored and a fetch issued under the new account.
 #[test]
 fn the_startup_browser_flow_drops_the_cached_rows_before_it_starts() {
     let root = startup_cache_scratch("browser-flow");
@@ -581,9 +582,10 @@ fn the_startup_browser_flow_drops_the_cached_rows_before_it_starts() {
         Ok("ey1.dev.ey".to_string()),
         Some("not-a-jwt"),
         move |service, _developer_token| {
-            assert!(
-                !cache_file_at_start.exists(),
-                "the previous account's cache must be gone before the flow starts"
+            assert_eq!(
+                std::fs::read_to_string(&cache_file_at_start).unwrap(),
+                "{}",
+                "the previous account's cache must be empty before the flow starts"
             );
             drop(service);
         },
@@ -591,7 +593,11 @@ fn the_startup_browser_flow_drops_the_cached_rows_before_it_starts() {
     );
 
     assert!(service.session().is_none());
-    assert!(!cache_file.exists(), "the cache file is gone too");
+    assert_eq!(
+        std::fs::read_to_string(&cache_file).unwrap(),
+        "{}",
+        "the cache file is empty too"
+    );
     std::fs::remove_dir_all(&root).unwrap();
 }
 

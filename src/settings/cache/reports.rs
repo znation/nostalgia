@@ -64,8 +64,24 @@ pub(super) fn cache_oversized_write_report(
     )
 }
 
+/// The diagnostic for a cache clear that could not take the cross-process
+/// lock: names the file, the OS error, and what the un-serialized clear costs
+/// — another player that is already writing may rename the rows it read before
+/// the clear back over the empty file — so a sign-in that cannot rely on the
+/// clear is diagnosable. The empty file is still written, because keeping the
+/// previous account's rows is the worse outcome.
+pub(super) fn cache_clear_lock_failure_report(path: &Path, error: &io::Error) -> String {
+    format!(
+        "could not lock the offline browse cache at {} while clearing it: {error}; the clear \
+         still published an empty cache, but another player that was already writing may restore \
+         the rows it read before the clear, so a level whose fetch fails may still show rows \
+         cached under the previous Apple Music account",
+        report_path(path)
+    )
+}
+
 /// The diagnostic for a cache clear (run when a sign-in starts with no
-/// session stored) that could not remove the file: names the file, the OS
+/// session stored) that could not write the empty file: names the file, the OS
 /// error, and what the failure costs — rows the previous account cached may
 /// still be served to the account signing in when one of its fetches fails —
 /// so a cache that keeps another account's rows is diagnosable.

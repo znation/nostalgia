@@ -85,7 +85,9 @@ fn a_loaded_artists_fetch_writes_the_cache_and_a_later_failure_serves_it() {
 // A sign-in flow (the panel's `Sign in`/`Sign in again`, offered after a
 // sign-out, after a failed launch sign-in, or to replace a stale session)
 // drops the previous account's cached rows, so a fetch that fails after
-// signing in as another account cannot serve them.
+// signing in as another account cannot serve them. The clear publishes an
+// empty file rather than removing it, so another player's earlier snapshot is
+// invalidated by the changed stamp.
 #[test]
 fn a_sign_in_flow_drops_the_previous_accounts_cached_rows() {
     let root = scratch_root("sign-in");
@@ -106,9 +108,10 @@ fn a_sign_in_flow_drops_the_previous_accounts_cached_rows() {
         None,
         "the sign-in flow drops the cached rows"
     );
-    assert!(
-        !root.join(cache::CACHE_FILE_NAME).exists(),
-        "the cache file is gone too"
+    assert_eq!(
+        std::fs::read_to_string(root.join(cache::CACHE_FILE_NAME)).unwrap(),
+        "{}",
+        "the cache file is empty too"
     );
     std::fs::remove_dir_all(&root).unwrap();
 }

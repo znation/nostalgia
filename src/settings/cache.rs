@@ -28,8 +28,8 @@ mod safety;
 
 use lock::{CACHE_LOCK_WAIT, CacheLock};
 use reports::{
-    cache_clear_failure_report, cache_lock_failure_report, cache_oversized_write_report,
-    cache_serialize_failure_report, cache_write_failure_report,
+    cache_clear_failure_report, cache_clear_lock_failure_report, cache_lock_failure_report,
+    cache_oversized_write_report, cache_serialize_failure_report, cache_write_failure_report,
 };
 use safety::{cache_location_is_safe, prepare_cache_write};
 
@@ -200,9 +200,27 @@ impl BrowseCache {
     /// Callers clear before the new session is stored, since a later
     /// successful write would otherwise splice the dropped levels back in
     /// from this cache's snapshot. The location guards run first, so a
-    /// planted cache file is left alone; an absent file is fine, and a
-    /// removal that fails is reported with the rows it may still serve.
+    /// planted cache file is left alone; an absent file is fine.
+    ///
+    /// The clear publishes an empty cache file under the same cross-process
+    /// lock a write takes, rather than removing the file. Another player that
+    /// wrote earlier keeps this cache's levels in memory; a missing file is
+    /// deliberately treated as "keep the snapshot" by the next write, so a
+    /// removal would let that player publish the previous account's levels
+    /// again. An empty file changes the file stamp, which makes that player
+    /// reload the cleared file before it writes, and the lock keeps a write
+    /// already in flight from renaming its older snapshot over the clear. A
+    /// clear that cannot take the lock still publishes the empty file (the
+    /// sign-in must not keep the old rows) and reports that another writer
+    /// may restore the rows it already read; a failed write is reported with
+    /// the rows the old file may still serve.
     pub fn clear(&self) {
+        self.clear_with(|| {});
+    }
+
+    /// [`Self::clear`] with a hook run after the location guards and before
+    /// the lock is taken, so a test can hold a writer at that point.
+    fn clear_with(&self, after_guards: impl FnOnce()) {
         let Some(path) = &self.path else { return };
         match prepare_cache_write(path) {
             Ok(true) => {}
@@ -212,13 +230,23 @@ impl BrowseCache {
                 return;
             }
         }
-        // Drop the snapshot before removing the file, so the next write
-        // cannot splice the rows being dropped back into what it publishes.
+        after_guards();
+        // Hold the cache lock across the snapshot drop and the empty-file
+        // write, so a writer that is between its read and its rename cannot
+        // publish the rows being cleared after this clear finishes.
+        let _lock = match CacheLock::acquire(path, CACHE_LOCK_WAIT) {
+            Ok(lock) => Some(lock),
+            Err(error) => {
+                eprintln!("{}", cache_clear_lock_failure_report(path, &error));
+                None
+            }
+        };
+        // Drop the snapshot before publishing the empty file, so the next
+        // write cannot splice the rows being dropped back into what it
+        // publishes.
         *self.levels.lock().unwrap_or_else(PoisonError::into_inner) = None;
-        match std::fs::remove_file(path) {
-            Ok(()) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => eprintln!("{}", cache_clear_failure_report(path, &error)),
+        if let Err(error) = write_atomically(path, "{}") {
+            eprintln!("{}", cache_clear_failure_report(path, &error));
         }
     }
 

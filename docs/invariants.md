@@ -417,7 +417,13 @@ Unix the whole read-merge-rename also runs under an advisory lock on a sibling
 players writing at the same instant cannot each publish a snapshot that drops the other's level;
 a lock still held after a bounded wait skips that update with a cache-specific report instead of
 blocking iced's update thread or racing the holder. A file deleted after the snapshot was loaded
-keeps the snapshot, so a removal does not lose the levels the process already stored. The cache
+keeps the snapshot, so a removal does not lose the levels the process already stored. A clear is
+therefore not a removal: it publishes an empty cache file under the same cross-process lock a
+write takes, so another player that still holds the cleared levels in memory sees the changed
+file stamp and reloads the empty file before its next write, and a write already in flight cannot
+rename its older snapshot over the cleared file. A clear that cannot take the lock still
+publishes the empty file (keeping the previous account's rows is the worse outcome) and reports
+that the writer it could not wait for may restore the rows it already read. The cache
 applies the settings save's two location guards before staging a write and before every read: a
 settings directory owned by another account or writable by group or other accounts is refused,
 and so is a `browse-cache.json` symlink owned by an account other than this process's effective
@@ -470,7 +476,9 @@ session the saved token names, so the cache belongs to the same account. A launc
 
 **Enforced by.** `crate::settings::cache::BrowseCache` in `src/settings/cache.rs` (the JSON map
 read/rewrite and the bounded regular-file read in `read_cache_file`, best-effort on both sides;
-the clear that drops the in-memory snapshot and removes the guarded file;
+the clear that drops the in-memory snapshot and publishes an empty guarded file under the
+cache lock; and the clear-specific lock-failure report, which names the file and the rows an
+un-waited writer may restore;
 the owner-only tree build and the directory-privacy and foreign-symlink refusals in
 `src/settings/cache/safety.rs`, which call `FileStore`'s `create_owner_only_dir`,
 `settings_directory_is_private`, `settings_symlink_is_foreign`, and
@@ -502,7 +510,10 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `each_failure_level_serves_its_own_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
 - `replacing_or_clearing_or_failing_a_list_drops_the_cache_note` (in `src/ui/browse/tests.rs`)
 - `a_written_level_reads_back_through_the_same_key` (in `src/settings/cache/tests.rs`)
-- `clear_drops_the_file_and_the_in_memory_levels` (in `src/settings/cache/tests.rs`)
+- `clear_empties_the_file_and_the_in_memory_levels` (in `src/settings/cache/tests.rs`)
+- `a_clear_invalidates_another_players_in_memory_snapshot` (in `src/settings/cache/tests.rs`)
+- `a_clear_waits_for_the_cache_lock_before_publishing` (in `src/settings/cache/tests.rs`)
+- `cache_clear_lock_failure_report_names_the_file_the_cost_and_the_still_clear` (in `src/settings/cache/tests.rs`)
 - `a_sign_in_flow_drops_the_previous_accounts_cached_rows` (in `src/ui/tests/browse_cache_tests.rs`)
 - `a_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_rows_cached` (in `src/ui/tests/browse_cache_tests.rs`)
 - `the_startup_browser_flow_drops_the_cached_rows_before_it_starts` (in `src/apple_music/tests/threads_and_session.rs`)
