@@ -699,8 +699,11 @@ pub(in crate::ui) struct WinampPlayer {
     /// flow leaves the previous session stored and restores this snapshot, so
     /// a failed re-authentication does not cost the local lists their
     /// recorded Apple Music copies; a successful flow drops it because the
-    /// fresh session may name another account. Layout-only and never
-    /// persisted.
+    /// fresh session may name another account. Layout-only and never persisted
+    /// itself: while the flow is pending, [`Self::persist_settings_if_changed`]
+    /// writes its map (merged under any copy a mid-flow save recorded) instead
+    /// of the cleared one, so a process killed during the browser flow keeps
+    /// the ids a failed flow would restore.
     pub(in crate::ui) saved_playlist_remotes_before_sign_in: Option<BTreeMap<String, String>>,
     /// The Jump to File panel's highlighted match, as the source index of the
     /// showing list. `None` means the first match, as on opening or after

@@ -104,9 +104,32 @@ impl WinampPlayer {
         // added to `Settings` needs a clause here and its `set_*` call below:
         // `Settings::scalars_match` ignores the lists by name, so nothing else
         // catches the omission and that field's changes would never save.
+        // While a re-sign-in flow runs, the press has moved the recorded
+        // remote ids out of `saved_playlist_remotes` and can still restore
+        // them if the flow fails. Persist the press-time snapshot (with any id
+        // a save recorded during the flow on top) in place of the cleared map,
+        // so a process killed or closed before the flow's reply cannot leave
+        // the file without ids a failed flow would bring back. This merged map
+        // is exactly what the failure restore produces, so memory and file
+        // agree at every point of the flow; the success path drops the
+        // snapshot first, so its save writes the fresh session's map instead.
+        let remote_playlists = if self.sign_in_pending {
+            let mut merged = self
+                .saved_playlist_remotes_before_sign_in
+                .clone()
+                .unwrap_or_default();
+            merged.extend(
+                self.saved_playlist_remotes
+                    .iter()
+                    .map(|(name, id)| (name.clone(), id.clone())),
+            );
+            merged
+        } else {
+            self.saved_playlist_remotes.clone()
+        };
         let lists_match = self.saved_settings.eq_custom_presets() == self.custom_eq_presets
             && self.saved_settings.saved_playlists() == self.saved_playlists
-            && self.saved_settings.saved_playlist_remotes() == &self.saved_playlist_remotes
+            && self.saved_settings.saved_playlist_remotes() == &remote_playlists
             && self.saved_settings.recently_played() == recently_played.as_slice()
             && self.saved_settings.bookmarks() == self.bookmarks.as_slice();
         let mut snapshot = {
@@ -237,7 +260,7 @@ impl WinampPlayer {
         } else {
             snapshot.set_eq_custom_presets(self.custom_eq_presets.clone());
             snapshot.set_saved_playlists(Arc::new(self.saved_playlists.clone()));
-            snapshot.set_saved_playlist_remotes(self.saved_playlist_remotes.clone());
+            snapshot.set_saved_playlist_remotes(remote_playlists);
             snapshot.set_bookmarks(self.bookmarks.clone());
         }
         snapshot.set_recently_played(recently_played);

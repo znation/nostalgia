@@ -5686,9 +5686,12 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   its `Sign out` row also clear the map: the flow may reach another account, and a command
   that lands after the new session is stored must not append, rename, or delete the previous
   account's playlist. The press keeps the cleared map, so a failed flow (which stores no fresh
-  session) restores it; a successful flow leaves it cleared because the new session may name
-  another account, clearing it again because a save or resync reply that landed while the flow
-  waited ran under the previous session and may have recorded an id after the press-time clear.
+  session) restores it, and while the flow is pending a settings save writes that press-time
+  snapshot (merged under any id a save recorded during the flow) instead of the cleared map, so
+  a player killed or closed before the reply cannot leave the file without ids the failed flow
+  would restore. A successful flow leaves it cleared because the new session may name another
+  account, clearing it again because a save or resync reply that landed while the flow waited
+  ran under the previous session and may have recorded an id after the press-time clear.
   The local lists always stay and can be saved again.
 - `delete_list_submitted` (the panel's `Delete` button) removes the saved list matching the
   trimmed typed name case-insensitively, exactly that entry in stored position, and persists via
@@ -8503,6 +8506,7 @@ adopted token.
 - `a_failed_re_sign_in_restores_the_remote_playlist_ids_it_cleared` (in `src/ui/tests/sign_in_tests.rs`)
 - `a_remote_id_saved_during_a_failed_re_sign_in_survives_the_restore` (in `src/ui/tests/sign_in_tests.rs`)
 - `a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save` (in `src/ui/tests/sign_in_tests.rs`)
+- `a_sign_in_flow_killed_before_its_reply_keeps_the_saved_remote_ids` (in `src/ui/tests/sign_in_tests.rs`)
 - `a_failed_sign_in_again_after_signing_out_keeps_the_recovery_row` (in `src/ui/tests/preferences_sign_out_tests.rs`)
 - `preferences_overlay_draws_sign_out_only_when_signed_in` (in `src/ui/views/tests/preferences.rs`)
 - `preferences_overlay_draws_sign_in_again_only_after_signing_out` (in `src/ui/views/tests/preferences.rs`)

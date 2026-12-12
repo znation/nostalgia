@@ -368,6 +368,90 @@ fn a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save() {
     );
 }
 
+// The press clears the remote ids for the length of the browser flow and the
+// failure reply restores them in memory — but only if the process outlives the
+// flow. The press's own save point (and any save while the flow is pending)
+// must therefore keep the file's ids instead of writing the cleared map, so a
+// player killed or closed during the flow cannot cost every saved list its
+// recorded Apple Music copy. A copy a save records mid-flow still reaches the
+// file, because that is exactly what the failure restore produces; the
+// success path drops the snapshot and writes the fresh session's map, which
+// the test above pins.
+#[test]
+fn a_sign_in_flow_killed_before_its_reply_keeps_the_saved_remote_ids() {
+    let (mut player, _state) = signed_in_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player
+        .saved_playlist_remotes
+        .insert("Morning Drive".to_string(), "playlist-1".to_string());
+    let _ = update(&mut player, Message::Ignored);
+    assert_eq!(
+        store
+            .snapshots()
+            .last()
+            .and_then(|saved| saved.saved_playlist_remotes().get("Morning Drive"))
+            .map(String::as_str),
+        Some("playlist-1"),
+        "the baseline save must carry the recorded remote id"
+    );
+
+    let _ = update(&mut player, Message::SignInAgain);
+    assert!(
+        player.saved_playlist_remotes.is_empty(),
+        "the press must clear the previous account's remote ids while the flow runs"
+    );
+    assert_eq!(
+        store
+            .snapshots()
+            .last()
+            .and_then(|saved| saved.saved_playlist_remotes().get("Morning Drive"))
+            .map(String::as_str),
+        Some("playlist-1"),
+        "the press's own save point must keep the id a kill before the reply would otherwise lose"
+    );
+
+    // An unrelated change while the flow waits takes the save path for real;
+    // it must still carry the press-time id rather than the cleared map.
+    let _ = update(&mut player, Message::ToggleTimeDisplay);
+    assert_eq!(
+        store
+            .snapshots()
+            .last()
+            .and_then(|saved| saved.saved_playlist_remotes().get("Morning Drive"))
+            .map(String::as_str),
+        Some("playlist-1"),
+        "a save during the flow must not drop the press-time remote id"
+    );
+
+    // A create reply that lands mid-flow records a fresher copy: it belongs
+    // to the stored map and must reach the file as well, unlike the snapshot's
+    // entry for a list it does not name.
+    player
+        .saved_playlist_remotes
+        .insert("Night".to_string(), "playlist-2".to_string());
+    let _ = update(&mut player, Message::ToggleTimeDisplay);
+    let saved = store
+        .snapshots()
+        .last()
+        .cloned()
+        .expect("the flow's save point must write a snapshot");
+    assert_eq!(
+        saved
+            .saved_playlist_remotes()
+            .get("Morning Drive")
+            .map(String::as_str),
+        Some("playlist-1")
+    );
+    assert_eq!(
+        saved
+            .saved_playlist_remotes()
+            .get("Night")
+            .map(String::as_str),
+        Some("playlist-2")
+    );
+}
+
 // A re-sign-in can end in a different Apple Music account than the rows on
 // screen came from. A child level (an artist's Albums, an album's Songs) or a
 // search result list renders the shared child buffers directly, and the
