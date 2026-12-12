@@ -28,6 +28,63 @@ different parts, so nothing is left half-converted between merges.
 
 _None yet._
 
+### Move the signed-out Recently Played persistence tests from `settings_tests.rs` into `recently_played_tests.rs` (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/ui/tests/settings_tests.rs` still holds three tests of one topic — the saved
+signed-out Recently Played seed, the pre-answer save that composes a mid-restore play over it, and
+a mid-restore replay that must not persist an id twice — mixed in with the resume-position,
+sign-in-token, library-view, preset, and saved-list settings tests. `src/ui/tests/recently_played_tests.rs`
+already owns the signed-out list's behavior, including the restore's resolve and reply tests. Moving
+these three gives the Recently Played behavior and its persistence one home and continues shrinking
+`settings_tests.rs`, independent of the pending saved-list test move. No behavior changes.
+
+**Approach and files.** Move these tests verbatim, assertions, inputs, and leading comments
+unchanged, from `src/ui/tests/settings_tests.rs` to the end of `src/ui/tests/recently_played_tests.rs`
+(after `session_arrival_refetches_the_showing_played_list_and_drops_the_played_rows`):
+
+- `saved_recently_played_is_restored_on_boot_and_seeded_until_the_answer`
+- `a_mid_restore_play_persists_the_seed_rows_with_the_play_on_top`
+- `a_mid_restore_replay_of_a_seed_row_persists_it_once`
+
+They are one contiguous block: the comment above the first test through the end of the last,
+immediately before `an_unchanged_token_writes_nothing`. Include each test's leading comments so the
+persistence rules they state move with the assertions. No imports change: the destination module
+already has `use super::*;`, which brings `test_player`, `MemorySettingsStore`, `Settings`, `update`,
+and `stepping_songs`, and the moved tests use none of `settings_tests.rs`'s `BTreeMap` import. No
+module registration changes: `mod recently_played_tests;` already exists in `src/ui/tests/mod.rs`.
+
+`docs/invariants.md` `## Signed-out Recently Played` **Pinned by.** retargets the two entries that
+name a moved test from `(in `src/ui/tests/settings_tests.rs`)` to `(in `src/ui/tests/recently_played_tests.rs`)`:
+`a_mid_restore_play_persists_the_seed_rows_with_the_play_on_top` and
+`saved_recently_played_is_restored_on_boot_and_seeded_until_the_answer`.
+`a_mid_restore_replay_of_a_seed_row_persists_it_once` has no invariant pin, and BUGS-FIXED.md's
+historical mention of the first is a record of a past fix, not a pin to retarget.
+
+**Files touched.** `src/ui/tests/settings_tests.rs`, `src/ui/tests/recently_played_tests.rs`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+- `src/ui/tests/recently_played_tests.rs` defines all three named tests; `src/ui/tests/settings_tests.rs`
+defines none of them, and every other test in both files is unchanged.
+- The three test bodies, inputs, assertions, and leading comments are verbatim: `make check` reports
+the same tests passing, and the persistence assertions still read
+`recently_played=song-3,song-1`, `recently_played=song-2,song-3,song-1`, and
+`recently_played=song-1,song-3`.
+- `docs/invariants.md`'s two pins name `src/ui/tests/recently_played_tests.rs`, and the repository's
+invariant-pin check passes (no pin names a file that does not define its test).
+- `make check` passes.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `src/ui/tests/`, and `docs/invariants.md`
+for the three test names and for `settings_tests`/`recently_played_tests`: no planned, pending, or
+finished entry moves these tests. The landed entry moved the window-position and window-level tests
+out of `settings_tests.rs`; the pending plan moves the saved-list reorder tests out of
+`save_list_tests.rs`. Neither covers this block. Out of scope: moving the resume-position, token,
+library-view, preset, or saved-list settings tests; changing any test's behavior; and touching
+production code.
+
+**Size.** Three tests (about 165 lines) moved verbatim and two documentation pins retargeted — no
+production code, no test logic, and no module registration.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
