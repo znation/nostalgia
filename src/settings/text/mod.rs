@@ -125,43 +125,65 @@ impl Settings {
             let key = key.trim();
             let value = value.trim();
             match key {
-                "volume" => {
-                    reports.applied(parse_number_into(&mut settings.volume, value), number, key)
+                "volume" => reports.applied(
+                    parse_number_into(&mut settings.volume, value),
+                    number,
+                    key,
+                    value,
+                ),
+                "balance" => reports.applied(
+                    parse_number_into(&mut settings.balance, value),
+                    number,
+                    key,
+                    value,
+                ),
+                "repeat" => {
+                    reports.applied(parse_into(&mut settings.repeat, value), number, key, value)
                 }
-                "balance" => {
-                    reports.applied(parse_number_into(&mut settings.balance, value), number, key)
+                "shuffle" => {
+                    reports.applied(parse_into(&mut settings.shuffle, value), number, key, value)
                 }
-                "repeat" => reports.applied(parse_into(&mut settings.repeat, value), number, key),
-                "shuffle" => reports.applied(parse_into(&mut settings.shuffle, value), number, key),
                 // A malformed value leaves the default advance-along list.
-                "manual_advance" => {
-                    reports.applied(parse_into(&mut settings.manual_advance, value), number, key)
-                }
-                "eq_enabled" => {
-                    reports.applied(parse_into(&mut settings.eq_enabled, value), number, key)
-                }
+                "manual_advance" => reports.applied(
+                    parse_into(&mut settings.manual_advance, value),
+                    number,
+                    key,
+                    value,
+                ),
+                "eq_enabled" => reports.applied(
+                    parse_into(&mut settings.eq_enabled, value),
+                    number,
+                    key,
+                    value,
+                ),
                 // A malformed value leaves the default AUTO off.
-                "eq_auto" => reports.applied(parse_into(&mut settings.eq_auto, value), number, key),
+                "eq_auto" => {
+                    reports.applied(parse_into(&mut settings.eq_auto, value), number, key, value)
+                }
                 "eq_preamp" => reports.applied(
                     parse_number_into(&mut settings.eq_preamp, value),
                     number,
                     key,
+                    value,
                 ),
                 "eq_custom_preset" => {
-                    reports.applied(settings.parse_eq_custom_preset(value), number, key)
+                    reports.applied(settings.parse_eq_custom_preset(value), number, key, value)
                 }
-                "eq_preset" => reports.applied(settings.parse_eq_preset(value), number, key),
+                "eq_preset" => reports.applied(settings.parse_eq_preset(value), number, key, value),
                 "user_playlist" => {
-                    reports.applied(settings.parse_user_playlist(value), number, key)
+                    reports.applied(settings.parse_user_playlist(value), number, key, value)
                 }
                 // The Apple Music playlist id a signed-in save created for a
                 // saved list. A value naming no saved list already parsed
                 // from a `user_playlist=` line is skipped like a malformed
                 // line; the writer emits every `user_playlist=` line first,
                 // so a file it wrote reads back.
-                "user_playlist_remote" => {
-                    reports.applied(settings.parse_user_playlist_remote(value), number, key)
-                }
+                "user_playlist_remote" => reports.applied(
+                    settings.parse_user_playlist_remote(value),
+                    number,
+                    key,
+                    value,
+                ),
                 // Ids only, no `:`-split name: blank or all-empty id tokens
                 // skip, and any surviving ids are stored verbatim, order
                 // kept. An empty or all-empty line leaves the default empty
@@ -171,46 +193,52 @@ impl Settings {
                 // skipped and reported, and every surviving URL kept in file
                 // order. The panel refuses a duplicate, so the parse keeps a
                 // repeated line as written.
-                "bookmark" => reports.applied(settings.parse_bookmark(value), number, key),
+                "bookmark" => reports.applied(settings.parse_bookmark(value), number, key, value),
                 // Only the two written words are recognized; any other value
                 // leaves the default elapsed mode.
                 "time_display" => match value {
                     "remaining" => settings.time_display_remaining = true,
                     "elapsed" => settings.time_display_remaining = false,
-                    _ => reports.unusable(number, key),
+                    _ => reports.unusable(number, key, value),
                 },
                 // A malformed word leaves the default spectrum mode.
                 "visualizer_mode" => match VisualizerMode::from_key(value) {
                     Some(mode) => settings.visualizer_mode = mode,
-                    None => reports.unusable(number, key),
+                    None => reports.unusable(number, key, value),
                 },
                 // The old boolean line, written before the three-state mode
                 // replaced it: `true` was the spectrum's bars and `false` was
                 // hidden. A file holding both lines takes the later one.
                 "visualizer_visible" => match VisualizerMode::from_legacy_visible(value) {
                     Some(mode) => settings.visualizer_mode = mode,
-                    None => reports.unusable(number, key),
+                    None => reports.unusable(number, key, value),
                 },
                 // A malformed value leaves the default autoscrolling title.
-                "autoscroll" => {
-                    reports.applied(parse_into(&mut settings.autoscroll, value), number, key)
-                }
+                "autoscroll" => reports.applied(
+                    parse_into(&mut settings.autoscroll, value),
+                    number,
+                    key,
+                    value,
+                ),
                 // A malformed value leaves the default shown panel.
                 "eq_panel_visible" => reports.applied(
                     parse_into(&mut settings.eq_panel_visible, value),
                     number,
                     key,
+                    value,
                 ),
                 "library_panel_visible" => reports.applied(
                     parse_into(&mut settings.library_panel_visible, value),
                     number,
                     key,
+                    value,
                 ),
                 // A malformed value leaves the default closed playlist window.
                 "playlist_window_visible" => reports.applied(
                     parse_into(&mut settings.playlist_window_visible, value),
                     number,
                     key,
+                    value,
                 ),
                 // A malformed value leaves the default unshaded playlist
                 // window.
@@ -218,6 +246,7 @@ impl Settings {
                     parse_into(&mut settings.playlist_window_shaded, value),
                     number,
                     key,
+                    value,
                 ),
                 // A malformed value leaves the default hidden visualization
                 // window.
@@ -225,6 +254,7 @@ impl Settings {
                     parse_into(&mut settings.visualization_window_visible, value),
                     number,
                     key,
+                    value,
                 ),
                 // An empty or missing value leaves no token; any other text is
                 // the token verbatim (`split_once` stops at the first `=`).
@@ -235,22 +265,29 @@ impl Settings {
                     settings.music_kit_user_token.set(non_empty(value));
                 }
                 // A malformed value leaves the default unpinned window.
-                "always_on_top" => {
-                    reports.applied(parse_into(&mut settings.always_on_top, value), number, key)
-                }
+                "always_on_top" => reports.applied(
+                    parse_into(&mut settings.always_on_top, value),
+                    number,
+                    key,
+                    value,
+                ),
                 // A malformed value leaves the default unshaded window.
-                "shade" => reports.applied(parse_into(&mut settings.shade, value), number, key),
+                "shade" => {
+                    reports.applied(parse_into(&mut settings.shade, value), number, key, value)
+                }
                 // A malformed pair leaves the position unset.
                 "window_position" => reports.applied(
                     parse_window_position(&mut settings.window_position, value),
                     number,
                     key,
+                    value,
                 ),
                 // A malformed pair leaves the playlist position unset.
                 "playlist_window_position" => reports.applied(
                     parse_window_position(&mut settings.playlist_window_position, value),
                     number,
                     key,
+                    value,
                 ),
                 // A malformed pair, a zero, or a negative half leaves the
                 // saved playlist size unset.
@@ -258,12 +295,14 @@ impl Settings {
                     parse_window_size(&mut settings.playlist_window_size, value),
                     number,
                     key,
+                    value,
                 ),
                 // A malformed pair leaves the visualization position unset.
                 "visualization_window_position" => reports.applied(
                     parse_window_position(&mut settings.visualization_window_position, value),
                     number,
                     key,
+                    value,
                 ),
                 // A malformed pair, a zero, or a negative half leaves the
                 // saved visualization size unset.
@@ -271,6 +310,7 @@ impl Settings {
                     parse_window_size(&mut settings.visualization_window_size, value),
                     number,
                     key,
+                    value,
                 ),
                 // A whole number outside 1..=10 leaves the default fade
                 // length, like any other malformed value.
@@ -278,6 +318,7 @@ impl Settings {
                     parse_fade_out_secs(&mut settings.fade_out_secs, value),
                     number,
                     key,
+                    value,
                 ),
                 // An empty value leaves the host default; any other text is
                 // the device name verbatim (`split_once` stops at the first
@@ -317,7 +358,7 @@ impl Settings {
                 // An unrecognized word leaves the default Artists list.
                 "library_view" => match LibraryView::from_key(value) {
                     Some(view) => settings.library_view = view,
-                    None => reports.unusable(number, key),
+                    None => reports.unusable(number, key, value),
                 },
                 // A `key-<action>` row: the user's replacement keysym for one
                 // configurable keyboard action (an empty value unbinds it). An
@@ -334,16 +375,19 @@ impl Settings {
                 // track id). A repeated id is the later row, like the
                 // resume rows.
                 _ if key.starts_with("note-") => {
-                    reports.applied(settings.parse_note(key, value), number, key)
+                    reports.applied(settings.parse_note(key, value), number, key, value)
                 }
                 // A `resume-<id>` row: the seconds the song had reached. A
                 // non-number (or empty) value is unusable and is reported;
                 // the id is seam text kept verbatim (empty is kept too, like
                 // `current_track`'s, and can never match a real track id).
                 // A repeated id is the later row, like the preset rows.
-                _ if key.starts_with("resume-") => {
-                    reports.applied(settings.parse_resume_position(key, value), number, key)
-                }
+                _ if key.starts_with("resume-") => reports.applied(
+                    settings.parse_resume_position(key, value),
+                    number,
+                    key,
+                    value,
+                ),
                 // A `eq_band_<index>` line whose index is a number past the
                 // last band is a value problem; any other unknown key is the
                 // key's own problem, and both report instead of resetting
@@ -356,7 +400,7 @@ impl Settings {
                         .strip_prefix("eq_band_")
                         .is_some_and(|index| index.parse::<usize>().is_ok())
                     {
-                        reports.unusable(number, key);
+                        reports.unusable(number, key, value);
                     } else {
                         reports.unknown_key(number, key);
                     }

@@ -940,7 +940,8 @@ close, move, or resize changes those saved values, not the main window's or the 
 with its default or the value an earlier line set for it (a `NaN` number counts
 as malformed; a byte that is not UTF-8 spoils only its own line, and a leading UTF-8 BOM is
 ignored); each line it cannot use — a non-blank line without `=`, an unknown key, or a value
-its field cannot take — also prints one line on stderr naming the line number and why, capped at
+its field cannot take — also prints one line on stderr naming the line number, what was
+wrong, and the offending key or value, capped at
 the first 20 with one further line summing the rest (blank lines and an all-empty
 `recently_played=` value stay silent), so a hand-edited or damaged file says what was ignored
 instead of silently resetting settings. A settings file that exists but cannot be read falls back

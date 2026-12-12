@@ -211,7 +211,7 @@ fn visualization_window_round_trips_and_ignores_malformed_values() {
     assert_eq!(reports.len(), 1);
     assert!(reports[0].contains("line 1"), "{:?}", reports[0]);
     assert!(
-        reports[0].contains("'visualization_window_visible' value cannot be used"),
+        reports[0].contains("'visualization_window_visible' value 'maybe' cannot be used"),
         "{:?}",
         reports[0]
     );
@@ -240,7 +240,7 @@ fn visualization_window_position_round_trips_and_ignores_malformed_values() {
     assert_eq!(reports.len(), 1);
     assert!(reports[0].contains("line 1"), "{:?}", reports[0]);
     assert!(
-        reports[0].contains("'visualization_window_position' value cannot be used"),
+        reports[0].contains("'visualization_window_position' value 'abc' cannot be used"),
         "{:?}",
         reports[0]
     );
@@ -697,7 +697,7 @@ fn bookmarks_round_trip_in_saved_order() {
     assert_eq!(reports.len(), 1);
     assert!(reports[0].contains("line 2"), "{:?}", reports[0]);
     assert!(
-        reports[0].contains("'bookmark' value cannot be used"),
+        reports[0].contains("'bookmark' value '' cannot be used"),
         "{:?}",
         reports[0]
     );
@@ -1106,7 +1106,7 @@ fn playlist_window_size_round_trips_and_ignores_malformed_values() {
     assert_eq!(reports.len(), 1);
     assert!(reports[0].contains("line 1"), "{:?}", reports[0]);
     assert!(
-        reports[0].contains("'playlist_window_size' value cannot be used"),
+        reports[0].contains("'playlist_window_size' value '0,420' cannot be used"),
         "{:?}",
         reports[0]
     );
@@ -1164,7 +1164,7 @@ fn visualization_window_size_round_trips_and_ignores_malformed_values() {
     assert_eq!(reports.len(), 1);
     assert!(reports[0].contains("line 1"), "{:?}", reports[0]);
     assert!(
-        reports[0].contains("'visualization_window_size' value cannot be used"),
+        reports[0].contains("'visualization_window_size' value '0,420' cannot be used"),
         "{:?}",
         reports[0]
     );
@@ -1543,7 +1543,7 @@ fn resume_position_lines_round_trip_and_skip_the_malformed_values() {
     assert_eq!(reports.len(), 1, "{reports:?}");
     assert!(reports[0].contains("line 1"), "{:?}", reports[0]);
     assert!(
-        reports[0].contains("'resume-song-1' value cannot be used"),
+        reports[0].contains("'resume-song-1' value 'abc' cannot be used"),
         "{:?}",
         reports[0]
     );
@@ -1908,7 +1908,7 @@ fn from_text_reports_each_unusable_line_and_still_loads_the_others() {
     );
     assert!(reports[2].contains("line 4"), "{:?}", reports[2]);
     assert!(
-        reports[2].contains("'volume' value cannot be used"),
+        reports[2].contains("'volume' value 'abc' cannot be used"),
         "{:?}",
         reports[2]
     );
@@ -1928,7 +1928,7 @@ fn from_text_reports_each_unusable_line_and_still_loads_the_others() {
     assert!(reports[4].contains("line 7"), "{:?}", reports[4]);
     assert!(reports[5].contains("line 8"), "{:?}", reports[5]);
     assert!(
-        reports[5].contains("'eq_preset' value cannot be used"),
+        reports[5].contains("'eq_preset' value 'nope' cannot be used"),
         "{:?}",
         reports[5]
     );
@@ -1949,7 +1949,7 @@ fn a_malformed_duplicate_keeps_the_earlier_value_and_reports_the_skip() {
     assert_eq!(reports.len(), 1, "{reports:?}");
     assert!(reports[0].contains("line 2"), "{:?}", reports[0]);
     assert!(
-        reports[0].contains("'repeat' value cannot be used"),
+        reports[0].contains("'repeat' value 'yes' cannot be used"),
         "{:?}",
         reports[0]
     );
@@ -2080,6 +2080,30 @@ fn from_text_escapes_terminal_control_characters_in_reports() {
         reports.iter().all(|report| report.contains("\\u{1b}")),
         "each report must name the escaped escape: {reports:?}"
     );
+}
+
+// The unusable-value report names the offending value as well as the key, so
+// a hand-editor can see what was ignored; the value is escaped and cut to the
+// report's echo limit like every other settings-file text, because it can
+// carry a terminal escape or a bloated paste.
+#[test]
+fn from_text_echoes_and_bounds_the_unusable_value() {
+    let (loaded, reports) = Settings::from_text_with_reports("volume=\u{1b}[31mloud\n");
+    assert_eq!(loaded.volume, Settings::default().volume);
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    assert!(
+        reports[0].contains("'volume' value '\\u{1b}[31mloud' cannot be used"),
+        "{:?}",
+        reports[0]
+    );
+    assert!(!reports[0].contains('\u{1b}'), "{:?}", reports[0]);
+
+    let long = "z".repeat(200);
+    let (loaded, reports) = Settings::from_text_with_reports(&format!("user_playlist={long}\n"));
+    assert!(loaded.saved_playlists.is_empty());
+    assert_eq!(reports.len(), 1, "{reports:?}");
+    assert!(!reports[0].contains(&long), "{:?}", reports[0]);
+    assert!(reports[0].contains('…'), "{:?}", reports[0]);
 }
 
 // The player's own file parses without a report: a report on it would be

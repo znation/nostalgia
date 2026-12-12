@@ -30,19 +30,19 @@ pub(super) struct Reports {
 
 impl Reports {
     /// Record a line's outcome: `applied` costs no report, while a skipped
-    /// line is reported against its `number` and `key`.
-    pub(super) fn applied(&mut self, applied: bool, number: usize, key: &str) {
+    /// line is reported against its `number`, `key`, and echoed `value`.
+    pub(super) fn applied(&mut self, applied: bool, number: usize, key: &str, value: &str) {
         if !applied {
             self.damaged = true;
         }
-        self.push((!applied).then(|| unusable_value_report(number, key)));
+        self.push((!applied).then(|| unusable_value_report(number, key, value)));
     }
 
     /// Record a recognized key whose value cannot be used, so the setting
     /// keeps the value it already had.
-    pub(super) fn unusable(&mut self, number: usize, key: &str) {
+    pub(super) fn unusable(&mut self, number: usize, key: &str, value: &str) {
         self.damaged = true;
-        self.push(Some(unusable_value_report(number, key)));
+        self.push(Some(unusable_value_report(number, key, value)));
     }
 
     /// Record a `key-<action>` row's outcome: `Ok` costs no report, while a
@@ -135,16 +135,17 @@ pub(super) fn unknown_key_report(number: usize, key: &str) -> String {
 
 /// The report for a recognized key whose value cannot be used (a malformed
 /// number, boolean, word, position, band index, preset name, or line shape):
-/// names the line number and the key, and says the line is skipped, so the
-/// setting keeps the value it already had — its default, or the value an
-/// earlier line of the same file set. The key is escaped like a line echo:
-/// an `eq_band_` family key keeps the file's own text, so it is not all
-/// constant.
-pub(super) fn unusable_value_report(number: usize, key: &str) -> String {
+/// names the line number, the key, and the offending value, and says the line
+/// is skipped, so the setting keeps the value it already had — its default, or
+/// the value an earlier line of the same file set. The key and value are
+/// escaped and bounded like a line echo: an `eq_band_` family key keeps the
+/// file's own text, and a value can be a long id list or a stray paste, so
+/// neither is all constant or necessarily short.
+pub(super) fn unusable_value_report(number: usize, key: &str, value: &str) -> String {
+    let (key, value) = (echo_bounded(key), echo_bounded(value));
     format!(
-        "ignoring settings line {number}: the '{}' value cannot be used, \
-         so that setting keeps the value it already had; the other settings lines still load",
-        echo_bounded(key),
+        "ignoring settings line {number}: the '{key}' value '{value}' cannot be used, \
+         so that setting keeps the value it already had; the other settings lines still load"
     )
 }
 
