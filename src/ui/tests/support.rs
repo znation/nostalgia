@@ -1528,3 +1528,47 @@ pub(super) fn root_view_draws(player: &WinampPlayer, fragment: &str) -> bool {
         .texts()
         .any(|text| text.contains(fragment))
 }
+
+/// A signed-in player showing the saved list `name`'s songs over `stub`: the
+/// list stores `ids` and records remote playlist `remote_id`, the showing rows
+/// are `Song` `song-0`, `song-1`, … in stored order, and `saved` is the row to
+/// select before the Delete.
+pub(super) fn signed_in_player_showing_a_saved_lists_songs(
+    stub: StubTransport,
+    name: &str,
+    ids: &[&str],
+    remote_id: &str,
+    saved: usize,
+) -> (WinampPlayer, StubTransport) {
+    let (mut player, _state, stub) = signed_in_player_with(stub);
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: name.to_string(),
+        song_ids: ids.iter().map(|id| (*id).to_string()).collect(),
+    }];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([(name.to_string(), remote_id.to_string())]);
+    player.songs_origin = SongsOrigin::UserPlaylist(name.to_string());
+    player.current_view = CurrentView::Songs;
+    let _ = update(&mut player, Message::SongsLoaded(numbered_songs(ids.len())));
+    let epoch = player.songs.epoch;
+    let _ = update(
+        &mut player,
+        Message::SelectRow {
+            epoch,
+            index: saved,
+        },
+    );
+    (player, stub)
+}
+
+/// A signed-in player with `stub` as its REST transport, plus the handle.
+pub(super) fn signed_in_player_with(
+    stub: StubTransport,
+) -> (WinampPlayer, Arc<Mutex<AppState>>, StubTransport) {
+    let state = Arc::new(Mutex::new(AppState::default()));
+    let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
+    service
+        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
+        .expect("the stub sign-in must store its session");
+    (WinampPlayer::new(state.clone(), service), state, stub)
+}

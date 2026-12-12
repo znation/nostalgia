@@ -90,6 +90,7 @@ mod saved_list_open_tests;
 mod saved_list_order_tests;
 mod saved_list_persist_tests;
 mod saved_list_rename_tests;
+mod saved_list_song_removal_tests;
 mod screen_tests;
 mod scroll_tests;
 mod search_tests;
