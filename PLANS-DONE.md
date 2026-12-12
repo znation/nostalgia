@@ -5,6 +5,82 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the REST playlist-write tests out of `src/apple_music/rest/tests/library.rs` into a focused `playlist_writes.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/apple_music/rest/tests/library.rs` (1,690 lines) mixes the REST client's read
+mapping and caching with the four playlist mutations it also sends. The write tests share one
+subject — the request `create_playlist`, `add_playlist_tracks`, `delete_playlist`, and
+`rename_playlist` put on the wire, and the create reply's id parse — so move that tail block
+verbatim into a sibling `playlist_writes.rs`. No production code and no test-body changes.
+
+**Ground truth verified this run.** The block is contiguous and runs to the end of the file. It
+starts at the comment "// The create-playlist write is the client's one POST: …" immediately
+after the closing brace of `blank_song_id_is_an_error`, and ends with
+`parse_created_playlist_id_reports_a_parse_failure`'s closing brace (the file's last line). It
+holds these eighteen tests in source order:
+`create_playlist_posts_the_name_and_ids_to_the_library_playlists_endpoint`,
+`create_playlist_body_carries_the_name_and_the_ids_in_order`,
+`create_playlist_reports_an_auth_failure_without_retrying`,
+`create_playlist_surfaces_a_transport_failure_verbatim`,
+`add_playlist_tracks_body_carries_the_ids_in_order`,
+`add_playlist_tracks_posts_to_the_encoded_playlist_tracks_endpoint`,
+`add_playlist_tracks_reports_an_auth_failure_without_retrying`,
+`add_playlist_tracks_surfaces_a_transport_failure_verbatim`,
+`delete_playlist_deletes_the_encoded_library_playlist_endpoint`,
+`delete_playlist_reports_an_auth_failure_without_retrying`,
+`delete_playlist_surfaces_a_transport_failure_verbatim`,
+`rename_playlist_body_carries_only_the_name_attribute`,
+`rename_playlist_patches_the_encoded_library_playlist_endpoint`,
+`rename_playlist_reports_an_auth_failure_without_retrying`,
+`rename_playlist_surfaces_a_transport_failure_verbatim`,
+`parse_created_playlist_id_reads_the_created_playlists_id`,
+`parse_created_playlist_id_refuses_replies_without_a_playlist_id`, and
+`parse_created_playlist_id_reports_a_parse_failure`.
+The block declares no helper and no local `use`; it calls `StubTransport`, `library_over`,
+`rest_session`, `parse_created_playlist_id`, and `crate::music_error::AppleMusicErrorKind::Auth`,
+and `use super::*;` in the parent `tests` module already supplies the first four. The tests that
+stay behind keep their own helpers (`error_over`, `transport_error_over`, `GatedSongsTransport`)
+above the cut.
+
+**Approach and files.**
+
+- `src/apple_music/rest/tests/library.rs`: cut from that comment through the end of the file; the
+  file keeps its read, paging, cache, and transport tests and ends after `blank_song_id_is_an_error`.
+- New `src/apple_music/rest/tests/playlist_writes.rs`: a one-line `//!` doc naming the subject,
+  then `use super::*;`, then the block verbatim with every comment and `#[test]`.
+- `src/apple_music/rest/tests/mod.rs`: register `mod playlist_writes;` between `mod paging;` and
+  `mod recently_added;`.
+- `docs/invariants.md`: retarget the ten pinned-by bullets that name a moved test from
+  `(in `src/apple_music/rest/tests/library.rs`)` to
+  `(in `src/apple_music/rest/tests/playlist_writes.rs`)`: the four `add_playlist_tracks_*` bullets,
+  the three `parse_created_playlist_id_*` bullets, and the three `delete_playlist_*` bullets.
+  `create_playlist_*` and `rename_playlist_*` have no pinned-by bullet, and no prose sentence in
+  the file names the module path.
+
+**Acceptance criteria.**
+
+- `src/apple_music/rest/tests/library.rs` defines none of the eighteen listed tests and ends after
+  `blank_song_id_is_an_error`; `src/apple_music/rest/tests/playlist_writes.rs` defines all
+  eighteen with their comments, `#[test]` attributes, inputs, and assertions unchanged.
+- Test discovery lists them under `apple_music::rest::tests::playlist_writes`;
+  `make test-one TEST=playlist_writes` runs and passes them; `make check` exits 0.
+- The wire contracts the tests pin still hold: a create posts the name and ids in saved order to
+  `/me/library/playlists`; an add-tracks posts to the encoded playlist-tracks endpoint; a delete
+  sends one `DELETE` and a rename one `PATCH` to the encoded playlist path; and an auth failure is
+  not retried.
+- Every pinned-by bullet naming a moved test in `docs/invariants.md` cites
+  `src/apple_music/rest/tests/playlist_writes.rs`, so
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- Production code, `docs/usage.md`, other test modules, and screenshots are unchanged.
+
+**Dedupe and scope.** grep over PLANS.md `## Planned`, PLANS-DONE.md, and the pending plans finds
+no entry covering `src/apple_music/rest/tests/library.rs`; the pending song-resolution plan splits
+`src/apple_music/tests/browse_rest.rs`, a different file. Out of scope: production code, the
+read and caching tests that stay, and any assertion or wording change.
+
+**Size.** Eighteen adjacent tests plus their comments (about 330 lines) moved verbatim, one module
+registration and ten documentation retargets — no production code and no test logic.
+
 ### Move the song-id lookup and batch-resolution tests out of `src/apple_music/tests/browse_rest.rs` into a focused `song_resolution.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/apple_music/tests/browse_rest.rs` (1,712 lines) mixes the signed-in REST browse

@@ -47,6 +47,7 @@ fn transport_error_over<T>(
 
 mod library;
 mod paging;
+mod playlist_writes;
 mod recently_added;
 mod recently_played;
 mod song_attributes;
