@@ -256,6 +256,16 @@ pub enum Command {
     /// switches view, and is a no-op off `Artists`, with no selected row, with
     /// an unknown name, or when the artist fetch fails or returns no songs.
     AddArtistToList(String),
+    /// Append every stored song id of the selected saved list, in stored order,
+    /// to the saved list whose stored name matches the given name ignoring
+    /// ASCII case, through the same bulk append core the `ADD TO LIST` panel's
+    /// `Save` uses: the local append plus one mirrored Apple Music append when
+    /// signed in. The source is the selected `Playlists` row, so it never opens
+    /// the panel or switches view and is a no-op off `Playlists`, on a library
+    /// playlist row, with no selected row, for a source list storing no ids,
+    /// or with an unknown name. It schedules no fetch and changes no view,
+    /// selection, showing rows, or playback.
+    AddListToList(String),
     /// Append every song of the selected genre, year, or composer row on the
     /// showing group level to the saved list whose stored name matches the
     /// given name ignoring ASCII case, through the same bulk append core the

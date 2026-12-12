@@ -248,6 +248,12 @@ pub fn add_artist_to_list_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--add-artist-to-list", "saved list name", value)
 }
 
+/// The two-line error printed for `--add-list-to-list` without a usable saved
+/// list name, in the shared free-text rule's wording.
+pub fn add_list_to_list_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--add-list-to-list", "saved list name", value)
+}
+
 /// The two-line error printed for `--add-group-to-list` without a usable saved
 /// list name, in the shared free-text rule's wording.
 pub fn add_group_to_list_argument_text(value: &Option<String>) -> String {

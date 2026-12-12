@@ -1105,6 +1105,17 @@ pub(crate) enum Message {
     // selection, and settings are untouched; the shared persist sweep stores
     // the changed saved list.
     AddAllToListRemote(String),
+    // A remote-control add-list-to-list command: appends the selected saved
+    // list's stored song ids, in stored order, to the saved list whose stored
+    // name matches the given name ignoring ASCII case, through the same bulk
+    // append core the `ADD TO LIST` panel's `Save` uses after it finds the
+    // list — the local append plus one mirrored Apple Music append when signed
+    // in. It never opens the panel and makes no fetch; it is a no-op off
+    // `Playlists`, on a library playlist row, with no selected row, for a
+    // source list storing no ids, or with an unknown name. The view,
+    // selection, showing rows, and playback are untouched; the shared persist
+    // sweep stores the changed saved list.
+    AddListToListRemote(String),
     // A remote-control add-current-to-list command: appends the current track
     // (`AppState::current_track`, playing, paused, or restored stopped) to the
     // saved list whose stored name matches the given name ignoring ASCII case,

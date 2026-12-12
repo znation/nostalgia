@@ -207,6 +207,14 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
     }
     if let Some(result) = remainder_argument(
         trimmed,
+        "add-list-to-list",
+        "saved list name",
+        Command::AddListToList,
+    ) {
+        return result;
+    }
+    if let Some(result) = remainder_argument(
+        trimmed,
         "add-group-to-list",
         "saved list name",
         Command::AddGroupToList,

@@ -132,6 +132,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--add-all-to-list" => return add_all_to_list_action(&first, args),
         "--add-album-to-list" => return add_album_to_list_action(&first, args),
         "--add-artist-to-list" => return add_artist_to_list_action(&first, args),
+        "--add-list-to-list" => return add_list_to_list_action(&first, args),
         "--add-group-to-list" => return add_group_to_list_action(&first, args),
         "--rename-list" => return rename_list_action(&first, args),
         "--search" | "--catalog-search" => return search_action(&first, args),
@@ -668,6 +669,23 @@ fn add_group_to_list_action(flag: &str, args: impl Iterator<Item = OsString>) ->
         args,
         CliAction::AddGroupToListArgument,
         Command::AddGroupToList,
+    )
+}
+
+/// Parses `--add-list-to-list`, the CLI route to the browse context menu's
+/// `Add list to list` row: it reads one non-blank saved list name with no
+/// control character, trims its surrounding whitespace, and builds the
+/// selected-list append command. The argument rules are
+/// [`add_artist_to_list_action`]'s; only the command differs, so a missing,
+/// whitespace-only, or control-character-bearing value is
+/// [`CliAction::AddListToListArgument`] and an argument after the name is the
+/// same extra-argument error every flag reports.
+fn add_list_to_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(
+        flag,
+        args,
+        CliAction::AddListToListArgument,
+        Command::AddListToList,
     )
 }
 

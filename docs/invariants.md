@@ -5534,6 +5534,21 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   falls back to the playing track. It opens no panel (the `ADD TO LIST` panel stays closed), changes
   no view, selection, playback, or setting, and a refused remote name changes no list and sends no
   Apple Music request.
+  no view, selection, playback, or setting, and a refused remote name changes no list and sends no
+  Apple Music request.
+- `add_list_to_list` (a remote-control `add-list-to-list` command) appends every stored song id of the
+  selected `Playlists` saved list, in stored order, to the saved list whose stored name matches the given
+  name ignoring ASCII case. It resolves the source through the same private `selected_saved_list` the
+  context menu's `Add list to list` opener uses and clones its ids before appending through the same private
+  `append_songs_at` core `add_to_list_submitted` uses after it finds the list: the ids append last in stored
+  order, a duplicate appends a second copy, a target named the same as the source gains the cloned ids after
+  its existing ones, the Playlists sentinel row's count follows once, and a signed-in list with a recorded
+  Apple Music id schedules the same one `append_songs_into` request carrying every appended id. It is a
+  no-op off `Playlists`, on a library playlist row, with no selected row, for a source list storing no ids,
+  or with an unknown name; it schedules no fetch. It opens no panel (the `ADD TO LIST` panel stays closed),
+  changes no view, selection, showing rows, or playback, and a refused remote name changes no list and sends
+  no Apple Music request. Pinned by the remote `add_list_to_list` tests in
+  `src/ui/tests/add_to_list_tests.rs`.
 - `add_group_to_list` (a remote-control `add-group-to-list` command) appends every song id of the
   selected `Genres`, `Years`, or `Composers` row, in the group's stored order, to the saved list
   whose stored name matches the given name ignoring ASCII case. It resolves the row through the
@@ -5860,6 +5875,10 @@ playlist_songs, show_group_songs}, switch_view}`,
 - `add_all_to_list_remote_keeps_a_duplicate_and_the_showing_order` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_all_to_list_remote_is_a_noop_for_unknown_names_other_views_and_empty_lists` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_all_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_list_to_list_remote_appends_every_source_id_with_the_panel_closed` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_list_to_list_remote_keeps_a_duplicate_and_appends_a_self_target_after_itself` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_list_to_list_remote_schedules_one_bulk_append_and_none_signed_out` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_list_to_list_remote_is_a_noop_off_playlists_on_a_library_row_with_no_selection_an_empty_source_or_an_unknown_target` (in `src/ui/tests/add_to_list_tests.rs`)
 - `a_remote_album_append_fetches_the_selected_album_without_changing_the_view` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_remote_album_append_is_a_no_op_off_the_album_levels_with_no_row_or_an_unknown_name` (in `src/ui/tests/browse_context_tests.rs`)
 - `an_album_append_remote_reply_appends_every_album_id_in_order` (in `src/ui/tests/save_list_tests.rs`)
@@ -6690,7 +6709,23 @@ sign-in, or sign-out during the fetch change nothing. `--add-artist-to-list` tak
 one non-blank saved list name with surrounding whitespace trimmed and no control character (matching
 `parse_line` and the handler): a missing or whitespace-only value, a value containing a control
 character, or a value followed by an extra argument exits with status 2 before the socket is
-resolved. The `add-group-to-list` command carries a saved list's name the same way: `parse_line`
+resolved. The `add-list-to-list` command carries a saved list's name the same way: `parse_line`
+takes the whole trimmed remainder, so a name's spaces and punctuation survive, while a bare or blank
+`add-list-to-list`, or a name containing a control character, is refused with
+`add-list-to-list needs a saved list name` / `add-list-to-list takes a saved list name with no
+control characters`. Its wire line is `add-list-to-list <name>` and it maps to
+`Message::AddListToListRemote(name)`, whose handler `handlers::save_list::add_list_to_list` resolves
+the source through `selected_saved_list`, clones its stored ids, and appends them through the same
+`append_songs_at` core the panel's bulk `Save` uses, so a duplicate id adds another copy, a
+self-target appends after its existing ids, a signed-in mirrored target sends one Apple Music append
+carrying every id, the source and every other saved list are unchanged, and the target's Playlists
+row count follows. It opens no panel and changes no view, selection, showing rows, playback, or
+setting, schedules no fetch, and off `Playlists`, on a library row, with no selected row, for an
+empty source, and with an unknown name changes nothing. `--add-list-to-list` takes one non-blank
+saved list name with surrounding whitespace trimmed and no control character (matching `parse_line`
+and the handler): a missing or whitespace-only value, a value containing a control character, or a
+value followed by an extra argument exits with status 2 before the socket is resolved. The
+`add-group-to-list` command carries a saved list's name the same way: `parse_line`
 takes the whole trimmed remainder, so a name's spaces and punctuation survive, while a bare or blank
 `add-group-to-list`, or a name containing a control character, is refused with
 `add-group-to-list needs a saved list name` / `add-group-to-list takes a saved list name with no

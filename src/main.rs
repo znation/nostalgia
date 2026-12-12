@@ -195,6 +195,10 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::add_artist_to_list_argument_text(&value));
             std::process::exit(2);
         }
+        cli::CliAction::AddListToListArgument(value) => {
+            eprintln!("{}", cli::add_list_to_list_argument_text(&value));
+            std::process::exit(2);
+        }
         cli::CliAction::AddGroupToListArgument(value) => {
             eprintln!("{}", cli::add_group_to_list_argument_text(&value));
             std::process::exit(2);

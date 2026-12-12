@@ -319,6 +319,35 @@ pub(in crate::ui) fn add_all_to_list(player: &mut WinampPlayer, name: &str) -> T
     append_songs_at(player, index, song_ids)
 }
 
+/// A remote-control `add-list-to-list` command: append the selected saved
+/// list's stored song ids, in stored order, to the saved list whose stored
+/// name matches `name` ignoring ASCII case, through the same
+/// [`append_songs_at`] core the `ADD TO LIST` panel's bulk `Save` uses,
+/// including its one mirrored Apple Music append. The source is resolved by
+/// [`selected_saved_list`] and cloned before the append, so a target named the
+/// same as the source gains its ids after its existing ones. It is a no-op off
+/// `Playlists`, on a library playlist row, with no selected row, for a source
+/// list storing no ids, or for an unknown target name; no fetch is involved.
+/// The panel and view are left untouched (the panel stays closed), and it
+/// changes no view, selection, showing rows, or playback.
+pub(in crate::ui) fn add_list_to_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
+    let Some((index, _name)) = selected_saved_list(player) else {
+        return Task::none();
+    };
+    let Some(song_ids) = player
+        .saved_playlists
+        .get(index)
+        .map(|list| list.song_ids.clone())
+        .filter(|ids| !ids.is_empty())
+    else {
+        return Task::none();
+    };
+    let Some(target) = saved_playlist_index(player, name) else {
+        return Task::none();
+    };
+    append_songs_at(player, target, song_ids)
+}
+
 /// A remote-control `add-group-to-list` command: append the selected genre,
 /// year, or composer group's already-loaded song ids, in their stored order,
 /// to the saved list whose stored name matches `name` ignoring ASCII case,

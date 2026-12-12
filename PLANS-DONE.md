@@ -5,6 +5,136 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Append the selected saved list's songs to a named saved list from the command line with `--add-list-to-list <name>` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** A saved list's `Playlists` row offers `Add list to list`, which opens
+the `ADD TO LIST` panel carrying that list's stored ids, and the other append
+routes (album, artist, and the planned group route) also have a direct remote
+flag. Add `--add-list-to-list <name>`, with the wire command
+`add-list-to-list <name>`, that appends every stored song id of the **selected**
+saved list (the source) in stored order to the saved list whose stored name
+matches `<name>` ignoring ASCII case (the target), without opening the `ADD TO
+LIST` panel, switching view, changing the selection or showing rows, or
+starting playback. No fetch is involved: both lists' ids are already in memory.
+
+**Approach.** This is the remote twin of the landed `Add list to list` row,
+using the row's source resolver and the append core its panel submit uses.
+
+- `src/ui/handlers/save_list/append.rs`: add
+  `pub(in crate::ui) fn add_list_to_list(player: &mut WinampPlayer, name: &str)
+  -> Task<Message>` beside `add_all_to_list`. Resolve the selected Playlists row
+  through `selected_saved_list`, clone that saved list's `song_ids` in stored
+  order, and return `Task::none()` when the helper yields nothing or the source
+  stores no ids. Resolve the target through `saved_playlist_index(player, name)`
+  and push the cloned ids through the private `append_songs_at` core
+  `add_to_list_submitted` uses, so a duplicate adds a copy, the target's
+  Playlists sentinel count follows once, and a signed-in mirrored target gets
+  one bulk Apple Music append. Cloning the source before the append makes a
+  target named the same as the source append its own ids after its existing
+  ones, like the panel route. No panel, fetch, view switch, or session check
+  beyond the append's own mirroring. The `mod.rs` re-export
+  `pub(in crate::ui) use self::append::*;` already exposes it.
+- `src/ui/message.rs`: add `AddListToListRemote(String)` beside
+  `AddAllToListRemote`, documented as the direct selected-list append above —
+  never opening the panel, no fetch, no view/selection/playback change, and a
+  no-op off `Playlists`, on a library playlist row, with no selected row, for a
+  source list storing no ids, or for an unknown target name.
+- `src/ui/mod.rs`: dispatch `Message::AddListToListRemote(name)` to
+  `handlers::save_list::add_list_to_list(player, &name)`.
+- `src/ipc/protocol/mod.rs`: add `Command::AddListToList(String)` after
+  `AddArtistToList`, with the same doc style; `parse.rs`: a
+  `remainder_argument(trimmed, "add-list-to-list", "saved list name",
+  Command::AddListToList)` arm beside `add-artist-to-list` (the whole trimmed
+  remainder is the target name, so spaces and punctuation survive); `line.rs`: a
+  `format!("add-list-to-list {name}")` arm; `dispatch.rs`: map to
+  `Message::AddListToListRemote(name.clone())`.
+- CLI: `src/cli/mod.rs` gains `CliAction::AddListToListArgument(Option<String>)`
+  beside `AddArtistToListArgument`; `src/cli/parse.rs` gains the
+  `"--add-list-to-list" => return add_list_to_list_action(&first, args)` arm and
+  an `add_list_to_list_action` helper built on `free_text_action` (the shape of
+  `add_artist_to_list_action`); `src/cli/errors.rs` gains
+  `add_list_to_list_argument_text` via `free_text_argument_text`;
+  `src/cli/help.rs` lists `--add-list-to-list <name>` after
+  `--add-artist-to-list <name>`; `src/main.rs` prints the new argument text and
+  exits 2 on the argument-error branch; `README.md`'s Usage flag list gains the
+  flag beside the other add commands.
+- Tests. `src/cli/tests.rs`: add `add_list_to_list_takes_one_non_blank_name` and
+  `add_list_to_list_argument_text_names_the_rule_and_the_typed_value` modeled on
+  the `add_artist_to_list_*` pair, plus a `--add-list-to-list` row in
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`.
+  `src/ipc/tests.rs`: add the command to
+  `every_command_parses_back_from_its_wire_line` and
+  `each_command_maps_to_its_player_message`, a wire-parse test like
+  `an_add_artist_to_list_line_without_a_name_is_refused` (spaces survive, bare,
+  blank, control-character, and unknown-suffix refusals), and an `ok`-echo entry
+  in `an_accepted_reply_is_not_a_refusal`. `src/ui/tests/add_to_list_tests.rs`:
+  reuse `add_list_to_list_player`, select its source sentinel row, and add
+  `add_list_to_list_remote_appends_every_source_id_with_the_panel_closed` —
+  assert the target keeps its earlier id and gains the source ids in stored
+  order, the source and another saved list are unchanged, the target's sentinel
+  count follows, the panel stays closed, and the view, selection, showing rows,
+  shared `Songs` list, and playback are unchanged; add a duplicate/casing case,
+  a self-target case, a signed-in case asserting one mirrored bulk append
+  carrying every id, and no-op cases off `Playlists`, on a library row, with no
+  selection, for an empty source, and for an unknown target.
+- Docs. `docs/usage.md`: add `--add-list-to-list <name>` to the Remote control
+  flag list and a sentence beside the `add-artist-to-list` paragraph describing
+  the selected-source/target-name rule, the direct append with no panel, and the
+  no-ops; add the free-text argument rule to the usage-error block beside
+  `--add-artist-to-list`. `docs/invariants.md` `## Saved playlists`: add an
+  `add_list_to_list` bullet beside `add_all_to_list` naming
+  `selected_saved_list`, `append_songs_at`, and the new tests; extend
+  `## Command line` beside `add-artist-to-list` with the wire/CLI paragraph.
+
+**Acceptance criteria.**
+
+- With `Playlists` showing and the saved list `Source` (`["song-a", "song-b"]`)
+  selected, a remote `add-list-to-list target` appends those ids last, in stored
+  order, to the saved list `Target` (`["song-d"]`), which becomes
+  `["song-d", "song-a", "song-b"]`; the match ignores ASCII case, the source
+  and every other saved list are unchanged, and the target's Playlists row count
+  follows. A target that already stores `song-a` gains another copy, and naming
+  the source itself appends its ids after its existing ones.
+- A signed-in target with a recorded Apple Music id schedules exactly one bulk
+  append carrying every source id; a signed-out player or an unmirrored target
+  schedules none.
+- The command opens no panel: `add_to_list_open` stays false, and the showing
+  view, selected row, showing rows, shared `Songs` list, and playback are
+  unchanged by a successful append.
+- Off `Playlists`, on a library playlist row, with no selected row, for a source
+  list storing no ids, or with a name no saved list carries, the command changes
+  no list and schedules nothing; no fetch or Apple Music query is made in any
+  case.
+- The wire line `add-list-to-list Target List` parses to
+  `Command::AddListToList("Target List")` and dispatches
+  `Message::AddListToListRemote("Target List")`; a bare, blank, or
+  control-character-bearing argument is refused with
+  `add-list-to-list needs a saved list name` / `add-list-to-list takes a saved
+  list name with no control characters`.
+- `nostalgia --add-list-to-list "  Target  "` sends the trimmed name and exits 0
+  against a running player; a missing, whitespace-only,
+  control-character-bearing, or extra argument prints the two-line
+  `--add-list-to-list` error and exits 2 before contacting the player.
+- `--help`, `README.md`, and `docs/usage.md` name
+  `--add-list-to-list <name>`, and the `src/repo_hygiene.rs` guards that compare
+  help flags to README and `docs/usage.md` flags pass.
+- `make check` exits 0 with clippy's `-D warnings` clean.
+
+**Dedupe and scope.** Grepped `src`, `docs`, `README.md`, `PLANS.md`,
+`PLANS-DONE.md`, `BUGS.md`, and `BUGS-FIXED.md` for `add-list-to-list`,
+`AddListToListRemote`, and `add_list_to_list`: the only matches are the landed
+context-menu row's action, message, opener, and tests; its done entry explicitly
+lists a remote `--add-list-to-list` flag as out of scope. No Planned or pending
+entry adds it (the pending group plan adds `--add-group-to-list`, a different
+route). Out of scope: using a library playlist as the source (read-only and
+needs its fetch), a two-argument source-and-target form, and changing the
+context-menu row or its panel flow.
+
+**Size.** One in-memory handler beside `add_all_to_list`, one message and its
+dispatch, one wire command across three small match tables, one CLI flag with
+its error text, three test files' additions, and three documentation files —
+no new dependency, no fetch, and no UI change.
+
 ### Set or clear the track-name format from the command line with `--set-title-format <format>` and `--clear-title-format` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** The Preferences panel's title-format box is the only way to change

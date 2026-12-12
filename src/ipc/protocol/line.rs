@@ -75,6 +75,7 @@ impl Command {
             Self::AddAllToList(name) => format!("add-all-to-list {name}"),
             Self::AddAlbumToList(name) => format!("add-album-to-list {name}"),
             Self::AddArtistToList(name) => format!("add-artist-to-list {name}"),
+            Self::AddListToList(name) => format!("add-list-to-list {name}"),
             Self::AddGroupToList(name) => format!("add-group-to-list {name}"),
             Self::RenameList(name) => format!("rename-list {name}"),
             Self::Search(query) => format!("search {query}"),

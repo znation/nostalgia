@@ -94,6 +94,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::AddAllToList("Morning Drive".to_string()),
         Command::AddAlbumToList("Morning Drive".to_string()),
         Command::AddArtistToList("Morning Drive".to_string()),
+        Command::AddListToList("Morning Drive".to_string()),
         Command::AddGroupToList("Morning Drive".to_string()),
         Command::RenameList("Evening Drive".to_string()),
         Command::Search("echo".to_string()),
@@ -408,6 +409,11 @@ fn each_command_maps_to_its_player_message() {
     match Command::AddArtistToList(name.clone()).message() {
         Message::AddArtistToListRemote(selected) => assert_eq!(selected, name),
         other => panic!("add-artist-to-list mapped to {other:?}"),
+    }
+    let name = "Morning Drive".to_string();
+    match Command::AddListToList(name.clone()).message() {
+        Message::AddListToListRemote(selected) => assert_eq!(selected, name),
+        other => panic!("add-list-to-list mapped to {other:?}"),
     }
     let name = "Morning Drive".to_string();
     match Command::AddGroupToList(name.clone()).message() {
@@ -1369,6 +1375,43 @@ fn an_add_artist_to_list_line_without_a_name_is_refused() {
         Err("unknown command \"add-artist-to-listx\"".to_string())
     );
 }
+// `add-list-to-list` likewise treats the whole trimmed remainder as the saved
+// list's name: a bare or blank one is refused rather than appending nothing,
+// and a control character would split the line.
+#[test]
+fn an_add_list_to_list_line_without_a_name_is_refused() {
+    for line in [
+        "add-list-to-list",
+        "add-list-to-list   ",
+        "add-list-to-list\t\r\n",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-list-to-list needs a saved list name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "add-list-to-list Morning\tDrive",
+        "add-list-to-list Morning\rDrive",
+        "add-list-to-list Morning\u{7f}Drive",
+        "add-list-to-list Morning\0Drive",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-list-to-list takes a saved list name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  add-list-to-list  Morning Drive? \n"),
+        Ok(Command::AddListToList("Morning Drive?".to_string()))
+    );
+    assert_eq!(
+        parse_line("add-list-to-listx"),
+        Err("unknown command \"add-list-to-listx\"".to_string())
+    );
+}
 // `add-group-to-list` takes the whole remainder as the saved list's name,
 // trimmed, exactly like `add-artist-to-list`; a bare or blank one is refused
 // rather than appending nothing, and a control character would split the line.
@@ -1995,6 +2038,13 @@ fn an_accepted_reply_is_not_a_refusal() {
         refusal(
             "ok add-artist-to-list Morning Drive\n",
             &Command::AddArtistToList("Morning Drive".to_string())
+        ),
+        None
+    );
+    assert_eq!(
+        refusal(
+            "ok add-list-to-list Morning Drive\n",
+            &Command::AddListToList("Morning Drive".to_string())
         ),
         None
     );

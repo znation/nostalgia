@@ -653,6 +653,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             handlers::save_list::add_selected_to_list(player, &name)
         }
         Message::AddAllToListRemote(name) => handlers::save_list::add_all_to_list(player, &name),
+        Message::AddListToListRemote(name) => handlers::save_list::add_list_to_list(player, &name),
         Message::AddCurrentToListRemote(name) => {
             handlers::save_list::add_current_to_list(player, &name)
         }
