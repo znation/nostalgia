@@ -7421,6 +7421,7 @@ same list/Shuffle/Repeat rules as Next, and the no-next-song case reuses `handle
 - `a_successful_play_resets_the_failed_fetch_count` (in `src/audio/tests/worker.rs`)
 - `a_device_switch_whose_preview_redownload_fails_reports_the_selection_as_ended` (in `src/audio/tests/worker.rs`)
 - `a_superseded_queued_play_is_never_downloaded` (in `src/audio/tests/worker.rs`)
+- `a_play_superseded_by_a_queued_stop_is_never_downloaded` (in `src/audio/tests/worker.rs`)
 - `a_preview_superseded_during_its_download_is_not_installed` (in `src/audio/tests/worker.rs`)
 - `a_preview_superseded_by_stop_during_its_download_is_not_installed` (in `src/audio/tests/worker.rs`)
 - `rodio_player_reports_finished_only_after_its_appended_preview_drains` (in `src/audio/tests/worker.rs`)

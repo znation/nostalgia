@@ -625,20 +625,44 @@ fn spectrum_query_reports_none_when_nothing_is_loaded() {
 }
 
 // Stop drops the loaded player, so a later spectrum query cannot answer with
-// the stopped preview's bars.
+// the stopped preview's bars. Stop and the query are sent from inside the
+// first `create_player` call, once that player is recorded, so they arrive
+// after the Play installs it: queued ahead of the download, a Stop would
+// instead skip the Play before it ever installed a player (pinned by
+// `a_play_superseded_by_a_queued_stop_is_never_downloaded`), leaving this
+// test unable to see Stop drop anything.
 #[test]
 fn stop_removes_the_player_so_a_spectrum_query_reports_none() {
     let (sender, receiver) = mpsc::channel();
-    let (_, create_player) = recording_players_without_queue();
-    let fetch = |_url: &str| -> Result<(), AppleMusicError> { Ok(()) };
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
     let (reply, replies) = mpsc::channel();
+    let queued = Arc::new(Mutex::new(Some((
+        sender.clone(),
+        vec![Command::Stop, Command::Spectrum(reply)],
+    ))));
+    let create_player = move || {
+        let player = RecordingPlayer::default();
+        recorded.lock().unwrap().push(player.clone());
+        if let Some((sender, commands)) = queued.lock().unwrap().take() {
+            for command in commands {
+                sender.send(command).unwrap();
+            }
+        }
+        player
+    };
+    let fetch = |_url: &str| -> Result<(), AppleMusicError> { Ok(()) };
 
     sender.send(Command::Play("first".to_string())).unwrap();
-    sender.send(Command::Stop).unwrap();
-    sender.send(Command::Spectrum(reply)).unwrap();
     drop(sender);
     serve_commands(receiver, create_player, fetch);
 
+    let players = players.lock().unwrap();
+    assert_eq!(players.len(), 1, "the Play must install one player");
+    assert!(
+        players[0].stopped.load(Ordering::SeqCst),
+        "Stop must stop the installed player"
+    );
     assert_eq!(replies.recv().unwrap(), None);
 }
 
@@ -1713,5 +1737,35 @@ fn a_device_open_that_ends_without_a_result_reports_a_failure() {
     assert_eq!(
         opened,
         Err("the output-device open thread ended without a result".to_string())
+    );
+}
+
+// A queued Stop supersedes the Play before it just as a newer queued Play
+// does: the preview could only be dropped unheard, so fetching it would spend
+// a whole download on audio nobody hears and delay the Stop. The mid-download
+// test above pins the post-fetch Stop check; this pins the pre-fetch one, so
+// dropping `Stop` from `superseded_before_any_reply`'s scan fails here.
+#[test]
+fn a_play_superseded_by_a_queued_stop_is_never_downloaded() {
+    let (sender, receiver) = mpsc::channel();
+    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let (players, create_player) = recording_players_without_queue();
+    let seen = Arc::clone(&fetched);
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        seen.lock().unwrap().push(url.to_string());
+        Ok(())
+    };
+    sender.send(Command::Play("first".to_string())).unwrap();
+    sender.send(Command::Stop).unwrap();
+    drop(sender);
+    serve_commands(receiver, create_player, fetch);
+
+    assert!(
+        fetched.lock().unwrap().is_empty(),
+        "a Play superseded by a queued Stop must not be downloaded"
+    );
+    assert!(
+        players.lock().unwrap().is_empty(),
+        "a Play superseded by a queued Stop must not install a player"
     );
 }
