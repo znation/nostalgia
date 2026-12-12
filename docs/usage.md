@@ -843,7 +843,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--last-track`, `--back-10`, `--forward-10`, `--back`, `--reload-library`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
 `--eq-auto`, `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`,
-`--remove-selected`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
+`--remove-selected`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
 `--move-list-down`, `--move-selection-up`,
 `--move-selection-down`, `--open-selected`,
@@ -877,7 +877,11 @@ repeated song keeping the first, exactly like Delete, Ctrl+Shift+Delete, and the
 menu's `Remove duplicates`: one-shot and local, with no persisted setting of its own, and a no-op
 with no selection or duplicate, an empty, loading, or failed list, or any other view,
 `remove-selected` and `remove-duplicates` on a saved list's songs also shorten that list's stored
-ids like the menu row (Clear leaves every saved list's ids intact), `reverse-browse`/`randomize-browse` reverse or shuffle
+ids like the menu row (Clear leaves every saved list's ids intact), `play-next` queues the selected row on `Songs`,
+`All Songs`, or `Recently Played` exactly like the context menu's `Play next`, and running it again
+while that row is queued clears the queue: one-shot and local, changing no selection, view, or
+setting, never persisted, and a no-op with no selection, off those views, or on a loading or failed
+list, `reverse-browse`/`randomize-browse` reverse or shuffle
 the showing list's loaded rows exactly like Ctrl+R and Ctrl+Shift+R: one-shot and local, bumping
 only that list's epoch and clearing its selection, keeping the current view, the search state, the
 other lists, playback, and settings unchanged, and a no-op on a loading, failed, empty, or
@@ -1009,7 +1013,7 @@ spaces and punctuation, so a query with spaces must be one quoted argument.
 `jump-time`, `jump-file`, `about`, `bookmarks`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
 `autoscroll`, `eq-processing`, `eq-auto`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
-`last-track`, `back-10`, `forward-10`, `remove-selected`, `remove-all`, `remove-duplicates`, `reverse-browse`,
+`last-track`, `back-10`, `forward-10`, `remove-selected`, `play-next`, `remove-all`, `remove-duplicates`, `reverse-browse`,
 `randomize-browse`, `move-row-up`, `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
 `move-list-up`, `move-list-down`,
 `move-selection-up`, `move-selection-down`, `volume-up`, `volume-down`, `balance-left`,

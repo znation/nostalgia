@@ -1093,7 +1093,9 @@ missing list, a mismatched epoch, or an index with no row. The pending queue is
 `WinampPlayer::play_next: Option<PlayNext>`, binding the showing view, that song list's epoch, the
 row index, and the row's `Song::id`.
 `handlers::browse::context::play_next_matches_selection` reports whether all four still name the
-selected row, which the menu uses to label the row `Cancel play next`.
+selected row, which the menu uses to label the row `Cancel play next`. The remote-control
+`play-next` command maps to the same `Message::PlayNextSelected` and `play_next_selected` handler
+the menu row calls.
 `handlers::playback::stepping::take_play_next` consumes the queue and returns its `(epoch, index)`
 only while the view matches, the epoch matches the showing list, and the row at that index still
 carries the stored id; otherwise it drops the queue and returns `None`. `step_track` calls it on a
@@ -1116,7 +1118,8 @@ level.
 `PlayNext::current_index` is the one test for whether the queue still names a row in the showing
 list; `handlers::browse::context::{queued_row, play_next_matches_selection, play_next_selected,
 queue_play_next}` expose the queued row, capture and toggle the queue, and the Jump to File
-`Enqueue` handler writes through `queue_play_next`;
+`Enqueue` handler writes through `queue_play_next`; `Command::PlayNext.message` maps the
+remote-control `play-next` command to `Message::PlayNextSelected`;
 `views::browse_context::view_browse_context_overlay` receives the match flag from
 `screen::overlay::apply_overlays` and draws the label through `context_rows_for`;
 `screen::library::view_library` derives the row marker once per frame and threads it through
@@ -5303,7 +5306,13 @@ parse back from their wire lines, and map to `Message::ToggleSaveList` and
 while the shared Songs view shows a loaded, failed-free, non-empty list and does nothing
 otherwise, `save-preset` always opens, and both start with an empty name box, close every other
 transient panel, restore a shaded window first, and save nothing on open; an argument after
-either is refused by the same extra-argument check. The flag toggles `repeat`, `shuffle`, `stop-after-current`, `manual-advance`, and `always-on-top`
+either is refused by the same extra-argument check. The `play-next` command takes no argument,
+parses back from its wire line, and maps to `Message::PlayNextSelected`, which the update dispatch
+routes to `handlers::browse::context::play_next_selected` — the handler the row context menu's
+`Play next` row calls — so a remote press queues or clears the showing song list's selected row on
+`Songs`, `All Songs`, and `Recently Played`, changing no selection, view, playback, or setting,
+persisting nothing, and doing nothing with no selection, off those views, or on a loading or failed
+list; an argument after it is refused by the same extra-argument check. The flag toggles `repeat`, `shuffle`, `stop-after-current`, `manual-advance`, and `always-on-top`
 follow the same rule: each takes no argument, parses back from its wire line, and maps to
 `Message::ToggleRepeat`, `Message::ToggleShuffle`, `Message::ToggleStopAfterCurrent`,
 `Message::ToggleManualAdvance`, and `Message::ToggleAlwaysOnTop`, so a remote toggle redraws and

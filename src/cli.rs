@@ -98,7 +98,7 @@ Remote control (sent to the running player):
   --eq-processing, --eq-auto
   --options, --sort-menu
   --save-list, --save-preset
-  --remove-selected, --remove-all, --remove-duplicates
+  --remove-selected, --play-next, --remove-all, --remove-duplicates
   --reverse-browse, --randomize-browse
   --move-row-up, --move-row-down, --move-row-to-top, --move-row-to-bottom
   --move-list-up, --move-list-down
@@ -183,6 +183,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--save-list" => CliAction::Remote(Command::SaveList),
         "--save-preset" => CliAction::Remote(Command::SavePreset),
         "--remove-selected" => CliAction::Remote(Command::RemoveSelected),
+        "--play-next" => CliAction::Remote(Command::PlayNext),
         "--remove-all" => CliAction::Remote(Command::RemoveAll),
         "--remove-duplicates" => CliAction::Remote(Command::RemoveDuplicates),
         "--file-info" => CliAction::Remote(Command::FileInfo),
@@ -766,6 +767,7 @@ mod tests {
             run(&["--remove-selected"]),
             CliAction::Remote(Command::RemoveSelected)
         );
+        assert_eq!(run(&["--play-next"]), CliAction::Remote(Command::PlayNext));
         assert_eq!(
             run(&["--remove-all"]),
             CliAction::Remote(Command::RemoveAll)
@@ -1460,6 +1462,13 @@ mod tests {
             run(&["--remove-selected", "now"]),
             CliAction::ExtraArgument {
                 flag: "--remove-selected".into(),
+                extra: "now".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--play-next", "now"]),
+            CliAction::ExtraArgument {
+                flag: "--play-next".into(),
                 extra: "now".into(),
             }
         );

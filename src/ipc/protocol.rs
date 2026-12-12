@@ -174,6 +174,14 @@ pub enum Command {
     /// Remove the showing **Songs** list's selected row, like Delete and the
     /// row context menu's `Remove`.
     RemoveSelected,
+    /// Queue the showing song list's selected row to play on the next forward
+    /// step, like the row context menu's `Play next` and Jump to File's
+    /// `Enqueue`: the three song views **Songs**, **All Songs**, and
+    /// **Recently Played** only, toggling the queue off when that same row is
+    /// already queued, and a no-op with no selection, off those views, or on a
+    /// loading or failed list. It changes no selection, view, playback, or
+    /// setting and is never persisted.
+    PlayNext,
     /// Clear the showing **Songs** list, like Ctrl+Shift+Delete.
     RemoveAll,
     /// Remove every later copy of a repeated song from the showing **Songs**
@@ -383,6 +391,7 @@ impl Command {
             Self::SaveList => "save-list".to_string(),
             Self::SavePreset => "save-preset".to_string(),
             Self::RemoveSelected => "remove-selected".to_string(),
+            Self::PlayNext => "play-next".to_string(),
             Self::RemoveAll => "remove-all".to_string(),
             Self::RemoveDuplicates => "remove-duplicates".to_string(),
             Self::EqProcessing => "eq-processing".to_string(),
@@ -495,6 +504,7 @@ impl Command {
             Self::SaveList => Message::ToggleSaveList,
             Self::SavePreset => Message::ToggleSavePreset,
             Self::RemoveSelected => Message::RemoveSelectedBrowse,
+            Self::PlayNext => Message::PlayNextSelected,
             Self::RemoveAll => Message::RemoveAllBrowse,
             Self::RemoveDuplicates => Message::RemoveDuplicatesBrowse,
             Self::EqProcessing => Message::ToggleEqualizer,
@@ -599,7 +609,7 @@ fn remainder_argument(
 /// [`Command::VolumeDown`], [`Command::BalanceLeft`],
 /// [`Command::BalanceRight`], [`Command::FadeStop`],
 /// [`Command::FirstTrack`], [`Command::LastTrack`],
-/// [`Command::RemoveSelected`], [`Command::RemoveAll`], and
+/// [`Command::RemoveSelected`], [`Command::PlayNext`], [`Command::RemoveAll`], and
 /// [`Command::RemoveDuplicates`], the relative seeks
 /// [`Command::SeekBack`] and [`Command::SeekForward`], the ten-song jumps
 /// [`Command::BackTen`] and [`Command::ForwardTen`], and the browse-navigation
@@ -680,6 +690,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "save-list" => Command::SaveList,
         "save-preset" => Command::SavePreset,
         "remove-selected" => Command::RemoveSelected,
+        "play-next" => Command::PlayNext,
         "remove-all" => Command::RemoveAll,
         "remove-duplicates" => Command::RemoveDuplicates,
         "repeat" => Command::Repeat,

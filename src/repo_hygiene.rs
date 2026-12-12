@@ -171,6 +171,7 @@ mod tests {
             "--save-list",
             "--save-preset",
             "--remove-selected",
+            "--play-next",
             "--remove-all",
             "--remove-duplicates",
             "--reverse-browse",

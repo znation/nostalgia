@@ -26,62 +26,6 @@ together was one run's worth of re-derived assertions too many). They cross-refe
 parts 2–4 each scope whole controls — a control's face, size and glyphs never land in
 different parts, so nothing is left half-converted between merges.
 
-_None yet._
-
-### Remote control: queue the selected browse row with `--play-next` (planned 2026-12-11 by the plan role)
-
-**Goal.** A remote command can do the browse context menu's `Play next` (and Jump to File's
-`Enqueue`) action: queue the showing song list's selected row to play on the next forward step,
-or clear the queue when that same row is already queued. No new message, setting, chord, or
-persisted field is added; the queue stays layout-only and unsaved.
-
-**Approach.**
-
-- `src/ipc/protocol.rs`: add `Command::PlayNext` beside `Command::RemoveSelected`, with a doc
-  comment naming the three song views, the toggle, and the no-op rules; `line()` returns
-  `"play-next"`; `message()` returns `Message::PlayNextSelected`; `parse_line` matches
-  `"play-next"`; add it to the no-argument command list in `parse_line`'s doc comment.
-- `src/cli.rs`: `--play-next` parses to `CliAction::Remote(Command::PlayNext)` beside
-  `--remove-selected`, and `HELP_TEXT` names it in the remote-control block. It takes no
-  argument, so the shared extra-argument check refuses a following word.
-- Tests. `src/ipc/tests.rs`: add `Command::PlayNext` to
-  `every_command_parses_back_from_its_wire_line`, `Command::PlayNext` → `Message::PlayNextSelected`
-  to `each_command_maps_to_its_player_message`, and `"play-next now"` to
-  `an_unknown_or_malformed_line_is_refused`. `src/cli.rs`'s tests: add `--play-next` to
-  `remote_flags_parse_to_their_commands` and `--play-next now` to
-  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`;
-  `help_text_names_every_flag_and_variable` already scans `HELP_TEXT`. `src/repo_hygiene.rs`'s
-  `the_readme_documents_the_cli_flags` flag array gains `--play-next`.
-- Docs. `README.md`'s remote flag list gains `--play-next`; `docs/usage.md` gains it in the
-  remote-control command list and the no-argument list, plus one sentence: it queues the selected
-  row on `Songs`, `All Songs`, or `Recently Played` exactly like the context menu's `Play next`,
-  and running it again on the queued row clears the queue; it is a no-op with no selection, off
-  those views, or on a loading or failed list, changes no selection, view, or setting, and is not
-  persisted. `docs/invariants.md` `## Play next queue` Guarantee and **Enforced by** name the
-  remote route (`Command::PlayNext.message`), and `## Command line` records the no-argument
-  command and its mapping.
-
-**Files touched.** `src/ipc/protocol.rs`, `src/cli.rs`, `src/ipc/tests.rs`, `src/repo_hygiene.rs`,
-`README.md`, `docs/usage.md`, `docs/invariants.md`.
-
-**Acceptance criteria.**
-
-- In a running player with a loaded `Songs` (or `All Songs` or `Recently Played`) list and a
-  selected row, `nostalgia --play-next` exits 0 and the row's right-aligned label reads `Next`
-  before its length; running `--play-next` again while that row is queued clears it and the label
-  returns to the plain length. The next forward step then plays that row, exactly as after the
-  context menu's `Play next`.
-- `--play-next` with no selected row, while another view is showing, and on a loading or failed
-  list exits 0 and changes no queue, selection, view, playback, or saved setting.
-- `nostalgia --play-next extra` is refused as an unexpected argument naming both `extra` and
-  `--play-next` with status 2, before the socket is resolved; `nostalgia --help` and `README.md`
-  name the flag.
-- `docs/usage.md` describes the command, the invariants name the message mapping, and `make check`
-  passes.
-
-**Size.** One command variant, three match arms, one CLI arm and help line, three test additions
-plus two CLI test additions, the hygiene flag array, and doc prose — a few dozen lines.
-
 ### Apply a named equalizer preset from the command line with `--eq-preset <name>` (planned 2026-12-11 by the plan role)
 
 **Goal.** The equalizer pick list applies the 19 built-in curves and the player's saved custom
