@@ -40,9 +40,9 @@ pub(super) fn panel_heading(title: &str) -> Text<'_> {
 /// one [`panel_heading`]. Each panel pushes its own body onto what this
 /// returns; thirteen headings start their content here — About, File info, its
 /// Edit note box, Jump to time, Jump to File, the Save list, Rename list,
-/// Add to list, and Save preset naming panels, Play URL, Bookmarks, and
-/// Preferences — while the Options menu, the Sort panel, and the browse context
-/// menu share [`panel_heading`] but not the spacing.
+/// Add to list, Save preset, and Rename preset naming panels, Play URL,
+/// Bookmarks, and Preferences — while the Options menu, the Sort panel, and the
+/// browse context menu share [`panel_heading`] but not the spacing.
 pub(super) fn panel_column(title: &str) -> Column<'_, Message> {
     Column::new()
         .spacing(PANEL_ROW_SPACING)

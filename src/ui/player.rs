@@ -1059,9 +1059,8 @@ impl WinampPlayer {
     /// time, Save preset, Save list, Add to list, Play URL, Bookmarks,
     /// Preferences, Sort, Jump to File, or the browse context menu — or the
     /// File info panel's Edit note box is open. The read side of the same
-    /// thirteen visibility flags
-    /// [`Self::close_transient_panels`] clears, so the subscription gate and
-    /// the closer cannot drift.
+    /// visibility flags [`Self::close_transient_panels`] clears, so the
+    /// subscription gate and the closer cannot drift.
     pub(in crate::ui) fn transient_panel_open(&self) -> bool {
         self.about_visible
             || self.options_visible

@@ -1761,9 +1761,9 @@ and current-track id, and gates its Back, Retry, and flat-list buttons on `can_g
 `can_retry_artists`, and a `CurrentView::Artists` match. `views::view_title_band` and
 `views::title_bar::title_tape` in `src/ui/views/title_bar.rs` build the
 section bands and the app bar's tape/label row from `theme::title_tape()` and
-`theme::title_tape_shadow()`; the thirteen modal headings (the twelve transient panels plus File
-info's Edit note box) draw their own heading from the shared `views::modal::panel_heading` in that
-same tape gold, ten of them through the shared `views::modal::panel_column`; the Options menu
+`theme::title_tape_shadow()`; the modal panels' headings — including the Rename list, Rename preset,
+and Edit note modes — draw their own heading from the shared `views::modal::panel_heading` in that
+same tape gold, most of them through the shared `views::modal::panel_column`; the Options menu
 (`views::options::view_options_overlay`), the Sort panel
 (`views::view_sort_menu_overlay`), and the browse context menu
 (`views::view_browse_context_overlay`) share the heading but keep their own tighter row spacing.
@@ -3716,7 +3716,9 @@ like the title bar's (2026-10-30, bugfix role).
   `CARGO_PKG_VERSION`), `ABOUT NOSTALGIA`, the mockup tagline, the active library source from
   `views::about::library_source_label`, and a `Close` button. The heading is the shared tape-gold
   `views::modal::panel_heading` and the panel's content starts from the shared
-  `views::modal::panel_column` every modal panel except the Options menu opens with. The label reads
+  `views::modal::panel_column` the modal panels open with, while the Options
+  menu, the Sort panel, and the browse context menu build their own column
+  around the heading. The label reads
   `Library: Apple Music` when the service has a stored session and `Library: Sample library`
   otherwise, and the overlay assembly in `src/ui/screen/overlay.rs` passes the current
   `AppleMusicService::session()` result on every rebuild, so a sign-in that lands while the panel is
@@ -4961,18 +4963,18 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 ## Transient panel dismissal
 
 **Guarantee.** A plain or Shift-held Escape press closes whichever transient panel is showing —
-About, Options, File info, Jump to time, Preferences, Save preset, Save list, Play URL, Bookmarks,
-Sort, Jump to File, or the browse context menu — including while its filter, name, or time box has
-focus. It changes only the thirteen visibility flags, plus clearing the Edit note box's text;
+About, Options, File info, Jump to time, Preferences, Save preset, Save list, Add to list, Play URL,
+Bookmarks, Sort, Jump to File, or the browse context menu — including while its filter, name, or
+time box has focus. It changes only the visibility flags, plus clearing the Edit note box's text;
 no query, selection, playback, transport,
 mixer, browse, or settings state changes, no work is scheduled, and nothing is persisted. Escape
 with Control, Alt, or Logo held, and Escape releases, map to nothing. With no panel open the
 listener is not subscribed, so Escape stays unbound there and a focused `Search library` box keeps
 it for clearing its own focus; `Message::EscapePressed` is still a no-op.
 
-- `WinampPlayer::transient_panel_open` is the read side of the thirteen flags
-  `WinampPlayer::close_transient_panels` clears, so the subscription gate and the closer share one
-  set.
+- `WinampPlayer::transient_panel_open` is the read side of the same visibility
+  flags `WinampPlayer::close_transient_panels` clears, so the subscription gate and the closer
+  share one set.
 - `ui::subscriptions::escape_key_message` maps the press through `iced::event::listen_with`, ignoring the
   event status so a focused `TextInput` that captures Escape cannot swallow it;
   `ui::subscriptions::subscriptions` adds that listener only while `transient_panel_open` holds.
