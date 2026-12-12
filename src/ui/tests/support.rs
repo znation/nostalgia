@@ -222,6 +222,15 @@ pub(super) fn player_showing_playlists(names: &[&str]) -> (WinampPlayer, Arc<Mut
     (player, state)
 }
 
+/// A player whose shared songs list shows two loaded rows under the Songs
+/// view — the shape the `Save list` button acts on.
+pub(super) fn player_showing_songs() -> (WinampPlayer, Arc<Mutex<AppState>>) {
+    let (mut player, state) = test_player();
+    let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
+    player.current_view = CurrentView::Songs;
+    (player, state)
+}
+
 /// Rolls `player` up into window-shade mode with its pre-shade size known, so
 /// a toggle message sent from the shaded window has a size to restore to.
 pub(super) fn shade_with_known_size(player: &mut WinampPlayer) {

@@ -5,6 +5,93 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the saved-list delete tests out of `save_list_tests.rs` into a focused `saved_list_delete_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/save_list_tests.rs` (4,853 lines) is still the repo's
+largest test file and mixes the Save list panel, rename, delete, Playlists-row
+opening, Apple Music mirroring, and saved-list reordering. Six tests pin the
+two delete paths — the panel's typed-name `Delete` button
+(`handlers::save_list::delete_list_submitted`) and the Playlists context menu's
+`Delete list` row plus its remote `delete-list` twin
+(`handlers::save_list::delete_selected_saved_list`) — but have no home of their
+own. Move them verbatim into a focused module so deleting a saved list can be
+read and changed without scrolling through the save and mirroring tests. No
+behavior changes.
+
+**Approach and files.** Move these six tests, with their leading comments and
+`#[test]` attributes unchanged, from `src/ui/tests/save_list_tests.rs` to a new
+`src/ui/tests/saved_list_delete_tests.rs`, keeping their source order:
+
+- `delete_list_submitted_removes_the_named_saved_list`
+- `delete_selected_saved_list_removes_the_row_and_the_saved_entry`
+- `delete_selected_saved_list_is_a_noop_off_the_playlists_view_or_without_a_saved_selection`
+- `delete_list_submitted_refuses_blank_colon_line_break_and_unknown_names`
+- `delete_list_submitted_is_a_noop_with_the_panel_closed`
+- `deleting_the_showing_saved_list_leaves_the_showing_rows_untouched`
+
+The first three sit between `save_showing_list_as_is_a_noop_for_every_refused_case`
+and `rename_list_selected_prefills_the_panel_with_the_rows_name`; the last
+three follow `closing_or_reopening_the_naming_panel_drops_the_rename_mode` and
+precede `playlists_loaded_appends_a_sentinel_row_per_saved_list`. Leave those
+neighbouring save, rename, and Playlists-row tests where they are.
+
+- Give the new file a one-line `//!` doc naming its topic and `use super::*;`,
+  like the other extracted modules (`saved_list_order_tests.rs`).
+- `src/ui/tests/support.rs`: move the `player_showing_songs()` helper here from
+  `save_list_tests.rs` unchanged except for `pub(super)`, beside
+  `player_showing_playlists`. The six moved tests need it, and the tests that
+  stay in `save_list_tests.rs` keep using it through the existing
+  `mod support; use support::*;` in `src/ui/tests/mod.rs`.
+- `src/ui/tests/mod.rs`: register `mod saved_list_delete_tests;` in the
+  alphabetical list, before `mod saved_list_open_tests;`.
+- `docs/invariants.md`: retarget the eight `**Pinned by.**` lines that name a
+  moved test from `(in `src/ui/tests/save_list_tests.rs`)` to
+  `(in `src/ui/tests/saved_list_delete_tests.rs`)`. The two
+  `delete_selected_saved_list_*` tests are each pinned twice (in `## Browse row
+  context menu` and `## Saved playlists`); the four `delete_list_submitted_*`
+  and `deleting_the_showing_saved_list_*` tests are pinned once each under
+  `## Saved playlists`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/saved_list_delete_tests.rs` defines all six named tests;
+  `save_list_tests.rs` defines none of them, and every other test it keeps is
+  unchanged (the diff removes only these tests and the helper).
+- The moved bodies are verbatim, so they still assert the same outcomes: the
+  panel's `Delete` removes the case-insensitively matched list, its remote id,
+  and no other list; the context row removes the selected sentinel row and its
+  saved list while leaving the library row, the other list, and the view in
+  place; a blank, colon-bearing, line-breaking, or unknown typed name keeps the
+  panel open with its existing note and removes nothing; a closed panel is a
+  no-op; and deleting the showing list leaves the showing rows untouched.
+- `cargo test --locked -- --list` names each of the six tests once under
+  `ui::tests::saved_list_delete_tests`, and `grep` finds none of those six
+  function names in `src/ui/tests/save_list_tests.rs`.
+- `player_showing_songs` has exactly one definition, in `support.rs`, and both
+  `save_list_tests.rs` and `saved_list_delete_tests.rs` compile against it;
+  its body and the two rows it loads are unchanged.
+- Every `**Pinned by.**` entry naming a moved test resolves to
+  `src/ui/tests/saved_list_delete_tests.rs`, so the repo-hygiene check that each
+  pin's file defines the test it names (`every_pinned_by_entry_names_a_test_its_file_defines`)
+  passes; no pin for a moved test is left pointing at `save_list_tests.rs`.
+- `make check` exits 0; no production source file, `README.md`,
+  `docs/usage.md`, or settings behavior changes.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`,
+`BUGS-FIXED.md`, `src/ui/tests/`, and `docs/invariants.md` for the six test
+names, `saved_list_delete`, and `player_showing_songs`: no module, plan, or
+pending change covers this split. The finished `saved_list_order_tests` and
+`saved_list_open_tests` moves left the delete tests behind, and the pending
+`--set-title-format` and `--add-list-to-list` plans touch CLI/IPC,
+`preferences_tests.rs`, and `add_to_list_tests.rs`, not `save_list_tests.rs`.
+Out of scope: any behavior change, any new or edited test, the rename and
+mirroring tests that stay in `save_list_tests.rs`, the saved-list reorder and
+opening modules, and production code.
+
+**Size.** Roughly 300 moved test lines, a seven-line helper move, one module
+registration, and eight documentation pins — no production code and no test
+logic changed.
+
 ### Append the selected saved list's songs to a named saved list from the command line with `--add-list-to-list <name>` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** A saved list's `Playlists` row offers `Add list to list`, which opens
