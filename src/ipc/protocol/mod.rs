@@ -28,7 +28,9 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// `/PLAY`, `/NEXT`, … switches drive; the two window commands toggle their
 /// separate window open or closed, the equalizer and library panel commands
 /// toggle their docked main-window sections, the options and sort-menu
-/// commands open their transient menus, the file-info and preferences
+/// commands open their transient menus, the sort and sort-desc commands
+/// reorder the showing list like the Sort panel's ascending and descending
+/// rows without touching that panel, the file-info and preferences
 /// commands toggle their transient panels, the jump-time, jump-file, about,
 /// and bookmarks commands toggle their transient panels, the save-list and save-preset
 /// commands toggle their naming panels, the remove-selected, remove-all, and
@@ -111,6 +113,18 @@ pub enum Command {
     /// Toggle the transient Sort panel, like the browse button row's `Sort`
     /// button.
     SortMenu,
+    /// Reorder the showing browse list by `field` in ascending order, exactly
+    /// like the Sort panel's `<field>: Asc` row: one-shot, that list's epoch
+    /// bumped, its selection cleared, and its cached titles and labels
+    /// reordered with the rows. It neither opens nor closes the panel, so a
+    /// closed panel stays closed and an open one stays open, and a field the
+    /// showing level does not offer is a no-op. Every other list, the view, the
+    /// search state, and playback are unchanged.
+    Sort(SortField),
+    /// Reorder the showing browse list by `field` in descending order, exactly
+    /// like the Sort panel's `<field>: Desc` row, with the same one-shot and
+    /// panel-untouched rules as [`Command::Sort`].
+    SortDescending(SortField),
     /// Toggle the transient File info panel, like Alt+3, the LCD strip's `I`,
     /// and the browse context menu's `File info` row.
     FileInfo,
@@ -319,6 +333,61 @@ pub enum Command {
     /// Delete the selected saved list and its Playlists row, like the
     /// Playlists context menu's `Delete list` row: one-shot and local.
     DeleteList,
+}
+
+/// One field the remote `sort` and `sort-desc` commands reorder the showing
+/// browse list by, matching the Sort panel's field rows. Which fields the
+/// showing level offers depends on its view: song lists offer Name, Artist,
+/// Album, Track #, and Length; album lists offer Name, Artist, Year, and
+/// Length; the artist, playlist, genre, year, and composer lists offer Name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SortField {
+    /// The list's own name or title: `Title` on song and album lists, `Name` on
+    /// the artist, playlist, genre, year, and composer lists.
+    Name,
+    /// The artist's display name; song and album lists.
+    Artist,
+    /// The album's title; song lists.
+    Album,
+    /// The track number on the album; song lists.
+    TrackNumber,
+    /// The song's length, or an album's summed length; song and album lists.
+    Length,
+    /// The release year; album lists.
+    Year,
+}
+
+impl SortField {
+    /// Every field the sort commands accept, in the order the Sort panel shows
+    /// them.
+    pub const ALL: [Self; 6] = [
+        Self::Name,
+        Self::Artist,
+        Self::Album,
+        Self::TrackNumber,
+        Self::Length,
+        Self::Year,
+    ];
+
+    /// The word the sort commands use for this field.
+    #[must_use]
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Name => "name",
+            Self::Artist => "artist",
+            Self::Album => "album",
+            Self::TrackNumber => "track",
+            Self::Length => "length",
+            Self::Year => "year",
+        }
+    }
+
+    /// The field a command word names, or `None` for an unknown word; the exact
+    /// inverse of [`Self::key`].
+    #[must_use]
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|field| field.key() == key)
+    }
 }
 
 /// One of the browse view's eight root lists, as the remote `view` command

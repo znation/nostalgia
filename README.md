@@ -101,7 +101,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--back`, `--reload-library`,
 `--shade`, `--unshade`, `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`,
 `--eq-processing`, `--eq-auto`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
-`--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`, `--preferences`,
+`--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-preset`, `--file-info`, `--preferences`,
 `--remove-selected`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`,
 `--move-row-up`, `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`,
 `--move-list-up`, `--move-list-down`, `--delete-list`,

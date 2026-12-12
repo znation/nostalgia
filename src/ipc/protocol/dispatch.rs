@@ -1,7 +1,20 @@
 //! The [`Message`] each wire command delivers to the running player.
 
-use super::{Command, ViewName};
-use crate::ui::Message;
+use super::{Command, SortField, ViewName};
+use crate::ui::{Message, SortField as BrowseSortField, SortOrder as BrowseSortOrder};
+
+/// Maps the wire sort vocabulary onto the browse handler's own field enum, so a
+/// remote `sort` reorders through exactly the panel row's handler.
+fn browse_sort_field(field: SortField) -> BrowseSortField {
+    match field {
+        SortField::Name => BrowseSortField::Name,
+        SortField::Artist => BrowseSortField::Artist,
+        SortField::Album => BrowseSortField::Album,
+        SortField::TrackNumber => BrowseSortField::TrackNumber,
+        SortField::Length => BrowseSortField::Length,
+        SortField::Year => BrowseSortField::Year,
+    }
+}
 
 impl Command {
     /// The [`Message`] this command delivers to the running player. The
@@ -28,7 +41,10 @@ impl Command {
     /// [`Message::ShowAllSongs`], [`Message::ShowAllAlbums`],
     /// [`Message::ShowRecentlyAdded`], [`Message::ShowRecentlyPlayed`],
     /// [`Message::ShowPlaylists`], [`Message::ShowGenres`], [`Message::ShowYears`],
-    /// and [`Message::ShowComposers`] messages.
+    /// and [`Message::ShowComposers`] messages. The `sort` and `sort-desc`
+    /// commands map to [`Message::SortFieldRemote`] with the matching field and
+    /// direction, the same reorder a Sort panel row performs without its panel
+    /// flag edit.
     #[must_use]
     pub(crate) fn message(&self) -> Message {
         match self {
@@ -57,6 +73,14 @@ impl Command {
             Self::LibraryPanel => Message::ToggleLibraryPanel,
             Self::OptionsMenu => Message::ToggleOptions,
             Self::SortMenu => Message::ToggleSortMenu,
+            // Both sort commands take the panel row's own remote message, which
+            // leaves the panel flag alone; a closed panel stays closed.
+            Self::Sort(field) => {
+                Message::SortFieldRemote(browse_sort_field(*field), BrowseSortOrder::Ascending)
+            }
+            Self::SortDescending(field) => {
+                Message::SortFieldRemote(browse_sort_field(*field), BrowseSortOrder::Descending)
+            }
             Self::FileInfo => Message::ToggleFileInfo,
             Self::Preferences => Message::TogglePreferences,
             Self::JumpTime => Message::ToggleJumpTime,

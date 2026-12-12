@@ -70,6 +70,7 @@ mod recently_added_tests;
 mod recently_played_tests;
 mod remote_menus_tests;
 mod remote_panels_tests;
+mod remote_sort_tests;
 mod removal_tests;
 mod remove_all_tests;
 mod rename_preset_tests;

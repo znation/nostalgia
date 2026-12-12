@@ -1,6 +1,6 @@
 //! The parser that turns one socket line back into a [`Command`].
 
-use super::{Command, ViewName};
+use super::{Command, SortField, ViewName};
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS, VisualizerMode};
 
 /// Parses one command whose value is the whole remainder of the line after
@@ -40,6 +40,38 @@ fn remainder_argument(
     Some(Ok(command(value.to_string())))
 }
 
+/// Parses the field word after a `sort` or `sort-desc` command: one of
+/// [`SortField::ALL`]'s words, or a one-line error naming all six when the
+/// word is missing or unknown.
+fn sort_field_argument(
+    parts: &mut std::str::SplitWhitespace<'_>,
+    name: &str,
+) -> Result<SortField, String> {
+    let Some(value) = parts.next() else {
+        return Err(format!(
+            "{name} needs one of name, artist, album, track, length, or year"
+        ));
+    };
+    SortField::from_key(value).ok_or_else(|| {
+        format!("{name} {value:?} is not one of name, artist, album, track, length, or year")
+    })
+}
+
+/// Refuses a token after a `sort` or `sort-desc` command's field, naming the
+/// accepted words as well as the extra token so the refusal still tells the
+/// client what the command takes.
+fn reject_extra_sort_argument(
+    parts: &mut std::str::SplitWhitespace<'_>,
+    name: &str,
+) -> Result<(), String> {
+    let Some(extra) = parts.next() else {
+        return Ok(());
+    };
+    Err(format!(
+        "{name} takes one of name, artist, album, track, length, or year; unexpected argument {extra:?} after {name:?}"
+    ))
+}
+
 /// Parses one socket line into a [`Command`].
 ///
 /// The grammar is one command per line: a lower-case command name, for
@@ -48,7 +80,8 @@ fn remainder_argument(
 /// [`Command::FadeOut`] one whole number of seconds from
 /// [`MIN_FADE_OUT_SECS`] to [`MAX_FADE_OUT_SECS`], for
 /// [`Command::Visualizer`] one of the three mode words, for [`Command::View`]
-/// one of the eight root-view words, and for
+/// one of the eight root-view words, for [`Command::Sort`] and
+/// [`Command::SortDescending`] one of the six field words, and for
 /// [`Command::PlayUrl`], [`Command::Bookmark`], [`Command::DeleteBookmark`],
 /// [`Command::Search`], [`Command::CatalogSearch`], [`Command::OpenList`],
 /// [`Command::RenameList`], [`Command::DeletePreset`], [`Command::EqPreset`],
@@ -97,7 +130,8 @@ fn remainder_argument(
 /// a whole number from 0 to 100, a seek position that is not a non-negative
 /// whole number of seconds, a fade-out length that is not a whole number from
 /// 1 to 10 seconds, a visualizer mode that is not one of the three accepted
-/// words, a view name that is not one of the eight accepted words, or an
+/// words, a view name that is not one of the eight accepted words, a sort
+/// field that is not one of the six accepted words or a token after it, or an
 /// argument after a command that takes none.
 pub fn parse_line(line: &str) -> Result<Command, String> {
     let trimmed = line.trim();
@@ -196,6 +230,16 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "library" => Command::LibraryPanel,
         "options" => Command::OptionsMenu,
         "sort-menu" => Command::SortMenu,
+        "sort" => {
+            let field = sort_field_argument(&mut parts, name)?;
+            reject_extra_sort_argument(&mut parts, name)?;
+            Command::Sort(field)
+        }
+        "sort-desc" => {
+            let field = sort_field_argument(&mut parts, name)?;
+            reject_extra_sort_argument(&mut parts, name)?;
+            Command::SortDescending(field)
+        }
         "file-info" => Command::FileInfo,
         "preferences" => Command::Preferences,
         "jump-time" => Command::JumpTime,

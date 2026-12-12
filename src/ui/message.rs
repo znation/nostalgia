@@ -394,6 +394,14 @@ pub(crate) enum Message {
     // does not offer is a no-op, and bumps that list's epoch so a press
     // rendered before the sort is rejected.
     SortFieldSelected(SortField, SortOrder),
+    // A remote `sort` or `sort-desc` command: reorder the showing list by
+    // `field` in `order` exactly as the matching Sort panel row does, but
+    // without reading or writing `sort_menu_open`, so a closed panel stays
+    // closed and an open one stays open. One-shot like
+    // [`Message::SortFieldSelected`]: the level's own field list gates it, that
+    // list's epoch is bumped, its selection is cleared, and every other list,
+    // the view, the search state, and playback are unchanged.
+    SortFieldRemote(SortField, SortOrder),
     // Ctrl+R: reverse the showing list's order, one-shot like Sort. The
     // handler bumps that list's epoch and leaves every other list and the
     // playback state alone.

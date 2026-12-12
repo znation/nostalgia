@@ -22,7 +22,7 @@ mod protocol;
 mod socket_path;
 mod unix;
 
-pub use protocol::{Command, ViewName, parse_line};
+pub use protocol::{Command, SortField, ViewName, parse_line};
 pub use socket_path::{SOCKET_FILE_NAME, socket_path};
 
 pub(crate) use client::{SendFailure, refusal};

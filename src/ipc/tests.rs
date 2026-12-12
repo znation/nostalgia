@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use super::*;
 use crate::settings::VisualizerMode;
 use crate::ui::Message;
+use crate::ui::{SortField as UiSortField, SortOrder as UiSortOrder};
 
 #[test]
 fn every_command_parses_back_from_its_wire_line() {
@@ -35,6 +36,18 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::LibraryPanel,
         Command::OptionsMenu,
         Command::SortMenu,
+        Command::Sort(SortField::Name),
+        Command::SortDescending(SortField::Name),
+        Command::Sort(SortField::Artist),
+        Command::SortDescending(SortField::Artist),
+        Command::Sort(SortField::Album),
+        Command::SortDescending(SortField::Album),
+        Command::Sort(SortField::TrackNumber),
+        Command::SortDescending(SortField::TrackNumber),
+        Command::Sort(SortField::Length),
+        Command::SortDescending(SortField::Length),
+        Command::Sort(SortField::Year),
+        Command::SortDescending(SortField::Year),
         Command::FileInfo,
         Command::Preferences,
         Command::JumpTime,
@@ -187,6 +200,14 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::SortMenu.message(),
         Message::ToggleSortMenu
+    ));
+    assert!(matches!(
+        Command::Sort(SortField::Artist).message(),
+        Message::SortFieldRemote(UiSortField::Artist, UiSortOrder::Ascending)
+    ));
+    assert!(matches!(
+        Command::SortDescending(SortField::Year).message(),
+        Message::SortFieldRemote(UiSortField::Year, UiSortOrder::Descending)
     ));
     assert!(matches!(
         Command::FileInfo.message(),
@@ -453,6 +474,34 @@ fn each_command_maps_to_its_player_message() {
         Command::View(ViewName::Composers).message(),
         Message::ShowComposers
     ));
+}
+
+#[test]
+fn sort_fields_round_trip_and_refuse_unknown_words() {
+    for field in SortField::ALL {
+        assert_eq!(
+            parse_line(&format!("sort {}", field.key())),
+            Ok(Command::Sort(field)),
+            "{}",
+            field.key()
+        );
+        assert_eq!(
+            parse_line(&format!("sort-desc {}", field.key())),
+            Ok(Command::SortDescending(field)),
+            "{}",
+            field.key()
+        );
+    }
+    for line in ["sort", "sort tempo", "sort-desc tempo", "sort artist desc"] {
+        let message = parse_line(line).expect_err(line);
+        assert!(!message.is_empty(), "{line:?}");
+    }
+    for line in ["sort", "sort tempo", "sort-desc tempo", "sort artist desc"] {
+        let message = parse_line(line).expect_err(line);
+        for word in ["name", "artist", "album", "track", "length", "year"] {
+            assert!(message.contains(word), "{line:?}: {message}");
+        }
+    }
 }
 
 #[test]

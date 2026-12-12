@@ -8,7 +8,7 @@
 
 use std::ffi::OsString;
 
-use crate::ipc::{Command, ViewName};
+use crate::ipc::{Command, SortField, ViewName};
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS, VisualizerMode};
 
 /// What the process should do for its command-line arguments.
@@ -93,6 +93,16 @@ pub enum CliAction {
     /// view words. `value` is the argument as typed, lossily rendered, or
     /// `None` when the flag ended the line.
     ViewArgument(Option<String>),
+    /// `--sort` or `--sort-desc` without a field, or with one that is not one of
+    /// the six field words. `flag` is the spelling as typed, and `value` is the
+    /// argument as typed, lossily rendered, or `None` when the flag ended the
+    /// line.
+    SortArgument {
+        /// The flag as typed: `--sort` or `--sort-desc`.
+        flag: String,
+        /// The field as typed, lossily rendered, or `None` when absent.
+        value: Option<String>,
+    },
     /// An argument that is not a recognized flag.
     Unrecognized(String),
     /// A recognized flag followed by another argument, which this program
@@ -135,6 +145,8 @@ Remote control (sent to the running player):
   --open-selected, --open-browse-context
   --scroll-top, --scroll-bottom, --scroll-page-up, --scroll-page-down
   --view <all-songs|all-albums|recently-added|recently-played|playlists|genres|years|composers>
+  --sort <name|artist|album|track|length|year>
+  --sort-desc <name|artist|album|track|length|year>
   --file-info, --preferences
   --jump-time, --jump-file, --about, --bookmarks
   --delete-bookmark <url>
@@ -249,6 +261,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--fade-out" => return fade_out_action(&first, args),
         "--visualizer" => return visualizer_action(&first, args),
         "--view" => return view_action(&first, args),
+        "--sort" => return sort_action(&first, args, Command::Sort),
+        "--sort-desc" => return sort_action(&first, args, Command::SortDescending),
         "--play-url" => return play_url_action(&first, args),
         "--bookmark" => return bookmark_action(&first, args),
         "--open-list" => return open_list_action(&first, args),
@@ -377,6 +391,32 @@ fn view_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliActio
         return CliAction::ViewArgument(Some(value));
     };
     extra_or(flag, args, CliAction::Remote(Command::View(name)))
+}
+
+/// Parses `--sort` and `--sort-desc` and the argument after each: one of the
+/// six field words is a [`CliAction::Remote`] sort command in the direction the
+/// flag names, a missing or unusable field is [`CliAction::SortArgument`], and
+/// an argument after the field is the same extra-argument error every other
+/// flag reports.
+fn sort_action(
+    flag: &str,
+    mut args: impl Iterator<Item = OsString>,
+    command: fn(SortField) -> Command,
+) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::SortArgument {
+            flag: flag.to_string(),
+            value: None,
+        };
+    };
+    let value = value.to_string_lossy().into_owned();
+    let Some(field) = SortField::from_key(&value) else {
+        return CliAction::SortArgument {
+            flag: flag.to_string(),
+            value: Some(value),
+        };
+    };
+    extra_or(flag, args, CliAction::Remote(command(field)))
 }
 
 /// Takes a remote command's free-text argument and applies the rule shared by
@@ -659,6 +699,20 @@ pub fn view_argument_text(value: &Option<String>) -> String {
         ),
         Some(value) => error_text(&format!(
             "--view takes one of all-songs, all-albums, recently-added, recently-played, playlists, genres, years, or composers, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--sort` or `--sort-desc` without a usable
+/// field, naming the flag as typed and its typed value `Debug`-escaped like
+/// `volume_argument_text`'s.
+pub fn sort_argument_text(flag: &str, value: &Option<String>) -> String {
+    match value {
+        None => error_text(&format!(
+            "{flag} needs one of name, artist, album, track, length, or year"
+        )),
+        Some(value) => error_text(&format!(
+            "{flag} takes one of name, artist, album, track, length, or year, not {value:?}"
         )),
     }
 }
@@ -1477,6 +1531,67 @@ mod tests {
             );
         }
         assert_eq!(run(&["--view"]), CliAction::ViewArgument(None));
+    }
+
+    #[test]
+    fn sort_flags_carry_the_field_and_direction() {
+        for field in SortField::ALL {
+            assert_eq!(
+                run(&["--sort", field.key()]),
+                CliAction::Remote(Command::Sort(field)),
+                "{}",
+                field.key()
+            );
+            assert_eq!(
+                run(&["--sort-desc", field.key()]),
+                CliAction::Remote(Command::SortDescending(field)),
+                "{}",
+                field.key()
+            );
+        }
+        for flag in ["--sort", "--sort-desc"] {
+            assert_eq!(
+                run(&[flag]),
+                CliAction::SortArgument {
+                    flag: flag.to_string(),
+                    value: None,
+                }
+            );
+            for value in ["tempo", "Artist", "track-number", ""] {
+                assert_eq!(
+                    run(&[flag, value]),
+                    CliAction::SortArgument {
+                        flag: flag.to_string(),
+                        value: Some(value.to_string()),
+                    },
+                    "{flag} {value:?}"
+                );
+            }
+            assert_eq!(
+                run(&[flag, "artist", "desc"]),
+                CliAction::ExtraArgument {
+                    flag: flag.to_string(),
+                    extra: "desc".to_string(),
+                }
+            );
+        }
+    }
+
+    #[test]
+    fn sort_argument_text_names_the_flag_rule_and_the_typed_value() {
+        for flag in ["--sort", "--sort-desc"] {
+            let missing = sort_argument_text(flag, &None);
+            assert!(missing.contains(flag), "{missing}");
+            for word in ["name", "artist", "album", "track", "length", "year"] {
+                assert!(missing.contains(word), "{missing}");
+            }
+            assert_eq!(missing.lines().count(), 2, "{missing}");
+            let refused = sort_argument_text(flag, &Some("tempo".to_string()));
+            assert!(refused.contains(flag), "{refused}");
+            assert!(refused.contains("\"tempo\""), "{refused}");
+            assert!(refused.contains("year"), "{refused}");
+            assert_eq!(refused.lines().count(), 2, "{refused}");
+        }
     }
 
     #[test]

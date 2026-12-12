@@ -42,6 +42,8 @@ impl Command {
             Self::LibraryPanel => "library".to_string(),
             Self::OptionsMenu => "options".to_string(),
             Self::SortMenu => "sort-menu".to_string(),
+            Self::Sort(field) => format!("sort {}", field.key()),
+            Self::SortDescending(field) => format!("sort-desc {}", field.key()),
             Self::FileInfo => "file-info".to_string(),
             Self::Preferences => "preferences".to_string(),
             Self::JumpTime => "jump-time".to_string(),

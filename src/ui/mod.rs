@@ -40,6 +40,7 @@ mod years;
 
 pub(crate) use message::Message;
 pub(crate) use message::{OptionsChoice, OptionsRow, ReplayLookup};
+pub(crate) use message::{SortField, SortOrder};
 #[cfg(test)]
 pub(in crate::ui) use player::persist_run_count;
 pub(in crate::ui) use player::{
@@ -375,6 +376,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::ToggleSortMenu => handlers::browse::ordering::toggle_sort_menu(player),
         Message::SortFieldSelected(field, order) => {
             handlers::browse::ordering::sort_field_selected(player, field, order)
+        }
+        Message::SortFieldRemote(field, order) => {
+            handlers::browse::ordering::sort_field_browse(player, field, order)
         }
         Message::ReverseBrowse => handlers::browse::ordering::reverse_browse(player),
         Message::RemoveAllBrowse => handlers::browse::ordering::remove_all(player),

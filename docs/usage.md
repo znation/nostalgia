@@ -861,7 +861,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--fade-stop`, `--next`, `--prev`, `--next-album`, `--prev-album`, `--first-track`,
 `--last-track`, `--back-10`, `--forward-10`, `--back`, `--reload-library`, `--shade`, `--unshade`,
 `--playlist-window`, `--visualization-window`, `--equalizer`, `--library`, `--eq-processing`,
-`--eq-auto`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`, `--options`, `--sort-menu`, `--save-list`, `--save-preset`, `--file-info`,
+`--eq-auto`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-preset`, `--file-info`,
 `--remove-selected`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
 `--move-list-down`, `--delete-list`, `--move-selection-up`,
@@ -987,7 +987,19 @@ transient OPTIONS menu and Sort panel exactly like the LCD strip's `O`, the tran
 button, and a right-press on the player chrome for the former, and the browse button row's `Sort`
 button for the latter. Both open with every other transient panel closed, restore a shaded window
 first, take no value, and close on a second command; neither reorders a list or changes a saved
-setting. `file-info` and `preferences`
+setting. `sort <field>` and `sort-desc <field>` reorder the showing browse list exactly as the
+Sort panel's ascending or descending row for that field does — one-shot, that list's epoch
+bumped, its selection cleared, and its cached titles and labels reordered with the rows — but
+without opening, closing, or otherwise touching the panel, so a closed panel stays closed and an
+open one stays open. `<field>` is one of `name`, `artist`, `album`, `track`, `length`, or `year`;
+`name` is the panel's `Title` row on song and album lists and its `Name` row on the artist,
+playlist, genre, year, and composer lists, while `artist` and `album` are song- and album-list
+fields and `year` is an album-list field. A field the showing level does not offer (such as
+`year` on Artists) is a no-op that exits 0. A missing or unknown field is refused before the
+socket is resolved with status 2 and a message naming the six words, and a second value after the
+field is reported as an unexpected argument after the flag; the wire lines `sort <field>` and
+`sort-desc <field>` refuse a missing or unknown field in the same one-line style and change
+nothing. `file-info` and `preferences`
 toggle the File info and Preferences panels exactly like Alt+3, the LCD strip's `I`, and the
 browse context menu's `File info` row, and Ctrl+P and the OPTIONS `Preferences...` row: `file-info`
 opens for the showing song list's selected row or, without one, the current track, and does nothing

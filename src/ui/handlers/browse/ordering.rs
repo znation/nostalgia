@@ -78,16 +78,18 @@ pub(in crate::ui) fn sort_browse(player: &mut WinampPlayer) -> Task<Message> {
     sort_field_browse(player, SortField::Name, SortOrder::Ascending)
 }
 
-/// A Sort panel row: reorder the showing list by `field` in `order`, one-shot
-/// like [`sort_browse`] — that list's epoch is bumped so a press rendered before
-/// the sort is rejected, its cached titles and labels follow the rows, and the
-/// reorder composes into the permutation `BrowseList::restore_library_order`
-/// inverts. The level's own [`sort_fields_for`] list gates the press: a field
-/// the showing level does not offer changes nothing, so a panel row that
-/// outlived a level change cannot sort by a field its rows do not carry.
-/// Descending is applied inside the reorder (not as a sort plus
-/// `reverse_rows`), so the restore stays one step however many sorts are
-/// composed.
+/// A Sort panel row or a remote `sort`/`sort-desc` command: reorder the showing
+/// list by `field` in `order`, one-shot like [`sort_browse`] — that list's epoch
+/// is bumped so a press rendered before the sort is rejected, its cached titles
+/// and labels follow the rows, and the reorder composes into the permutation
+/// `BrowseList::restore_library_order` inverts. The level's own
+/// [`sort_fields_for`] list gates the press: a field the showing level does not
+/// offer changes nothing, so a panel row that outlived a level change cannot
+/// sort by a field its rows do not carry. Descending is applied inside the
+/// reorder (not as a sort plus `reverse_rows`), so the restore stays one step
+/// however many sorts are composed. The remote commands call this directly and
+/// never touch `sort_menu_open`; the panel row's own wrapper
+/// [`sort_field_selected`] owns that flag.
 pub(in crate::ui) fn sort_field_browse(
     player: &mut WinampPlayer,
     field: SortField,

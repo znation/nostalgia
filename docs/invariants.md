@@ -628,6 +628,17 @@ Ctrl+Shift+1 (the top-row `1` by physical key, Control and Shift held, no Alt or
 same `Message::SortBrowse` as the button used to: it reorders the showing list ascending by
 rendered text without opening the panel.
 
+The remote `sort <field>` and `sort-desc <field>` commands reorder the showing list through the
+same `browse::ordering::sort_field_browse` a Sort panel row uses, with the same level gating,
+epoch bump, selection clearing, cached-text alignment, and other-list/view/search/playback
+untouched guarantee, but without the row wrapper's panel-flag edit: a closed panel stays closed
+and an open one stays open. `name` is the panel's `Title` row on song and album lists and its
+`Name` row on the artist, playlist, genre, year, and composer lists; `artist` and `album` are
+song- and album-list fields, and `year` is an album-list field. A field the showing level does not
+offer is a no-op that bumps nothing. A missing or unknown field is refused with a one-line reason
+naming the six accepted words, and a token after the field is refused with a reason naming those
+words and the extra token.
+
 Ctrl+R (Control without Shift, Alt, or Logo) reverses, and Ctrl+Shift+R (Control and Shift, no Alt
 or Logo) shuffles, the showing list's order under the same rules: one-shot, epoch bumped, selection
 cleared, cached titles and labels reordered with the rows, other lists, view, search, and playback
@@ -788,6 +799,8 @@ draw beside Top.
 - `back_restores_a_reversed_then_sorted_albums_list_to_library_order` (in `src/ui/tests/reverse_tests.rs`)
 - `reverse_leaves_other_lists_view_search_and_playback_untouched` (in `src/ui/tests/reverse_tests.rs`)
 - `message_for_maps_ctrl_r_to_reverse_the_list` (in `src/ui/shortcuts/tests.rs`)
+- `remote_sort_reorders_the_showing_list_and_leaves_the_panel_alone` (in `src/ui/tests/remote_sort_tests.rs`)
+- `remote_sort_field_the_level_does_not_offer_is_a_noop` (in `src/ui/tests/remote_sort_tests.rs`)
 - `message_for_maps_ctrl_shift_r_to_randomize_the_list` (in `src/ui/shortcuts/tests.rs`)
 - `shuffled_order_is_a_deterministic_permutation` (in `src/ui/tests/randomize_tests.rs`)
 - `shuffled_order_pins_a_known_seed` (in `src/ui/tests/randomize_tests.rs`)
@@ -5497,7 +5510,14 @@ value followed by an extra argument exits with status 2 before the socket is res
 argument, parse back from their wire lines, and map to `Message::ToggleOptions` and
 `Message::ToggleSortMenu`, so a remote toggle runs the local handler: it opens with every other
 transient panel closed, restores a shaded window first, and is not saved; an argument after either
-is refused by the same extra-argument check. The transient-panel commands `file-info` and `preferences` also
+is refused by the same extra-argument check. The `sort` and `sort-desc` commands each carry one of
+the six field words and map to `Message::SortFieldRemote` with the matching field and direction;
+`parse_line` refuses a missing or unknown field with a one-line reason naming all six, and a token
+after the field with a reason naming those six words and the extra token. The receiving handler is the Sort panel's
+own `browse::ordering::sort_field_browse`, without the panel row wrapper's `sort_menu_open` edit,
+so a remote sort leaves a closed panel closed and an open one open. `--sort` and `--sort-desc` take
+the same field and exit with status 2 before the socket is resolved for a missing or unusable one,
+while a second value is reported as an unexpected argument after the flag. The transient-panel commands `file-info` and `preferences` also
 take no argument, parse back from their wire lines, and map to `Message::ToggleFileInfo` and
 `Message::TogglePreferences`, so a remote toggle runs the local handler: it closes the other
 transient panels, restores a shaded window first, opens for a resolved selected song row or
