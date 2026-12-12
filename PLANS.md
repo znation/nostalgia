@@ -26,6 +26,66 @@ together was one run's worth of re-derived assertions too many). They cross-refe
 parts 2–4 each scope whole controls — a control's face, size and glyphs never land in
 different parts, so nothing is left half-converted between merges.
 
+### Start the showing song list's selected or first song when Play is pressed with nothing current (planned 2026-12-12 by the plan role)
+
+**Goal.** With nothing current — no playing track, no loaded preview, no remembered preview, and no
+restored last-played id to replay — pressing Play on a showing song list currently does nothing,
+even though its rows are ready to play. Match Winamp: Play starts that list's selected row, or its
+first row when no row is selected. The chosen song becomes current and plays through the same path
+a row press uses, the Now Playing bar names it, and the list scrolls to its row. The song lists are
+`Songs` (including a saved list's songs or a search result), `All Songs`, and `Recently Played`; the
+non-song views (Artists, Albums, Recently Added, Playlists, Genres, Years, Composers) start no row.
+The media Play/Pause key from stopped and the remote `--play` command take the same fallback. An
+empty, loading, or failed song list starts nothing, and Play keeps its existing restart, resume,
+and restored-id replay behavior whenever a track or preview is already available.
+
+**Approach.**
+
+- `src/ui/handlers/playback.rs`: add `idle_play_row(player) -> Option<(u64, usize)>`: return
+  `None` when `AppleMusicService::has_loaded_preview` or `has_remembered_preview` holds, when the
+  shared state's `try_lock` fails or `AppState::current_track` is `Some`, when `current_view` is
+  not `Songs`, `AllSongs`, or `RecentlyPlayed`, or when that list's `items` is empty. Otherwise
+  return its `(epoch, index)`, using `BrowseList::selected()` when it names a row in range and `0`
+  otherwise (the same list/epoch selection `handlers::playback::track_selected` resolves).
+- In `replay_from_stopped`, replace the `replay_candidate` `None` arm's immediate resume: when
+  `idle_play_row(player)` answers, return `select_landed_track(player, epoch, index)` so the row
+  starts through `Message::TrackSelected` and the browse scroll, exactly like a press; keep the
+  existing `begin_position_transition` plus `service.resume()` path otherwise. The `Some(track_id)`
+  arm is unchanged, so a restored or selected current track still replays through
+  `Message::ReplayResolved` and a loaded/remembered preview still resumes or restarts.
+- Tests in `src/ui/tests/transport_tests.rs`, using `test_player`, `stepping_songs`, `task_output`,
+  `drive_task`, `assert_transport_settled`, and the existing `track_selected` completion helper:
+  `play_starts_the_selected_song_with_nothing_current` (Songs view with row 2 selected and
+  `current_track` none emits `TrackSelected` for index 1; feeding it back plays that song and sets
+  it current), `play_starts_the_first_song_when_no_row_is_selected` (index 0), and
+  `play_in_a_nonsong_view_keeps_the_transport_path` (Artists showing with a stale non-empty
+  `songs` buffer settles the transport and sets no current track). Add a
+  `play_pause_from_stopped_starts_the_first_song` case driving `Message::PlayPause`.
+- Docs: `docs/usage.md`'s playback paragraph and remote-control `--play` sentence name the
+  selected-or-first start on a song list and the non-song no-op; `docs/invariants.md` adds a
+  `## Play from an idle player` section naming the guarantee, `idle_play_row`,
+  `replay_from_stopped`, `select_landed_track`, and the new tests.
+
+**Files touched.** `src/ui/handlers/playback.rs`, `src/ui/tests/transport_tests.rs`,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With the `Songs` list showing, no current track, no loaded or remembered preview, and its second
+  row selected, Play (the transport button, X, or `--play`) makes that row current and playing,
+  scrolls the list to it, and the Now Playing bar names it; with no row selected the first row
+  starts instead, and `All Songs` and `Recently Played` behave the same against their own lists.
+- From stopped with nothing current, the media Play/Pause key starts the same selected-or-first row.
+- On Artists, Albums, Recently Added, Playlists, Genres, Years, and Composers, Play starts no song
+  even when the hidden `songs` buffer holds rows, and an empty, loading, or failed song list starts
+  nothing.
+- With a current track the restored-id replay still runs; with a loaded or remembered preview Play
+  still restarts or resumes it, including restarting the remembered URL after Stop.
+- `docs/usage.md` and `docs/invariants.md` describe the behavior; `make check` passes.
+
+**Size.** One small helper, one branch in `replay_from_stopped`, four focused tests, and the two
+doc updates — well under a couple hundred changed lines.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
