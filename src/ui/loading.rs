@@ -161,11 +161,11 @@ pub(in crate::ui) fn report_names_auth_failure(report: &str) -> bool {
 /// The recovery hint the browse failure report appends when the fetch's
 /// error is a rate limit — Apple Music answered a signed-in request with
 /// HTTP 429, meaning it counted too many requests from this token and asks
-/// the client to back off. The failure is transient, so the recovery is the
-/// browse panel's Retry button rather than a fresh sign-in. Wording pinned
-/// by a test, like [`AUTH_RECOVERY_HINT`].
-const THROTTLED_RECOVERY_HINT: &str =
-    "; Apple Music is rate-limiting these requests — wait a bit, then use the panel's Retry button";
+/// the client to back off. The failure is transient, so the recovery is a
+/// retry rather than a fresh sign-in: the Artists view's Retry button for the
+/// top-level fetch, or reopening any other list (navigation re-issues its
+/// fetch). Wording pinned by a test, like [`AUTH_RECOVERY_HINT`].
+const THROTTLED_RECOVERY_HINT: &str = "; Apple Music is rate-limiting these requests — wait a bit, then retry (the Artists view's Retry button, or reopen the list)";
 
 /// Formats the browse-fetch failure report: names the fetch that failed
 /// (e.g. "loading albums for artist \"The Sample Band\" (id \"artist-1\")")
@@ -184,7 +184,8 @@ const THROTTLED_RECOVERY_HINT: &str =
 /// when the error is a rate limit ([`AppleMusicErrorKind::Throttled`], which
 /// the REST transport builds for an HTTP 429 reply, its `Retry-After` echoed
 /// into the message) one hint naming the recovery — waiting and retrying —
-/// is appended, so a throttled user is pointed at the panel's Retry button;
+/// is appended, so a throttled user is pointed at the retry the panel offers
+/// for that fetch;
 /// every other error reports byte-identically to a plain failure's format.
 fn fetch_failure_report(context: &str, err: &AppleMusicError) -> String {
     let mut report = format!("music-library fetch failed ({context}): {err}");

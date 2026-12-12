@@ -96,16 +96,19 @@ impl RestLibrary {
         // ten-page fetch into ten times the UI's wait.
         let deadline = Instant::now() + REQUEST_TIMEOUT;
         for page in 1..=MAX_PAGES {
+            // Only the message changes when a failure is named by page: the
+            // error is re-labelled with `AppleMusicError::with_message`, not
+            // rebuilt through `new`, so the transport's classification (`Auth`
+            // for a 401/403, `Throttled` for a 429) survives every page of the
+            // follow and the UI's failure report can still pick its recovery
+            // hint.
             let body = self
                 .transport
                 .get_within(&next_url, session, deadline)
-                .map_err(|error| AppleMusicError::new(page_context(&error.to_string(), page)))?;
-            let (data, next) = parse(&body)
-                .map_err(|error| AppleMusicError::new(page_context(&error.to_string(), page)))?;
+                .map_err(|error| page_error(error, page))?;
+            let (data, next) = parse(&body).map_err(|error| page_error(error, page))?;
             for resource in data {
-                items.push(map(resource).map_err(|error| {
-                    AppleMusicError::new(page_context(&error.to_string(), page))
-                })?);
+                items.push(map(resource).map_err(|error| page_error(error, page))?);
             }
             let Some(next) = next.as_deref() else {
                 break;
@@ -135,6 +138,16 @@ impl RestLibrary {
         }
         Ok(items)
     }
+}
+
+/// Names the page a failure happened on (see [`page_context`]) while keeping
+/// the failure's classification: the browse failure report appends a recovery
+/// hint when the kind is `Auth` or `Throttled`, so rebuilding the error through
+/// `AppleMusicError::new` here would turn a classified transport failure into
+/// an `Other` failure the report cannot tell from a hard one.
+fn page_error(error: AppleMusicError, page: usize) -> AppleMusicError {
+    let message = page_context(&error.to_string(), page);
+    error.with_message(message)
 }
 
 /// Names `page` in a pagination failure, so a request that fails while

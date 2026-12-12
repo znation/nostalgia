@@ -39,8 +39,9 @@ pub struct AppleMusicError {
 /// browse failure report, say — can read it without parsing the message.
 /// New constructors default to [`AppleMusicErrorKind::Other`]; only the REST
 /// transport's auth-rejection branch builds [`AppleMusicErrorKind::Auth`], its
-/// 429 branch builds [`AppleMusicErrorKind::Throttled`], and the audio
-/// backend's bounded device-switch wait builds [`AppleMusicErrorKind::Timeout`].
+/// 429 branch builds [`AppleMusicErrorKind::Throttled`], the audio backend's
+/// bounded device-switch wait builds [`AppleMusicErrorKind::Timeout`], and a
+/// layer that re-labels a failure's message keeps the kind it carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AppleMusicErrorKind {
     /// Apple Music rejected the request's authorization — a stale or revoked
@@ -136,6 +137,20 @@ impl AppleMusicError {
         Self {
             message: message.into(),
             kind: AppleMusicErrorKind::Timeout,
+        }
+    }
+
+    /// Returns this failure with its [`Display`](std::fmt::Display) output
+    /// replaced by `message` and its [`kind`](AppleMusicError::kind) kept.
+    /// A layer that only adds context to a failure it passes through — the
+    /// REST client's pagination naming the page a request failed on — re-labels
+    /// it with this rather than rebuilding it through [`new`](AppleMusicError::new),
+    /// so the classification a kind-aware consumer reads survives the re-wrap.
+    #[must_use]
+    pub(crate) fn with_message(self, message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            kind: self.kind,
         }
     }
 

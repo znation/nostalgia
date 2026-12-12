@@ -141,6 +141,34 @@ fn a_transport_error_on_a_later_page_surfaces_instead_of_truncating() {
     );
 }
 
+// Naming the failed page re-labels the transport's error, and the browse
+// failure report reads the error's *kind* (not its message) to pick the
+// recovery hint — the sign-in hint for `Auth`, the wait-and-retry hint for
+// `Throttled`. A re-wrap that rebuilt the error through `new` would turn a
+// throttled 429 into an `Other` failure the report cannot tell from a hard
+// one, so pin that the transport's classification survives the page naming.
+#[test]
+fn a_classified_failure_keeps_its_kind_through_the_page_naming() {
+    let stub = StubTransport::returning_results(&[
+        Ok(r#"{"data":[{"id":"artist-1","attributes":{"name":"The Sample Band"}}],"next":"/v1/me/library/artists?offset=1"}"#.to_string()),
+        Err(AppleMusicError::new_throttled(
+            "HTTP 429 Too Many Requests: Rate limit exceeded (retry after 5 s)",
+        )),
+    ]);
+    let library = library_over(&stub);
+
+    let error = library.get_favorite_artists(&rest_session()).unwrap_err();
+
+    assert_eq!(
+        error.kind(),
+        crate::apple_music::AppleMusicErrorKind::Throttled
+    );
+    assert_eq!(
+        error.to_string(),
+        "HTTP 429 Too Many Requests: Rate limit exceeded (retry after 5 s) (page 2)"
+    );
+}
+
 // An endless chain of *new* pages must stop at `MAX_PAGES` rather than loop
 // forever. Each page here links a distinct next offset, so the page bound —
 // not the repeated-link check — is what ends the follow.
