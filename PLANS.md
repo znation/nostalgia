@@ -237,6 +237,106 @@ key binding, panel state, or persisted field is added.
 - `nostalgia --help` lists `--delete-preset <name>`, `README.md` and `docs/usage.md` name it, and
   `make check` passes.
 
+### Save a stream URL from the command line with `--bookmark <url>` (planned 2026-12-11 by the plan role)
+
+**Goal.** A stream URL becomes a saved bookmark only through the Play URL panel's `Bookmark`
+button; `--play-url <url>` plays a URL and `--bookmarks` only toggles the BOOKMARKS panel, so a
+script cannot add a bookmark. Add `--bookmark <url>` (wire `bookmark <url>`) that appends the
+trimmed URL to the saved stream bookmarks exactly as the panel's `Bookmark` button saves it, using
+the same `apple_music::playable_url_refusal` validation and the same duplicate rule. It opens no
+panel, plays nothing, changes no panel's box/item/note, and adds no setting, chord, or persisted
+field; the existing shared save point writes the new list. A blank or control-character URL is
+the CLI's own usage error; a URL the play seam refuses or one already saved is a well-formed
+command the player ignores without an error.
+
+**Approach.**
+
+- `src/ui/handlers/play_url.rs`: factor the panel button's save core out of `bookmark_url` into a
+  private helper taking the player and the raw URL, trimming it, and returning a small private
+  outcome (`Saved`, `Blank`, `Refused(String)`, `Duplicate`). It keeps the panel's current rules:
+  blank, a `playable_url_refusal` wording, and an already-saved URL change nothing, otherwise the
+  URL is appended to `WinampPlayer::bookmarks` in saved order. `bookmark_url` keeps its
+  `play_url_open` guard and maps the outcome to the existing notes (`PLAY_URL_EMPTY_NOTE`, the
+  seam's wording, `BOOKMARK_DUPLICATE_NOTE`, `BOOKMARK_SAVED_NOTE`) while keeping the panel open.
+  Add `pub(in crate::ui) fn bookmark_stream_url(player: &mut WinampPlayer, url: &str) ->
+  Task<Message>` that calls the helper and returns `Task::none()` for every outcome; it never reads
+  or writes `play_url_open`, `play_url_url`, `play_url_note`, `play_url_epoch`, `bookmarks_open`,
+  `last_play_url`, or playback state, so it works with any panel open or closed.
+- `src/ui/message.rs`: add `BookmarkStreamUrl(String)` beside `BookmarkUrl`, documented as the
+  remote-only save of a trimmed stream URL that validates and de-duplicates like the panel
+  button, leaves every panel's state alone, plays nothing, and schedules no work.
+- `src/ui/mod.rs`: dispatch `Message::BookmarkStreamUrl(url)` to
+  `handlers::play_url::bookmark_stream_url(player, &url)` beside the `Message::BookmarkUrl` arm.
+- `src/ipc/protocol.rs`: add `Command::Bookmark(String)` beside `Command::Bookmarks`; `line()`
+  renders `format!("bookmark {url}")`, `message()` returns
+  `Message::BookmarkStreamUrl(url.clone())`, and `parse_line` routes it through
+  `remainder_argument(trimmed, "bookmark", "URL", Command::Bookmark)` before the one-word
+  grammar, so the whole remainder is the URL with the same missing-URL and control-character
+  refusals as `play-url`. Name `bookmark` in the remainder-command and error doc lists, and note
+  that `remainder_argument` requires whitespace after the name, so the one-word `bookmarks` toggle
+  still parses as `Command::Bookmarks` while `bookmark <url>` takes the remainder.
+- `src/cli.rs`: add `CliAction::BookmarkArgument(Option<String>)` beside `PlayUrlArgument`, a
+  `--bookmark` arm beside `--play-url` returning `bookmark_action`, a `bookmark_action` modelled
+  on `play_url_action` (trim; refuse blank or a control character; then `extra_or`) building
+  `Command::Bookmark`, and a `bookmark_argument_text` with `--bookmark needs a URL` /
+  `--bookmark takes one non-blank URL with no control characters, not {value:?}`. Add
+  `--bookmark <url>` beside `--play-url <url>` in `HELP_TEXT`'s remote block.
+- `src/main.rs`: print `cli::bookmark_argument_text(&value)` and exit 2 for the new argument
+  variant, as the `PlayUrlArgument` arm does.
+- Tests. `src/ipc/tests.rs`: add `Command::Bookmark("https://radio.example/live".to_string())` to
+  `every_command_parses_back_from_its_wire_line`, its mapping to `Message::BookmarkStreamUrl` in
+  `each_command_maps_to_its_player_message`, and a remainder test mirroring `play-url`: `bookmark`
+  alone and whitespace-only refuse `bookmark needs a URL`, a URL with a control character refuses
+  `bookmark takes a URL with no control characters`, `"  bookmark  https://radio.example/live \n"`
+  parses to the trimmed URL, `bookmarks` still parses as `Command::Bookmarks`, and `bookmarkx` is
+  unknown. `src/cli.rs`: add `--bookmark "https://radio.example/live"` to
+  `remote_flags_parse_to_their_commands`, add trim/missing/blank/control-character cases beside
+  the `--play-url` tests, add an `ExtraArgument` case for `["--bookmark", "https://radio.example/
+  live", "extra"]`, add `--bookmark <url>` to `help_text_names_every_flag_and_variable`, and add a
+  `bookmark_argument_text` test. `src/ui/tests/bookmark_tests.rs`: a fresh player with no panel
+  open dispatches `Message::BookmarkStreamUrl("  https://radio.example/live  ")` and gains the
+  trimmed URL once, schedules no work, opens neither the Play URL nor BOOKMARKS panel, and leaves
+  the box, notes, last-played URL, and playback unchanged while the settings store's next snapshot
+  carries the new bookmark; a second dispatch of the same URL, a blank, and an
+  `http://example.com/live` URL each change nothing and write no snapshot; dispatching while the
+  Play URL panel is open (with a typed box and note) leaves both in place; and dispatching the
+  command's `message()` through the player's update adds the bookmark, pinning the wire-to-message
+  route. `src/repo_hygiene.rs`'s `the_readme_documents_the_cli_flags` derives its list from
+  `HELP_TEXT`, so it passes once the README names the flag.
+- Docs. `README.md`'s remote flag list gains `--bookmark <url>` beside `--play-url <url>`;
+  `docs/usage.md`'s `## Remote control` list gains it, and the Stream bookmarks prose says the
+  remote flag appends the trimmed URL without opening the Play URL or BOOKMARKS panel or playing,
+  and that a blank, play-refused, or already-saved URL changes nothing; `docs/invariants.md`'s
+  `## Stream bookmarks` gains a bullet for the shared save core and `bookmark_stream_url` (seam
+  validation, duplicate refusal, panels and playback untouched) with its **Pinned by** test
+  names.
+
+**Acceptance criteria.**
+
+- With the player showing any view and no panel open, `nostalgia --bookmark "  https://radio.example/live  "`
+  exits 0; the player's saved bookmarks gain `https://radio.example/live` once, in saved order,
+  the settings file gains one `bookmark=https://radio.example/live` row, no panel opens, nothing
+  plays, and `last_play_url` is unchanged.
+- `nostalgia --bookmark "https://radio.example/live"` repeated after that URL is saved, with
+  `--bookmark "http://example.com/live"`, and with `--bookmark "https://127.0.0.1/live"` each exit
+  0, leave the bookmark list and settings file unchanged, and open or alter no panel.
+- With the Play URL panel open on a typed URL and the BOOKMARKS panel previously open or closed,
+  `nostalgia --bookmark "https://other.example/live"` adds that bookmark while the Play URL box,
+  its note, `play_url_open`, and `bookmarks_open` stay exactly as they were, and the next panel
+  render shows the new bookmark without other changes.
+- `nostalgia --bookmark`, a whitespace-only URL, and a URL containing a control character print
+  the two-line usage error naming `--bookmark` and exit 2; `nostalgia --bookmark
+  https://radio.example/live extra` reports `extra` as an unexpected argument after `--bookmark`
+  and exits 2; the listener refuses a bare `bookmark` and a `bookmark` URL with a control
+  character, accepts `bookmark https://radio.example/live`, and still parses `bookmarks` as the
+  panel toggle.
+- `nostalgia --help` lists `--bookmark <url>`, `README.md` and `docs/usage.md` name it, and
+  `make check` passes.
+
+**Size.** One shared save core and one remote handler, one message and dispatch arm, one command
+variant and three match arms, one CLI variant, parser, error text and help line, tests for each
+layer, and doc prose — a few dozen lines plus tests.
+
 **Size.** One command variant, three match arms, one handler helper plus a small remote wrapper,
 four test additions plus the new CLI test, and doc prose — a few dozen lines.
 
