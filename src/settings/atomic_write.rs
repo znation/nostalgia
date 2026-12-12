@@ -22,11 +22,6 @@ use std::time::{Duration, SystemTime};
 #[cfg(unix)]
 const NEW_SETTINGS_FILE_MODE: u32 = 0o600;
 
-/// The per-process counter [`temporary_sibling`] draws its suffix from. It
-/// sits at module scope so the tests can compute the sibling names a save
-/// will draw, rather than guessing them.
-static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
-
 /// How many sibling names a save may draw when each one is already taken
 /// before it gives the save up: a stale sibling from a killed save or a
 /// planted entry must not block the save, but the draw is bounded so a
@@ -97,6 +92,7 @@ fn resolve_symlink(path: &Path) -> PathBuf {
 /// per-process counter keep concurrent saves (and concurrent processes) from
 /// staging into the same file.
 fn temporary_sibling(path: &Path) -> PathBuf {
+    static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
     let mut name = OsString::from(".");
     if let Some(file_name) = path.file_name() {
         name.push(file_name);
@@ -233,9 +229,19 @@ fn open_staged_file_beside(
     path: &Path,
     existing: Option<std::fs::Permissions>,
 ) -> io::Result<(PathBuf, File)> {
+    open_staged_file_beside_drawing(existing, || temporary_sibling(path))
+}
+
+/// [`open_staged_file_beside`] with the sibling names injected: production
+/// draws them from [`temporary_sibling`], while a test supplies fixed names so
+/// it exercises the collision path instead of racing the process-wide counter.
+fn open_staged_file_beside_drawing(
+    existing: Option<std::fs::Permissions>,
+    mut draw: impl FnMut() -> PathBuf,
+) -> io::Result<(PathBuf, File)> {
     let mut last_taken_name = None;
     for _ in 0..MAX_STAGE_OPEN_ATTEMPTS {
-        let temporary = temporary_sibling(path);
+        let temporary = draw();
         match open_staged_file(&temporary, existing.clone()) {
             Ok(file) => return Ok((temporary, file)),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
@@ -403,18 +409,16 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
-    /// The suffix the next [`temporary_sibling`] call will draw, so a test can
-    /// plant an entry at a name the save under test will actually try.
-    fn next_stage_sibling_suffix() -> u64 {
-        NEXT_TEMP.load(Ordering::Relaxed)
+    fn staged_sibling(root: &Path, suffix: u64) -> PathBuf {
+        root.join(format!(".settings.ini.tmp-{}-{suffix}", std::process::id()))
     }
 
     // The staged sibling is opened exclusively: an entry planted at the
     // predictable sibling name — here a symlink to another account's file — is
     // never truncated or written through, so a save cannot be turned into a
-    // writer for a file its owner does not control. The links here cover every
-    // sibling name the save draws, so the save reports the taken-name error
-    // and the planted target keeps its bytes.
+    // writer for a file its owner does not control. Every sibling name the save
+    // may draw is taken, so the staging reports the taken-name error and the
+    // planted target keeps its bytes.
     #[cfg(unix)]
     #[test]
     fn a_planted_link_at_the_staged_sibling_name_is_never_followed() {
@@ -422,20 +426,21 @@ mod tests {
 
         let root = temporary_root("planted-link");
         std::fs::create_dir_all(&root).unwrap();
-        let path = root.join("settings.ini");
         let planted_target = root.join("planted-target");
         std::fs::write(&planted_target, "planted bytes\n").unwrap();
-
-        let first = next_stage_sibling_suffix();
-        for suffix in first..first + u64::from(MAX_STAGE_OPEN_ATTEMPTS) {
-            let name = format!(".settings.ini.tmp-{}-{suffix}", std::process::id());
-            symlink(&planted_target, root.join(name)).unwrap();
+        for suffix in 0..u64::from(MAX_STAGE_OPEN_ATTEMPTS) {
+            symlink(&planted_target, staged_sibling(&root, suffix)).unwrap();
         }
 
-        let result = write_atomically_with(&path, |file| file.write_all(b"volume=0.9\n"));
+        let mut next = 0;
+        let result = open_staged_file_beside_drawing(None, || {
+            let sibling = staged_sibling(&root, next);
+            next += 1;
+            sibling
+        });
         match result {
             Err(error) => assert_eq!(error.kind(), io::ErrorKind::AlreadyExists),
-            Ok(()) => assert_eq!(std::fs::read_to_string(&path).unwrap(), "volume=0.9\n"),
+            Ok(_) => panic!("a planted sibling must never be opened"),
         }
         assert_eq!(
             std::fs::read_to_string(&planted_target).unwrap(),
@@ -452,18 +457,18 @@ mod tests {
     fn a_taken_staged_sibling_name_does_not_block_the_save() {
         let root = temporary_root("taken-sibling");
         std::fs::create_dir_all(&root).unwrap();
-        let path = root.join("settings.ini");
-        let taken_name = format!(
-            ".settings.ini.tmp-{}-{}",
-            std::process::id(),
-            next_stage_sibling_suffix()
-        );
-        let taken = root.join(&taken_name);
+        let taken = staged_sibling(&root, 0);
         std::fs::write(&taken, "taken\n").unwrap();
+        let fresh = staged_sibling(&root, 1);
 
-        write_atomically(&path, "volume=0.9\n").unwrap();
+        let mut drawn = [taken.clone(), fresh.clone()].into_iter();
+        let (staged, mut file) =
+            open_staged_file_beside_drawing(None, || drawn.next().unwrap()).unwrap();
+        assert_eq!(staged, fresh);
+        file.write_all(b"volume=0.9\n").unwrap();
+        drop(file);
 
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), "volume=0.9\n");
+        assert_eq!(std::fs::read_to_string(&staged).unwrap(), "volume=0.9\n");
         assert_eq!(std::fs::read_to_string(&taken).unwrap(), "taken\n");
         std::fs::remove_dir_all(&root).unwrap();
     }
