@@ -1,26 +1,27 @@
-//! Browse row and list construction: the row coloring, the widget id and row
-//! geometry, the scrollable list that lays out numbered rows, and the list
-//! builders with their count and playing-time footers.
+//! Browse list construction: the widget id and row geometry, the scrollable
+//! list that lays out numbered rows, and the list builders with their count
+//! and playing-time footers.
 //!
 //! These are the widget pieces the public browse views in the parent module
 //! assemble. The pure wording, row-label, and summary resolution they draw
-//! lives in the [`text`] submodule; this module knows nothing about
+//! lives in the [`text`] submodule; one row's widget lives in [`row`] and the
+//! footer beneath a loaded list in [`footer`]. This module knows nothing about
 //! `WinampPlayer` or the update loop.
 
 use std::borrow::Cow;
 
 use iced::{
-    Background, Element, Length, Size,
-    widget::{Button, Column, MouseArea, Row, Scrollable, Text, button, container, text::Wrapping},
+    Element, Length, Size,
+    widget::{Column, Scrollable, Text},
 };
 
 use crate::library::{Album, Song};
 use crate::ui::loading::report_names_auth_failure;
 use crate::ui::{CurrentView, Message, style, theme};
 
-use super::super::spacer;
-
+mod footer;
 mod lazy;
+mod row;
 pub(in crate::ui::views) mod text;
 
 // Shared by the row and strip elements that build once per key, so each uses
@@ -29,35 +30,16 @@ pub(in crate::ui::views) use self::lazy::LazyRow;
 #[cfg(test)]
 pub(in crate::ui::views) use self::lazy::layout_computation_count;
 
-use self::text::{
-    ROW_MARKER, album_list_summary, album_row, list_count_summary, row_number_prefix,
-    song_list_summary, song_row, with_cache_note,
-};
+#[cfg(test)]
+pub(in crate::ui::views) use self::footer::summary_build_count;
+pub(in crate::ui::views) use self::footer::{SummaryKey, list_with_count, summary_footer};
+pub(in crate::ui::views) use self::row::browse_row_style;
+#[cfg(test)]
+pub(in crate::ui::views) use self::row::row_build_count;
 
-/// The style for a browse row, colored by whether it is playing or selected.
-///
-/// Starts from the flat [`style::playlist_row_style`], so an ordinary row is
-/// green on the near-black well and still lifts and sinks under the cursor.
-/// A selected row draws the blue [`theme::row_highlight()`] bar in every
-/// hover/press state; a playing or selected row draws white
-/// [`theme::playing_row_text()`]. A row that is both playing and selected keeps
-/// the bar and stays identifiable by its `▶` prefix. Pure, so the colors —
-/// which iced's `Element` API gives no way to read back from the built
-/// `Button`, and whose closure runs only at render time — are testable.
-pub(in crate::ui::views) fn browse_row_style(
-    status: button::Status,
-    is_current: bool,
-    is_selected: bool,
-) -> button::Style {
-    let mut row = style::playlist_row_style(status);
-    if is_selected {
-        row.background = Some(Background::Color(theme::row_highlight()));
-    }
-    if is_current || is_selected {
-        row.text_color = theme::playing_row_text();
-    }
-    row
-}
+use self::row::row_button;
+
+use self::text::{album_list_summary, album_row, song_list_summary, song_row, with_cache_note};
 
 /// The one browse [`Scrollable`]'s widget id: the update loop's snap-to-top
 /// operation targets it, so every view assembled by [`scrollable_list_element`] can be
@@ -107,27 +89,6 @@ pub const BROWSE_ROW_HEIGHT: f32 = 30.8;
 /// this amount rather than by the viewport height, so a page step is stable
 /// across window sizes; iced clamps the result to the list's bounds.
 pub const BROWSE_PAGE_HEIGHT: f32 = 8.0 * BROWSE_ROW_HEIGHT;
-
-/// Flattens the line breaks in a browse row's `title` to spaces. cosmic-text
-/// starts a new `BufferLine` at `\n`, `\r\n`, or a lone `\r` even with
-/// wrapping disabled, so a title carrying one would make its row taller than
-/// [`BROWSE_ROW_HEIGHT`]; the scroll-to-row offset counts on every row having
-/// exactly that pitch.
-fn one_line_title<'a>(title: Cow<'a, str>) -> Cow<'a, str> {
-    if title.contains('\n') || title.contains('\r') {
-        Cow::Owned(
-            title
-                .chars()
-                .map(|character| match character {
-                    '\n' | '\r' => ' ',
-                    other => other,
-                })
-                .collect(),
-        )
-    } else {
-        title
-    }
-}
 
 /// Builds a scrollable list where each item is a button showing its 1-based
 /// position, a title, and a secondary label pinned to the row's right edge.
@@ -405,19 +366,13 @@ struct RowKey {
     is_queued: bool,
 }
 
-// Counts browse row builds on the current test thread, so a test can prove
-// the real list reuses cached rows instead of rebuilding them.
+// Counts browse list builds on the current test thread, so a test can prove
+// an unchanged refresh reuses the built list, and list row-source collections,
+// so a test can prove an unchanged refresh does not build the rows at all.
 #[cfg(test)]
 thread_local! {
-    static ROW_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static LIST_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     static ROW_SOURCE_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-/// How many browse rows the current test thread has built. Test-only.
-#[cfg(test)]
-pub(in crate::ui::views) fn row_build_count() -> usize {
-    ROW_BUILDS.with(std::cell::Cell::get)
 }
 
 /// How many browse list elements the current test thread has built. Test-only.
@@ -432,105 +387,6 @@ pub(in crate::ui::views) fn list_build_count() -> usize {
 #[cfg(test)]
 pub(in crate::ui::views) fn row_source_build_count() -> usize {
     ROW_SOURCE_BUILDS.with(std::cell::Cell::get)
-}
-
-#[cfg(test)]
-thread_local! {
-    static SUMMARY_BUILDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
-}
-
-/// How many list summary footers the current test thread has built. Test-only.
-#[cfg(test)]
-pub(in crate::ui::views) fn summary_build_count() -> usize {
-    SUMMARY_BUILDS.with(std::cell::Cell::get)
-}
-
-/// The widgets a row's title leads with: a non-playing row draws its
-/// `{n}. ` number alone in the letterform face, while a playing row draws
-/// the [`text::ROW_MARKER`] glyph with [`theme::shape_font`] (the only face
-/// that covers `▶` crisply — Silkscreen's `▶` falls back to an anti-aliased
-/// shape), one [`ROW_MARKER_GAP`] space wide, then the same number.
-/// `text::row_prefix` (the test-fenced composition pin) composes the same
-/// strings; this builds them from the same pieces so the faces can differ.
-fn row_prefix_mark(position: usize, is_current: bool) -> Element<'static, Message> {
-    if is_current {
-        Row::new()
-            .push(
-                Text::new(ROW_MARKER)
-                    .size(ROW_TEXT_SIZE)
-                    .font(theme::shape_font()),
-            )
-            .push(spacer(ROW_MARKER_GAP))
-            .push(
-                Text::new(row_number_prefix(position))
-                    .size(ROW_TEXT_SIZE)
-                    .font(theme::ui_font()),
-            )
-            .into()
-    } else {
-        Text::new(row_number_prefix(position))
-            .size(ROW_TEXT_SIZE)
-            .font(theme::ui_font())
-            .into()
-    }
-}
-
-/// Builds one browse row button from its owned text and flags. `LazyRow`
-/// calls this only when the row's [`RowKey`] changes, so the strings are owned
-/// by the cached element and the row can outlive the view that first built it.
-fn row_button(
-    title: String,
-    label: String,
-    epoch: u64,
-    position: usize,
-    is_current: bool,
-    is_selected: bool,
-) -> Element<'static, Message> {
-    #[cfg(test)]
-    ROW_BUILDS.with(|count| count.set(count.get() + 1));
-
-    let button = Button::new(
-        Row::new()
-            .width(Length::Fill)
-            .push(row_prefix_mark(position, is_current))
-            // A wrapped title would make its row taller than
-            // BROWSE_ROW_HEIGHT and break the absolute scroll offset.
-            // The fill container clips a title wider than its column so
-            // it cannot draw under the right-aligned label.
-            .push(
-                container(
-                    Text::new(one_line_title(Cow::Owned(title)))
-                        .size(ROW_TEXT_SIZE)
-                        .font(theme::ui_font())
-                        .wrapping(Wrapping::None),
-                )
-                .width(Length::Fill)
-                .clip(true),
-            )
-            .push(spacer(10.0))
-            .push(Text::new(label).size(ROW_LABEL_SIZE).font(theme::ui_font())),
-    )
-    .width(Length::Fill)
-    .on_press(Message::SelectRow {
-        epoch,
-        index: position,
-    })
-    .style(move |_theme, status| browse_row_style(status, is_current, is_selected));
-
-    // A right press selects the row and opens the context menu over it. The
-    // MouseArea wraps the button rather than containing it, and iced only asks
-    // a widget that did not capture the event, so the button keeps handling
-    // the left button (selection, double-click to open) and the area sees only
-    // the right and middle presses. The epoch and position come from the same
-    // cached row key as the left press's `SelectRow`, so a menu opened from a
-    // row rendered before its list was replaced is rejected like a stale left
-    // press.
-    MouseArea::new(button)
-        .on_right_press(Message::BrowseRowContext {
-            epoch,
-            index: position,
-        })
-        .into()
 }
 
 /// Builds an album list: the shared body of [`super::view_albums`] and
@@ -583,116 +439,6 @@ pub(in crate::ui::views) fn album_list<'a>(
         rows,
         SummaryKey::new(view, epoch, selected, note),
         move || with_cache_note(album_list_summary(albums, selected), note),
-    )
-}
-
-/// Appends an already-built footer line beneath a loaded list, filling the
-/// browse panel. The uncached path, used by the item-count-only Playlists
-/// footer ([`list_with_count`]); the list footers that sum their rows go
-/// through [`summary_footer`], which reuses their wording across refreshes.
-/// Callers skip this for an empty list, whose loading, error, or empty
-/// placeholder must stay alone beneath the rows it replaces.
-pub(in crate::ui::views) fn with_footer<'a>(
-    list: Element<'a, Message>,
-    footer: String,
-) -> Element<'a, Message> {
-    footer_column(
-        list,
-        Text::new(footer)
-            .size(FOOTER_TEXT_SIZE)
-            .font(theme::ui_font())
-            .into(),
-    )
-}
-
-/// Stacks a loaded list above a footer element and fills the browse panel;
-/// the shared layout of both footer paths.
-fn footer_column<'a>(
-    list: Element<'a, Message>,
-    footer: Element<'a, Message>,
-) -> Element<'a, Message> {
-    Column::new()
-        .push(list)
-        .push(footer)
-        .width(Length::Fill)
-        .height(Length::FillPortion(3))
-        .into()
-}
-
-/// The cache key for one list's summary footer: everything its wording
-/// depends on. The browse level identifies the footer, the list's epoch
-/// revises its rows (`crate::ui::browse::BrowseList` bumps it on every store,
-/// reorder, and removal), and the selection and offline-cache note change the
-/// wording without touching the rows. A playback poll changes none of them,
-/// so [`summary_footer`] reuses the text it already built instead of summing
-/// the whole list's durations again.
-#[derive(Clone, PartialEq, Eq)]
-pub(in crate::ui::views) struct SummaryKey {
-    list: std::mem::Discriminant<CurrentView>,
-    epoch: u64,
-    selected: Option<usize>,
-    note: Option<String>,
-}
-
-impl SummaryKey {
-    /// The key for a footer beneath `list`'s rows at `epoch`, with `selected`
-    /// naming the highlighted row and `note` the offline-cache wording.
-    pub(in crate::ui::views) fn new(
-        list: &CurrentView,
-        epoch: u64,
-        selected: Option<usize>,
-        note: Option<&str>,
-    ) -> Self {
-        Self {
-            list: std::mem::discriminant(list),
-            epoch,
-            selected,
-            note: note.map(str::to_owned),
-        }
-    }
-}
-
-/// Appends a loaded list's summary footer line beneath it, rebuilding the
-/// wording only when [`SummaryKey`] changes. `build` sums the whole list (or
-/// every group's songs), so it must not run on every view refresh: the footer
-/// is wrapped in a [`LazyRow`] keyed by `key`, which runs `build` once per key
-/// and reuses the built text for a playback or position poll. The built text
-/// is owned, so it outlives the list slices `build` borrows.
-pub(in crate::ui::views) fn summary_footer<'a>(
-    list: Element<'a, Message>,
-    key: SummaryKey,
-    build: impl Fn() -> String + 'a,
-) -> Element<'a, Message> {
-    let footer = LazyRow::new(key, move |_key: &SummaryKey| {
-        #[cfg(test)]
-        SUMMARY_BUILDS.with(|count| count.set(count.get() + 1));
-        let text = Text::new(build())
-            .size(FOOTER_TEXT_SIZE)
-            .font(theme::ui_font());
-        Element::from(text)
-    });
-    footer_column(list, Element::from(footer))
-}
-
-/// Wraps a playlist list in a footer naming how many rows it holds; the artists
-/// list builds its own count-and-album footer ([`super::view_artists`]) and the
-/// other lists use their count-and-total or count-and-time footers instead. A
-/// zero count returns `list` unchanged: the list is then showing its loading,
-/// error, or empty placeholder, and a `0 playlists` footer beneath that wording
-/// would describe rows the panel does not have.
-pub(in crate::ui::views) fn list_with_count<'a>(
-    list: Element<'a, Message>,
-    count: usize,
-    singular: &str,
-    plural: &str,
-    note: Option<&'a str>,
-) -> Element<'a, Message> {
-    if count == 0 {
-        return list;
-    }
-    with_footer(
-        list,
-        with_cache_note(list_count_summary(count, singular, plural), note),
     )
 }
 

@@ -1353,7 +1353,7 @@ the moved row selected, and leaves the view, search, other lists, playback, and 
 The menu adds no gate of its own: outside the drawn menu the same messages behave the same way. The
 menu is layout-only and is never persisted.
 
-**Enforced by.** `views::browse::rows::row_button` wraps the row's `Button` in an
+**Enforced by.** `views::browse::rows::row::row_button` wraps the row's `Button` in an
 `iced::widget::MouseArea` whose `on_right_press` publishes `Message::BrowseRowContext` from the
 row's cached `RowKey` epoch and position; iced only asks a widget that did not capture the event, so
 the left press still reaches the `Button` and the area sees the right press.
@@ -1555,7 +1555,7 @@ their existing snap-to-top behavior, and playback, selection, sorting, row text,
 are unchanged.
 
 **Enforced by.** `views::BROWSE_ROW_HEIGHT` and `views::BROWSE_LIST_PADDING` in
-`src/ui/views/browse/rows.rs` are the one pitch and padding `scrollable_list` lays its rows
+`src/ui/views/browse/rows/` are the one pitch and padding `scrollable_list` lays its rows
 out with, and `scrollable_list` flattens title line breaks and clips each title to its
 column, so every row keeps that pitch and stays inside its column;
 `handlers::browse::scroll::reveal_browse_row` in `src/ui/handlers/browse/scroll.rs` reads the
@@ -1999,7 +1999,7 @@ and selection. Callers skip the footer for an empty list, whose placeholder stay
 **Enforced by.** `views::browse::rows::summary_footer` wraps the footer `Text` in
 `views::browse::rows::lazy::LazyRow`, keyed by `SummaryKey` (browse-level discriminant, epoch,
 selected index, and note); the duration and album-count sums run inside `LazyRow`'s build closure,
-whose owned text outlives the borrowed list slices. `views::browse::rows::with_footer` keeps the
+whose owned text outlives the borrowed list slices. `views::browse::rows::footer::with_footer` keeps the
 uncached path for the item-count-only Playlists footer, where no sum runs.
 
 **Pinned by.**
