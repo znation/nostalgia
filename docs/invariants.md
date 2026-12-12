@@ -1836,7 +1836,7 @@ schedules the selection and scroll.
 - `jumps_with_no_songs_loaded_do_nothing` (in `src/ui/tests/jump_tests.rs`)
 - `jumps_in_all_songs_use_the_flat_list` (in `src/ui/tests/jump_tests.rs`)
 - `a_ten_song_jump_reveals_the_landed_row` (in `src/ui/tests/jump_tests.rs`)
-- `message_for_maps_the_numpad_transport_digits` (in `src/ui/shortcuts/tests.rs`)
+- `message_for_maps_the_numpad_transport_digits` (in `src/ui/shortcuts/tests/digit_keys_tests.rs`)
 
 **History.** Added with the keypad 1 / 3 ten-song jumps.
 
@@ -1854,10 +1854,10 @@ arrow keys, which keep their arrow bindings.
 `Location::Numpad`, and `shortcuts::message_for` tries it before `shortcut`.
 
 **Pinned by.**
-- `message_for_maps_the_numpad_transport_digits` (in `src/ui/shortcuts/tests.rs`)
-- `message_for_leaves_other_digits_unbound` (in `src/ui/shortcuts/tests.rs`)
-- `message_for_ignores_numpad_chords` (in `src/ui/shortcuts/tests.rs`)
-- `message_for_maps_numpad_arrows_like_the_arrow_keys` (in `src/ui/shortcuts/tests.rs`)
+- `message_for_maps_the_numpad_transport_digits` (in `src/ui/shortcuts/tests/digit_keys_tests.rs`)
+- `message_for_leaves_other_digits_unbound` (in `src/ui/shortcuts/tests/digit_keys_tests.rs`)
+- `message_for_ignores_numpad_chords` (in `src/ui/shortcuts/tests/digit_keys_tests.rs`)
+- `message_for_maps_numpad_arrows_like_the_arrow_keys` (in `src/ui/shortcuts/tests/digit_keys_tests.rs`)
 
 **History.** Added with the Winamp numpad bindings.
 
@@ -1877,7 +1877,7 @@ transport bindings.
 `Duration` arithmetic and shares `seek_preview_to` with the seek bar's release.
 
 **Pinned by.**
-- `message_for_maps_top_row_digits_to_percent_seeks` (in `src/ui/shortcuts/tests.rs`)
+- `message_for_maps_top_row_digits_to_percent_seeks` (in `src/ui/shortcuts/tests/digit_keys_tests.rs`)
 - `seek_to_percent_seeks_to_the_requested_fraction` (in `src/ui/tests/seek_preview_tests.rs`)
 - `seek_to_percent_one_hundred_seeks_to_the_end` (in `src/ui/tests/seek_preview_tests.rs`)
 - `seek_to_percent_without_a_known_length_does_nothing` (in `src/ui/tests/seek_preview_tests.rs`)
