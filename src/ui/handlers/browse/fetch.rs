@@ -603,7 +603,8 @@ fn fail_session_changed_reply(player: &mut WinampPlayer, issued: u64, reply: &Me
         | Message::PlaylistPlaybackLoaded(_)
         | Message::UserPlaylistLoaded(_)
         | Message::UserPlaylistPlaybackLoaded(_)
-        | Message::AlbumSongsToAddLoaded(_) => {
+        | Message::AlbumSongsToAddLoaded(_)
+        | Message::ArtistSongsToAddLoaded(_) => {
             player
                 .songs
                 .fail_superseded_fetch(issued, SESSION_CHANGED_FETCH_REPORT);
