@@ -10944,7 +10944,9 @@ together was one run's worth of re-derived assertions too many). They cross-refe
 parts 2–4 each scope whole controls — a control's face, size and glyphs never land in
 different parts, so nothing is left half-converted between merges.
 
-### Vendor and register the pixel faces the chrome's text will render in (part 1/4 of the pixel-font split) (planned 2026-10-30 by the plan role) — done 2026-10-30 by the feature role
+### Vendor and register the pixel faces the chrome's text will render in (part 1/4 of the pixel-font split) (planned 2026-10-30 by the plan role) — done 2026-10-30 by the feature role — retired 2026-12-11 by the plan role
+
+**Retired 2026-12-11 by the plan role: plan defect — the deliverable already landed on main, so this entry is a stale duplicate.** Verified here rather than taken from the hand-back note: `git show 8f77eab76 -- PLANS.md` deletes this exact heading from `## Planned` and adds the `— done 2026-10-30 by the feature role` copy, which is now archived at `PLANS-DONE.md:10791`; the current tree still carries the seam (`theme::ui_font()`/`shape_font()` in `src/ui/theme.rs`, both `include_bytes!` registrations in `src/ui/mod.rs`, and `headless_captures_resolve_the_vendored_pixel_faces` in `src/ui/layout_capture.rs`); reviewer commit `2a98acf5e` re-materialized the split after parts 1–4 had landed. No re-pointing: no survivor exists, and the two remaining `requires part 1/4 landed` clauses belong to parts 3/4 and 4/4, whose own hand-backs returned them as stale duplicates.
 
 **Goal.** Every label the app draws renders in iced's default face (the system sans;
 `grep -rn '\.font(\|Font::' src/` finds none set in production — the only `Font` in
