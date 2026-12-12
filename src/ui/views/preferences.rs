@@ -64,6 +64,12 @@ pub const PREFERENCES_KEY_CLAIMED_NOTE: &str = "Already set to";
 /// pack's own error text follows it.
 pub const PREFERENCES_SKIN_FAILURE_NOTE: &str = "Could not load the skin file";
 
+/// The skin row's note for a path carrying a line break. The settings file
+/// stores the path on one `skin=` row, so the panel refuses to save a value
+/// the writer would flatten to a space (and the next launch would read back
+/// differently).
+pub const PREFERENCES_SKIN_LINE_BREAK_NOTE: &str = "Use one line";
+
 /// The panel's inline note for a value it cannot use: the box keeps the panel
 /// open until a whole number of seconds in 1..=10 is entered.
 pub const PREFERENCES_INVALID_NOTE: &str = "Enter a whole number of seconds (1-10)";

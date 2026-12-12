@@ -2861,7 +2861,11 @@ The remote `--set-skin` command's canonicalize-and-load runs the same bounded wa
 process, so a wedged mount refuses the pack with status 2 instead of holding the command forever. While a submitted non-empty
 path is checked the row shows `PREFERENCES_SKIN_PENDING_NOTE`; each submit bumps
 `WinampPlayer::preferences_skin_epoch` and its reply carries that count, so a reply a newer submit
-superseded changes no saved path or note. A remote `set-skin` saves the canonical absolute path the
+superseded changes no saved path or note. A Preferences skin path carrying a line break is refused
+with `PREFERENCES_SKIN_LINE_BREAK_NOTE` (`Use one line`) before the bounded check starts:
+the settings file stores the path on one `skin=` row, so the writer would otherwise flatten the
+break and the next launch would read back a different path. The refusal bumps the same epoch, so a
+check an earlier submit started cannot overwrite its note. A remote `set-skin` saves the canonical absolute path the
 command process read and decoded before it contacted the player; a pack that cannot be read or
 decoded is refused with status 2 before the socket is resolved, so it changes nothing. A canonical
 path that is not valid UTF-8 is refused there too, because the command line and the `skin=` line
@@ -2906,6 +2910,8 @@ preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::sk
 - `run_load_within_reports_a_load_that_does_not_finish` (in `src/skin/tests.rs`)
 - `boot_colors_reports_a_pack_load_that_does_not_finish` (in `src/ui/theme/tests.rs`)
 - `a_skin_check_that_does_not_finish_is_reported_and_keeps_the_previous_pick` (in `src/ui/tests/preferences_skin_tests.rs`)
+- `preferences_skin_submit_refuses_a_line_break_without_checking_the_pack` (in `src/ui/tests/preferences_skin_tests.rs`)
+- `a_line_break_refusal_supersedes_a_pending_skin_check` (in `src/ui/tests/preferences_skin_tests.rs`)
 - `skin_path_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)
 - `last_play_url_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)
 - `a_launch_skin_is_carried_into_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)

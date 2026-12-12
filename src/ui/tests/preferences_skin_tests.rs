@@ -6,7 +6,8 @@ use super::*;
 use super::preferences_tests::write_fixture_pack;
 use crate::test_support::unique_temp_path;
 use crate::ui::views::{
-    PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_PENDING_NOTE, PREFERENCES_SKIN_RESTART_NOTE,
+    PREFERENCES_SKIN_FAILURE_NOTE, PREFERENCES_SKIN_LINE_BREAK_NOTE, PREFERENCES_SKIN_PENDING_NOTE,
+    PREFERENCES_SKIN_RESTART_NOTE,
 };
 
 /// Drives a non-empty Preferences skin submit the way iced's runtime would:
@@ -58,6 +59,79 @@ fn preferences_skin_submit_accepts_a_readable_pack_and_saves_the_path() {
     let snapshots = store.snapshots();
     assert_eq!(snapshots.len(), saves_before + 1);
     assert_eq!(snapshots.last().unwrap().skin(), Some(text.as_str()));
+    std::fs::remove_file(&path).unwrap();
+}
+
+// A path carrying a line break is refused before any check starts: the
+// settings file stores the path on one `skin=` row, so saving a value the
+// writer would flatten to a space would make the next launch read back a
+// different path. The refusal keeps the previous pick and saves nothing.
+#[test]
+fn preferences_skin_submit_refuses_a_line_break_without_checking_the_pack() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player.skin_path = Some("/packs/previous.wsz".to_string());
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    for typed in ["  /packs/a\nb.wsz  ", "  /packs/a\rb.wsz  "] {
+        let _ = update(
+            &mut player,
+            Message::PreferencesSkinChanged(typed.to_string()),
+        );
+        let saves_before = store.snapshots().len();
+        let task = update(&mut player, Message::PreferencesSkinSubmitted);
+        assert_no_task(task);
+        assert!(
+            player.preferences_open,
+            "{typed:?} must keep the panel open"
+        );
+        assert_eq!(
+            player.skin_path.as_deref(),
+            Some("/packs/previous.wsz"),
+            "{typed:?} must keep the previous pick"
+        );
+        assert_eq!(
+            player.preferences_skin_note.as_deref(),
+            Some(PREFERENCES_SKIN_LINE_BREAK_NOTE),
+            "{typed:?}"
+        );
+        assert_eq!(
+            store.snapshots().len(),
+            saves_before,
+            "{typed:?} must not reach the saved snapshot"
+        );
+        assert_eq!(player.preferences_skin_text, typed);
+    }
+}
+
+// The refusal bumps the check epoch like any other submit, so a check an
+// earlier submit started cannot land afterward and overwrite the `Use one
+// line` note with its restart note (or save its own path).
+#[test]
+fn a_line_break_refusal_supersedes_a_pending_skin_check() {
+    let (mut player, _state) = test_player();
+    let path = write_fixture_pack("line-break-supersede");
+    let text = path.to_string_lossy().into_owned();
+    player.skin_path = Some("/packs/previous.wsz".to_string());
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let _ = update(&mut player, Message::PreferencesSkinChanged(text));
+    let stale = update(&mut player, Message::PreferencesSkinSubmitted);
+    let _ = update(
+        &mut player,
+        Message::PreferencesSkinChanged("/packs/a\nb.wsz".to_string()),
+    );
+    let _ = update(&mut player, Message::PreferencesSkinSubmitted);
+
+    let stale_reply = futures::executor::block_on(task_output(stale, "stale skin check"));
+    let _ = update(&mut player, stale_reply);
+
+    assert_eq!(player.skin_path.as_deref(), Some("/packs/previous.wsz"));
+    assert_eq!(
+        player.preferences_skin_note.as_deref(),
+        Some(PREFERENCES_SKIN_LINE_BREAK_NOTE)
+    );
     std::fs::remove_file(&path).unwrap();
 }
 

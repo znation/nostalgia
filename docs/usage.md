@@ -558,9 +558,11 @@ same track. The preview saves nothing: Enter still saves the trimmed box text as
 Its `Skin file:` box holds the saved `.wsz` skin pack path, or an empty box for
 the base skin: type a path and press Enter to save it — a readable pack is saved, an unreadable
 or unparseable path keeps the previous pick with a note naming the error, and an empty box clears
-the saved path. The pack is checked on a background task, so the window keeps responding while a
-large pack is read and decoded; the row shows `Checking the skin pack` while the check runs, and a
-new submit replaces a pending one. A check still running after 30 seconds — a pack on a filesystem
+the saved path. A path carrying a line break keeps the panel open with `Use one line` and starts
+no check, since the settings file stores the path on one row and the writer would otherwise flatten
+the break into a different path the next launch reads. The pack is checked on a background task,
+so the window keeps responding while a large pack is read and decoded; the row shows `Checking the
+skin pack` while the check runs, and a new submit replaces a pending one. A check still running after 30 seconds — a pack on a filesystem
 whose read never returns, say — is reported like an unreadable pack and keeps the previous pick. A saved or cleared path shows `The skin applies at the next
 launch`, because the palette is installed before the first view. A pack's `pledit.txt` supplies its `Normal`, `Current`,
 and `SelectedBG` row colors and its `NormalBG` list-well fill, so `NormalBG` replaces the base
