@@ -1201,8 +1201,8 @@ nothing. `Open` still loads a playlist without starting playback, and a non-`Pla
 no selected row schedules nothing. A saved list's sentinel row also offers `Add list to list`
 directly after `Play list` when the caller reports saved-list actions (a library playlist row never
 has any): it maps to `Message::AddListToListSelected`, and
-`handlers::save_list::open_add_list_to_list` resolves the selected row through the same
-`selected_saved_list` helper `Rename list` and `Delete list` use, captures that saved list's stored
+`handlers::save_list::open_add_list_to_list` resolves the selected row through
+`selected_saved_list_song_ids`, captures that saved list's stored
 song ids in stored order, and opens the `ADD TO LIST` panel through the same private
 `open_add_to_list_for` core the other add rows use. It schedules no fetch and no Apple Music
 request, opens no list, and leaves the view, selection, rows, shared `Songs` list, and playback
@@ -5512,8 +5512,8 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   never rolled back, and no browse fetch runs.
 - `add_selected_to_list` (a remote-control `add-to-list` command) appends the selected row of
   `CurrentView::Songs`, `CurrentView::AllSongs`, or `CurrentView::RecentlyPlayed` to the saved list
-  whose stored name matches the given name ignoring ASCII case, through the same private
-  `append_song_at` core `add_to_list_submitted` uses after it finds the list: the id appends last,
+  whose stored name matches the given name ignoring ASCII case, through the shared
+  `append_song_ids_to_saved_list` core `add_to_list_submitted` uses after it finds the list: the id appends last,
   a duplicate appends a second copy, the Playlists sentinel row's count follows, and a signed-in
   list with a recorded Apple Music id schedules the same one `append_into` request. It is a no-op
   with no selected row, off those three views, or with an unknown name, and is a no-op with no
@@ -5522,7 +5522,7 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   name changes no list and sends no Apple Music request.
 - `add_current_to_list` (a remote-control `add-current-to-list` command) appends the current
   track (`AppState::current_track`, playing, paused, or restored stopped) to the saved list whose
-  stored name matches the given name ignoring ASCII case, through the same private `append_song_at`
+  stored name matches the given name ignoring ASCII case, through the shared `append_song_ids_to_saved_list`
   core the OPTIONS menu's `Add to list` row feeds and `add_to_list_submitted` uses after it finds
   the list: the id appends last, a duplicate appends a second copy, the Playlists sentinel row's
   count follows, and a signed-in list with a recorded Apple Music id schedules the same one
@@ -5533,7 +5533,7 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 - `add_all_to_list` (a remote-control `add-all-to-list` command) appends every song id the showing
   level of `CurrentView::Songs`, `CurrentView::AllSongs`, or `CurrentView::RecentlyPlayed` draws, in
   showing order, to the saved list whose stored name matches the given name ignoring ASCII case,
-  through the same private `append_songs_at` core `add_to_list_submitted` uses after it finds the
+  through the shared `append_song_ids_to_saved_list` core `add_to_list_submitted` uses after it finds the
   list: the ids append last in showing order, a duplicate appends a second copy, the Playlists
   sentinel row's count follows once, and a signed-in list with a recorded Apple Music id schedules
   the same one `append_songs_into` request carrying every appended id. It is a no-op off those three
@@ -5545,9 +5545,9 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   Apple Music request.
 - `add_list_to_list` (a remote-control `add-list-to-list` command) appends every stored song id of the
   selected `Playlists` saved list, in stored order, to the saved list whose stored name matches the given
-  name ignoring ASCII case. It resolves the source through the same private `selected_saved_list` the
-  context menu's `Add list to list` opener uses and clones its ids before appending through the same private
-  `append_songs_at` core `add_to_list_submitted` uses after it finds the list: the ids append last in stored
+  name ignoring ASCII case. It resolves the source through the same private `selected_saved_list_song_ids`
+  the context menu's `Add list to list` opener uses and clones its ids before appending through the shared
+  `append_song_ids_to_saved_list` core `add_to_list_submitted` uses after it finds the list: the ids append last in stored
   order, a duplicate appends a second copy, a target named the same as the source gains the cloned ids after
   its existing ones, the Playlists sentinel row's count follows once, and a signed-in list with a recorded
   Apple Music id schedules the same one `append_songs_into` request carrying every appended id. It is a
@@ -5560,7 +5560,7 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   selected `Genres`, `Years`, or `Composers` row, in the group's stored order, to the saved list
   whose stored name matches the given name ignoring ASCII case. It resolves the row through the
   same private `selected_group_song_ids` the context menu's `Add genre to list` opener uses, then
-  appends through the same private `append_songs_at` core `add_to_list_submitted` uses after it
+  appends through the shared `append_song_ids_to_saved_list` core `add_to_list_submitted` uses after it
   finds the list: the ids append last in stored order, a duplicate appends a second copy, the
   Playlists sentinel row's count follows once, and a signed-in list with a recorded Apple Music id
   schedules the same one `append_songs_into` request carrying every appended id. It is a no-op off
@@ -5568,10 +5568,10 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   unknown name; it schedules no fetch. It opens no panel (the `ADD TO LIST` panel stays closed),
   changes no view, selection, showing rows, or playback, and a refused remote name changes no list
   and sends no Apple Music request.
-- `append_song_ids_to_saved_list` is the shared append of the remote `add-album-to-list` and
-  `add-artist-to-list` commands: given a saved-list name and a non-empty id list, it finds the
-  saved list whose stored name matches ignoring ASCII case and pushes the ids last through the
-  same private `append_songs_at` core `add_to_list_submitted` uses, so a duplicate adds another
+- `append_song_ids_to_saved_list` is the target-resolution core every remote `add-*-to-list` command
+  and the remote `add-album-to-list` and `add-artist-to-list` replies share: given a saved-list name
+  and a non-empty id list, it finds the saved list whose stored name matches ignoring ASCII case and
+  pushes the ids last through the same private `append_songs_at` core `add_to_list_submitted` uses, so a duplicate adds another
   copy, the Playlists sentinel row's count follows once, and a signed-in list with a recorded
   Apple Music id schedules the same one `append_songs_into` request carrying every appended id.
   An empty id list or an unknown name changes no list and schedules nothing. The album command's
@@ -6650,8 +6650,8 @@ blank `add-current-to-list`, or a name containing a control character, is refuse
 `add-current-to-list needs a saved list name` / `add-current-to-list takes a saved list name with
 no control characters`. Its wire line is `add-current-to-list <name>` and it maps to
 `Message::AddCurrentToListRemote(name)`, whose handler
-`handlers::save_list::add_current_to_list` appends the current track through the same
-`append_song_at` core the OPTIONS menu's `Add to list` row feeds and the panel's `Save` uses, so a
+`handlers::save_list::add_current_to_list` appends the current track through the shared
+`append_song_ids_to_saved_list` core the OPTIONS menu's `Add to list` row feeds and the panel's `Save` uses, so a
 duplicate id adds another copy, a signed-in mirrored list sends one Apple Music append carrying
 the current id, and a failed remote append leaves the local append in place and is reported on
 stderr. It never opens the panel, works whatever view is showing, and changes no view, selection,
@@ -6666,7 +6666,7 @@ whole trimmed remainder, so a name's spaces and punctuation survive, while a bar
 a saved list name` / `add-all-to-list takes a saved list name with no control characters`. Its wire
 line is `add-all-to-list <name>` and it maps to `Message::AddAllToListRemote(name)`, whose handler
 `handlers::save_list::add_all_to_list` appends every id the showing `Songs`, `All Songs`, or
-`Recently Played` list draws in showing order through the same `append_songs_at` core the panel's
+`Recently Played` list draws in showing order through the shared `append_song_ids_to_saved_list` core the panel's
 bulk `Save` uses, so a duplicate id adds another copy, a signed-in mirrored list sends one Apple
 Music append carrying every id, and a failed remote append leaves the local append in place and is
 reported on stderr. It opens no panel and changes no view, selection, playback, or setting; an
@@ -6722,8 +6722,8 @@ takes the whole trimmed remainder, so a name's spaces and punctuation survive, w
 `add-list-to-list needs a saved list name` / `add-list-to-list takes a saved list name with no
 control characters`. Its wire line is `add-list-to-list <name>` and it maps to
 `Message::AddListToListRemote(name)`, whose handler `handlers::save_list::add_list_to_list` resolves
-the source through `selected_saved_list`, clones its stored ids, and appends them through the same
-`append_songs_at` core the panel's bulk `Save` uses, so a duplicate id adds another copy, a
+the source through `selected_saved_list_song_ids` and appends its stored ids through the shared
+`append_song_ids_to_saved_list` core the panel's bulk `Save` uses, so a duplicate id adds another copy, a
 self-target appends after its existing ids, a signed-in mirrored target sends one Apple Music append
 carrying every id, the source and every other saved list are unchanged, and the target's Playlists
 row count follows. It opens no panel and changes no view, selection, showing rows, playback, or
@@ -6739,7 +6739,7 @@ takes the whole trimmed remainder, so a name's spaces and punctuation survive, w
 control characters`. Its wire line is `add-group-to-list <name>` and it maps to
 `Message::AddGroupToListRemote(name)`, whose handler `handlers::save_list::add_group_to_list`
 appends every id of the selected `Genres`, `Years`, or `Composers` row in stored order through the
-same `append_songs_at` core the panel's bulk `Save` uses, so a duplicate id adds another copy, a
+shared `append_song_ids_to_saved_list` core the panel's bulk `Save` uses, so a duplicate id adds another copy, a
 signed-in mirrored list sends one Apple Music append carrying every id, and a failed remote append
 leaves the local append in place and is reported on stderr. It opens no panel and changes no view,
 selection, playback, or setting; an unknown name, no selected row, another view, and a group with

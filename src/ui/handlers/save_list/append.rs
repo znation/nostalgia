@@ -33,6 +33,19 @@ fn appendable_song_ids(player: &WinampPlayer) -> Option<Vec<String>> {
     Some(songs.items.iter().map(|song| song.id.clone()).collect())
 }
 
+/// The selected saved list's stored song ids in stored order, or `None` off
+/// `Playlists`, on a library playlist row, with no selected row, or for a saved
+/// list storing no ids. Only the ids are copied; the list stays in
+/// `saved_playlists`.
+fn selected_saved_list_song_ids(player: &WinampPlayer) -> Option<Vec<String>> {
+    let (index, _name) = selected_saved_list(player)?;
+    player
+        .saved_playlists
+        .get(index)
+        .map(|list| list.song_ids.clone())
+        .filter(|ids| !ids.is_empty())
+}
+
 /// The browse context menu's `Add to list` row: open the `ADD TO LIST` panel
 /// for the showing song level's selected row. It is a no-op unless the showing
 /// view is `Songs`, `All Songs`, or `Recently Played` and its selected row
@@ -101,23 +114,15 @@ pub(in crate::ui) fn open_add_all_to_list(player: &mut WinampPlayer) -> Task<Mes
 
 /// The browse context menu's `Add list to list` row: open the `ADD TO LIST`
 /// panel carrying the selected saved list's stored song ids in stored order.
-/// It resolves the selected row through [`selected_saved_list`], so it is a
-/// no-op off `Playlists`, on a library playlist row, with no selected row, or
-/// for a saved list storing no ids. Opening closes every other transient panel,
-/// captures the ids, clears the box and note, and focuses and selects the name
-/// box exactly like the other openers; it opens no list, switches no view,
+/// It resolves the selected row through [`selected_saved_list_song_ids`], so it
+/// is a no-op off `Playlists`, on a library playlist row, with no selected row,
+/// or for a saved list storing no ids. Opening closes every other transient
+/// panel, captures the ids, clears the box and note, and focuses and selects the
+/// name box exactly like the other openers; it opens no list, switches no view,
 /// changes no selection or playback, and returns only the focus/select task:
 /// no fetch and no Apple Music request is scheduled.
 pub(in crate::ui) fn open_add_list_to_list(player: &mut WinampPlayer) -> Task<Message> {
-    let Some((index, _name)) = selected_saved_list(player) else {
-        return Task::none();
-    };
-    let Some(song_ids) = player
-        .saved_playlists
-        .get(index)
-        .map(|list| list.song_ids.clone())
-        .filter(|ids| !ids.is_empty())
-    else {
+    let Some(song_ids) = selected_saved_list_song_ids(player) else {
         return Task::none();
     };
     open_add_to_list_for(player, song_ids)
@@ -264,30 +269,28 @@ fn append_songs_at(
 
 /// A remote-control `add-to-list` command: append the showing song level's
 /// selected row id to the saved list whose stored name matches `name`
-/// ignoring ASCII case, through the same [`append_song_at`] core the `ADD TO
-/// LIST` panel's `Save` uses, including its mirrored Apple Music append. The
-/// panel and view are left untouched (the panel stays closed), and a missing
-/// selection, a showing view other than `Songs`, `All Songs`, or `Recently
-/// Played`, or an unknown name is a no-op with no list changed.
+/// ignoring ASCII case, through the shared [`append_song_ids_to_saved_list`]
+/// core the `ADD TO LIST` panel's `Save` uses, including its mirrored Apple
+/// Music append. The panel and view are left untouched (the panel stays
+/// closed), and a missing selection, a showing view other than `Songs`, `All
+/// Songs`, or `Recently Played`, or an unknown name is a no-op with no list
+/// changed.
 pub(in crate::ui) fn add_selected_to_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
     let Some(song_id) = selected_song_id(player) else {
         return Task::none();
     };
-    let Some(index) = saved_playlist_index(player, name) else {
-        return Task::none();
-    };
-    append_song_at(player, index, song_id)
+    append_song_ids_to_saved_list(player, name, vec![song_id])
 }
 
 /// A remote-control `add-current-to-list` command: append the current track
 /// (`AppState::current_track`, whether it is playing, paused, or restored
 /// stopped) to the saved list whose stored name matches `name` ignoring ASCII
-/// case, through the same [`append_song_at`] core the OPTIONS menu's `Add to
-/// list` row feeds and the `ADD TO LIST` panel's `Save` uses, including its
-/// mirrored Apple Music append. It is a no-op with no current track, when the
-/// current track is a synthetic `url:` stream, or with an unknown name; the
-/// panel and view are left untouched (the panel stays closed), and it changes
-/// no view, selection, showing rows, or playback.
+/// case, through the shared [`append_song_ids_to_saved_list`] core the OPTIONS
+/// menu's `Add to list` row feeds and the `ADD TO LIST` panel's `Save` uses,
+/// including its mirrored Apple Music append. It is a no-op with no current
+/// track, when the current track is a synthetic `url:` stream, or with an
+/// unknown name; the panel and view are left untouched (the panel stays
+/// closed), and it changes no view, selection, showing rows, or playback.
 pub(in crate::ui) fn add_current_to_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
     let Some(song_id) = player.state.blocking_lock().current_track.clone() else {
         return Task::none();
@@ -295,85 +298,66 @@ pub(in crate::ui) fn add_current_to_list(player: &mut WinampPlayer, name: &str) 
     if song_id.starts_with("url:") {
         return Task::none();
     }
-    let Some(index) = saved_playlist_index(player, name) else {
-        return Task::none();
-    };
-    append_song_at(player, index, song_id)
+    append_song_ids_to_saved_list(player, name, vec![song_id])
 }
 
 /// A remote-control `add-all-to-list` command: append every song id the
 /// showing song level draws, in showing order, to the saved list whose stored
 /// name matches `name` ignoring ASCII case, through the same
-/// [`append_songs_at`] core the `ADD TO LIST` panel's bulk `Save` uses,
-/// including its one mirrored Apple Music append. The panel and view are left
-/// untouched (the panel stays closed), and a showing view other than `Songs`,
-/// `All Songs`, or `Recently Played`, a loading, failed, or empty list, or an
-/// unknown name is a no-op with no list changed.
+/// [`append_song_ids_to_saved_list`] core the `ADD TO LIST` panel's bulk `Save`
+/// uses, including its one mirrored Apple Music append. The panel and view are
+/// left untouched (the panel stays closed), and a showing view other than
+/// `Songs`, `All Songs`, or `Recently Played`, a loading, failed, or empty
+/// list, or an unknown name is a no-op with no list changed.
 pub(in crate::ui) fn add_all_to_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
     let Some(song_ids) = appendable_song_ids(player) else {
         return Task::none();
     };
-    let Some(index) = saved_playlist_index(player, name) else {
-        return Task::none();
-    };
-    append_songs_at(player, index, song_ids)
+    append_song_ids_to_saved_list(player, name, song_ids)
 }
 
 /// A remote-control `add-list-to-list` command: append the selected saved
 /// list's stored song ids, in stored order, to the saved list whose stored
 /// name matches `name` ignoring ASCII case, through the same
-/// [`append_songs_at`] core the `ADD TO LIST` panel's bulk `Save` uses,
-/// including its one mirrored Apple Music append. The source is resolved by
-/// [`selected_saved_list`] and cloned before the append, so a target named the
-/// same as the source gains its ids after its existing ones. It is a no-op off
-/// `Playlists`, on a library playlist row, with no selected row, for a source
-/// list storing no ids, or for an unknown target name; no fetch is involved.
-/// The panel and view are left untouched (the panel stays closed), and it
-/// changes no view, selection, showing rows, or playback.
+/// [`append_song_ids_to_saved_list`] core the `ADD TO LIST` panel's bulk `Save`
+/// uses, including its one mirrored Apple Music append. The source is resolved
+/// by [`selected_saved_list_song_ids`] and cloned before the append, so a
+/// target named the same as the source gains its ids after its existing ones.
+/// It is a no-op off `Playlists`, on a library playlist row, with no selected
+/// row, for a source list storing no ids, or for an unknown target name; no
+/// fetch is involved. The panel and view are left untouched (the panel stays
+/// closed), and it changes no view, selection, showing rows, or playback.
 pub(in crate::ui) fn add_list_to_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
-    let Some((index, _name)) = selected_saved_list(player) else {
+    let Some(song_ids) = selected_saved_list_song_ids(player) else {
         return Task::none();
     };
-    let Some(song_ids) = player
-        .saved_playlists
-        .get(index)
-        .map(|list| list.song_ids.clone())
-        .filter(|ids| !ids.is_empty())
-    else {
-        return Task::none();
-    };
-    let Some(target) = saved_playlist_index(player, name) else {
-        return Task::none();
-    };
-    append_songs_at(player, target, song_ids)
+    append_song_ids_to_saved_list(player, name, song_ids)
 }
 
 /// A remote-control `add-group-to-list` command: append the selected genre,
 /// year, or composer group's already-loaded song ids, in their stored order,
 /// to the saved list whose stored name matches `name` ignoring ASCII case,
-/// through the same [`append_songs_at`] core the `ADD TO LIST` panel's bulk
-/// `Save` uses, including its one mirrored Apple Music append. The ids come
-/// from [`selected_group_song_ids`], so it is a no-op off `Genres`, `Years`,
-/// and `Composers`, with no selected row, on a stale epoch, or for a group
-/// with no songs; an unknown name is also a no-op. The panel and view are
+/// through the shared [`append_song_ids_to_saved_list`] core the `ADD TO LIST`
+/// panel's bulk `Save` uses, including its one mirrored Apple Music append. The
+/// ids come from [`selected_group_song_ids`], so it is a no-op off `Genres`,
+/// `Years`, and `Composers`, with no selected row, on a stale epoch, or for a
+/// group with no songs; an unknown name is also a no-op. The panel and view are
 /// left untouched (the panel stays closed), and it changes no view, selection,
 /// showing rows, or playback: no fetch is scheduled.
 pub(in crate::ui) fn add_group_to_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
     let Some(song_ids) = selected_group_song_ids(player) else {
         return Task::none();
     };
-    let Some(index) = saved_playlist_index(player, name) else {
-        return Task::none();
-    };
-    append_songs_at(player, index, song_ids)
+    append_song_ids_to_saved_list(player, name, song_ids)
 }
 
-/// A remote-control `add-album-to-list` command's append: push every id in
-/// `song_ids`, in album order, onto the saved list whose stored name matches
-/// `name` ignoring ASCII case, through the same [`append_songs_at`] core the
-/// `ADD TO LIST` panel's bulk `Save` uses, including its one mirrored Apple
-/// Music append. An empty id list or an unknown name changes no list and
-/// schedules nothing; the panel and view are left untouched.
+/// The target-resolution core every remote `add-*-to-list` command shares and
+/// the remote album and artist append replies reuse: push `song_ids`, in their
+/// given order, onto the saved list whose stored name matches `name` ignoring
+/// ASCII case, through the same [`append_songs_at`] core the `ADD TO LIST`
+/// panel's bulk `Save` uses, including its one mirrored Apple Music append. An
+/// empty id list or an unknown name changes no list and schedules nothing; the
+/// panel and view are left untouched.
 pub(in crate::ui) fn append_song_ids_to_saved_list(
     player: &mut WinampPlayer,
     name: &str,
