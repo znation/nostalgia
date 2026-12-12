@@ -22,64 +22,6 @@ Each plan: goal, approach, files touched, acceptance criteria. Move finished pla
 
 _None yet._
 
-### Move the fresh-artists-reply sort test from settings_tests.rs into sort_tests.rs (planned 2026-12-12 by the plan role)
-
-**Goal.** `src/ui/tests/settings_tests.rs` (368 lines) still holds one sort
-behavior with no persistence topic of its own: a fresh `ArtistsLoaded` reply
-that replaces a sorted parent list drops the saved sort permutation, so Back
-leaves the replacement in library order and does not bump the epoch. Its
-leading comment and two in-body comments pin that one flow, and
-`src/ui/tests/sort_tests.rs` (752 lines) already owns every neighbouring sort
-and Back-restore case. Moving the test gives sort behavior one home and
-finishes clearing the misplaced sort test out of the persistence file,
-independent of the queued equalizer/preset and save-point extractions.
-
-**Approach and files.** In `src/ui/tests/settings_tests.rs`, cut the block from
-the comment above `a_fresh_artists_reply_drops_the_saved_sort_permutation`
-(the `// A fresh fetch that replaces a sorted parent list …` line) through that
-test's closing brace — the comment, the test, and its two in-body comments,
-nothing else — and append it verbatim, assertions, inputs, and comments
-unchanged, at the end of `src/ui/tests/sort_tests.rs`, after
-`sort_reorders_composers_by_name`. No new module and no `src/ui/tests/mod.rs`
-change: `sort_tests` is already registered, and its `use super::*;` already
-reaches `test_player`, `update`, `Artist`, `Message`, `CurrentView`, and
-`artist_names` (declared `pub(super)` in `src/ui/tests/support.rs` and used by
-`back_restores_sorted_artists_and_their_cached_album_labels`).
-`src/ui/tests/settings_tests.rs`'s prologue is only `use super::*;`, so the move
-orphans no import.
-
-In `docs/invariants.md`, under `## Browse row order`, retarget the
-`a_fresh_artists_reply_drops_the_saved_sort_permutation` pin from
-`src/ui/tests/settings_tests.rs` to `src/ui/tests/sort_tests.rs`. No production
-code changes, and historical mentions in `PLANS-DONE.md` and `BUGS-FIXED.md`
-stay as they are.
-
-**Acceptance criteria.**
-
-- `src/ui/tests/settings_tests.rs` no longer defines
-  `a_fresh_artists_reply_drops_the_saved_sort_permutation`;
-  `src/ui/tests/sort_tests.rs` defines it with its body and leading comment
-  unchanged, and its two in-body comments intact.
-- `cargo test --locked -- --list` names the test under `ui::tests::sort_tests`,
-  and `make test-one TEST=a_fresh_artists_reply_drops_the_saved_sort_permutation`
-  passes.
-- The `docs/invariants.md` pin names `src/ui/tests/sort_tests.rs`, and the
-  `every_pinned_by_entry_names_a_test_its_file_defines` test in
-  `src/repo_hygiene.rs` passes.
-- `make check` exits 0 with clippy's `-D warnings` clean.
-- The change touches no files outside `src/ui/tests/settings_tests.rs`,
-  `src/ui/tests/sort_tests.rs`, `docs/invariants.md`, and `PLANS.md`.
-
-**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS-FIXED.md`,
-`src/ui/tests/`, and `docs/invariants.md` for the test name: no planned,
-pending, or finished entry moves it, and no unmerged plan touches this test.
-The pending plans cut the first four tests (save point) and the EQ/preset
-tests, both outside this block. Out of scope: every other `settings_tests.rs`
-test, all other sort tests, and all production code.
-
-**Size.** One test (about 68 lines) moved verbatim, one documentation pin — no
-new module, no production code, and no test logic.
-
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role

@@ -928,7 +928,7 @@ draw beside Top.
 - `sort_leaves_other_lists_view_search_and_playback_untouched` (in `src/ui/tests/sort_tests.rs`)
 - `back_restores_a_sorted_artists_list_to_library_order` (in `src/ui/tests/sort_tests.rs`)
 - `back_restores_sorted_artists_and_their_cached_album_labels` (in `src/ui/tests/sort_tests.rs`)
-- `a_fresh_artists_reply_drops_the_saved_sort_permutation` (in `src/ui/tests/settings_tests.rs`)
+- `a_fresh_artists_reply_drops_the_saved_sort_permutation` (in `src/ui/tests/sort_tests.rs`)
 - `back_from_songs_restores_a_sorted_albums_list_to_library_order` (in `src/ui/tests/sort_tests.rs`)
 - `back_from_all_albums_songs_restores_a_sorted_flat_list_to_library_order` (in `src/ui/tests/sort_tests.rs`)
 - `back_from_a_playlists_songs_restores_a_sorted_list_to_library_order` (in `src/ui/tests/sort_tests.rs`)
