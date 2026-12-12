@@ -794,6 +794,19 @@ impl Settings {
         self.notes = notes;
     }
 
+    /// Move the two state-owned maps out of this snapshot.
+    ///
+    /// The persist path calls this when the saved maps already equal the
+    /// state's, so the new snapshot can take the values instead of cloning
+    /// the state's maps. A later save replaces this snapshot wholesale, so
+    /// leaving the fields empty here is not observable.
+    pub(crate) fn take_state_maps(&mut self) -> (BTreeMap<String, u64>, BTreeMap<String, String>) {
+        (
+            std::mem::take(&mut self.resume_positions),
+            std::mem::take(&mut self.notes),
+        )
+    }
+
     /// The song lists the player saved through the browse `Save list`
     /// button, in saved order. The player owns this value, so it overwrites
     /// it on its fresh snapshot before saving and restores it from the loaded
@@ -1090,6 +1103,29 @@ impl Settings {
     /// deliberately leaves the map alone.
     pub fn set_saved_playlist_remotes(&mut self, remotes: BTreeMap<String, String>) {
         self.saved_playlist_remotes = remotes;
+    }
+
+    /// Move the three player-owned list fields out of this snapshot.
+    ///
+    /// The persist path calls this when the saved lists already equal the
+    /// player's, so the new snapshot can take the values instead of cloning
+    /// the player's — a saved list's id vector can grow to a whole library
+    /// page, and a save triggered by an unrelated value (a volume step, a
+    /// resume position) must not copy every such vector. A later save
+    /// replaces this snapshot wholesale, so leaving the fields empty here is
+    /// not observable; `recently_played` is rebuilt by the caller.
+    pub(crate) fn take_player_lists(
+        &mut self,
+    ) -> (
+        Vec<CustomPreset>,
+        Vec<SavedPlaylist>,
+        BTreeMap<String, String>,
+    ) {
+        (
+            std::mem::take(&mut self.eq_custom_presets),
+            std::mem::take(&mut self.saved_playlists),
+            std::mem::take(&mut self.saved_playlist_remotes),
+        )
     }
 
     /// The signed-out Recently Played list's song ids, newest first — the

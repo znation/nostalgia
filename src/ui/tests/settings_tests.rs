@@ -360,6 +360,53 @@ fn a_saved_lists_remote_id_reaches_the_saved_snapshot() {
     );
 }
 
+// A save caused by a scalar change moves the saved lists and state maps the
+// old snapshot already holds into the new one. The stored snapshot still
+// carries them, and the following unchanged message writes nothing because
+// the moved values still compare equal.
+#[test]
+fn a_scalar_save_keeps_the_saved_lists_it_moved_from_the_old_snapshot() {
+    let (mut player, state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-0".to_string(), "song-1".to_string()],
+    }];
+    player.saved_playlist_remotes =
+        BTreeMap::from([("Morning Drive".to_string(), "p.1".to_string())]);
+    state
+        .blocking_lock()
+        .notes
+        .insert("song-0".to_string(), "Great take".to_string());
+
+    let _ = update(&mut player, Message::Ignored);
+    assert_eq!(store.snapshots().len(), 1);
+
+    let _ = update(&mut player, Message::VolumeChange(0.42));
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 2);
+    assert_eq!(
+        snapshots[1].saved_playlists(),
+        snapshots[0].saved_playlists()
+    );
+    assert_eq!(
+        snapshots[1].saved_playlist_remotes(),
+        snapshots[0].saved_playlist_remotes()
+    );
+    assert_eq!(
+        snapshots[1].notes().get("song-0").map(String::as_str),
+        Some("Great take")
+    );
+
+    let _ = update(&mut player, Message::Ignored);
+    assert_eq!(
+        store.snapshots().len(),
+        2,
+        "the moved lists still compare equal"
+    );
+}
+
 #[test]
 fn saved_song_lists_are_restored_on_boot() {
     let (mut player, _state) = test_player();

@@ -198,13 +198,33 @@ impl WinampPlayer {
             {
                 return;
             }
-            snapshot.set_resume_positions(state.resume_positions.clone());
-            snapshot.set_notes(state.notes.clone());
+            // A due save needs the maps on the snapshot. When they already
+            // match the saved snapshot, move them from it instead of copying
+            // the state's: a save caused by an unrelated value (a volume step,
+            // a resume position in the other map) then allocates neither map.
+            let (resume_positions, notes) = if state_maps_match {
+                self.saved_settings.take_state_maps()
+            } else {
+                (state.resume_positions.clone(), state.notes.clone())
+            };
+            snapshot.set_resume_positions(resume_positions);
+            snapshot.set_notes(notes);
             snapshot
         };
-        snapshot.set_eq_custom_presets(self.custom_eq_presets.clone());
-        snapshot.set_saved_playlists(self.saved_playlists.clone());
-        snapshot.set_saved_playlist_remotes(self.saved_playlist_remotes.clone());
+        // The same move for the player-owned lists: a scalar-only save keeps
+        // matching saved lists without cloning their id vectors, which can
+        // grow to a whole library page each. A list that changed is copied
+        // from the player, as before.
+        if lists_match {
+            let (presets, playlists, remotes) = self.saved_settings.take_player_lists();
+            snapshot.set_eq_custom_presets(presets);
+            snapshot.set_saved_playlists(playlists);
+            snapshot.set_saved_playlist_remotes(remotes);
+        } else {
+            snapshot.set_eq_custom_presets(self.custom_eq_presets.clone());
+            snapshot.set_saved_playlists(self.saved_playlists.clone());
+            snapshot.set_saved_playlist_remotes(self.saved_playlist_remotes.clone());
+        }
         snapshot.set_recently_played(recently_played);
         if let Some(store) = self.settings_store.as_deref() {
             store.save(&snapshot);
