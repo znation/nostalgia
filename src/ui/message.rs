@@ -1125,6 +1125,17 @@ pub(crate) enum Message {
     // the named list and the stored session are unchanged; the shared persist
     // sweep stores the changed saved list.
     AddArtistToListRemote(String),
+    // A remote-control add-group-to-list command: appends the selected genre,
+    // year, or composer group's already-loaded song ids, in stored order, to
+    // the saved list whose stored name matches the given name ignoring ASCII
+    // case through the same bulk append core the `ADD TO LIST` panel's `Save`
+    // uses — the local append plus one mirrored Apple Music append when signed
+    // in. It never opens the panel, switches view, changes the selection, or
+    // starts playback, schedules no fetch, and is a no-op off `Genres`,
+    // `Years`, and `Composers`, with no selected row, for a group with no
+    // songs, or with an unknown name. The shared persist sweep stores the
+    // changed saved list.
+    AddGroupToListRemote(String),
     // The `ADD TO LIST` panel's `Close` button and its backdrop: closes the
     // panel and clears its captured song, typed name, and note, so the next
     // open starts empty. The flag is not persisted.

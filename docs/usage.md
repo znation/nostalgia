@@ -1026,7 +1026,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--visualizer <spectrum|scope|off>`, `--play-url <url>`, `--bookmark <url>`, `--open-list <name>`,
 `--play-list <name>`,
 `--add-to-list <name>`, `--add-current-to-list <name>`, `--add-all-to-list <name>`, `--add-album-to-list <name>`,
-`--add-artist-to-list <name>`, `--rename-list <name>`, `--search <query>`,
+`--add-artist-to-list <name>`, `--add-group-to-list <name>`, `--rename-list <name>`, `--search <query>`,
 `--catalog-search <query>`, and `--clear-search` each
 send one command and exit with status 0. `--quit` also takes no argument: it exits the
 running player through the title bar's `✕` close path, after the player's `ok quit` reply
@@ -1308,7 +1308,14 @@ with a recorded Apple Music id for the list all appended ids ride one remote pla
 with an unknown name, no selected artist row, a showing view other than Artists, or an artist fetch that
 fails, times out, or returns no songs (a failed or timed-out fetch is also reported on stderr), and it
 changes no panel, view, selection, playback, or setting. A rename or delete of the list, or a sign-in or
-sign-out, while the artist fetch is in flight appends nothing.
+sign-out, while the artist fetch is in flight appends nothing. `add-group-to-list` appends every song of the
+selected genre, year, or composer row on Genres, Years, or Composers, in the group's stored order, to the
+saved list whose stored name matches its argument ignoring ASCII case, through the same bulk append core as
+the `ADD TO LIST` panel's bulk `Save`, without opening that panel or switching view: a duplicate id adds
+another copy, the Playlists row count follows, and when signed in with a recorded Apple Music id for the
+list all appended ids ride one remote playlist append. It is a no-op with an unknown name, no selected group
+row, a showing view other than those three, or a selected group with no songs, schedules no fetch, and it
+changes no panel, view, selection, playback, or setting.
 `delete-preset`
 removes the saved custom equalizer preset whose stored name matches its argument ignoring ASCII
 case, exactly as the Save preset panel's `Delete` button does, without opening or touching that
@@ -1456,7 +1463,10 @@ control-character, and extra-argument rules as `--add-all-to-list`: each prints 
 exits with status 2 without contacting the player. `--add-artist-to-list` needs one non-blank saved list
 name with no control characters, with the same missing, whitespace-only, control-character, and
 extra-argument rules as `--add-album-to-list`: each prints the same usage error and exits with status 2
-without contacting the player. `--seek-back`, `--seek-forward`, and
+without contacting the player. `--add-group-to-list` needs one non-blank saved list name with no control
+characters, with the same missing, whitespace-only, control-character, and extra-argument rules as
+`--add-artist-to-list`: each prints the same usage error and exits with status 2 without contacting the
+player. `--seek-back`, `--seek-forward`, and
 `--quit` need no value and follow
 the same no-argument rule as the toggle flags: a value after one prints the same usage error and
 exits with status 2 without contacting the player.

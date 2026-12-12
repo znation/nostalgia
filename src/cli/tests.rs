@@ -222,6 +222,10 @@ fn remote_flags_parse_to_their_commands() {
         CliAction::Remote(Command::AddArtistToList("Morning Drive".to_string()))
     );
     assert_eq!(
+        run(&["--add-group-to-list", "Morning Drive"]),
+        CliAction::Remote(Command::AddGroupToList("Morning Drive".to_string()))
+    );
+    assert_eq!(
         run(&["--move-selection-up"]),
         CliAction::Remote(Command::MoveSelectionUp)
     );
@@ -1191,6 +1195,40 @@ fn add_artist_to_list_argument_text_names_the_rule_and_the_typed_value() {
 }
 
 #[test]
+fn add_group_to_list_takes_one_non_blank_name() {
+    assert_eq!(
+        run(&["--add-group-to-list", "  Morning Drive  "]),
+        CliAction::Remote(Command::AddGroupToList("Morning Drive".to_string()))
+    );
+    assert_eq!(
+        run(&["--add-group-to-list", "Morning Drive?"]),
+        CliAction::Remote(Command::AddGroupToList("Morning Drive?".to_string()))
+    );
+    assert_eq!(
+        run(&["--add-group-to-list"]),
+        CliAction::AddGroupToListArgument(None)
+    );
+    for value in ["", "   ", "\t", "Morning\tDrive", "Morning\nDrive"] {
+        assert_eq!(
+            run(&["--add-group-to-list", value]),
+            CliAction::AddGroupToListArgument(Some(value.to_string())),
+            "{value:?}"
+        );
+    }
+}
+
+#[test]
+fn add_group_to_list_argument_text_names_the_rule_and_the_typed_value() {
+    let missing = add_group_to_list_argument_text(&None);
+    assert!(missing.contains("--add-group-to-list"));
+    assert!(missing.contains("saved list name"), "{missing}");
+    let refused = add_group_to_list_argument_text(&Some("   ".to_string()));
+    assert!(refused.contains("--add-group-to-list"));
+    assert!(refused.contains("\"   \""), "{refused}");
+    assert_eq!(refused.lines().count(), 2, "{refused}");
+}
+
+#[test]
 fn rename_list_takes_one_non_blank_name() {
     assert_eq!(
         run(&["--rename-list", "  Commute  "]),
@@ -1783,6 +1821,13 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         run(&["--add-artist-to-list", "Morning Drive", "extra"]),
         CliAction::ExtraArgument {
             flag: "--add-artist-to-list".into(),
+            extra: "extra".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--add-group-to-list", "Morning Drive", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--add-group-to-list".into(),
             extra: "extra".into(),
         }
     );

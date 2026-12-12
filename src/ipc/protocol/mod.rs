@@ -245,6 +245,16 @@ pub enum Command {
     /// switches view, and is a no-op off `Artists`, with no selected row, with
     /// an unknown name, or when the artist fetch fails or returns no songs.
     AddArtistToList(String),
+    /// Append every song of the selected genre, year, or composer row on the
+    /// showing group level to the saved list whose stored name matches the
+    /// given name ignoring ASCII case, through the same bulk append core the
+    /// `ADD TO LIST` panel's `Save` uses: the local append in the group's
+    /// stored order plus one mirrored Apple Music append when signed in. It
+    /// never opens the panel or switches view, changes no selection or
+    /// playback, schedules no fetch, and is a no-op off `Genres`, `Years`, and
+    /// `Composers`, with no selected row, for a group with no songs, or with
+    /// an unknown name.
+    AddGroupToList(String),
     /// Rename the selected saved song list to the whole remainder after the
     /// command name, like the Playlists context menu's `Rename list` row but
     /// without opening the naming panel.

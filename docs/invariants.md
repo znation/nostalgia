@@ -5534,6 +5534,18 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   falls back to the playing track. It opens no panel (the `ADD TO LIST` panel stays closed), changes
   no view, selection, playback, or setting, and a refused remote name changes no list and sends no
   Apple Music request.
+- `add_group_to_list` (a remote-control `add-group-to-list` command) appends every song id of the
+  selected `Genres`, `Years`, or `Composers` row, in the group's stored order, to the saved list
+  whose stored name matches the given name ignoring ASCII case. It resolves the row through the
+  same private `selected_group_song_ids` the context menu's `Add genre to list` opener uses, then
+  appends through the same private `append_songs_at` core `add_to_list_submitted` uses after it
+  finds the list: the ids append last in stored order, a duplicate appends a second copy, the
+  Playlists sentinel row's count follows once, and a signed-in list with a recorded Apple Music id
+  schedules the same one `append_songs_into` request carrying every appended id. It is a no-op off
+  those three views, with no selected row, on a stale epoch, for a group with no songs, or with an
+  unknown name; it schedules no fetch. It opens no panel (the `ADD TO LIST` panel stays closed),
+  changes no view, selection, showing rows, or playback, and a refused remote name changes no list
+  and sends no Apple Music request.
 - `append_song_ids_to_saved_list` is the shared append of the remote `add-album-to-list` and
   `add-artist-to-list` commands: given a saved-list name and a non-empty id list, it finds the
   saved list whose stored name matches ignoring ASCII case and pushes the ids last through the
@@ -6662,7 +6674,21 @@ sign-in, or sign-out during the fetch change nothing. `--add-artist-to-list` tak
 one non-blank saved list name with surrounding whitespace trimmed and no control character (matching
 `parse_line` and the handler): a missing or whitespace-only value, a value containing a control
 character, or a value followed by an extra argument exits with status 2 before the socket is
-resolved. The `rename-list` command carries a
+resolved. The `add-group-to-list` command carries a saved list's name the same way: `parse_line`
+takes the whole trimmed remainder, so a name's spaces and punctuation survive, while a bare or blank
+`add-group-to-list`, or a name containing a control character, is refused with
+`add-group-to-list needs a saved list name` / `add-group-to-list takes a saved list name with no
+control characters`. Its wire line is `add-group-to-list <name>` and it maps to
+`Message::AddGroupToListRemote(name)`, whose handler `handlers::save_list::add_group_to_list`
+appends every id of the selected `Genres`, `Years`, or `Composers` row in stored order through the
+same `append_songs_at` core the panel's bulk `Save` uses, so a duplicate id adds another copy, a
+signed-in mirrored list sends one Apple Music append carrying every id, and a failed remote append
+leaves the local append in place and is reported on stderr. It opens no panel and changes no view,
+selection, playback, or setting; an unknown name, no selected row, another view, and a group with
+no songs change nothing. `--add-group-to-list` takes one non-blank saved list name with surrounding
+whitespace trimmed and no control character (matching `parse_line` and the handler): a missing or
+whitespace-only value, a value containing a control character, or a value followed by an extra
+argument exits with status 2 before the socket is resolved. The `rename-list` command carries a
 saved list's new name the same way: `parse_line` takes the whole trimmed remainder, so a name's
 spaces and punctuation survive, while a bare or blank `rename-list`, or a name containing a
 control character, is refused with `rename-list needs a saved list name` / `rename-list takes a

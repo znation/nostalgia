@@ -319,6 +319,26 @@ pub(in crate::ui) fn add_all_to_list(player: &mut WinampPlayer, name: &str) -> T
     append_songs_at(player, index, song_ids)
 }
 
+/// A remote-control `add-group-to-list` command: append the selected genre,
+/// year, or composer group's already-loaded song ids, in their stored order,
+/// to the saved list whose stored name matches `name` ignoring ASCII case,
+/// through the same [`append_songs_at`] core the `ADD TO LIST` panel's bulk
+/// `Save` uses, including its one mirrored Apple Music append. The ids come
+/// from [`selected_group_song_ids`], so it is a no-op off `Genres`, `Years`,
+/// and `Composers`, with no selected row, on a stale epoch, or for a group
+/// with no songs; an unknown name is also a no-op. The panel and view are
+/// left untouched (the panel stays closed), and it changes no view, selection,
+/// showing rows, or playback: no fetch is scheduled.
+pub(in crate::ui) fn add_group_to_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
+    let Some(song_ids) = selected_group_song_ids(player) else {
+        return Task::none();
+    };
+    let Some(index) = saved_playlist_index(player, name) else {
+        return Task::none();
+    };
+    append_songs_at(player, index, song_ids)
+}
+
 /// A remote-control `add-album-to-list` command's append: push every id in
 /// `song_ids`, in album order, onto the saved list whose stored name matches
 /// `name` ignoring ASCII case, through the same [`append_songs_at`] core the
