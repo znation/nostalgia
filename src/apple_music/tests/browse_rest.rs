@@ -1217,6 +1217,29 @@ async fn resolve_songs_reads_a_large_batch_from_one_whole_library_request() {
     assert_single_call(&stub, "https://api.music.apple.com/v1/me/library/songs");
 }
 
+// A large resolve indexes the client's cached whole-library rows instead of
+// cloning every song into a private copy before answering only the ids it was
+// asked for. The two shared reads must therefore name the same allocation,
+// and the second must not fetch the collection again.
+#[tokio::test]
+async fn a_large_resolve_shares_the_cached_whole_library_songs() {
+    let ids: Vec<String> = (0..100)
+        .map(|index| format!("rest-batch-{index}"))
+        .collect();
+    let stub = StubTransport::returning(&collection_body(&ids));
+    let service = signed_in_service(&stub);
+
+    let first = service.all_songs_shared().await.unwrap();
+    let second = service.all_songs_shared().await.unwrap();
+
+    assert!(
+        std::sync::Arc::ptr_eq(&first, &second),
+        "the second whole-library read must share the cached rows"
+    );
+    assert_eq!(first.len(), ids.len());
+    assert_single_call(&stub, "https://api.music.apple.com/v1/me/library/songs");
+}
+
 // The whole-library fast path is a shortcut, not a replacement: an id the
 // capped collection read omits still gets its own lookup, in its original
 // position, so a batch mixing answered and unread ids stays ordered.

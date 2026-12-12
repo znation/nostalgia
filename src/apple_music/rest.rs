@@ -242,7 +242,7 @@ impl RestLibrary {
     /// The cached whole-library songs, reading them through the paginated
     /// collection helper on the first call after a refresh. The cache is
     /// shared rather than cloned so holding it does not copy every song.
-    fn cached_all_songs(
+    pub(super) fn cached_all_songs(
         &self,
         session: &MusicKitSession,
     ) -> Result<Arc<Vec<Song>>, AppleMusicError> {

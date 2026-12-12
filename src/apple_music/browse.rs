@@ -265,6 +265,22 @@ impl AppleMusicService {
         .await
     }
 
+    /// The whole-library songs behind an `Arc`, for a caller that only reads
+    /// them: a large saved-list resolve indexes these rows to answer its ids,
+    /// so sharing the client's cached collection avoids cloning every song
+    /// into a private copy first. The signed-out sample list is cloned once
+    /// into a fresh `Arc`, keeping the signature uniform; the resolve only
+    /// reaches this path when a session is stored.
+    pub(crate) async fn all_songs_shared(&self) -> Result<Arc<Vec<Song>>, AppleMusicError> {
+        match self.session() {
+            Some(session) => {
+                let rest = Arc::clone(&self.rest);
+                off_thread(move || rest.cached_all_songs(&session)).await
+            }
+            None => Ok(Arc::new(sample_all_songs())),
+        }
+    }
+
     /// One song by id, looked up for a caller that holds a track id it has no
     /// row for — the last-played track restored at launch above all. The
     /// signed-in answer pays the id-scoped read the Now Playing title lookup
@@ -351,23 +367,17 @@ impl AppleMusicService {
             .map(|song| song.filter(|song| song.id == id))
     }
 
-    /// The signed-in library's songs keyed by id, for a batch large enough
-    /// that one whole-library read beats a request per row; `None` when the
-    /// batch is small, no session is stored, or the read fails, so the caller
-    /// falls back to individual lookups. A whole-library read is capped at the
-    /// library collection's page bound, so this is only a fast path: ids it
-    /// omits still get their own lookup.
-    async fn whole_library_song_index(&self, ids: &[String]) -> Option<HashMap<String, Song>> {
+    /// The signed-in library's whole-library songs, shared from the client's
+    /// cache, for a batch large enough that one whole-library read beats a
+    /// request per row; `None` when the batch is small, no session is stored,
+    /// or the read fails, so the caller falls back to individual lookups. A
+    /// whole-library read is capped at the library collection's page bound, so
+    /// this is only a fast path: ids it omits still get their own lookup.
+    async fn whole_library_songs(&self, ids: &[String]) -> Option<Arc<Vec<Song>>> {
         if ids.len() <= WHOLE_LIBRARY_RESOLVE_THRESHOLD || self.session().is_none() {
             return None;
         }
-        let songs = self.get_all_songs().await.ok()?;
-        Some(
-            songs
-                .into_iter()
-                .map(|song| (song.id.clone(), song))
-                .collect(),
-        )
+        self.all_songs_shared().await.ok()
     }
 
     /// Resolves `ids` like [`Self::resolve_song`], keeping one entry per id —
@@ -412,14 +422,20 @@ impl AppleMusicService {
         ids: &[String],
         report_errors: bool,
     ) -> Result<Vec<Option<Song>>, AppleMusicError> {
-        let index = self.whole_library_song_index(ids).await;
+        let library = self.whole_library_songs(ids).await;
         let mut songs: Vec<Option<Song>> = vec![None; ids.len()];
         let mut missing = Vec::new();
-        match index {
-            Some(index) => {
+        match library.as_deref() {
+            Some(library) => {
+                // The index borrows the shared rows and their ids, so answering
+                // the batch clones only the matched songs into the result.
+                let index: HashMap<&str, &Song> = library
+                    .iter()
+                    .map(|song| (song.id.as_str(), song))
+                    .collect();
                 for (position, id) in ids.iter().enumerate() {
-                    match index.get(id).cloned() {
-                        Some(song) => songs[position] = Some(song),
+                    match index.get(id.as_str()) {
+                        Some(song) => songs[position] = Some((*song).clone()),
                         None => missing.push(position),
                     }
                 }
