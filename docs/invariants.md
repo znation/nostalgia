@@ -872,11 +872,12 @@ empties the showing rows and leaves every saved list's ids intact.
 
 The context menu's `Remove duplicates` row is the third sibling, on the same shared **Songs**
 buffer only. It keeps the first copy of each `Song::id` in showing order and drops every later copy
-through `BrowseList::remove_duplicate_rows`: each dropped copy is a `BrowseList::remove_row_at`, so
-the cached titles and labels and the `library_positions` bijection follow exactly as for a single
-removal — the surviving rows keep their showing order, a later `restore_library_order` yields
-library order minus the dropped copies (no row lost or duplicated), the selection drops, and the
-epoch bumps once per dropped row so a press rendered before the shrink is rejected. A list that is
+through `BrowseList::remove_duplicate_rows`: the dropped copies are removed in one pass over the
+rows and their cached titles and labels, and the `library_positions` bijection is adjusted from the
+removed rows' library indices, so it is the same bijection repeated single removals would leave —
+the surviving rows keep their showing order, a later `restore_library_order` yields library order
+minus the dropped copies (no row lost or duplicated), the selection drops, and the epoch bumps once
+per dropped row so a press rendered before the shrink is rejected. A list that is
 loading, failed, has fewer than two rows, or holds no repeated id changes nothing, epoch included.
 When the showing rows came from a saved list (`SongsOrigin::UserPlaylist(name)`, with no search
 active), the same action shortens that saved list in place through
@@ -937,6 +938,7 @@ withholds the clear from every other modifier combination, Control without Shift
 - `remove_duplicates_keeps_the_first_copy_and_bumps_the_epoch` (in `src/ui/browse/tests.rs`)
 - `remove_duplicate_rows_with_no_duplicates_is_a_noop` (in `src/ui/browse/tests.rs`)
 - `removing_duplicates_after_a_reorder_keeps_the_restore_a_permutation` (in `src/ui/browse/tests.rs`)
+- `removing_several_duplicates_keeps_every_buffer_and_the_permutation_aligned` (in `src/ui/browse/tests.rs`)
 - `message_for_maps_delete_to_remove_selected` (in `src/ui/shortcuts/tests.rs`)
 - `remove_selected_is_a_noop_outside_the_songs_view` (in `src/ui/tests/removal_tests.rs`)
 - `remove_selected_bumps_the_epoch_so_a_pre_removal_press_is_rejected` (in `src/ui/tests/removal_tests.rs`)

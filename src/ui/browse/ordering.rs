@@ -64,6 +64,18 @@ pub(in crate::ui) fn shuffled_order(len: usize, seed: u64) -> Vec<usize> {
     order
 }
 
+/// Removes every element of `values` whose slot is marked in `removed`, in
+/// one pass that keeps the survivors' order. `removed` is one flag per value.
+fn remove_masked_rows<T>(values: &mut Vec<T>, removed: &[bool]) {
+    debug_assert_eq!(values.len(), removed.len());
+    let mut index = 0;
+    values.retain(|_| {
+        let keep = !removed[index];
+        index += 1;
+        keep
+    });
+}
+
 impl<T> BrowseList<T> {
     /// Reorders the loaded rows by the text `key` returns, compared lowercased
     /// so the order ignores case, in `descending` order when that flag holds.
@@ -383,12 +395,14 @@ impl<T> BrowseList<T> {
 
     /// Drops every row after the first whose `key` equals an earlier row's,
     /// keeping the first copy of each and the surviving rows in their current
-    /// order. Each duplicate is removed through [`Self::remove_row_at`] in
-    /// descending index order, so the cached titles and labels and the
-    /// `library_positions` bijection follow exactly as a row removal's do and
-    /// no earlier removal shifts a later index; the epoch bumps and the
-    /// selection drops because a rendered index names a different entry after
-    /// the shrink.
+    /// order. All the duplicates are removed in one pass over the rows and
+    /// their cached titles and labels, with the library permutation adjusted
+    /// from one sort of the removed library indices, instead of the
+    /// `Vec::remove` shifts and full permutation sweep each duplicate used to
+    /// cost. The result is exactly what removing each duplicate through
+    /// [`Self::remove_row_at`] in descending index order produced: the same
+    /// survivors and library permutation, and one epoch bump per dropped row,
+    /// so a press rendered before the shrink is still rejected.
     ///
     /// One-shot and local to this list, like [`Self::remove_all_rows`]: the
     /// other lists, the current view, and playback are the caller's concerns.
@@ -406,13 +420,47 @@ impl<T> BrowseList<T> {
                 duplicates.push(index);
             }
         }
-        // Descending order keeps every remaining index naming the row it did
-        // before the first removal.
-        let removed = !duplicates.is_empty();
-        for index in duplicates.into_iter().rev() {
-            self.remove_row_at(index);
+        self.remove_rows_at(&duplicates)
+    }
+
+    /// Removes the rows at `removed` — ascending, unique, in range — in one
+    /// pass over each buffer. The survivors keep their order, the cached
+    /// titles and labels drop at the same indices, and `library_positions`
+    /// keeps the same bijection that repeated [`Self::remove_row_at`] calls
+    /// would leave: each surviving row's library index drops by the number of
+    /// removed library positions below it. `removed` is empty for a no-op.
+    fn remove_rows_at(&mut self, removed: &[usize]) -> bool {
+        if removed.is_empty() {
+            return false;
         }
-        removed
+        let mut removed_mask = vec![false; self.items.len()];
+        for &index in removed {
+            removed_mask[index] = true;
+        }
+        remove_masked_rows(&mut self.items, &removed_mask);
+        if !self.titles.is_empty() {
+            remove_masked_rows(&mut self.titles, &removed_mask);
+        }
+        if !self.labels.is_empty() {
+            remove_masked_rows(&mut self.labels, &removed_mask);
+        }
+        if let Some(positions) = self.library_positions.as_mut() {
+            // The library indices of the removed rows, ascending, so a
+            // surviving row's shift is the count of them below its own
+            // library index. Read before the positions buffer is filtered.
+            let mut removed_positions: Vec<usize> =
+                removed.iter().map(|&index| positions[index]).collect();
+            removed_positions.sort_unstable();
+            remove_masked_rows(positions, &removed_mask);
+            for position in positions.iter_mut() {
+                *position -= removed_positions.partition_point(|&removed| removed < *position);
+            }
+        }
+        self.selected = None;
+        // One bump per removed row, matching the repeated-removal rule a
+        // rendered index's validity depends on.
+        self.epoch = self.epoch.wrapping_add(removed.len() as u64);
+        true
     }
 
     /// Applies the permutation `order` computes from the rows, unless the list

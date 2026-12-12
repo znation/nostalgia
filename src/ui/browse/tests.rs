@@ -558,6 +558,37 @@ fn removing_duplicates_after_a_reorder_keeps_the_restore_a_permutation() {
 }
 
 #[test]
+fn removing_several_duplicates_keeps_every_buffer_and_the_permutation_aligned() {
+    // Reversed, the first copy of each id in showing order is its last copy in
+    // library order, so dedupe drops a, b, and c's earlier copies. All three
+    // cached buffers must drop the same rows, the epoch must bump once per
+    // dropped copy, and restoring must yield library order minus the dropped
+    // copies — with no survivor lost or duplicated.
+    let mut list = BrowseList::new(false);
+    list.store_with_row_text(
+        vec!["a", "b", "c", "d", "a", "b", "c"]
+            .into_iter()
+            .map(String::from)
+            .collect(),
+        |item| format!("title-{item}"),
+        |item| format!("label-{item}"),
+    );
+    list.reverse_rows();
+    let epoch = list.epoch;
+
+    assert!(list.remove_duplicate_rows(|item| item.clone()));
+
+    assert_eq!(list.items, ["c", "b", "a", "d"]);
+    assert_eq!(list.titles, ["title-c", "title-b", "title-a", "title-d"]);
+    assert_eq!(list.labels, ["label-c", "label-b", "label-a", "label-d"]);
+    assert_eq!(list.epoch, epoch.wrapping_add(3));
+    list.restore_library_order();
+    assert_eq!(list.items, ["d", "a", "b", "c"]);
+    assert_eq!(list.titles, ["title-d", "title-a", "title-b", "title-c"]);
+    assert_eq!(list.labels, ["label-d", "label-a", "label-b", "label-c"]);
+}
+
+#[test]
 fn remove_all_rows_empties_the_buffers_drops_the_selection_and_bumps_the_epoch() {
     let mut list = BrowseList::new(false);
     list.store_with_row_text(
