@@ -36,6 +36,56 @@ The re-fire is structural, not chance: `applyStageFixUp` in `src/run/run-stage.t
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
+### The OPTIONS menu is clipped to the unshaded content height, losing its last three rows on first launch and ten after the equalizer is hidden (found by the qa role 2026-12-12)
+
+**Symptom.** Following README.md's Usage section literally — `cargo run` with no saved settings, so the
+fixed 1024×768 window opens with the equalizer open and the library docked on Artists — the transport
+row's `≡` button opens the OPTIONS menu, but the menu stops after `Preferences…`: the three rows
+`docs/usage.md:501-503` lists next — `File info`, `About Nostalgia`, and `Close` — are not drawn,
+even though the window keeps unused space below the menu. Hiding the equalizer (the `EQ` button, or
+`eq_panel_visible=false` in the settings file) and reopening OPTIONS is worse: the panel is cut after
+`Fwd 5 seconds`, with a partially drawn row sliver at the cut, so ten documented rows (`Start of
+list` through `Close`) are unreachable. The window stays 1024×768 and the menu has no scrollbar, so
+neither a window edge nor the panel explains the loss.
+
+**Reproduce.** Under X11 at 1:1 (`WAYLAND_DISPLAY` unset, `WINIT_X11_SCALE_FACTOR=1`), from a fresh
+`cargo build --locked` and a scratch settings file:
+
+```
+S=$(mktemp -d "$TMPDIR/qa-options.XXXX"); chmod 700 "$S"
+mkdir -p "$S/run" "$S/config"; chmod 700 "$S/run" "$S/config"
+printf 'eq_panel_visible=true\nlibrary_view=artists\n' > "$S/settings.ini"
+env -u WAYLAND_DISPLAY DISPLAY=:1 WINIT_X11_SCALE_FACTOR=1 \
+  XDG_CONFIG_HOME="$S/config" XDG_RUNTIME_DIR="$S/run" NOSTALGIA_SETTINGS_PATH="$S/settings.ini" \
+  timeout 120 ./target/debug/nostalgia > "$S/out.log" 2>&1 &
+sleep 6
+WID=$(DISPLAY=:1 xdotool search --name nostalgia | head -1)   # 1024x768
+DISPLAY=:1 xdotool windowfocus "$WID"
+DISPLAY=:1 xdotool mousemove 768 131 click 1                 # the ≡ button
+sleep 1
+DISPLAY=:1 xwd -id "$WID" -silent | convert xwd:- "$S/options.png"
+```
+
+(`import -window "$WID"` returned a uniform black frame on this host; `xwd -id` captured the real
+frame.) Then rewrite the settings file with `eq_panel_visible=false`, relaunch, and repeat the click
+and capture.
+
+**Expected.** The menu draws every row `docs/usage.md:501-503` lists, ending with `Close`, inside the
+1024×768 window. The project's own headless test `options_overlay_fits_every_row_in_the_main_window`
+(`src/ui/views/tests/options.rs:171`) asserts that all of the overlay's rows fit a 1024×768 window.
+
+**Actual.** With the equalizer open the menu's dark backing ends where the unshaded root view's 1px
+bottom outline sits (y=674), and the last row drawn is `Preferences…`; the window continues to y=768.
+With the equalizer hidden that outline is at y=487 and the menu is cut there, after `Fwd 5 seconds`.
+
+**Suspected cause.** `src/ui/screen/mod.rs:51-57` wraps the whole main-window tree in
+`Container::height(Length::Shrink)` (so the shade bar sizes to its content), and `modal_overlay`
+(`src/ui/views/modal.rs:61-101`) lays its `Fill`-sized backdrop and panel out inside that container:
+the overlay's usable height resolves to the unshaded content's height, not the window's. The
+27-row OPTIONS panel is taller than that content, so it is clipped at 674px with the equalizer open
+and 487px with it hidden. The headless test lays the overlay out alone at 1024×768, bypassing the
+root's shrink container, so it passes.
+
 ## Fixed
 
 ### A play committed while the boot's signed-out Recently Played restore was in flight was saved as the list's oldest (found in the latent-bug hunt) — fixed 2026-12-11 by the bugfix role
