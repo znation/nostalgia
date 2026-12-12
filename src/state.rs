@@ -252,8 +252,9 @@ impl AppState {
 
     /// Store a preamp gain, clamped to the valid range via
     /// [`equalizer::clamp_gain`]. The UI's preamp slider drag and wheel roll, the
-    /// settings file's restored curve, and a saved custom preset's curve (see
-    /// `handlers::mixer::eq_preset_selected`) call this; the field is private
+    /// remote `--eq-preamp` handler, the settings file's restored curve, and a
+    /// saved custom preset's curve (see `handlers::mixer::eq_preset_selected`)
+    /// call this; the field is private
     /// and both writers go through `clamp_gain` (this
     /// setter and [`AppState::apply_eq_preset`]), so the clamp holds no
     /// matter which caller stores a gain. A hand-moved slider is a custom
@@ -269,7 +270,9 @@ impl AppState {
     /// so a bad index can't take the window down mid-drag. The field is
     /// private and every writer goes through `clamp_gain` (this setter,
     /// [`AppState::set_all_eq_bands`], and [`AppState::apply_eq_preset`]), so
-    /// every stored band gain is clamped.
+    /// every stored band gain is clamped. The UI's band slider drag and wheel
+    /// roll, the remote `--eq-band` handler, the settings file's restored
+    /// curve, and a saved custom preset's curve all call it.
     /// A hand-moved slider is a custom curve, so a stored gain clears
     /// any applied preset selection; an ignored out-of-range index stores
     /// nothing and leaves the selection alone.

@@ -246,6 +246,14 @@ pub(crate) enum Message {
     ToggleEqAuto,
     EqPreampChange(f32),
     EqBandChange(usize, f32),
+    // A remote-only request to set the equalizer's preamp gain through the
+    // same clamped setter and backend forward as the preamp slider's drag,
+    // but without setting `mixer_drag` or starting an LCD readout flash.
+    EqPreampRemote(f32),
+    // A remote-only request to set one zero-based equalizer band's gain through
+    // the same clamped setter and backend forward as that band slider's drag,
+    // but without setting `mixer_drag` or starting an LCD readout flash.
+    EqBandRemote(usize, f32),
     // From a press on an equalizer dB scale label; carries that label's gain.
     EqBandsSetAll(f32),
     EqPresetSelected(PresetChoice),

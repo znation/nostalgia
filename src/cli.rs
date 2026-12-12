@@ -8,6 +8,7 @@
 
 use std::ffi::OsString;
 
+use crate::equalizer::{BAND_COUNT, GAIN_MAX_DB, GAIN_MIN_DB};
 use crate::ipc::{Command, SortField, ViewName};
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS, VisualizerMode};
 
@@ -31,6 +32,15 @@ pub enum CliAction {
     /// from 0 to 100. `value` is the argument as typed, lossily rendered, or
     /// `None` when the flag ended the line.
     BalanceArgument(Option<String>),
+    /// `--eq-preamp` without a gain, or with one that is not a whole number of
+    /// decibels from -12 to 12. `value` is the argument as typed, lossily
+    /// rendered, or `None` when the flag ended the line.
+    EqPreampArgument(Option<String>),
+    /// `--eq-band` without a usable band number and gain, or with one that is
+    /// not a whole number from 1 to 10 or from -12 to 12 decibels. `value` is
+    /// the offending argument as typed, lossily rendered, or `None` when the
+    /// flag or a required value ended the line.
+    EqBandArgument(Option<String>),
     /// `--seek` without a position, or with one that is not a non-negative
     /// whole number of seconds. `value` is the argument as typed, lossily
     /// rendered, or `None` when the flag ended the line.
@@ -138,7 +148,7 @@ Remote control (sent to the running player):
   --playlist-window, --visualization-window
   --equalizer, --library
   --eq-processing, --eq-auto, --eq-preset <name>, --rename-preset <name>
-  --delete-preset <name>
+  --delete-preset <name>, --eq-preamp <-12..12>, --eq-band <1-10> <db>
   --options, --sort-menu
   --save-list, --save-list-as <name>, --save-preset
   --remove-selected, --play-next, --remove-all, --remove-duplicates
@@ -211,6 +221,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--eq-processing" => CliAction::Remote(Command::EqProcessing),
         "--eq-auto" => CliAction::Remote(Command::EqAuto),
         "--eq-preset" => return eq_preset_action(&first, args),
+        "--eq-preamp" => return eq_preamp_action(&first, args),
+        "--eq-band" => return eq_band_action(&first, args),
         "--rename-preset" => return rename_preset_action(&first, args),
         "--reverse-browse" => CliAction::Remote(Command::ReverseBrowse),
         "--randomize-browse" => CliAction::Remote(Command::RandomizeBrowse),
@@ -332,6 +344,58 @@ fn volume_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction 
 /// flag reports.
 fn balance_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
     level_action(flag, args, CliAction::BalanceArgument, Command::Balance)
+}
+
+/// Parses `--eq-preamp` and the argument after it: a whole number of decibels
+/// from -12 to 12 is a [`CliAction::Remote`] preamp command, a missing or
+/// unusable gain is [`CliAction::EqPreampArgument`], and an argument after the
+/// gain is the same extra-argument error every other flag reports.
+fn eq_preamp_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::EqPreampArgument(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let Ok(gain) = value.parse::<i8>() else {
+        return CliAction::EqPreampArgument(Some(value));
+    };
+    if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&f32::from(gain)) {
+        return CliAction::EqPreampArgument(Some(value));
+    }
+    extra_or(flag, args, CliAction::Remote(Command::EqPreamp(gain)))
+}
+
+/// Parses `--eq-band` and the two arguments after it: a one-based band number
+/// from 1 to [`BAND_COUNT`] followed by a whole number of decibels from -12 to
+/// 12 is a [`CliAction::Remote`] band command storing the zero-based slider
+/// index, a missing value or an unusable one is [`CliAction::EqBandArgument`],
+/// and an argument after the gain is the same extra-argument error every other
+/// flag reports.
+fn eq_band_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(band_value) = args.next() else {
+        return CliAction::EqBandArgument(None);
+    };
+    let band_value = band_value.to_string_lossy().into_owned();
+    let Ok(band) = band_value.parse::<usize>() else {
+        return CliAction::EqBandArgument(Some(band_value));
+    };
+    if !(1..=BAND_COUNT).contains(&band) {
+        return CliAction::EqBandArgument(Some(band_value));
+    }
+    let Some(gain_value) = args.next() else {
+        return CliAction::EqBandArgument(None);
+    };
+    let gain_value = gain_value.to_string_lossy().into_owned();
+    let Ok(gain) = gain_value.parse::<i8>() else {
+        return CliAction::EqBandArgument(Some(gain_value));
+    };
+    if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&f32::from(gain)) {
+        return CliAction::EqBandArgument(Some(gain_value));
+    }
+    extra_or(
+        flag,
+        args,
+        CliAction::Remote(Command::EqBand(band - 1, gain)),
+    )
 }
 
 /// Parses `--seek` and the argument after it: a non-negative whole number of
@@ -670,6 +734,30 @@ pub fn balance_argument_text(value: &Option<String>) -> String {
         None => error_text("--balance needs a whole number from 0 to 100"),
         Some(value) => error_text(&format!(
             "--balance takes a whole number from 0 to 100, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--eq-preamp` without a usable gain, with its
+/// typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn eq_preamp_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--eq-preamp needs a whole number of decibels from -12 to 12"),
+        Some(value) => error_text(&format!(
+            "--eq-preamp takes a whole number of decibels from -12 to 12, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--eq-band` without a usable band number and
+/// gain, with its typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn eq_band_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text(
+            "--eq-band needs a band number from 1 to 10 and a whole number of decibels from -12 to 12",
+        ),
+        Some(value) => error_text(&format!(
+            "--eq-band takes a band number from 1 to 10 and a whole number of decibels from -12 to 12, not {value:?}"
         )),
     }
 }
@@ -1472,6 +1560,101 @@ mod tests {
             );
         }
         assert_eq!(run(&["--balance"]), CliAction::BalanceArgument(None));
+    }
+
+    #[test]
+    fn eq_preamp_takes_a_whole_number_of_decibels_from_minus_twelve_to_twelve() {
+        assert_eq!(
+            run(&["--eq-preamp", "-12"]),
+            CliAction::Remote(Command::EqPreamp(-12))
+        );
+        assert_eq!(
+            run(&["--eq-preamp", "0"]),
+            CliAction::Remote(Command::EqPreamp(0))
+        );
+        assert_eq!(
+            run(&["--eq-preamp", "12"]),
+            CliAction::Remote(Command::EqPreamp(12))
+        );
+        for value in ["13", "-13", "loud", "3.5"] {
+            assert_eq!(
+                run(&["--eq-preamp", value]),
+                CliAction::EqPreampArgument(Some(value.to_string())),
+                "{value}"
+            );
+        }
+        assert_eq!(run(&["--eq-preamp"]), CliAction::EqPreampArgument(None));
+        assert_eq!(
+            run(&["--eq-preamp", "3", "extra"]),
+            CliAction::ExtraArgument {
+                flag: "--eq-preamp".into(),
+                extra: "extra".into(),
+            }
+        );
+    }
+
+    #[test]
+    fn eq_band_takes_a_one_based_band_and_a_whole_number_of_decibels() {
+        assert_eq!(
+            run(&["--eq-band", "1", "-12"]),
+            CliAction::Remote(Command::EqBand(0, -12))
+        );
+        assert_eq!(
+            run(&["--eq-band", "4", "3"]),
+            CliAction::Remote(Command::EqBand(3, 3))
+        );
+        assert_eq!(
+            run(&["--eq-band", "10", "12"]),
+            CliAction::Remote(Command::EqBand(9, 12))
+        );
+        for band in ["0", "11", "loud"] {
+            assert_eq!(
+                run(&["--eq-band", band, "3"]),
+                CliAction::EqBandArgument(Some(band.to_string())),
+                "{band}"
+            );
+        }
+        for gain in ["13", "-13", "loud", "3.5"] {
+            assert_eq!(
+                run(&["--eq-band", "4", gain]),
+                CliAction::EqBandArgument(Some(gain.to_string())),
+                "{gain}"
+            );
+        }
+        assert_eq!(run(&["--eq-band"]), CliAction::EqBandArgument(None));
+        assert_eq!(run(&["--eq-band", "4"]), CliAction::EqBandArgument(None));
+        assert_eq!(
+            run(&["--eq-band", "4", "3", "extra"]),
+            CliAction::ExtraArgument {
+                flag: "--eq-band".into(),
+                extra: "extra".into(),
+            }
+        );
+    }
+
+    #[test]
+    fn eq_argument_texts_name_the_flag_and_the_range_in_two_lines() {
+        let missing = eq_preamp_argument_text(&None);
+        assert!(missing.contains("--eq-preamp"), "{missing}");
+        assert!(missing.contains("-12 to 12"), "{missing}");
+        assert_eq!(missing.lines().count(), 2);
+        let refused = eq_preamp_argument_text(&Some("loud".to_string()));
+        assert!(refused.contains("--eq-preamp"), "{refused}");
+        assert!(refused.contains("-12 to 12"), "{refused}");
+        assert!(refused.contains("\"loud\""), "{refused}");
+        assert_eq!(refused.lines().count(), 2);
+
+        let missing = eq_band_argument_text(&None);
+        assert!(missing.contains("--eq-band"), "{missing}");
+        assert!(missing.contains("1 to 10"), "{missing}");
+        assert!(missing.contains("-12 to 12"), "{missing}");
+        assert_eq!(missing.lines().count(), 2);
+        let refused = eq_band_argument_text(&Some("loud".to_string()));
+        assert!(refused.contains("--eq-band"), "{refused}");
+        assert!(refused.contains("1 to 10"), "{refused}");
+        assert!(refused.contains("-12 to 12"), "{refused}");
+        assert!(refused.contains("\"loud\""), "{refused}");
+        assert_eq!(refused.lines().count(), 2);
     }
 
     #[test]

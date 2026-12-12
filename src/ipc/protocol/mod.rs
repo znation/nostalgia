@@ -47,7 +47,8 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// repeat, shuffle,
 /// stop-after-current, manual-advance, always-on-top, time-display, and
 /// autoscroll commands toggle their flags, the eq-processing and eq-auto
-/// commands toggle the equalizer's processing and AUTO flags, the fade-stop command runs the
+/// commands toggle the equalizer's processing and AUTO flags, the eq-preamp
+/// and eq-band commands set the equalizer's preamp and one band gain, the fade-stop command runs the
 /// player's graceful fade-out and stop, the fade-out command stores a chosen
 /// fade length and then runs that same stop, the seek-back and seek-forward
 /// commands step the preview by the arrows' five seconds, the back-ten and
@@ -246,6 +247,26 @@ pub enum Command {
     /// Toggle the equalizer's AUTO flag, like the equalizer panel's AUTO
     /// button.
     EqAuto,
+    /// Set the equalizer's preamp gain to a whole number of decibels from
+    /// `GAIN_MIN_DB` to `GAIN_MAX_DB`, through the same clamped setter and
+    /// backend forward as the preamp slider's drag: it clears the pick list's
+    /// selected preset and leaves the other gains, `applied_custom_preset`, the
+    /// ON/AUTO flags, the panel's shown/hidden state, and the saved preset
+    /// table alone. Unlike a drag it sets no `mixer_drag` and shows no
+    /// `Preamp:` LCD readout, and unlike `eq-preset` it changes no preset name
+    /// or saved custom.
+    EqPreamp(i8),
+    /// Set one equalizer band's gain to a whole number of decibels from
+    /// `GAIN_MIN_DB` to `GAIN_MAX_DB`. `usize` is the zero-based slider index
+    /// in `BAND_FREQUENCIES` order (the form `AppState::set_eq_band` takes);
+    /// the wire spelling is one-based. It goes through the same clamped setter
+    /// and backend forward as that band slider's drag: it clears the pick
+    /// list's selected preset and leaves the other gains, `applied_custom_preset`,
+    /// the ON/AUTO flags, the panel's shown/hidden state, and the saved preset
+    /// table alone. Unlike a drag it sets no `mixer_drag` and shows no `EQ:`
+    /// LCD readout, and unlike `eq-preset` it changes no preset name or saved
+    /// custom.
+    EqBand(usize, i8),
     /// Remove the saved custom equalizer preset whose stored name matches the
     /// trimmed argument ignoring ASCII case, exactly as the Save preset
     /// panel's `Delete` button does after it finds the custom: in stored

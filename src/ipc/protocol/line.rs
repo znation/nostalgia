@@ -81,6 +81,10 @@ impl Command {
             Self::RemoveDuplicates => "remove-duplicates".to_string(),
             Self::EqProcessing => "eq-processing".to_string(),
             Self::EqAuto => "eq-auto".to_string(),
+            Self::EqPreamp(gain) => format!("eq-preamp {gain}"),
+            // The wire band number is one-based while the command and the
+            // shared setter store the zero-based slider index.
+            Self::EqBand(band, gain) => format!("eq-band {} {gain}", band + 1),
             Self::DeletePreset(name) => format!("delete-preset {name}"),
             Self::EqPreset(name) => format!("eq-preset {name}"),
             Self::RenamePreset(name) => format!("rename-preset {name}"),

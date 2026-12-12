@@ -5510,6 +5510,24 @@ selected preset and clears the applied custom (so a settings write records the b
 saved custom match stores its clamped preamp and bands and the applied-custom name while leaving
 the selection `None` (so the closed pick list reads `Custom`), and a name matching neither changes
 no curve, selection, applied custom, saved preset, or setting and schedules no work. The
+`eq-preamp` and `eq-band` commands set one equalizer gain. `parse_line` reads `eq-preamp` as one
+signed whole number of decibels in `GAIN_MIN_DB`..=`GAIN_MAX_DB` and `eq-band` as a one-based band
+number in `1..=BAND_COUNT` followed by a signed whole gain in that range: a missing value is
+refused with `eq-preamp needs a gain in whole decibels from -12 to 12` / `eq-band needs a band
+number from 1 to 10 and a gain from -12 to 12`, an unusable one with `eq-preamp gain … is not a
+whole number from -12 to 12` / `eq-band band … is not a whole number from 1 to 10` / `eq-band gain
+… is not a whole number from -12 to 12`, and an extra argument by the same trailing-token check.
+Their wire lines render `eq-preamp <gain>` and `eq-band <band> <gain>` with the band always
+one-based, while `Command::EqBand` stores the zero-based slider index `AppState::set_eq_band`
+takes. They map to `Message::EqPreampRemote(gain)` and `Message::EqBandRemote(band, gain)`, whose
+handlers `eq_preamp_remote` and `eq_band_remote` set exactly that gain through
+`AppState::set_eq_preamp` / `AppState::set_eq_band` and forward the resulting curve through
+`mutate_equalizer` — the same clamped setter and backend forward as the local slider. A hand move
+clears `eq_preset`, and the handlers leave the other gains, `applied_custom_preset`, the ON/AUTO
+flags, the panel's shown/hidden state, and the saved preset table alone, while setting no
+`mixer_drag` and starting no LCD readout flash. `--eq-preamp` and `--eq-band` parse the same values
+before the socket is resolved: a missing or unusable value, or a value followed by an extra
+argument, exits with status 2. The
 `rename-preset` command carries the applied saved custom's new name: `parse_line` handles it
 before the whitespace split and takes the whole trimmed remainder, so a name's own spaces and
 punctuation survive, while a bare or blank `rename-preset`, or a name containing a control
@@ -5895,6 +5913,13 @@ no CLI flags.
 - `remote_menu_commands_toggle_options_and_sort` (in `src/ui/tests/remote_menus_tests.rs`)
 - `remote_panel_commands_toggle_file_info_and_preferences` (in `src/ui/tests/panels_tests.rs`)
 - `remote_eq_commands_toggle_processing_and_auto` (in `src/ui/tests/mixer_tests.rs`)
+- `eq_preamp_takes_a_whole_number_of_decibels_from_minus_twelve_to_twelve` (in `src/cli.rs`)
+- `eq_band_takes_a_one_based_band_and_a_whole_number_of_decibels` (in `src/cli.rs`)
+- `eq_argument_texts_name_the_flag_and_the_range_in_two_lines` (in `src/cli.rs`)
+- `an_eq_band_line_is_one_based` (in `src/ipc/tests.rs`)
+- `an_eq_gain_or_band_out_of_range_or_malformed_is_refused` (in `src/ipc/tests.rs`)
+- `remote_eq_preamp_sets_and_forwards_the_curve_without_a_drag` (in `src/ui/tests/mixer_tests.rs`)
+- `remote_eq_band_sets_only_that_band_and_forwards_the_curve_without_a_drag` (in `src/ui/tests/mixer_tests.rs`)
 - `remote_jump_and_about_commands_toggle_their_panels` (in `src/ui/tests/remote_panels_tests.rs`)
 - `remote_bookmarks_command_toggles_the_panel_like_the_options_row` (in `src/ui/tests/bookmarks_tests.rs`)
 - `remote_save_list_toggles_like_ctrl_s` (in `src/ui/tests/save_list_tests.rs`)

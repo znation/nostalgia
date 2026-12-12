@@ -207,6 +207,28 @@ pub(in crate::ui) fn eq_band_change(
     mutate_equalizer(player, |state| state.set_eq_band(band, gain))
 }
 
+/// The remote `eq-preamp` command's write: sets the preamp through the same
+/// clamped setter and backend forward as [`eq_preamp_change`], but sets no
+/// `mixer_drag` and starts no LCD readout flash, so it behaves like neither a
+/// drag nor a wheel roll. The wire parser has already checked the value; the
+/// setter still clamps it.
+pub(in crate::ui) fn eq_preamp_remote(player: &mut WinampPlayer, gain: f32) -> Task<Message> {
+    mutate_equalizer(player, |state| state.set_eq_preamp(gain))
+}
+
+/// The remote `eq-band` command's write: sets band `band` through the same
+/// clamped setter and backend forward as [`eq_band_change`], but sets no
+/// `mixer_drag` and starts no LCD readout flash. `band` is the zero-based
+/// slider index the command carries; an out-of-range index is ignored by the
+/// setter.
+pub(in crate::ui) fn eq_band_remote(
+    player: &mut WinampPlayer,
+    band: usize,
+    gain: f32,
+) -> Task<Message> {
+    mutate_equalizer(player, |state| state.set_eq_band(band, gain))
+}
+
 /// A press on an equalizer dB scale label. It sets no `mixer_drag`: a click
 /// has no release to clear an LCD readout.
 pub(in crate::ui) fn eq_bands_set_all(player: &mut WinampPlayer, gain: f32) -> Task<Message> {

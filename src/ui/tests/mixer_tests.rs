@@ -1,4 +1,5 @@
 use super::*;
+use crate::ipc::Command;
 
 #[test]
 fn toggle_equalizer_flips_shared_state() {
@@ -92,6 +93,108 @@ fn eq_scale_click_sets_every_band_and_keeps_the_preamp() {
     assert_eq!(state.eq_preamp(), rock_preset().preamp);
     assert_eq!(state.eq_preset(), None);
     assert_eq!(player.mixer_drag, None);
+}
+
+// A remote `eq-preamp` sets only the preamp through the slider's clamped
+// setter and backend forward: the ten band gains keep the selected preset's
+// values, the pick list's selection clears, and neither the applied custom,
+// the ON/AUTO flags, the panel's visibility, `mixer_drag`, nor a readout flash
+// changes.
+#[test]
+fn remote_eq_preamp_sets_and_forwards_the_curve_without_a_drag() {
+    let (recording, mut player, state) = player_with_recording();
+    let preset = rock_preset();
+    let _ = update(
+        &mut player,
+        Message::EqPresetSelected(PresetChoice::BuiltIn(preset)),
+    );
+    let panel_visible = player.eq_panel_visible;
+    let (eq_enabled, eq_auto) = {
+        let state = state.blocking_lock();
+        (state.eq_enabled, state.eq_auto)
+    };
+    player.applied_custom_preset = Some("My Studio".to_string());
+    let before = recording.calls().len();
+
+    let _ = update(&mut player, Command::EqPreamp(-3).message());
+
+    {
+        let state = state.blocking_lock();
+        assert_eq!(state.eq_preamp(), -3.0);
+        assert_eq!(state.eq_bands(), preset.bands);
+        assert_eq!(state.eq_preset(), None);
+        assert_eq!(state.eq_enabled, eq_enabled);
+        assert_eq!(state.eq_auto, eq_auto);
+    }
+    assert_eq!(player.applied_custom_preset, Some("My Studio".to_string()));
+    assert_eq!(player.eq_panel_visible, panel_visible);
+    assert_eq!(player.mixer_drag, None);
+    assert_eq!(player.mixer_flash_ticks, 0);
+    let calls = recording.calls();
+    assert_eq!(
+        calls.len(),
+        before + 1,
+        "the new curve is forwarded to the backend once"
+    );
+    match calls.last() {
+        Some(AudioCall::SetEqualizer(snapshot)) => {
+            assert_eq!(snapshot.preamp_db, -3.0);
+            assert_eq!(snapshot.bands_db, preset.bands);
+        }
+        other => panic!("expected the new curve to reach the backend, got {other:?}"),
+    }
+}
+
+// A remote `eq-band` sets only that band through the slider's clamped setter
+// and backend forward: the preamp and the other nine bands keep the selected
+// preset's values, the pick list's selection clears, and neither the applied
+// custom, the ON/AUTO flags, the panel's visibility, `mixer_drag`, nor a
+// readout flash changes.
+#[test]
+fn remote_eq_band_sets_only_that_band_and_forwards_the_curve_without_a_drag() {
+    let (recording, mut player, state) = player_with_recording();
+    let preset = rock_preset();
+    let _ = update(
+        &mut player,
+        Message::EqPresetSelected(PresetChoice::BuiltIn(preset)),
+    );
+    let panel_visible = player.eq_panel_visible;
+    let (eq_enabled, eq_auto) = {
+        let state = state.blocking_lock();
+        (state.eq_enabled, state.eq_auto)
+    };
+    // Index 3 is the wire's band 4, the `600HZ` slider.
+    let mut expected = preset.bands;
+    expected[3] = -6.0;
+    let before = recording.calls().len();
+
+    let _ = update(&mut player, Command::EqBand(3, -6).message());
+
+    {
+        let state = state.blocking_lock();
+        assert_eq!(state.eq_preamp(), preset.preamp);
+        assert_eq!(state.eq_bands(), expected);
+        assert_eq!(state.eq_preset(), None);
+        assert_eq!(state.eq_enabled, eq_enabled);
+        assert_eq!(state.eq_auto, eq_auto);
+    }
+    assert_eq!(player.applied_custom_preset, None);
+    assert_eq!(player.eq_panel_visible, panel_visible);
+    assert_eq!(player.mixer_drag, None);
+    assert_eq!(player.mixer_flash_ticks, 0);
+    let calls = recording.calls();
+    assert_eq!(
+        calls.len(),
+        before + 1,
+        "the new curve is forwarded to the backend once"
+    );
+    match calls.last() {
+        Some(AudioCall::SetEqualizer(snapshot)) => {
+            assert_eq!(snapshot.preamp_db, preset.preamp);
+            assert_eq!(snapshot.bands_db, expected);
+        }
+        other => panic!("expected the new curve to reach the backend, got {other:?}"),
+    }
 }
 
 #[test]

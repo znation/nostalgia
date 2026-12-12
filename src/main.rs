@@ -112,6 +112,14 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::balance_argument_text(&value));
             std::process::exit(2);
         }
+        cli::CliAction::EqPreampArgument(value) => {
+            eprintln!("{}", cli::eq_preamp_argument_text(&value));
+            std::process::exit(2);
+        }
+        cli::CliAction::EqBandArgument(value) => {
+            eprintln!("{}", cli::eq_band_argument_text(&value));
+            std::process::exit(2);
+        }
         cli::CliAction::SeekArgument(value) => {
             eprintln!("{}", cli::seek_argument_text(&value));
             std::process::exit(2);

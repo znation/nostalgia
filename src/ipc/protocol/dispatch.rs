@@ -122,6 +122,8 @@ impl Command {
             Self::RemoveDuplicates => Message::RemoveDuplicatesBrowse,
             Self::EqProcessing => Message::ToggleEqualizer,
             Self::EqAuto => Message::ToggleEqAuto,
+            Self::EqPreamp(gain) => Message::EqPreampRemote(f32::from(*gain)),
+            Self::EqBand(band, gain) => Message::EqBandRemote(*band, f32::from(*gain)),
             Self::DeletePreset(name) => Message::DeleteNamedPreset(name.clone()),
             Self::EqPreset(name) => Message::ApplyNamedEqPreset(name.clone()),
             Self::RenamePreset(name) => Message::RenameAppliedPreset(name.clone()),

@@ -276,6 +276,8 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::ToggleEqAuto => handlers::mixer::toggle_eq_auto(player),
         Message::EqPreampChange(gain) => handlers::mixer::eq_preamp_change(player, gain),
         Message::EqBandChange(band, gain) => handlers::mixer::eq_band_change(player, band, gain),
+        Message::EqPreampRemote(gain) => handlers::mixer::eq_preamp_remote(player, gain),
+        Message::EqBandRemote(band, gain) => handlers::mixer::eq_band_remote(player, band, gain),
         Message::EqBandsSetAll(gain) => handlers::mixer::eq_bands_set_all(player, gain),
         Message::EqPresetSelected(preset) => handlers::mixer::eq_preset_selected(player, preset),
         Message::ApplyNamedEqPreset(name) => handlers::mixer::apply_named_preset(player, &name),

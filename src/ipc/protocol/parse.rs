@@ -1,6 +1,7 @@
 //! The parser that turns one socket line back into a [`Command`].
 
 use super::{Command, SortField, ViewName};
+use crate::equalizer::{BAND_COUNT, GAIN_MAX_DB, GAIN_MIN_DB};
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS, VisualizerMode};
 
 /// Parses one command whose value is the whole remainder of the line after
@@ -80,6 +81,10 @@ fn reject_extra_sort_argument(
 /// to 100, for [`Command::Seek`] one non-negative whole number of seconds, for
 /// [`Command::FadeOut`] one whole number of seconds from
 /// [`MIN_FADE_OUT_SECS`] to [`MAX_FADE_OUT_SECS`], for
+/// [`Command::EqPreamp`] one signed whole number of decibels from
+/// [`GAIN_MIN_DB`] to [`GAIN_MAX_DB`], for [`Command::EqBand`] a one-based
+/// band number from 1 to [`BAND_COUNT`] followed by a signed whole gain in
+/// that same decibel range, for
 /// [`Command::Visualizer`] one of the three mode words, for [`Command::View`]
 /// one of the eight root-view words, for [`Command::Sort`] and
 /// [`Command::SortDescending`] one of the six field words, and for
@@ -131,7 +136,10 @@ fn reject_extra_sort_argument(
 /// volume or balance level that is not
 /// a whole number from 0 to 100, a seek position that is not a non-negative
 /// whole number of seconds, a fade-out length that is not a whole number from
-/// 1 to 10 seconds, a visualizer mode that is not one of the three accepted
+/// 1 to 10 seconds, an eq-preamp gain that is not a whole number from -12 to
+/// 12, an eq-band band number that is not a whole number from 1 to 10 or a
+/// band gain that is not a whole number from -12 to 12, a visualizer mode that
+/// is not one of the three accepted
 /// words, a view name that is not one of the eight accepted words, a sort
 /// field that is not one of the six accepted words or a token after it, or an
 /// argument after a command that takes none.
@@ -271,6 +279,49 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "autoscroll" => Command::Autoscroll,
         "eq-processing" => Command::EqProcessing,
         "eq-auto" => Command::EqAuto,
+        "eq-preamp" => {
+            let Some(value) = parts.next() else {
+                return Err("eq-preamp needs a gain in whole decibels from -12 to 12".to_string());
+            };
+            let gain: i8 = value.parse().map_err(|_| {
+                format!("eq-preamp gain {value:?} is not a whole number from -12 to 12")
+            })?;
+            if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&f32::from(gain)) {
+                return Err(format!(
+                    "eq-preamp gain {value:?} is not a whole number from -12 to 12"
+                ));
+            }
+            Command::EqPreamp(gain)
+        }
+        "eq-band" => {
+            const NEEDS: &str =
+                "eq-band needs a band number from 1 to 10 and a gain from -12 to 12";
+            let Some(band_value) = parts.next() else {
+                return Err(NEEDS.to_string());
+            };
+            let band: usize = band_value.parse().map_err(|_| {
+                format!("eq-band band {band_value:?} is not a whole number from 1 to 10")
+            })?;
+            if !(1..=BAND_COUNT).contains(&band) {
+                return Err(format!(
+                    "eq-band band {band_value:?} is not a whole number from 1 to 10"
+                ));
+            }
+            let Some(gain_value) = parts.next() else {
+                return Err(NEEDS.to_string());
+            };
+            let gain: i8 = gain_value.parse().map_err(|_| {
+                format!("eq-band gain {gain_value:?} is not a whole number from -12 to 12")
+            })?;
+            if !(GAIN_MIN_DB..=GAIN_MAX_DB).contains(&f32::from(gain)) {
+                return Err(format!(
+                    "eq-band gain {gain_value:?} is not a whole number from -12 to 12"
+                ));
+            }
+            // The wire spelling is one-based; the command stores the
+            // zero-based slider index `AppState::set_eq_band` takes.
+            Command::EqBand(band - 1, gain)
+        }
         "reverse-browse" => Command::ReverseBrowse,
         "randomize-browse" => Command::RandomizeBrowse,
         "move-row-up" => Command::MoveRowUp,

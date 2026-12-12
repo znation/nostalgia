@@ -93,6 +93,12 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::RemoveDuplicates,
         Command::EqProcessing,
         Command::EqAuto,
+        Command::EqPreamp(-12),
+        Command::EqPreamp(0),
+        Command::EqPreamp(12),
+        Command::EqBand(0, -12),
+        Command::EqBand(3, -4),
+        Command::EqBand(9, 12),
         Command::DeletePreset("My Studio".to_string()),
         Command::EqPreset("Full Bass & Treble".to_string()),
         Command::RenamePreset("Fuzz Supreme".to_string()),
@@ -358,6 +364,17 @@ fn each_command_maps_to_its_player_message() {
         Message::ToggleEqualizer
     ));
     assert!(matches!(Command::EqAuto.message(), Message::ToggleEqAuto));
+    match Command::EqPreamp(-3).message() {
+        Message::EqPreampRemote(gain) => assert_eq!(gain, -3.0),
+        other => panic!("eq-preamp mapped to {other:?}"),
+    }
+    match Command::EqBand(3, -4).message() {
+        Message::EqBandRemote(band, gain) => {
+            assert_eq!(band, 3);
+            assert_eq!(gain, -4.0);
+        }
+        other => panic!("eq-band mapped to {other:?}"),
+    }
     match Command::DeletePreset("My Studio".to_string()).message() {
         Message::DeleteNamedPreset(name) => assert_eq!(name, "My Studio"),
         other => panic!("delete-preset mapped to {other:?}"),
@@ -1050,6 +1067,72 @@ fn a_malformed_balance_is_refused() {
     ] {
         assert!(parse_line(line).is_err(), "{line:?}");
     }
+}
+
+// `eq-band`'s wire spelling is one-based while the command stores the
+// zero-based slider index, so index 3 (the `600HZ` slider) renders as band 4.
+#[test]
+fn an_eq_band_line_is_one_based() {
+    assert_eq!(Command::EqBand(3, -4).line(), "eq-band 4 -4");
+    assert_eq!(Command::EqBand(0, -12).line(), "eq-band 1 -12");
+    assert_eq!(Command::EqBand(9, 12).line(), "eq-band 10 12");
+}
+
+#[test]
+fn an_eq_gain_or_band_out_of_range_or_malformed_is_refused() {
+    assert_eq!(
+        parse_line("eq-preamp"),
+        Err("eq-preamp needs a gain in whole decibels from -12 to 12".to_string())
+    );
+    assert_eq!(
+        parse_line("eq-preamp 13"),
+        Err("eq-preamp gain \"13\" is not a whole number from -12 to 12".to_string())
+    );
+    assert_eq!(
+        parse_line("eq-preamp -13"),
+        Err("eq-preamp gain \"-13\" is not a whole number from -12 to 12".to_string())
+    );
+    assert_eq!(
+        parse_line("eq-preamp loud"),
+        Err("eq-preamp gain \"loud\" is not a whole number from -12 to 12".to_string())
+    );
+    assert_eq!(
+        parse_line("eq-preamp 3 extra"),
+        Err("unexpected argument \"extra\" after \"eq-preamp\"".to_string())
+    );
+
+    assert_eq!(
+        parse_line("eq-band"),
+        Err("eq-band needs a band number from 1 to 10 and a gain from -12 to 12".to_string())
+    );
+    assert_eq!(
+        parse_line("eq-band 4"),
+        Err("eq-band needs a band number from 1 to 10 and a gain from -12 to 12".to_string())
+    );
+    assert_eq!(
+        parse_line("eq-band 0 3"),
+        Err("eq-band band \"0\" is not a whole number from 1 to 10".to_string())
+    );
+    assert_eq!(
+        parse_line("eq-band 11 3"),
+        Err("eq-band band \"11\" is not a whole number from 1 to 10".to_string())
+    );
+    assert_eq!(
+        parse_line("eq-band 4 13"),
+        Err("eq-band gain \"13\" is not a whole number from -12 to 12".to_string())
+    );
+    assert_eq!(
+        parse_line("eq-band 4 -13"),
+        Err("eq-band gain \"-13\" is not a whole number from -12 to 12".to_string())
+    );
+    assert_eq!(
+        parse_line("eq-band 4 loud"),
+        Err("eq-band gain \"loud\" is not a whole number from -12 to 12".to_string())
+    );
+    assert_eq!(
+        parse_line("eq-band 4 3 extra"),
+        Err("unexpected argument \"extra\" after \"eq-band\"".to_string())
+    );
 }
 
 #[test]
