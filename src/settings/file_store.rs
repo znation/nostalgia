@@ -138,8 +138,8 @@ impl FileStore {
     #[must_use]
     pub fn from_environment() -> Self {
         let path = Self::environment_path();
-        if path.is_none() {
-            eprintln!("{}", disabled_persistence_report());
+        if let Some(report) = disabled_persistence_report(path.as_deref()) {
+            eprintln!("{report}");
         }
         Self {
             path,

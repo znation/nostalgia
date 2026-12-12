@@ -20,16 +20,19 @@ pub(super) fn read_failure_message(path: &Path, error: &std::io::Error) -> Optio
     })
 }
 
-/// The diagnostic for a launch where no settings path resolves: names the
-/// variables that would have given one and what changes, so settings that
-/// quietly stop surviving relaunches are explained instead of silent.
+/// The diagnostic for a launch where no settings path resolves, or `None`
+/// when `path` resolves so persistence is enabled: names the variables that
+/// would have given one and what changes, so settings that quietly stop
+/// surviving relaunches are explained instead of silent.
 #[must_use]
-pub(super) fn disabled_persistence_report() -> String {
-    "settings are not saved: no settings file location could be resolved from \
-     NOSTALGIA_SETTINGS_PATH, XDG_CONFIG_HOME or HOME, so every setting returns \
-     to its default at the next launch; set one of them (for example \
-     XDG_CONFIG_HOME=$HOME/.config) and restart to save settings again"
-        .to_owned()
+pub(super) fn disabled_persistence_report(path: Option<&Path>) -> Option<String> {
+    path.is_none().then(|| {
+        "settings are not saved: no settings file location could be resolved from \
+         NOSTALGIA_SETTINGS_PATH, XDG_CONFIG_HOME or HOME, so every setting returns \
+         to its default at the next launch; set one of them (for example \
+         XDG_CONFIG_HOME=$HOME/.config) and restart to save settings again"
+            .to_owned()
+    })
 }
 
 /// The diagnostic for a save refused because the file could not be read at

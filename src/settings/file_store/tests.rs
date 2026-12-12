@@ -251,7 +251,8 @@ fn settings_write_report_escapes_terminal_controls_in_the_path() {
 // with nothing to change.
 #[test]
 fn disabled_persistence_report_names_the_variables_and_the_recovery() {
-    let report = disabled_persistence_report();
+    let report =
+        disabled_persistence_report(None).expect("no settings path means persistence is disabled");
     assert!(report.contains("settings are not saved"), "{report}");
     for variable in ["NOSTALGIA_SETTINGS_PATH", "XDG_CONFIG_HOME", "HOME"] {
         assert!(report.contains(variable), "{report} missing {variable}");
@@ -266,17 +267,25 @@ fn disabled_persistence_report_names_the_variables_and_the_recovery() {
 // that stays silent.
 #[test]
 fn the_disabled_persistence_report_matches_an_unresolvable_environment() {
-    assert_eq!(
-        FileStore::resolve_path(
-            Some(OsString::new()),
-            Some(OsString::new()),
-            Some(OsString::new()),
-        ),
-        None
+    let unresolvable = FileStore::resolve_path(
+        Some(OsString::new()),
+        Some(OsString::new()),
+        Some(OsString::new()),
     );
+    assert_eq!(unresolvable, None);
+    assert!(
+        disabled_persistence_report(unresolvable.as_deref()).is_some(),
+        "an environment with no path must produce the disabled report"
+    );
+
+    let resolvable = FileStore::resolve_path(None, None, Some(OsString::from("/home/user")));
     assert_eq!(
-        FileStore::resolve_path(None, None, Some(OsString::from("/home/user")),),
+        resolvable,
         Some(PathBuf::from("/home/user/.config/nostalgia/settings.ini"))
+    );
+    assert!(
+        disabled_persistence_report(resolvable.as_deref()).is_none(),
+        "a resolvable path must not produce the disabled report"
     );
 }
 
