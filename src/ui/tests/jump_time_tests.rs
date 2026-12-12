@@ -273,6 +273,44 @@ fn selecting_a_track_closes_the_panel_whose_preview_length_it_clears() {
     assert!(!player.jump_time_visible);
 }
 
+// The root view draws the note the submit handler stored after a refused
+// seek, under the time box and above the buttons, and a just-opened panel
+// (no stored note) draws none. Driving the real handler and root view pins
+// the overlay's pass-through of the note, not just `view_jump_time_overlay`.
+#[test]
+fn the_root_view_draws_the_stored_refused_seek_note_under_the_box() {
+    let mut player = player_with_duration();
+    let _ = update(&mut player, Message::ToggleJumpTime);
+
+    let capture = captured_root_view_text_bounds(&player);
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        !texts
+            .iter()
+            .any(|text| text.contains("Type a time") || text.contains("Use a time")),
+        "a fresh panel must draw no note: {texts:?}"
+    );
+
+    submit(&mut player, "1:2x");
+
+    let note = "Use a time like 95 or 1:35";
+    let capture = captured_root_view_text_bounds(&player);
+    let texts: Vec<&str> = capture.texts().collect();
+    assert!(
+        texts.contains(&note),
+        "the panel must draw its refusal note: {texts:?}"
+    );
+    let note_bounds = capture.find(note);
+    let length_bounds = capture.find("Track length: 0:30");
+    let jump_bounds = capture.find("Jump");
+    assert!(
+        note_bounds.y >= length_bounds.y + length_bounds.height
+            && jump_bounds.y >= note_bounds.y + note_bounds.height,
+        "the note must sit under the box and above the buttons: \
+         {note_bounds:?} {length_bounds:?} {jump_bounds:?}"
+    );
+}
+
 // The root view draws the panel only while a preview length is known and the
 // window is not shaded; flags set directly isolate the overlay choice.
 #[test]
