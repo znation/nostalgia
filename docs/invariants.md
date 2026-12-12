@@ -727,10 +727,10 @@ non-empty, and fetches otherwise.
 - `recently_played_resolved_skips_once_a_session_is_stored` (in `src/ui/tests/recently_played_tests.rs`)
 - `recently_played_resolved_refreshes_the_showing_restored_view` (in `src/ui/tests/recently_played_tests.rs`)
 - `a_boot_sample_fetch_reply_is_dropped_after_the_restore` (in `src/ui/tests/recently_played_tests.rs`)
-- `a_mid_restore_play_persists_the_seed_rows_with_the_play_on_top` (in `src/ui/tests/settings_tests.rs`)
+- `a_mid_restore_play_persists_the_seed_rows_with_the_play_on_top` (in `src/ui/tests/recently_played_tests.rs`)
 - `boot_resolves_the_saved_recently_played_after_the_last_played_track` (in `src/ui/tests/recently_played_tests.rs`)
 - `session_arrival_refetches_the_showing_played_list_and_drops_the_played_rows` (in `src/ui/tests/recently_played_tests.rs`)
-- `saved_recently_played_is_restored_on_boot_and_seeded_until_the_answer` (in `src/ui/tests/settings_tests.rs`)
+- `saved_recently_played_is_restored_on_boot_and_seeded_until_the_answer` (in `src/ui/tests/recently_played_tests.rs`)
 
 **History.** Added with the signed-out Recently Played run list, replacing the constant
 sample stand-in that kept showing however much you played.
