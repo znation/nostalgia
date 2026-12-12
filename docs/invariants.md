@@ -6080,7 +6080,8 @@ and must not interpret the body using a competing `Content-Length` boundary. It 
 malformed `Content-Length` instead of treating an ambiguous body boundary as an empty body, and
 refuses repeated `Content-Length` headers when they declare different body sizes while accepting
 identical trimmed values. Repeated `Host` headers are preserved when their trimmed values agree
-and refused when they conflict, so the loopback guard never depends on last-value overwrite.
+and refused when they conflict, so the DNS-rebinding guard never depends on which conflicting
+value the parser happened to see last.
 The request-size cap (`http::MAX_REQUEST_BYTES`) bounds the bytes the server will buffer: the
 reader refuses, at the socket, cap-sized bytes that never terminate the headers, and refuses a
 `Content-Length` past the cap before any body byte is read, so a hostile local client cannot make
@@ -6110,7 +6111,7 @@ control character.
 - `parse_http_request_rejects_a_malformed_content_length` (in `src/music_kit_auth/tests/http_request.rs`)
 - `parse_http_request_rejects_conflicting_content_lengths` (in `src/music_kit_auth/tests/http_request.rs`)
 - `parse_http_request_accepts_identical_repeated_content_lengths` (in `src/music_kit_auth/tests/http_request.rs`)
-- `parse_http_request_rejects_conflicting_hosts` (in `src/music_kit_auth/tests/http_request.rs`)
+- `parse_http_request_rejects_conflicting_host_headers` (in `src/music_kit_auth/tests/http_request.rs`)
 - `parse_http_request_accepts_identical_repeated_hosts` (in `src/music_kit_auth/tests/http_request.rs`)
 - `parse_http_request_accepts_repeated_headers_with_matching_values` (in `src/music_kit_auth/tests/http_request.rs`)
 - `parse_http_request_rejects_transfer_encoding` (in `src/music_kit_auth/tests/http_request.rs`)

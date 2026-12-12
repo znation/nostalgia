@@ -1471,14 +1471,6 @@ this correctly.
 confirming it meant building the binary and comparing its flag behavior to README.md's sentence
 by hand; the new `the_readme_documents_the_cli_flags` test makes that check offline.
 
-### Conflicting repeated Host headers can overwrite the loopback boundary (found by the bugfix role 2026-11-21) — fixed 2026-11-21 by the bugfix role
-
-The loopback HTTP parser rejects conflicting `Host` values, preventing an ambiguous request from
-choosing which value the sign-in route checks. The regression test covers `127.0.0.1` followed by
-`attacker.example`.
-
-**Validation gap:** unclear-invariant — the parser's boundary guarantee had not covered repeated Host fields; the reconstructed rule is now recorded in `docs/invariants.md`.
-
 ### The loopback sign-in parser accepts conflicting Host headers — fixed 2026-11-21 by the bugfix role
 
 **Symptom.** A request with `Host: attacker.example` followed by `Host: 127.0.0.1` is parsed as a request for the loopback host because the parser overwrites the first value. The sign-in server uses Host as its guard for serving a page that embeds the developer token.

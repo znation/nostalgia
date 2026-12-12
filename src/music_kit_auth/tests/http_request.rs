@@ -206,10 +206,14 @@ fn parse_http_request_accepts_identical_repeated_content_lengths() {
 }
 
 #[test]
-fn parse_http_request_rejects_conflicting_hosts() {
-    let raw = b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nHost: attacker.example\r\n\r\n";
+fn parse_http_request_rejects_conflicting_host_headers() {
+    let raw = b"GET / HTTP/1.1\r\nHost: attacker.example\r\nHost: 127.0.0.1\r\n\r\n";
 
-    assert_request_parse_error(raw, "conflicting Host headers");
+    let error = http::parse_http_request(raw)
+        .err()
+        .expect("conflicting Host headers must be refused");
+    assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+    assert_eq!(error.to_string(), "conflicting Host headers");
 }
 
 #[test]
