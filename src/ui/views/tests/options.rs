@@ -221,15 +221,7 @@ fn options_overlay_publishes_each_choice_and_closes_from_close_and_backdrop() {
         "OPTIONS",
         "BACKDROP",
     ] {
-        let mut element = options_overlay_element(false);
-        let capture = layout_capture::capture_text(&mut element, &renderer);
-        let point = if label == "BACKDROP" {
-            iced::Point::new(2.0, capture.size().height - 2.0)
-        } else {
-            let bounds = capture.find(label);
-            iced::Point::new(bounds.center_x(), bounds.center_y())
-        };
-        let messages = layout_capture::click_at(element, &mut renderer, point);
+        let messages = click_text(options_overlay_element(false), &mut renderer, label);
         let toggles = messages
             .iter()
             .filter(|message| matches!(message, Message::ToggleOptions))

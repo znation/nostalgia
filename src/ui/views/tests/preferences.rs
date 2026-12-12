@@ -407,15 +407,7 @@ fn preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop() 
 
     let mut renderer = layout_capture::headless_renderer();
     for target in ["Close", "BACKDROP"] {
-        let mut element = preferences_element();
-        let capture = layout_capture::capture_text(&mut element, &renderer);
-        let point = if target == "BACKDROP" {
-            iced::Point::new(2.0, capture.size().height - 2.0)
-        } else {
-            let bounds = capture.find(target);
-            iced::Point::new(bounds.center_x(), bounds.center_y())
-        };
-        let messages = layout_capture::click_at(element, &mut renderer, point);
+        let messages = click_text(preferences_element(), &mut renderer, target);
         assert!(
             matches!(messages.as_slice(), [Message::TogglePreferences]),
             "{target} must publish one TogglePreferences: {messages:?}"

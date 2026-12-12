@@ -117,6 +117,27 @@ fn fill_base<'a>() -> Element<'a, Message> {
     fill_space().into()
 }
 
+/// Lays `element` out, clicks the point `target` names, and returns the
+/// messages the click publishes.
+///
+/// A named control is clicked at the center of the text it draws. The literal
+/// `"BACKDROP"` names the fill base behind a modal instead: its point is two
+/// pixels in from the view's bottom-left corner, clear of every panel.
+fn click_text<'a>(
+    mut element: Element<'a, Message>,
+    renderer: &mut iced::Renderer,
+    target: &str,
+) -> Vec<Message> {
+    let capture = layout_capture::capture_text(&mut element, renderer);
+    let point = if target == "BACKDROP" {
+        iced::Point::new(2.0, capture.size().height - 2.0)
+    } else {
+        let bounds = capture.find(target);
+        iced::Point::new(bounds.center_x(), bounds.center_y())
+    };
+    layout_capture::click_at(element, renderer, point)
+}
+
 /// The Preferences panel's baseline state: a saved fade of `2`, the default
 /// title format and its sample preview, no skin, no devices, no notes, and no
 /// account. Overlay tests start from this and override only the fields they

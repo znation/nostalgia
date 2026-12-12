@@ -80,15 +80,7 @@ fn sort_menu_rows_publish_their_sort_and_close_from_close_and_backdrop() {
     // Close and the backdrop each dismiss the panel with one ToggleSortMenu and
     // no sort, so Escape/backdrop cannot reorder the list.
     for label in ["Close", "BACKDROP"] {
-        let mut element = sort_menu_element(&CurrentView::Songs);
-        let capture = layout_capture::capture_text(&mut element, &renderer);
-        let point = if label == "BACKDROP" {
-            iced::Point::new(2.0, capture.size().height - 2.0)
-        } else {
-            let bounds = capture.find(label);
-            iced::Point::new(bounds.center_x(), bounds.center_y())
-        };
-        let messages = layout_capture::click_at(element, &mut renderer, point);
+        let messages = click_text(sort_menu_element(&CurrentView::Songs), &mut renderer, label);
         assert_eq!(
             1,
             messages

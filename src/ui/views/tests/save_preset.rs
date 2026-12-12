@@ -75,15 +75,7 @@ fn save_preset_overlay_buttons_and_backdrop_publish_their_messages() {
         "the button row must read Save, Delete, Close: {save_x} {delete_x} {close_x}"
     );
     for target in ["Close", "BACKDROP"] {
-        let mut element = save_preset_element();
-        let capture = layout_capture::capture_text(&mut element, &renderer);
-        let point = if target == "BACKDROP" {
-            iced::Point::new(2.0, capture.size().height - 2.0)
-        } else {
-            let bounds = capture.find(target);
-            iced::Point::new(bounds.center_x(), bounds.center_y())
-        };
-        let messages = layout_capture::click_at(element, &mut renderer, point);
+        let messages = click_text(save_preset_element(), &mut renderer, target);
         assert!(
             matches!(messages.as_slice(), [Message::ToggleSavePreset]),
             "{target} must publish one ToggleSavePreset: {messages:?}"
@@ -175,15 +167,7 @@ fn rename_preset_overlay_buttons_and_backdrop_publish_their_messages() {
         "the button row must read Save, Close: {save_x} {close_x}"
     );
     for target in ["Close", "BACKDROP"] {
-        let mut element = rename_preset_element();
-        let capture = layout_capture::capture_text(&mut element, &renderer);
-        let point = if target == "BACKDROP" {
-            iced::Point::new(2.0, capture.size().height - 2.0)
-        } else {
-            let bounds = capture.find(target);
-            iced::Point::new(bounds.center_x(), bounds.center_y())
-        };
-        let messages = layout_capture::click_at(element, &mut renderer, point);
+        let messages = click_text(rename_preset_element(), &mut renderer, target);
         assert!(
             matches!(messages.as_slice(), [Message::ToggleSavePreset]),
             "{target} must publish one ToggleSavePreset: {messages:?}"
@@ -254,15 +238,7 @@ fn delete_preset_overlay_buttons_and_backdrop_publish_their_messages() {
     );
 
     for target in ["Close", "BACKDROP"] {
-        let mut element = delete_preset_element();
-        let capture = layout_capture::capture_text(&mut element, &renderer);
-        let point = if target == "BACKDROP" {
-            iced::Point::new(2.0, capture.size().height - 2.0)
-        } else {
-            let bounds = capture.find(target);
-            iced::Point::new(bounds.center_x(), bounds.center_y())
-        };
-        let messages = layout_capture::click_at(element, &mut renderer, point);
+        let messages = click_text(delete_preset_element(), &mut renderer, target);
         assert!(
             matches!(messages.as_slice(), [Message::ToggleSavePreset]),
             "{target} must publish one ToggleSavePreset: {messages:?}"

@@ -368,15 +368,7 @@ fn file_info_overlay_closes_from_close_and_backdrop_but_ignores_its_chrome() {
     let track = sample_known_track("The Sample Band");
     let mut renderer = layout_capture::headless_renderer();
     for target in ["Close", "Title: Opening", "BACKDROP"] {
-        let mut element = file_info_element(&track, None, None);
-        let capture = layout_capture::capture_text(&mut element, &renderer);
-        let point = if target == "BACKDROP" {
-            iced::Point::new(2.0, capture.size().height - 2.0)
-        } else {
-            let bounds = capture.find(target);
-            iced::Point::new(bounds.center_x(), bounds.center_y())
-        };
-        let messages = layout_capture::click_at(element, &mut renderer, point);
+        let messages = click_text(file_info_element(&track, None, None), &mut renderer, target);
         let toggles = messages
             .iter()
             .filter(|message| matches!(message, Message::ToggleFileInfo))

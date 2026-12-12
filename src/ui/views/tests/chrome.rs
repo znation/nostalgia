@@ -111,15 +111,7 @@ fn about_overlay_draws_the_name_version_tagline_and_library_source() {
 fn about_overlay_closes_from_close_and_backdrop_but_ignores_its_chrome() {
     let mut renderer = layout_capture::headless_renderer();
     for target in ["Close", "ABOUT NOSTALGIA", "BACKDROP"] {
-        let mut element = about_overlay_element(false);
-        let capture = layout_capture::capture_text(&mut element, &renderer);
-        let point = if target == "BACKDROP" {
-            iced::Point::new(2.0, capture.size().height - 2.0)
-        } else {
-            let bounds = capture.find(target);
-            iced::Point::new(bounds.center_x(), bounds.center_y())
-        };
-        let messages = layout_capture::click_at(element, &mut renderer, point);
+        let messages = click_text(about_overlay_element(false), &mut renderer, target);
         let toggles = messages
             .iter()
             .filter(|message| matches!(message, Message::ToggleAbout))
@@ -384,15 +376,7 @@ fn save_list_overlay_buttons_and_backdrop_publish_their_messages() {
         "the button row must read Save, Delete, Close: {save_x} {delete_x} {close_x}"
     );
     for target in ["Close", "BACKDROP"] {
-        let mut element = save_list_element();
-        let capture = layout_capture::capture_text(&mut element, &renderer);
-        let point = if target == "BACKDROP" {
-            iced::Point::new(2.0, capture.size().height - 2.0)
-        } else {
-            let bounds = capture.find(target);
-            iced::Point::new(bounds.center_x(), bounds.center_y())
-        };
-        let messages = layout_capture::click_at(element, &mut renderer, point);
+        let messages = click_text(save_list_element(), &mut renderer, target);
         assert!(
             matches!(messages.as_slice(), [Message::ToggleSaveList]),
             "{target} must publish one ToggleSaveList: {messages:?}"
@@ -464,15 +448,7 @@ fn play_url_overlay_buttons_and_backdrop_publish_their_messages() {
         }
     }
     for target in ["Close", "BACKDROP"] {
-        let mut element = play_url_element();
-        let capture = layout_capture::capture_text(&mut element, &renderer);
-        let point = if target == "BACKDROP" {
-            iced::Point::new(2.0, capture.size().height - 2.0)
-        } else {
-            let bounds = capture.find(target);
-            iced::Point::new(bounds.center_x(), bounds.center_y())
-        };
-        let messages = layout_capture::click_at(element, &mut renderer, point);
+        let messages = click_text(play_url_element(), &mut renderer, target);
         assert!(
             matches!(messages.as_slice(), [Message::TogglePlayUrl]),
             "{target} must publish one TogglePlayUrl: {messages:?}"
@@ -516,15 +492,7 @@ fn jump_time_overlay_draws_its_heading_length_and_buttons() {
 fn jump_time_overlay_buttons_and_backdrop_publish_their_messages() {
     let mut renderer = layout_capture::headless_renderer();
     for target in ["Close", "BACKDROP", "Jump"] {
-        let mut element = jump_time_element();
-        let capture = layout_capture::capture_text(&mut element, &renderer);
-        let point = if target == "BACKDROP" {
-            iced::Point::new(2.0, capture.size().height - 2.0)
-        } else {
-            let bounds = capture.find(target);
-            iced::Point::new(bounds.center_x(), bounds.center_y())
-        };
-        let messages = layout_capture::click_at(element, &mut renderer, point);
+        let messages = click_text(jump_time_element(), &mut renderer, target);
         if target == "Jump" {
             assert!(
                 matches!(messages.as_slice(), [Message::JumpTimeSubmitted]),
@@ -728,15 +696,7 @@ fn add_to_list_overlay_save_and_close_publish_their_messages() {
     );
 
     for target in ["Close", "BACKDROP"] {
-        let mut element = add_to_list_element();
-        let capture = layout_capture::capture_text(&mut element, &renderer);
-        let point = if target == "BACKDROP" {
-            iced::Point::new(2.0, capture.size().height - 2.0)
-        } else {
-            let bounds = capture.find(target);
-            iced::Point::new(bounds.center_x(), bounds.center_y())
-        };
-        let messages = layout_capture::click_at(element, &mut renderer, point);
+        let messages = click_text(add_to_list_element(), &mut renderer, target);
         assert!(
             matches!(messages.as_slice(), [Message::CloseAddToList]),
             "{target} must publish one CloseAddToList: {messages:?}"
