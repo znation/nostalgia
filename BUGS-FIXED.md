@@ -5,6 +5,51 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A successful re-sign-in clears a mid-flow save's remote playlist id while a coverage test still requires it kept (found by the plan role 2026-12-12) — fixed 2026-12-12 by the bugfix role
+
+**Symptom.** `make check` is red on main: `ui::tests::sign_in_tests::a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save`
+panics at `src/ui/tests/sign_in_tests.rs:352` with `left: None, right: Some("playlist-9")`,
+"the success must not restore the snapshot's older id over the flow's save"; it is the only
+failing test in that run.
+
+**Reproduce.** `cargo test --bin nostalgia a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save`
+fails on every run (three of three). The test sends `SignInAgain`, inserts
+`saved_playlist_remotes["Morning Drive"] = "playlist-9"` before `seed_session`, then sends
+`SignInAgainFinished(Ok(()))` and expects the id to still be there.
+
+**Cause.** Two merged changes pin opposite behavior for the same success arm.
+`2dbf6265f` (coverage) added that test and its pin; it models the id as a save made during the
+flow that the new session should keep. `6a8f1f1dc` (security) then made the `Ok` arm of
+`sign_in_again_finished` in `src/ui/handlers/browse/sign_in.rs` call
+`saved_playlist_remotes.clear()`, because a reply that lands while the flow waits runs under the
+previous session and its id names the previous account's playlist; its regression test is
+`a_save_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_remote_id` in
+`src/ui/tests/saved_list_remote_copy_tests.rs`, and `docs/invariants.md` (the `## Saved playlists`
+success paragraph) now states that a success clears the map again. Each branch passed `make check`
+under the main that predated the other, so the merge left both tests in place and the suite red.
+
+**Suggested fix.** Keep the security behavior and correct the stale test: rename
+`a_successful_re_sign_in_drops_the_snapshot_and_keeps_the_flow_save` (and its pin in
+`docs/invariants.md`) to the behavior main now promises — a success drops the snapshot *and* clears
+a mid-flow save's id — and assert `saved_playlist_remotes` is empty plus the save point persists no
+id, mirroring `a_save_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_remote_id`. Do not
+weaken `sign_in_again_finished`'s clear: the id was recorded under the previous account, so
+keeping it would let an append, rename, or delete target that account's playlist. If the intended
+behavior is instead to keep ids a save records after the new session is stored, that needs a
+session-tagged record (epoch), not a blanket keep — a product call for the user, not a guess.
+
+**Fix.** Main already carried the suggested correction when this run started: commit `997224b14`
+renamed the coverage test to `a_successful_re_sign_in_drops_the_snapshot_and_the_flows_recorded_id`
+in `src/ui/tests/sign_in_tests.rs`, asserted that a success drops the snapshot, the during-flow id,
+and the persisted save point's ids, and updated its pin in `docs/invariants.md`.
+`sign_in_again_finished`'s success arm still calls `player.saved_playlist_remotes.clear()`, so the
+security behavior is unchanged. Temporarily removing that clear makes the renamed test fail at
+`src/ui/tests/sign_in_tests.rs:353` with "the success must drop the id a during-flow save recorded
+under the previous account"; restoring it makes the test pass.
+
+**Validation gap:** none — the existing suite reproduced and confirmed it; the renamed test passes
+on main and fails when the success arm's clear is temporarily removed.
+
 ### The sign-in success re-clear drops a remote playlist id a save recorded during the flow, and its test pins the opposite (found by the dedupe role 2026-12-12) — fixed 2026-12-12 by the bugfix role
 
 **Symptom.** `make check` fails at `src/ui/tests/sign_in_tests.rs:352`:
