@@ -179,6 +179,30 @@ pub(super) fn shared_agent() -> &'static ureq::Agent {
     AGENT.get_or_init(|| agent_with_timeout(REQUEST_TIMEOUT))
 }
 
+/// Applies a request's per-call bound and the session headers every verb
+/// carries. `timeout` overrides the agent's global bound when set, and the
+/// developer-token `Authorization` and `Music-User-Token` headers go on every
+/// request; the JSON `Content-Type` is added by the two body verbs alone.
+///
+/// The body typestate marker `B` is preserved (the config rebuild returns the
+/// same builder type), so GET and DELETE stay
+/// [`ureq::typestate::WithoutBody`] while POST and PATCH stay
+/// [`ureq::typestate::WithBody`].
+fn with_session_headers<B>(
+    request: ureq::RequestBuilder<B>,
+    timeout: Option<Duration>,
+    authorization: &str,
+    session: &MusicKitSession,
+) -> ureq::RequestBuilder<B> {
+    let request = match timeout {
+        Some(timeout) => request.config().timeout_global(Some(timeout)).build(),
+        None => request,
+    };
+    request
+        .header("Authorization", authorization)
+        .header("Music-User-Token", session.user_token.as_str())
+}
+
 /// The HTTP verb a request uses, so [`UreqTransport::request`] can keep one
 /// response-handling body for the read, write, and cleanup verbs.
 enum Verb<'a> {
@@ -204,12 +228,13 @@ impl UreqTransport {
         verb: Verb<'_>,
     ) -> Result<String, AppleMusicError> {
         let authorization = format!("Bearer {}", session.developer_token);
-        // `ureq`'s GET and POST builders are distinct typestates, so the two
-        // verbs' request chains cannot share one builder value; the per-verb
-        // chain is kept small and the shared response handling below stays
-        // single. A per-request bound wins over the agent's global one, so a
-        // later page of a paginated fetch cannot outlive the fetch's shared
-        // deadline.
+        // `ureq`'s GET and POST builders are distinct typestates, so the verbs
+        // cannot share one finished request value; [`with_session_headers`]
+        // applies the per-call bound and the session headers to each verb's
+        // builder while preserving its typestate, and the shared response
+        // handling below stays single. A per-request bound wins over the
+        // agent's global one, so a later page of a paginated fetch cannot
+        // outlive the fetch's shared deadline.
         // `ureq`'s own messages ("io: connection refused", "host not found")
         // name no target, so the URL is prefixed here: the UI's failure report
         // names the fetch, not the endpoint, so a send failure that surfaced
@@ -222,49 +247,24 @@ impl UreqTransport {
         // reaching the terminal raw.
         let mut response = match verb {
             Verb::Post(body) => {
-                let request = self.agent.post(url);
-                let request = match timeout {
-                    Some(timeout) => request.config().timeout_global(Some(timeout)).build(),
-                    None => request,
-                };
+                let request =
+                    with_session_headers(self.agent.post(url), timeout, &authorization, session);
                 request
-                    .header("Authorization", authorization.as_str())
-                    .header("Music-User-Token", session.user_token.as_str())
                     .header("Content-Type", "application/json")
                     .send(body.as_bytes())
             }
             Verb::Patch(body) => {
-                let request = self.agent.patch(url);
-                let request = match timeout {
-                    Some(timeout) => request.config().timeout_global(Some(timeout)).build(),
-                    None => request,
-                };
+                let request =
+                    with_session_headers(self.agent.patch(url), timeout, &authorization, session);
                 request
-                    .header("Authorization", authorization.as_str())
-                    .header("Music-User-Token", session.user_token.as_str())
                     .header("Content-Type", "application/json")
                     .send(body.as_bytes())
             }
             Verb::Get => {
-                let request = self.agent.get(url);
-                let request = match timeout {
-                    Some(timeout) => request.config().timeout_global(Some(timeout)).build(),
-                    None => request,
-                };
-                request
-                    .header("Authorization", authorization.as_str())
-                    .header("Music-User-Token", session.user_token.as_str())
-                    .call()
+                with_session_headers(self.agent.get(url), timeout, &authorization, session).call()
             }
             Verb::Delete => {
-                let request = self.agent.delete(url);
-                let request = match timeout {
-                    Some(timeout) => request.config().timeout_global(Some(timeout)).build(),
-                    None => request,
-                };
-                request
-                    .header("Authorization", authorization.as_str())
-                    .header("Music-User-Token", session.user_token.as_str())
+                with_session_headers(self.agent.delete(url), timeout, &authorization, session)
                     .call()
             }
         }
