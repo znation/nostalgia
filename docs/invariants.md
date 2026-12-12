@@ -4640,8 +4640,12 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   `AppleMusicService::rename_playlist` to send one `PATCH /me/library/playlists/{id}` through
   `RestLibrary::rename_playlist` and `HttpTransport::patch` — the id as one percent-encoded path
   segment, the new name in `wire::rename_playlist_body`, never retried; `SavedListRenamed`
-  reports its outcome through `saved_list_renamed`, which logs a failure with
-  `rename_failure_report` and changes no state. A signed-out player, an unmirrored list, a
+  reports its outcome through `saved_list_renamed`. A failure is logged with
+  `rename_failure_report` and schedules nothing. A success whose list now carries a newer local
+  name (two renames of one list can be in flight together and finish out of order) schedules
+  one reconciliation rename to that current name, so the remote copy converges on the newest
+  local name even when an older request lands last; a success whose name is still current
+  schedules nothing. A signed-out player, an unmirrored list, a
   case-only rename, and an identical name schedule no request. Either way the local rename, the
   moved remote id, and the panel close are committed first and are never rolled back by a failed
   request, no fetch is scheduled, and the shared persist sweep stores the renamed

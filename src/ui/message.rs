@@ -864,13 +864,17 @@ pub(crate) enum Message {
         result: Result<(), crate::apple_music::AppleMusicError>,
     },
     // The settled background rename of the saved list `name`'s Apple Music
-    // copy. The local rename already happened, the remote id already moved to
-    // the new name, and the panel already closed, so success changes no state;
-    // a failure is logged and leaves the old remote name while the local
-    // rename stands. Carries no epoch: no state is applied and nothing is
-    // rolled back.
+    // copy, which named the remote playlist `playlist_id`. The local rename
+    // already happened, the remote id already moved to the new name, and the
+    // panel already closed, so success changes no local state; a failure is
+    // logged and leaves the old remote name while the local rename stands. A
+    // success whose name is no longer the list's current name schedules one
+    // reconciliation rename to that current name, so two renames finishing
+    // out of order still leave the remote copy under the newest local name.
+    // Carries no epoch: no local state is applied and nothing is rolled back.
     SavedListRenamed {
         name: String,
+        playlist_id: String,
         result: Result<(), crate::apple_music::AppleMusicError>,
     },
     // The panel's `Delete` button: removes the saved song list matching the

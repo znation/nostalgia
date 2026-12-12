@@ -2542,10 +2542,16 @@ fn a_signed_in_rename_of_a_mirrored_list_renames_the_remote_playlist() {
     assert_eq!(player.rename_list_target, None);
 
     let reply = futures::executor::block_on(task_output(task, "saved list rename sync"));
-    let Message::SavedListRenamed { name, result } = &reply else {
+    let Message::SavedListRenamed {
+        name,
+        playlist_id,
+        result,
+    } = &reply
+    else {
         panic!("the rename task must map onto SavedListRenamed, got {reply:?}");
     };
     assert_eq!(name, "Commute");
+    assert_eq!(playlist_id, "p.7");
     result.as_ref().expect("the fake transport answers success");
 
     let follow_up = update(&mut player, reply);
@@ -2702,10 +2708,16 @@ fn a_failed_rename_keeps_the_local_rename_and_schedules_nothing() {
     let task = update(&mut player, Message::RenameListSubmitted);
 
     let reply = futures::executor::block_on(task_output(task, "saved list rename sync"));
-    let Message::SavedListRenamed { name, result } = &reply else {
+    let Message::SavedListRenamed {
+        name,
+        playlist_id,
+        result,
+    } = &reply
+    else {
         panic!("the rename task must map onto SavedListRenamed, got {reply:?}");
     };
     assert_eq!(name, "Commute");
+    assert_eq!(playlist_id, "p.7");
     assert!(
         result.is_err(),
         "the fake transport answers the queued failure"
@@ -2736,5 +2748,83 @@ fn rename_failure_report_names_the_list_and_cause() {
         handlers::save_list::rename_failure_report("Commute", &err),
         "renaming the Apple Music copy of saved playlist \"Commute\" failed: HTTP 403: Forbidden"
     );
-    assert_no_task(handlers::save_list::saved_list_renamed("Commute", Err(err)));
+    let (player, _state) = test_player();
+    assert_no_task(handlers::save_list::saved_list_renamed(
+        &player,
+        "Commute",
+        "p.7",
+        Err(err),
+    ));
+}
+
+// Two quick renames of one mirrored list leave two requests in flight. When
+// the newer one succeeds and the older one then succeeds too, the older reply
+// must reconcile the remote copy to the list's current name: otherwise the
+// slower older PATCH could have landed last, leaving Apple Music under the
+// intermediate name while the local list shows the newest.
+#[test]
+fn an_older_rename_success_reconciles_the_remote_to_the_current_name() {
+    let (mut player, stub) =
+        signed_in_player_showing_playlists(StubTransport::returning(""), &["Morning Drive"]);
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Morning Drive".to_string(), "p.7".to_string())]);
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let _ = update(&mut player, Message::RenameSelectedSavedList);
+    let _ = update(
+        &mut player,
+        Message::SaveListNameChanged("Drive".to_string()),
+    );
+    let first = update(&mut player, Message::RenameListSubmitted);
+
+    // The second rename starts from the first one's local name, so both
+    // requests target the same remote id with different names.
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let _ = update(&mut player, Message::RenameSelectedSavedList);
+    let _ = update(
+        &mut player,
+        Message::SaveListNameChanged("Commute".to_string()),
+    );
+    let second = update(&mut player, Message::RenameListSubmitted);
+    assert_eq!(player.saved_playlists[0].name, "Commute");
+
+    // Both requests run now, in issue order: the older one sends "Drive"
+    // and the newer one sends "Commute", but their replies are delivered
+    // below in the opposite order.
+    let older = futures::executor::block_on(task_output(first, "saved list rename sync"));
+    let newer = futures::executor::block_on(task_output(second, "saved list rename sync"));
+
+    // The newer request's reply arrives first; its success needs no follow-up.
+    assert_no_task(update(&mut player, newer));
+
+    // The older request's reply arrives last, still naming "Drive". Its
+    // success must send the current name again so the remote cannot be left
+    // on "Drive".
+    let Message::SavedListRenamed { name, .. } = &older else {
+        panic!("the rename task must map onto SavedListRenamed, got {older:?}");
+    };
+    assert_eq!(name, "Drive");
+    let reconcile = update(&mut player, older);
+    let reply = futures::executor::block_on(task_output(reconcile, "saved list rename reconcile"));
+    let Message::SavedListRenamed {
+        name, playlist_id, ..
+    } = reply
+    else {
+        panic!("the reconcile task must map onto SavedListRenamed");
+    };
+    assert_eq!(name, "Commute");
+    assert_eq!(playlist_id, "p.7");
+
+    let patches = stub.patches();
+    assert_eq!(patches.len(), 3, "two renames and one reconcile");
+    let bodies: Vec<serde_json::Value> = patches
+        .iter()
+        .map(|(_, body, _)| serde_json::from_str(body).unwrap())
+        .collect();
+    let names: Vec<&str> = bodies
+        .iter()
+        .map(|body| body["attributes"]["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["Drive", "Commute", "Commute"]);
 }

@@ -460,25 +460,61 @@ pub(in crate::ui) fn rename_remote(
     playlist_id: String,
     new_name: String,
 ) -> Task<Message> {
+    let remote_id = playlist_id.clone();
     query_into(
         service,
         move |service| async move { service.rename_playlist(&playlist_id, &new_name).await },
-        move |result| Message::SavedListRenamed { name, result },
+        move |result| Message::SavedListRenamed {
+            name,
+            playlist_id: remote_id,
+            result,
+        },
     )
 }
 
 /// The mirrored rename settled: on `Err` log the failure through
-/// [`rename_failure_report`]; on either outcome change no player state and
-/// schedule nothing. The local rename, the moved remote id, and the closed
-/// panel stand, and a success needs only the log line's absence.
+/// [`rename_failure_report`] and schedule nothing. The local rename, the moved
+/// remote id, and the closed panel stand, and a failed request is not retried.
+///
+/// Two renames of one list can be in flight together (the second starts after
+/// the first local rename), and their completions can arrive in either order.
+/// A success for `name` whose list now carries a newer local name therefore
+/// schedules one more rename to that current name: without it the slower
+/// older request could land last and leave Apple Music under the old name
+/// while the local list shows the new one. The follow-up is reconciliation of
+/// an out-of-order success, not a retry: a failed request still schedules
+/// nothing, and a list renamed again while the follow-up runs converges the
+/// same way on its next settlement.
 pub(in crate::ui) fn saved_list_renamed(
+    player: &WinampPlayer,
     name: &str,
+    playlist_id: &str,
     result: Result<(), AppleMusicError>,
 ) -> Task<Message> {
-    if let Err(err) = result {
-        eprintln!("{}", rename_failure_report(name, &err));
+    match result {
+        Err(err) => {
+            eprintln!("{}", rename_failure_report(name, &err));
+            Task::none()
+        }
+        Ok(()) => {
+            let Some(current) = player
+                .saved_playlist_remotes
+                .iter()
+                .find_map(|(current, id)| (id == playlist_id).then(|| current.clone()))
+            else {
+                return Task::none();
+            };
+            if current == name || player.apple_music_service.session().is_none() {
+                return Task::none();
+            }
+            rename_remote(
+                &player.apple_music_service,
+                current.clone(),
+                playlist_id.to_string(),
+                current,
+            )
+        }
     }
-    Task::none()
 }
 
 /// Formats the mirrored-rename failure report: names the saved list and the
