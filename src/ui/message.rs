@@ -1077,6 +1077,13 @@ pub(crate) enum Message {
     // in one press while the panel stays open on `No bookmarks`. No-op while
     // the panel is closed; playback and every other panel stay untouched.
     ClearBookmarks,
+    // A remote-control clear-bookmarks command: empties the saved stream list
+    // through the panel button's clear step without opening, reading, or
+    // writing the BOOKMARKS panel, so it works while the panel is closed and
+    // leaves an open panel open on `No bookmarks`. Playback, the Play URL
+    // panel and its box, the last-played URL, and every other setting stay
+    // untouched; an already-empty list changes nothing.
+    ClearBookmarksRemote,
     // A remote-control delete-bookmark command: removes the trimmed URL from
     // the saved stream list without opening or reading the BOOKMARKS panel, so
     // it works while the panel is closed and leaves an open panel open. The

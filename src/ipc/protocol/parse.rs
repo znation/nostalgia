@@ -100,7 +100,8 @@ fn reject_extra_sort_argument(
 /// [`Command::OptionsMenu`], [`Command::SortMenu`], the naming panels
 /// [`Command::SaveList`] and [`Command::SavePreset`], the transient
 /// panels [`Command::FileInfo`], [`Command::Preferences`], [`Command::JumpTime`],
-/// [`Command::JumpFile`], [`Command::About`], and [`Command::Bookmarks`],
+/// [`Command::JumpFile`], [`Command::About`], [`Command::Bookmarks`], and
+/// [`Command::ClearBookmarks`],
 /// [`Command::EqProcessing`],
 /// [`Command::EqAuto`], [`Command::ReverseBrowse`],
 /// [`Command::RandomizeBrowse`], [`Command::MoveRowUp`],
@@ -265,6 +266,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "jump-file" => Command::JumpFile,
         "about" => Command::About,
         "bookmarks" => Command::Bookmarks,
+        "clear-bookmarks" => Command::ClearBookmarks,
         "save-list" => Command::SaveList,
         "save-preset" => Command::SavePreset,
         "remove-selected" => Command::RemoveSelected,

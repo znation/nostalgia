@@ -367,6 +367,98 @@ fn remote_delete_keeps_an_open_panel_open_and_its_other_rows() {
     );
 }
 
+// The remote clear empties the list while the panel is closed, opens nothing,
+// and the next save carries no bookmark rows.
+#[test]
+fn remote_clear_empties_the_list_with_the_panel_closed() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player.bookmarks = vec![
+        "https://one.example/live".to_string(),
+        "https://two.example/stream".to_string(),
+        "https://three.example/live".to_string(),
+    ];
+    assert!(!player.bookmarks_open, "the panel starts closed");
+
+    let _ = update(&mut player, Command::ClearBookmarks.message());
+
+    assert!(player.bookmarks.is_empty(), "the saved list is emptied");
+    assert!(!player.bookmarks_open, "the remote clear opens no panel");
+    assert!(
+        !player.play_url_open,
+        "the remote clear opens no Play URL panel"
+    );
+    assert!(
+        player.last_play_url.is_none(),
+        "the remote clear records no playback memory"
+    );
+
+    let _ = update(&mut player, Message::ToggleTimeDisplay);
+    let snapshots = store.snapshots();
+    let last = snapshots.last().expect("the save point wrote a snapshot");
+    assert!(
+        last.bookmarks().is_empty(),
+        "the save carries no bookmark rows"
+    );
+}
+
+// The remote clear leaves an open BOOKMARKS panel open on its empty note, and
+// touches neither the Play URL panel and its box nor the last-played URL.
+#[test]
+fn remote_clear_keeps_an_open_panel_open_and_leaves_play_url_alone() {
+    let (mut player, _state) = test_player();
+    player.bookmarks = vec![
+        "https://one.example/live".to_string(),
+        "https://two.example/stream".to_string(),
+        "https://three.example/live".to_string(),
+    ];
+    player.last_play_url = Some("https://last.example/live".to_string());
+    let _ = update(&mut player, Message::ToggleBookmarks);
+    player.play_url_open = true;
+    player.play_url_url = "https://typed.example/live".to_string();
+    assert!(player.bookmarks_open);
+
+    let _ = update(&mut player, Command::ClearBookmarks.message());
+
+    assert!(player.bookmarks.is_empty(), "the saved list is emptied");
+    assert!(player.bookmarks_open, "an open panel stays open");
+    assert!(player.play_url_open, "the Play URL panel stays open");
+    assert_eq!(
+        player.play_url_url, "https://typed.example/live",
+        "the Play URL box keeps its text"
+    );
+    assert_eq!(
+        player.last_play_url.as_deref(),
+        Some("https://last.example/live"),
+        "the remembered last URL is unchanged"
+    );
+    let mut element = bookmarks_element(&player.bookmarks);
+    let capture = layout_capture::capture_text(&mut element, &layout_capture::headless_renderer());
+    assert!(
+        capture.texts().any(|text| text == "No bookmarks"),
+        "the open panel reads its empty note"
+    );
+}
+
+// Clearing an already-empty list changes nothing and writes no settings.
+#[test]
+fn remote_clear_on_an_empty_list_changes_nothing() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    assert!(player.bookmarks.is_empty());
+    assert!(!player.bookmarks_open);
+
+    let _ = update(&mut player, Command::ClearBookmarks.message());
+
+    assert!(player.bookmarks.is_empty());
+    assert!(!player.bookmarks_open);
+    assert!(!player.play_url_open);
+    assert_eq!(player.last_play_url, None);
+    assert!(store.snapshots().is_empty(), "the clear writes no settings");
+}
+
 // The OPTIONS row sits directly after Play URL and publishes the panel's own
 // toggle.
 #[test]

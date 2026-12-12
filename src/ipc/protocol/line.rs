@@ -52,6 +52,7 @@ impl Command {
             Self::Bookmarks => "bookmarks".to_string(),
             Self::Bookmark(url) => format!("bookmark {url}"),
             Self::DeleteBookmark(url) => format!("delete-bookmark {url}"),
+            Self::ClearBookmarks => "clear-bookmarks".to_string(),
             Self::Repeat => "repeat".to_string(),
             Self::Shuffle => "shuffle".to_string(),
             Self::StopAfterCurrent => "stop-after-current".to_string(),

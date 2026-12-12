@@ -441,7 +441,10 @@ on `No bookmarks` with playback, the Play URL panel and its box, and the
 last-played URL untouched; `Close`, a click on the
 backdrop, or Escape closes it. The remote `--delete-bookmark <url>` removes a saved URL without
 opening the panel: the trimmed URL must equal a saved entry, the other rows keep their order, an
-unknown URL is a silent no-op, and the panel's own open or closed state is untouched. Ctrl+D closes and opens the panel like the OPTIONS row (the
+unknown URL is a silent no-op, and the panel's own open or closed state is untouched. The remote
+`--clear-bookmarks` empties the whole saved list the same way without opening or needing the
+panel, leaving its open or closed state, the Play URL panel and its box, the last-played URL, and
+playback untouched. Ctrl+D closes and opens the panel like the OPTIONS row (the
 configurable `bookmarks` action; Nostalgia's own binding). The panel is not saved, so a relaunch
 does not reopen it.
 The OPTIONS menu's `Preferences...` row
@@ -906,7 +909,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--move-selection-down`, `--open-selected`,
 `--open-browse-context`, `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`,
 `--scroll-page-down`, `--view <name>`, `--preferences`,
-`--jump-time`, `--jump-file`, `--about`, `--bookmarks`, `--delete-bookmark <url>`, `--repeat`,
+`--jump-time`, `--jump-file`, `--about`, `--bookmarks`, `--clear-bookmarks`, `--delete-bookmark <url>`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--volume-up`, `--volume-down`,
 `--balance <0-100>`, `--balance-left`, `--balance-right`,
@@ -1140,7 +1143,7 @@ panel, restores a shaded window, changes playback, nor is saved. Both keep a que
 spaces and punctuation, so a query with spaces must be one quoted argument.
 `playlist-window`, `visualization-window`, `equalizer`,
 `library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `preferences`,
-`jump-time`, `jump-file`, `about`, `bookmarks`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
+`jump-time`, `jump-file`, `about`, `bookmarks`, `clear-bookmarks`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
 `autoscroll`, `eq-processing`, `eq-auto`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
 `last-track`, `back-10`, `forward-10`, `remove-selected`, `play-next`, `remove-all`, `remove-duplicates`, `reverse-browse`,
@@ -1181,6 +1184,13 @@ saved URL as itself. The `delete-bookmark` command removes only a saved URL equa
 argument and keeps the other saved URLs in order; it opens no panel and changes no playback or
 setting, so it works whether or not the BOOKMARKS panel is open, an unknown URL is a silent no-op
 that exits 0, and the shortened list persists as `bookmark=` rows at the next settings write.
+The `clear-bookmarks` command takes no value, empties the whole saved stream list through the
+same clear step as the BOOKMARKS panel's `Clear all` without reading or changing the panel flag,
+so it works whether or not the panel is open and leaves an open panel open on `No bookmarks`;
+the Play URL panel and its box, the last-played URL, playback, and every other setting stay
+untouched, an already-empty list is a no-op that exits 0, the next settings write carries no
+`bookmark=` rows, and a cleared URL can be saved again. `--clear-bookmarks` takes no value; a
+value after it exits with status 2 before the socket is resolved.
 `--search` and
 `--catalog-search` each need one non-blank query with no control characters: a missing or
 whitespace-only value, a value with an embedded control character such as a newline (the socket

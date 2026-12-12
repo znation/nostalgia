@@ -55,7 +55,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::About,
         Command::Bookmarks,
         Command::DeleteBookmark("https://radio.example/live".to_string()),
-        Command::Repeat,
+        Command::ClearBookmarks,
         Command::Shuffle,
         Command::StopAfterCurrent,
         Command::ManualAdvance,
@@ -246,6 +246,10 @@ fn each_command_maps_to_its_player_message() {
         Message::DeleteBookmarkRemote(selected) => assert_eq!(selected, url),
         other => panic!("delete-bookmark mapped to {other:?}"),
     }
+    assert!(matches!(
+        Command::ClearBookmarks.message(),
+        Message::ClearBookmarksRemote
+    ));
     assert!(matches!(Command::Repeat.message(), Message::ToggleRepeat));
     assert!(matches!(Command::Shuffle.message(), Message::ToggleShuffle));
     assert!(matches!(
@@ -1224,6 +1228,7 @@ fn an_unknown_or_malformed_line_is_refused() {
         "jump-file now",
         "about now",
         "bookmarks now",
+        "clear-bookmarks now",
         "time-display remaining",
         "autoscroll on",
         "seek-back now",
@@ -1309,6 +1314,10 @@ fn an_accepted_reply_is_not_a_refusal() {
     assert_eq!(refusal("ok jump-file\n", &Command::JumpFile), None);
     assert_eq!(refusal("ok about\n", &Command::About), None);
     assert_eq!(refusal("ok bookmarks\n", &Command::Bookmarks), None);
+    assert_eq!(
+        refusal("ok clear-bookmarks\n", &Command::ClearBookmarks),
+        None
+    );
     assert_eq!(
         refusal(
             "ok delete-bookmark https://radio.example/live\n",

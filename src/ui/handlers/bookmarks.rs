@@ -41,6 +41,13 @@ pub(in crate::ui) fn delete_bookmark(player: &mut WinampPlayer, url: String) -> 
     Task::none()
 }
 
+/// Empty [`WinampPlayer::bookmarks`] in one step. Callers decide whether the
+/// panel must be open; the shared save point writes the empty list on the next
+/// settings change.
+fn clear_saved_bookmarks(player: &mut WinampPlayer) {
+    player.bookmarks.clear();
+}
+
 /// The BOOKMARKS panel's `Clear all` button: empty the saved stream list in
 /// one press, leaving the panel open on its `No bookmarks` note. Playback and
 /// every other panel are untouched. A no-op while the panel is closed.
@@ -48,7 +55,18 @@ pub(in crate::ui) fn clear_bookmarks(player: &mut WinampPlayer) -> Task<Message>
     if !player.bookmarks_open {
         return Task::none();
     }
-    player.bookmarks.clear();
+    clear_saved_bookmarks(player);
+    Task::none()
+}
+
+/// The remote `clear-bookmarks` command: empty the saved stream list through
+/// [`clear_saved_bookmarks`] without reading or touching the BOOKMARKS panel,
+/// so it works while the panel is closed and leaves an open panel open on
+/// `No bookmarks`. Playback, the Play URL panel and its box, the last-played
+/// URL, and every other setting are untouched; an already-empty list is a
+/// no-op.
+pub(in crate::ui) fn clear_bookmarks_remote(player: &mut WinampPlayer) -> Task<Message> {
+    clear_saved_bookmarks(player);
     Task::none()
 }
 

@@ -255,6 +255,10 @@ fn remote_flags_parse_to_their_commands() {
     assert_eq!(run(&["--about"]), CliAction::Remote(Command::About));
     assert_eq!(run(&["--bookmarks"]), CliAction::Remote(Command::Bookmarks));
     assert_eq!(
+        run(&["--clear-bookmarks"]),
+        CliAction::Remote(Command::ClearBookmarks)
+    );
+    assert_eq!(
         run(&["--bookmark", "https://radio.example/live"]),
         CliAction::Remote(Command::Bookmark("https://radio.example/live".to_string()))
     );
@@ -1540,6 +1544,13 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         CliAction::ExtraArgument {
             flag: "--bookmarks".into(),
             extra: "now".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--clear-bookmarks", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--clear-bookmarks".into(),
+            extra: "extra".into(),
         }
     );
     assert_eq!(

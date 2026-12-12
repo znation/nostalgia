@@ -4870,7 +4870,7 @@ and `Preferences...`) publishes `Message::ToggleBookmarks`, flipping a transient
   nothing else; it is a no-op while the panel is closed. The shared save point writes the shortened
   list as one `bookmark=<url>` row per remaining entry (see `## Settings persistence`).
 - `handlers::bookmarks::clear_bookmarks` empties the saved stream list in one press of the
-  panel's `Clear all` button, leaving the panel open on `No bookmarks` and touching no playback
+  panel's `Clear all` button through the shared `clear_saved_bookmarks` step, leaving the panel open on `No bookmarks` and touching no playback
   state, the Play URL panel or its box, or another panel; it is a no-op while the panel is
   closed. The shared save point then writes no `bookmark=` rows and an exact-duplicate check
   reads the now-empty list, so a cleared URL can be saved again.
@@ -4886,6 +4886,12 @@ and `Preferences...`) publishes `Message::ToggleBookmarks`, flipping a transient
   uses. It never reads or writes `bookmarks_open` or another panel field, so it works while the
   panel is closed and leaves an open panel open; the other saved URLs keep their order, an unknown
   or blank URL is a silent no-op, and the shared save point persists the shortened list.
+- `handlers::bookmarks::clear_bookmarks_remote` empties the saved stream list through the same
+  `clear_saved_bookmarks` step `clear_bookmarks` uses. It never reads or writes `bookmarks_open`
+  or another panel field, so it works while the panel is closed and leaves an open panel open on
+  `No bookmarks`; playback, the Play URL panel and its box, the last-played URL, and every other
+  setting are untouched, an already-empty list is a no-op, and the shared save point writes no
+  `bookmark=` rows at the next settings write.
 - A pressed play row takes the remote Play URL route: `handlers::play_url::play_url_remote` closes
   the Bookmarks panel with the other transient panels, opens the Play URL panel seeded with the URL,
   and submits it, so a successful play closes the panel and records the URL as
@@ -4899,10 +4905,10 @@ and `Preferences...`) publishes `Message::ToggleBookmarks`, flipping a transient
   exactly the handler the OPTIONS row uses.
 
 **Enforced by.** `handlers::bookmarks::{toggle_bookmarks, delete_bookmark,
-clear_bookmarks, delete_bookmark_remote}`;
+clear_bookmarks, clear_bookmarks_remote, delete_bookmark_remote}`;
 `handlers::play_url::bookmark_stream_url`;
 `views::bookmarks::{view_bookmarks_overlay, bookmark_label}`; `Message::{ToggleBookmarks,
-DeleteBookmark, ClearBookmarks, BookmarkStreamUrl, DeleteBookmarkRemote}`; `WinampPlayer::bookmarks_open`; `OptionsRow::Bookmarks`; the `bookmarks` entry of
+DeleteBookmark, ClearBookmarks, ClearBookmarksRemote, BookmarkStreamUrl, DeleteBookmarkRemote}`; `WinampPlayer::bookmarks_open`; `OptionsRow::Bookmarks`; the `bookmarks` entry of
 `ACTIONS` in `src/settings/keymap.rs` and `action_message` in `src/ui/shortcuts.rs`; and the overlay
 assembly in `src/ui/screen/overlay.rs`.
 
@@ -4921,6 +4927,9 @@ assembly in `src/ui/screen/overlay.rs`.
 - `deleting_a_bookmark_removes_only_that_url_and_persists` (in `src/ui/tests/bookmarks_tests.rs`)
 - `remote_delete_removes_only_the_matching_url_with_the_panel_closed` (in `src/ui/tests/bookmarks_tests.rs`)
 - `remote_delete_keeps_an_open_panel_open_and_its_other_rows` (in `src/ui/tests/bookmarks_tests.rs`)
+- `remote_clear_empties_the_list_with_the_panel_closed` (in `src/ui/tests/bookmarks_tests.rs`)
+- `remote_clear_keeps_an_open_panel_open_and_leaves_play_url_alone` (in `src/ui/tests/bookmarks_tests.rs`)
+- `remote_clear_on_an_empty_list_changes_nothing` (in `src/ui/tests/bookmarks_tests.rs`)
 - `playing_a_bookmark_row_publishes_play_url_remote` (in `src/ui/tests/bookmarks_tests.rs`)
 - `options_row_for_bookmarks_maps_to_toggle_bookmarks` (in `src/ui/tests/bookmarks_tests.rs`)
 - `bookmarks_is_closed_on_a_fresh_player` (in `src/ui/tests/bookmarks_tests.rs`)
@@ -5937,7 +5946,15 @@ closed and leaves an open panel open, and an unknown URL is a silent no-op. `--d
 takes one non-blank URL with surrounding whitespace trimmed and no control character (matching
 `parse_line` and the handler): a missing or whitespace-only value, a value containing a control
 character, or a value followed by an extra argument exits with status 2 before the socket is
-resolved. The `open-list` command carries a
+resolved. The `clear-bookmarks` command takes no argument, parses back from its wire line, and
+maps to `Message::ClearBookmarksRemote`, whose handler
+`handlers::bookmarks::clear_bookmarks_remote` empties the saved stream list through the same
+clear step as the BOOKMARKS panel's `Clear all` without reading or changing the panel flag, so it
+works while the panel is closed and leaves an open panel open on `No bookmarks`; the Play URL
+panel and its box, the last-played URL, playback, and every other setting stay untouched, an
+already-empty list is a no-op, and the cleared list persists as no `bookmark=` rows at the next
+settings write. `--clear-bookmarks` takes no value; a value after it exits with status 2 before
+the socket is resolved. The `open-list` command carries a
 saved list's name: `parse_line` handles that name before the whitespace split and takes the whole
 trimmed remainder, so a name's own spaces and punctuation survive, while a bare or blank
 `open-list`, or a name containing a control character, is refused with `open-list needs a saved

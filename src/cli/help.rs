@@ -30,7 +30,7 @@ Remote control (sent to the running player):
   --sort <name|artist|album|track|length|year>
   --sort-desc <name|artist|album|track|length|year>
   --file-info, --preferences
-  --jump-time, --jump-file, --about, --bookmarks
+  --jump-time, --jump-file, --about, --bookmarks, --clear-bookmarks
   --delete-bookmark <url>
   --repeat, --shuffle, --always-on-top
   --stop-after-current, --manual-advance

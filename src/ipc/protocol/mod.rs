@@ -152,6 +152,12 @@ pub enum Command {
     /// the BOOKMARKS panel, like its row's `Delete` but usable while the panel
     /// is closed.
     DeleteBookmark(String),
+    /// Empty the saved stream bookmark list without opening, reading, or
+    /// writing the BOOKMARKS panel, like the panel's `Clear all` but usable
+    /// while the panel is closed. Playback, the Play URL panel, the last-played
+    /// URL, and every other setting stay untouched; an already-empty list is a
+    /// no-op.
+    ClearBookmarks,
     /// Toggle the Repeat flag, like the transport button and its key.
     Repeat,
     /// Toggle the Shuffle flag, like the transport button and its key.
