@@ -20669,7 +20669,7 @@ normal-mode screen that closes from a `Close` button, from a backdrop click, or 
 `src/ui/views/about.rs`, `src/ui/views/mod.rs`, `src/ui/message.rs`, `src/ui/mod.rs`,
 `src/ui/player.rs`, `src/ui/player/presentation.rs`, `src/ui/handlers/window.rs`, `src/ui/view.rs`,
 `src/ui/shortcuts.rs`, tests in `src/ui/views/tests/chrome.rs`, `src/ui/tests/window_tests.rs`,
-`src/ui/tests/view_tests.rs`, and the inline shortcut tests,
+`src/ui/tests/screen_tests.rs`, and the inline shortcut tests,
 `README.md` (the keys paragraph), and `docs/invariants.md` (a new `## File info panel` section
 after `## About panel`).
 
