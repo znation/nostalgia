@@ -102,6 +102,108 @@ staying default-map tests, and the helper macros and functions, which all remain
 **Size.** Nine tests (about 338 lines) moved verbatim, one module registration, one module doc,
 and nine documentation retargets — no production code and no test logic.
 
+### Move the settings read-refusal tests out of `src/settings/file_store/tests.rs` into a focused `read_guards.rs` module (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/settings/file_store/tests.rs` (1,782 lines) still mixes where the settings file
+lives, the guards that refuse to read it, the text a failed read or write prints, the merge and
+lock behaviour, and the directory/sweep safety rules. The read guards are one contiguous block of
+ten tests plus one fixture at the top of the file: an unreadable file is never overwritten, a
+writer clone shares that refusal, an oversized file is never read or overwritten, a save over the
+read cap is refused, the save and read reports name the file, size and cap, bounded reads enforce
+the cap, a FIFO open does not hang, a non-regular path is unreadable, and a missing file still
+allows the first save. Move them verbatim into
+`src/settings/file_store/tests/read_guards.rs`, so the refusal rules read in one place. No
+production code changes; the only test-body edit is the FIFO test's child-process test name,
+which must name the test's new module path.
+
+**Approach and files.**
+
+- `src/settings/file_store/tests.rs`: cut the one contiguous block from the comment that begins
+  "A store over a settings file holding `volume=0.25`" immediately above `fn
+  store_after_failed_read` through the closing brace of
+  `a_missing_settings_file_still_allows_the_first_save`, which is immediately followed by `fn
+  varied_settings`. The block holds the `store_after_failed_read` fixture and then these ten
+  tests in source order: `a_settings_file_that_could_not_be_read_is_not_overwritten`,
+  `a_writer_clone_shares_the_failed_read_and_refuses_to_overwrite`,
+  `an_oversized_settings_file_is_refused_without_being_read_or_overwritten`,
+  `a_save_over_the_read_cap_is_refused_and_leaves_the_file_alone`,
+  `oversized_settings_save_report_names_the_file_the_size_and_the_cap`,
+  `understated_settings_lengths_still_enforce_the_read_cap`,
+  `oversized_settings_error_names_the_reported_size_and_the_cap`,
+  `a_fifo_settings_path_does_not_wait_for_a_writer`,
+  `a_non_regular_settings_path_is_treated_as_unreadable`, and
+  `a_missing_settings_file_still_allows_the_first_save`. `store_after_failed_read` is called only
+  by the first two tests, so nothing from the block stays behind.
+- `src/settings/file_store/tests.rs`: register `mod read_guards;` between `mod
+  path_resolution;` and `mod report_text;`, keeping the declarations alphabetical. The parent
+  keeps `varied_settings` and `temporary_root`, which the moved tests still call.
+- New `src/settings/file_store/tests/read_guards.rs`: a `//!` doc naming the guards (an
+  unreadable file, a file over the read cap, a FIFO, and a non-regular path are refused; a
+  missing file is a normal first run), then `use super::*;`, then the fixture and tests verbatim
+  in source order. The fixture and tests reach `temporary_root`, `varied_settings`,
+  `MAX_SETTINGS_BYTES`, `read_bounded`, `read_settings_file`, `oversized_settings_error`,
+  `oversized_settings_save_report`, `io`, `Path`, `PathBuf`, and `Duration` through the parent
+  test module's own `use super::*;` glob, as `path_resolution.rs` already does.
+- `src/settings/file_store/tests/read_guards.rs`: in
+  `a_fifo_settings_path_does_not_wait_for_a_writer`, change the child's `--exact` argument from
+  `settings::file_store::tests::a_fifo_settings_path_does_not_wait_for_a_writer` to
+  `settings::file_store::tests::read_guards::a_fifo_settings_path_does_not_wait_for_a_writer`, so
+  the spawned child runs the moved test instead of matching nothing. Nothing else in the test
+  body changes; it still runs the child with a five-second deadline.
+- `docs/invariants.md`: retarget the nine pinned-by list lines naming a moved test (all in the
+  settings Pinned-by list, lines naming `a_settings_file_that_could_not_be_read_is_not_overwritten`,
+  `a_writer_clone_shares_the_failed_read_and_refuses_to_overwrite`,
+  `a_missing_settings_file_still_allows_the_first_save`,
+  `an_oversized_settings_file_is_refused_without_being_read_or_overwritten`,
+  `a_save_over_the_read_cap_is_refused_and_leaves_the_file_alone`,
+  `oversized_settings_save_report_names_the_file_the_size_and_the_cap`,
+  `a_non_regular_settings_path_is_treated_as_unreadable`,
+  `a_fifo_settings_path_does_not_wait_for_a_writer`, and
+  `understated_settings_lengths_still_enforce_the_read_cap`) from
+  `(in `src/settings/file_store/tests.rs`)` to
+  `(in `src/settings/file_store/tests/read_guards.rs`)`.
+  `oversized_settings_error_names_the_reported_size_and_the_cap` has no pin and needs none.
+
+**Files touched.** `src/settings/file_store/tests.rs`,
+`src/settings/file_store/tests/read_guards.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/settings/file_store/tests.rs` defines neither `store_after_failed_read` nor any of the ten
+  listed tests; `read_guards.rs` defines the fixture and all ten tests with their comments,
+  `#[test]` attributes, inputs, and assertions unchanged apart from the FIFO test's `--exact`
+  module path; the diff removes nothing else from `tests.rs` beyond the moved block.
+- Test discovery lists the ten tests under `settings::file_store::tests::read_guards`;
+  `make test-one TEST=read_guards` runs them and passes, and the FIFO test's child invocation
+  names the moved test under that module so it runs rather than matching none; the suite stays
+  green.
+- Behavior is unchanged: a settings file whose load failed keeps its bytes and stages no temp
+  file when saved, and a `BackgroundWriter` clone refuses the same save; a file one byte over
+  `MAX_SETTINGS_BYTES` is refused on load and left untouched by a save; a snapshot over the cap
+  is refused and the previous file remains loadable; the save report contains the path, the
+  attempted size, the cap, and "refusing to save", while the read error names the reported size
+  or the cap alone; a bounded read of exactly the cap returns it whole and a longer stream is
+  refused after reading cap plus one byte; opening a FIFO returns `InvalidInput` without waiting;
+  `/dev/null` is unreadable and a save leaves it alone; a missing file loads as `None` and the
+  first save creates it.
+- Every pinned-by line naming a moved test in `docs/invariants.md` cites
+  `src/settings/file_store/tests/read_guards.rs`, so the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `docs/invariants.md`, and
+`src/settings/file_store/` for the ten test names, `store_after_failed_read`, `read_guards`, and
+`oversized_settings`: the finished `path_resolution` plan's out-of-scope list leaves the
+overwrite-refusal tests in `tests.rs`, the finished `report_text` plan moved only report-text
+tests, and no `read_guards` module exists. The pending plans (add-group in `add_to_list_tests.rs` and
+saved-keymap in `src/ui/shortcuts/tests.rs`) touch other files. Out of scope: production code,
+and the merge, lock, path-safety, symlink, sweep, and report tests that stay in `tests.rs` or
+`tests/report_text.rs`.
+
+**Size.** Ten tests and one fixture (about 265 lines) moved verbatim, one module registration,
+one module doc, one child test-name argument, and nine documentation retargets — no production
+code and no test logic.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
