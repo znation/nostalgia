@@ -4565,8 +4565,8 @@ the feature role.
   takes from the resource's `attributes.trackNumber` with an absent, `null`, non-positive,
   fractional or exponent, or above-`u32::MAX` number mapped to `None`.
   `KnownTrack::disc_number` is copied from `Song::disc_number`, which `Resource::into_song` takes
-  from the resource's `attributes.discNumber` with the same absent, `null`, non-positive, or
-  above-`u32::MAX` → `None` rule as the track number.
+  from the resource's `attributes.discNumber` with the same absent, `null`, non-positive,
+  fractional or exponent, or above-`u32::MAX` → `None` rule as the track number.
   `KnownTrack::composer` is copied from `Song::composer`, which `Resource::into_song` takes from
   the resource's `attributes.composerName` with an absent or whitespace-only name mapped to `""`.
   `KnownTrack::content_rating` is copied from `Song::content_rating`, which `Resource::into_song`

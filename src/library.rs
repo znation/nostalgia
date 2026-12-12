@@ -139,17 +139,17 @@ pub struct Song {
     #[serde(default)]
     pub genre: String,
     /// The track's 1-based position on its album; `None` when the source
-    /// supplied none or reported a non-positive number. The File info panel
-    /// draws a `Track #:` line only while it is `Some`. `#[serde(default)]`
-    /// keeps a payload without the field deserializable, as an older or
-    /// partial response may omit it.
+    /// supplied none or reported a non-positive, fractional or exponent, or
+    /// above-`u32::MAX` number. The File info panel draws a `Track #:` line
+    /// only while it is `Some`. `#[serde(default)]` keeps a payload without
+    /// the field deserializable, as an older or partial response may omit it.
     #[serde(default)]
     pub track_number: Option<u32>,
     /// The track's 1-based disc in its album's set; `None` when the source
-    /// supplied none or reported a non-positive number. The File info panel
-    /// draws a `Disc #:` line only while it is `Some`. `#[serde(default)]`
-    /// keeps a payload without the field deserializable, as an older or
-    /// partial response may omit it.
+    /// supplied none or reported a non-positive, fractional or exponent, or
+    /// above-`u32::MAX` number. The File info panel draws a `Disc #:` line
+    /// only while it is `Some`. `#[serde(default)]` keeps a payload without
+    /// the field deserializable, as an older or partial response may omit it.
     #[serde(default)]
     pub disc_number: Option<u32>,
     /// The track's composer; `""` means the source supplied none (the same
