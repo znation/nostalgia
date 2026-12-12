@@ -180,8 +180,6 @@ fn options_start_and_end_of_list_rows_jump_like_the_keys() {
     }
 }
 
-// The Jump rows close the menu and open their panel when it is available, by
-// mouse and by keyboard; when it is not, they only close the menu.
 // Give a Jump panel its prerequisite: the time row needs a playback duration
 // on the loaded track, the file row needs the song list its view reads.
 // `available: false` leaves the fresh player untouched, so the panel reports
@@ -198,6 +196,8 @@ fn prepare_jump_source(player: &mut WinampPlayer, is_time: bool, available: bool
     player.current_view = CurrentView::Songs;
 }
 
+// The Jump rows close the menu and open their panel when it is available, by
+// mouse and by keyboard; when it is not, they only close the menu.
 #[test]
 fn options_jump_rows_open_their_panels_or_just_close() {
     for (row, is_time) in [(OptionsRow::JumpTime, true), (OptionsRow::JumpFile, false)] {
