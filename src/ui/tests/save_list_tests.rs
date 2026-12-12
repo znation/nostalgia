@@ -900,6 +900,60 @@ fn a_throttled_save_reports_the_rate_limit_hint_and_keeps_the_local_save() {
     assert_eq!(stub.posts().len(), 1, "the failure must not be retried");
 }
 
+// A reply for an earlier save is stale once a newer save has been issued:
+// it must not settle the newer save's note, or the panel would report the
+// wrong list's outcome.
+#[test]
+fn a_superseded_sync_reply_is_dropped() {
+    let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
+        crate::test_support::CREATED_PLAYLIST_BODY,
+    ));
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
+    let first_task = update(&mut player, Message::SaveListSubmitted);
+    let first = futures::executor::block_on(task_output(first_task, "first save list sync"));
+
+    let _ = update(&mut player, Message::SaveListNameChanged("Other".into()));
+    let second_task = update(&mut player, Message::SaveListSubmitted);
+    let _ = update(&mut player, first);
+    assert_eq!(
+        player.save_list_note,
+        Some(views::SAVE_LIST_SYNC_SAVING_NOTE),
+        "the first reply must not settle the second save"
+    );
+
+    let second = futures::executor::block_on(task_output(second_task, "second save list sync"));
+    let _ = update(&mut player, second);
+    assert_eq!(
+        player.save_list_note,
+        Some(views::SAVE_LIST_SYNC_SUCCESS_NOTE)
+    );
+}
+
+// A reply that lands after the panel was closed and reopened belongs to the
+// panel state that was replaced, so it must not put its note on the fresh
+// panel.
+#[test]
+fn a_sync_reply_after_reopening_the_panel_is_dropped() {
+    let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
+        crate::test_support::CREATED_PLAYLIST_BODY,
+    ));
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
+    let task = update(&mut player, Message::SaveListSubmitted);
+    let reply = futures::executor::block_on(task_output(task, "save list sync"));
+
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::ToggleSaveList);
+    assert_eq!(player.save_list_note, None);
+
+    let _ = update(&mut player, reply);
+    assert_eq!(
+        player.save_list_note, None,
+        "the stale reply must not note a reopened panel"
+    );
+}
+
 // The stderr report a failed Apple Music save logs: it names the list the
 // create request was about and carries the verbatim error, the write twin
 // of the fetch and transport failure reports.

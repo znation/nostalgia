@@ -397,7 +397,8 @@ keeping the name as first saved, and the showing list is left showing. With no A
 stored, the save is local only and the panel closes with it. With a session stored, the panel stays
 open while the list is also offered to the user's Apple Music library: its note line shows
 `Saving to Apple Music…` while the create request runs, then `Saved to Apple Music` when the
-playlist was created (it appears in the Playlists level on the next `Reload`), or
+playlist was created (it appears the next time the Playlists level is fetched — opening it
+with the `Playlists` button shows it), or
 `Apple Music save failed` — `Apple Music save failed — sign in again` when Apple Music rejected the
 request as unauthorized, typically a developer token without the write scope, or
 `Apple Music save failed — rate-limited, try again` when Apple Music answered HTTP 429 and the

@@ -27,8 +27,8 @@ pub const SAVE_LIST_TAKEN_NAME_NOTE: &str = "A list has that name";
 pub const SAVE_LIST_SYNC_SAVING_NOTE: &str = "Saving to Apple Music…";
 
 /// The panel's note when the Apple Music create request succeeded: the
-/// playlist now exists in the user's library and appears in the Playlists
-/// level on the next `Reload`.
+/// playlist now exists in the user's library and appears the next time the
+/// Playlists level is fetched (opening it with the `Playlists` button).
 pub const SAVE_LIST_SYNC_SUCCESS_NOTE: &str = "Saved to Apple Music";
 
 /// The panel's note when Apple Music rejected the create request as

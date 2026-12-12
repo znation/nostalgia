@@ -6118,6 +6118,8 @@ playlist_songs, show_group_songs}, switch_view}`,
 - `a_superseded_save_sync_removes_the_duplicate_copy_it_created` (in `src/ui/tests/save_sync_replies_tests.rs`)
 - `a_save_sync_from_before_a_rename_panel_opened_changes_no_note` (in `src/ui/tests/save_sync_replies_tests.rs`)
 - `a_401_save_reports_the_auth_failure_and_keeps_the_local_save` (in `src/ui/tests/save_list_tests.rs`)
+- `a_superseded_sync_reply_is_dropped` (in `src/ui/tests/save_list_tests.rs`)
+- `a_sync_reply_after_reopening_the_panel_is_dropped` (in `src/ui/tests/save_list_tests.rs`)
 - `the_sync_failure_report_names_the_playlist_and_carries_the_error` (in `src/ui/tests/save_list_tests.rs`)
 - `a_resave_creates_the_replacement_then_deletes_the_old_remote_copy` (in `src/ui/tests/saved_list_remote_copy_tests.rs`)
 - `a_failed_old_copy_removal_keeps_the_new_copy_and_its_id` (in `src/ui/tests/saved_list_remote_copy_tests.rs`)

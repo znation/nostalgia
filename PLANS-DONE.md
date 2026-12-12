@@ -19588,7 +19588,7 @@ building the `attributes.name` + `relationships.tracks.data` body; test through
 the injected transport fake. Part 2: after `save_list_submitted` commits the
 local save, when a session exists also POST the list and report the outcome on
 the panel's line (the saved list stays local either way); a created playlist
-appears in the Playlists level on Reload. Note: the POST needs a developer
+appears the next time the Playlists level is fetched. Note: the POST needs a developer
 token signed with the `u3` scope; a pre-signed `APPLE_MUSIC_DEVELOPER_TOKEN`
 without it answers 401, which the `Auth` kind already reports as "sign in
 again" — the plan reports that failure verbatim rather than retrying.
