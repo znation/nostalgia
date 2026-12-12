@@ -413,7 +413,12 @@ settings directory owned by another account or writable by group or other accoun
 and so is a `browse-cache.json` symlink owned by an account other than this process's effective
 user, each with a cache-specific stderr report
 that leaves the link's target untouched; a link the owner created in a private directory is
-still followed. A write that would publish a merged file larger than the same 16 MiB read cap is refused
+still followed, but only through targets whose containing directory is private: a link into a
+writable target directory is refused with the directory report, and a foreign link further along
+the chain or an uninspectable target directory is refused with the OS-level cause
+(`settings_link_target_directory_if_unsafe`, shared with the settings save; test
+`a_cache_link_into_a_group_writable_target_directory_is_refused` in
+`src/settings/cache/tests.rs`). A write that would publish a merged file larger than the same 16 MiB read cap is refused
 before the write: the previously cached text for that level is put back in the in-memory
 snapshot, the file is left untouched, and the skip is reported with the level, the size it would
 have reached, and the cap, so the cache never publishes a file its own reader would refuse and no
@@ -438,7 +443,8 @@ labels from that shape.
 read/rewrite and the bounded regular-file read in `read_cache_file`, best-effort on both sides;
 the owner-only tree build and the directory-privacy and foreign-symlink refusals in
 `src/settings/cache/safety.rs`, which call `FileStore`'s `create_owner_only_dir`,
-`settings_directory_is_private`, and `settings_symlink_is_foreign` and report through
+`settings_directory_is_private`, `settings_symlink_is_foreign`, and
+`settings_link_target_directory_if_unsafe` and report through
 `unsafe_cache_dir_report` and `foreign_cache_symlink_report` in `src/settings/cache/reports.rs`,
 along with a generic write failure by `cache_write_failure_report`, an oversized write by
 `cache_oversized_write_report`, and a lock failure by `cache_lock_failure_report`; and the advisory lock by `CacheLock::acquire` in
@@ -470,6 +476,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `a_group_writable_settings_directory_refuses_a_planted_cache_symlink` (in `src/settings/cache/tests.rs`)
 - `a_group_writable_settings_directory_refuses_a_planted_cache_symlink_on_read` (in `src/settings/cache/tests.rs`)
 - `a_cache_symlink_its_owner_created_in_a_private_directory_is_still_followed` (in `src/settings/cache/tests.rs`)
+- `a_cache_link_into_a_group_writable_target_directory_is_refused` (in `src/settings/cache/tests.rs`)
 - `unsafe_cache_dir_report_names_the_directory_and_the_recovery` (in `src/settings/cache/tests.rs`)
 - `foreign_cache_symlink_report_names_the_link_and_the_recovery` (in `src/settings/cache/tests.rs`)
 - `cache_write_failure_report_names_the_level_the_error_and_the_loss` (in `src/settings/cache/tests.rs`)
@@ -2360,7 +2367,17 @@ account created is still followed (`settings_symlink_is_foreign` in `src/setting
 `a_settings_symlink_owned_by_a_foreign_directory_owner_is_still_foreign`,
 `file_store_still_saves_through_a_symlink_its_owner_created`, and
 `foreign_settings_symlink_report_names_the_link_and_the_recovery` in
-`src/settings/file_store/tests.rs`). The load applies the same two guards
+`src/settings/file_store/tests.rs`). The follow stays inside the private tree
+the directory guard checked: a link this account created is followed one hop
+at a time, and a target whose containing directory is not private is refused
+before anything is staged or read, with the same directory report naming that
+target directory, because canonicalizing first would hide a link planted in a
+writable target directory behind its safe final target. A foreign link further
+along the chain, or a target directory that cannot be inspected, refuses the
+save and the load too and reports the OS-level cause
+(`settings_link_target_directory_if_unsafe` in `src/settings/file_store/safety.rs`;
+test `file_store_refuses_a_settings_link_into_a_group_writable_target_directory`
+in `src/settings/file_store/tests.rs`). The load applies the same two guards
 before it sweeps or reads, and checks the directory whether or not the file
 exists: a settings file (or one another account creates after a missing-file
 check) in a directory owned by another account or writable by group or other
@@ -2673,6 +2690,7 @@ arm those controls press.
 - `file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged` (in `src/settings/file_store/tests.rs`)
 - `file_store_refuses_a_group_writable_settings_directory` (in `src/settings/file_store/tests.rs`)
 - `file_store_refuses_a_settings_path_through_a_group_writable_ancestor` (in `src/settings/file_store/tests.rs`)
+- `file_store_refuses_a_settings_link_into_a_group_writable_target_directory` (in `src/settings/file_store/tests.rs`)
 - `an_owner_created_directory_link_in_a_private_tree_is_still_private` (in `src/settings/file_store/tests.rs`)
 - `a_listener_created_socket_directory_is_owner_only` (in `src/ipc/tests.rs`)
 - `a_listener_refuses_a_socket_directory_other_accounts_can_write` (in `src/ipc/tests.rs`)

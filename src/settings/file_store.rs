@@ -35,7 +35,8 @@ pub(super) use self::safety::directory_is_private;
 pub(super) use self::safety::settings_symlink_is_foreign;
 use self::safety::tighten_settings_file_permissions;
 pub(crate) use self::safety::{
-    create_owner_only_dir, settings_directory_is_private, socket_directory_is_private,
+    create_owner_only_dir, settings_directory_is_private, settings_link_target_directory_if_unsafe,
+    socket_directory_is_private,
 };
 
 // Counts the read-parse-merge runs the current test thread performs, so a test
@@ -324,9 +325,22 @@ impl FileStore {
     /// refusal is reported on stderr, so a launch running on defaults says why.
     fn settings_link_is_allowed(&self, path: &Path) -> bool {
         match settings_symlink_is_foreign(path) {
-            Ok(false) => true,
+            Ok(false) => {}
             Ok(true) => {
                 eprintln!("{}", foreign_settings_load_report(path));
+                return false;
+            }
+            Err(error) => {
+                if let Some(message) = read_failure_message(path, &error) {
+                    eprintln!("{message}");
+                }
+                return false;
+            }
+        }
+        match settings_link_target_directory_if_unsafe(path) {
+            Ok(None) => true,
+            Ok(Some(directory)) => {
+                eprintln!("{}", unsafe_settings_load_report(&directory, path));
                 false
             }
             Err(error) => {
@@ -493,6 +507,17 @@ impl FileStore {
             Ok(false) => {}
             Ok(true) => {
                 eprintln!("{}", foreign_settings_symlink_report(path));
+                return;
+            }
+            Err(error) => {
+                eprintln!("{}", settings_write_report(path, &error));
+                return;
+            }
+        }
+        match settings_link_target_directory_if_unsafe(path) {
+            Ok(None) => {}
+            Ok(Some(directory)) => {
+                eprintln!("{}", unsafe_settings_dir_report(&directory, path));
                 return;
             }
             Err(error) => {

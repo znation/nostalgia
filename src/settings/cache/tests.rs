@@ -431,6 +431,50 @@ fn a_group_writable_settings_directory_refuses_a_planted_cache_symlink_on_read()
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// A cache link this account owns can point into a directory another account
+// can write, which can plant the target (or a link to a private file it wants
+// replaced with cache JSON). The cache must refuse the link out of the private
+// tree on both its read and write paths and leave the target alone.
+#[cfg(unix)]
+#[test]
+fn a_cache_link_into_a_group_writable_target_directory_is_refused() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let root = scratch_dir("unsafe-target-dir");
+    let config = root.join("config");
+    let shared = root.join("shared");
+    let victim = root.join("victim");
+    for directory in [&config, &victim] {
+        std::fs::create_dir_all(directory).unwrap();
+        let mut permissions = std::fs::metadata(directory).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(directory, permissions).unwrap();
+    }
+    std::fs::create_dir_all(&shared).unwrap();
+    let mut permissions = std::fs::metadata(&shared).unwrap().permissions();
+    permissions.set_mode(0o775);
+    std::fs::set_permissions(&shared, permissions).unwrap();
+
+    let target = victim.join("cache.json");
+    std::fs::write(&target, "user bytes\n").unwrap();
+    let planted = shared.join(CACHE_FILE_NAME);
+    symlink(&target, &planted).unwrap();
+    let path = config.join(CACHE_FILE_NAME);
+    symlink(&planted, &path).unwrap();
+    let cache = BrowseCache::beside_settings(Some(&config.join("settings.ini")));
+
+    cache.write_level(LEVEL_ARTISTS, &artists());
+
+    assert_eq!(
+        std::fs::read_to_string(&target).unwrap(),
+        "user bytes\n",
+        "a cache write through a writable target directory must leave the target alone"
+    );
+    assert!(std::fs::symlink_metadata(&path).unwrap().is_symlink());
+    assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // The guard must not reject the supported case: a cache file symlinked by
 // its owner in a private directory is still written through to its target.
 #[cfg(unix)]

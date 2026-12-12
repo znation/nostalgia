@@ -1438,6 +1438,57 @@ fn file_store_refuses_a_settings_path_through_a_group_writable_ancestor() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// A link this account owns can still point into a directory another account
+// can write. That account can plant the target, or a link to the private file
+// it wants overwritten, so the save must refuse to follow the link out of the
+// private tree; the load must refuse it too. Before the target-directory
+// check, the save canonicalized through the planted link and replaced the
+// private target with the settings text.
+#[cfg(unix)]
+#[test]
+fn file_store_refuses_a_settings_link_into_a_group_writable_target_directory() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let root = temporary_root("unsafe-target-dir");
+    let private = root.join("config");
+    let shared = root.join("shared");
+    let victim = root.join("victim");
+    for directory in [&private, &victim] {
+        std::fs::create_dir_all(directory).unwrap();
+        let mut permissions = std::fs::metadata(directory).unwrap().permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(directory, permissions).unwrap();
+    }
+    std::fs::create_dir_all(&shared).unwrap();
+    let mut permissions = std::fs::metadata(&shared).unwrap().permissions();
+    permissions.set_mode(0o775);
+    std::fs::set_permissions(&shared, permissions).unwrap();
+
+    let target = victim.join("settings.ini");
+    std::fs::write(&target, "volume=0.9\n").unwrap();
+    let planted = shared.join("settings.ini");
+    symlink(&target, &planted).unwrap();
+    let path = private.join("settings.ini");
+    symlink(&planted, &path).unwrap();
+
+    let store = FileStore::at(path.clone());
+    let mut settings = varied_settings();
+    settings.set_music_kit_user_token(Some("x.y.z".to_string()));
+    store.save(&settings);
+
+    assert_eq!(
+        std::fs::read_to_string(&target).unwrap(),
+        "volume=0.9\n",
+        "a save through a writable target directory must leave the target alone"
+    );
+    assert!(
+        std::fs::symlink_metadata(&path).unwrap().is_symlink(),
+        "the refused save must leave the owner's link in place"
+    );
+    assert_eq!(FileStore::at(path).load(), None);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // A link its owner created on purpose is followed when every component is
 // safe, including a directory link, which the ancestor walk must not reject.
 #[cfg(unix)]
@@ -1585,6 +1636,11 @@ fn the_sweep_follows_a_symlink_to_the_targets_directory() {
     let link_dir = root.join("config");
     std::fs::create_dir_all(&target_dir).unwrap();
     std::fs::create_dir_all(&link_dir).unwrap();
+    // The target directory is part of the private tree the save follows, so
+    // it must be owner-only like the link's own directory.
+    let mut permissions = std::fs::metadata(&target_dir).unwrap().permissions();
+    permissions.set_mode(0o700);
+    std::fs::set_permissions(&target_dir, permissions).unwrap();
     let mut permissions = std::fs::metadata(&link_dir).unwrap().permissions();
     permissions.set_mode(0o700);
     std::fs::set_permissions(&link_dir, permissions).unwrap();

@@ -59,5 +59,13 @@ pub(super) fn cache_location_is_safe(path: &Path) -> io::Result<bool> {
         }
         Err(error) => return Err(error),
     }
+    match crate::settings::file_store::settings_link_target_directory_if_unsafe(path) {
+        Ok(None) => {}
+        Ok(Some(directory)) => {
+            eprintln!("{}", unsafe_cache_dir_report(&directory, path));
+            return Ok(false);
+        }
+        Err(error) => return Err(error),
+    }
     Ok(true)
 }

@@ -250,6 +250,77 @@ pub(super) fn tighten_settings_file_permissions(
     Ok(())
 }
 
+/// The directory a settings or cache path's symlink chain leaves the private
+/// tree through, or `None` when the path is not a link or every hop is owned
+/// by this account and lands in a private directory.
+///
+/// [`settings_directory_is_private`] checks the directory the *configured*
+/// path names, but a symlink this account created may point into a directory
+/// another account can write. That account can then plant the target file, or
+/// a link to a file this account owns, and the save follows it out of the tree
+/// the directory guard checked. Each link is read with [`std::fs::read_link`]
+/// rather than canonicalized, because canonicalizing resolves the planted link
+/// too and would leave only the safe final target visible. A target whose
+/// containing directory is not private returns that directory for the
+/// caller's refusal report; a link owned by another account, or a target
+/// directory that cannot be inspected, is an error, so a path missing now
+/// cannot be raced into existence between this check and the write.
+#[cfg(unix)]
+pub(crate) fn settings_link_target_directory_if_unsafe(path: &Path) -> io::Result<Option<PathBuf>> {
+    use std::os::unix::fs::MetadataExt;
+
+    // Linux's SYMLOOP_MAX is 40; a longer chain is refused rather than
+    // walked forever.
+    const MAX_LINK_HOPS: usize = 40;
+
+    let mut current = path.to_path_buf();
+    for _ in 0..MAX_LINK_HOPS {
+        let metadata = match std::fs::symlink_metadata(&current) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        if !metadata.file_type().is_symlink() {
+            return Ok(None);
+        }
+        let parent = current
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        if metadata.uid() != effective_uid() {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "a link in the settings path is owned by another account",
+            ));
+        }
+        let target = std::fs::read_link(&current)?;
+        let target = if target.is_absolute() {
+            target
+        } else {
+            parent.join(target)
+        };
+        if let Some(target_parent) = target.parent()
+            && !settings_directory_is_private(target_parent)?
+        {
+            return Ok(Some(target_parent.to_path_buf()));
+        }
+        current = target;
+    }
+    Err(io::Error::new(
+        io::ErrorKind::InvalidInput,
+        "the settings path has too many symbolic links",
+    ))
+}
+
+/// No path owner check applies on non-Unix platforms, so this always answers
+/// `None`.
+#[cfg(not(unix))]
+pub(crate) fn settings_link_target_directory_if_unsafe(
+    _path: &Path,
+) -> io::Result<Option<PathBuf>> {
+    Ok(None)
+}
+
 /// Whether the settings path is a symlink created by an account other than
 /// this process's effective user, on Unix. A link its owner put there on
 /// purpose is followed like before, but one another account planted — even
