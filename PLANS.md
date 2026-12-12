@@ -147,6 +147,109 @@ dispatch, one wire command across three small match tables, one CLI flag with
 its error text, three test files' additions, and two documentation sections —
 no new dependency, no fetch, and no UI change.
 
+### Set or clear the track-name format from the command line with `--set-title-format <format>` and `--clear-title-format` (planned 2026-12-12 by the plan role)
+
+**Goal.** The Preferences panel's title-format box is the only way to change
+the saved `title_format=` naming: Enter stores the trimmed text and an empty
+box restores the built-in `<number><artist> - <title>` naming that the window
+title, the Now Playing bar, and the marquee render through
+`presentation::format_track_text`. Every other note/preset/list setting has a
+remote route, but a script driving a running player cannot set the text those
+surfaces show: `docs/invariants.md`'s Settings-persistence section calls the
+format UI-owned state, and its Command-line section has no command for it. Add
+`set-title-format`/`--set-title-format <format>` and
+`clear-title-format`/`--clear-title-format` beside `set-note`/`clear-note`, so
+the same setting can be written and reset without opening or editing the
+Preferences panel.
+
+**Approach and files.**
+
+- `src/ipc/protocol/mod.rs`: add `Command::SetTitleFormat(String)` and
+  `Command::ClearTitleFormat` beside `SetNote`/`ClearNote`, documented as
+  changing only `WinampPlayer::title_format` and never opening, closing, or
+  editing the Preferences panel.
+- `src/ipc/protocol/line.rs`: `format!("set-title-format {text}")` and
+  `"clear-title-format"` in `Command::line`.
+- `src/ipc/protocol/parse.rs`: a `remainder_argument(trimmed,
+  "set-title-format", "format", Command::SetTitleFormat)` call and a
+  `"clear-title-format" => Command::ClearTitleFormat` match arm (the
+  inventory scanner reads both shapes).
+- `src/ipc/protocol/dispatch.rs`: map them to
+  `Message::SetTitleFormatRemote(text.clone())` and
+  `Message::ClearTitleFormatRemote`.
+- `src/ui/message.rs`: the two message variants beside
+  `PreferencesTitleSubmitted`, commented like `SetNoteRemote`/`ClearNoteRemote`.
+- `src/ui/handlers/preferences.rs`: `set_title_format_remote(player, text)`
+  trims like the panel's submit and stores `Some(trimmed)` (or `None` for a
+  blank text); a trimmed text carrying `\n` or `\r` changes nothing, matching
+  the panel's refusal to save a line break. `clear_title_format_remote`
+  stores `None`. Both return `Task::none()` and leave `preferences_open`,
+  `preferences_title_text`, and `preferences_note` untouched.
+- `src/ui/mod.rs`: route both messages to those handlers.
+- `src/cli/mod.rs`, `src/cli/parse.rs`, `src/cli/errors.rs`, `src/cli/help.rs`,
+  and `src/main.rs`: a `SetTitleFormatArgument(Option<String>)` action, a
+  `set_title_format_action` built on `free_text_action` (non-blank, trimmed, no
+  control character), `set_title_format_argument_text`, the help line, and the
+  status-2 error arm; `--clear-title-format` is a plain `CliAction::Remote`.
+- Tests: `src/cli/tests.rs` (`set_title_format_takes_one_non_blank_format`,
+  `set_title_format_argument_text_names_the_rule_and_the_typed_value`, plus the
+  new cases in `remote_flags_parse_to_their_commands`); `src/ipc/tests.rs`
+  (`a_set_title_format_line_without_a_format_is_refused`, both variants in
+  `every_command_parses_back_from_its_wire_line`, and the dispatch cases in
+  `each_command_maps_to_its_player_message`); `src/ui/tests/preferences_tests.rs`
+  (`remote_title_format_sets_and_clears_without_touching_the_panel`).
+- Documentation: add both flags to `README.md`'s remote flag list and to
+  `docs/usage.md`'s Remote-control flag list, prose, command list, and
+  argument-rules paragraph; add the commands and the new test names to
+  `docs/invariants.md`'s `## Command line` guarantee and `**Pinned by.**` list.
+  The existing README/help/usage vocabulary checks then cover the spellings.
+
+**Acceptance criteria.**
+
+- With a player running, `nostalgia --set-title-format "  %a - %t  "` exits 0
+  and sends `set-title-format %a - %t`; the player's next window title reads
+  `The Sample Band - Opening - nostalgia` and its Now Playing label reads
+  `The Sample Band - Opening`, as the Preferences submit produces. The next
+  settings snapshot carries `title_format()` `Some("%a - %t")`, and an open
+  Preferences panel's flag, box text, and note are unchanged.
+- `nostalgia --clear-title-format` on a player with a saved format restores
+  the built-in naming (window title `1. The Sample Band - Opening - nostalgia`)
+  and the next settings snapshot has `title_format()` `None`, so the file no
+  longer carries a `title_format=` line. On a player with no format it exits 0
+  and writes nothing.
+- A missing, whitespace-only, or control-character-bearing `--set-title-format`
+  value prints the shared two-line usage error naming `--set-title-format` and
+  exits 2 before resolving the socket; an extra argument after the format, and
+  any value after `--clear-title-format`, do the same.
+- On the wire, `set-title-format %a - %t` parses to
+  `Command::SetTitleFormat("%a - %t")` and round-trips through `line()`, and
+  `clear-title-format` parses to `Command::ClearTitleFormat` and round-trips;
+  a bare, blank, or control-bearing `set-title-format` line is refused with a
+  one-line message, as is `clear-title-format extra`. Dispatch reaches
+  `Message::SetTitleFormatRemote` and `Message::ClearTitleFormatRemote`.
+- A direct `Message::SetTitleFormatRemote` carrying a line break leaves the
+  saved format unchanged.
+- `--help`, `README.md`, and `docs/usage.md` name both flags, and
+  `docs/usage.md` says a set trims, keeps internal spaces, opens no panel,
+  and that a clear restores the built-in naming; `make check` exits 0 with
+  clippy's `-D warnings` clean.
+
+**Dedupe and scope.** Grepped `src`, `docs`, `README.md`, `PLANS.md`,
+`PLANS-DONE.md`, `BUGS.md`, and `BUGS-FIXED.md` for `title_format`,
+`title-format`, `SetTitleFormat`, and `ClearTitleFormat`: the format exists as
+the settings line, the Preferences box and submit, the preview helper, and the
+presentation formatter, with no flag, wire command, or message. The finished
+title-format entries added tokens (`%b`, `%y`, `%g`, `%c`, `%d`, `%r`) and the
+live preview, not a remote route; the pending plans move one test and add the
+group append flag, touching neither. Out of scope: the skin-path, output-device,
+and keymap settings' remote routes, any token or formatting-semantics change,
+and any change to the Preferences panel's own behavior or layout.
+
+**Size.** Two wire commands, two messages, two small handlers, one CLI action
+and its error text, and focused CLI/IPC/UI tests plus the doc lines — roughly
+150 changed lines across a dozen files, every production edit one arm or one
+short function beside the existing note commands.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
