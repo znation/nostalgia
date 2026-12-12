@@ -208,7 +208,8 @@ impl AppState {
     /// interrupted track's title (matching Winamp). The on-screen Pause
     /// buttons and the keyboard's C key call this (through `Message::Pause`);
     /// unlike [`AppState::toggle_playing`] it is an explicit, idempotent set;
-    /// the service resumes a paused preview before calling this.
+    /// the service resumes a paused preview instead of calling this a second
+    /// time.
     pub fn pause(&mut self) {
         self.is_playing = false;
         self.paused = true;
