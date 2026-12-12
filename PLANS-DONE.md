@@ -5,6 +5,111 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the remote album and artist append tests out of `browse_context_tests.rs` into a focused `browse_context_remote_append_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/browse_context_tests.rs` (2,679 lines) mixes the menu's right-press and
+epoch rules, the rows each level offers, what each row does, and the remote album/artist append
+flow. The remote append flow is one contiguous block: `AddAlbumToListRemote` and
+`AddArtistToListRemote` fetch the selected album or artist into the `ADD TO LIST` panel without
+changing the view, report a failed or timed-out fetch instead of looking like an empty result,
+no-op off the level, with no selection, or for an unknown name, and drop a reply that lands
+after Back or another view. Move the block verbatim into a new module beside
+`browse_context_tests.rs` so the remote fetch, its failure reports, and its epoch guard read in
+one place. No production code and no test-body changes.
+
+**Approach and files.**
+
+- `src/ui/tests/browse_context_tests.rs`: cut the one contiguous block from the `#[test]`
+  attribute immediately above `fn a_remote_album_append_fetches_the_selected_album_without_changing_the_view`
+  through the closing brace of `an_album_append_reply_after_back_or_another_view_opens_no_panel`,
+  which is immediately followed by the `#[test]` attribute above
+  `fn an_open_row_plays_the_selected_song_and_closes_the_menu`. The block is immediately
+  preceded by the end of `an_add_album_to_list_row_is_a_no_op_off_the_album_levels_and_with_no_selection`.
+  It holds the `signed_in_failing_player` fixture between the two fetch tests and the failure
+  tests, and these eight tests in source order:
+  `a_remote_album_append_fetches_the_selected_album_without_changing_the_view`,
+  `a_remote_artist_append_fetches_the_selected_artist_without_changing_the_view`,
+  `a_failed_remote_album_append_fetch_is_reported_not_an_empty_album`,
+  `a_failed_remote_artist_append_fetch_is_reported_not_an_empty_artist`,
+  `a_remote_songs_to_add_reply_maps_an_error_and_a_timeout_to_the_report`,
+  `a_remote_album_append_is_a_no_op_off_the_album_levels_with_no_row_or_an_unknown_name`,
+  `a_remote_artist_append_is_a_no_op_off_artists_with_no_row_or_an_unknown_name`, and
+  `an_album_append_reply_after_back_or_another_view_opens_no_panel`. The fixture is called only
+  by the two failure tests, so nothing from the block stays behind.
+- `src/ui/tests/browse_context_tests.rs`: change `fn songs_view(` and `fn album_list_mut(` to
+  `pub(super) fn songs_view(` and `pub(super) fn album_list_mut(` because the moved block calls
+  both and a sibling module cannot name them through the glob. Both stay in this file and keep
+  serving the tests that remain; their bodies and signatures do not change.
+- `src/ui/tests/mod.rs`: register `mod browse_context_remote_append_tests;` between
+  `mod browse_context_tests;` and `mod browse_tests;`, keeping the declarations alphabetical.
+- New `src/ui/tests/browse_context_remote_append_tests.rs`: a `//!` doc naming the coverage (the
+  remote `add-album-to-list` and `add-artist-to-list` commands fetch the selected row's songs
+  without changing the view, report a failed or timed-out fetch, no-op off the level or without
+  a usable row or name, and drop a reply after Back or another view), then
+  `use super::browse_context_tests::{album_list_mut, songs_view};` followed by `use super::*;`,
+  then the moved fixture and tests verbatim in source order. Every other name the block uses
+  (`test_player`, `update`, `Message`, `CurrentView`, `task_output`, `assert_ids`,
+  `assert_no_task`, `sample_album`, `sample_artist`, `second_album_songs`, `stepping_songs`,
+  `sign_in_session`, `StubTransport`, `AppleMusicService`, `AppState`, `Arc`, `Mutex`) resolves
+  through `use super::*;`, because `src/ui/tests`' own imports and its `support::*` and
+  `crate::test_support` globs are visible to its child modules. The new file needs no further
+  import.
+- `docs/invariants.md`: retarget every pinned-by line naming a moved test — the
+  `an_album_append_reply_after_back_or_another_view_opens_no_panel` line, the
+  `a_remote_album_append_fetches_the_selected_album_without_changing_the_view` and
+  `a_remote_album_append_is_a_no_op_off_the_album_levels_with_no_row_or_an_unknown_name` lines,
+  and the `a_failed_remote_album_append_fetch_is_reported_not_an_empty_album`,
+  `a_failed_remote_artist_append_fetch_is_reported_not_an_empty_artist`, and
+  `a_remote_songs_to_add_reply_maps_an_error_and_a_timeout_to_the_report` lines — from
+  `(in `src/ui/tests/browse_context_tests.rs`)` to
+  `(in `src/ui/tests/browse_context_remote_append_tests.rs`)`. The two artist fetch/no-op tests
+  have no pinned-by line; the guarantee prose names commands, not this file, so no prose change.
+
+**Files touched.** `src/ui/tests/browse_context_tests.rs`,
+`src/ui/tests/browse_context_remote_append_tests.rs`, `src/ui/tests/mod.rs`,
+`docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/browse_context_tests.rs` defines neither `signed_in_failing_player` nor any of
+  the eight listed tests, and `src/ui/tests/browse_context_remote_append_tests.rs` defines the
+  fixture and all eight tests with their comments, `#[test]` attributes, names, inputs, and
+  assertions unchanged; the diff removes nothing else from `browse_context_tests.rs` beyond the
+  moved block and the two `pub(super)` markers.
+- Test discovery lists the eight tests under `ui::tests::browse_context_remote_append_tests`;
+  `make test-one TEST=browse_context_remote_append` runs them and passes; the suite stays green.
+- Behavior is unchanged: on each of `Albums`, `AllAlbums`, and `RecentlyAdded` with `Commute`
+  and album-1 selected, `AddAlbumToListRemote("commute")` changes no view, selection, showing
+  row, songs list, panel state, or playback, and its reply is
+  `AlbumSongsToAddRemoteLoaded { name: "commute", session, songs }` with ids
+  `song-1`, `song-2`, `song-3`; on `Artists` with `Morning Drive` and artist-1 selected,
+  `AddArtistToListRemote("morning drive")` changes nothing and replies with ids
+  `song-1` through `song-4`; a failed album fetch reports
+  `music-library fetch failed (adding album "First Record" (id "album-1") songs to saved list "Commute"): library lookup down`
+  and appends nothing, and the artist twin reports its own context; both a returned error and a
+  timeout map to `RemoteSongsToAddFailed`, the timeout naming its bound; each remote command is a
+  no-op off its level, with no selected row, and for an unknown name; and a reply after Back or
+  another view, or from a superseded generation, opens no panel and stores nothing.
+- Every pinned-by line naming a moved test in `docs/invariants.md` cites
+  `src/ui/tests/browse_context_remote_append_tests.rs`, so the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/ui/tests/` for the eight test names, `signed_in_failing_player`,
+and `browse_context_remote_append`: `PLANS-DONE.md` records the features that *added* these
+remote append tests; no entry moves them, and no such module exists. `PLANS-DONE.md` also shows a
+finished remote album/artist append plan that extended these tests in place. The pending plans
+(the read-refusal guard move in `src/settings/file_store/tests.rs`, the saved-list one-song
+append move in `save_list_tests.rs`, and the add-all route move in `add_to_list_tests.rs`) touch
+other files. Out of scope: production code, the right-press, row-list, plain action-row,
+add-album, add-group, and play-list blocks that remain in `browse_context_tests.rs`, and the
+shared `songs_view` and `album_list_mut` helpers beyond the two `pub(super)` markers.
+
+**Size.** Eight tests and one fixture (about 496 lines) moved verbatim, two visibility markers,
+one module registration, one module doc, and six documentation retargets — no production code
+and no test logic.
+
 ### Move the saved-list one-song append and its mirroring tests out of `save_list_tests.rs` into a focused `saved_list_song_append_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/save_list_tests.rs` (2,431 lines) mixes the save panel, signed-in save
