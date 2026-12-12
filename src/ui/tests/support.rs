@@ -573,12 +573,6 @@ pub(super) async fn browse_scroll_effects_at(
 }
 
 /// Drains `task`'s stream until a widget operation scrolls the browse list, and
-/// returns the scroll effects it applied (`what` names the task in failures,
-/// `bounds` and `translation` are the list's captured bounds and offset). Each
-/// operation is also run against a foreign widget id and asserted to scroll
-/// nothing, so a stray scroll of another list fails here. A stream that yields
-/// no such operation before the timeout returns no effects.
-/// Drains `task`'s stream until a widget operation scrolls the browse list, and
 /// returns the scroll effects found (`what` names the task in a failure,
 /// `bounds` and `translation` are the list's captured bounds and offset). Every
 /// operation is replayed against a foreign widget id and asserted to scroll
