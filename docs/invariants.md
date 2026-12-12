@@ -1684,7 +1684,8 @@ mapper matches by physical key position (Alt+E, Alt+G,
 Alt+O, Alt+3, Ctrl+Shift+1), the top-row percent digits (`1`–`9` and `0`), keypad digits, media
 keys, and the transient panels' own Up/Down/Enter captures stay fixed.
 
-**Enforced by.** `src/settings/keymap.rs` parses and stores the overrides, and its
+**Enforced by.** `src/settings/keymap/mod.rs` parses and stores the overrides, its
+`actions` child holds the classic default table, and its
 `binding_text`, `clear_override`, and `clear_overrides` helpers render and edit the saved map for
 the Preferences panel; the key-row handlers in `src/ui/handlers/preferences.rs` call
 `Keymap::set` (the same validator) and are reached by the `Message::PreferencesKeyActionPicked`,
@@ -1697,16 +1698,16 @@ to `classic_message_for`. The subscription carries the adopted keymap into its r
 changed table is a new subscription.
 
 **Pinned by.**
-- `keysyms_parse_and_render_canonically` (in `src/settings/keymap.rs`)
-- `a_character_keysym_is_folded_to_lowercase` (in `src/settings/keymap.rs`)
-- `every_parsed_keysym_renders_back_to_itself` (in `src/settings/keymap.rs`)
-- `malformed_keysyms_are_rejected` (in `src/settings/keymap.rs`)
-- `an_empty_value_unbinds_and_a_bad_action_is_rejected` (in `src/settings/keymap.rs`)
-- `a_second_override_for_the_same_keysym_is_rejected` (in `src/settings/keymap.rs`)
-- `set_reports_which_rule_refused_the_binding` (in `src/settings/keymap.rs`)
-- `an_already_claimed_refusal_names_the_claiming_action` (in `src/settings/keymap.rs`)
-- `binding_text_names_a_saved_chord_an_unbind_and_the_classic_default` (in `src/settings/keymap.rs`)
-- `clear_override_restores_one_action_and_clear_overrides_restores_every_action` (in `src/settings/keymap.rs`)
+- `keysyms_parse_and_render_canonically` (in `src/settings/keymap/tests.rs`)
+- `a_character_keysym_is_folded_to_lowercase` (in `src/settings/keymap/tests.rs`)
+- `every_parsed_keysym_renders_back_to_itself` (in `src/settings/keymap/tests.rs`)
+- `malformed_keysyms_are_rejected` (in `src/settings/keymap/tests.rs`)
+- `an_empty_value_unbinds_and_a_bad_action_is_rejected` (in `src/settings/keymap/tests.rs`)
+- `a_second_override_for_the_same_keysym_is_rejected` (in `src/settings/keymap/tests.rs`)
+- `set_reports_which_rule_refused_the_binding` (in `src/settings/keymap/tests.rs`)
+- `an_already_claimed_refusal_names_the_claiming_action` (in `src/settings/keymap/tests.rs`)
+- `binding_text_names_a_saved_chord_an_unbind_and_the_classic_default` (in `src/settings/keymap/tests.rs`)
+- `clear_override_restores_one_action_and_clear_overrides_restores_every_action` (in `src/settings/keymap/tests.rs`)
 - `keymap_lines_round_trip_and_report_their_bad_forms` (in `src/settings/tests.rs`)
 - `a_saved_keymap_rebinds_and_unbinds_next_without_changing_the_default_table` (in `src/ui/shortcuts/tests/saved_keymap_tests.rs`)
 - `a_saved_visualization_window_chord_replaces_ctrl_shift_e` (in `src/ui/shortcuts/tests/saved_keymap_tests.rs`)
@@ -1716,7 +1717,7 @@ changed table is a new subscription.
 - `a_moved_letter_action_swallows_its_shifted_default` (in `src/ui/shortcuts/tests/saved_keymap_tests.rs`)
 - `message_for_maps_shift_b_and_shift_z_to_the_album_steps` (in `src/ui/shortcuts/tests/saved_keymap_tests.rs`)
 - `a_moved_album_action_leaves_its_shifted_chord_unbound` (in `src/ui/shortcuts/tests/saved_keymap_tests.rs`)
-- `the_album_actions_render_their_defaults_and_round_trip_overrides` (in `src/settings/keymap.rs`)
+- `the_album_actions_render_their_defaults_and_round_trip_overrides` (in `src/settings/keymap/tests.rs`)
 - `shift_b_and_shift_z_presses_step_between_albums` (in `src/ui/tests/stepping_tests.rs`)
 - `a_moved_named_key_action_swallows_its_shifted_default` (in `src/ui/shortcuts/tests/saved_keymap_tests.rs`)
 - `every_configurable_default_chord_publishes_its_action` (in `src/ui/shortcuts/tests.rs`)
@@ -3828,7 +3829,7 @@ marquee ticks and leaves `WinampPlayer::mixer_drag` alone. Repeated presses clam
 `key-balance-right=` row moves or unbinds the action through the configurable keymap, with a
 moved action's old Shift+arrow chord publishing nothing.
 
-**Enforced by.** `balance-left` and `balance-right` in `src/settings/keymap.rs`; `shortcuts::action_message`
+**Enforced by.** `balance-left` and `balance-right` in `src/settings/keymap/actions.rs`; `shortcuts::action_message`
 and `shortcuts::message_for_with` in `src/ui/shortcuts.rs`; `Message::BalanceLeft` and
 `Message::BalanceRight` in `src/ui/message.rs`; `handlers::mixer::{balance_left, balance_right}`
 in `src/ui/handlers/mixer.rs`; and `AppState::nudge_balance` in `src/state.rs`.
@@ -5511,7 +5512,7 @@ clear_bookmarks, clear_bookmarks_remote, delete_bookmark_remote}`;
 `handlers::play_url::bookmark_stream_url`;
 `views::bookmarks::{view_bookmarks_overlay, bookmark_label}`; `Message::{ToggleBookmarks,
 DeleteBookmark, ClearBookmarks, ClearBookmarksRemote, BookmarkStreamUrl, DeleteBookmarkRemote}`; `WinampPlayer::bookmarks_open`; `OptionsRow::Bookmarks`; the `bookmarks` entry of
-`ACTIONS` in `src/settings/keymap.rs` and `action_message` in `src/ui/shortcuts.rs`; and the overlay
+`ACTIONS` in `src/settings/keymap/actions.rs` and `action_message` in `src/ui/shortcuts.rs`; and the overlay
 assembly in `src/ui/screen/overlay.rs`.
 
 **Pinned by.**
