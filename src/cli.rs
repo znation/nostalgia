@@ -845,9 +845,9 @@ pub(crate) mod inventory {
     /// `rustfmt` wraps across several lines. A wrapped call is scanned through
     /// its closing parenthesis rather than one line at a time.
     ///
-    /// The doc comment above the function and its error strings are prose, and
-    /// a remainder call's argument noun (such as `"query"`) is not a command,
-    /// so neither shape's other terms are read.
+    /// The doc comment above the function and its error strings are prose, so
+    /// they contribute no matches; a remainder call's argument noun (such as
+    /// `"query"`) is not a command, so only its first literal is read.
     pub(crate) fn wire_commands_in(text: &str) -> BTreeSet<String> {
         let mut commands = BTreeSet::new();
         let marker = "remainder_argument(";
@@ -959,6 +959,26 @@ pub(crate) mod inventory {
     fn wire_commands_in_reads_a_wrapped_remainder_call_name() {
         let source = concat!(
             "pub fn parse_line() {\n",
+            "    if let Some(result) = remainder_argument(\n",
+            "        trimmed,\n",
+            "        \"rename-list\",\n",
+            "        \"saved list name\",\n",
+            "        Command::RenameList,\n",
+            "    ) {\n",
+            "        return result;\n",
+            "    }\n",
+            "}\n",
+        );
+        assert_eq!(
+            wire_commands_in(source).into_iter().collect::<Vec<_>>(),
+            vec!["rename-list"]
+        );
+    }
+
+    #[test]
+    fn wire_commands_in_reads_a_remainder_command_split_across_lines() {
+        let source = concat!(
+            "pub fn parse_line(line: &str) -> Result<Command, String> {\n",
             "    if let Some(result) = remainder_argument(\n",
             "        trimmed,\n",
             "        \"rename-list\",\n",

@@ -1535,6 +1535,44 @@ fn settings_link_target_directory_if_unsafe_resolves_relative_link_targets() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// A chain longer than the guard's hop cap must be refused instead of walked
+// forever. Every link here is owned by this account and resolves inside the
+// private directory, and the chain ends at a regular file, so the only reason
+// to reject it is the cap itself: without the cap the walk would reach the
+// file and answer `None`.
+#[cfg(unix)]
+#[test]
+fn settings_link_target_directory_if_unsafe_refuses_a_chain_past_the_hop_cap() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    const LINKS: usize = 100;
+
+    let root = temporary_root("too-many-link-hops");
+    let config = root.join("config");
+    std::fs::create_dir_all(&config).unwrap();
+    let mut permissions = std::fs::metadata(&config).unwrap().permissions();
+    permissions.set_mode(0o700);
+    std::fs::set_permissions(&config, permissions).unwrap();
+    std::fs::write(config.join("settings.ini"), "volume=0.9\n").unwrap();
+    for index in 0..LINKS {
+        let target = if index + 1 == LINKS {
+            "settings.ini".to_string()
+        } else {
+            format!("link{}", index + 1)
+        };
+        symlink(target, config.join(format!("link{index}"))).unwrap();
+    }
+
+    let error = settings_link_target_directory_if_unsafe(&config.join("link0"))
+        .expect_err("a chain past the hop cap must be refused");
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+    assert!(
+        error.to_string().contains("too many symbolic links"),
+        "the refusal must name the hop cap, got {error}"
+    );
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // A link its owner created on purpose is followed when every component is
 // safe, including a directory link, which the ancestor walk must not reject.
 #[cfg(unix)]
