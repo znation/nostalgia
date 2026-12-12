@@ -519,3 +519,26 @@ fn right_press_on_the_shade_strip_toggles_options() {
     assert!(player.options_visible);
     assert!(!player.shaded);
 }
+
+// A panel opened before the window is rolled up keeps its flag, but shade mode
+// never draws it. The shade strip therefore keeps the options right-press even
+// then; guarding it like the normal base would leave a rolled-up window unable
+// to open the menu until the hidden flag cleared.
+#[test]
+fn right_press_on_the_shade_strip_opens_options_with_a_panel_flag_left_set() {
+    let (mut player, state) = player_with_window_id();
+    make_current_track_known(&mut player, &state);
+    let _ = update(&mut player, Message::ToggleFileInfo);
+    assert!(player.file_info_visible);
+    shade_with_known_size(&mut player);
+
+    let bounds = captured_root_view_container(&player, views::MINI_VOLUME_ID)
+        .expect("the shade strip's volume slider must be laid out");
+    let messages = root_right_press_messages(&player, bounds);
+    assert_eq!(toggle_options_count(&messages), 1, "{messages:?}");
+
+    assert_message_schedules_work(&mut player, Message::ToggleOptions);
+    assert!(player.options_visible);
+    assert!(!player.shaded);
+    assert!(!player.file_info_visible);
+}

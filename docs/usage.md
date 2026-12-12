@@ -634,7 +634,7 @@ window is rolled up restores the window first, and the menu is not saved. Alt+O 
 and works while the search box has focus, without changing the query. Opening highlights the
 first row; Up and Down move the highlight, stopping at either end, and Enter invokes the
 highlighted row even if the covered search box has focus, without submitting a search. Mouse
-clicks keep the same behavior. A
+clicks keep the same behavior. On the unshaded player, a right-click opens the menu only while no other transient panel is open; behind one it does nothing and leaves that panel up. A
 plain or Shift-held Escape press closes whichever transient panel is open, like its `Close`
 button or the backdrop — the Sort panel included, which closes without reordering anything; with
 no panel open Escape keeps its existing behavior. The window's shade

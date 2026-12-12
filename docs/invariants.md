@@ -4502,9 +4502,10 @@ songs back, 10 songs forward, Back 5 seconds, Fwd 5 seconds, Start of list and E
 Jump to time, Jump to file, Play URL, Bookmarks, Preferences, Playlist window, File info, Add to list, About, and Close:
 
 - Alt+O (without Control, Shift, or Logo) toggles the menu, as does a right-press on the player
-  panels (`MouseArea::on_right_press(Message::ToggleOptions)`, attached only while no transient
-  panel is open, so the right-press never opens the menu behind another panel's back); with the menu
-  open the base is ignored, so a second right-press does nothing. Opening resets the layout-only
+  panels (`MouseArea::on_right_press(Message::ToggleOptions)`, attached in normal mode only while no
+  transient panel is open, so the right-press never opens the menu behind another panel's back; the
+  shade strip always carries it because shade mode never draws a panel); with the menu drawn the base
+  is ignored, so a second right-press does nothing. Opening resets the layout-only
   `options_selected` index to zero. Up/Down clamp the highlight to the first/last row; Enter invokes
   the highlighted row through its existing mouse handler. Closed-menu navigation messages do
   nothing. The selected row uses blue `theme::row_highlight()` and white `theme::playing_row_text()`
@@ -4591,7 +4592,8 @@ Jump to time, Jump to file, Play URL, Bookmarks, Preferences, Playlist window, F
 `Message::OptionsChoice`; `handlers::window::toggle_options` and `handlers::window::options_choice`;
 `WinampPlayer::options_visible`; the LCD strip's `O` mapping and the transport row's
 `options_button`; the two `on_right_press` wrappers in `src/ui/screen/normal.rs` and
-`src/ui/screen/shade.rs`, each guarded by `transient_panel_open`; and the overlay assembly in
+`src/ui/screen/shade.rs` — the normal wrapper guarded by `transient_panel_open`, the shade wrapper
+unconditional because shade mode draws no panel — and the overlay assembly in
 `src/ui/screen/overlay.rs`. `OptionsRow::ALL` and `OptionsRow::message` share row order and
 messages; `options_row_label` and `options_row_style` draw them.
 `handlers::playback::toggle_autoscroll` flips `WinampPlayer::marquee_autoscroll`. `options_shortcut`
@@ -4643,6 +4645,7 @@ and `message_for_options` map the keys; `options_selection_up`, `options_selecti
 - `right_press_on_the_library_does_not_toggle_options` (in `src/ui/tests/options_menu_tests.rs`)
 - `right_press_behind_an_open_panel_does_not_open_options` (in `src/ui/tests/options_menu_tests.rs`)
 - `right_press_on_the_shade_strip_toggles_options` (in `src/ui/tests/options_menu_tests.rs`)
+- `right_press_on_the_shade_strip_opens_options_with_a_panel_flag_left_set` (in `src/ui/tests/options_menu_tests.rs`)
 - `options_panel_draws_over_the_player_and_drops_out_in_shade_mode` (in `src/ui/tests/screen_tests.rs`)
 - `options_panel_fits_the_window_with_the_equalizer_shown_or_hidden` (in `src/ui/tests/screen_tests.rs`)
 - `toggle_preferences_opens_seeded_and_closes_the_others` (in `src/ui/tests/preferences_tests.rs`)
