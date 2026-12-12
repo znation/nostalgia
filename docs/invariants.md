@@ -6072,7 +6072,8 @@ no CLI flags.
 **Enforced by.** `cli::parse`, `cli::unrecognized_text`, and `main` (`src/cli/parse.rs`, `src/cli/errors.rs`, `src/main.rs`), and `ipc::send`,
 `ipc::refusal`, `SendFailure::report`, `ipc::unresolved_socket_path_report`, and
 `ipc::listener_unresolved_socket_path_report` for remote-control failures (`src/ipc/client.rs`,
-`src/ipc/socket_path.rs`, and `src/ipc/unix.rs`).
+`src/ipc/socket_path.rs`, and `src/ipc/unix.rs`), and the README scan in `src/repo_hygiene.rs`
+for README.md's prose.
 
 **Pinned by.**
 

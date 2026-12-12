@@ -1,5 +1,6 @@
-//! Repository-hygiene guards: no stray backup artifacts are committed, and every
-//! `**Pinned by.**` entry in `docs/invariants.md` names a test the file it cites defines.
+//! Repository-hygiene guards: no stray backup artifacts are committed, every
+//! `**Pinned by.**` entry in `docs/invariants.md` names a test the file it cites defines,
+//! and README.md documents the CLI flags `src/cli.rs` accepts.
 
 #[cfg(test)]
 mod tests {
@@ -119,6 +120,55 @@ mod tests {
             || name.ends_with('~')
     }
 
+    /// Lines of `readme` that claim the program takes no command-line flags.
+    /// The line is lowercased with hyphens turned into spaces first, so a
+    /// "no-command-line-argument" spelling is caught as well as "no flags yet".
+    fn stale_cli_doc_claims(readme: &str) -> Vec<&str> {
+        const STALE: [&str; 9] = [
+            "no flag",
+            "no cli flag",
+            "no command line flag",
+            "no cli option",
+            "no command line option",
+            "no cli argument",
+            "no command line argument",
+            "takes no argument",
+            "accepts no argument",
+        ];
+        readme
+            .lines()
+            .filter(|line| {
+                let lower = line.to_lowercase().replace('-', " ");
+                STALE.iter().any(|phrase| lower.contains(phrase))
+            })
+            .collect()
+    }
+
+    /// The stale-claim scan catches every common wording that denies the flags,
+    /// including the "no flags yet" sentence this guard exists for, and leaves
+    /// accurate CLI prose alone.
+    #[test]
+    fn the_stale_cli_claim_scan_catches_a_no_flags_sentence() {
+        for line in [
+            "There are no CLI flags yet.",
+            "There are no flags yet.",
+            "The program takes no command-line arguments.",
+        ] {
+            assert_eq!(
+                stale_cli_doc_claims(line),
+                vec![line],
+                "the scan must flag a stale claim: {line:?}"
+            );
+        }
+        assert!(
+            stale_cli_doc_claims(
+                "`nostalgia --version` prints the version; any other argument exits with status 2."
+            )
+            .is_empty(),
+            "the scan must leave accurate CLI prose alone"
+        );
+    }
+
     /// README.md's usage prose must not contradict the flags `src/cli/parse.rs` implements:
     /// it may not claim the program takes no CLI flags, and it must name every flag
     /// the `--help` text lists, which `cli::inventory` ties to the parser's own match
@@ -129,13 +179,7 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         let readme =
             std::fs::read_to_string(root.join("README.md")).expect("README.md is readable");
-        let stale: Vec<&str> = readme
-            .lines()
-            .filter(|line| {
-                let lower = line.to_lowercase().replace('-', " ");
-                lower.contains("no cli flag") || lower.contains("no command line argument")
-            })
-            .collect();
+        let stale = stale_cli_doc_claims(&readme);
         assert!(
             stale.is_empty(),
             "README.md claims the program takes no CLI flags while src/cli/parse.rs accepts them: {stale:?}"
