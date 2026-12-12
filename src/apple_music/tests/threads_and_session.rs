@@ -595,7 +595,7 @@ fn the_startup_browser_flow_drops_the_cached_rows_before_it_starts() {
     let settings = root.join("settings.ini");
     let cache = crate::settings::cache::BrowseCache::beside_settings(Some(&settings));
     let cache_file = root.join(crate::settings::cache::CACHE_FILE_NAME);
-    std::fs::write(&cache_file, "{}").unwrap();
+    std::fs::write(&cache_file, "{\"artists\":[]}").unwrap();
     let cache_file_at_start = cache_file.clone();
 
     let service = init_service_with(

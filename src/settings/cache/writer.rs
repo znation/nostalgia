@@ -35,14 +35,16 @@ const WRITER_CLOSE_POLL: Duration = Duration::from_millis(10);
 /// a test injects one that blocks so it can prove the caller does not wait.
 pub(super) type CacheWrite = Box<dyn FnOnce(&Path, &str) -> io::Result<()> + Send>;
 
-/// One unit of work for the cache writer: a level's rows to publish, or a
-/// barrier a test (or a shutdown) can wait on.
+/// One unit of work for the cache writer: a level's rows to publish, the
+/// empty file a sign-in clear publishes, or a barrier a test (or a shutdown)
+/// can wait on.
 pub(super) enum Job {
     Write {
         level: String,
         rows: Box<dyn super::CachedRows>,
         write: CacheWrite,
     },
+    Clear,
     Flush(mpsc::Sender<()>),
 }
 
@@ -161,6 +163,10 @@ fn persist_forever(mailbox: &Mailbox, driver: &BrowseCache) {
         match job {
             Job::Write { level, rows, write } => {
                 driver.write_level_queued(&level, rows.as_ref(), write);
+            }
+            Job::Clear => {
+                driver.clear_with(|| {});
+                driver.finish_clear();
             }
             Job::Flush(done) => {
                 let _ = done.send(());

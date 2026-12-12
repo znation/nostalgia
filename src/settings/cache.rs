@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
@@ -108,6 +109,11 @@ pub struct BrowseCache {
     /// when the cache is disabled or the OS refused the thread, in which case
     /// a write runs on its caller's thread as before.
     writer: Option<Arc<CacheWriter>>,
+    /// How many clears are queued on the writer but not finished. While it is
+    /// nonzero, [`Self::read_level`] answers `None`, so a sign-in cannot serve
+    /// the previous account's rows from the file before the queued empty file
+    /// lands. Shared by clones and the writer driver.
+    pending_clears: Arc<AtomicUsize>,
     #[cfg(test)]
     counts: Arc<Counts>,
 }
@@ -217,6 +223,7 @@ impl BrowseCache {
             path,
             levels: Arc::new(Mutex::new(None)),
             writer: None,
+            pending_clears: Arc::new(AtomicUsize::new(0)),
             #[cfg(test)]
             counts: Arc::new(Counts::default()),
         };
@@ -243,6 +250,7 @@ impl BrowseCache {
             path: self.path.clone(),
             levels: Arc::clone(&self.levels),
             writer: None,
+            pending_clears: Arc::clone(&self.pending_clears),
             #[cfg(test)]
             counts: Arc::clone(&self.counts),
         }
@@ -284,12 +292,49 @@ impl BrowseCache {
     /// clear that cannot take the lock still publishes the empty file (the
     /// sign-in must not keep the old rows) and reports that another writer
     /// may restore the rows it already read; a failed write is reported with
-    /// the rows the old file may still serve. The clear first waits for every
-    /// write already queued on the background writer, so a fetch that landed
-    /// before the sign-in cannot publish its rows after the empty file.
+    /// the rows the old file may still serve. The clear is queued on the same
+    /// writer after every write already queued, so a fetch that landed before
+    /// the sign-in cannot publish its rows after the empty file, and the
+    /// update thread does not wait for a wedged write first. Until the queued
+    /// clear finishes, [`Self::read_level`] answers nothing, so the previous
+    /// account's rows cannot be served from the file in the meantime. If the
+    /// writer cannot take the clear, it runs on this caller as before.
     pub fn clear(&self) {
+        if self.path.is_none() {
+            return;
+        }
+        self.pending_clears.fetch_add(1, Ordering::SeqCst);
+        let queued = self
+            .writer
+            .as_ref()
+            .is_some_and(|writer| writer.enqueue(writer::Job::Clear));
+        if !queued {
+            self.clear_with(|| {});
+            self.finish_clear();
+        }
+    }
+
+    /// A clear that runs on the caller's thread and finishes before it
+    /// returns, used by the launch sign-in flow before the UI exists. It
+    /// waits for the writes already queued (none at launch) and publishes
+    /// the empty file itself, so the flow cannot start while the previous
+    /// account's rows are still on disk. The panel's sign-in uses the queued
+    /// [`Self::clear`] instead, so a wedged write cannot freeze iced's update
+    /// thread.
+    pub(crate) fn clear_blocking(&self) {
+        if self.path.is_none() {
+            return;
+        }
+        self.pending_clears.fetch_add(1, Ordering::SeqCst);
         self.flush();
         self.clear_with(|| {});
+        self.finish_clear();
+    }
+
+    /// A queued clear finished (or ran synchronously when no writer was
+    /// available), so reads may consult the file again.
+    fn finish_clear(&self) {
+        self.pending_clears.fetch_sub(1, Ordering::SeqCst);
     }
 
     /// [`Self::clear`] with a hook run after the location guards and before
@@ -682,6 +727,9 @@ impl BrowseCache {
     /// not parse as the expected type.
     #[must_use]
     pub fn read_level<T: DeserializeOwned>(&self, level: &str) -> Option<Vec<T>> {
+        if self.pending_clears.load(Ordering::SeqCst) > 0 {
+            return None;
+        }
         let path = self.path.as_ref()?;
         let (bytes, _) = read_cache_file(path).ok()?;
         let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;

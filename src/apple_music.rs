@@ -225,8 +225,10 @@ fn init_service_with(
     // This flow can end in a different account than the cached rows came
     // from; drop them before it starts, exactly as the panel's `Sign in
     // again` flow does. The saved-token reseed above returns early, because
-    // its token names the same account the cache belongs to.
-    browse_cache.clear();
+    // its token names the same account the cache belongs to. This runs before
+    // the UI starts, so the clear publishes the empty file before the flow
+    // starts instead of queueing it behind iced's update thread.
+    browse_cache.clear_blocking();
     start(service.clone(), developer_token);
     service
 }

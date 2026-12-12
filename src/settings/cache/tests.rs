@@ -93,6 +93,7 @@ fn clear_empties_the_file_and_the_in_memory_levels() {
     assert!(root.join(CACHE_FILE_NAME).exists());
 
     cache.clear();
+    cache.flush();
 
     let text = std::fs::read_to_string(root.join(CACHE_FILE_NAME)).unwrap();
     assert_eq!(text, "{}", "clear published an empty cache file");
@@ -132,6 +133,7 @@ fn a_clear_invalidates_another_players_in_memory_snapshot() {
     other_player.write_level_blocking(LEVEL_ALBUMS, &[album]);
 
     signing_in.clear();
+    signing_in.flush();
     other_player.write_level_blocking(LEVEL_SONGS, &songs());
 
     assert_eq!(
@@ -1087,6 +1089,54 @@ fn a_queued_write_returns_before_the_worker_can_take_a_held_cache_lock() {
         .read_level(LEVEL_ARTISTS)
         .expect("the worker writes the level once the lock is free");
     assert_eq!(read, vec![uncached_artist_count()]);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A sign-in clear used to wait for every queued write before it ran, so a
+// write wedged in its fsync froze the update thread. The clear must queue
+// behind the write and return at once, and a cached read must answer nothing
+// until the empty file lands, so the previous account's rows are never served
+// in the meantime.
+#[test]
+fn a_queued_clear_returns_while_the_worker_is_blocked_and_reads_no_rows() {
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+
+    let root = scratch_dir("queued-clear-slow-write");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    let (started, started_rx) = mpsc::channel();
+    let (release, release_rx) = mpsc::channel();
+
+    cache.write_level_with_writer(LEVEL_ARTISTS, &artists(), move |path, text| {
+        let _ = started.send(());
+        let _ = release_rx.recv_timeout(Duration::from_secs(10));
+        std::fs::write(path, text)
+    });
+    started_rx
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the worker reached the injected write");
+
+    let entered = Instant::now();
+    cache.clear();
+    let elapsed = entered.elapsed();
+    assert!(
+        elapsed < Duration::from_millis(200),
+        "queueing a clear waited {elapsed:?} for the blocked writer"
+    );
+    assert_eq!(
+        cache.read_level::<Artist>(LEVEL_ARTISTS),
+        None,
+        "a queued clear must not serve the previous account's rows while it is pending"
+    );
+
+    release.send(()).expect("release the worker's write");
+    cache.flush();
+    assert_eq!(
+        std::fs::read_to_string(root.join(CACHE_FILE_NAME)).unwrap(),
+        "{}",
+        "the queued clear publishes the empty file after the blocked write"
+    );
+    assert_eq!(cache.read_level::<Artist>(LEVEL_ARTISTS), None);
     std::fs::remove_dir_all(&root).unwrap();
 }
 

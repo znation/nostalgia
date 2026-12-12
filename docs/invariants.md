@@ -465,9 +465,14 @@ one-row level update on a large library does not pay for every other level's row
 thread: `BrowseCache::write_level` only queues the level on a named background writer, which
 performs the read-merge-rename, the lock wait, and the file and directory syncs off iced's update
 thread. A burst of updates for one level leaves only its newest rows queued; different levels
-stay queued independently. A clear first waits for every queued write before it publishes the
-empty file, and dropping the cache waits a bounded time for the worker, reporting a writer still
-wedged in a file operation instead of keeping the process alive. A re-fetched level whose typed rows fingerprinted to the value this process recorded for
+stay queued independently. A clear is queued on that same writer behind every write already
+queued, so it publishes the empty file after them without making the update thread wait for a
+wedged write; while any clear is queued, a cached read answers nothing, so a sign-in cannot serve
+the previous account's rows from the file before the empty file lands. If the writer cannot take
+the clear, it runs on the caller's thread as before. The launch flow, which runs before the UI
+exists, uses `clear_blocking` instead: it waits out queued writes and publishes the empty file
+before the flow starts. Dropping the cache waits a bounded time for the worker, reporting a writer
+still wedged in a file operation instead of keeping the process alive. A re-fetched level whose typed rows fingerprinted to the value this process recorded for
 its last successful publish, while the file still carries the snapshot's stamp, skips
 serializing the level as well as the rewrite and its syncs — the common case for a re-fetched
 browse level — so a warm cache pays neither the level's JSON rendering nor the whole file's
@@ -575,7 +580,9 @@ through the same store closure the success handler uses — setting `BrowseList:
 `src/ui/browse.rs` — or calls `BrowseList::fail` as before. `handlers::browse::sign_in::sign_in_again`
 calls `BrowseCache::clear` before starting the panel's flow, and
 `sign_in_again_finished` calls it again on `Ok` before the refetch; the cache's writer
-queue (`src/settings/cache/writer.rs`) runs the file work, and `clear` drains it first; `apple_music::init_service` builds the
+queue (`src/settings/cache/writer.rs`) runs the file work, including the panel flow's queued
+clear; the launch flow uses `clear_blocking`, which publishes the empty file before
+`apple_music::init_service` starts the browser. `apple_music::init_service` builds the
 cache beside the environment's settings path and `init_service_with` clears it before starting the
 startup browser flow. `init_ui` in `src/ui/mod.rs`
 attaches the cache to the player beside the settings store; `WinampPlayer::new` leaves it
@@ -594,6 +601,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `clear_empties_the_file_and_the_in_memory_levels` (in `src/settings/cache/tests.rs`)
 - `a_clear_invalidates_another_players_in_memory_snapshot` (in `src/settings/cache/tests.rs`)
 - `a_clear_waits_for_the_cache_lock_before_publishing` (in `src/settings/cache/tests.rs`)
+- `a_queued_clear_returns_while_the_worker_is_blocked_and_reads_no_rows` (in `src/settings/cache/tests.rs`)
 - `a_queued_write_returns_before_the_worker_can_take_a_held_cache_lock` (in `src/settings/cache/tests.rs`)
 - `a_queued_write_returns_while_its_worker_stays_inside_the_file_write` (in `src/settings/cache/tests.rs`)
 - `cache_clear_lock_failure_report_names_the_file_the_cost_and_the_still_clear` (in `src/settings/cache/tests.rs`)

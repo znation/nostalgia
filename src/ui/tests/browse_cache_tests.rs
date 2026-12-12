@@ -102,6 +102,7 @@ fn a_sign_in_flow_drops_the_previous_accounts_cached_rows() {
     );
 
     let _ = update(&mut player, Message::SignInAgain);
+    player.browse_cache.flush();
 
     assert_eq!(
         player
@@ -141,6 +142,7 @@ fn a_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_rows_cached() {
     );
 
     let _ = update(&mut player, Message::SignInAgainFinished(Ok(())));
+    player.browse_cache.flush();
 
     assert_eq!(
         player
@@ -200,6 +202,7 @@ fn a_browse_reply_that_started_before_a_re_sign_in_cannot_write_its_rows_after_i
         .seed_session("ey2.dev.ey", "ey2.user.ey")
         .unwrap();
     let _ = update(&mut player, Message::SignInAgainFinished(Ok(())));
+    player.browse_cache.flush();
 
     // The old account's Albums reply lands after the flow finished. It must
     // neither show its rows nor put them back in the cache.
