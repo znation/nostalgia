@@ -2333,6 +2333,55 @@ scope_column_for, peak_marker_color}`;
 - `options_visualization_window_row_opens_and_closes_the_window` (in `src/ui/tests/options_menu_tests.rs`)
 - `visualization_window_label_mirrors_the_window_state` (in `src/ui/views/options.rs`)
 - `options_rows_map_to_mouse_messages_in_draw_order` (in `src/ui/message/options/tests.rs`)
+## Window docking
+
+**Guarantee.** The playlist editor and windowed visualization windows dock to the main window when
+the user drags one against it:
+
+- `handlers::window::snap_to_main` compares each axis independently: a moved window whose near edge
+  is within `WINDOW_SNAP_DISTANCE` (12 logical pixels) of the main window's opposite edge moves
+  flush to that edge, on the left, right, top, or bottom, while an axis just beyond the distance
+  keeps its coordinate. The boundary is inclusive, and the main window never moves in response.
+- `handlers::window::window_move_checked` snaps a moved playlist window by
+  `playlist_window_target_size(playlist_window_shaded, playlist_window_size)` — the saved width at
+  `views::SHADED_HEIGHT` while rolled up — and a windowed visualization window by
+  `WinampPlayer::visualization_window_size`. It reads the main window's visible size as
+  `MAIN_WINDOW_SIZE` (1024×768), or its width at `views::SHADED_HEIGHT` while the main window is
+  shaded. The snapped point is stored in that window's own position field, so the next settings
+  snapshot saves it, and `iced::window::move_to` is scheduled only when the snapped point differs
+  from the reported one. The snap task's own flush report stores the same point and schedules
+  nothing further. Main-window moves keep their existing path and move no other window, and the
+  two secondary windows never snap to each other.
+- A fullscreen visualization move is still ignored, so it is neither snapped nor saved. A launch
+  with no known main-window point leaves secondary moves unsnapped, exactly as before: the
+  `window_position` field stays `None` on Wayland and until a point is known.
+- The main window opens with `MAIN_WINDOW_SIZE` set explicitly on its `Settings`, so the snap
+  geometry is the window's real size rather than iced's undocumented default. Boot's resolved
+  window id bumps `WinampPlayer::window_position_epoch` and schedules
+  `iced::window::position(id)` mapped to `Message::MainWindowPositionResolved`; its handler adopts
+  `Some(point)` only while the epoch still matches. A main-window move bumps the epoch too, so a
+  boot reply that lands after the user moved the window is dropped instead of replacing the newer
+  point, and a `None` reply leaves the remembered point alone.
+
+**Enforced by.** `handlers::window::{snap_to_main, snap_secondary_window, window_move_checked,
+main_window_position_resolved}`; `WinampPlayer::window_position_epoch`; `MAIN_WINDOW_SIZE`,
+`WINDOW_SNAP_DISTANCE`, and the `MainWindowPositionResolved` message; `init_ui` setting the main
+window's `size`.
+
+**Pinned by.**
+
+- `snap_to_main_docks_each_side_at_the_distance_boundary` (in `src/ui/tests/window_tests.rs`)
+- `snap_to_main_leaves_a_point_just_beyond_the_distance_alone` (in `src/ui/tests/window_tests.rs`)
+- `a_near_playlist_window_docks_and_schedules_a_move` (in `src/ui/tests/window_tests.rs`)
+- `a_far_playlist_window_keeps_the_reported_point` (in `src/ui/tests/window_tests.rs`)
+- `a_shaded_playlist_window_docks_by_its_strip_height` (in `src/ui/tests/window_tests.rs`)
+- `a_shaded_main_window_is_a_14px_strip_for_docking` (in `src/ui/tests/window_tests.rs`)
+- `a_windowed_visualization_move_docks_to_the_main_window` (in `src/ui/tests/window_tests.rs`)
+- `a_fullscreen_visualization_move_is_not_snapped` (in `src/ui/tests/window_tests.rs`)
+- `window_moved_stores_the_playlist_and_main_positions_independently` (in `src/ui/tests/window_tests.rs`)
+- `main_window_position_resolved_adopts_only_the_current_epoch` (in `src/ui/tests/window_tests.rs`)
+- `window_id_resolved_queries_the_main_window_position` (in `src/ui/tests/window_tests.rs`)
+
 ## Display well
 
 **Guarantee.** The LCD's display recess and the playlist editor's well paint the base skin's

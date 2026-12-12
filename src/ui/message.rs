@@ -653,6 +653,15 @@ pub(crate) enum Message {
     // minimize, close, shade, and always-on-top — need it; until it lands (or
     // if the open fails) their window calls are no-ops.
     WindowIdResolved(Option<iced::window::Id>),
+    // The boot position query for the main window answered. `epoch` names the
+    // position generation that asked for it, so a reply that lands after a
+    // later main-window move is dropped; `None` leaves the remembered point
+    // alone. The point lets the first secondary-window drag dock even on a
+    // launch with no saved `window_position=` line.
+    MainWindowPositionResolved {
+        epoch: u64,
+        point: Option<iced::Point>,
+    },
     // The playlist editor window's `iced::window::open` task resolved. The
     // handler already stored the id when it requested the open, so this only
     // confirms it; a closed window or a different stored id (a close and

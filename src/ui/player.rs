@@ -117,6 +117,12 @@ pub(in crate::ui) struct WinampPlayer {
     /// with the settings so the next launch opens there. `None` until a move
     /// event arrives (none do on Wayland).
     pub(in crate::ui) window_position: Option<(f32, f32)>,
+    /// The generation of the main window's remembered position. The boot
+    /// position query carries the epoch current when it was issued, and a
+    /// main-window move bumps it; a query reply is applied only while its
+    /// epoch still matches, so a late boot answer cannot replace a newer
+    /// point. Not saved in settings.
+    pub(in crate::ui) window_position_epoch: u64,
     /// The playlist editor window's last screen position reported by the
     /// window system, saved and restored independently of the main window's
     /// position. `None` until a move event arrives (none do on Wayland).
@@ -903,6 +909,7 @@ impl WinampPlayer {
             visualization_fullscreen: false,
             shaded: false,
             window_position: None,
+            window_position_epoch: 0,
             playlist_window_position: None,
             visualization_window_position: None,
             remote_commands: None,

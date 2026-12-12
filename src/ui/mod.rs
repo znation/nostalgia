@@ -93,6 +93,7 @@ pub fn init_ui(
         eprintln!("{report}");
     }
     let main_window = iced::window::Settings {
+        size: handlers::window::MAIN_WINDOW_SIZE,
         decorations: false,
         resizable: false,
         position: handlers::window::launch_position(saved.window_position()),
@@ -516,6 +517,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             lookup,
         } => handlers::playback::resolve::replay_resolved(player, &track_id, generation, lookup),
         Message::WindowIdResolved(id) => handlers::window::window_id_resolved(player, id),
+        Message::MainWindowPositionResolved { epoch, point } => {
+            handlers::window::main_window_position_resolved(player, epoch, point)
+        }
         Message::WindowOpened(id) => handlers::window::window_opened(player, id),
         Message::VisualizationWindowOpened(id) => {
             handlers::window::visualization_window_opened(player, id)

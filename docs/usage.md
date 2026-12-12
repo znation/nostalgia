@@ -105,12 +105,21 @@ same run also keeps the rolled-up state, and reopening it keeps a resized window
 bottom-right corner carries the base skin's diagonal resize grip: drag it to make the window
 larger, never smaller than 550×320; the browse rows and footer reflow to fill the new size, and
 shading a wider window rolls it up to that width × 14px. Moving it leaves the main window's saved
-position alone (and vice versa). The options menu's `Visualization window: Shown/Hidden` row opens
+position alone (and vice versa). Dragging the playlist window until one of its sides comes within
+12 pixels of the main window's opposite side snaps it flush to that side, on the left, right, top,
+or bottom, and the snapped spot is the one remembered for the next launch; a rolled-up playlist
+strip docks by its 14px height and a rolled-up main window is treated as its 14px strip. The snap
+is one-way: moving the main window moves nothing else, and the playlist window never snaps to the
+visualization window. The options menu's `Visualization window: Shown/Hidden` row opens
 or closes a separate undecorated visualization window titled `NOSTALGIA VISUALIZATION` at 480×270,
 leaving the main window and its saved position alone; pressing the row again, the window's `✕`
 title-bar button, or Ctrl+Shift+E (the rebindable `visualization-window` action) closes it. The window remembers whether it was open and where it sat: the next
 launch reopens it when it was open, at its saved spot clamped on screen, and moving it leaves the
-main and playlist windows' saved positions alone (and vice versa). The window's title band is draggable to move only that window, and
+main and playlist windows' saved positions alone (and vice versa). Dragging the window until one of
+its sides comes within 12 pixels of the main window's opposite side snaps it flush to that side,
+and the snapped spot is the one remembered for the next launch; a fullscreen visualization window
+never docks. Like the playlist window, the snap is one-way and never pulls the main or playlist
+window. The window's title band is draggable to move only that window, and
 the band frames the live visualization field: the same fine analyzer the LCD draws, scaled to the
 window with its green→yellow→orange ramp and gray peak markers, or the oscilloscope waveform when
 the LCD is switched to Scope, and black while the LCD is Off. The window's bottom-right corner
