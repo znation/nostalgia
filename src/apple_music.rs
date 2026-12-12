@@ -316,6 +316,15 @@ impl AppleMusicService {
         self.reporter.report(channel, line.into());
     }
 
+    /// The stored `MusicKit` session, or the auth failure the four playlist
+    /// writes below report when the player is signed out. Keeps their refusal
+    /// to one message, so its kind and wording cannot drift between them.
+    fn signed_in_session(&self) -> Result<MusicKitSession, AppleMusicError> {
+        self.session().ok_or_else(|| {
+            AppleMusicError::new_auth("no Apple Music session is stored; sign in first")
+        })
+    }
+
     /// Creates a playlist named `name` holding `song_ids` in the signed-in
     /// user's Apple Music library — the create half of the service's writes —
     /// and returns the created playlist's id.
@@ -338,11 +347,7 @@ impl AppleMusicService {
         name: &str,
         song_ids: &[String],
     ) -> Result<String, AppleMusicError> {
-        let Some(session) = self.session() else {
-            return Err(AppleMusicError::new_auth(
-                "no Apple Music session is stored; sign in first",
-            ));
-        };
+        let session = self.signed_in_session()?;
         let rest = Arc::clone(&self.rest);
         let name = name.to_string();
         let song_ids = song_ids.to_vec();
@@ -364,11 +369,7 @@ impl AppleMusicService {
     /// delete request fails (including the `Auth` kind), or when the transport
     /// reports a failure.
     pub async fn delete_playlist(&self, playlist_id: &str) -> Result<(), AppleMusicError> {
-        let Some(session) = self.session() else {
-            return Err(AppleMusicError::new_auth(
-                "no Apple Music session is stored; sign in first",
-            ));
-        };
+        let session = self.signed_in_session()?;
         let rest = Arc::clone(&self.rest);
         let playlist_id = playlist_id.to_string();
         threads::off_thread(move || rest.delete_playlist(&session, &playlist_id)).await
@@ -394,11 +395,7 @@ impl AppleMusicService {
         playlist_id: &str,
         song_ids: &[String],
     ) -> Result<(), AppleMusicError> {
-        let Some(session) = self.session() else {
-            return Err(AppleMusicError::new_auth(
-                "no Apple Music session is stored; sign in first",
-            ));
-        };
+        let session = self.signed_in_session()?;
         let rest = Arc::clone(&self.rest);
         let playlist_id = playlist_id.to_string();
         let song_ids = song_ids.to_vec();
@@ -425,11 +422,7 @@ impl AppleMusicService {
         playlist_id: &str,
         name: &str,
     ) -> Result<(), AppleMusicError> {
-        let Some(session) = self.session() else {
-            return Err(AppleMusicError::new_auth(
-                "no Apple Music session is stored; sign in first",
-            ));
-        };
+        let session = self.signed_in_session()?;
         let rest = Arc::clone(&self.rest);
         let playlist_id = playlist_id.to_string();
         let name = name.to_string();
