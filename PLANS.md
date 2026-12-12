@@ -26,6 +26,83 @@ together was one run's worth of re-derived assertions too many). They cross-refe
 parts 2–4 each scope whole controls — a control's face, size and glyphs never land in
 different parts, so nothing is left half-converted between merges.
 
+### Reorder the selected browse row from its context menu (planned 2026-12-11 by the plan role)
+
+**Goal.** The browse context menu can Open a row, queue it, remove it, save it, and sort or reload
+the list, but the four row moves already reachable from Alt+Up, Alt+Down, Alt+Shift+Up,
+Alt+Shift+Down, and the remote `move-row-*` commands have no menu row. Add `Move row up`, `Move
+row down`, `Move row to top`, and `Move row to bottom` for the selected row, publishing the
+existing `Message::MoveSelectedRow*` values so a menu press behaves exactly like the chord and the
+remote command. No new message, handler, setting, or persisted state is added.
+
+**Approach.**
+
+- `src/ui/handlers/browse/context.rs`: add `RowMoveActions { can_move_up, can_move_down,
+  can_move_to_top, can_move_to_bottom }` and a pure `row_move_actions(player: &WinampPlayer) ->
+  Option<RowMoveActions>`. It returns `None` when the showing list is loading or failed or has no
+  selected row; otherwise it reads that list's selected index and row count and sets `can_move_up
+  = index > 0`, `can_move_down = index + 1 < len`, `can_move_to_top = index > 1`, and
+  `can_move_to_bottom = index + 2 < len` — a to-edge row is omitted when it would travel only the
+  same one place `Move row up`/`Move row down` already covers. Implement the read through a
+  `row_move_actions_for<T>(list: &BrowseList<T>)` helper beside `showing_list`'s view-to-list
+  match, so no list is cloned. Change `context_rows_for` to take `row_move:
+  Option<RowMoveActions>` and push the true rows between `Add to list` and `Sort`: `Move row up`,
+  `Move row down`, `Move row to top`, `Move row to bottom`. Map them in `browse_context_action` to
+  `Message::MoveSelectedRowUp`, `Message::MoveSelectedRowDown`,
+  `Message::MoveSelectedRowToTop`, and `Message::MoveSelectedRowToBottom`.
+- `src/ui/message/context.rs`: add `BrowseContextAction::MoveRowUp`, `MoveRowDown`, `MoveRowToTop`,
+  and `MoveRowToBottom`, each documented as publishing its existing message. Extend the enum's
+  doc comment to name the row moves.
+- `src/ui/views/browse_context.rs`: take the new `row_move` argument, pass it to
+  `context_rows_for`, and update the function doc to name the four rows.
+- `src/ui/screen/overlay.rs`: when the browse context menu is open, pass
+  `context::row_move_actions(player)` unless `selected_saved_list` names a saved-list sentinel; a
+  sentinel row keeps only its persistent `Move list up`/`Move list down` rows, so the two order
+  vocabularies never appear together. Pass the result through
+  `views::view_browse_context_overlay`.
+- Tests. `src/ui/tests/browse_context_tests.rs`: extend
+  `context_rows_for_lists_each_levels_actions` for the four rows and add
+  `row_move_rows_follow_the_selection_and_edges`: on a five-row list the middle row offers all
+  four, the first row offers only down and to bottom, the second row offers up, down, and to
+  bottom, the last row offers only up and to top; no selection, a loading list, and a failed list
+  offer none; a saved-list sentinel passes `None` and draws none. Add
+  `choosing_a_move_row_moves_the_selected_row_like_the_chord`: select a row, dispatch each new
+  `BrowseContextAction` through the menu, and assert the row order, selection, and epoch match the
+  corresponding `Message::MoveSelectedRow*`, with the view, search, other lists, current track, and
+  settings unchanged. `src/ui/views/tests/browse_context.rs`: update the expected label lists for
+  every level and add a layout test that lays the menu out at 1024×768 and asserts every action
+  label through `Close` draws with nonzero height inside the window.
+- Docs. `docs/usage.md`'s context-menu paragraph gains the four rows: one-place or
+  to-edge moves of the selected row, each drawn only when it would change the order, behaving
+  exactly like the Alt chords; a saved list's row keeps its `Move list up`/`Move list down` rows
+  and draws none of them. `docs/invariants.md` `## Browse row context menu` records the rows, the
+  new action variants, `RowMoveActions`/`row_move_actions`, the saved-list suppression, and the new
+  test names under **Pinned by**; `## Browse row order`'s **Enforced by** names the context-menu
+  route beside the four messages.
+
+**Files touched.** `src/ui/handlers/browse/context.rs`, `src/ui/message/context.rs`,
+`src/ui/views/browse_context.rs`, `src/ui/screen/overlay.rs`,
+`src/ui/tests/browse_context_tests.rs`, `src/ui/views/tests/browse_context.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- Right-clicking a row (or Shift+F10 with a row selected) draws `Move row up`, `Move row down`,
+  `Move row to top`, and `Move row to bottom` between `Add to list` and `Sort` only when the
+  matching move would change the row order, and choosing one moves the selected row exactly like
+  its Alt chord: one-shot, local to the showing list, row still selected and revealed, epoch
+  bumped, with the view, search, other lists, playback, and settings unchanged.
+- On a five-row list, the first row offers down and to bottom but not up or to top, the second row
+  offers up, down, and to bottom but not to top, the middle row offers all four, and the last row
+  offers up and to top but not down or to bottom; a no-selection, loading, or failed list offers
+  none.
+- A saved-list sentinel row on the Playlists level still draws only `Rename list`, `Move list up`,
+  `Move list down`, and `Delete list` for its list actions; a library playlist row and every other
+  level draw the generic row moves where applicable.
+- `docs/usage.md` describes the rows, the `## Browse row context menu` and `## Browse row order`
+  invariants name the route and tests that exist, every menu label fits the 1024×768 window, and
+  `make check` passes.
+
 ## Done
 
 ### Vendor and register the pixel faces the chrome's text will render in (part 1/4 of the pixel-font split) (planned 2026-10-30 by the plan role) — done 2026-10-30 by the feature role
