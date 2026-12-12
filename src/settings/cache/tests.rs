@@ -149,6 +149,97 @@ fn writing_one_level_preserves_the_others() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
+// A browse level is fetched again on every navigation, and the library
+// usually answers with the rows the cache already holds. Rewriting the whole
+// file (and syncing it) for that answer made a warm cache pay the file's
+// size on iced's update thread; an unchanged level must leave the file alone.
+#[test]
+fn an_unchanged_level_does_not_rewrite_the_cache() {
+    let root = scratch_dir("unchanged-level");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+
+    let before = write_count();
+    cache.write_level(LEVEL_ARTISTS, &artists());
+    assert_eq!(
+        write_count() - before,
+        1,
+        "the first write publishes the level"
+    );
+
+    cache.write_level(LEVEL_ARTISTS, &artists());
+    assert_eq!(
+        write_count() - before,
+        1,
+        "rows the file already holds must not rewrite it"
+    );
+
+    let mut renamed = sample_artist();
+    renamed.name = "Another Artist".to_string();
+    cache.write_level(LEVEL_ARTISTS, &[renamed]);
+    assert_eq!(
+        write_count() - before,
+        2,
+        "changed rows must still be published"
+    );
+
+    let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists cached");
+    assert_eq!(read.len(), 1);
+    assert_eq!(read[0].name, "Another Artist");
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// The in-memory snapshot alone cannot justify a skip: a file removed after
+// the snapshot was loaded no longer holds the level, so the next write must
+// recreate it rather than leave the cache absent.
+#[test]
+fn an_unchanged_level_is_rewritten_when_the_file_is_gone() {
+    let root = scratch_dir("unchanged-level-gone");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    cache.write_level(LEVEL_ARTISTS, &artists());
+    std::fs::remove_file(root.join(CACHE_FILE_NAME)).unwrap();
+
+    cache.write_level(LEVEL_ARTISTS, &artists());
+
+    assert!(
+        root.join(CACHE_FILE_NAME).is_file(),
+        "the level the snapshot still holds must be written back into a removed cache file"
+    );
+    let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists cached");
+    assert_eq!(read, vec![uncached_artist_count()]);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A failed write may have published part of the file or nothing; the snapshot
+// must not let the next identical write skip against text the file never took.
+#[test]
+fn a_failed_write_is_retried_for_the_same_level() {
+    let root = scratch_dir("failed-write");
+    let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
+    let attempted = std::cell::Cell::new(false);
+    cache.write_level_using(
+        LEVEL_ARTISTS,
+        &artists(),
+        MAX_CACHE_BYTES,
+        || {},
+        |_, _| {
+            attempted.set(true);
+            Err(io::Error::other("disk full"))
+        },
+    );
+    assert!(attempted.get(), "the injected write must run");
+
+    let before = write_count();
+    cache.write_level(LEVEL_ARTISTS, &artists());
+    assert_eq!(
+        write_count() - before,
+        1,
+        "the level the failed write never published must be written again"
+    );
+    let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists cached");
+    assert_eq!(read, vec![uncached_artist_count()]);
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
 // Every write used to read and re-serialize the whole file, so a small
 // level update paid for every other level's rows. The cache keeps the
 // serialized levels from its first write: deleting the file in between

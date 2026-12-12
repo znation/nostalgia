@@ -381,8 +381,9 @@ navigation shows the previous level's rows" in `BUGS-FIXED.md`.
 
 ## Offline browse cache
 
-**Guarantee.** Every successful `*Loaded` browse fetch writes that level's rows to the offline
-browse cache beside the settings file (`browse-cache.json`, derived from the resolved settings
+**Guarantee.** Every successful `*Loaded` browse fetch stores that level's rows in the offline
+browse cache beside the settings file (a fetch whose rows the file already holds leaves the file
+untouched, since it already carries them) (`browse-cache.json`, derived from the resolved settings
 path, moved by `NOSTALGIA_SETTINGS_PATH`, and skipped entirely when no settings path resolves —
 like the settings writer). When a level's `*LoadFailed` fetch arrives and the cache holds
 non-empty rows for that level, the failure handler serves those rows through the level's ordinary
@@ -398,7 +399,11 @@ write the cache before the first save runs. Each write re-serializes only the le
 the first write on a cache reads the file once into an in-memory snapshot of the other levels,
 and later writes splice those untouched texts back in, so a
 one-row level update on a large library does not pay for every other level's rows on the update
-thread. The snapshot records the file's stamp (length, modification time, and, on Unix, inode,
+thread. A write whose level's serialized rows already match the text the file holds, while the
+file still carries the snapshot's stamp, skips the rewrite and its syncs entirely — the common
+case for a re-fetched browse level — so a warm cache does not rewrite the whole file for an
+unchanged answer. A write that fails drops the snapshot, so the next write re-reads the file
+instead of skipping against text the file never took. The snapshot records the file's stamp (length, modification time, and, on Unix, inode,
 which each atomic write's rename changes); if the file is present with another stamp before a
 write, another process rewrote the cache (a second player keeps running when its remote-control
 socket fails to bind) and the snapshot is re-read first, so that process's levels are kept. On
@@ -482,6 +487,9 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `cache_write_failure_report_names_the_level_the_error_and_the_loss` (in `src/settings/cache/tests.rs`)
 - `writing_one_level_preserves_the_others` (in `src/settings/cache/tests.rs`)
 - `a_later_write_keeps_the_levels_an_earlier_write_stored` (in `src/settings/cache/tests.rs`)
+- `an_unchanged_level_does_not_rewrite_the_cache` (in `src/settings/cache/tests.rs`)
+- `an_unchanged_level_is_rewritten_when_the_file_is_gone` (in `src/settings/cache/tests.rs`)
+- `a_failed_write_is_retried_for_the_same_level` (in `src/settings/cache/tests.rs`)
 - `a_write_after_another_cache_rewrote_the_file_keeps_its_levels` (in `src/settings/cache/tests.rs`)
 - `a_write_racing_another_cache_keeps_both_levels` (in `src/settings/cache/tests.rs`)
 - `a_disabled_cache_reads_and_writes_nothing` (in `src/settings/cache/tests.rs`)

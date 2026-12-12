@@ -63,6 +63,19 @@ pub const LEVEL_YEARS: &str = "years";
 /// The Composers level's key.
 pub const LEVEL_COMPOSERS: &str = "composers";
 
+// Counts the cache file writes the current test thread attempts, so a test
+// can prove an unchanged level skips the rewrite.
+#[cfg(test)]
+thread_local! {
+    static WRITE_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many cache file writes the current test thread has attempted. Test-only.
+#[cfg(test)]
+fn write_count() -> usize {
+    WRITE_COUNT.with(std::cell::Cell::get)
+}
+
 /// One JSON file holding every browse level's last successful fetch, with the
 /// serialized levels kept in memory after the first write.
 ///
@@ -202,6 +215,20 @@ impl BrowseCache {
         cap: u64,
         after_snapshot: impl FnOnce(),
     ) {
+        self.write_level_using(level, rows, cap, after_snapshot, write_atomically);
+    }
+
+    /// [`Self::write_level_within`] with the file write injected, so a test
+    /// can drive a failed write without making the filesystem refuse one.
+    /// Production passes [`write_atomically`].
+    fn write_level_using<T: Serialize>(
+        &self,
+        level: &str,
+        rows: &[T],
+        cap: u64,
+        after_snapshot: impl FnOnce(),
+        write: impl FnOnce(&Path, &str) -> io::Result<()>,
+    ) {
         let Some(path) = &self.path else { return };
         let rows = match serde_json::to_string(rows) {
             Ok(rows) => rows,
@@ -225,11 +252,29 @@ impl BrowseCache {
                 return;
             }
         };
-        let mut levels = self.loaded_levels();
-        let Some(levels) = levels.as_mut() else {
+        let mut levels_guard = self.loaded_levels();
+        let Some(levels) = levels_guard.as_mut() else {
             return;
         };
         after_snapshot();
+        // The file already holds exactly this level's rows and is still the
+        // file this snapshot came from, so the write would publish the bytes
+        // it already has: skip assembling the whole file and rewriting (and
+        // syncing) it on the update thread. A browse level is fetched again on
+        // every navigation, and the library usually answers with the rows the
+        // cache already holds, so this is the common case; the stamp keeps the
+        // skip honest when another process rewrote or removed the file since
+        // the snapshot was taken (`loaded_levels` already reloaded a rewrite,
+        // and a removed file fails the stamp check below).
+        if levels.file.is_some()
+            && self.file_stamp() == levels.file
+            && levels
+                .texts
+                .get(level)
+                .is_some_and(|stored| stored == &rows)
+        {
+            return;
+        }
         let previous = levels.texts.insert(level.to_string(), rows);
         let text = levels_text(&levels.texts);
         // The reader refuses a file over `MAX_CACHE_BYTES`, so publishing one
@@ -252,13 +297,23 @@ impl BrowseCache {
             );
             return;
         }
-        if let Err(error) = write_atomically(path, &text) {
-            eprintln!("{}", cache_write_failure_report(path, level, &error));
+        #[cfg(test)]
+        WRITE_COUNT.with(|count| count.set(count.get() + 1));
+        match write(path, &text) {
+            // The write may have failed after publishing the file (the
+            // directory sync is the last step), so stamp whatever is there now
+            // rather than assuming the old stamp still names it.
+            Ok(()) => levels.file = self.file_stamp(),
+            Err(error) => {
+                eprintln!("{}", cache_write_failure_report(path, level, &error));
+                // The snapshot no longer describes a file this process
+                // published — the failed write may have published nothing or
+                // only part of the file — so drop it and let the next write
+                // re-read the file instead of skipping against text the cache
+                // never stored.
+                *levels_guard = None;
+            }
         }
-        // The write may have failed after publishing the file (the
-        // directory sync is the last step), so stamp whatever is there now
-        // rather than assuming the old stamp still names it.
-        levels.file = self.file_stamp();
     }
 
     /// The cache's serialized levels, reading and parsing the file on the
