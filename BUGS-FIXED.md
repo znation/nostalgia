@@ -5,6 +5,45 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### A `SetDevice` whose named output-device open wedges leaves the audio worker stuck (found by the robustness role 2026-12-12) — fixed 2026-12-12 by the bugfix role
+
+**Symptom.** Picking a device in Preferences (or applying a saved `audio_device=`) can block
+`open_named_device` in the platform audio daemon. The caller times out after
+`DEVICE_OPEN_TIMEOUT` (5s), but the worker thread is still inside the open, so every later Play,
+Stop, Pause, volume change, and playback query queues behind it and never runs for the rest of the
+session. The same worker implements the bounded device listing, which now runs on a helper thread;
+the named-open path does not have that escape because the opened `MixerDeviceSink` owns a platform
+stream and is not portable to move off the worker.
+
+**Reproduce.** Make the player's device factory block forever for a named device (or point it at a
+wedged audio daemon), send `Command::SetDevice("Speakers", reply)`, then send
+`Command::Play("…")` and `Command::Position(reply)`. The SetDevice caller observes its timeout,
+but the Play and Position commands never reach a reply because `serve_commands` is still inside
+the device open.
+
+**Cause.** `serve_commands` calls `super::device::open_named_device(name)` directly in
+the single command loop. `RodioOutput::set_output_device` bounds only its own channel wait, not the
+worker's call, so a hung open has no cancellation and no way to return control to the loop.
+
+**Fix.** `open_default_device` and `open_named_device` now run the blocking platform call on a
+named helper thread (`nostalgia-device-open`) through `open_device_within`, which waits at most
+`DEVICE_OPEN_TIMEOUT` and otherwise reports `device_open_timeout_error` — naming the picked device
+or the host default — so the worker treats it as a refused open and leaves the current device
+playing. A refused spawn or a helper that ends without a result is reported as an open failure
+rather than falling back to the calling thread. `serve_commands` is therefore never inside the
+open: a wedged daemon costs the loop one bound, and the Play, Stop, pause, gain, and query commands
+queued behind it then run. The entry's premise that the sink cannot leave the worker does not hold
+on this target: `MixerDeviceSink` is `Send` here (cpal's ALSA stream asserts `Send` and `Sync`), so
+the opened sink returns to the worker over the channel; a sink opened late by an abandoned helper
+is dropped on that helper instead of being installed after the caller was told the open timed out.
+`docs/invariants.md`'s Output device guarantee, Enforced by, and Pinned by name the bound and its
+tests.
+
+**Validation gap:** no-fake — confirming the wedge needed an injected hanging open, a seam that did
+not exist because the production opener called the platform directly; the new `open_device_within`
+spawn/bound injection supplies it, and with the bound reverted to a direct call the same test fails
+at the SetDevice reply in 0.2 s.
+
 ### `settings::cache::tests::a_write_racing_another_cache_keeps_both_levels` can fail under full-suite load when the racing writer's cache-lock wait expires (found by the ci role 2026-12-12) — fixed 2026-12-12 by the bugfix role
 
 **Symptom.** Running the full test suite, the test panicked at `src/settings/cache/tests.rs:383` with

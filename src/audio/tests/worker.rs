@@ -1468,3 +1468,121 @@ fn a_hung_device_enumeration_does_not_wedge_the_worker() {
         "a command behind a hung enumeration must still be answered"
     );
 }
+
+// The named-device open talks to the same platform daemon as the enumeration,
+// and an open that wedges would strand the single worker thread: every later
+// Play, Stop, Pause, gain change, and query would queue behind it for the rest
+// of the session. Production runs the open through `open_device_within` on a
+// helper thread under the caller's bound; here a factory stands in for that
+// production path with the platform call replaced by a hang. The SetDevice
+// reply must name the timeout, and the commands queued behind it must still
+// run: the Play installs a player, so the Position after it answers from that
+// player instead of `None`.
+#[test]
+fn a_hung_device_open_does_not_wedge_the_worker() {
+    let (sender, receiver) = mpsc::channel();
+    let fetched: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
+    let create_player = |name: Option<&str>| -> Result<RecordingPlayer, String> {
+        let Some(name) = name else {
+            return Ok(RecordingPlayer::default());
+        };
+        super::super::player::device::open_device_within(
+            Duration::from_millis(20),
+            Some(name),
+            || {
+                std::thread::sleep(Duration::from_millis(200));
+                Ok("sink".to_string())
+            },
+            |work| {
+                std::thread::Builder::new()
+                    .name("nostalgia-device-open-test".to_string())
+                    .spawn(work)
+                    .map(|_| ())
+            },
+        )?;
+        Err("the hung open should have reported its timeout".to_string())
+    };
+    let seen = Arc::clone(&fetched);
+    let fetch = move |url: &str| -> Result<(), AppleMusicError> {
+        seen.lock().unwrap().push(url.to_string());
+        Ok(())
+    };
+    let (device_reply, device_replies) = mpsc::channel();
+    let (position_reply, position_replies) = mpsc::channel();
+
+    sender
+        .send(Command::SetDevice("Speakers".to_string(), device_reply))
+        .unwrap();
+    sender.send(Command::Play("first".to_string())).unwrap();
+    sender.send(Command::Position(position_reply)).unwrap();
+    drop(sender);
+    run_commands_with(receiver, create_player, fetch, || Ok(Vec::new()));
+
+    assert_eq!(
+        device_replies.recv().unwrap(),
+        Err("opening output device \"Speakers\" timed out after 20ms".to_string())
+    );
+    assert_eq!(
+        fetched.lock().unwrap().clone(),
+        vec!["first".to_string()],
+        "the Play behind the hung open must still run"
+    );
+    assert_eq!(
+        position_replies.recv().unwrap(),
+        Some(Duration::from_secs(42)),
+        "the query behind the hung open must be answered from the installed player"
+    );
+}
+
+// An open its helper answers within the bound returns the opened value
+// unchanged, so the worker installs the real sink the platform opened.
+#[test]
+fn a_device_open_answered_in_time_reports_what_it_opened() {
+    let opened = super::super::player::device::open_device_within(
+        Duration::from_secs(5),
+        Some("Speakers"),
+        || Ok("sink".to_string()),
+        |work| {
+            std::thread::Builder::new()
+                .name("nostalgia-device-open-test".to_string())
+                .spawn(work)
+                .map(|_| ())
+        },
+    );
+
+    assert_eq!(opened, Ok("sink".to_string()));
+}
+
+// A helper that cannot start is reported as the open's failure rather than
+// falling back to running the unbounded platform call on the worker.
+#[test]
+fn a_device_open_whose_helper_cannot_start_reports_the_spawn_error() {
+    let opened = super::super::player::device::open_device_within(
+        Duration::from_secs(5),
+        Some("Speakers"),
+        || Ok("sink".to_string()),
+        |_work| Err(std::io::Error::other("no threads")),
+    );
+
+    assert_eq!(
+        opened,
+        Err("starting the output-device open thread failed: no threads".to_string())
+    );
+}
+
+// The timeout error names the picked device, or the host default when the
+// command picked none, so the Preferences row and the log say which open
+// missed its bound.
+#[test]
+fn a_device_open_timeout_error_names_the_device_or_the_default() {
+    let bound = Duration::from_millis(20);
+
+    assert_eq!(
+        super::super::player::device::device_open_timeout_error(Some("Speakers"), bound),
+        "opening output device \"Speakers\" timed out after 20ms"
+    );
+    assert_eq!(
+        super::super::player::device::device_open_timeout_error(None, bound),
+        "opening the default output device timed out after 20ms"
+    );
+}

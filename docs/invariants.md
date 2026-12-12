@@ -7162,7 +7162,15 @@ returns the refusal rather than the queued send. The wait is bounded by
 `DEVICE_OPEN_TIMEOUT`, so an unanswered command reports a timeout rather than blocking. The
 timeout's kind is `AppleMusicErrorKind::Timeout`, distinct from the plain refusal kind, because a
 timeout does not prove the device was refused: the command may still be queued behind a preview
-download. The default-device open that misses its startup bound carries the same kind. A refused
+download. The default-device open that misses its startup bound carries the same kind. The open
+itself — the default device or the picked name — runs on its own named helper thread under
+`DEVICE_OPEN_TIMEOUT`, so a wedged audio daemon cannot leave the single worker thread inside it
+with every later Play, Stop, Pause, gain change, and query queued behind it; on the bound the
+helper is abandoned (it exits when the platform call finally returns, and a sink that call opened
+is dropped on the helper rather than installed late) and the open reports
+`device_open_timeout_error`, which names the picked device or the host default, leaving the
+current device playing as a refused open does. A refused helper spawn or one that ends without a
+result is reported as an open failure rather than falling back to the calling thread. A refused
 device logs
 `set_device_failure_report(name, error)` and leaves the current player sounding; picking the
 current device answers `Ok` and changes nothing. A startup device open that fails for any cause
@@ -7209,7 +7217,8 @@ settings codec writes `audio_device=<name>` only when the value is set and reads
 with `non_empty`.
 
 **Enforced by.** `audio::player::device::{output_device_names, output_device_names_within,
-open_default_device, open_named_device, set_device_failure_report}`, `audio::player::worker::{
+open_default_device, open_named_device, open_device_within, device_open_timeout_error,
+set_device_failure_report}`, `audio::player::worker::{
 Command::OutputDevices, Command::SetDevice}` and the device/current-URL state in
 `serve_commands`/`serve_commands_with`; `AudioOutput::
 {output_devices, set_output_device}` and its `RodioOutput` forwarding in `src/audio/player.rs`,
@@ -7232,6 +7241,10 @@ preferences_devices_settled, preferences_device_picked, preferences_device_settl
 - `the_startup_fallback_report_names_the_cause_silence_and_restart` (in `src/audio/tests/rodio_output.rs`)
 - `silent_output_refuses_a_device_switch_it_cannot_make` (in `src/audio/tests/rodio_output.rs`)
 - `rodio_output_bounds_a_device_switch_that_is_never_answered` (in `src/audio/tests/rodio_output.rs`)
+- `a_hung_device_open_does_not_wedge_the_worker` (in `src/audio/tests/worker.rs`)
+- `a_device_open_answered_in_time_reports_what_it_opened` (in `src/audio/tests/worker.rs`)
+- `a_device_open_whose_helper_cannot_start_reports_the_spawn_error` (in `src/audio/tests/worker.rs`)
+- `a_device_open_timeout_error_names_the_device_or_the_default` (in `src/audio/tests/worker.rs`)
 - `a_device_open_that_never_reports_is_bounded_by_the_timeout` (in `src/audio/tests/rodio_output.rs`)
 - `an_output_device_query_timeout_names_its_bound_and_kind` (in `src/audio/tests/rodio_output.rs`)
 - `the_worker_reports_the_device_list_its_enumeration_returns` (in `src/audio/tests/worker.rs`)
