@@ -356,6 +356,31 @@ fn view_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliActio
     extra_or(flag, args, CliAction::Remote(Command::View(name)))
 }
 
+/// Takes a remote command's free-text argument and applies the rule shared by
+/// `--play-url`, `--open-list`, `--eq-preset`, `--search`, and
+/// `--catalog-search`: lossily render the next argument, trim its surrounding
+/// whitespace, and refuse a blank or control-character-bearing value.
+///
+/// The trim matches the socket parser and the receiving handlers, so a padded
+/// value is echoed back as the same text that is acted on, while refusing a
+/// control character keeps the one-command-per-line wire from carrying an
+/// embedded newline. `Ok` is the trimmed value; `Err(Some(value))` is the
+/// argument exactly as typed, for the caller's `Debug`-escaped refusal, and
+/// `Err(None)` means the flag ended the line.
+fn trimmed_remote_argument(
+    args: &mut impl Iterator<Item = OsString>,
+) -> Result<String, Option<String>> {
+    let Some(value) = args.next() else {
+        return Err(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let trimmed = value.trim();
+    if trimmed.is_empty() || trimmed.chars().any(char::is_control) {
+        return Err(Some(value));
+    }
+    Ok(trimmed.to_string())
+}
+
 /// Parses `--play-url` and the argument after it: a non-blank value is a
 /// [`CliAction::Remote`] play-url command carrying the URL with its surrounding
 /// whitespace trimmed, a missing, whitespace-only, or control-character-bearing
@@ -368,19 +393,11 @@ fn view_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliActio
 /// command per line, so an embedded newline would play only the part before it
 /// while the client called the reply a refusal.
 fn play_url_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::PlayUrlArgument(None);
+    let url = match trimmed_remote_argument(&mut args) {
+        Ok(url) => url,
+        Err(value) => return CliAction::PlayUrlArgument(value),
     };
-    let value = value.to_string_lossy().into_owned();
-    let url = value.trim();
-    if url.is_empty() || url.chars().any(char::is_control) {
-        return CliAction::PlayUrlArgument(Some(value));
-    }
-    extra_or(
-        flag,
-        args,
-        CliAction::Remote(Command::PlayUrl(url.to_string())),
-    )
+    extra_or(flag, args, CliAction::Remote(Command::PlayUrl(url)))
 }
 
 /// Parses `--open-list` and the argument after it: a non-blank value with no
@@ -392,19 +409,11 @@ fn play_url_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliA
 /// parser and the saved-list lookup, both of which trim, so the listener's
 /// `ok` echo names the same name the client sent.
 fn open_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::OpenListArgument(None);
+    let name = match trimmed_remote_argument(&mut args) {
+        Ok(name) => name,
+        Err(value) => return CliAction::OpenListArgument(value),
     };
-    let value = value.to_string_lossy().into_owned();
-    let name = value.trim();
-    if name.is_empty() || name.chars().any(char::is_control) {
-        return CliAction::OpenListArgument(Some(value));
-    }
-    extra_or(
-        flag,
-        args,
-        CliAction::Remote(Command::OpenList(name.to_string())),
-    )
+    extra_or(flag, args, CliAction::Remote(Command::OpenList(name)))
 }
 
 /// Parses `--add-to-list` and the argument after it: a non-blank value with no
@@ -456,19 +465,11 @@ fn rename_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> C
 /// of control characters, and it rides the wire as the `eq-preset` command's
 /// whole remainder, so the listener's `ok` echo names the same preset.
 fn eq_preset_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::EqPresetArgument(None);
+    let name = match trimmed_remote_argument(&mut args) {
+        Ok(name) => name,
+        Err(value) => return CliAction::EqPresetArgument(value),
     };
-    let value = value.to_string_lossy().into_owned();
-    let name = value.trim();
-    if name.is_empty() || name.chars().any(char::is_control) {
-        return CliAction::EqPresetArgument(Some(value));
-    }
-    extra_or(
-        flag,
-        args,
-        CliAction::Remote(Command::EqPreset(name.to_string())),
-    )
+    extra_or(flag, args, CliAction::Remote(Command::EqPreset(name)))
 }
 /// Parses `--search` and `--catalog-search` and the argument after each: a
 /// non-blank value with no control character is a [`CliAction::Remote`]
@@ -479,24 +480,19 @@ fn eq_preset_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> Cli
 /// check match the socket parser and the search handlers, both of which trim,
 /// so the listener's `ok` echo names the query the client sent.
 fn search_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
-    let Some(value) = args.next() else {
-        return CliAction::SearchArgument {
-            flag: flag.to_string(),
-            value: None,
-        };
+    let query = match trimmed_remote_argument(&mut args) {
+        Ok(query) => query,
+        Err(value) => {
+            return CliAction::SearchArgument {
+                flag: flag.to_string(),
+                value,
+            };
+        }
     };
-    let value = value.to_string_lossy().into_owned();
-    let query = value.trim();
-    if query.is_empty() || query.chars().any(char::is_control) {
-        return CliAction::SearchArgument {
-            flag: flag.to_string(),
-            value: Some(value),
-        };
-    }
     let command = if flag == "--catalog-search" {
-        Command::CatalogSearch(query.to_string())
+        Command::CatalogSearch(query)
     } else {
-        Command::Search(query.to_string())
+        Command::Search(query)
     };
     extra_or(flag, args, CliAction::Remote(command))
 }
