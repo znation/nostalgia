@@ -1286,9 +1286,9 @@ pub(super) const ROW: f32 = views::BROWSE_ROW_HEIGHT;
 pub(super) const PAD: f32 = views::BROWSE_LIST_PADDING;
 
 /// A minimal [`Artist`] fixture: the name is also its id, and the album count
-/// is empty, which is all the row-move and selection-step fixtures need. The
-/// two move test files shared byte-identical copies of this builder, so it
-/// lives here once.
+/// is empty, which is all the row-move, selection-step, shuffle, and reverse
+/// fixtures need. The move and ordering test files shared byte-identical copies
+/// of this builder, so it lives here once.
 pub(super) fn artist(name: &str) -> Artist {
     Artist {
         id: name.to_string(),

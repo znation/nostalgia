@@ -1,14 +1,6 @@
 use super::browse::ordering::shuffled_order;
 use super::*;
 
-fn artist(name: &str) -> Artist {
-    Artist {
-        id: name.to_string(),
-        name: name.to_string(),
-        album_count: 0,
-    }
-}
-
 fn album(id: &str) -> Album {
     Album {
         id: id.to_string(),

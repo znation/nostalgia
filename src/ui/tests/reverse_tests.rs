@@ -4,14 +4,6 @@ fn song_ids(list: &[Song]) -> Vec<&str> {
     list.iter().map(|song| song.id.as_str()).collect()
 }
 
-fn artist(name: &str) -> Artist {
-    Artist {
-        id: name.to_string(),
-        name: name.to_string(),
-        album_count: 0,
-    }
-}
-
 fn album(id: &str) -> Album {
     Album {
         id: id.to_string(),
