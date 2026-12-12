@@ -113,8 +113,9 @@ pub(in crate::ui) fn row_move_actions(player: &WinampPlayer) -> Option<RowMoveAc
 /// (`save_list::can_save_showing_list`) on all three song levels, so a menu
 /// row is never drawn where its message would be a no-op. When `saved_lists_exist`
 /// says at least one saved list exists, `Add to list` follows it on those same
-/// song levels; with no saved list the append has nowhere to go, so the row is
-/// absent. On those same song levels `Play next` follows `File info`, labelled
+/// song levels, and `Add all to list` follows `Add to list`; with no saved list
+/// the append has nowhere to go, so both rows are absent. On those same song
+/// levels `Play next` follows `File info`, labelled
 /// `Cancel play next` when `queued_here` says the selected row is already the
 /// pending queue's row, so that row toggles the queue off. The Playlists
 /// level, when `saved_list` names a saved list's sentinel row, adds
@@ -123,7 +124,7 @@ pub(in crate::ui) fn row_move_actions(player: &WinampPlayer) -> Option<RowMoveAc
 /// according to its flags; a library playlist row never draws any of them,
 /// because the library integration is read-only. The selected row's
 /// `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom`
-/// follow `Add to list` and precede `Sort` when `row_move` offers them; the
+/// follow `Add all to list` and precede `Sort` when `row_move` offers them; the
 /// caller passes `None` for a saved-list sentinel row, so its persistent
 /// `Move list up`/`Move list down` rows never share the menu with the generic
 /// row moves. Pure, and shared with the view, so the panel draws exactly the
@@ -179,6 +180,10 @@ pub(in crate::ui) fn context_rows_for(
             rows.push(BrowseContextRow {
                 label: "Add to list",
                 action: BrowseContextAction::AddToList,
+            });
+            rows.push(BrowseContextRow {
+                label: "Add all to list",
+                action: BrowseContextAction::AddAllToList,
             });
         }
     }
@@ -316,6 +321,7 @@ pub(in crate::ui) fn browse_context_action(
         BrowseContextAction::Sort => Message::ToggleSortMenu,
         BrowseContextAction::SaveList => Message::ToggleSaveList,
         BrowseContextAction::AddToList => Message::AddToListSelected,
+        BrowseContextAction::AddAllToList => Message::AddAllToListSelected,
         BrowseContextAction::MoveRowUp => Message::MoveSelectedRowUp,
         BrowseContextAction::MoveRowDown => Message::MoveSelectedRowDown,
         BrowseContextAction::MoveRowToTop => Message::MoveSelectedRowToTop,

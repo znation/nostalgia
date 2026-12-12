@@ -1,7 +1,8 @@
 //! The `ADD TO LIST` panel, its Apple Music half, and the remote-control
-//! append: open the panel on the showing song level's selected row, append the
-//! captured id to the named stored list, close the panel, and add the same song
-//! to a mirrored list's remote playlist. The remote `add-to-list` command's
+//! append: open the panel on the showing song level's selected row or its whole
+//! list (`Add all to list`), append the captured ids to the named stored list,
+//! close the panel, and add the same songs to a mirrored list's remote
+//! playlist in one request. The remote `add-to-list` command's
 //! [`add_selected_to_list`] appends to a named list without opening the panel.
 //!
 //! The shared stored-list lookups live in the parent [`super`].
@@ -33,7 +34,35 @@ pub(in crate::ui) fn open_add_to_list(player: &mut WinampPlayer) -> Task<Message
     };
     player.close_transient_panels();
     player.add_to_list_open = true;
-    player.add_to_list_song = Some(id);
+    player.add_to_list_songs = vec![id];
+    player.add_to_list_name.clear();
+    player.add_to_list_note = None;
+    Task::batch([
+        iced::widget::operation::focus(ADD_TO_LIST_INPUT_ID),
+        iced::widget::operation::select_all(ADD_TO_LIST_INPUT_ID),
+    ])
+}
+
+/// The browse context menu's `Add all to list` row: open the `ADD TO LIST`
+/// panel carrying every song id the showing song level draws, in showing
+/// order, so one named list receives the whole album or list. It is a no-op
+/// unless the showing view is `Songs`, `All Songs`, or `Recently Played` and
+/// its list is loaded, failed-free, and non-empty — a loading, failed, or
+/// empty list has nothing to append. Opening closes every other transient
+/// panel, captures the ids, clears the box and note, and focuses and selects
+/// the name box exactly like the single-row opener. Returns only the
+/// focus/select task: no fetch and no Apple Music request is scheduled.
+pub(in crate::ui) fn open_add_all_to_list(player: &mut WinampPlayer) -> Task<Message> {
+    let Some(songs) = saveable_songs(player) else {
+        return Task::none();
+    };
+    if songs.loading || songs.error.is_some() || songs.items.is_empty() {
+        return Task::none();
+    }
+    let song_ids: Vec<String> = songs.items.iter().map(|song| song.id.clone()).collect();
+    player.close_transient_panels();
+    player.add_to_list_open = true;
+    player.add_to_list_songs = song_ids;
     player.add_to_list_name.clear();
     player.add_to_list_note = None;
     Task::batch([
@@ -53,27 +82,29 @@ pub(in crate::ui) fn add_to_list_name_changed(
     Task::none()
 }
 
-/// Enter or the `ADD TO LIST` panel's `Save` button: with the panel open and a
-/// captured song id, append that id to the saved list matching the trimmed
-/// typed name. The shared [`naming::checked_name`] refusals keep the panel
-/// open with their note, and a name no saved list carries shows
+/// Enter or the `ADD TO LIST` panel's `Save` button: with the panel open and at
+/// least one captured song id, append those ids to the saved list matching the
+/// trimmed typed name. The shared [`naming::checked_name`] refusals keep the
+/// panel open with their note, and a name no saved list carries shows
 /// `No such playlist`. On success the target keeps its name and stored
-/// position, its earlier ids keep their order, the new id is last (a duplicate
-/// id adds another copy, as Winamp's playlist editor does), every other saved
-/// list is untouched, and the panel closes with its state cleared. When the
-/// player is signed in and the list has a recorded Apple Music id, the same
-/// append also adds the one song to that remote playlist through
-/// [`append_into`] and returns that task; a signed-out player or an unmirrored
-/// list schedules no request. The shared persist sweep stores the changed
-/// `user_playlist=` line, and the local append and panel close are never rolled
-/// back by a failed request.
+/// position, its earlier ids keep their order, the appended ids follow in the
+/// order they were captured (a duplicate id adds another copy, as Winamp's
+/// playlist editor does), every other saved list is untouched, and the panel
+/// closes with its state cleared. When the player is signed in and the list
+/// has a recorded Apple Music id, the same append also adds the songs to that
+/// remote playlist — one request carrying every id for a bulk append, the
+/// existing one-id request for a single row — and returns that task; a
+/// signed-out player or an unmirrored list schedules no request. The shared
+/// persist sweep stores the changed `user_playlist=` line, and the local append
+/// and panel close are never rolled back by a failed request.
 pub(in crate::ui) fn add_to_list_submitted(player: &mut WinampPlayer) -> Task<Message> {
     if !player.add_to_list_open {
         return Task::none();
     }
-    let Some(song_id) = player.add_to_list_song.clone() else {
+    if player.add_to_list_songs.is_empty() {
         return Task::none();
-    };
+    }
+    let song_ids = player.add_to_list_songs.clone();
     let Some(name) =
         naming::checked_name_or_note(&player.add_to_list_name, &mut player.add_to_list_note)
     else {
@@ -84,7 +115,7 @@ pub(in crate::ui) fn add_to_list_submitted(player: &mut WinampPlayer) -> Task<Me
         player.add_to_list_note = Some(SAVE_LIST_NO_SUCH_NOTE);
         return Task::none();
     };
-    let task = append_song_at(player, index, song_id);
+    let task = append_songs_at(player, index, song_ids);
     let _ = close_add_to_list(player);
     task
 }
@@ -115,6 +146,45 @@ fn append_song_at(player: &mut WinampPlayer, index: usize, song_id: String) -> T
     }
 }
 
+/// The saved-list append a panel submit shares: push `song_ids` onto the saved
+/// list at `index` in order, keep the one-id path on [`append_song_at`], and
+/// for several ids refresh the showing Playlists sentinel row count once and,
+/// when the player is signed in and the list has a recorded Apple Music id,
+/// return one [`append_songs_into`] request carrying every id. The remote id
+/// is keyed by the list's stored name, whose casing may differ from the name a
+/// caller looked it up by. No ids, a signed-out player, or an unmirrored list
+/// schedules no request.
+fn append_songs_at(
+    player: &mut WinampPlayer,
+    index: usize,
+    song_ids: Vec<String>,
+) -> Task<Message> {
+    match song_ids.len() {
+        0 => Task::none(),
+        1 => append_song_at(player, index, song_ids[0].clone()),
+        _ => {
+            let stored_name = player.saved_playlists[index].name.clone();
+            let remote_id = player.saved_playlist_remotes.get(&stored_name).cloned();
+            player.saved_playlists[index]
+                .song_ids
+                .extend(song_ids.iter().cloned());
+            sync_saved_playlist_row_count(player, &stored_name);
+            if player.apple_music_service.session().is_some()
+                && let Some(playlist_id) = remote_id
+            {
+                append_songs_into(
+                    &player.apple_music_service,
+                    stored_name,
+                    playlist_id,
+                    song_ids,
+                )
+            } else {
+                Task::none()
+            }
+        }
+    }
+}
+
 /// A remote-control `add-to-list` command: append the showing song level's
 /// selected row id to the saved list whose stored name matches `name`
 /// ignoring ASCII case, through the same [`append_song_at`] core the `ADD TO
@@ -133,11 +203,11 @@ pub(in crate::ui) fn add_selected_to_list(player: &mut WinampPlayer, name: &str)
 }
 
 /// The `ADD TO LIST` panel's `Close` button and its backdrop: close the panel
-/// and clear its captured song, typed name, and note, so a later open starts
-/// empty.
+/// and clear its captured song ids, typed name, and note, so a later open
+/// starts empty.
 pub(in crate::ui) fn close_add_to_list(player: &mut WinampPlayer) -> Task<Message> {
     player.add_to_list_open = false;
-    player.add_to_list_song = None;
+    player.add_to_list_songs.clear();
     player.add_to_list_name.clear();
     player.add_to_list_note = None;
     Task::none()
@@ -172,6 +242,31 @@ pub(in crate::ui) fn append_into(
     )
 }
 
+/// The mirrored bulk append's Apple Music half as a task: add every `song_ids`
+/// entry to the remote playlist `playlist_id` through one
+/// [`add_playlist_tracks`](crate::apple_music::AppleMusicService::add_playlist_tracks)
+/// call and map the outcome onto [`Message::SavedListBulkAppendSynced`] carrying
+/// the saved list's stored `name` and the appended count. The local list
+/// already holds the songs and the panel is closed before this runs, so neither
+/// is rolled back by a failed request.
+pub(in crate::ui) fn append_songs_into(
+    service: &crate::apple_music::AppleMusicService,
+    name: String,
+    playlist_id: String,
+    song_ids: Vec<String>,
+) -> Task<Message> {
+    let appended = song_ids.len();
+    query_into(
+        service,
+        move |service| async move { service.add_playlist_tracks(&playlist_id, &song_ids).await },
+        move |result| Message::SavedListBulkAppendSynced {
+            name,
+            appended,
+            result,
+        },
+    )
+}
+
 /// The mirrored append settled: on `Err` log the failure through
 /// [`append_failure_report`] and replace the list's Apple Music copy through
 /// [`resync_saved_list_copy`]. The local append and panel close were committed
@@ -195,6 +290,41 @@ pub(in crate::ui) fn saved_list_append_synced(
             resync_saved_list_copy(player, name)
         }
     }
+}
+
+/// The mirrored bulk append settled: on `Err` log the failure through
+/// [`bulk_append_failure_report`] and replace the list's Apple Music copy
+/// through [`resync_saved_list_copy`] once, exactly as a failed one-id append
+/// does. The local append and panel close were committed before the request
+/// ran, so a failed addition would otherwise leave the remote copy permanently
+/// missing the songs the local list already holds. A list deleted, renamed, or
+/// emptied since the request, an unmirrored list, and a signed-out player
+/// schedule nothing, and a success changes no state and schedules nothing.
+pub(in crate::ui) fn saved_list_bulk_append_synced(
+    player: &mut WinampPlayer,
+    name: &str,
+    appended: usize,
+    result: Result<(), AppleMusicError>,
+) -> Task<Message> {
+    match result {
+        Ok(()) => Task::none(),
+        Err(err) => {
+            eprintln!("{}", bulk_append_failure_report(name, appended, &err));
+            resync_saved_list_copy(player, name)
+        }
+    }
+}
+
+/// Formats the mirrored bulk-append failure report: names the saved list, the
+/// number of appended songs, and the underlying error, the bulk twin of
+/// [`append_failure_report`]. Pure, so the contract is testable without
+/// capturing stderr.
+pub(in crate::ui) fn bulk_append_failure_report(
+    name: &str,
+    appended: usize,
+    err: &AppleMusicError,
+) -> String {
+    format!("appending {appended} songs to saved playlist {name:?} failed: {err}")
 }
 
 /// Formats the mirrored-append failure report: names the appended song, the

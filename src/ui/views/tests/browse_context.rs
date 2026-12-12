@@ -297,7 +297,12 @@ fn row_move_rows_draw_between_add_to_list_and_sort_and_fit_the_window() {
             .unwrap_or_else(|| panic!("{view:?} must draw Sort"));
         assert_eq!(first_move + move_labels.len(), sort, "{view:?}");
         if let Some(add) = labels.iter().position(|label| *label == "Add to list") {
-            assert_eq!(add + 1, first_move, "{view:?}");
+            assert_eq!(
+                labels.get(add + 1),
+                Some(&"Add all to list"),
+                "{view:?} must draw Add all to list directly after Add to list: {labels:?}"
+            );
+            assert_eq!(add + 2, first_move, "{view:?}");
         }
 
         let mut element = super::super::view_browse_context_overlay(
@@ -397,6 +402,11 @@ fn add_to_list_draws_after_save_list_only_when_saved_lists_exist() {
             Some(&"Add to list"),
             "{view:?} must draw Add to list directly after Save list: {labels:?}"
         );
+        assert_eq!(
+            labels.get(save + 2),
+            Some(&"Add all to list"),
+            "{view:?} must draw Add all to list directly after Add to list: {labels:?}"
+        );
         let mut element = context_element(&view, false, true);
         let capture = layout_capture::capture_text(&mut element, &renderer);
         let texts: Vec<&str> = capture.texts().collect();
@@ -404,6 +414,14 @@ fn add_to_list_draws_after_save_list_only_when_saved_lists_exist() {
             texts.iter().filter(|text| **text == "Add to list").count(),
             1,
             "{view:?} must draw Add to list exactly once: {texts:?}"
+        );
+        assert_eq!(
+            texts
+                .iter()
+                .filter(|text| **text == "Add all to list")
+                .count(),
+            1,
+            "{view:?} must draw Add all to list exactly once: {texts:?}"
         );
 
         // With no saved lists the append row is absent, so the menu never
@@ -413,6 +431,10 @@ fn add_to_list_draws_after_save_list_only_when_saved_lists_exist() {
         assert!(
             !capture.texts().any(|text| text == "Add to list"),
             "{view:?} must draw no Add to list row without saved lists"
+        );
+        assert!(
+            !capture.texts().any(|text| text == "Add all to list"),
+            "{view:?} must draw no Add all to list row without saved lists"
         );
     }
 
@@ -432,6 +454,10 @@ fn add_to_list_draws_after_save_list_only_when_saved_lists_exist() {
         assert!(
             !capture.texts().any(|text| text == "Add to list"),
             "{view:?} must draw no Add to list row"
+        );
+        assert!(
+            !capture.texts().any(|text| text == "Add all to list"),
+            "{view:?} must draw no Add all to list row"
         );
     }
 }

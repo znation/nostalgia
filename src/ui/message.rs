@@ -873,6 +873,13 @@ pub(crate) enum Message {
     // a no-op off those three views or with no selected row. The panel and its
     // target are layout-only and not persisted.
     AddToListSelected,
+    // The browse context menu's `Add all to list` row: opens the `ADD TO LIST`
+    // naming panel carrying every song id the showing song level draws, in
+    // showing order, so one named list receives the whole album or list. It
+    // needs no selected row, and is a no-op off `Songs`, `All Songs`, and
+    // `Recently Played` or while that list is loading, failed, or empty. The
+    // panel and its captured ids are layout-only and not persisted.
+    AddAllToListSelected,
     // The browse context menu's `Play next` row: queue the selected song row
     // on `Songs`, `All Songs`, or `Recently Played` to play on the next
     // forward step, or clear the queue when that same row is already queued.
@@ -938,6 +945,16 @@ pub(crate) enum Message {
     SavedListAppendSynced {
         name: String,
         song_id: String,
+        result: Result<(), crate::apple_music::AppleMusicError>,
+    },
+    // The settled background bulk append of `appended` songs to the saved list
+    // `name`'s mirrored Apple Music playlist. The list already holds the songs
+    // locally before this is scheduled, so success changes no state, and a
+    // failure is logged and resyncs the list's copy. Carries no epoch: no state
+    // is applied and nothing is rolled back.
+    SavedListBulkAppendSynced {
+        name: String,
+        appended: usize,
         result: Result<(), crate::apple_music::AppleMusicError>,
     },
     // The settled background replacement of the saved list `name`'s Apple

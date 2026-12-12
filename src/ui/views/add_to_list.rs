@@ -1,5 +1,7 @@
 //! The transient `ADD TO LIST` naming panel: an overlay over the normal-mode
-//! screen whose name box appends the right-clicked song to a saved list.
+//! screen whose name box appends the right-clicked song, or every song the
+//! showing list draws, to a saved list. The captured payload is one or more
+//! song ids in showing order; the drawn panel is the same either way.
 
 use iced::Element;
 
@@ -12,7 +14,8 @@ pub const ADD_TO_LIST_INPUT_ID: &str = "nostalgia-add-to-list";
 
 /// The panel's wording and messages, as the shared naming panel draws them.
 /// It draws one `Save` button and no `Delete`, and closes through
-/// [`Message::CloseAddToList`], which clears its captured song, name, and note.
+/// [`Message::CloseAddToList`], which clears its captured song ids, name, and
+/// note.
 const NAMING: NamingPanel = NamingPanel {
     heading: "ADD TO LIST",
     placeholder: "Playlist name",

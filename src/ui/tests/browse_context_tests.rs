@@ -280,9 +280,18 @@ fn context_rows_for_lists_each_levels_actions() {
             Some(&BrowseContextAction::AddToList),
             "{view:?} must draw Add to list directly after Save list: {rows:?}"
         );
+        assert_eq!(
+            rows.get(save + 2),
+            Some(&BrowseContextAction::AddAllToList),
+            "{view:?} must draw Add all to list directly after Add to list: {rows:?}"
+        );
         assert!(
             !actions(&view, false).contains(&BrowseContextAction::AddToList),
             "{view:?} must draw no Add to list without saved lists"
+        );
+        assert!(
+            !actions(&view, false).contains(&BrowseContextAction::AddAllToList),
+            "{view:?} must draw no Add all to list without saved lists"
         );
     }
     for view in [
@@ -298,6 +307,10 @@ fn context_rows_for_lists_each_levels_actions() {
         assert!(
             !actions_with_lists(&view, false).contains(&BrowseContextAction::AddToList),
             "{view:?} must draw no Add to list"
+        );
+        assert!(
+            !actions_with_lists(&view, false).contains(&BrowseContextAction::AddAllToList),
+            "{view:?} must draw no Add all to list"
         );
     }
     // The album levels' rows are albums, so they add `Play album` directly
@@ -341,8 +354,8 @@ fn context_rows_for_lists_each_levels_actions() {
             "{view:?} must draw no Play album"
         );
     }
-    // The row moves follow Add to list and precede Sort, in the same order on
-    // every level, and only when the caller offers them.
+    // The row moves follow Add all to list and precede Sort, in the same order
+    // on every level, and only when the caller offers them.
     let all_row_moves = Some(handlers::browse::context::RowMoveActions {
         can_move_up: true,
         can_move_down: true,
@@ -372,6 +385,7 @@ fn context_rows_for_lists_each_levels_actions() {
             BrowseContextAction::RemoveDuplicates,
             BrowseContextAction::SaveList,
             BrowseContextAction::AddToList,
+            BrowseContextAction::AddAllToList,
             BrowseContextAction::MoveRowUp,
             BrowseContextAction::MoveRowDown,
             BrowseContextAction::MoveRowToTop,
@@ -597,7 +611,7 @@ fn an_add_to_list_row_closes_the_menu_and_opens_the_panel_for_the_right_clicked_
         "an Add to list row must open the append panel"
     );
     assert_eq!(
-        player.add_to_list_song.as_deref(),
+        player.add_to_list_songs.first().map(String::as_str),
         Some("song-2"),
         "the append target must be the right-clicked row's song, not the playing track"
     );
@@ -606,6 +620,43 @@ fn an_add_to_list_row_closes_the_menu_and_opens_the_panel_for_the_right_clicked_
     assert!(
         iced_runtime::task::into_stream(task).is_some(),
         "the Add to list row must run the panel opener's focus work"
+    );
+}
+
+#[test]
+fn an_add_all_to_list_row_opens_the_panel_for_the_whole_showing_list() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-0".to_string()],
+    }];
+    let epoch = songs_view(&mut player);
+    let _ = right_press(&mut player, epoch, 1);
+
+    let task = run_context_action(
+        &mut player,
+        BrowseContextAction::AddAllToList,
+        "AddAllToListSelected",
+    );
+
+    assert!(
+        !player.browse_context_open,
+        "an Add all to list row left the menu open"
+    );
+    assert!(
+        player.add_to_list_open,
+        "an Add all to list row must open the append panel"
+    );
+    assert_eq!(
+        player.add_to_list_songs,
+        ["song-1", "song-2", "song-3"],
+        "the panel must carry every showing id in showing order"
+    );
+    assert_eq!(player.add_to_list_name, "");
+    assert_eq!(player.add_to_list_note, None);
+    assert!(
+        iced_runtime::task::into_stream(task).is_some(),
+        "the Add all to list row must run the panel opener's focus work"
     );
 }
 

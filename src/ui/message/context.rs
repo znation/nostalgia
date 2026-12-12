@@ -65,6 +65,12 @@ pub(crate) enum BrowseContextAction {
     /// row's song id and appends it to a saved list by name. Only drawn on a
     /// song level while at least one saved list exists.
     AddToList,
+    /// Open the `ADD TO LIST` panel carrying every song id the showing song
+    /// level draws, in showing order: publishes
+    /// [`super::Message::AddAllToListSelected`], which appends the whole list to
+    /// a saved list by name in one request. Only drawn on a song level while at
+    /// least one saved list exists.
+    AddAllToList,
     /// Move the selected row one place up: publishes
     /// [`super::Message::MoveSelectedRowUp`], the same message Alt+Up and the
     /// remote `move-row-up` command send. Drawn only when an earlier row

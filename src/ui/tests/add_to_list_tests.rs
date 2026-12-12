@@ -40,7 +40,7 @@ fn the_add_to_list_row_opens_the_panel_for_the_selected_song() {
 
     assert!(player.add_to_list_open, "the panel must open");
     assert_eq!(
-        player.add_to_list_song.as_deref(),
+        player.add_to_list_songs.first().map(String::as_str),
         Some("song-1"),
         "the target must be the selected row's song"
     );
@@ -102,7 +102,7 @@ fn add_to_list_submitted_appends_the_id_keeping_name_and_order() {
     assert_no_task(task);
 
     assert!(!player.add_to_list_open, "the panel must close");
-    assert_eq!(player.add_to_list_song, None, "the target must clear");
+    assert!(player.add_to_list_songs.is_empty(), "the target must clear");
     assert_eq!(player.add_to_list_name, "");
     assert_eq!(player.add_to_list_note, None);
     assert_eq!(
@@ -145,7 +145,7 @@ fn add_to_list_submitted_refuses_blank_colon_line_break_and_unknown_names() {
     let (mut player, _state) = songs_player_with_selection(1);
     let before = player.saved_playlists.clone();
     let _ = update(&mut player, Message::AddToListSelected);
-    let target = player.add_to_list_song.clone();
+    let target = player.add_to_list_songs.clone();
 
     for (input, note) in [
         ("", crate::ui::naming::EMPTY_NAME_NOTE),
@@ -162,7 +162,7 @@ fn add_to_list_submitted_refuses_blank_colon_line_break_and_unknown_names() {
         assert!(player.add_to_list_open, "{input:?} closed the panel");
         assert_eq!(player.add_to_list_note, Some(note), "{input:?}");
         assert_eq!(
-            player.add_to_list_song, target,
+            player.add_to_list_songs, target,
             "{input:?} changed the captured song"
         );
         assert_eq!(
@@ -186,7 +186,7 @@ fn add_to_list_submitted_is_a_noop_with_the_panel_closed_or_no_target() {
 
     // The panel open but with no captured song id.
     player.add_to_list_open = true;
-    player.add_to_list_song = None;
+    player.add_to_list_songs.clear();
     let task = update(&mut player, Message::AddToListSubmitted);
     assert_no_task(task);
     assert_eq!(player.saved_playlists, before);
@@ -198,13 +198,13 @@ fn closing_the_panel_clears_its_song_name_and_note() {
     let _ = update(&mut player, Message::AddToListSelected);
     player.add_to_list_name = "Mid".to_string();
     player.add_to_list_note = Some(crate::ui::naming::EMPTY_NAME_NOTE);
-    assert!(player.add_to_list_song.is_some());
+    assert!(!player.add_to_list_songs.is_empty());
 
     let task = update(&mut player, Message::CloseAddToList);
 
     assert_no_task(task);
     assert!(!player.add_to_list_open);
-    assert_eq!(player.add_to_list_song, None);
+    assert!(player.add_to_list_songs.is_empty());
     assert_eq!(player.add_to_list_name, "");
     assert_eq!(player.add_to_list_note, None);
 }
@@ -404,5 +404,184 @@ fn add_selected_to_list_is_a_noop_for_unknown_names_other_views_or_no_selection(
     assert_eq!(
         player.saved_playlists, before,
         "no selection changed a list"
+    );
+}
+
+/// A player showing three loaded songs on `view` (the three song levels) with a
+/// saved list `Mix` holding one earlier id, the shape `Add all to list` acts on.
+fn add_all_player(view: CurrentView) -> (WinampPlayer, Arc<Mutex<AppState>>) {
+    let (mut player, state) = test_player();
+    player.saved_playlists = vec![saved("Mix", &["old"])];
+    player.current_view = view;
+    let _ = update(
+        &mut player,
+        match view {
+            CurrentView::Songs => Message::SongsLoaded(numbered_songs(3)),
+            CurrentView::AllSongs => Message::AllSongsLoaded(numbered_songs(3)),
+            CurrentView::RecentlyPlayed => Message::RecentlyPlayedLoaded(numbered_songs(3)),
+            other => panic!("{other:?} is not a song level"),
+        },
+    );
+    (player, state)
+}
+
+/// The showing song list under `view`, for tests that need to drain or fail it.
+fn song_list_mut(player: &mut WinampPlayer, view: CurrentView) -> &mut BrowseList<Song> {
+    match view {
+        CurrentView::Songs => &mut player.songs,
+        CurrentView::AllSongs => &mut player.all_songs,
+        CurrentView::RecentlyPlayed => &mut player.recently_played,
+        other => panic!("{other:?} is not a song level"),
+    }
+}
+
+#[test]
+fn add_all_to_list_opens_the_panel_carrying_every_showing_id() {
+    for view in [
+        CurrentView::Songs,
+        CurrentView::AllSongs,
+        CurrentView::RecentlyPlayed,
+    ] {
+        let (mut player, _state) = add_all_player(view);
+        assert_eq!(
+            song_list_mut(&mut player, view).selected(),
+            None,
+            "{view:?}: the fixture must start with no selected row"
+        );
+
+        let task = update(&mut player, Message::AddAllToListSelected);
+
+        assert!(player.add_to_list_open, "{view:?}: the panel must open");
+        assert_eq!(
+            player.add_to_list_songs,
+            ["song-0", "song-1", "song-2"],
+            "{view:?}: the panel must carry every showing id in showing order"
+        );
+        assert_eq!(player.add_to_list_name, "");
+        assert_eq!(player.add_to_list_note, None);
+        assert!(
+            iced_runtime::task::into_stream(task).is_some(),
+            "{view:?}: opening must focus and select the name box"
+        );
+    }
+}
+
+#[test]
+fn add_all_to_list_is_a_noop_on_a_loading_failed_or_empty_song_list() {
+    for view in [
+        CurrentView::Songs,
+        CurrentView::AllSongs,
+        CurrentView::RecentlyPlayed,
+    ] {
+        for state in ["loading", "failed", "empty"] {
+            let (mut player, _state) = add_all_player(view);
+            let list = song_list_mut(&mut player, view);
+            match state {
+                "loading" => list.loading = true,
+                "failed" => list.error = Some("offline".to_string()),
+                "empty" => list.items.clear(),
+                other => panic!("unexpected state {other}"),
+            }
+            let before = player.saved_playlists.clone();
+
+            let task = update(&mut player, Message::AddAllToListSelected);
+
+            assert_no_task(task);
+            assert!(
+                !player.add_to_list_open,
+                "{view:?}/{state}: an incomplete list must open no panel"
+            );
+            assert!(player.add_to_list_songs.is_empty());
+            assert_eq!(
+                player.saved_playlists, before,
+                "{view:?}/{state}: an incomplete list changed a saved list"
+            );
+        }
+    }
+}
+
+#[test]
+fn add_all_to_list_submitted_appends_every_id_in_showing_order() {
+    let (mut player, _state) = add_all_player(CurrentView::Songs);
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    let before = player.saved_playlists.clone();
+
+    let _ = update(&mut player, Message::AddAllToListSelected);
+    assert_eq!(player.add_to_list_songs, ["song-0", "song-1", "song-2"]);
+    let _ = update(
+        &mut player,
+        Message::AddToListNameChanged("  mix  ".to_string()),
+    );
+    let task = update(&mut player, Message::AddToListSubmitted);
+    assert_no_task(task);
+
+    assert!(!player.add_to_list_open, "the panel must close");
+    assert!(player.add_to_list_songs.is_empty(), "the ids must clear");
+    assert_eq!(player.add_to_list_name, "");
+    assert_eq!(player.add_to_list_note, None);
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["old", "song-0", "song-1", "song-2"],
+        "the earlier ids keep their order and the showing ids follow in order"
+    );
+    assert_eq!(
+        player.saved_playlists.len(),
+        1,
+        "a list was added or removed"
+    );
+    assert_eq!(
+        player.saved_playlists[0].name, "Mix",
+        "the stored name changed"
+    );
+    assert!(
+        before[0].song_ids == ["old"],
+        "the fixture must keep one earlier id"
+    );
+
+    let row = player
+        .playlists
+        .items
+        .iter()
+        .find(|row| row.id == SAVED_PLAYLIST_ROW_ID && row.name == "Mix")
+        .expect("the Playlists list must hold a sentinel row for the saved list");
+    assert_eq!(
+        row.song_count,
+        Some(4),
+        "the sentinel row must count every appended id once"
+    );
+
+    let _ = update(&mut player, Message::Ignored);
+    let snapshots = store.snapshots();
+    let saved = snapshots
+        .last()
+        .expect("the bulk append must persist a settings snapshot");
+    assert_eq!(
+        saved.saved_playlists()[0].song_ids,
+        ["old", "song-0", "song-1", "song-2"],
+        "the saved snapshot must store the whole appended list"
+    );
+}
+
+#[test]
+fn add_all_to_list_submitted_appends_a_second_copy_of_an_existing_id() {
+    let (mut player, _state) = add_all_player(CurrentView::Songs);
+    player.saved_playlists[0].song_ids = vec!["song-1".to_string()];
+
+    let _ = update(&mut player, Message::AddAllToListSelected);
+    let _ = update(
+        &mut player,
+        Message::AddToListNameChanged("Mix".to_string()),
+    );
+    let _ = update(&mut player, Message::AddToListSubmitted);
+
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-1", "song-0", "song-1", "song-2"],
+        "an id already in the list must append another copy in showing order"
     );
 }

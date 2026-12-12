@@ -1021,8 +1021,10 @@ buffer, the same `CurrentView::Songs` restriction `handlers::browse::ordering::r
 `save_list::can_save_showing_list` and so appears on all three song levels. `Add to list` follows
 `Save list` on those same song levels only while at least one saved list exists (
 `!player.saved_playlists.is_empty()` ); with none the row is absent, so the menu never offers an
-append that would find no list. The selected row's `Move row up` , `Move row down` ,
-`Move row to top` , and `Move row to bottom` follow `Add to list` and precede `Sort` on every level.
+append that would find no list. `Add all to list` follows `Add to list` under the same gate: it
+opens the `ADD TO LIST` panel carrying every song id the showing list draws, in showing order,
+without needing a selected row. The selected row's `Move row up` , `Move row down` ,
+`Move row to top` , and `Move row to bottom` follow `Add all to list` and precede `Sort` on every level.
 `context::row_move_actions` reads the showing list through `row_move_actions_for` without cloning
 it: `None` while the list is loading, failed, or has no selected row; otherwise `index > 0` offers
 `Move row up` , `index + 1 < len` offers `Move row down` , `index > 1` offers `Move row to top` ,
@@ -1057,7 +1059,7 @@ stale row or another view changes nothing. It removes exactly that saved list an
 persist sweep stores the shortened list. Choosing a row closes the menu and re-dispatches the
 message that button publishes — `OpenSelected` , `ToggleFileInfo` , `RemoveSelectedBrowse` ,
 `RemoveAllBrowse` , `RemoveDuplicatesBrowse` , `ToggleSortMenu` , `ToggleSaveList` ,
-`AddToListSelected` , `MoveSelectedSavedListUp` , `MoveSelectedSavedListDown` , `ReloadLibrary` — so
+`AddToListSelected` , `AddAllToListSelected` , `MoveSelectedSavedListUp` , `MoveSelectedSavedListDown` , `ReloadLibrary` — so
 a menu row cannot drift from the button, and each action keeps its own guards (a `Save list` row
 over a loading list opens no panel, a `Clear` row bumps the epoch, an `Open` row dispatches that
 level's artist/album/track/playlist open message). The row moves re-dispatch their existing
@@ -1083,7 +1085,8 @@ the replied songs;
 `handlers::save_list::selected_saved_list` and `BrowseList::in_library_order` feed its
 `SavedListActions` , `handlers::save_list::rename_list_selected` is the `Rename list` row's handler,
 `handlers::save_list::rename_selected_saved_list` performs the remote `rename-list` command's direct
-rename, and `handlers::save_list::open_add_to_list` is the `Add to list` row's handler;
+rename, and `handlers::save_list::open_add_to_list` is the `Add to list` row's handler, and
+`handlers::save_list::open_add_all_to_list` is the `Add all to list` row's handler;
 `WinampPlayer::browse_context_open` is the flag `screen::overlay::apply_overlays` reads (and skips
 while shaded), and `close_transient_panels` and `transient_panel_open` are its closer and its read
 side.
@@ -1126,6 +1129,7 @@ side.
 - `a_save_list_row_opens_on_the_flat_song_lists` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_save_list_row_is_a_noop_where_the_button_is_one` (in `src/ui/tests/browse_context_tests.rs`)
 - `an_add_to_list_row_closes_the_menu_and_opens_the_panel_for_the_right_clicked_song` (in `src/ui/tests/browse_context_tests.rs`)
+- `an_add_all_to_list_row_opens_the_panel_for_the_whole_showing_list` (in `src/ui/tests/browse_context_tests.rs`)
 - `add_to_list_draws_after_save_list_only_when_saved_lists_exist` (in `src/ui/views/tests/browse_context.rs`)
 - `a_reload_row_closes_the_menu_and_refetches` (in `src/ui/tests/browse_context_tests.rs`)
 - `a_menu_row_on_a_closed_menu_still_runs_its_action` (in `src/ui/tests/browse_context_tests.rs`)
@@ -5004,7 +5008,8 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   stale reply still removes the copy that create made).
 - `open_add_to_list` (the browse context menu's `Add to list` row) opens the `ADD TO LIST`
   naming panel for the selected row of `CurrentView::Songs`, `CurrentView::AllSongs`, or
-  `CurrentView::RecentlyPlayed`, capturing that row's `Song::id` as `add_to_list_song`; it is a
+  `CurrentView::RecentlyPlayed`, capturing that row's `Song::id` as the one id in
+  `add_to_list_songs`;
   no-op on every other level and with no selected row, and it never falls back to the playing
   track. Opening closes every other transient panel, clears the box and note, and schedules only
   the focus/select work. `add_to_list_name_changed` stores the typed name and clears the note.
@@ -5031,6 +5036,27 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   committed first and are never rolled back by a failed request, and no browse fetch is
   scheduled; the shared persist sweep stores the changed `user_playlist=` line. The showing
   rows, selection, playback, and current view are untouched.
+- `open_add_all_to_list` (the browse context menu's `Add all to list` row) opens the same
+  `ADD TO LIST` panel for the whole showing song level: on `CurrentView::Songs`,
+  `CurrentView::AllSongs`, or `CurrentView::RecentlyPlayed` it captures every row's `Song::id` in
+  showing order as `add_to_list_songs`, needing no selected row. It is a no-op on every other
+  level and while the showing list is loading, failed, or empty, so an incomplete list opens no
+  panel and changes no list. Opening closes every other transient panel, clears the box and
+  note, and schedules only the focus/select work. `add_to_list_submitted` appends the whole
+  captured list to exactly the named saved list, keeping its name and stored position and its
+  earlier ids' order, with the appended ids following in showing order and a duplicate id
+  appending a second copy. The append is local first, the list's Playlists sentinel count
+  follows once, and the panel then closes and clears its ids. A signed-in list with a recorded
+  Apple Music id schedules one bulk request: `append_songs_into` calls
+  `AppleMusicService::add_playlist_tracks` once with every id, whose one
+  `POST /me/library/playlists/{id}/tracks` body carries the ids in showing order. The request is
+  never retried, and `SavedListBulkAppendSynced` reports its outcome through
+  `saved_list_bulk_append_synced`: a success changes no state and schedules nothing, while a
+  failure is logged with `bulk_append_failure_report` (the list's name, the appended count, and
+  the cause) and resyncs that list's copy once through the same create-then-record-then-delete
+  guard a removal uses. A signed-out player or an unmirrored list sends nothing. The shared
+  persist sweep stores the changed `user_playlist=` line; the local append and panel close are
+  never rolled back, and no browse fetch runs.
 - `add_selected_to_list` (a remote-control `add-to-list` command) appends the selected row of
   `CurrentView::Songs`, `CurrentView::AllSongs`, or `CurrentView::RecentlyPlayed` to the saved list
   whose stored name matches the given name ignoring ASCII case, through the same private
@@ -5265,6 +5291,10 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `add_to_list_submitted_appends_a_second_copy_of_an_existing_id` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_to_list_submitted_refuses_blank_colon_line_break_and_unknown_names` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_to_list_submitted_is_a_noop_with_the_panel_closed_or_no_target` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_all_to_list_opens_the_panel_carrying_every_showing_id` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_all_to_list_is_a_noop_on_a_loading_failed_or_empty_song_list` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_all_to_list_submitted_appends_every_id_in_showing_order` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_all_to_list_submitted_appends_a_second_copy_of_an_existing_id` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_selected_to_list_appends_the_selected_id_case_insensitively` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_selected_to_list_appends_a_second_copy_of_an_existing_id` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_selected_to_list_updates_the_showing_playlists_sentinel_count` (in `src/ui/tests/add_to_list_tests.rs`)
@@ -5275,6 +5305,10 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `an_append_to_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
 - `append_failure_report_names_the_song_list_and_cause` (in `src/ui/tests/save_list_tests.rs`)
 - `a_failed_append_replaces_the_mirrored_lists_apple_music_copy` (in `src/ui/tests/save_list_tests.rs`)
+- `a_signed_in_bulk_append_posts_every_id_in_one_request` (in `src/ui/tests/save_list_tests.rs`)
+- `a_bulk_append_to_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
+- `bulk_append_failure_report_names_the_list_count_and_cause` (in `src/ui/tests/save_list_tests.rs`)
+- `a_failed_bulk_append_resyncs_the_mirrored_lists_copy_once` (in `src/ui/tests/save_list_tests.rs`)
 - `a_signed_in_rename_of_a_mirrored_list_renames_the_remote_playlist` (in `src/ui/tests/save_list_tests.rs`)
 - `a_rename_to_the_same_name_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
 - `a_rename_of_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)

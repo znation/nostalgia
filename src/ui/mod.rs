@@ -584,6 +584,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::SaveListAsRemote(name) => handlers::save_list::save_showing_list_as(player, &name),
         Message::RenameListSubmitted => handlers::save_list::rename_list_submitted(player),
         Message::AddToListSelected => handlers::save_list::open_add_to_list(player),
+        Message::AddAllToListSelected => handlers::save_list::open_add_all_to_list(player),
         Message::AddToListNameChanged(text) => {
             handlers::save_list::add_to_list_name_changed(player, text)
         }
@@ -607,6 +608,11 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             song_id,
             result,
         } => handlers::save_list::saved_list_append_synced(player, &name, &song_id, result),
+        Message::SavedListBulkAppendSynced {
+            name,
+            appended,
+            result,
+        } => handlers::save_list::saved_list_bulk_append_synced(player, &name, appended, result),
         Message::SavedListCopyResynced {
             name,
             ids,

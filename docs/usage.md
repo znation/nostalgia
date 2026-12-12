@@ -220,8 +220,9 @@ or a different song at the queued row drops it unplayed and draws no marker, so 
 follows the ordinary rule. `Save list` appears on all three song lists (`Songs`,
 `All Songs`, and `Recently Played`), while `Remove`, `Clear`, and `Remove duplicates` remain
 the shared `Songs` list's alone, and no other level draws them. When at least one saved list exists, `Add to list` follows
-`Save list` on those same three song levels and opens the append panel described below; with no
-saved list the row is absent, so the menu never offers an append with nowhere to go. The selected row itself also offers `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom` between `Add to list` and `Sort`: each row appears only when that move would change the row order, so a to-edge row is absent when the one-place row already reaches the same edge. Choosing one closes the menu and moves the selected row exactly like Alt+Up, Alt+Down, Alt+Shift+Up, or Alt+Shift+Down — keeping the row selected and revealed, reordering no other list, and leaving the view, search, and playback unchanged; a move in a saved list's songs shown in stored order also rewrites that list's stored order, as the row-move rules below describe. The Playlists level also offers `Rename list`, `Move list up`, `Move list down`, and `Delete
+`Save list` on those same three song levels and opens the append panel described below, and `Add all
+to list` follows `Add to list`; with no saved list both rows are absent, so the menu never offers an
+append with nowhere to go. The selected row itself also offers `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom` between `Add all to list` and `Sort`: each row appears only when that move would change the row order, so a to-edge row is absent when the one-place row already reaches the same edge. Choosing one closes the menu and moves the selected row exactly like Alt+Up, Alt+Down, Alt+Shift+Up, or Alt+Shift+Down — keeping the row selected and revealed, reordering no other list, and leaving the view, search, and playback unchanged; a move in a saved list's songs shown in stored order also rewrites that list's stored order, as the row-move rules below describe. The Playlists level also offers `Rename list`, `Move list up`, `Move list down`, and `Delete
 list` on a saved list's row — one of the saved lists below the library's playlists — and not on a
 library playlist row: `Rename list` opens the naming panel prefilled with that list's stored name,
 `Move list up` and `Move list down` swap it with the neighbouring saved list in stored order,
@@ -234,7 +235,8 @@ button does — `Open` opens the row you right-clicked (playing the song on a so
 elsewhere), `Play album` on an album level loads that album's songs into the Songs view and starts
 its first song exactly as opening the album and opening its first row do, `File info` opens the File info panel for that row's song with playback unchanged,
 `Sort` opens the Sort panel over the same list without reordering anything, `Save list` opens the
-naming panel, `Add to list` opens the append panel, `Rename list` opens that panel prefilled with the saved list's name, `Move list up` and `Move list down` swap the saved list with its stored neighbour, `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom` move the selected row like their Alt chords, `Delete list`
+naming panel, `Add to list` opens the append panel for the row you right-clicked, `Add all to list`
+opens it with every song the list draws in showing order, `Rename list` opens that panel prefilled with the saved list's name, `Move list up` and `Move list down` swap the saved list with its stored neighbour, `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom` move the selected row like their Alt chords, `Delete list`
 removes that saved list and its row, `Remove` drops the right-clicked row, `Clear` empties the list, `Remove duplicates` keeps the first copy of each song, `Reload`
 refetches the library and returns to Artists — and each action keeps its own rules, so `Save list` over
 a loading list opens nothing. The right press itself plays and fetches nothing and changes no view: it
@@ -367,17 +369,21 @@ Signed out, or for a list never saved to Apple Music, the rename sends nothing, 
 copy keeps its old name. The renamed list survives relaunches.
 The same naming chrome draws the `ADD TO LIST` panel: choosing `Add to list` on a song row opens
 it with an empty `Playlist name` box and only `Save` and `Close`, holding the right-clicked row's
-song rather than the playing track. Type a saved list's name (any case) and press Enter or `Save`
-to append that song id to the list in its stored position — the list keeps its name, its earlier
-ids keep their order, the new id is last, and a duplicate id adds a second copy, as Winamp's
-playlist editor does; every other saved list is untouched and the panel closes. An empty box shows
+song rather than the playing track. `Add all to list` opens the same panel with no row selected,
+holding every song the showing `Songs`, `All Songs`, or `Recently Played` list draws in showing
+order; a loading, failed, or empty list opens nothing. Type a saved list's name (any case) and
+press Enter or `Save` to append the captured song ids to the list in its stored position — the
+list keeps its name, its earlier ids keep their order, the appended ids follow in showing order,
+and a duplicate id adds a second copy, as Winamp's playlist editor does; every other saved list is
+untouched and the panel closes. An empty box shows
 `Type a name`, a name containing `:` shows `Use it without a colon`, a name carrying a line break
 shows `Use one line`, and a name no saved list carries shows `No such playlist`; each keeps the
 panel open and adds nothing. When you are signed in and the list has an Apple Music copy, the
 same append also adds the song to that playlist — without creating a second playlist, renaming
-it, or refetching anything; a failed addition is logged and the list's Apple Music copy is then
-replaced from its stored songs, so the two copies converge instead of the remote one staying
-without the appended song.
+it, or refetching anything. An `Add all to list` append adds every captured id in one request, in
+showing order. A failed addition is logged and the list's Apple Music copy is then replaced from
+its stored songs, so the two copies converge instead of the remote one staying without the
+appended songs.
 Signed out, or for a list never saved to Apple Music, the append sends nothing, so that remote
 copy stays unchanged until the next save. The append refetches nothing, and the showing rows,
 selection, playback, and current view are untouched. `Close`, a click

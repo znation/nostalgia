@@ -565,10 +565,11 @@ pub(in crate::ui) struct WinampPlayer {
     /// [`Self::sort_menu_open`], [`Self::browse_context_open`], and
     /// [`Self::bookmarks_open`] holds.
     pub(in crate::ui) add_to_list_open: bool,
-    /// The song id the open `ADD TO LIST` panel appends: the right-clicked
-    /// row's `Song::id` captured when the panel opened, or `None` while the
-    /// panel is closed. Layout-only and not persisted.
-    pub(in crate::ui) add_to_list_song: Option<String>,
+    /// The song ids the open `ADD TO LIST` panel appends: the right-clicked
+    /// row's `Song::id` as a one-element list, or the showing list's ids in
+    /// showing order after `Add all to list`. Empty while the panel is
+    /// closed. Layout-only and not persisted.
+    pub(in crate::ui) add_to_list_songs: Vec<String>,
     /// The `ADD TO LIST` panel's typed list name, cleared each time it opens.
     pub(in crate::ui) add_to_list_name: String,
     /// The `ADD TO LIST` panel's inline note after a refused append (`Type a
@@ -983,7 +984,7 @@ impl WinampPlayer {
             save_list_note: None,
             save_list_sync_epoch: 0,
             add_to_list_open: false,
-            add_to_list_song: None,
+            add_to_list_songs: Vec::new(),
             add_to_list_name: String::new(),
             add_to_list_note: None,
             play_url_open: false,
@@ -1055,7 +1056,7 @@ impl WinampPlayer {
         self.save_list_open = false;
         self.rename_list_target = None;
         self.add_to_list_open = false;
-        self.add_to_list_song = None;
+        self.add_to_list_songs.clear();
         self.add_to_list_name.clear();
         self.add_to_list_note = None;
         self.play_url_open = false;
