@@ -451,7 +451,7 @@ mod tests {
         let word_bounds = word_capture.find("NOSTALGIA");
         assert_eq!(word_bounds.width, 100.0);
 
-        let mut glyph = centered_text(
+        let mut glyph = boxed_text(
             iced::widget::Text::new("▶")
                 .font(theme::shape_font())
                 .size(16.0),
@@ -502,9 +502,9 @@ mod tests {
         text.into()
     }
 
-    /// A text centered in a fixed 32x32 square, so the capture's pixels span
-    /// one glyph and its margins.
-    fn centered_text(
+    /// A text boxed in a fixed 32x32 square, so the capture's pixels span
+    /// one glyph and the empty space around it.
+    fn boxed_text(
         text: iced::widget::Text<'static>,
     ) -> Element<'static, (), iced::Theme, iced::Renderer> {
         iced::widget::container(text)
