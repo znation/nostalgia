@@ -4,29 +4,8 @@
 
 use super::*;
 
-fn playing_with_recording() -> (Arc<RecordingAudio>, WinampPlayer, Arc<Mutex<AppState>>) {
-    let (recording, player, state) = player_with_recording();
-    {
-        let mut state = state.blocking_lock();
-        state.current_track = Some("song-1".to_string());
-        state.play();
-    }
-    (recording, player, state)
-}
-
 fn tick(player: &mut WinampPlayer) -> Task<Message> {
     update(player, Message::MarqueeTick)
-}
-
-fn volumes(recording: &RecordingAudio) -> Vec<f32> {
-    recording
-        .calls()
-        .into_iter()
-        .filter_map(|call| match call {
-            AudioCall::SetVolume(volume) => Some(volume),
-            _ => None,
-        })
-        .collect()
 }
 
 #[test]

@@ -41,6 +41,19 @@ pub(crate) enum AudioCall {
     SetDevice(String),
 }
 
+/// The [`AudioCall::SetVolume`] gains `recording` captured, in order, for the
+/// fade tests' step-by-step volume assertions.
+pub(crate) fn volumes(recording: &RecordingAudio) -> Vec<f32> {
+    recording
+        .calls()
+        .into_iter()
+        .filter_map(|call| match call {
+            AudioCall::SetVolume(volume) => Some(volume),
+            _ => None,
+        })
+        .collect()
+}
+
 /// Asserts `calls` recorded the four [`AudioCall`]s that starting a preview
 /// always emits — the play-time volume set to the default `0.5`, the balance
 /// set to the default `0.0`, the default flat/disabled equalizer, then

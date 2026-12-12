@@ -82,6 +82,19 @@ pub(super) fn player_with_recording() -> (Arc<RecordingAudio>, WinampPlayer, Arc
     (recording, player, state)
 }
 
+/// A player playing `song-1` over a recording backend, the fade and preferences
+/// fade tests' start shape.
+pub(super) fn playing_with_recording() -> (Arc<RecordingAudio>, WinampPlayer, Arc<Mutex<AppState>>)
+{
+    let (recording, player, state) = player_with_recording();
+    {
+        let mut state = state.blocking_lock();
+        state.current_track = Some("song-1".to_string());
+        state.play();
+    }
+    (recording, player, state)
+}
+
 /// A player with the Preferences panel open over a recording backend, plus
 /// the shared state the test keeps.
 pub(super) fn player_with_preferences_open()

@@ -323,29 +323,6 @@ pub(super) fn write_fixture_pack(label: &str) -> std::path::PathBuf {
     path
 }
 
-/// A player playing `song-1` over a recording backend, the fade tests' start
-/// shape.
-fn playing_with_recording() -> (Arc<RecordingAudio>, WinampPlayer, Arc<Mutex<AppState>>) {
-    let (recording, player, state) = player_with_recording();
-    {
-        let mut state = state.blocking_lock();
-        state.current_track = Some("song-1".to_string());
-        state.play();
-    }
-    (recording, player, state)
-}
-
-fn volumes(recording: &RecordingAudio) -> Vec<f32> {
-    recording
-        .calls()
-        .into_iter()
-        .filter_map(|call| match call {
-            AudioCall::SetVolume(volume) => Some(volume),
-            _ => None,
-        })
-        .collect()
-}
-
 // A saved three-second length makes Shift+V forward 11/12 … 1/12 of the
 // saved volume over twelve LCD ticks, then stop and restore the saved level.
 // The slider and the settings volume keep the pre-fade value.

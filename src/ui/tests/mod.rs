@@ -18,7 +18,7 @@ use crate::test_support::{
     AudioCall, FailingAudio, FailingCommand, PREVIEW_URL, RecordingAudio, StubTransport,
     assert_ids, assert_preview_calls, numbered_songs, recording_spectrum, rock_preset,
     sample_album, sample_artist, sample_playlist, sample_song, saved_playlist, second_album_songs,
-    sign_in_session, stepping_songs,
+    sign_in_session, stepping_songs, volumes,
 };
 
 use std::sync::atomic::AtomicU64;
