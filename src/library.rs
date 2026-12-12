@@ -13,7 +13,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 /// An artist in the user's library.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Hash, Serialize, Deserialize)]
 pub struct Artist {
     /// The artist's stable identifier; an [`Album::artist_id`] refers to it.
     pub id: String,
@@ -28,7 +28,7 @@ pub struct Artist {
 }
 
 /// An album by an [`Artist`], linked to it by [`Album::artist_id`].
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Hash, Serialize, Deserialize)]
 pub struct Album {
     /// The album's stable identifier; a [`Song::album_id`] refers to it.
     pub id: String,
@@ -70,7 +70,7 @@ impl Album {
 }
 
 /// A user-created playlist in the library.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Hash, Serialize, Deserialize)]
 pub struct Playlist {
     /// The playlist's stable identifier; the browse query that loads its
     /// songs takes it.
@@ -85,7 +85,7 @@ pub struct Playlist {
 }
 
 /// A song's content rating as Apple Music reports it (`attributes.contentRating`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ContentRating {
     /// The song carries explicit content.
@@ -105,7 +105,7 @@ impl ContentRating {
 }
 
 /// A song on an [`Album`], linked to it by [`Song::album_id`].
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Hash, Serialize, Deserialize)]
 pub struct Song {
     /// The song's stable identifier; the shared `AppState` records it as the
     /// current track when the song plays.

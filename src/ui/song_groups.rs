@@ -14,7 +14,7 @@ const UNKNOWN: &str = "Unknown";
 /// `Serialize`/`Deserialize` back the offline browse cache, which stores the
 /// loaded Genres, Years, and Composers rows beside the settings file like the
 /// other levels'; the songs carry the serde derives, so the group does too.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Hash, Serialize, Deserialize)]
 pub(crate) struct SongGroup {
     pub(in crate::ui) name: String,
     pub(in crate::ui) songs: Vec<Song>,

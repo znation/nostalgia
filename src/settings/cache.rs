@@ -10,6 +10,7 @@
 //! `reports`.
 
 use std::collections::BTreeMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -63,17 +64,25 @@ pub const LEVEL_YEARS: &str = "years";
 /// The Composers level's key.
 pub const LEVEL_COMPOSERS: &str = "composers";
 
-// Counts the cache file writes the current test thread attempts, so a test
-// can prove an unchanged level skips the rewrite.
+// Count the cache file writes and level serializations the current test thread
+// performs, so a test can prove an unchanged level skips both the rewrite and
+// the serialization that used to run before the skip was known.
 #[cfg(test)]
 thread_local! {
     static WRITE_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    static SERIALIZE_COUNT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 /// How many cache file writes the current test thread has attempted. Test-only.
 #[cfg(test)]
 fn write_count() -> usize {
     WRITE_COUNT.with(std::cell::Cell::get)
+}
+
+/// How many browse levels the current test thread has serialized. Test-only.
+#[cfg(test)]
+fn serialize_count() -> usize {
+    SERIALIZE_COUNT.with(std::cell::Cell::get)
 }
 
 /// One JSON file holding every browse level's last successful fetch, with the
@@ -112,6 +121,13 @@ struct Levels {
     /// second player keeps running when its remote-control socket fails to
     /// bind), so the snapshot is reloaded instead of clobbering its levels.
     file: Option<FileStamp>,
+    /// A fingerprint of the typed rows this process last serialized for each
+    /// level. A write whose rows fingerprint to the same value can skip
+    /// serializing the level altogether, since the text in `texts` is already
+    /// the rendering of those rows. Entries are dropped with the snapshot
+    /// whenever the file is re-read, so a fingerprint is only trusted for
+    /// rows this process itself put in the file.
+    fingerprints: BTreeMap<String, u64>,
 }
 
 /// A file's identity for spotting an external rewrite: its length, its
@@ -182,13 +198,16 @@ impl BrowseCache {
     ///
     /// Only the level being replaced is serialized; the others are the texts
     /// loaded from the file, so an update's cost follows its own rows plus
-    /// the file's bytes, not every level's rows again. The whole read-merge-
-    /// rename runs under a cross-process lock, so two players writing the
-    /// cache at the same instant cannot publish snapshots that each drop the
-    /// other's level. A lock held past the bounded wait skips this update and
-    /// reports it rather than blocking the update thread or racing the
-    /// holder's write.
-    pub fn write_level<T: Serialize>(&self, level: &str, rows: &[T]) {
+    /// the file's bytes, not every level's rows again. Rows identical to the
+    /// ones this process last published for `level` are recognized by a
+    /// fingerprint of the typed rows, so re-fetching an unchanged level skips
+    /// both its serialization and the rewrite. The whole read-merge-rename
+    /// runs under a cross-process lock, so two players writing the cache at
+    /// the same instant cannot publish snapshots that each drop the other's
+    /// level. A lock held past the bounded wait skips this update and reports
+    /// it rather than blocking the update thread or racing the holder's
+    /// write.
+    pub fn write_level<T: Serialize + Hash>(&self, level: &str, rows: &[T]) {
         self.write_level_with(level, rows, || {});
     }
 
@@ -196,7 +215,7 @@ impl BrowseCache {
     /// loaded snapshot are in hand and before the level is spliced in, so a
     /// test can make another writer arrive at the one point the lock is meant
     /// to serialize.
-    fn write_level_with<T: Serialize>(
+    fn write_level_with<T: Serialize + Hash>(
         &self,
         level: &str,
         rows: &[T],
@@ -208,7 +227,7 @@ impl BrowseCache {
     /// [`Self::write_level_with`] with the write's size cap injected, so a
     /// test can drive the oversized-write refusal without building a 16 MiB
     /// level. Production passes [`MAX_CACHE_BYTES`].
-    fn write_level_within<T: Serialize>(
+    fn write_level_within<T: Serialize + Hash>(
         &self,
         level: &str,
         rows: &[T],
@@ -221,7 +240,7 @@ impl BrowseCache {
     /// [`Self::write_level_within`] with the file write injected, so a test
     /// can drive a failed write without making the filesystem refuse one.
     /// Production passes [`write_atomically`].
-    fn write_level_using<T: Serialize>(
+    fn write_level_using<T: Serialize + Hash>(
         &self,
         level: &str,
         rows: &[T],
@@ -230,13 +249,7 @@ impl BrowseCache {
         write: impl FnOnce(&Path, &str) -> io::Result<()>,
     ) {
         let Some(path) = &self.path else { return };
-        let rows = match serde_json::to_string(rows) {
-            Ok(rows) => rows,
-            Err(error) => {
-                eprintln!("{}", cache_serialize_failure_report(level, &error));
-                return;
-            }
-        };
+        let fingerprint = rows_fingerprint(level, rows);
         match prepare_cache_write(path) {
             Ok(true) => {}
             Ok(false) => return,
@@ -257,15 +270,38 @@ impl BrowseCache {
             return;
         };
         after_snapshot();
-        // The file already holds exactly this level's rows and is still the
-        // file this snapshot came from, so the write would publish the bytes
-        // it already has: skip assembling the whole file and rewriting (and
-        // syncing) it on the update thread. A browse level is fetched again on
-        // every navigation, and the library usually answers with the rows the
-        // cache already holds, so this is the common case; the stamp keeps the
-        // skip honest when another process rewrote or removed the file since
-        // the snapshot was taken (`loaded_levels` already reloaded a rewrite,
-        // and a removed file fails the stamp check below).
+        // `texts` already holds the rendering of the rows this process last
+        // serialized for `level`, and the file still carries that write, so
+        // identical rows need neither a fresh serialization nor a rewrite
+        // (and its syncs) on the update thread. A browse level is fetched
+        // again on every navigation, and the library usually answers with the
+        // rows the cache already holds, so this is the common case; the stamp
+        // keeps the skip honest when another process rewrote or removed the
+        // file since the snapshot was taken (`loaded_levels` already reloaded
+        // a rewrite, and a removed file fails the stamp check).
+        if levels.file.is_some()
+            && self.file_stamp() == levels.file
+            && levels
+                .fingerprints
+                .get(level)
+                .is_some_and(|stored| *stored == fingerprint)
+        {
+            return;
+        }
+        #[cfg(test)]
+        SERIALIZE_COUNT.with(|count| count.set(count.get() + 1));
+        let rows = match serde_json::to_string(rows) {
+            Ok(rows) => rows,
+            Err(error) => {
+                eprintln!("{}", cache_serialize_failure_report(level, &error));
+                return;
+            }
+        };
+        // The file may already carry these rows even though this process has
+        // not fingerprinted them yet (the snapshot was loaded from disk, or a
+        // failed write dropped it). Comparing the rendering keeps the rewrite
+        // skipped in that case, and records the fingerprint for the next
+        // identical write.
         if levels.file.is_some()
             && self.file_stamp() == levels.file
             && levels
@@ -273,6 +309,7 @@ impl BrowseCache {
                 .get(level)
                 .is_some_and(|stored| stored == &rows)
         {
+            levels.fingerprints.insert(level.to_string(), fingerprint);
             return;
         }
         let previous = levels.texts.insert(level.to_string(), rows);
@@ -303,7 +340,10 @@ impl BrowseCache {
             // The write may have failed after publishing the file (the
             // directory sync is the last step), so stamp whatever is there now
             // rather than assuming the old stamp still names it.
-            Ok(()) => levels.file = self.file_stamp(),
+            Ok(()) => {
+                levels.file = self.file_stamp();
+                levels.fingerprints.insert(level.to_string(), fingerprint);
+            }
             Err(error) => {
                 eprintln!("{}", cache_write_failure_report(path, level, &error));
                 // The snapshot no longer describes a file this process
@@ -345,10 +385,12 @@ impl BrowseCache {
             Some((texts, file)) => Levels {
                 texts,
                 file: Some(file),
+                fingerprints: BTreeMap::new(),
             },
             None => Levels {
                 texts: BTreeMap::new(),
                 file: self.file_stamp(),
+                fingerprints: BTreeMap::new(),
             },
         }
     }
@@ -388,6 +430,20 @@ impl BrowseCache {
         let rows = value.get(level)?;
         serde_json::from_value(rows.clone()).ok()
     }
+}
+
+/// A fingerprint of `level`'s typed rows, used to recognize a re-fetched
+/// level whose rows this process already serialized. The fingerprint covers
+/// every field the derived `Hash` includes, so equal fingerprints imply equal
+/// rows (barring a 64-bit collision, which would only leave this level's
+/// offline cache at the rows it already holds until the rows change again);
+/// `serde_json` renders equal rows identically, so the stored text is still
+/// the rendering of these rows.
+fn rows_fingerprint<T: Hash>(level: &str, rows: &[T]) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    level.hash(&mut hasher);
+    rows.hash(&mut hasher);
+    hasher.finish()
 }
 
 /// The cache file's text for `levels`: a JSON object with each level's

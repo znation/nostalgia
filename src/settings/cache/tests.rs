@@ -159,11 +159,17 @@ fn an_unchanged_level_does_not_rewrite_the_cache() {
     let cache = BrowseCache::beside_settings(Some(&root.join("settings.ini")));
 
     let before = write_count();
+    let before_serialize = serialize_count();
     cache.write_level(LEVEL_ARTISTS, &artists());
     assert_eq!(
         write_count() - before,
         1,
         "the first write publishes the level"
+    );
+    assert_eq!(
+        serialize_count() - before_serialize,
+        1,
+        "the first write serializes the level"
     );
 
     cache.write_level(LEVEL_ARTISTS, &artists());
@@ -171,6 +177,11 @@ fn an_unchanged_level_does_not_rewrite_the_cache() {
         write_count() - before,
         1,
         "rows the file already holds must not rewrite it"
+    );
+    assert_eq!(
+        serialize_count() - before_serialize,
+        1,
+        "rows this process already rendered must not serialize again"
     );
 
     let mut renamed = sample_artist();
@@ -181,10 +192,42 @@ fn an_unchanged_level_does_not_rewrite_the_cache() {
         2,
         "changed rows must still be published"
     );
+    assert_eq!(
+        serialize_count() - before_serialize,
+        2,
+        "changed rows must be serialized"
+    );
 
     let read: Vec<Artist> = cache.read_level(LEVEL_ARTISTS).expect("artists cached");
     assert_eq!(read.len(), 1);
     assert_eq!(read[0].name, "Another Artist");
+    std::fs::remove_dir_all(&root).unwrap();
+}
+
+// A cache that has only read the file has the level's text but not the typed
+// rows' fingerprint. Its first unchanged write serializes once to compare, and
+// then records the fingerprint so the next identical write skips serializing:
+// the same warm-cache navigation the in-process path already skips.
+#[test]
+fn an_unchanged_level_is_not_serialized_again_after_a_reload() {
+    let root = scratch_dir("unchanged-level-reload");
+    let settings = root.join("settings.ini");
+    BrowseCache::beside_settings(Some(&settings)).write_level(LEVEL_ARTISTS, &artists());
+
+    let reloaded = BrowseCache::beside_settings(Some(&settings));
+    let before_serialize = serialize_count();
+    reloaded.write_level(LEVEL_ARTISTS, &artists());
+    assert_eq!(
+        serialize_count() - before_serialize,
+        1,
+        "the first write after a reload serializes once to compare the text"
+    );
+    reloaded.write_level(LEVEL_ARTISTS, &artists());
+    assert_eq!(
+        serialize_count() - before_serialize,
+        1,
+        "the matched rows must be fingerprinted so the next write skips serializing"
+    );
     std::fs::remove_dir_all(&root).unwrap();
 }
 

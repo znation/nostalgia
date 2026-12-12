@@ -397,11 +397,16 @@ write the cache before the first save runs. Each write re-serializes only the le
 the first write on a cache reads the file once into an in-memory snapshot of the other levels,
 and later writes splice those untouched texts back in, so a
 one-row level update on a large library does not pay for every other level's rows on the update
-thread. A write whose level's serialized rows already match the text the file holds, while the
-file still carries the snapshot's stamp, skips the rewrite and its syncs entirely — the common
-case for a re-fetched browse level — so a warm cache does not rewrite the whole file for an
-unchanged answer. A write that fails drops the snapshot, so the next write re-reads the file
-instead of skipping against text the file never took. The snapshot records the file's stamp (length, modification time, and, on Unix, inode,
+thread. A re-fetched level whose typed rows fingerprinted to the value this process recorded for
+its last successful publish, while the file still carries the snapshot's stamp, skips
+serializing the level as well as the rewrite and its syncs — the common case for a re-fetched
+browse level — so a warm cache pays neither the level's JSON rendering nor the whole file's
+rewrite for an unchanged answer. A level whose snapshot was loaded from the file has no
+fingerprint yet, so its first unchanged write serializes once to compare against the stored
+text, skips the rewrite, and records the fingerprint for the next identical write; a changed
+level serializes and publishes and records its new fingerprint. A write that fails drops the
+snapshot, fingerprints included, so the next write re-reads the file instead of skipping
+against text the file never took. The snapshot records the file's stamp (length, modification time, and, on Unix, inode,
 which each atomic write's rename changes); if the file is present with another stamp before a
 write, another process rewrote the cache (a second player keeps running when its remote-control
 socket fails to bind) and the snapshot is re-read first, so that process's levels are kept. On
@@ -489,6 +494,7 @@ text::`with_cache_note` in `src/ui/views/browse/rows/text.rs`, appended to each 
 - `writing_one_level_preserves_the_others` (in `src/settings/cache/tests.rs`)
 - `a_later_write_keeps_the_levels_an_earlier_write_stored` (in `src/settings/cache/tests.rs`)
 - `an_unchanged_level_does_not_rewrite_the_cache` (in `src/settings/cache/tests.rs`)
+- `an_unchanged_level_is_not_serialized_again_after_a_reload` (in `src/settings/cache/tests.rs`)
 - `an_unchanged_level_is_rewritten_when_the_file_is_gone` (in `src/settings/cache/tests.rs`)
 - `a_failed_write_is_retried_for_the_same_level` (in `src/settings/cache/tests.rs`)
 - `a_write_after_another_cache_rewrote_the_file_keeps_its_levels` (in `src/settings/cache/tests.rs`)
