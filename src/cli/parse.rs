@@ -103,6 +103,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--volume" => return volume_action(&first, args),
         "--balance" => return balance_action(&first, args),
         "--seek" => return seek_action(&first, args),
+        "--select-row" => return select_row_action(&first, args),
         "--seek-back" => CliAction::Remote(Command::SeekBack),
         "--seek-forward" => CliAction::Remote(Command::SeekForward),
         "--fade-out" => return fade_out_action(&first, args),
@@ -263,6 +264,24 @@ fn seek_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliActio
         return CliAction::SeekArgument(Some(value));
     };
     extra_or(flag, args, CliAction::Remote(Command::Seek(seconds)))
+}
+
+/// Parses `--select-row` and the argument after it: a whole number from 1 up
+/// is a [`CliAction::Remote`] select-row command, a missing, zero, or
+/// unparsable row is [`CliAction::SelectRowArgument`], and an argument after
+/// the row is the same extra-argument error every other flag reports.
+fn select_row_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::SelectRowArgument(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let Ok(row) = value.parse::<usize>() else {
+        return CliAction::SelectRowArgument(Some(value));
+    };
+    if row == 0 {
+        return CliAction::SelectRowArgument(Some(value));
+    }
+    extra_or(flag, args, CliAction::Remote(Command::SelectRow(row)))
 }
 
 /// Parses `--fade-out` and the argument after it: a whole number of seconds

@@ -85,6 +85,17 @@ pub fn seek_argument_text(value: &Option<String>) -> String {
     }
 }
 
+/// The two-line error printed for `--select-row` without a usable row number,
+/// with its typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn select_row_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--select-row needs a row number from 1 up"),
+        Some(value) => error_text(&format!(
+            "--select-row takes a row number from 1 up, not {value:?}"
+        )),
+    }
+}
+
 /// The two-line error printed for `--fade-out` without a usable length, with
 /// its typed value `Debug`-escaped like `volume_argument_text`'s.
 pub fn fade_out_argument_text(value: &Option<String>) -> String {

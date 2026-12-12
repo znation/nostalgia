@@ -586,6 +586,13 @@ pub(crate) enum Message {
     // Ctrl+Down: like `MoveBrowseSelectionUp`, one row down over the showing
     // list, with the same no-op rules (the last row included).
     MoveBrowseSelectionDown,
+    // The remote `select-row` command: select the showing list's one-based
+    // row, counting from 1 like the row numbers the lists draw. It selects and
+    // reveals that row without opening, playing, fetching, or changing the
+    // view; the row that is already selected stays selected and does not open,
+    // unlike a second press, and a row past the list, an empty list, or a
+    // loading or failed list is a no-op.
+    SelectRowRemote(usize),
     // The browse view's Reload button: refetch the top-level artists list and
     // return to the Artists view, clearing an active search but not the search
     // box's typed text. It leaves playback and the other browse lists alone.

@@ -334,6 +334,14 @@ fn remote_flags_parse_to_their_commands() {
     );
     assert_eq!(run(&["--seek-back"]), CliAction::Remote(Command::SeekBack));
     assert_eq!(
+        run(&["--select-row", "1"]),
+        CliAction::Remote(Command::SelectRow(1))
+    );
+    assert_eq!(
+        run(&["--select-row", "3"]),
+        CliAction::Remote(Command::SelectRow(3))
+    );
+    assert_eq!(
         run(&["--seek-forward"]),
         CliAction::Remote(Command::SeekForward)
     );
@@ -548,6 +556,26 @@ fn seek_takes_a_non_negative_whole_number_of_seconds() {
         );
     }
     assert_eq!(run(&["--seek"]), CliAction::SeekArgument(None));
+}
+
+#[test]
+fn select_row_takes_a_whole_number_from_one_up() {
+    assert_eq!(
+        run(&["--select-row", "1"]),
+        CliAction::Remote(Command::SelectRow(1))
+    );
+    assert_eq!(
+        run(&["--select-row", "42"]),
+        CliAction::Remote(Command::SelectRow(42))
+    );
+    for value in ["0", "-2", "1.5", "abc"] {
+        assert_eq!(
+            run(&["--select-row", value]),
+            CliAction::SelectRowArgument(Some(value.to_string())),
+            "{value}"
+        );
+    }
+    assert_eq!(run(&["--select-row"]), CliAction::SelectRowArgument(None));
 }
 
 #[test]
@@ -1405,6 +1433,13 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         }
     );
     assert_eq!(
+        run(&["--select-row", "2", "3"]),
+        CliAction::ExtraArgument {
+            flag: "--select-row".into(),
+            extra: "3".into(),
+        }
+    );
+    assert_eq!(
         run(&["--fade-out", "3", "4"]),
         CliAction::ExtraArgument {
             flag: "--fade-out".into(),
@@ -1807,6 +1842,19 @@ fn seek_argument_text_names_the_rule_and_the_typed_value() {
     let refused = seek_argument_text(&Some("1:35".to_string()));
     assert!(refused.contains("\"1:35\""), "{refused}");
     assert!(refused.contains("whole number of seconds"));
+    assert_eq!(refused.lines().count(), 2);
+}
+
+#[test]
+fn select_row_argument_text_names_the_rule_and_the_typed_value() {
+    let missing = select_row_argument_text(&None);
+    assert!(missing.contains("--select-row"), "{missing}");
+    assert!(missing.contains("from 1 up"), "{missing}");
+    assert_eq!(missing.lines().count(), 2);
+    let refused = select_row_argument_text(&Some("0".to_string()));
+    assert!(refused.contains("--select-row"), "{refused}");
+    assert!(refused.contains("from 1 up"), "{refused}");
+    assert!(refused.contains("\"0\""), "{refused}");
     assert_eq!(refused.lines().count(), 2);
 }
 

@@ -305,7 +305,10 @@ white text, keeps its `▶` marker, and draws no bar unless it is also selected;
 playing and selected keeps the bar and stays identifiable by its `▶` prefix. Ctrl+Up and Ctrl+Down
 step the keyboard selection bar one row up or down over the showing list and reveal the newly
 selected row; the step reorders nothing, bumps no epoch, and is a no-op with nothing selected, at
-the list's first or last row, or on a loading or failed list. Only a matching epoch and an in-range
+the list's first or last row, or on a loading or failed list. The remote `select-row <row>` command
+selects the showing list's one-based row without opening it, revealing it when it is off screen;
+selecting the already-selected row leaves it selected and opens nothing, and a row past the list,
+an empty list, or a loading or failed list is a no-op. Only a matching epoch and an in-range
 index can select, so a press rendered from a replaced list is a no-op. A second press on the row
 that is already selected, the `Open` button, or a plain or Shift-held Enter key press dispatches the
 existing artist/album/track/playlist open action, so a double-click reaches the same drill-in or
@@ -327,7 +330,10 @@ arrows keep the volume nudge and the Alt arrows the row moves, and the remote
 `move-selection-up`/`move-selection-down` commands in `src/ipc/protocol/dispatch.rs` map to the same
 two messages, so a remote press runs the same handler. `browse::selection::move_browse_selection` in
 `src/ui/handlers/browse/selection.rs` routes the two messages over the eleven views and schedules
-`scroll::reveal_browse_row` only when the selection changed; the tests
+`scroll::reveal_browse_row` only when the selection changed; `browse::selection::select_row_remote`
+implements the remote `select-row` command through the same `ShowingList` trait, refusing a zero
+row and a list with no loaded rows and scheduling only the reveal for a changed selection, and
+`Command::SelectRow.message` maps it to `Message::SelectRowRemote`; the tests
 `message_for_maps_ctrl_arrows_to_move_the_browse_selection` (`src/ui/shortcuts/tests.rs`),
 `move_selection_keeps_the_selection_at_the_edges_and_on_no_selection` (`src/ui/browse/tests.rs`),
 and the module `src/ui/tests/move_selection_tests.rs` pin the mapping, the step, the reveal, and the
@@ -364,6 +370,10 @@ playing/selected text. `views::browse::rows::scrollable_list` puts
 - `browse_row_style_keeps_playing_rows_unbarred_with_white_text` (in `src/ui/views/tests/browse.rs`)
 - `browse_row_style_paints_only_the_selected_row_blue` (in `src/ui/views/tests/browse.rs`)
 - `now_playing_bar_and_browse_action_buttons_construct` (in `src/ui/views/tests/browse.rs`)
+- `remote_select_row_selects_the_numbered_row_without_opening` (in `src/ui/tests/select_row_tests.rs`)
+- `remote_select_row_does_not_open_the_already_selected_row` (in `src/ui/tests/select_row_tests.rs`)
+- `remote_select_row_beyond_the_rows_changes_nothing` (in `src/ui/tests/select_row_tests.rs`)
+- `remote_select_row_reveals_the_selected_row` (in `src/ui/tests/select_row_tests.rs`)
 - `browse_open_button_constructs` (in `src/ui/views/tests/browse.rs`)
 - `browse_views_construct_over_the_loaded_library` (in `src/ui/views/tests/browse.rs`)
 - `browse_views_construct_over_an_empty_list` (in `src/ui/views/tests/browse.rs`)

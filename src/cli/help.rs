@@ -23,7 +23,7 @@ Remote control (sent to the running player):
   --reverse-browse, --randomize-browse
   --move-row-up, --move-row-down, --move-row-to-top, --move-row-to-bottom
   --move-list-up, --move-list-down, --delete-list
-  --move-selection-up, --move-selection-down
+  --move-selection-up, --move-selection-down, --select-row <row>
   --open-selected, --open-browse-context
   --scroll-top, --scroll-bottom, --scroll-page-up, --scroll-page-down
   --view <all-songs|all-albums|recently-added|recently-played|playlists|genres|years|composers>

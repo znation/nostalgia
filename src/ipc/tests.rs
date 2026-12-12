@@ -125,6 +125,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::DeleteList,
         Command::MoveSelectionUp,
         Command::MoveSelectionDown,
+        Command::SelectRow(1),
+        Command::SelectRow(12),
         Command::OpenSelected,
         Command::OpenBrowseContext,
         Command::ScrollTop,
@@ -482,6 +484,10 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::MoveSelectionDown.message(),
         Message::MoveBrowseSelectionDown
+    ));
+    assert!(matches!(
+        Command::SelectRow(3).message(),
+        Message::SelectRowRemote(3)
     ));
     assert!(matches!(
         Command::OpenSelected.message(),
@@ -1414,6 +1420,12 @@ fn an_unknown_or_malformed_line_is_refused() {
         "delete-list now",
         "move-selection-up now",
         "move-selection-down now",
+        "select-row",
+        "select-row 0",
+        "select-row -1",
+        "select-row 1.5",
+        "select-row x",
+        "select-row 2 extra",
         "open-selected now",
         "open-browse-context now",
         "scroll-top now",
@@ -1540,6 +1552,7 @@ fn an_accepted_reply_is_not_a_refusal() {
         refusal("ok move-selection-down\n", &Command::MoveSelectionDown),
         None
     );
+    assert_eq!(refusal("ok select-row 3\n", &Command::SelectRow(3)), None);
     assert_eq!(
         refusal("ok view genres\n", &Command::View(ViewName::Genres)),
         None

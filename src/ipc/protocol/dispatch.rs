@@ -146,6 +146,7 @@ impl Command {
             Self::DeleteList => Message::DeleteSelectedSavedList,
             Self::MoveSelectionUp => Message::MoveBrowseSelectionUp,
             Self::MoveSelectionDown => Message::MoveBrowseSelectionDown,
+            Self::SelectRow(row) => Message::SelectRowRemote(*row),
             Self::OpenSelected => Message::OpenSelected,
             Self::OpenBrowseContext => Message::OpenBrowseContext,
             Self::ScrollTop => Message::ScrollBrowseToTop,

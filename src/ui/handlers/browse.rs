@@ -34,6 +34,7 @@ pub(in crate::ui) mod sign_in;
 /// shows without repeating the view-to-list match.
 trait ShowingList {
     fn select_row(&mut self, epoch: u64, index: usize) -> Option<bool>;
+    fn has_loaded_rows(&self) -> bool;
     fn selected(&self) -> Option<usize>;
     fn epoch(&self) -> u64;
     fn move_selection(&mut self, down: bool) -> Option<usize>;
@@ -47,6 +48,10 @@ trait ShowingList {
 impl<T> ShowingList for BrowseList<T> {
     fn select_row(&mut self, epoch: u64, index: usize) -> Option<bool> {
         BrowseList::select_row(self, epoch, index)
+    }
+
+    fn has_loaded_rows(&self) -> bool {
+        BrowseList::has_loaded_rows(self)
     }
 
     fn selected(&self) -> Option<usize> {

@@ -322,6 +322,20 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "delete-list" => Command::DeleteList,
         "move-selection-up" => Command::MoveSelectionUp,
         "move-selection-down" => Command::MoveSelectionDown,
+        "select-row" => {
+            let Some(value) = parts.next() else {
+                return Err("select-row needs a row number from 1 up".to_string());
+            };
+            let row: usize = value
+                .parse()
+                .map_err(|_| format!("select-row row {value:?} is not a whole number from 1 up"))?;
+            if row == 0 {
+                return Err(format!(
+                    "select-row row {value:?} is not a whole number from 1 up"
+                ));
+            }
+            Command::SelectRow(row)
+        }
         "open-selected" => Command::OpenSelected,
         "open-browse-context" => Command::OpenBrowseContext,
         "scroll-top" => Command::ScrollTop,

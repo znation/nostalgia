@@ -101,6 +101,7 @@ impl Command {
             Self::DeleteList => "delete-list".to_string(),
             Self::MoveSelectionUp => "move-selection-up".to_string(),
             Self::MoveSelectionDown => "move-selection-down".to_string(),
+            Self::SelectRow(row) => format!("select-row {row}"),
             Self::OpenSelected => "open-selected".to_string(),
             Self::OpenBrowseContext => "open-browse-context".to_string(),
             Self::ScrollTop => "scroll-top".to_string(),

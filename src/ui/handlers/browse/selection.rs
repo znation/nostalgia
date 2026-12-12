@@ -373,6 +373,27 @@ pub(in crate::ui) fn select_row(
     }
 }
 
+/// The remote `select-row` command: select the showing list's one-based
+/// `row`, the twin of [`select_row`] without its second-press open. A row
+/// number past the rows, an empty list, or a loading or failed list changes
+/// nothing; the already-selected row stays selected and does not open, unlike
+/// a second press. A selection that changed scrolls the list only as far as
+/// needed to show the row, like a selection step.
+pub(in crate::ui) fn select_row_remote(player: &mut WinampPlayer, row: usize) -> Task<Message> {
+    let Some(index) = row.checked_sub(1) else {
+        return Task::none();
+    };
+    let list = showing_list(player);
+    if !list.has_loaded_rows() {
+        return Task::none();
+    }
+    let epoch = list.epoch();
+    match list.select_row(epoch, index) {
+        Some(false) => scroll::reveal_browse_row(index),
+        _ => Task::none(),
+    }
+}
+
 /// The browse view's Open button: open the row the showing list has selected
 /// through the same message a second press dispatches. Nothing selected means
 /// nothing to open, so the press is a no-op that schedules no task.

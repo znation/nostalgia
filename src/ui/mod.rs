@@ -417,6 +417,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::MoveBrowseSelectionDown => {
             handlers::browse::selection::move_browse_selection(player, true)
         }
+        Message::SelectRowRemote(row) => {
+            handlers::browse::selection::select_row_remote(player, row)
+        }
         Message::ReloadLibrary => handlers::browse::lists::reload_library(player),
         Message::ShowAllSongs => handlers::browse::lists::show_all_songs(player),
         Message::ShowAllAlbums => handlers::browse::lists::show_all_albums(player),

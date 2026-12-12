@@ -986,7 +986,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--remove-selected`, `--play-album`, `--play-artist`, `--play-group`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--crop`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
 `--move-list-down`, `--delete-list`, `--move-selection-up`,
-`--move-selection-down`, `--open-selected`,
+`--move-selection-down`, `--select-row <row>`, `--open-selected`,
 `--open-browse-context`, `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`,
 `--scroll-page-down`, `--view <name>`, `--preferences`,
 `--jump-time`, `--jump-file`, `--about`, `--bookmarks`, `--clear-bookmarks`, `--delete-bookmark <url>`, `--repeat`,
@@ -1070,7 +1070,12 @@ showing list's selection bar one row up or down exactly like Ctrl+Up and Ctrl+Do
 local, keeping the rows and epoch as they were, revealing the landed row only as far as needed,
 and leaving the current view, the search state, the other lists, playback, and settings unchanged,
 and a no-op without a selection, at the edge the step would pass, or on a loading or failed list,
-`open-selected` opens the showing list's selected
+`select-row <row>` selects the showing list's `<row>`th row, counting from 1 like the row numbers
+the lists draw, without opening it: the blue selection bar lands on that row, revealed only as far
+as needed when it is off screen, and the current view, the rows and their order, the search state,
+the other lists, playback, and settings stay as they were; selecting the already-selected row
+leaves it selected and opens nothing, unlike a second press, and a row number past the list, an
+empty list, or a loading or failed list changes nothing, `open-selected` opens the showing list's selected
 row exactly like the `Open` button, Enter, and the `open-selected` action — drilling into an
 artist, album, playlist, genre, year, or composer, or playing a song — and does nothing with no
 selected row, `open-browse-context` opens the context menu for that row exactly like Shift+F10 and
@@ -1280,6 +1285,9 @@ Play, Pause, Stop, track selection, or URL play) is still reaching the backend i
 cannot revive a readout the Stop just cleared. `--seek` needs one non-negative whole number of
 seconds: a missing value, a clock-style `1:35`, a negative number, or a value followed by an
 extra argument prints a usage error and exits with status 2 without contacting the player.
+`--select-row` needs one whole number from 1 up: a missing value, zero, a negative or fractional
+value, a non-numeric value, or a value followed by an extra argument prints a usage error and
+exits with status 2 without contacting the player.
 `--visualizer` needs exactly one of `spectrum`, `scope`, or `off`: a missing or unknown word, or a
 word followed by an extra argument, prints the same usage error and exits with status 2 without
 contacting the player. `--play-url` needs one non-blank URL with no control characters: a missing

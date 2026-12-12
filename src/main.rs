@@ -127,6 +127,10 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::seek_argument_text(&value));
             std::process::exit(2);
         }
+        cli::CliAction::SelectRowArgument(value) => {
+            eprintln!("{}", cli::select_row_argument_text(&value));
+            std::process::exit(2);
+        }
         cli::CliAction::FadeOutArgument(value) => {
             eprintln!("{}", cli::fade_out_argument_text(&value));
             std::process::exit(2);

@@ -356,6 +356,14 @@ pub enum Command {
     /// rebindable `move-browse-selection-down` action: one-shot and local to
     /// that list.
     MoveSelectionDown,
+    /// Select the showing browse list's one-based `row`, counting from 1 like
+    /// the row numbers the lists draw, without opening it: the blue selection
+    /// bar lands on that row and the list reveals it if it is off screen.
+    /// One-shot and local, changing no view, rows, selection of another list,
+    /// playback, fetch, setting, or saved list; the row that is already
+    /// selected stays selected and does not open, and a row number past the
+    /// list, an empty list, or a loading or failed list changes nothing.
+    SelectRow(usize),
     /// Open the showing browse list's selected row, like the `Open` button,
     /// Enter, and the rebindable `open-selected` action: drill into an artist,
     /// album, playlist, genre, year, or composer, or play a song, and a no-op

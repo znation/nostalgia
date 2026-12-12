@@ -107,7 +107,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--remove-selected`, `--play-album`, `--play-artist`, `--play-group`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--crop`, `--reverse-browse`, `--randomize-browse`,
 `--move-row-up`, `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`,
 `--move-list-up`, `--move-list-down`, `--delete-list`,
-`--move-selection-up`, `--move-selection-down`,
+`--move-selection-up`, `--move-selection-down`, `--select-row <row>`,
 `--open-selected`, `--open-browse-context`,
 `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`, `--scroll-page-down`,
 `--view <name>`, `--jump-time`, `--jump-file`, `--about`, `--bookmarks`,

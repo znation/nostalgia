@@ -54,6 +54,10 @@ pub enum CliAction {
     /// whole number of seconds. `value` is the argument as typed, lossily
     /// rendered, or `None` when the flag ended the line.
     SeekArgument(Option<String>),
+    /// `--select-row` without a row number, or with one that is not a whole
+    /// number from 1 up. `value` is the argument as typed, lossily rendered,
+    /// or `None` when the flag ended the line.
+    SelectRowArgument(Option<String>),
     /// `--fade-out` without a length, or with one that is not a whole number
     /// from 1 to 10 seconds. `value` is the argument as typed, lossily
     /// rendered, or `None` when the flag ended the line.
