@@ -64,6 +64,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--move-selection-down" => CliAction::Remote(Command::MoveSelectionDown),
         "--open-selected" => CliAction::Remote(Command::OpenSelected),
         "--open-browse-context" => CliAction::Remote(Command::OpenBrowseContext),
+        "--dismiss" => CliAction::Remote(Command::Dismiss),
         "--scroll-top" => CliAction::Remote(Command::ScrollTop),
         "--scroll-bottom" => CliAction::Remote(Command::ScrollBottom),
         "--scroll-page-up" => CliAction::Remote(Command::ScrollPageUp),

@@ -108,7 +108,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--move-row-up`, `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`,
 `--move-list-up`, `--move-list-down`, `--move-list-to-top`, `--move-list-to-bottom`, `--delete-list`,
 `--move-selection-up`, `--move-selection-down`, `--select-row <row>`,
-`--open-selected`, `--open-browse-context`,
+`--open-selected`, `--open-browse-context`, `--dismiss`,
 `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`, `--scroll-page-down`,
 `--view <name>`, `--jump-time`, `--jump-file`, `--about`, `--bookmarks`,
 `--clear-bookmarks`,

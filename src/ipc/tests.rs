@@ -132,6 +132,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::SelectRow(12),
         Command::OpenSelected,
         Command::OpenBrowseContext,
+        Command::Dismiss,
         Command::ScrollTop,
         Command::ScrollBottom,
         Command::ScrollPageUp,
@@ -513,6 +514,7 @@ fn each_command_maps_to_its_player_message() {
         Command::OpenBrowseContext.message(),
         Message::OpenBrowseContext
     ));
+    assert!(matches!(Command::Dismiss.message(), Message::EscapePressed));
     assert!(matches!(
         Command::ScrollTop.message(),
         Message::ScrollBrowseToTop
@@ -1603,6 +1605,7 @@ fn an_accepted_reply_is_not_a_refusal() {
         refusal("ok open-browse-context\n", &Command::OpenBrowseContext),
         None
     );
+    assert_eq!(refusal("ok dismiss\n", &Command::Dismiss), None);
     assert_eq!(refusal("ok scroll-top\n", &Command::ScrollTop), None);
     assert_eq!(refusal("ok scroll-bottom\n", &Command::ScrollBottom), None);
     assert_eq!(refusal("ok scroll-page-up\n", &Command::ScrollPageUp), None);

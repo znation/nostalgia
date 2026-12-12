@@ -1002,7 +1002,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--move-list-down`, `--move-list-to-top`, `--move-list-to-bottom`, `--delete-list`,
 `--move-selection-up`,
 `--move-selection-down`, `--select-row <row>`, `--open-selected`,
-`--open-browse-context`, `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`,
+`--open-browse-context`, `--dismiss`, `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`,
 `--scroll-page-down`, `--view <name>`, `--preferences`,
 `--jump-time`, `--jump-file`, `--about`, `--bookmarks`, `--clear-bookmarks`, `--delete-bookmark <url>`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
@@ -1180,7 +1180,11 @@ a shaded window first, take no value, and are not saved as settings. `jump-time`
 `M` button, and the OPTIONS `Bookmarks...` row: Jump to time only while a preview with a known
 length is loaded, Jump to File only while a song list is showing, and About and Bookmarks always.
 Opening one closes any other transient panel and restores a shaded window first, and none of the
-four changes a setting or is saved. `save-list` toggles the
+four changes a setting or is saved. `dismiss` closes whichever transient panel is showing —
+including the browse context menu — exactly like a plain or Shift-held Escape press, and does
+nothing when none is open; it never opens a panel, exits the player, or touches playback, browse
+state, a saved setting, the docked equalizer and library sections, or the separate playlist and
+visualization windows. `save-list` toggles the
 Save list naming panel exactly like the browse row's `Save list` button, Ctrl+S, and the row
 context menu — opening only while the shared `Songs`, flat `All Songs`, or flat `Recently Played`
 view shows a loaded, failed-free, non-empty list and doing nothing otherwise — while `save-preset`
@@ -1295,7 +1299,7 @@ spaces and punctuation, so a query with spaces must be one quoted argument.
 `randomize-browse`, `move-row-up`, `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
 `move-list-up`, `move-list-down`, `move-list-to-top`, `move-list-to-bottom`, `delete-list`,
 `move-selection-up`, `move-selection-down`, `volume-up`, `volume-down`, `balance-left`,
-`balance-right`, `open-selected`, `open-browse-context`, `scroll-top`, `scroll-bottom`,
+`balance-right`, `open-selected`, `open-browse-context`, `dismiss`, `scroll-top`, `scroll-bottom`,
 `scroll-page-up`, `scroll-page-down`, `back`, and
 `reload-library` take no argument and refuse one in the same usage-error style as a
 malformed `volume` level. `--view` needs exactly one of `all-songs`, `all-albums`,

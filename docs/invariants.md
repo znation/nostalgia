@@ -5893,7 +5893,9 @@ no query, selection, playback, transport,
 mixer, browse, or settings state changes, no work is scheduled, and nothing is persisted. Escape
 with Control, Alt, or Logo held, and Escape releases, map to nothing. With no panel open the
 listener is not subscribed, so Escape stays unbound there and a focused `Search library` box keeps
-it for clearing its own focus; `Message::EscapePressed` is still a no-op.
+it for clearing its own focus; `Message::EscapePressed` is still a no-op. The remote `dismiss`
+command publishes that same `Message::EscapePressed`, so a command-line dismiss runs this one
+closer and cannot drift from the key.
 
 - `WinampPlayer::transient_panel_open` is the read side of the same visibility
   flags `WinampPlayer::close_transient_panels` clears, so the subscription gate and the closer
@@ -5907,13 +5909,15 @@ it for clearing its own focus; `Message::EscapePressed` is still a no-op.
   keyboard and media-key binding unchanged.
 
 **Enforced by.** `WinampPlayer::transient_panel_open`, `WinampPlayer::close_transient_panels`,
-`ui::subscriptions::escape_key_message`, `ui::subscriptions::subscriptions`, `Message::EscapePressed`, and
-`handlers::window::escape_pressed`.
+`ui::subscriptions::escape_key_message`, `ui::subscriptions::subscriptions`, `Message::EscapePressed`,
+`handlers::window::escape_pressed`, and `ipc::Command::Dismiss`'s mapping to `Message::EscapePressed`.
 
 **Pinned by.**
 - `the_escape_listener_runs_only_while_a_transient_panel_is_open` (in `src/ui/tests/subscriptions_tests.rs`)
 - `escape_key_message_maps_escape_but_not_its_chords_or_other_keys` (in `src/ui/tests/subscriptions_tests.rs`)
 - `escape_closes_each_transient_panel_without_touching_anything_else` (in `src/ui/tests/panels_tests.rs`)
+- `remote_dismiss_closes_the_showing_panel_like_escape` (in `src/ui/tests/panels_tests.rs`)
+- `the_close_row_and_escape_close_the_menu_without_running_an_action` (in `src/ui/tests/browse_context_tests.rs`)
 - `message_for_ignores_unbound_keys_and_non_press_events` (in `src/ui/shortcuts/tests.rs`)
 
 ## Song-list footer
@@ -6349,7 +6353,12 @@ album, playlist, genre, year, or composer or playing a song and doing nothing wi
 while `open-browse-context` opens the selected row's menu through
 `browse::context::open_browse_context`, changing no view or playback, closing another transient
 panel first, restoring a shaded window, and opening nothing without a selection. An argument
-after either is refused by the same extra-argument check. The `move-list-up`, `move-list-down`,
+after either is refused by the same extra-argument check. The `dismiss` command takes no
+argument, parses back from its wire line, and maps to `Message::EscapePressed` — the same
+message a plain or Shift-held Escape press publishes — so a remote dismiss closes whichever
+transient panel is showing (including the browse context menu) through the shared
+`WinampPlayer::close_transient_panels` path, changes nothing else, and is a no-op with none
+open; an argument after it is refused by the same extra-argument check. The `move-list-up`, `move-list-down`,
 `move-list-to-top`, and `move-list-to-bottom` commands take no argument, parse back from their
 wire lines, and map to `Message::MoveSelectedSavedListUp`,
 `Message::MoveSelectedSavedListDown`, `Message::MoveSelectedSavedListToTop`, and
@@ -6654,6 +6663,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `the_usage_reference_documents_the_cli_flags` (in `src/repo_hygiene.rs`)
 - `seek_takes_a_non_negative_whole_number_of_seconds` (in `src/cli/tests.rs`)
 - `quit_flag_parses_to_the_quit_command` (in `src/cli/tests.rs`)
+- `dismiss_flag_parses_to_the_dismiss_command` (in `src/cli/tests.rs`)
 - `balance_takes_a_whole_number_from_zero_to_one_hundred` (in `src/cli/tests.rs`)
 - `balance_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests.rs`)
 - `a_malformed_balance_is_refused` (in `src/ipc/tests.rs`)

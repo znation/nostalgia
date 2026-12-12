@@ -209,6 +209,23 @@ fn the_close_row_and_escape_close_the_menu_without_running_an_action() {
     assert_message_schedules_no_work(&mut player, Message::EscapePressed);
     assert!(!player.browse_context_open);
     assert_eq!(player.songs.selected(), before);
+
+    // The remote dismiss closes the menu the remote open command re-opened;
+    // no toggle command can close this panel.
+    let view = player.current_view;
+    let _ = update(
+        &mut player,
+        crate::ipc::Command::OpenBrowseContext.message(),
+    );
+    assert!(player.browse_context_open);
+    assert_message_schedules_no_work(&mut player, crate::ipc::Command::Dismiss.message());
+    assert!(!player.browse_context_open);
+    assert_eq!(
+        player.songs.selected(),
+        before,
+        "the remote dismiss changed the selection"
+    );
+    assert_eq!(player.current_view, view);
 }
 
 #[test]

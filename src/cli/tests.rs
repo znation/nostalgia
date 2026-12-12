@@ -373,6 +373,11 @@ fn quit_flag_parses_to_the_quit_command() {
 }
 
 #[test]
+fn dismiss_flag_parses_to_the_dismiss_command() {
+    assert_eq!(run(&["--dismiss"]), CliAction::Remote(Command::Dismiss));
+}
+
+#[test]
 fn volume_takes_a_whole_number_from_zero_to_one_hundred() {
     assert_eq!(
         run(&["--volume", "0"]),
@@ -1874,6 +1879,13 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         run(&["--quit", "now"]),
         CliAction::ExtraArgument {
             flag: "--quit".into(),
+            extra: "now".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--dismiss", "now"]),
+        CliAction::ExtraArgument {
+            flag: "--dismiss".into(),
             extra: "now".into(),
         }
     );

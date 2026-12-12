@@ -612,3 +612,66 @@ fn remote_panel_commands_toggle_file_info_and_preferences() {
     let _ = update(&mut player, crate::ipc::Command::FileInfo.message());
     assert!(!player.file_info_visible);
 }
+
+// The remote `--dismiss` command publishes Escape's own message, so it closes
+// whichever transient panel is showing exactly like the key and is a no-op
+// with none open, without touching playback, mixer, or browse state.
+#[test]
+fn remote_dismiss_closes_the_showing_panel_like_escape() {
+    let (mut player, state) = test_player();
+    let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+    player.current_view = CurrentView::Songs;
+    make_current_track_known(&mut player, &state);
+    let _ = update(&mut player, Message::SelectRow { epoch: 1, index: 0 });
+
+    let before = {
+        let state = state.blocking_lock();
+        (
+            state.transport_mode(),
+            state.current_track.clone(),
+            state.volume(),
+            state.balance(),
+            state.repeat,
+            state.shuffle,
+            player.songs.selected(),
+            player.current_view,
+            player.songs.epoch,
+        )
+    };
+
+    assert!(!player.transient_panel_open());
+    assert_message_schedules_no_work(&mut player, crate::ipc::Command::Dismiss.message());
+    assert!(!player.transient_panel_open());
+
+    // Options opened through the remote route closes through the remote
+    // dismiss, with no work scheduled.
+    assert_message_schedules_no_work(&mut player, crate::ipc::Command::OptionsMenu.message());
+    assert!(player.options_visible);
+    assert!(player.transient_panel_open());
+    assert_message_schedules_no_work(&mut player, crate::ipc::Command::Dismiss.message());
+    assert!(!player.options_visible);
+    assert!(!player.transient_panel_open());
+
+    // A second dismiss with nothing open is a no-op.
+    assert_message_schedules_no_work(&mut player, crate::ipc::Command::Dismiss.message());
+    assert!(!player.transient_panel_open());
+
+    let after = {
+        let state = state.blocking_lock();
+        (
+            state.transport_mode(),
+            state.current_track.clone(),
+            state.volume(),
+            state.balance(),
+            state.repeat,
+            state.shuffle,
+            player.songs.selected(),
+            player.current_view,
+            player.songs.epoch,
+        )
+    };
+    assert_eq!(
+        after, before,
+        "the remote dismiss must leave playback, mixer, and browse state untouched"
+    );
+}

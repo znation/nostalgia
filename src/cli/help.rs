@@ -24,7 +24,7 @@ Remote control (sent to the running player):
   --move-row-up, --move-row-down, --move-row-to-top, --move-row-to-bottom
   --move-list-up, --move-list-down, --move-list-to-top, --move-list-to-bottom, --delete-list
   --move-selection-up, --move-selection-down, --select-row <row>
-  --open-selected, --open-browse-context
+  --open-selected, --open-browse-context, --dismiss
   --scroll-top, --scroll-bottom, --scroll-page-up, --scroll-page-down
   --view <all-songs|all-albums|recently-added|recently-played|playlists|genres|years|composers>
   --sort <name|artist|album|track|length|year>

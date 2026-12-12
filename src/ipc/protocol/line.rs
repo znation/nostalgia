@@ -107,6 +107,7 @@ impl Command {
             Self::SelectRow(row) => format!("select-row {row}"),
             Self::OpenSelected => "open-selected".to_string(),
             Self::OpenBrowseContext => "open-browse-context".to_string(),
+            Self::Dismiss => "dismiss".to_string(),
             Self::ScrollTop => "scroll-top".to_string(),
             Self::ScrollBottom => "scroll-bottom".to_string(),
             Self::ScrollPageUp => "scroll-page-up".to_string(),

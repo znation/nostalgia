@@ -155,6 +155,9 @@ impl Command {
             Self::SelectRow(row) => Message::SelectRowRemote(*row),
             Self::OpenSelected => Message::OpenSelected,
             Self::OpenBrowseContext => Message::OpenBrowseContext,
+            // Escape's own message, so the remote close and the key cannot
+            // drift from the shared transient-panel closer.
+            Self::Dismiss => Message::EscapePressed,
             Self::ScrollTop => Message::ScrollBrowseToTop,
             Self::ScrollBottom => Message::ScrollBrowseToBottom,
             Self::ScrollPageUp => Message::ScrollBrowsePageUp,

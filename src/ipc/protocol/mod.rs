@@ -380,6 +380,14 @@ pub enum Command {
     /// Shift+F10 and the rebindable `open-browse-context` action: no
     /// navigation, no playback, and a no-op with no selected row.
     OpenBrowseContext,
+    /// Close whichever transient panel is showing — About, Options, File info,
+    /// Jump to time, Preferences, Save preset, Save list, Add to list, Play
+    /// URL, Bookmarks, Sort, Jump to File, or the browse context menu —
+    /// exactly as a plain or Shift-held Escape press does, and a no-op when
+    /// none is open. It never opens a panel, exits the player, or touches the
+    /// docked equalizer and library sections or the separate playlist and
+    /// visualization windows.
+    Dismiss,
     /// Snap the showing browse list to its first row, like Home, the `Top`
     /// button, and the rebindable `scroll-top` action: only the scroll offset
     /// moves.

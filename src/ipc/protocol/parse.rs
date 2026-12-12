@@ -348,6 +348,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         }
         "open-selected" => Command::OpenSelected,
         "open-browse-context" => Command::OpenBrowseContext,
+        "dismiss" => Command::Dismiss,
         "scroll-top" => Command::ScrollTop,
         "scroll-bottom" => Command::ScrollBottom,
         "scroll-page-up" => Command::ScrollPageUp,
