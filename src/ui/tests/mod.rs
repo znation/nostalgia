@@ -136,6 +136,7 @@ mod visualization_window_tests;
 mod volume_flash_tests;
 mod volume_input_tests;
 mod window_dock_tests;
+mod window_quit_deferral_tests;
 mod window_tests;
 mod window_title_tests;
 mod years_tests;
