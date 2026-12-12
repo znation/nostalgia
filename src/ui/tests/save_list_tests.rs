@@ -1414,6 +1414,45 @@ async fn deleting_another_saved_list_keeps_a_pending_resolution() {
     assert!(player.songs.items.is_empty());
 }
 
+// The pending record's name can outlive the resolution it named: a newer
+// songs fetch supersedes the resolution while `resolving_saved_list` still
+// records the list the user opened. Deleting that list must leave the newer
+// fetch current instead of moving the shared generation a second time, which
+// would drop the newer fetch's own reply and leave the songs buffer loading
+// forever. The generation check, not just the name match, keeps a superseded
+// resolution untouched.
+#[tokio::test]
+async fn deleting_a_list_whose_resolution_was_superseded_keeps_the_newer_fetch() {
+    let (mut player, _state) = player_showing_playlists(&["Morning Drive"]);
+    let epoch = player.playlists.epoch;
+    let task = update(&mut player, Message::PlaylistSelected { epoch, index: 1 });
+    let _reply = task_output(task, "saved-list resolution").await;
+    assert!(
+        player.songs.loading,
+        "the resolution must still be in flight"
+    );
+
+    // A newer request takes the shared songs generation while the deleted
+    // list's name stays recorded as the pending resolution.
+    let newer = player.songs.begin_fetch();
+
+    let _ = update(&mut player, Message::Back);
+    assert_eq!(player.current_view, CurrentView::Playlists);
+    let epoch = player.playlists.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+    let _ = update(&mut player, Message::DeleteSelectedSavedList);
+
+    assert!(
+        player.saved_playlists.is_empty(),
+        "the list must be deleted"
+    );
+    assert!(
+        player.songs.is_current(newer.issued()),
+        "a superseded resolution must not cancel the newer songs fetch"
+    );
+    assert!(player.songs.loading, "the newer fetch must stay in flight");
+}
+
 // A reply that lands after the user leaves the Songs view is dropped: Back
 // during the resolution returns to Playlists, and the late reply must not
 // switch the view back to the saved list's songs.

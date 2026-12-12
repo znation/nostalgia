@@ -4527,6 +4527,7 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `delete_selected_saved_list_is_a_noop_off_the_playlists_view_or_without_a_saved_selection` (in `src/ui/tests/save_list_tests.rs`)
 - `a_deleted_saved_lists_in_flight_resolution_does_not_reopen_it` (in `src/ui/tests/save_list_tests.rs`)
 - `deleting_another_saved_list_keeps_a_pending_resolution` (in `src/ui/tests/save_list_tests.rs`)
+- `deleting_a_list_whose_resolution_was_superseded_keeps_the_newer_fetch` (in `src/ui/tests/save_list_tests.rs`)
 - `rename_list_selected_prefills_the_panel_with_the_rows_name` (in `src/ui/tests/save_list_tests.rs`)
 - `rename_list_submitted_renames_in_place_keeping_ids_and_order` (in `src/ui/tests/save_list_tests.rs`)
 - `rename_list_submitted_changes_only_its_own_name_case` (in `src/ui/tests/save_list_tests.rs`)
