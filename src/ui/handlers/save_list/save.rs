@@ -166,17 +166,24 @@ pub(in crate::ui) fn sync_into(
 /// without the write scope answers 401 and the failure is reported, not
 /// retried — while the local save stands either way. A reply from an older
 /// save, or from a panel that was closed and reopened, leaves the note line
-/// alone and schedules no cleanup. The panel stays open
-/// whether it was still open or not: a note set while the panel is closed
-/// is cleared by the next open, and the user closes, saves again, or
-/// deletes from here.
+/// alone. The panel stays open whether it was still open or not: a note set
+/// while the panel is closed is cleared by the next open, and the user closes,
+/// saves again, or deletes from here.
 ///
-/// The created playlist's id replaces the saved list's stored one. When the
-/// list already had a different remote id, that old playlist is removed
-/// through [`AppleMusicService::delete_playlist`](crate::apple_music::AppleMusicService::delete_playlist)
+/// A successful create made a real playlist whether or not its reply is still
+/// current, so the id is always accounted for rather than dropped with the
+/// stale reply. While the reply is current the created playlist's id replaces
+/// the saved list's stored one, and a displaced id is removed through
+/// [`AppleMusicService::delete_playlist`](crate::apple_music::AppleMusicService::delete_playlist)
 /// after the create succeeded, so re-saving updates the list's single Apple
-/// Music copy instead of stacking another. A first save, a failed create, or a
-/// stale reply schedules no delete.
+/// Music copy instead of stacking another. A stale success is not recorded as
+/// the current copy, but it cannot be ignored either: a list that still has no
+/// recorded id adopts it (this save is the list's only remote copy), while a
+/// list that already records a different id — or has been deleted or renamed
+/// away — has the new playlist removed. Otherwise a stale reply would leave an
+/// unreferenced duplicate in the user's library forever. A failed create, and
+/// a failed removal, schedules no further work; every cleanup task reports a
+/// failure through [`save_list_old_copy_removed`] instead of retrying.
 pub(in crate::ui) fn save_list_synced(
     player: &mut WinampPlayer,
     epoch: u64,
@@ -195,30 +202,44 @@ pub(in crate::ui) fn save_list_synced(
             })
         }
     };
-    let mut replacement = None;
-    if epoch == player.save_list_sync_epoch {
+    let current = epoch == player.save_list_sync_epoch;
+    if current {
         player.save_list_note = note;
+    }
+    // `removal` names a remote playlist this reply created that nothing local
+    // will record: the id it displaces on a current save, or the copy itself
+    // when a stale reply is superseded or its list is gone.
+    let mut removal = None;
+    if let Ok(id) = &result {
         // The created playlist is recorded against the saved list as it is
         // stored, which may differ in casing from the typed name. A list
         // deleted or renamed away before this reply landed finds no entry, so
-        // no remote id is stored for a list that is gone; a failed create
-        // leaves any earlier id in place. The value the insert displaces is
-        // the old remote copy to remove once the new one exists.
-        if let Ok(id) = &result
-            && let Some(index) = saved_playlist_index(player, name)
-        {
-            let stored = player.saved_playlists[index].name.clone();
-            let old = player
-                .saved_playlist_remotes
-                .insert(stored.clone(), id.clone());
-            if let Some(old) = old
-                && old != *id
-            {
-                replacement = Some((stored, old));
+        // the copy it made is unreferenced and is removed.
+        match saved_playlist_index(player, name) {
+            Some(index) => {
+                let stored = player.saved_playlists[index].name.clone();
+                match player.saved_playlist_remotes.get(&stored) {
+                    // The list already records this exact copy: nothing to do.
+                    Some(existing) if existing == id => {}
+                    // A stale reply whose list already records another copy
+                    // is a superseded duplicate; record nothing and remove it.
+                    Some(_) if !current => removal = Some((stored, id.clone())),
+                    _ => {
+                        let old = player
+                            .saved_playlist_remotes
+                            .insert(stored.clone(), id.clone());
+                        if let Some(old) = old
+                            && old != *id
+                        {
+                            removal = Some((stored, old));
+                        }
+                    }
+                }
             }
+            None => removal = Some((name.to_string(), id.clone())),
         }
     }
-    match replacement {
+    match removal {
         Some((name, old_id)) => {
             let delete_id = old_id.clone();
             query_into(
@@ -235,12 +256,13 @@ pub(in crate::ui) fn save_list_synced(
     }
 }
 
-/// The remove half of a replacement save settled: a failure is logged
-/// verbatim — naming the saved list and the old playlist id — while the new
-/// copy stays recorded and the panel note stays `Saved to Apple Music`.
-/// Success needs only the log line's absence. A removal was already scheduled
-/// only for the current save, so this changes no player state and schedules
-/// nothing.
+/// The remove half of a save's remote-copy cleanup settled: a failure is
+/// logged verbatim — naming the saved list and the removed playlist id —
+/// while whatever copy stays recorded is untouched and the panel note is not
+/// rewritten (a current save keeps `Saved to Apple Music`). Success needs only
+/// the log line's absence. The removal was scheduled for a current save's
+/// displaced copy or for a stale create's unreferenced copy, so this changes
+/// no player state and schedules nothing.
 pub(in crate::ui) fn save_list_old_copy_removed(
     name: &str,
     old_id: &str,

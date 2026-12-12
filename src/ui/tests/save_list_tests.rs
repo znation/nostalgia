@@ -1935,10 +1935,11 @@ fn a_signed_in_save_posts_once_and_reports_the_created_playlist() {
 
 // A create reply for a list deleted before it landed has no saved list to
 // name, so it stores no remote id: no `user_playlist_remote=` line can survive
-// for a list that is gone.
+// for a list that is gone. The playlist the create made is still real, so the
+// reply removes it rather than leaving an unreferenced copy in the library.
 #[test]
-fn a_save_sync_for_a_deleted_list_stores_no_remote_id() {
-    let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
+fn a_save_sync_for_a_deleted_list_stores_no_remote_id_and_removes_the_copy() {
+    let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(
         crate::test_support::CREATED_PLAYLIST_BODY,
     ));
     let _ = update(&mut player, Message::ToggleSaveList);
@@ -1950,10 +1951,35 @@ fn a_save_sync_for_a_deleted_list_stores_no_remote_id() {
     let _ = update(&mut player, Message::DeleteListSubmitted);
     assert!(player.saved_playlists.is_empty());
 
-    let _ = update(&mut player, synced);
+    let cleanup = update(&mut player, synced);
     assert!(
         player.saved_playlist_remotes.is_empty(),
         "a reply for a list deleted before it landed must store no id"
+    );
+
+    let removed = futures::executor::block_on(task_output(cleanup, "created copy removal"));
+    let Message::SaveListOldCopyRemoved {
+        name,
+        old_id,
+        result,
+    } = &removed
+    else {
+        panic!("the orphaned copy's removal must map onto SaveListOldCopyRemoved, got {removed:?}");
+    };
+    assert_eq!(name, "Mix");
+    assert_eq!(old_id, "p.1");
+    result.as_ref().expect("the fake transport answers success");
+    let _ = update(&mut player, removed);
+
+    let deletes = stub.deletes();
+    assert_eq!(
+        deletes.len(),
+        1,
+        "the orphaned copy is removed exactly once"
+    );
+    assert_eq!(
+        deletes[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists/p.1"
     );
 }
 
@@ -2185,7 +2211,10 @@ fn adopting_saved_settings_restores_the_remote_ids() {
 }
 
 // A sync reply from a panel session that was closed and reopened names no
-// save in the fresh panel, so it must not write its note there.
+// save in the fresh panel, so it must not write its note there. The list it
+// did create still exists and has no other remote copy, so the id is adopted
+// rather than dropped: the save succeeded, and the list must not be offered
+// again as a second playlist.
 #[test]
 fn a_save_sync_from_a_closed_and_reopened_panel_changes_no_note() {
     let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
@@ -2203,25 +2232,29 @@ fn a_save_sync_from_a_closed_and_reopened_panel_changes_no_note() {
     let cleanup = update(&mut player, synced);
     assert!(
         iced_runtime::task::into_stream(cleanup).is_none(),
-        "a stale reply schedules no remote-copy removal"
+        "the list's only remote copy is adopted, not removed"
     );
     assert_eq!(
         player.save_list_note, None,
         "a reply from the previous panel session must not write this panel's note"
     );
-    assert!(
-        player.saved_playlist_remotes.is_empty(),
-        "a stale reply stores no remote id"
+    assert_eq!(
+        player.saved_playlist_remotes.get("Mix").map(String::as_str),
+        Some("p.1"),
+        "a stale reply still records the copy it created when the list has none"
     );
 }
 
 // Two saves issued from one open panel: the older create request's reply must
-// not replace the newer save's in-flight note.
+// not replace the newer save's in-flight note. Each save names a different
+// list, so both created playlists are recorded under their own list rather
+// than one being dropped or removed.
 #[test]
 fn an_older_save_sync_does_not_replace_a_newer_saves_note() {
-    let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
-        crate::test_support::CREATED_PLAYLIST_BODY,
-    ));
+    let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning_results(&[
+        Ok(r#"{"data":[{"id":"p.1"}]}"#.to_string()),
+        Ok(r#"{"data":[{"id":"p.2"}]}"#.to_string()),
+    ]));
     let _ = update(&mut player, Message::ToggleSaveList);
     let _ = update(&mut player, Message::SaveListNameChanged("First".into()));
     let first = update(&mut player, Message::SaveListSubmitted);
@@ -2237,9 +2270,13 @@ fn an_older_save_sync_does_not_replace_a_newer_saves_note() {
         Some(views::SAVE_LIST_SYNC_SAVING_NOTE),
         "the first save's reply is stale while the second is in flight"
     );
-    assert!(
-        !player.saved_playlist_remotes.contains_key("First"),
-        "the superseded save's reply stores no remote id"
+    assert_eq!(
+        player
+            .saved_playlist_remotes
+            .get("First")
+            .map(String::as_str),
+        Some("p.1"),
+        "the superseded save's created copy is still recorded for its list"
     );
 
     let _ = update(&mut player, second_synced);
@@ -2253,7 +2290,71 @@ fn an_older_save_sync_does_not_replace_a_newer_saves_note() {
             .saved_playlist_remotes
             .get("Second")
             .map(String::as_str),
-        Some("p.1")
+        Some("p.2")
+    );
+    assert!(
+        stub.deletes().is_empty(),
+        "two different lists keep both of their created copies"
+    );
+}
+
+// A stale reply for a list that already records a different remote copy made
+// a playlist that the app will never record: it is a superseded duplicate of
+// the copy already on the list, so the reply removes it instead of leaving it
+// in the user's library forever. The recorded copy and the fresh panel's note
+// are untouched.
+#[test]
+fn a_superseded_save_sync_removes_the_duplicate_copy_it_created() {
+    let (mut player, stub) = signed_in_player_showing_songs(StubTransport::returning(
+        crate::test_support::CREATED_PLAYLIST_BODY,
+    ));
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Mix".to_string(),
+        song_ids: vec!["song-0".to_string()],
+    }];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Mix".to_string(), "p.0".to_string())]);
+
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
+    let task = update(&mut player, Message::SaveListSubmitted);
+    let synced = futures::executor::block_on(task_output(task, "save list sync"));
+
+    // Reopen the panel before the reply lands, so the reply is stale.
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::ToggleSaveList);
+    assert_eq!(player.save_list_note, None, "a reopened panel starts clean");
+
+    let cleanup = update(&mut player, synced);
+    assert_eq!(
+        player.saved_playlist_remotes.get("Mix").map(String::as_str),
+        Some("p.0"),
+        "a stale reply must not replace the copy the list already records"
+    );
+    assert_eq!(
+        player.save_list_note, None,
+        "a stale reply must not write the reopened panel's note"
+    );
+
+    let removed = futures::executor::block_on(task_output(cleanup, "duplicate copy removal"));
+    let Message::SaveListOldCopyRemoved {
+        name,
+        old_id,
+        result,
+    } = &removed
+    else {
+        panic!("the duplicate's removal must map onto SaveListOldCopyRemoved, got {removed:?}");
+    };
+    assert_eq!(name, "Mix");
+    assert_eq!(old_id, "p.1");
+    result.as_ref().expect("the fake transport answers success");
+    let _ = update(&mut player, removed);
+
+    let deletes = stub.deletes();
+    assert_eq!(deletes.len(), 1, "the duplicate is removed exactly once");
+    assert_eq!(
+        deletes[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists/p.1"
     );
 }
 

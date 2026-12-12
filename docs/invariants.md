@@ -4640,26 +4640,35 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
 - A successful signed-in save's create reply names the Apple Music playlist it made:
   `wire::parse_created_playlist_id` decodes the documented `{"data":[{"id":"…"}]}` reply
   into that id, while an empty `data` array, a blank id, or a body that is not that envelope is
-  an `AppleMusicError` rather than an empty id. `save_list_synced` stores the id as
-  `WinampPlayer::saved_playlist_remotes` under the saved list's stored name, and only while
-  its `save_list_sync_epoch` is still current and a saved list still carries the submitted
-  name: a reply from a closed-and-reopened panel or a superseded save, and a reply whose list
-  was deleted or renamed away before it landed, stores no id and schedules no cleanup. The new
-  id is stored before any cleanup runs. A successful save over an existing list replaces its id;
-  a failed create leaves the prior id in place and schedules no cleanup.
+  an `AppleMusicError` rather than an empty id. A successful create made a real playlist, so
+  `save_list_synced` accounts for it whether or not its reply is still current: while its
+  `save_list_sync_epoch` is still current it stores the id as
+  `WinampPlayer::saved_playlist_remotes` under the saved list's stored name, replacing any
+  earlier id; a failed create leaves the prior id in place and schedules no cleanup. A stale
+  reply — from a closed-and-reopened panel, a superseded save, or a save issued before a rename
+  panel opened — writes no note and replaces no recorded id, but it still accounts for the copy
+  it made: a saved list that still carries the submitted name and has no recorded id adopts the
+  id (the create is that list's only remote copy), while a list that already records a
+  different id, or no longer carries the name (deleted or renamed away), has the created
+  playlist removed. So a create whose reply the epoch guard keeps from the note line is never
+  left as an unreferenced duplicate in the user's library. The new id is stored before any
+  cleanup runs.
 - When a successful create replaced a list's stored remote id with a different one,
   `save_list_synced` returns a task that calls `AppleMusicService::delete_playlist` for the
   captured old id after the create succeeded, and `RestLibrary::delete_playlist` sends one
   `DELETE /me/library/playlists/{id}` through `HttpTransport::delete` (no body, the id as one
   percent-encoded path segment, never retried). So re-saving updates a list's single Apple Music
   copy instead of adding another. A first save or a save whose old id equals the new one
-  schedules no delete. `save_list_old_copy_removed` reports a failed removal through
-  `remote_copy_removal_report` (the saved list's name, the old id, and the cause) while the new
-  id stays recorded and the panel note stays `Saved to Apple Music`; neither the local save nor
-  the new remote copy is rolled back. Renaming a list moves its entry to the new name and, when
-  signed in with a recorded id, renames the remote copy as the rename bullet describes; deleting
-  it through the panel or the Playlists context menu removes its entry. So no remote-id line
-  survives for a list that is gone, and deleting touches no remote playlist.
+  schedules no delete; a stale success that created an unreferenced copy returns the same
+  cleanup task naming that copy instead (see the previous bullet). `save_list_old_copy_removed`
+  reports a failed removal through `remote_copy_removal_report` (the saved list's name, the old
+  id, and the cause) while the new id stays recorded and the panel note stays `Saved to Apple
+  Music`; neither the local save nor the new remote copy is rolled back, and a failed removal is
+  not retried. Renaming a list moves its entry to the new name and, when signed in with a
+  recorded id, renames the remote copy as the rename bullet describes; deleting it through the
+  panel or the Playlists context menu removes its entry. So no remote-id line survives for a
+  list that is gone, and deleting touches no existing remote playlist (an in-flight create's
+  stale reply still removes the copy that create made).
 - `open_add_to_list` (the browse context menu's `Add to list` row) opens the `ADD TO LIST`
   naming panel for the selected row of `CurrentView::Songs`, `CurrentView::AllSongs`, or
   `CurrentView::RecentlyPlayed`, capturing that row's `Song::id` as `add_to_list_song`; it is a
@@ -4904,7 +4913,7 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `parse_created_playlist_id_reads_the_created_playlists_id` (in `src/apple_music/rest/tests/library.rs`)
 - `parse_created_playlist_id_refuses_replies_without_a_playlist_id` (in `src/apple_music/rest/tests/library.rs`)
 - `parse_created_playlist_id_reports_a_parse_failure` (in `src/apple_music/rest/tests/library.rs`)
-- `a_save_sync_for_a_deleted_list_stores_no_remote_id` (in `src/ui/tests/save_list_tests.rs`)
+- `a_save_sync_for_a_deleted_list_stores_no_remote_id_and_removes_the_copy` (in `src/ui/tests/save_list_tests.rs`)
 - `a_resave_replaces_the_remote_id_and_a_failed_resave_keeps_it` (in `src/ui/tests/save_list_tests.rs`)
 - `adopting_saved_settings_restores_the_remote_ids` (in `src/ui/tests/save_list_tests.rs`)
 - `a_bloated_user_playlist_line_keeps_only_the_leading_ids` (in `src/settings/tests.rs`)
@@ -4935,6 +4944,7 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `a_signed_in_save_posts_once_and_reports_the_created_playlist` (in `src/ui/tests/save_list_tests.rs`)
 - `a_save_sync_from_a_closed_and_reopened_panel_changes_no_note` (in `src/ui/tests/save_list_tests.rs`)
 - `an_older_save_sync_does_not_replace_a_newer_saves_note` (in `src/ui/tests/save_list_tests.rs`)
+- `a_superseded_save_sync_removes_the_duplicate_copy_it_created` (in `src/ui/tests/save_list_tests.rs`)
 - `a_save_sync_from_before_a_rename_panel_opened_changes_no_note` (in `src/ui/tests/save_list_tests.rs`)
 - `a_401_save_reports_the_auth_failure_and_keeps_the_local_save` (in `src/ui/tests/save_list_tests.rs`)
 - `the_sync_failure_report_names_the_playlist_and_carries_the_error` (in `src/ui/tests/save_list_tests.rs`)
