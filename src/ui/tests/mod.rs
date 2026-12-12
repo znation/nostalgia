@@ -82,6 +82,7 @@ mod row_pitch_tests;
 mod save_list_tests;
 mod save_preset_panel_tests;
 mod save_preset_validation_tests;
+mod saved_list_open_tests;
 mod saved_list_order_tests;
 mod screen_tests;
 mod scroll_tests;

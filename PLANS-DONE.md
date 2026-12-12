@@ -5,6 +5,69 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the saved-list opening and in-flight resolution tests from `save_list_tests.rs` into a focused `saved_list_open_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/save_list_tests.rs` (5,190 lines) still holds ten tests of one topic —
+opening a saved list and what a late resolution reply may not do — mixed in with the save-panel,
+rename/delete, remote-sync, and reorder tests. Moving them gives opening and resolution one home
+and continues shrinking the file. No behavior changes.
+
+**Approach and files.** Move this one contiguous block verbatim (assertions, inputs, comments,
+and `#[test]`/`#[tokio::test]` attributes unchanged) from `src/ui/tests/save_list_tests.rs` into a
+new `src/ui/tests/saved_list_open_tests.rs`: from the `// An id the library no longer answers…`
+comment above `unresolvable_saved_ids_are_dropped_when_the_list_opens` through the end of
+`a_sorted_playlists_view_still_opens_the_named_saved_list`, immediately before the `// A saved
+list's ids resolve through the network…` comment above
+`a_hung_saved_list_resolution_reports_a_failed_songs_list`. The ten moved tests are:
+
+- `unresolvable_saved_ids_are_dropped_when_the_list_opens`
+- `a_superseded_saved_list_reply_is_dropped`
+- `a_deleted_saved_lists_in_flight_resolution_does_not_reopen_it`
+- `a_saved_list_deleted_by_name_does_not_reopen_its_in_flight_resolution`
+- `renaming_a_list_with_a_pending_resolution_then_deleting_it_does_not_reopen_it`
+- `deleting_a_list_by_name_with_its_resolution_in_flight_does_not_reopen_it`
+- `deleting_another_saved_list_keeps_a_pending_resolution`
+- `deleting_a_list_whose_resolution_was_superseded_keeps_the_newer_fetch`
+- `a_saved_list_reply_after_back_does_not_reopen_the_songs_view`
+- `a_sorted_playlists_view_still_opens_the_named_saved_list`
+
+The block uses `test_player`, `player_showing_playlists`, `sample_playlist`, `numbered_songs`,
+`task_output`, and `SAVED_PLAYLIST_ROW_ID`, all already reachable from any `src/ui/tests` child
+through the shared preamble, so no helper moves. Leave `StalledTransport` and `hung_rest_player`
+where they are with the timeout tests. Give the new file a `//!` doc line and `use super::*;`, and
+register `mod saved_list_open_tests;` in `src/ui/tests/mod.rs` just before
+`mod saved_list_order_tests;`.
+
+In `docs/invariants.md`, retarget the five Pinned-by lines that name moved tests from
+`src/ui/tests/save_list_tests.rs` to `src/ui/tests/saved_list_open_tests.rs`:
+`a_deleted_saved_lists_in_flight_resolution_does_not_reopen_it` (two sections),
+`deleting_another_saved_list_keeps_a_pending_resolution` (two sections), and
+`deleting_a_list_whose_resolution_was_superseded_keeps_the_newer_fetch`.
+
+**Files touched.** `src/ui/tests/save_list_tests.rs`, `src/ui/tests/saved_list_open_tests.rs`,
+`src/ui/tests/mod.rs`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+- `src/ui/tests/saved_list_open_tests.rs` defines all ten named tests; `save_list_tests.rs`
+defines none of them, and every other test in it is unchanged.
+- The moved tests are verbatim: a superseded reply leaves the newer songs fetch current, a
+deleted, renamed, or backed-out-of list's late reply leaves `current_view == Playlists` with no
+reopened songs, unresolvable ids drop to `["song-1"]` in saved order, and a sorted Playlists
+sentinel row still opens `Morning Drive`.
+- Every Pinned-by entry naming a moved test in `docs/invariants.md` resolves to
+`src/ui/tests/saved_list_open_tests.rs`, and the repository's invariant-pin check passes.
+- `make check` passes.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `src/ui/tests/`, and
+`docs/invariants.md` for the ten test names and for `saved_list_open`: no planned, pending, or
+finished entry moves this block. The pending library-view move edits `settings_tests.rs`, and the
+in-flight Recently Played move edits `settings_tests.rs`/`recently_played_tests.rs`, so both are
+independent of `save_list_tests.rs`. Out of scope: the saved-list timeout tests, remote
+open/play, the save panel, rename/delete, remote sync, and all production code.
+
+**Size.** Ten tests (about 375 lines) moved verbatim, one module registration, and five
+documentation pins — no production code and no test logic.
+
 ### Move the saved-library-view tests out of settings_tests.rs into a focused library_view_tests.rs (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/settings_tests.rs` (1,159 lines) still mixes several
