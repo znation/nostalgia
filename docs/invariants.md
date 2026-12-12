@@ -2087,7 +2087,7 @@ nothing.
 `src/ui/theme/skin.rs`; `Skin::load_file` in `src/skin/mod.rs`; `WinampPlayer::{skin_path,
 preferences_skin_note, preferences_skin_epoch}`, `handlers::preferences::{preferences_skin_submitted,
 preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::skin` and the `skin=` codec in
-`src/settings.rs` and `src/settings/text/{encode,mod}.rs`.
+`src/settings/fields.rs` and `src/settings/text/{encode,mod}.rs`.
 
 **Pinned by.**
 - `from_skin_maps_the_pack_colors_and_derives_the_chrome` (in `src/ui/theme/tests.rs`)
