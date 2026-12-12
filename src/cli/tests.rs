@@ -344,6 +344,14 @@ fn remote_flags_parse_to_their_commands() {
         CliAction::Remote(Command::ClearOutputDevice)
     );
     assert_eq!(
+        run(&["--set-skin", "/packs/classic.wsz"]),
+        CliAction::Remote(Command::SetSkin("/packs/classic.wsz".to_string()))
+    );
+    assert_eq!(
+        run(&["--clear-skin"]),
+        CliAction::Remote(Command::ClearSkin)
+    );
+    assert_eq!(
         run(&["--preferences"]),
         CliAction::Remote(Command::Preferences)
     );
@@ -1492,6 +1500,48 @@ fn set_output_device_argument_text_names_the_rule_and_the_typed_value() {
 }
 
 #[test]
+fn set_skin_takes_one_non_blank_path() {
+    assert_eq!(
+        run(&["--set-skin", "  /packs/classic pack.wsz  "]),
+        CliAction::Remote(Command::SetSkin("/packs/classic pack.wsz".to_string()))
+    );
+    assert_eq!(run(&["--set-skin"]), CliAction::SetSkinArgument(None));
+    for value in [
+        "",
+        "   ",
+        "\t",
+        "/packs\tclassic.wsz",
+        "/packs\nclassic.wsz",
+    ] {
+        assert_eq!(
+            run(&["--set-skin", value]),
+            CliAction::SetSkinArgument(Some(value.to_string())),
+            "{value:?}"
+        );
+    }
+}
+
+#[test]
+fn set_skin_argument_text_names_the_rule_and_the_typed_value() {
+    let missing = set_skin_argument_text(&None);
+    assert!(missing.contains("--set-skin"));
+    assert!(missing.contains("skin pack path"), "{missing}");
+    let refused = set_skin_argument_text(&Some("   ".to_string()));
+    assert!(refused.contains("--set-skin"));
+    assert!(refused.contains("\"   \""), "{refused}");
+    assert_eq!(refused.lines().count(), 2, "{refused}");
+}
+
+#[test]
+fn set_skin_pack_text_names_the_typed_path_and_the_reason() {
+    let text = set_skin_pack_text("/packs/missing.wsz", "skin pack: could not read");
+    assert!(text.contains("--set-skin"), "{text}");
+    assert!(text.contains("\"/packs/missing.wsz\""), "{text}");
+    assert!(text.contains("could not read"), "{text}");
+    assert_eq!(text.lines().count(), 2, "{text}");
+}
+
+#[test]
 fn search_flags_take_one_non_blank_query() {
     assert_eq!(
         run(&["--search", "  far away?  "]),
@@ -2118,6 +2168,20 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         run(&["--clear-output-device", "extra"]),
         CliAction::ExtraArgument {
             flag: "--clear-output-device".into(),
+            extra: "extra".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--set-skin", "/packs/classic.wsz", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--set-skin".into(),
+            extra: "extra".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--clear-skin", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--clear-skin".into(),
             extra: "extra".into(),
         }
     );

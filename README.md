@@ -104,7 +104,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--visualization-window`, `--visualization-fullscreen`, `--visualization-windowed`, `--equalizer`, `--library`,
 `--eq-processing`, `--eq-auto`, `--eq-bands <db>`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
 `--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`,
-`--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--save-preset-as <name>`, `--file-info`, `--set-note <text>`, `--clear-note`, `--set-title-format <format>`, `--clear-title-format`, `--set-output-device <name>`, `--clear-output-device`, `--preferences`,
+`--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--save-preset-as <name>`, `--file-info`, `--set-note <text>`, `--clear-note`, `--set-title-format <format>`, `--clear-title-format`, `--set-output-device <name>`, `--clear-output-device`, `--set-skin <path>`, `--clear-skin`, `--preferences`,
 `--remove-selected`, `--play-album`, `--play-artist`, `--play-group`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--crop`, `--reverse-browse`, `--randomize-browse`,
 `--move-row-up`, `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`,
 `--move-list-up`, `--move-list-down`, `--move-list-to-top`, `--move-list-to-bottom`, `--delete-list`,

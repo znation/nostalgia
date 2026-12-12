@@ -206,6 +206,20 @@ pub fn set_output_device_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--set-output-device", "device name", value)
 }
 
+/// The two-line error printed for `--set-skin` without a usable pack path, in
+/// the shared free-text rule's wording.
+pub fn set_skin_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--set-skin", "skin pack path", value)
+}
+
+/// The two-line error printed for `--set-skin` when the named pack cannot be
+/// read or decoded. The typed path and the loader's reason both come from the
+/// disk, so the path is `Debug`-escaped like [`unrecognized_text`] escapes the
+/// command line; the reason is already escaped by [`crate::skin::SkinError`].
+pub fn set_skin_pack_text(path: &str, reason: &str) -> String {
+    error_text(&format!("--set-skin cannot use {path:?}: {reason}"))
+}
+
 /// The two-line error printed for `--save-list-as` without a usable saved list
 /// name, in the shared free-text rule's wording.
 pub fn save_list_as_argument_text(value: &Option<String>) -> String {

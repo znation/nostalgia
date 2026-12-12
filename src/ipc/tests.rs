@@ -57,6 +57,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::ClearNote,
         Command::SetTitleFormat("%a - %t".to_string()),
         Command::ClearTitleFormat,
+        Command::SetSkin("/packs/classic.wsz".to_string()),
+        Command::ClearSkin,
         Command::SetOutputDevice("Headphones".to_string()),
         Command::ClearOutputDevice,
         Command::Preferences,
@@ -285,6 +287,15 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::ClearTitleFormat.message(),
         Message::ClearTitleFormatRemote
+    ));
+    let skin = "/packs/classic.wsz".to_string();
+    match Command::SetSkin(skin.clone()).message() {
+        Message::SetSkinRemote(selected) => assert_eq!(selected, skin),
+        other => panic!("set-skin mapped to {other:?}"),
+    }
+    assert!(matches!(
+        Command::ClearSkin.message(),
+        Message::ClearSkinRemote
     ));
     let device = "Headphones".to_string();
     match Command::SetOutputDevice(device.clone()).message() {
@@ -1073,6 +1084,46 @@ fn a_set_title_format_line_without_a_format_is_refused() {
     assert_eq!(
         parse_line("clear-title-format extra"),
         Err("unexpected argument \"extra\" after \"clear-title-format\"".to_string())
+    );
+}
+
+// `set-skin` takes the whole remainder as the pack path, trimmed, so a path's
+// spaces survive; a bare or blank one is refused rather than clearing the
+// saved pack, and a control character would split the line. `clear-skin`
+// takes no argument.
+#[test]
+fn a_set_skin_line_without_a_path_is_refused() {
+    for line in ["set-skin", "set-skin   ", "set-skin\t\r\n"] {
+        assert_eq!(
+            parse_line(line),
+            Err("set-skin needs a skin pack path".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "set-skin /packs\tclassic.wsz",
+        "set-skin /packs\rclassic.wsz",
+        "set-skin /packs\u{7f}classic.wsz",
+        "set-skin /packs\0classic.wsz",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("set-skin takes a skin pack path with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  set-skin  /packs/classic pack.wsz \n"),
+        Ok(Command::SetSkin("/packs/classic pack.wsz".to_string()))
+    );
+    assert_eq!(
+        parse_line("set-skinx"),
+        Err("unknown command \"set-skinx\"".to_string())
+    );
+    assert_eq!(parse_line("clear-skin"), Ok(Command::ClearSkin));
+    assert_eq!(
+        parse_line("clear-skin extra"),
+        Err("unexpected argument \"extra\" after \"clear-skin\"".to_string())
     );
 }
 

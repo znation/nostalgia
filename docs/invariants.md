@@ -2798,7 +2798,12 @@ can involve up to 64 MiB and the unzip and BMP decode run over every recognized 
 pack, or a filesystem read that hangs, must not freeze the window. While a submitted non-empty
 path is checked the row shows `PREFERENCES_SKIN_PENDING_NOTE`; each submit bumps
 `WinampPlayer::preferences_skin_epoch` and its reply carries that count, so a reply a newer submit
-superseded changes no saved path or note. The adopted path is
+superseded changes no saved path or note. A remote `set-skin` saves the canonical absolute path the
+command process read and decoded before it contacted the player; a pack that cannot be read or
+decoded is refused with status 2 before the socket is resolved, so it changes nothing. A remote
+`clear-skin` drops the saved path. Neither touches the Preferences panel, and each bumps
+`WinampPlayer::preferences_skin_epoch`, so a check already in flight cannot overwrite the remote
+pick or restore a path after a clear. The adopted path is
 carried onto every save snapshot, so a save that
 changes another setting keeps the `skin=` line instead of dropping it; an unchanged launch writes
 nothing.
@@ -2824,6 +2829,9 @@ preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::sk
 - `load_file_refuses_a_pack_file_larger_than_the_cap` (in `src/skin/tests.rs`)
 - `a_skin_check_does_not_block_the_update_thread` (in `src/ui/tests/preferences_tests.rs`)
 - `a_superseded_skin_check_cannot_overwrite_a_newer_pick` (in `src/ui/tests/preferences_tests.rs`)
+- `canonical_pack_path_resolves_a_readable_pack_to_an_absolute_path` (in `src/skin/tests.rs`)
+- `canonical_pack_path_names_a_path_it_cannot_read` (in `src/skin/tests.rs`)
+- `remote_skin_sets_and_clears_without_touching_the_panel` (in `src/ui/tests/preferences_tests.rs`)
 - `load_file_refuses_a_non_regular_pack_file_without_blocking` (in `src/skin/tests.rs`)
 - `skin_path_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)
 - `last_play_url_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)
@@ -6393,7 +6401,21 @@ refusal keeps the old device exactly as a row press does. Neither command opens,
 the Preferences panel or its device row and note; `--set-output-device` takes one non-blank device
 name with surrounding whitespace trimmed and no control character, while `--clear-output-device`
 takes no value, and a missing or unusable value or an extra argument exits with status 2 before
-the socket is resolved. The transient-panel command
+the socket is resolved. The remote skin-pack commands `set-skin` and `clear-skin` write the same
+saved `skin=` setting the Preferences skin row saves, with the panel closed: `parse_line` takes
+`set-skin`'s whole trimmed remainder (refusing a bare, blank, or control-bearing line with
+`set-skin needs a skin pack path` / `set-skin takes a skin pack path with no control characters`)
+and accepts `clear-skin` with no argument, mapping them to `Message::SetSkinRemote(path)` and
+`Message::ClearSkinRemote`. Their handlers store the canonical absolute path the client validated
+with `skin::canonical_pack_path` (or drop it) and bump `WinampPlayer::preferences_skin_epoch`, so
+a Preferences check in flight changes neither the saved path nor a note; the shared persist sweep
+writes or drops the file's `skin=` line, and the next launch installs or clears the palette.
+Neither opens, closes, or edits the Preferences panel or its skin box and note;
+`--set-skin` takes one non-blank path with surrounding whitespace trimmed and no control
+character, while `--clear-skin` takes no value. A missing or unusable value, a value followed by
+an extra argument, or a pack the command cannot read or decode exits with status 2 before the
+socket is resolved; the refused pack prints a second two-line error naming `--set-skin`, the
+typed path, and the load reason. The transient-panel command
 `jump-time`, `jump-file`, `about`, and `bookmarks` take no argument, parse back from their wire
 lines, and map to `Message::ToggleJumpTime`, `Message::ToggleJumpFile`, `Message::ToggleAbout`,
 and `Message::ToggleBookmarks`, so each remote toggle runs the same handler as Ctrl+J, J, the
@@ -7029,6 +7051,10 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `remote_clear_search_while_a_search_is_active_matches_the_clear_button` (in `src/ui/tests/search_tests.rs`)
 - `remote_clear_search_without_an_active_search_clears_only_the_query` (in `src/ui/tests/search_tests.rs`)
 - `the_parser_and_wire_protocol_name_the_same_commands` (in `src/cli/inventory.rs`)
+- `set_skin_takes_one_non_blank_path` (in `src/cli/tests.rs`)
+- `set_skin_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests.rs`)
+- `set_skin_pack_text_names_the_typed_path_and_the_reason` (in `src/cli/tests.rs`)
+- `a_set_skin_line_without_a_path_is_refused` (in `src/ipc/tests.rs`)
 
 **History.** An extra argument after a recognized flag was reported as unrecognized until
 2026-12-04: `nostalgia --help --version` told the reader `--version` was an unrecognized argument

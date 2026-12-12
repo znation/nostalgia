@@ -96,6 +96,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--clear-title-format" => CliAction::Remote(Command::ClearTitleFormat),
         "--set-output-device" => return set_output_device_action(&first, args),
         "--clear-output-device" => CliAction::Remote(Command::ClearOutputDevice),
+        "--set-skin" => return set_skin_action(&first, args),
+        "--clear-skin" => CliAction::Remote(Command::ClearSkin),
         "--preferences" => CliAction::Remote(Command::Preferences),
         "--jump-time" => CliAction::Remote(Command::JumpTime),
         "--jump-file" => CliAction::Remote(Command::JumpFile),
@@ -548,6 +550,19 @@ fn set_output_device_action(flag: &str, args: impl Iterator<Item = OsString>) ->
         CliAction::SetOutputDeviceArgument,
         Command::SetOutputDevice,
     )
+}
+
+/// Parses `--set-skin` and the argument after it: a non-blank value with no
+/// control character is a [`CliAction::Remote`] set-skin command carrying the
+/// pack path with its surrounding whitespace trimmed, a missing,
+/// whitespace-only, or control-character-bearing value is
+/// [`CliAction::SetSkinArgument`], and an argument after the path is the same
+/// extra-argument error every other flag reports. The trim matches the socket
+/// parser, so the listener's `ok` echo names the same path the client sent;
+/// `main` reads and decodes the pack and canonicalizes the path before it
+/// connects.
+fn set_skin_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(flag, args, CliAction::SetSkinArgument, Command::SetSkin)
 }
 
 /// Parses `--save-list-as` and the argument after it, with the same shape and

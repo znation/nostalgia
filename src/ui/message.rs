@@ -948,6 +948,19 @@ pub(crate) enum Message {
     // Preferences title box does. It never opens, closes, or edits the panel;
     // the shared persist sweep drops the file's `title_format=` line.
     ClearTitleFormatRemote,
+    // The remote skin-pack set: stores the canonical absolute path the command
+    // process already read and decoded as `skin_path` and bumps
+    // `preferences_skin_epoch`, so a Preferences skin check in flight cannot
+    // later overwrite the remote pick. The palette is installed at the next
+    // launch; the running window keeps the one it has. It never opens, closes,
+    // or edits the Preferences panel or its skin box and note, and the next
+    // open seeds the box from the saved path.
+    SetSkinRemote(String),
+    // The remote skin-pack clear: drops the saved path and bumps the same
+    // epoch, so a check in flight cannot restore a path after the clear. The
+    // next launch installs the base palette. It never opens, closes, or edits
+    // the Preferences panel or its skin box and note.
+    ClearSkinRemote,
     // The remote output-device pick: forwards the trimmed name to the audio
     // backend and, once the reply lands, saves it as `audio_device` exactly as
     // a press on the Preferences device row does, but without the

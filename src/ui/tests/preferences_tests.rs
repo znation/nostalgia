@@ -483,6 +483,55 @@ fn remote_title_format_sets_and_clears_without_touching_the_panel() {
     assert_eq!(snapshots.last().unwrap().title_format(), None);
 }
 
+// A remote skin set stores the path the command validated and a remote clear
+// drops it, both without touching an open panel's flag, box, or note. Either
+// one bumps the skin epoch, so a Preferences check already in flight cannot
+// later overwrite the remote pick or restore a path after a clear.
+#[test]
+fn remote_skin_sets_and_clears_without_touching_the_panel() {
+    let (mut player, _state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player.skin_path = Some("/packs/previous.wsz".to_string());
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let box_text = player.preferences_skin_text.clone();
+    player.preferences_skin_note = Some("stale".to_string());
+    let saves_before = store.snapshots().len();
+
+    let _ = update(
+        &mut player,
+        Message::SetSkinRemote("/packs/classic.wsz".to_string()),
+    );
+    assert!(player.preferences_open);
+    assert_eq!(player.preferences_skin_text, box_text);
+    assert_eq!(player.preferences_skin_note.as_deref(), Some("stale"));
+    assert_eq!(player.skin_path.as_deref(), Some("/packs/classic.wsz"));
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), saves_before + 1);
+    assert_eq!(snapshots.last().unwrap().skin(), Some("/packs/classic.wsz"));
+
+    let pack = write_fixture_pack("remote-skin");
+    let text = pack.to_string_lossy().into_owned();
+    let _ = update(&mut player, Message::PreferencesSkinChanged(text));
+    let stale = update(&mut player, Message::PreferencesSkinSubmitted);
+    let _ = update(&mut player, Message::ClearSkinRemote);
+    assert_eq!(player.skin_path, None);
+
+    let stale_reply = futures::executor::block_on(task_output(stale, "stale skin check"));
+    let _ = update(&mut player, stale_reply);
+
+    assert!(player.preferences_open);
+    assert_eq!(player.skin_path, None);
+    assert_eq!(
+        player.preferences_skin_note.as_deref(),
+        Some(PREFERENCES_SKIN_PENDING_NOTE)
+    );
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.last().unwrap().skin(), None);
+    std::fs::remove_file(&pack).unwrap();
+}
+
 // A title submit for a panel the user already closed changes nothing.
 #[test]
 fn preferences_title_submit_with_the_panel_closed_is_a_noop() {

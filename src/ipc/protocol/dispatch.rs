@@ -89,6 +89,8 @@ impl Command {
             Self::ClearNote => Message::ClearNoteRemote,
             Self::SetTitleFormat(text) => Message::SetTitleFormatRemote(text.clone()),
             Self::ClearTitleFormat => Message::ClearTitleFormatRemote,
+            Self::SetSkin(path) => Message::SetSkinRemote(path.clone()),
+            Self::ClearSkin => Message::ClearSkinRemote,
             Self::SetOutputDevice(name) => Message::SetOutputDeviceRemote(name.clone()),
             Self::ClearOutputDevice => Message::SetOutputDeviceRemote(String::new()),
             Self::Preferences => Message::TogglePreferences,

@@ -136,6 +136,11 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         return result;
     }
     if let Some(result) =
+        remainder_argument(trimmed, "set-skin", "skin pack path", Command::SetSkin)
+    {
+        return result;
+    }
+    if let Some(result) =
         remainder_argument(trimmed, "play-list", "saved list name", Command::PlayList)
     {
         return result;
@@ -292,6 +297,7 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "clear-note" => Command::ClearNote,
         "clear-title-format" => Command::ClearTitleFormat,
         "clear-output-device" => Command::ClearOutputDevice,
+        "clear-skin" => Command::ClearSkin,
         "preferences" => Command::Preferences,
         "jump-time" => Command::JumpTime,
         "jump-file" => Command::JumpFile,

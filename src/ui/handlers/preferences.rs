@@ -553,3 +553,28 @@ pub(in crate::ui) fn clear_title_format_remote(player: &mut WinampPlayer) -> Tas
     player.title_format = None;
     Task::none()
 }
+
+/// The remote `set-skin` command: store the canonical absolute path the client
+/// read and decoded as the saved pack, and bump
+/// [`WinampPlayer::preferences_skin_epoch`] so a Preferences skin check already
+/// in flight cannot later overwrite it. The palette is installed at the next
+/// launch; the running window keeps the one it has. It never opens, closes, or
+/// edits the Preferences panel or its skin box and note, and the shared persist
+/// sweep writes the changed `skin=` line.
+pub(in crate::ui) fn set_skin_remote(player: &mut WinampPlayer, path: &str) -> Task<Message> {
+    player.skin_path = Some(path.to_string());
+    player.preferences_skin_epoch += 1;
+    Task::none()
+}
+
+/// The remote `clear-skin` command: drop the saved pack, returning to the base
+/// palette at the next launch exactly as an empty Preferences skin box does.
+/// It bumps [`WinampPlayer::preferences_skin_epoch`], so a check in flight
+/// cannot restore a path after the clear, and never opens, closes, or edits the
+/// panel or its skin box and note. The shared persist sweep drops the file's
+/// `skin=` line.
+pub(in crate::ui) fn clear_skin_remote(player: &mut WinampPlayer) -> Task<Message> {
+    player.skin_path = None;
+    player.preferences_skin_epoch += 1;
+    Task::none()
+}

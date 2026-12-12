@@ -632,6 +632,8 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             handlers::preferences::set_title_format_remote(player, &text)
         }
         Message::ClearTitleFormatRemote => handlers::preferences::clear_title_format_remote(player),
+        Message::SetSkinRemote(path) => handlers::preferences::set_skin_remote(player, &path),
+        Message::ClearSkinRemote => handlers::preferences::clear_skin_remote(player),
         Message::SetOutputDeviceRemote(name) => {
             handlers::preferences::set_output_device_remote(player, &name)
         }

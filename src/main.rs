@@ -167,6 +167,10 @@ fn main() -> iced::Result {
             eprintln!("{}", cli::set_output_device_argument_text(&value));
             std::process::exit(2);
         }
+        cli::CliAction::SetSkinArgument(value) => {
+            eprintln!("{}", cli::set_skin_argument_text(&value));
+            std::process::exit(2);
+        }
         cli::CliAction::SaveListAsArgument(value) => {
             eprintln!("{}", cli::save_list_as_argument_text(&value));
             std::process::exit(2);
@@ -240,6 +244,26 @@ fn main() -> iced::Result {
             std::process::exit(2);
         }
         cli::CliAction::Remote(command) => {
+            // `--set-skin` reads and decodes the pack here, before the socket
+            // path is resolved, so a missing, unreadable, or malformed pack is
+            // refused with status 2 instead of being saved and only failing at
+            // the next launch. The saved path is the canonical absolute path
+            // the load read, so a relative path typed from another directory
+            // still names the same file at launch.
+            let command = match command {
+                crate::ipc::Command::SetSkin(path) => {
+                    match crate::skin::canonical_pack_path(std::path::Path::new(&path)) {
+                        Ok(canonical) => {
+                            crate::ipc::Command::SetSkin(canonical.to_string_lossy().into_owned())
+                        }
+                        Err(error) => {
+                            eprintln!("{}", cli::set_skin_pack_text(&path, &error.to_string()));
+                            std::process::exit(2);
+                        }
+                    }
+                }
+                other => other,
+            };
             let settings_path = settings::file_store::FileStore::environment_path();
             let Some(path) = ipc::socket_path(
                 std::env::var_os("XDG_RUNTIME_DIR"),

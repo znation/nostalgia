@@ -155,6 +155,35 @@ fn load_file_names_a_missing_path() {
     assert!(message.contains("could not read"), "{message}");
 }
 
+// `canonical_pack_path` returns the absolute path the launch can reopen, and
+// only after the pack at that path loaded.
+#[test]
+fn canonical_pack_path_resolves_a_readable_pack_to_an_absolute_path() {
+    let path = temp_path("skin-canonical");
+    let main = bmp_8(1, 1, &[FACE], &[0]);
+    std::fs::write(&path, zip_of(&[("main.bmp", &main)])).unwrap();
+
+    let canonical = canonical_pack_path(&path).expect("the written pack should load");
+
+    assert!(canonical.is_absolute(), "{}", canonical.display());
+    assert_eq!(canonical, path.canonicalize().unwrap());
+    std::fs::remove_file(&path).unwrap();
+}
+
+// A path that cannot be read is refused with a message naming the typed path,
+// so the CLI's refused-pack report points at what the user passed.
+#[test]
+fn canonical_pack_path_names_a_path_it_cannot_read() {
+    let path = temp_path("skin-canonical-missing");
+    let _ = std::fs::remove_file(&path);
+
+    let error = canonical_pack_path(&path).unwrap_err();
+
+    let message = error.to_string();
+    assert!(message.contains(&path.display().to_string()), "{message}");
+    assert!(message.contains("could not read"), "{message}");
+}
+
 // An entry name is archive text, and the launch and Preferences reports
 // quote it: a name carrying terminal controls must read as text rather
 // than drive the terminal.

@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{self, Cursor, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::regular_file::{open_regular_file, read_bounded};
 use crate::report_text::escaped_report_text;
@@ -201,6 +201,31 @@ pub fn load_file(path: &Path) -> Result<Skin, SkinError> {
         )
     })?;
     Skin::load(&bytes)
+}
+
+/// Canonicalizes a skin pack path and loads the file it names.
+///
+/// The returned path is absolute and names the same file the load read, so a
+/// caller that saves it can launch from any directory and still reach the
+/// pack. A path that cannot be canonicalized is reported as unreadable, naming
+/// the typed path.
+///
+/// # Errors
+///
+/// Returns [`SkinError`] when the path cannot be canonicalized, when the file
+/// it names cannot be read, or when [`Skin::load`] rejects its bytes.
+pub(crate) fn canonical_pack_path(path: &Path) -> Result<PathBuf, SkinError> {
+    let canonical = path.canonicalize().map_err(|error| {
+        SkinError::new(
+            None,
+            format!(
+                "could not read {}: {error}",
+                escaped_report_text(&path.display().to_string())
+            ),
+        )
+    })?;
+    load_file(&canonical)?;
+    Ok(canonical)
 }
 
 /// Reads a pack file without trusting its path or reported length.

@@ -141,6 +141,17 @@ pub enum Command {
     /// title box does. It never opens, closes, or edits the Preferences panel
     /// or its title box and note.
     ClearTitleFormat,
+    /// Store `path` as `WinampPlayer::skin_path`, changing only the saved
+    /// `skin=` line the next launch installs a palette from. The client reads
+    /// and decodes the pack before sending it, so an accepted path names a
+    /// readable pack; the running window keeps its current palette until the
+    /// next launch. It never opens, closes, or edits the Preferences panel or
+    /// its skin box and note.
+    SetSkin(String),
+    /// Clear `WinampPlayer::skin_path`, returning to the base palette at the
+    /// next launch exactly as an empty Preferences skin box does. It never
+    /// opens, closes, or edits the Preferences panel or its skin box and note.
+    ClearSkin,
     /// Store `name` as `WinampPlayer::audio_device` and ask the audio backend
     /// to switch to it, exactly as a press on the Preferences device row does
     /// with the panel closed: the same-device no-op applies, a blank name
