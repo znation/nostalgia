@@ -1,6 +1,7 @@
-//! Repository-hygiene guards: no backup artifacts are committed, README.md and
-//! `docs/usage.md` stay in step with the CLI flags the `src/cli` module accepts,
-//! README's Usage section stays a summary of `docs/usage.md`, and `docs/invariants.md`
+//! Repository-hygiene guards: no backup artifacts are committed, the `--help`
+//! text, README.md and `docs/usage.md` stay in step with the CLI flags the
+//! `src/cli` module accepts; README's Usage section stays a summary of
+//! `docs/usage.md`, and `docs/invariants.md`
 //! carries a bulleted `**Pinned by.**` list under every section, each entry
 //! naming a test the file it cites defines.
 
@@ -188,8 +189,10 @@ mod tests {
         );
         // The required list is derived rather than hand-copied: HELP_TEXT is
         // the user-facing list, and `inventory::accepted` reads the parser's
-        // own match arms, so a new flag cannot be accepted (or documented in
-        // --help) while escaping this README check.
+        // own match arms, so a flag documented in --help cannot escape this
+        // README check. A flag accepted only by the parser is caught first by
+        // `the_help_text_documents_the_cli_flags`, which keeps HELP_TEXT
+        // complete for this and the usage-reference check below.
         let help_flags = crate::cli::inventory::flags_in(crate::cli::HELP_TEXT);
         let readme_flags = crate::cli::inventory::flags_in(&readme);
         let undocumented: Vec<String> = help_flags.difference(&readme_flags).cloned().collect();
@@ -197,6 +200,52 @@ mod tests {
             undocumented.is_empty(),
             "README.md does not document the flags the --help text lists: {undocumented:?}"
         );
+    }
+
+    /// The `--help` text must list every flag the parser accepts. `HELP_TEXT` is
+    /// the user-facing list the README and usage-reference checks are keyed to,
+    /// so a flag accepted only by `src/cli/parse.rs` would otherwise ship with
+    /// no documentation at all: the README is what a first-time user reads, and
+    /// the usage reference is the full one, but neither is compared with the
+    /// parser directly.
+    #[test]
+    fn the_help_text_documents_the_cli_flags() {
+        let accepted = crate::cli::inventory::accepted();
+        let help_flags = crate::cli::inventory::flags_in(crate::cli::HELP_TEXT);
+        let undocumented = undocumented_flags(&accepted, &help_flags);
+        assert!(
+            undocumented.is_empty(),
+            "the --help text does not list the flags src/cli/parse.rs accepts: {undocumented:?}"
+        );
+    }
+
+    /// The comparison behind the `--help` guard flags a flag only the parser
+    /// accepts, and leaves a fully documented set alone, independently of the
+    /// real parser and help text — so a comparison that stopped subtracting (or
+    /// one that reported every shared flag) fails here with known inputs.
+    #[test]
+    fn the_undocumented_flag_scan_names_a_flag_only_the_parser_accepts() {
+        let accepted = flag_set(["--play", "--quiet"]);
+        let help = flag_set(["--play"]);
+        assert_eq!(
+            undocumented_flags(&accepted, &help),
+            vec!["--quiet".to_string()]
+        );
+        assert!(undocumented_flags(&help, &accepted).is_empty());
+        assert!(undocumented_flags(&help, &help).is_empty());
+    }
+
+    /// The entries of `required` absent from `documented`, sorted.
+    fn undocumented_flags(
+        required: &std::collections::BTreeSet<String>,
+        documented: &std::collections::BTreeSet<String>,
+    ) -> Vec<String> {
+        required.difference(documented).cloned().collect()
+    }
+
+    /// A flag set from string literals, for the comparison fixtures above.
+    fn flag_set<const N: usize>(flags: [&str; N]) -> std::collections::BTreeSet<String> {
+        flags.into_iter().map(str::to_string).collect()
     }
 
     /// `docs/usage.md` must name every flag the `--help` text lists, and must
