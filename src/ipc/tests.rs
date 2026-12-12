@@ -810,6 +810,38 @@ fn a_listener_refuses_a_socket_directory_other_accounts_can_write() {
     let _ = std::fs::remove_dir_all(parent);
 }
 
+// `bind` creates the socket with the umask's mode and chmods it to `0600`
+// only afterwards. In a directory group or other accounts can search, one of
+// them can connect during that window and keep the descriptor after the
+// chmod, so the socket must not be bound there even though the directory is
+// not writable by those accounts.
+#[cfg(unix)]
+#[test]
+fn a_listener_refuses_a_socket_directory_other_accounts_can_search() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let path = test_socket_path();
+    let parent = path.parent().expect("the test path has a directory");
+    std::fs::create_dir_all(parent).expect("the test directory should be created");
+    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o755))
+        .expect("the test directory should become group- and world-searchable");
+
+    let error = spawn_listener(&path).expect_err("a searchable directory must be refused");
+    assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+    assert!(
+        error
+            .to_string()
+            .contains("reachable by group or other accounts"),
+        "{error}"
+    );
+    assert!(
+        std::fs::symlink_metadata(&path).is_err(),
+        "a refused listener must not leave a socket behind"
+    );
+
+    let _ = std::fs::remove_dir_all(parent);
+}
+
 /// A fresh test directory named for this process and a counter, so
 /// concurrent test runs on the shared host cannot collide on a socket path.
 #[cfg(unix)]

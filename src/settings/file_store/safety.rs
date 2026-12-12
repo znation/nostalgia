@@ -80,6 +80,41 @@ pub(crate) fn settings_directory_is_private(directory: &Path) -> io::Result<bool
     ))
 }
 
+/// Whether `directory` is private enough to create the remote-control socket
+/// in on Unix: it is a directory owned by this process's effective user,
+/// carries no group or other write bit, and is not searchable by group or
+/// other accounts.
+///
+/// This is stricter than [`settings_directory_is_private`] because a Unix
+/// socket is created by `bind` with the umask's mode (for a typical `022`
+/// umask, `0755`) and only then chmodded to `0600` (see `src/ipc/unix.rs`). In
+/// a directory another account can search, that account could connect during
+/// that window and keep the descriptor after the chmod, then drive the
+/// player. Requiring the group and other execute bits to be clear keeps that
+/// account from reaching the path even while the socket's own mode is still
+/// permissive. The write and ownership checks are the save's, so this still
+/// refuses a directory another account controls. Directory modes do not apply
+/// on non-Unix platforms, where this always answers `true`.
+#[cfg(unix)]
+pub(crate) fn socket_directory_is_private(directory: &Path) -> io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
+
+    let metadata = std::fs::metadata(directory)?;
+    Ok(directory_is_private(
+        metadata.is_dir(),
+        metadata.mode(),
+        metadata.uid(),
+        effective_uid(),
+    ) && metadata.mode() & 0o011 == 0)
+}
+
+/// Socket directory modes do not apply on non-Unix platforms, so this always
+/// answers `true`.
+#[cfg(not(unix))]
+pub(crate) fn socket_directory_is_private(_directory: &Path) -> io::Result<bool> {
+    Ok(true)
+}
+
 /// Whether a directory with `is_directory`, `mode`, and `owner` belongs to
 /// `effective_uid` and cannot be written by group or other accounts. Kept pure
 /// so the owner rule is testable with a chosen effective user, which a test

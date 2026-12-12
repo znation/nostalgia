@@ -104,6 +104,17 @@ mod transport {
                     "the remote-control socket directory is writable by group or other accounts, so another account could replace the socket; make it owner-only (chmod 700)",
                 ));
             }
+            // `bind` creates the socket with the umask's mode and only then
+            // chmods it to `0600`, so a directory another account can search
+            // would let that account connect during the window and keep the
+            // descriptor after the chmod. Refuse to bind there, rather than
+            // relying on the socket's own mode being restored quickly.
+            if !crate::settings::file_store::socket_directory_is_private(parent)? {
+                return Err(io::Error::new(
+                    io::ErrorKind::PermissionDenied,
+                    "the remote-control socket directory is reachable by group or other accounts, so another account could connect before the socket is made owner-only; make it owner-only (chmod 700)",
+                ));
+            }
         }
         let listener = match UnixListener::bind(path) {
             Ok(listener) => listener,

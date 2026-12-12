@@ -754,7 +754,10 @@ A running player listens on a local socket at `$XDG_RUNTIME_DIR/nostalgia.sock`;
 variable is unset or relative, the socket sits beside the settings file instead, and when neither
 resolves remote control is off for that run (one stderr line says so). Remote control also stays
 off when the socket's directory is writable by group or other accounts, since another account
-could replace the socket; one stderr line names that condition. Only your user can connect
+could replace the socket; it also stays off when that directory is searchable by group or other
+accounts, because `bind` creates the socket with the umask's mode before it is made owner-only, so
+another account could connect during that window and keep the connection. One stderr line names
+the condition. Only your user can connect
 to it. A second invocation that cannot resolve a socket path at all reports that no player is
 reachable and names the variables to set instead of claiming no player is running — the player may
 be running with an environment this shell does not share — and exits with status 1.

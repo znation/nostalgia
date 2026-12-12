@@ -33,7 +33,9 @@ use self::reports::{
 pub(super) use self::safety::directory_is_private;
 pub(super) use self::safety::settings_symlink_is_foreign;
 use self::safety::tighten_settings_file_permissions;
-pub(crate) use self::safety::{create_owner_only_dir, settings_directory_is_private};
+pub(crate) use self::safety::{
+    create_owner_only_dir, settings_directory_is_private, socket_directory_is_private,
+};
 
 // Counts the read-parse-merge runs the current test thread performs, so a test
 // can prove a save with nothing to merge skips it.
