@@ -345,6 +345,108 @@ fn a_no_match_submit_keeps_the_panel_and_query() {
 }
 
 #[test]
+fn enqueue_queues_the_first_match_and_closes_without_playing() {
+    let (mut player, state) = player_in_songs();
+    let epoch = player.songs.epoch;
+    let song_id = player.songs.items[0].id.clone();
+    let _ = update(&mut player, Message::ToggleJumpFile);
+
+    assert_message_schedules_no_work(&mut player, Message::JumpFileEnqueued);
+
+    assert!(!player.jump_file_visible);
+    assert_eq!(player.current_view, CurrentView::Songs);
+    assert_eq!(player.songs.selected(), None, "enqueue selects nothing");
+    let pending = player
+        .play_next
+        .as_ref()
+        .expect("Enqueue must leave the row queued");
+    assert_eq!(pending.view, CurrentView::Songs);
+    assert_eq!(pending.epoch, epoch);
+    assert_eq!(pending.index, 0);
+    assert_eq!(pending.song_id, song_id);
+    let shared = state.blocking_lock();
+    assert!(!shared.is_playing, "enqueue plays nothing now");
+    assert_eq!(
+        shared.current_track, None,
+        "the now-playing track is unchanged"
+    );
+}
+
+#[test]
+fn enqueue_queues_the_moved_highlight_not_the_first_match() {
+    let (mut player, _state) = player_in_songs();
+    let epoch = player.songs.epoch;
+    let song_id = player.songs.items[2].id.clone();
+    let _ = update(&mut player, Message::ToggleJumpFile);
+
+    // "t" matches every row through the artist "The Sample Band"; moving the
+    // highlight twice lands on the last source row, index 2.
+    let _ = update(&mut player, Message::JumpFileChanged("t".to_string()));
+    let _ = update(&mut player, Message::JumpFileSelectionDown);
+    let _ = update(&mut player, Message::JumpFileSelectionDown);
+    assert_eq!(player.jump_file_selected, Some(2));
+
+    assert_message_schedules_no_work(&mut player, Message::JumpFileEnqueued);
+
+    assert!(!player.jump_file_visible);
+    let pending = player
+        .play_next
+        .as_ref()
+        .expect("Enqueue must leave the highlighted row queued");
+    assert_eq!(pending.view, CurrentView::Songs);
+    assert_eq!(pending.epoch, epoch);
+    assert_eq!(pending.index, 2);
+    assert_eq!(pending.song_id, song_id);
+}
+
+#[test]
+fn a_no_match_enqueue_leaves_the_panel_and_the_existing_queue_alone() {
+    let (mut player, _state) = player_in_songs();
+    let _ = update(&mut player, Message::ToggleJumpFile);
+    let _ = update(&mut player, Message::JumpFileEnqueued);
+    let queued = player
+        .play_next
+        .as_ref()
+        .expect("the first enqueue must queue a row")
+        .index;
+
+    let _ = update(&mut player, Message::ToggleJumpFile);
+    let _ = update(&mut player, Message::JumpFileChanged("zzz".to_string()));
+    assert_message_schedules_no_work(&mut player, Message::JumpFileEnqueued);
+
+    assert!(player.jump_file_visible, "no match leaves the panel open");
+    assert_eq!(player.jump_file_query, "zzz");
+    assert_eq!(
+        player.play_next.as_ref().map(|pending| pending.index),
+        Some(queued),
+        "no match leaves the pending row as it was"
+    );
+}
+
+#[test]
+fn enqueueing_another_row_replaces_the_pending_one() {
+    let (mut player, _state) = player_in_songs();
+    let _ = update(&mut player, Message::ToggleJumpFile);
+    let _ = update(&mut player, Message::JumpFileEnqueued);
+    assert_eq!(
+        player.play_next.as_ref().map(|pending| pending.index),
+        Some(0)
+    );
+
+    let _ = update(&mut player, Message::ToggleJumpFile);
+    let _ = update(&mut player, Message::JumpFileChanged("three".to_string()));
+    assert_message_schedules_no_work(&mut player, Message::JumpFileEnqueued);
+
+    assert!(!player.jump_file_visible);
+    let pending = player
+        .play_next
+        .as_ref()
+        .expect("the second enqueue must leave a row queued");
+    assert_eq!(pending.index, 2, "the newest row replaces the first");
+    assert_eq!(pending.song_id, player.songs.items[2].id);
+}
+
+#[test]
 fn a_row_press_dispatches_its_clicked_index() {
     let (mut player, _state) = player_in_songs();
     let _ = update(&mut player, Message::ToggleJumpFile);

@@ -5,6 +5,77 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Queue the Jump to File highlight with an `Enqueue` button (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** The Jump to File panel (plain `J`) can only play the highlighted row immediately; queueing a
+row to play next is available only from a browse row's right-click menu. Give the panel the
+classic Jump to File button row `Jump`, `Enqueue`, `Close`, where `Enqueue` puts the highlighted
+row into the existing single `Play next` queue and closes the panel. It plays nothing now, changes
+no selection or view, and the next forward step plays it exactly as if the row's context menu had
+said `Play next`. With no match, `Enqueue` changes nothing and leaves the panel open.
+
+**Approach.**
+
+- `src/ui/message.rs`: add `Message::JumpFileEnqueued`, documented as a press on the panel's
+  `Enqueue` button; it carries no epoch or index because it acts on the panel's current highlight.
+- `src/ui/handlers/browse/context.rs`: extract the queue-writing half of `play_next_selected` into
+  `pub(in crate::ui) fn queue_play_next(player: &mut WinampPlayer, epoch: u64, index: usize) -> bool`.
+  It reads `saveable_songs(player)`, returns `false` when that list is absent, its epoch differs,
+  or the index has no row, and otherwise stores `PlayNext { view: player.current_view, epoch,
+  index, song_id }` with the row's `Song::id` and returns `true`. `play_next_selected` keeps its
+  toggle check and calls this helper for the set path, so the menu and the panel bind the queue
+  the same way.
+- `src/ui/handlers/jump.rs`: add `pub(in crate::ui) fn jump_file_enqueued(player: &mut WinampPlayer)
+  -> Task<Message>`. With the panel closed it is a no-op. Otherwise resolve the highlighted source
+  index from `current_matches` and `views::jump_file_highlighted` (the same pair `Jump` uses, so an
+  empty match leaves the panel and query alone). When `queue_play_next` accepts that epoch and
+  index, close the panel through the existing `close_jump_file`; the function schedules no work.
+- `src/ui/views/jump_file.rs`: add
+  `labeled_button("Enqueue", Message::JumpFileEnqueued)` between the `Jump` and `Close` buttons in
+  `view_jump_file_overlay`. The button reuses the existing `labeled_button` chrome, so the panel's
+  look is unchanged; the reference captures do not include the Jump to File dialog.
+- `src/ui/mod.rs`: route `Message::JumpFileEnqueued` to `handlers::jump::jump_file_enqueued` beside
+  the `JumpFileSubmitted` arm.
+- Tests. `src/ui/views/tests/jump_file.rs`: extend `row_and_buttons_publish_their_messages` so a
+  press on `Enqueue` publishes `Message::JumpFileEnqueued`. `src/ui/tests/jump_file_tests.rs`: with
+  a player from `player_in_songs`, `ToggleJumpFile` then `JumpFileEnqueued` closes the panel and
+  stores a pending `PlayNext` naming `CurrentView::Songs`, the list's epoch, the first match's
+  source index, and that row's song id, without selecting or playing anything; after typing a
+  filter and moving the highlight, the stored index is the highlighted source index; with a query
+  that matches nothing, the panel stays open and any prior pending queue stays as it was; and a
+  second enqueue on another row replaces the first. Use `assert_message_schedules_no_work` for the
+  handler calls and read `player.play_next` directly.
+- `docs/usage.md`: in the Jump to File paragraph, say the panel's button row reads `Jump`,
+  `Enqueue`, `Close`; `Enqueue` queues the highlighted row to play on the next forward step (the
+  same one-row queue the browse menu's `Play next` fills), closes the panel, plays nothing now,
+  and with no match changes nothing and leaves the panel open.
+- `docs/invariants.md` `## Jump to File panel`: add the `Enqueue` route to the guarantee (resolves
+  the same highlight as `Jump`, shares `queue_play_next`, closes on success, no-ops on no match),
+  add `jump_file_enqueued` to `**Enforced by.**`, and add the new handler test to `**Pinned by.**`.
+  `## Play next queue`: record that the browse menu and Jump to File's `Enqueue` both write the one
+  queue through `queue_play_next`, and add that helper to `**Enforced by.**`.
+
+**Files touched.** `src/ui/message.rs`, `src/ui/handlers/browse/context.rs`,
+`src/ui/handlers/jump.rs`, `src/ui/views/jump_file.rs`, `src/ui/mod.rs`,
+`src/ui/views/tests/jump_file.rs`, `src/ui/tests/jump_file_tests.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- On a loaded `Songs`, `All Songs`, or `Recently Played` list, `J` then `Enqueue` closes the panel
+  and queues the highlighted row; the current track, selection, view, and playback are unchanged,
+  and the next forward step selects and plays the queued row ahead of Shuffle, Repeat, and the
+  list's end.
+- After typing a filter and moving the highlight with Down, `Enqueue` queues that highlighted
+  source row, not the first match and not the old highlight; right-pressing that row opens the
+  browse menu with `Cancel play next`, and choosing it clears the queue.
+- `Enqueue` with no matching row leaves the panel open and does not change an existing pending
+  queue; enqueueing a different row from the panel replaces the pending row, so at most one row
+  is ever queued.
+- The panel's button row draws `Jump`, `Enqueue`, and `Close`; each publishes its own message, and
+  the `Enqueue` button uses the same chrome as the other two.
+- `make check` passes, and `docs/usage.md` plus `docs/invariants.md` describe the new route.
+
 ### Reorder the saved lists with `Move list up` and `Move list down` in the Playlists context menu (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** A saved list's Playlists row offers no way to change its stored position, so arranging

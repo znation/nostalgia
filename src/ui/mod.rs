@@ -636,6 +636,7 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::ToggleJumpFile => handlers::jump::toggle_jump_file(player),
         Message::JumpFileChanged(text) => handlers::jump::jump_file_changed(player, text),
         Message::JumpFileSubmitted => handlers::jump::jump_file_submitted(player),
+        Message::JumpFileEnqueued => handlers::jump::jump_file_enqueued(player),
         Message::JumpFileSelectionUp => handlers::jump::jump_file_selection_up(player),
         Message::JumpFileSelectionDown => handlers::jump::jump_file_selection_down(player),
         Message::JumpFileSelectionPageUp => handlers::jump::jump_file_selection_page_up(player),

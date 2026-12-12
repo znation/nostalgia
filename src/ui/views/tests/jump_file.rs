@@ -276,6 +276,10 @@ fn row_and_buttons_publish_their_messages() {
         [Message::JumpFileSubmitted]
     ));
     assert!(matches!(
+        press_label("mid", &titles, 7, "Enqueue").as_slice(),
+        [Message::JumpFileEnqueued]
+    ));
+    assert!(matches!(
         press_label("mid", &titles, 7, "Close").as_slice(),
         [Message::ToggleJumpFile]
     ));

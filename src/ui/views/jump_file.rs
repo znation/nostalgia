@@ -357,7 +357,8 @@ fn match_rows(
 ///
 /// The panel is modal (see [`modal_overlay`]): `Close` and the backdrop each
 /// publish [`Message::ToggleJumpFile`], while `Jump` and Enter in the box
-/// publish [`Message::JumpFileSubmitted`]. Each matching row publishes
+/// publish [`Message::JumpFileSubmitted`] and `Enqueue` publishes
+/// [`Message::JumpFileEnqueued`]. Each matching row publishes
 /// [`Message::JumpFileRowSelected`] with the `epoch` of the list that supplied
 /// `titles` and its source index. Every row is numbered with its source
 /// position by [`jump_file_row_label`]; the row [`jump_file_highlighted`]
@@ -414,6 +415,7 @@ pub fn view_jump_file_overlay<'a>(
             iced::widget::Row::new()
                 .spacing(10)
                 .push(labeled_button("Jump", Message::JumpFileSubmitted))
+                .push(labeled_button("Enqueue", Message::JumpFileEnqueued))
                 .push(labeled_button("Close", Message::ToggleJumpFile)),
         );
     modal_overlay(base, content, Message::ToggleJumpFile)

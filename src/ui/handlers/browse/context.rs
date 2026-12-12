@@ -236,35 +236,55 @@ pub(in crate::ui) fn play_next_matches_selection(player: &WinampPlayer) -> bool 
             .is_some_and(|song| song.id == pending.song_id)
 }
 
-/// The browse context menu's `Play next` row: queue the selected row of the
-/// showing song list, or clear the queue when that same row is already
-/// queued. The captured view, epoch, index, and song id bind the queue to the
-/// row that asked for it, so a later step plays it only while all four still
-/// match. A no-op off `Songs`, `All Songs`, and `Recently Played` and with no
-/// selected row. It changes no selection, view, playback, or setting, and
-/// schedules no task: the queue is layout-only and not persisted.
-pub(in crate::ui) fn play_next_selected(player: &mut WinampPlayer) -> Task<Message> {
+/// Queues the showing song list's row `index` as the next forward step's pick,
+/// binding the queue to the showing view, `epoch`, `index`, and that row's
+/// `Song::id`, so a later step plays it only while all four still match.
+/// Returns `false` and stores nothing when no song list is showing, the
+/// list's epoch differs, or `index` has no row. It changes no selection, view,
+/// playback, or setting, and schedules no task: the queue is layout-only and
+/// not persisted.
+pub(in crate::ui) fn queue_play_next(player: &mut WinampPlayer, epoch: u64, index: usize) -> bool {
     let queued = {
         let Some(songs) = saveable_songs(player) else {
-            return Task::none();
+            return false;
         };
-        let Some(index) = songs.selected() else {
-            return Task::none();
-        };
+        if songs.epoch != epoch {
+            return false;
+        }
         let Some(song) = songs.items.get(index) else {
-            return Task::none();
+            return false;
         };
         PlayNext {
             view: player.current_view,
-            epoch: songs.epoch,
+            epoch,
             index,
             song_id: song.id.clone(),
         }
     };
+    player.play_next = Some(queued);
+    true
+}
+
+/// The browse context menu's `Play next` row: queue the selected row of the
+/// showing song list, or clear the queue when that same row is already
+/// queued. It resolves the selected index and then writes through
+/// [`queue_play_next`] for the set path, so the menu and Jump to File's
+/// `Enqueue` bind the queue the same way. A no-op off `Songs`, `All Songs`,
+/// and `Recently Played` and with no selected row. It changes no selection,
+/// view, playback, or setting, and schedules no task: the queue is layout-only
+/// and not persisted.
+pub(in crate::ui) fn play_next_selected(player: &mut WinampPlayer) -> Task<Message> {
     if play_next_matches_selection(player) {
         player.play_next = None;
-    } else {
-        player.play_next = Some(queued);
+        return Task::none();
     }
+    let Some(songs) = saveable_songs(player) else {
+        return Task::none();
+    };
+    let Some(index) = songs.selected() else {
+        return Task::none();
+    };
+    let epoch = songs.epoch;
+    queue_play_next(player, epoch, index);
     Task::none()
 }

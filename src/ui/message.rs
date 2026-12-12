@@ -984,6 +984,11 @@ pub(crate) enum Message {
     // Enter or the `Jump` button: plays the highlighted matching row and
     // closes the panel.
     JumpFileSubmitted,
+    // The `Enqueue` button: queues the highlighted matching row to play on the
+    // next forward step, as the browse menu's `Play next` does, and closes the
+    // panel. It carries no epoch or index because it acts on the panel's
+    // current highlight. Plays nothing now.
+    JumpFileEnqueued,
     // Up while the Jump to File panel is open: moves the highlight to the
     // previous match, stopping at the first. Changes no playback state.
     JumpFileSelectionUp,

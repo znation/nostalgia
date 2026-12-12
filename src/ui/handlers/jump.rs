@@ -1,12 +1,13 @@
 //! The transient panels' jump handlers: Ctrl+J opens Jump to time, plain J
 //! opens Jump to File, each keystroke stores the typed text, Up, Down, Page Up,
 //! and Page Down move the Jump to File highlight, and Enter or `Jump` seeks or
-//! plays it.
+//! plays it, while `Enqueue` queues it for the next forward step.
 
 use std::time::Duration;
 
 use iced::Task;
 
+use super::browse::context::queue_play_next;
 use super::playback::preview::seek_preview_to;
 use super::{focus_input, restore_window_before};
 use crate::ui::views;
@@ -288,6 +289,29 @@ pub(in crate::ui) fn jump_file_submitted(player: &mut WinampPlayer) -> Task<Mess
     };
     close_jump_file(player);
     Task::done(Message::TrackSelected { epoch, index })
+}
+
+/// The `Enqueue` button: queue the highlighted row to play on the next forward
+/// step, through the same [`queue_play_next`] the browse menu's `Play next`
+/// row uses, and close the panel. The highlight resolves exactly as
+/// [`jump_file_submitted`]'s does, so no match leaves the panel, the query, and
+/// any prior queue alone. It plays nothing now, changes no selection or view,
+/// and schedules no work.
+pub(in crate::ui) fn jump_file_enqueued(player: &mut WinampPlayer) -> Task<Message> {
+    if !player.jump_file_visible {
+        return Task::none();
+    }
+    let selected = player.jump_file_selected;
+    let target = current_matches(player).and_then(|(epoch, matches)| {
+        views::jump_file_highlighted(matches, selected).map(|index| (epoch, index))
+    });
+    let Some((epoch, index)) = target else {
+        return Task::none();
+    };
+    if queue_play_next(player, epoch, index) {
+        close_jump_file(player);
+    }
+    Task::none()
 }
 
 /// A press on a Jump to File row: play that source index through

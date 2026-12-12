@@ -956,10 +956,14 @@ row's handler; `WinampPlayer::browse_context_open` is the flag
 ## Play next queue
 
 **Guarantee.** The browse context menu's `Play next` row on the three song levels — `Songs`, `All
-Songs`, and `Recently Played` — queues exactly one row to play on the next forward step. Choosing
-the row changes no selection, view, playback, or setting; choosing it again on the same row clears
-the queue. The pending queue is `WinampPlayer::play_next: Option<PlayNext>`, binding the showing
-view, that song list's epoch, the row index, and the row's `Song::id`.
+Songs`, and `Recently Played` — and the Jump to File panel's `Enqueue` button (see
+`## Jump to File panel`) queue exactly one row to play on the next forward step, both writing
+through `handlers::browse::context::queue_play_next`. Choosing the menu's row changes no selection,
+view, playback, or setting; choosing it again on the same row clears the queue.
+`handlers::browse::context::queue_play_next` stores the queue for both routes, refusing a
+missing list, a mismatched epoch, or an index with no row. The pending queue is
+`WinampPlayer::play_next: Option<PlayNext>`, binding the showing view, that song list's epoch, the
+row index, and the row's `Song::id`.
 `handlers::browse::context::play_next_matches_selection` reports whether all four still name the
 selected row, which the menu uses to label the row `Cancel play next`.
 `handlers::playback::stepping::take_play_next` consumes the queue and returns its `(epoch, index)`
@@ -974,8 +978,9 @@ layout-only and never persisted, so a relaunch has none; a view change, list epo
 changed row id drops it unplayed and the ordinary arithmetic runs.
 
 **Enforced by.** `WinampPlayer::play_next` and the `PlayNext` binding live in `player`;
-`handlers::browse::context::{play_next_matches_selection, play_next_selected}` capture and toggle
-the queue; `views::browse_context::view_browse_context_overlay` receives the match flag from
+`handlers::browse::context::{play_next_matches_selection, play_next_selected, queue_play_next}`
+capture and toggle the queue, and the Jump to File `Enqueue` handler writes through
+`queue_play_next`; `views::browse_context::view_browse_context_overlay` receives the match flag from
 `screen::overlay::apply_overlays` and draws the label through `context_rows_for`;
 `handlers::playback::stepping::take_play_next` is the consume-and-drop guard `step_track` and
 `handlers::playback::preview::playback_finished` call.
@@ -3968,11 +3973,19 @@ preview:
   index }` and closes the panel; no match changes nothing. `jump_file_row_selected` dispatches the
   clicked source index the same way. The existing `TrackSelected` epoch/index guards reject a
   stale press.
+- `jump_file_enqueued` (the panel's `Enqueue` button) resolves the highlight exactly as
+  `jump_file_submitted` does and passes its epoch and source index to
+  `handlers::browse::context::queue_play_next`, the helper the browse menu's `Play next` row also
+  uses, so both routes bind the one-row `PlayNext` queue the same way. On success it closes the
+  panel through `close_jump_file`, plays nothing now, changes no selection or view, and schedules
+  no work. No match, a closed panel, a mismatched epoch, or a missing row leaves the panel, the
+  query, and any pending queue as they were.
 - `views::view_jump_file_overlay` stacks `JUMP TO FILE`, the `Filter songs` box, one numbered row per
-  match, and `Jump` and `Close` buttons through `modal_overlay`. An empty list reads `No songs`; a
-  list with no match reads `No matching songs`, and neither draws a row. `Close` and the backdrop
-  publish `ToggleJumpFile`, `Jump` publishes `JumpFileSubmitted`, and each row publishes
-  `JumpFileRowSelected`. The shade branch never draws it. The match rows are built through
+  match, and `Jump`, `Enqueue`, and `Close` buttons through `modal_overlay`. An empty list reads
+  `No songs`; a list with no match reads `No matching songs`, and neither draws a row. `Close` and
+  the backdrop publish `ToggleJumpFile`, `Jump` publishes `JumpFileSubmitted`, `Enqueue` publishes
+  `JumpFileEnqueued`, and each row publishes `JumpFileRowSelected`. The shade branch never draws
+  it. The match rows are built through
   `views::browse::rows::lazy::LazyRow`: the list is keyed by `MatchListKey` (list epoch, hash of
   the typed query, title count, and the highlighted selection), so a view rebuild caused by a
   playback poll or marquee tick reuses the built rows instead of re-filtering every title and
@@ -3983,9 +3996,9 @@ preview:
   revision and query) makes the rows filter themselves through `jump_file_matches`.
 
 **Enforced by.** `handlers::jump`, `handlers::browse`,
-`handlers::browse::scroll::reveal_offset`, `ui::subscriptions`,
-`shortcuts::message_for_jump_file`, `views::jump_file::view_jump_file_overlay`, and the
-jump-file branch of `ui::screen::view`.
+`handlers::browse::context::queue_play_next`, `handlers::browse::scroll::reveal_offset`,
+`ui::subscriptions`, `shortcuts::message_for_jump_file`, `views::jump_file::view_jump_file_overlay`,
+and the jump-file branch of `ui::screen::view`.
 
 **Pinned by.**
 - `matches_blank_all_case_insensitive_trimmed_in_order` (in `src/ui/views/tests/jump_file.rs`)
@@ -4005,6 +4018,10 @@ jump-file branch of `ui::screen::view`.
 - `message_for_maps_ctrl_j_to_jump_time` (in `src/ui/shortcuts/tests.rs`)
 - `message_for_jump_file_maps_up_and_down_and_falls_back` (in `src/ui/shortcuts/tests.rs`)
 - `submit_matches_the_artist_and_title_words_together` (in `src/ui/tests/jump_file_tests.rs`)
+- `enqueue_queues_the_first_match_and_closes_without_playing` (in `src/ui/tests/jump_file_tests.rs`)
+- `enqueue_queues_the_moved_highlight_not_the_first_match` (in `src/ui/tests/jump_file_tests.rs`)
+- `a_no_match_enqueue_leaves_the_panel_and_the_existing_queue_alone` (in `src/ui/tests/jump_file_tests.rs`)
+- `enqueueing_another_row_replaces_the_pending_one` (in `src/ui/tests/jump_file_tests.rs`)
 - `page_up_and_down_move_the_highlight_by_one_page_and_clamp` (in `src/ui/tests/jump_file_tests.rs`)
 - `a_highlight_move_reveals_only_the_landed_row_in_the_match_list` (in `src/ui/tests/jump_file_tests.rs`)
 - `jump_file_row_top_starts_at_the_padding_and_steps_by_one_row_and_gap` (in `src/ui/tests/jump_file_tests.rs`)

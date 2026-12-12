@@ -277,8 +277,11 @@ Songs): each row is numbered like the browse list, typing filters its cached row
 match until you move it), and Page Up and Page Down move it one page of visible matches at a
 time, clamped like Up and Down; every highlight move scrolls the panel's list only as far as
 needed to keep the row in view, and Enter or `Jump` plays the highlighted row — or a row click plays
-that row — closing the panel; `Close` or a click on the backdrop closes it, and it opens only on
-those song lists. A `Reload` button beside `Sort`
+that row — closing the panel; the panel's button row reads `Jump`, `Enqueue`, `Close`, and
+`Enqueue` queues the highlighted row to play on the next forward step (the same one-row queue the
+browse menu's `Play next` fills), closes the panel, and plays nothing now, while with no matching
+row it changes nothing and leaves the panel open; `Close` or a click on the backdrop closes it, and
+it opens only on those song lists. A `Reload` button beside `Sort`
 refetches the library's artists list and returns to the Artists list, clearing any active search
 while leaving the typed query in the search box. A `Save list` button beside `Reload` opens a
 transient naming panel over the showing list, like Winamp's playlist editor's Save list button:
