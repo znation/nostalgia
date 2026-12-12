@@ -267,6 +267,135 @@ command variant and three match arms, one CLI variant, parser, error text and he
 handler-test additions plus the ipc and CLI test additions, and doc prose — a few dozen lines
 plus tests.
 
+### Set the equalizer preamp and one band from the command line with `--eq-preamp <db>` and `--eq-band <band> <db>` (planned 2026-12-12 by the plan role)
+
+**Goal.** The equalizer's preamp and ten band sliders are local-only: `--eq-preset` applies a whole
+curve, but no remote command moves one gain. Add `--eq-preamp <db>` (wire `eq-preamp <db>`) and
+`--eq-band <band> <db>` (wire `eq-band <band> <db>`), where `<db>` is a whole number of decibels
+from `GAIN_MIN_DB` to `GAIN_MAX_DB` (-12 to 12) and `<band>` is a band number from 1 to 10, left to
+right (`1` is the `60HZ` slider and `10` the `16KHZ` slider, per `BAND_FREQUENCIES`). Each sets
+exactly that gain through the same clamped state setter and backend forward as the local slider,
+clears the pick list's selected preset (the `eq_preset` selection) as a hand-moved slider does,
+and leaves the other gains, `applied_custom_preset`, the equalizer's ON/AUTO flags, the panel's
+shown/hidden state, and the saved preset table alone. Unlike a drag it shows no `Preamp:`/`EQ:`
+LCD readout and sets no `mixer_drag`; unlike `--eq-preset` it never changes a preset name or saved
+custom. Out-of-range or non-whole values are refused by both the CLI (exit 2) and the listener
+(one-line refusal); an out-of-range band is a refusal, not a silent no-op.
+
+**Approach.**
+
+- `src/ipc/protocol/mod.rs`: add `Command::EqPreamp(i8)` and `Command::EqBand(usize, i8)` beside
+  `EqAuto`/`EqPreset`. `EqBand`'s `usize` is the zero-based slider index (the form
+  `AppState::set_eq_band` takes), and its doc says so while the wire spelling is one-based. Both
+  docs name the clamped setter, the cleared `eq_preset`, the untouched `applied_custom_preset`,
+  flags, panel, and preset table, and the absent drag readout. Extend the enum-level paragraph
+  that lists the equalizer commands to name both.
+- `src/ipc/protocol/line.rs`: render `eq-preamp {gain}` and `eq-band {band + 1} {gain}`, so the
+  wire band number is always one-based.
+- `src/ipc/protocol/parse.rs`: import `BAND_COUNT`, `GAIN_MAX_DB`, and `GAIN_MIN_DB` from
+  `crate::equalizer`; add one-word match arms `"eq-preamp"` and `"eq-band"`. `eq-preamp` reads
+  one signed whole number in the gain range; `eq-band` reads a one-based band number in
+  `1..=BAND_COUNT`, then a signed whole gain in range, storing the zero-based index. Refuse a
+  missing value with `"eq-preamp needs a gain in whole decibels from -12 to 12"` /
+  `"eq-band needs a band number from 1 to 10 and a gain from -12 to 12"`, and an unusable one
+  with `"eq-preamp gain {value:?} is not a whole number from -12 to 12"`,
+  `"eq-band band {value:?} is not a whole number from 1 to 10"`, or
+  `"eq-band gain {value:?} is not a whole number from -12 to 12"`; the existing trailing-token
+  check refuses an extra argument. Extend the grammar and error doc lists.
+- `src/ipc/protocol/dispatch.rs`: map `EqPreamp(db)` to
+  `Message::EqPreampRemote(f32::from(*db))` and `EqBand(band, db)` to
+  `Message::EqBandRemote(*band, f32::from(*db))`.
+- `src/ui/message.rs`: add `EqPreampRemote(f32)` and `EqBandRemote(usize, f32)` beside
+  `EqPreampChange`/`EqBandChange`, documented as the remote-only writes that set no `mixer_drag`
+  and start no flash.
+- `src/ui/mod.rs`: dispatch both remote messages to the new handlers beside the `EqPreampChange`
+  and `EqBandChange` arms.
+- `src/ui/handlers/mixer.rs`: add `eq_preamp_remote(player, gain)` and
+  `eq_band_remote(player, band, gain)` that call `mutate_equalizer` with
+  `AppState::set_eq_preamp` and `AppState::set_eq_band` respectively, without setting
+  `mixer_drag` or calling `flash`. Their docs name the local slider paths they mirror and the
+  remote-only differences.
+- `src/state.rs`: extend the caller docs on `set_eq_preamp` and `set_eq_band` to include the
+  remote handlers alongside the drag, wheel, settings restore, and preset paths.
+- `src/cli.rs`: import `BAND_COUNT`, `GAIN_MAX_DB`, and `GAIN_MIN_DB` from `crate::equalizer`; add
+  `CliAction::EqPreampArgument(Option<String>)` and `CliAction::EqBandArgument(Option<String>)`
+  beside `VolumeArgument`/`BalanceArgument`, with docs in the same shape. Add `--eq-preamp` and
+  `--eq-band` arms beside `--eq-preset`, `eq_preamp_action`, `eq_band_action`, and
+  `eq_preamp_argument_text`/`eq_band_argument_text`. `eq_preamp_action` reads one signed whole
+  number in range; `eq_band_action` reads a one-based band number in `1..=BAND_COUNT` then a
+  signed whole gain in range, and both use `extra_or` after their values. Error text: the
+  preamp's `"--eq-preamp needs a whole number of decibels from -12 to 12"` / `"--eq-preamp takes
+  a whole number of decibels from -12 to 12, not {value:?}"`; the band's `"--eq-band needs a band
+  number from 1 to 10 and a whole number of decibels from -12 to 12"` / `"--eq-band takes a band
+  number from 1 to 10 and a whole number of decibels from -12 to 12, not {value:?}"`. Add
+  `--eq-preamp <-12..12>` and `--eq-band <1-10> <db>` to `HELP_TEXT` beside the equalizer flags.
+- `src/main.rs`: print each new argument text and exit 2, beside the `VolumeArgument` and
+  `BalanceArgument` arms.
+- Tests. `src/ipc/tests.rs`: add `Command::EqPreamp(-12)`, `EqPreamp(0)`, `EqPreamp(12)`,
+  `EqBand(0, -12)`, `EqBand(3, -4)`, and `EqBand(9, 12)` to
+  `every_command_parses_back_from_its_wire_line`; add both mappings to
+  `each_command_maps_to_its_player_message`; add a test that pins
+  `Command::EqBand(3, -4).line() == "eq-band 4 -4"` and a test that accepts the in-range wire
+  spellings while refusing a bare name, out-of-range values, non-numbers, and a trailing token
+  with the reasons above. `src/cli.rs`: add both flags to the accepted-value test and an
+  invalid/extra-argument test, plus each two-line error text's flag and range wording; the
+  existing help-text, wire-inventory, and README inventory tests cover the documentation once
+  `HELP_TEXT` and the README list the flags. `src/ui/tests/mixer_tests.rs`: add
+  `remote_eq_preamp_sets_and_forwards_the_curve_without_a_drag` and
+  `remote_eq_band_sets_only_that_band_and_forwards_the_curve_without_a_drag`, both starting from
+  a selected built-in preset on `player_with_recording`, dispatching the matching `Command`'s
+  `message()`, and asserting the one gain, the unchanged other gains and `applied_custom_preset`,
+  the cleared `eq_preset`, unchanged `mixer_drag` and flash state, and one recorded
+  `AudioCall::SetEqualizer` carrying the new curve.
+- Docs. `README.md`'s Usage flag list and `docs/usage.md`'s remote-control flag run and prose add
+  both commands: the one-based band numbering and `60HZ`..`16KHZ` mapping, the clamped whole-dB
+  range, the same setter and backend forward as the sliders, the cleared pick-list selection,
+  the untouched other gains, flags, panel visibility, and applied custom, the absent drag/readout,
+  and the exit-2/refusal rules. `docs/invariants.md` `## Command line` gets a paragraph for both
+  commands and **Pinned by** entries for the new tests.
+
+**Files touched.** `src/ipc/protocol/mod.rs`, `src/ipc/protocol/line.rs`,
+`src/ipc/protocol/parse.rs`, `src/ipc/protocol/dispatch.rs`, `src/ipc/tests.rs`,
+`src/ui/message.rs`, `src/ui/mod.rs`, `src/ui/handlers/mixer.rs`,
+`src/ui/tests/mixer_tests.rs`, `src/state.rs`, `src/cli.rs`, `src/main.rs`, `README.md`,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With the flat default curve, no drag readout, and `mixer_drag` and `mixer_flash` unset,
+  `nostalgia --eq-preamp -3` exits 0; the shared state's preamp reads -3 dB, every band stays 0,
+  `eq_preset()` is `None`, the panel's shown/hidden state and ON/AUTO flags are unchanged,
+  `mixer_drag` and `mixer_flash` are still unset, and the injected audio backend records one new
+  equalizer curve whose preamp is -3 dB and whose bands are all 0.
+- With a built-in preset selected, `nostalgia --eq-preamp 5` replaces only the preamp (the ten
+  band gains keep the preset's values), clears the pick list's selection and leaves
+  `applied_custom_preset`, ON/AUTO, and panel visibility alone; after the settings write and a
+  relaunch, the restored curve shows the same preamp and band gains.
+- `nostalgia --eq-band 4 -6` sets only band 4 (the `600HZ` slider, zero-based index 3) to -6 dB,
+  leaves the preamp and the other nine bands as they were, clears the pick list's selection,
+  leaves `applied_custom_preset`, ON/AUTO, panel visibility, `mixer_drag`, and `mixer_flash`
+  alone, and records one new equalizer curve with only that band changed. `--eq-band 1 -12` and
+  `--eq-band 10 12` are accepted at the range ends.
+- `nostalgia --eq-preamp`, `--eq-preamp 13`, `--eq-preamp -13`, `--eq-preamp loud`, and
+  `--eq-preamp 3 extra` each print the two-line error naming `--eq-preamp` and exit 2 without
+  contacting the player; `nostalgia --eq-band`, `--eq-band 4`, `--eq-band 0 3`, `--eq-band 11 3`,
+  `--eq-band 4 13`, `--eq-band 4 -13`, `--eq-band 4 loud`, and `--eq-band 4 3 extra` each print
+  the two-line error naming `--eq-band` and exit 2 without contacting the player.
+- A running player accepts `eq-preamp -12`, `eq-preamp 0`, `eq-preamp 12`, `eq-band 1 -12`,
+  `eq-band 4 3`, and `eq-band 10 12`, applies them as above, and each parses back from the
+  command's own line; it refuses `eq-preamp` bare, `eq-preamp 13`, `eq-preamp loud`, `eq-band`
+  bare, `eq-band 4`, `eq-band 0 3`, `eq-band 11 3`, `eq-band 4 13`, `eq-band 4 loud`, and
+  `eq-band 4 3 extra` with one-line reasons, and an accepted band command's canonical line is
+  one-based.
+- `nostalgia --help` lists `--eq-preamp <-12..12>` and `--eq-band <1-10> <db>`; `README.md` and
+  `docs/usage.md` name both and describe the numbering, range, cleared selection, untouched
+  flags/panel/applied custom, and refusal behavior; `docs/invariants.md` `## Command line` names
+  both commands and pins the new tests; `make check` passes.
+
+**Size.** Two command variants with wire/parse/dispatch arms, two messages and handlers, two CLI
+variants with parsers and error texts, two help/README/usage entries, three handler tests plus
+the ipc and CLI test additions, and a `## Command line` paragraph — a few dozen lines plus tests.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
