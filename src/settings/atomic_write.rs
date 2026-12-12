@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
 
+use crate::report_text::report_path;
+
 /// The mode (`st_mode` permission bits) a brand-new settings file is staged
 /// and published with. The file can carry the `MusicKit` sign-in's user token
 /// (`music_kit_user_token=`), so it must be readable by its owner alone —
@@ -240,23 +242,48 @@ fn open_staged_file_beside(
 /// [`open_staged_file_beside`] with the sibling names injected: production
 /// draws them from [`temporary_sibling`], while a test supplies fixed names so
 /// it exercises the collision path instead of racing the process-wide counter.
+/// When every draw is taken, the error keeps [`io::ErrorKind::AlreadyExists`]
+/// and names the draw bound and the last name tried, so a save blocked by a
+/// stale temp or a planted entry says so instead of reading as a permissions
+/// problem.
 fn open_staged_file_beside_drawing(
     existing: Option<std::fs::Permissions>,
     mut draw: impl FnMut() -> PathBuf,
 ) -> io::Result<(PathBuf, File)> {
-    let mut last_taken_name = None;
+    let mut last_taken = None;
     for _ in 0..MAX_STAGE_OPEN_ATTEMPTS {
         let temporary = draw();
         match open_staged_file(&temporary, existing.clone()) {
             Ok(file) => return Ok((temporary, file)),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                last_taken_name = Some(error);
+                last_taken = Some((temporary, error));
             }
             Err(error) => return Err(error),
         }
     }
-    Err(last_taken_name
-        .unwrap_or_else(|| io::Error::other("the staged replacement could not be opened")))
+    match last_taken {
+        Some((last_name, cause)) => Err(stage_names_exhausted_error(&last_name, cause)),
+        None => Err(io::Error::other(
+            "the staged replacement could not be opened",
+        )),
+    }
+}
+
+/// The error for a staging save whose bounded draws all landed on taken
+/// sibling names: names the draw bound and the last name tried (escaped, since
+/// it derives from the target path), and points at the stale or planted
+/// siblings that must be removed.
+fn stage_names_exhausted_error(last_name: &Path, cause: io::Error) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        format!(
+            "could not stage the replacement: all {MAX_STAGE_OPEN_ATTEMPTS} drawn sibling \
+             names were already taken, most recently {} ({cause}); a stale temporary from a \
+             killed save or a planted entry is in the way, so remove the hidden staging \
+             siblings beside the target and try again",
+            report_path(last_name)
+        ),
+    )
 }
 
 /// Create the staged replacement file already carrying the owner-only mode it
@@ -434,7 +461,23 @@ mod tests {
             sibling
         });
         match result {
-            Err(error) => assert_eq!(error.kind(), io::ErrorKind::AlreadyExists),
+            Err(error) => {
+                assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+                let message = error.to_string();
+                assert!(
+                    message.contains(&MAX_STAGE_OPEN_ATTEMPTS.to_string()),
+                    "the error names the draw bound: {message}"
+                );
+                assert!(
+                    message.contains("already taken"),
+                    "the error names the taken names: {message}"
+                );
+                let last = staged_sibling(&root, u64::from(MAX_STAGE_OPEN_ATTEMPTS) - 1);
+                assert!(
+                    message.contains(&report_path(&last)),
+                    "the error names the last sibling tried: {message}"
+                );
+            }
             Ok(_) => panic!("a planted sibling must never be opened"),
         }
         assert_eq!(
@@ -442,6 +485,23 @@ mod tests {
             "planted bytes\n"
         );
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    // A staging name derived from a target the settings path variable can
+    // carry terminal controls in: the exhausted-draw error escapes it rather
+    // than writing the controls to the terminal, and keeps already-exists so
+    // a caller can still treat the failure as a collision.
+    #[test]
+    fn an_exhausted_stage_name_error_escapes_the_last_name() {
+        let last = Path::new("/cfg/nostalgia\u{1b}[31m\n/.settings.ini.tmp-1-3");
+        let error =
+            stage_names_exhausted_error(last, io::Error::from(io::ErrorKind::AlreadyExists));
+
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        let message = error.to_string();
+        assert!(!message.contains('\u{1b}'), "{message}");
+        assert!(!message.contains('\n'), "{message}");
+        assert!(message.contains("\\u{1b}[31m\\n"), "{message}");
     }
 
     // A sibling name already taken by a regular file — a killed save's stale
