@@ -219,9 +219,9 @@ pub(super) fn options_row_style(
 
 /// Stacks the transient options menu over `base` through [`modal_overlay`]. The backdrop and Close
 /// publish [`Message::ToggleOptions`]; toggle rows publish [`Message::OptionsChoice`] (so do the
-/// Stop with fadeout, Back/Fwd 5 seconds, Start/End of list, and Jump rows), the Play URL row
-/// publishes [`Message::TogglePlayUrl`], the Bookmarks row publishes
-/// [`Message::ToggleBookmarks`], and About publishes [`Message::ToggleAbout`].
+/// 10 songs back/forward, Stop with fadeout, Back/Fwd 5 seconds, Start/End of list, Jump, and
+/// Add to list rows), the Play URL row publishes [`Message::TogglePlayUrl`], the Bookmarks row
+/// publishes [`Message::ToggleBookmarks`], and About publishes [`Message::ToggleAbout`].
 /// Each row closes the menu through its existing handler. `selected` highlights
 /// the keyboard row without changing the labels or mouse messages.
 pub fn view_options_overlay<'a>(
