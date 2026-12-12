@@ -12,12 +12,27 @@ use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use super::Settings;
 use super::seam::SettingsWriter;
 
 /// The name the worker thread carries, so a panic report attributes it.
 const WRITER_THREAD_NAME: &str = "nostalgia-settings-writer";
+
+/// How long dropping the writer waits for its worker to finish a save.
+///
+/// The worker's `save` can block on a filesystem or on the cross-process
+/// settings lock, and a wedged mount (an unresponsive network home directory,
+/// say) can hold an fsync forever. `JoinHandle` has no timed join, so the drop
+/// polls for the worker's end and gives up after this bound, reporting the
+/// loss instead of keeping the whole process alive at shutdown. The bound is
+/// above the save's own worst case (the 2s settings-lock wait plus its fsyncs)
+/// so a healthy but slow save still finishes.
+const WRITER_CLOSE_WAIT: Duration = Duration::from_secs(5);
+
+/// How often the drop checks whether the worker has finished.
+const WRITER_CLOSE_POLL: Duration = Duration::from_millis(10);
 
 /// Wraps a [`SettingsWriter`] so its blocking write runs on one background
 /// thread.
@@ -31,11 +46,13 @@ const WRITER_THREAD_NAME: &str = "nostalgia-settings-writer";
 /// carry.
 ///
 /// The writer is attached once by `ui::init_ui` and dropped with the
-/// application state. Dropping it closes the mailbox and joins the worker, so
-/// a pending snapshot reaches the underlying store before the drop returns.
-/// If the OS refuses the worker thread, `new` logs it and the writer saves on
-/// the calling thread instead, which is the behavior before this wrapper
-/// existed rather than a silent loss.
+/// application state. Dropping it closes the mailbox and waits a bounded
+/// time ([`WRITER_CLOSE_WAIT`]) for the worker to write whatever snapshot is
+/// pending; a worker wedged in a save past that bound is reported and left
+/// running, so a hung filesystem or lock cannot keep the process from
+/// exiting. If the OS refuses the worker thread, `new` logs it and the writer
+/// saves on the calling thread instead, which is the behavior before this
+/// wrapper existed rather than a silent loss.
 ///
 /// A worker that dies after it started — a [`SettingsWriter::save`] that
 /// panics is the way it can happen — is treated the same way as one that never
@@ -54,6 +71,11 @@ pub struct BackgroundWriter<W: SettingsWriter + Clone> {
     /// Whether losing the worker was already reported. Reported once per
     /// writer, not once per save, so a dead worker cannot fill stderr.
     reported: AtomicBool,
+    /// How long the drop waits for the worker, normally [`WRITER_CLOSE_WAIT`].
+    /// A test lowers it so a wedged save proves the bound without waiting out
+    /// the production deadline; the field is private, so only this module sets
+    /// it.
+    close_wait: Duration,
 }
 
 impl<W: SettingsWriter + Clone + 'static> BackgroundWriter<W> {
@@ -85,6 +107,7 @@ impl<W: SettingsWriter + Clone + 'static> BackgroundWriter<W> {
                 store,
                 // Nothing to report yet: the worker is running.
                 reported: AtomicBool::new(false),
+                close_wait: WRITER_CLOSE_WAIT,
             },
             Err(error) => {
                 eprintln!("{}", writer_spawn_failure_report(&error));
@@ -94,6 +117,7 @@ impl<W: SettingsWriter + Clone + 'static> BackgroundWriter<W> {
                     store,
                     // `new` reported this loss already, so `save` stays quiet.
                     reported: AtomicBool::new(true),
+                    close_wait: WRITER_CLOSE_WAIT,
                 }
             }
         }
@@ -145,10 +169,19 @@ impl<W: SettingsWriter + Clone> Drop for BackgroundWriter<W> {
             return;
         };
         // Close the mailbox, then let the worker write whatever snapshot is
-        // pending and exit; joining is what makes that write finish before the
-        // application does.
+        // pending and exit; waiting for it is what makes that write finish
+        // before the application does. The wait is bounded because the
+        // worker may be wedged in a save (an fsync on a hung mount, or the
+        // cross-process settings lock): waiting forever there would keep the
+        // process alive after the user asked it to quit. A worker still busy
+        // at the deadline is reported and left running; the process exits
+        // without it, and the atomic write leaves the previous file intact.
         self.mailbox.lock().closed = true;
         self.mailbox.ready.notify_all();
+        if !worker_finishes_within(&worker, self.close_wait) {
+            eprintln!("{}", writer_close_timeout_report(self.close_wait));
+            return;
+        }
         if worker.join().is_err() {
             // The worker died in a panicking save rather than exiting at the
             // closed mailbox, so the snapshot it left queued is unwritten and
@@ -176,6 +209,32 @@ pub(super) fn writer_spawn_failure_report(error: &impl std::fmt::Display) -> Str
     format!(
         "starting the settings writer thread failed: {error}; later settings saves will \
          block the UI on the calling thread"
+    )
+}
+
+/// Whether `worker` has ended within `wait`, polled because a `JoinHandle`
+/// cannot be joined with a deadline. A finished worker is joined by the
+/// caller, so this only reports the end; a panic still surfaces from the
+/// later `join`.
+fn worker_finishes_within(worker: &JoinHandle<()>, wait: Duration) -> bool {
+    let deadline = Instant::now() + wait;
+    while !worker.is_finished() {
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(WRITER_CLOSE_POLL);
+    }
+    true
+}
+
+/// The line for a worker still saving past the drop's bound: it names the
+/// wait, that shutdown did not wait longer, and that the newest snapshot may
+/// not reach the file. A hung save must not turn a quit into a process that
+/// never exits, but the loss is said out loud rather than hidden.
+pub(super) fn writer_close_timeout_report(wait: Duration) -> String {
+    format!(
+        "the settings writer was still saving after {wait:?} at shutdown; exiting without \
+         waiting for it, so the newest settings snapshot may not have been written"
     )
 }
 

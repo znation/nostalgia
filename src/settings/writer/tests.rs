@@ -5,7 +5,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use super::{BackgroundWriter, SettingsWriter, writer_death_report, writer_spawn_failure_report};
+use super::{
+    BackgroundWriter, SettingsWriter, writer_close_timeout_report, writer_death_report,
+    writer_spawn_failure_report,
+};
 use crate::settings::Settings;
 
 /// A gate that blocks the worker inside its first `save`, so a test can
@@ -208,6 +211,63 @@ fn dropping_the_writer_flushes_the_pending_snapshot() {
     drop(writer);
 
     assert_eq!(store.snapshots(), vec![settings]);
+}
+
+// A save can wedge in the worker (an fsync on a hung network mount, or the
+// cross-process settings lock), and `Drop` used to join that worker with no
+// bound, so closing the player never returned. The drop must give up at its
+// bound, report the possible loss, and let shutdown proceed; the still-running
+// worker finishes its atomic write on its own after the gate opens.
+#[test]
+fn a_wedged_save_does_not_hold_up_shutdown() {
+    let gate = Gate::default();
+    let store = RecordingStore {
+        gate: Some(gate.clone()),
+        ..RecordingStore::default()
+    };
+    let mut writer = BackgroundWriter::new(store.clone());
+    // The production deadline (5s) would make this test slow; the bound's
+    // behavior is the same at any value.
+    writer.close_wait = Duration::from_millis(100);
+    writer.save(&with_volume(0.1));
+    gate.wait_until_entered();
+    // A newer snapshot is queued behind the wedged one, so a drop that waited
+    // would have something to wait for.
+    writer.save(&with_volume(0.2));
+
+    let (done_sender, done_receiver) = std::sync::mpsc::channel();
+    let dropper = std::thread::spawn(move || {
+        drop(writer);
+        done_sender.send(()).expect("the test receiver is open");
+    });
+
+    let returned = done_receiver.recv_timeout(Duration::from_secs(2)).is_ok();
+    // Release the worker either way, so the pre-fix failure still ends with
+    // the test thread joined rather than a leaking worker.
+    gate.release();
+    dropper.join().expect("the dropping thread finishes");
+
+    assert!(
+        returned,
+        "dropping the writer must not wait forever on a wedged save"
+    );
+}
+
+#[test]
+fn the_writer_close_timeout_report_names_the_wait_and_the_possible_loss() {
+    let report = writer_close_timeout_report(Duration::from_secs(5));
+    assert!(
+        report.contains("still saving"),
+        "the report names the wedged save: {report}"
+    );
+    assert!(
+        report.contains("5s"),
+        "the report names the bound it gave up at: {report}"
+    );
+    assert!(
+        report.contains("may not have been written"),
+        "the report names the possible loss: {report}"
+    );
 }
 
 // The worker carries a name, like every other worker thread in the app, so

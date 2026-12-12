@@ -2480,8 +2480,13 @@ in `saved_autoscroll_choice_is_restored_on_boot` (`src/ui/tests/toggle_persist_t
 `autoscroll_round_trips_and_ignores_malformed_values` (`src/settings/tests.rs`). Production wraps the store
 in `settings::writer::BackgroundWriter`, so that `save` stores the snapshot in a one-slot mailbox
 and wakes its worker instead of writing on the update thread; the worker writes the newest queued
-snapshot with the wrapped store's blocking `save`, and dropping the writer closes the mailbox,
-writes any pending snapshot, and joins the worker before returning. A refused spawn is reported
+snapshot with the wrapped store's blocking `save`, and dropping the writer closes the mailbox
+and waits up to `WRITER_CLOSE_WAIT` (5s) for the worker to write any pending snapshot and exit.
+A worker still saving past that bound — a save wedged in an fsync on a hung mount, or waiting on
+the settings lock — is reported once (`writer_close_timeout_report` in `src/settings/writer.rs`)
+and left running while shutdown proceeds, so a wedged save cannot keep the process alive after
+the user asked it to quit; the file's previous contents remain intact because the write is atomic,
+but the newest snapshot may not reach it, and the report says so. A refused spawn is reported
 once when the writer is built (`writer_spawn_failure_report` in `src/settings/writer.rs`), and a
 worker that later dies is reported once per writer when `save` or the drop notices
 (`writer_death_report`, same file); either way the snapshot is written on the calling thread
@@ -2639,6 +2644,8 @@ arm those controls press.
 - `a_newer_save_is_not_overwritten_by_an_older_one_a_dead_worker_queued` (in `src/settings/writer/tests.rs`)
 - `the_writer_spawn_failure_report_names_the_cause_and_fallback` (in `src/settings/writer/tests.rs`)
 - `the_writer_death_report_names_the_fallback` (in `src/settings/writer/tests.rs`)
+- `a_wedged_save_does_not_hold_up_shutdown` (in `src/settings/writer/tests.rs`)
+- `the_writer_close_timeout_report_names_the_wait_and_the_possible_loss` (in `src/settings/writer/tests.rs`)
 - `a_changed_setting_is_saved_once_and_unchanged_updates_are_not` (in `src/ui/tests/settings_tests.rs`)
 - `repeat_and_equalizer_changes_reach_the_saved_snapshot` (in `src/ui/tests/settings_tests.rs`)
 - `toggle_time_display_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
@@ -2730,7 +2737,10 @@ listener's fallback socket directory began using the settings save's owner-only 
 because under a permissive umask a directory the listener created before the first save was
 group-writable and the save then refused to write the token-bearing file. On 2026-12-11 the
 store's `Debug` became hand-written and redacted: the derived form printed the exact last-published
-settings text, including the token, if the store ever reached a log line or panic payload.
+settings text, including the token, if the store ever reached a log line or panic payload. On
+2026-12-11 the writer's drop wait became bounded: joining the worker with no deadline let a save
+wedged on a hung filesystem or lock keep the process from exiting, so a worker still saving after
+`WRITER_CLOSE_WAIT` is now reported and left to finish on its own while shutdown proceeds.
 
 ## Equalizer band tint
 
