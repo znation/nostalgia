@@ -1187,7 +1187,7 @@ withholds the clear from every other modifier combination, Control without Shift
 - `crop_is_a_noop_on_every_view_but_the_shared_songs_buffer` (in `src/ui/tests/crop_tests.rs`)
 - `every_command_parses_back_from_its_wire_line` (in `src/ipc/tests.rs`)
 - `each_command_maps_to_its_player_message` (in `src/ipc/tests.rs`)
-- `an_unknown_or_malformed_line_is_refused` (in `src/ipc/tests.rs`)
+- `an_unknown_or_malformed_line_is_refused` (in `src/ipc/tests/value_validation.rs`)
 - `an_accepted_reply_is_not_a_refusal` (in `src/ipc/tests.rs`)
 
 ## Browse row context menu
@@ -3714,7 +3714,7 @@ forwards the curve to the audio backend.
 - `pressing_a_db_scale_label_sets_every_band_to_its_gain` (in `src/ui/views/tests/equalizer.rs`)
 - `remote_eq_bands_sets_every_band_and_leaves_the_rest_alone` (in `src/ui/tests/remote_eq_bands_tests.rs`)
 - `remote_eq_bands_zero_flattens_bands_without_the_flat_preset` (in `src/ui/tests/remote_eq_bands_tests.rs`)
-- `an_eq_bands_gain_outside_or_not_a_whole_number_is_refused` (in `src/ipc/tests.rs`)
+- `an_eq_bands_gain_outside_or_not_a_whole_number_is_refused` (in `src/ipc/tests/value_validation.rs`)
 
 ## Auto-load presets
 
@@ -7084,7 +7084,7 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `dismiss_flag_parses_to_the_dismiss_command` (in `src/cli/tests.rs`)
 - `balance_takes_a_whole_number_from_zero_to_one_hundred` (in `src/cli/tests.rs`)
 - `balance_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests.rs`)
-- `a_malformed_balance_is_refused` (in `src/ipc/tests.rs`)
+- `a_malformed_balance_is_refused` (in `src/ipc/tests/value_validation.rs`)
 - `seek_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests.rs`)
 - `every_command_parses_back_from_its_wire_line` (in `src/ipc/tests.rs`)
 - `each_command_maps_to_its_player_message` (in `src/ipc/tests.rs`)
@@ -7109,8 +7109,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `eq_preamp_takes_a_whole_number_of_decibels_from_minus_twelve_to_twelve` (in `src/cli/tests.rs`)
 - `eq_band_takes_a_one_based_band_and_a_whole_number_of_decibels` (in `src/cli/tests.rs`)
 - `eq_argument_texts_name_the_flag_and_the_range_in_two_lines` (in `src/cli/tests.rs`)
-- `an_eq_band_line_is_one_based` (in `src/ipc/tests.rs`)
-- `an_eq_gain_or_band_out_of_range_or_malformed_is_refused` (in `src/ipc/tests.rs`)
+- `an_eq_band_line_is_one_based` (in `src/ipc/tests/value_validation.rs`)
+- `an_eq_gain_or_band_out_of_range_or_malformed_is_refused` (in `src/ipc/tests/value_validation.rs`)
 - `remote_eq_preamp_sets_and_forwards_the_curve_without_a_drag` (in `src/ui/tests/mixer_tests.rs`)
 - `remote_eq_band_sets_only_that_band_and_forwards_the_curve_without_a_drag` (in `src/ui/tests/mixer_tests.rs`)
 - `remote_jump_and_about_commands_toggle_their_panels` (in `src/ui/tests/remote_panels_tests.rs`)
@@ -7136,10 +7136,10 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `view_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests.rs`)
 - `a_view_name_is_one_of_the_eight_roots` (in `src/ipc/tests.rs`)
 - `remote_always_on_top_command_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/always_on_top_tests.rs`)
-- `a_malformed_seek_is_refused` (in `src/ipc/tests.rs`)
+- `a_malformed_seek_is_refused` (in `src/ipc/tests/value_validation.rs`)
 - `visualizer_takes_one_of_the_three_saved_mode_words` (in `src/cli/tests.rs`)
 - `visualizer_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests.rs`)
-- `a_visualizer_mode_is_one_of_the_three_saved_words` (in `src/ipc/tests.rs`)
+- `a_visualizer_mode_is_one_of_the_three_saved_words` (in `src/ipc/tests/value_validation.rs`)
 - `set_visualizer_mode_selects_each_drawing_and_keeps_the_spectrum` (in `src/ui/tests/panels_tests.rs`)
 - `remote_seek_seeks_a_loaded_preview_once` (in `src/ui/tests/seek_preview_tests.rs`)
 - `remote_seek_without_a_loaded_preview_does_nothing` (in `src/ui/tests/seek_preview_tests.rs`)

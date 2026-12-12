@@ -5,6 +5,76 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the parser's value-validation tests out of `src/ipc/tests.rs` into a focused `value_validation.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ipc/tests.rs` (1,771 lines) still mixes the wire round-trip and command-to-message
+maps with the parser's value validation. Nine adjacent tests cover that validation: the bounded
+`volume` and `balance` values, the one-based `eq-band` mapping and the `eq-preamp`/`eq-band` gain
+ranges, `seek` and `fade-out`, the `eq-bands` gain, the three saved `visualizer` words, and an
+unknown or malformed line. Move them verbatim into a new sibling module so the parse contract reads
+in one place. No production code and no test-body changes.
+
+**Ground truth verified this run.** The block is contiguous. It starts at the `#[test]` immediately
+before `an_out_of_range_or_malformed_volume_is_refused` (after the closing brace of
+`a_quit_command_is_acknowledged_and_reaches_the_player`) and ends at the closing brace of
+`an_unknown_or_malformed_line_is_refused`, immediately before the `#[test]` of
+`an_accepted_reply_is_not_a_refusal` — 238 lines. In source order:
+`an_out_of_range_or_malformed_volume_is_refused`, `a_malformed_balance_is_refused`,
+`an_eq_band_line_is_one_based`, `an_eq_gain_or_band_out_of_range_or_malformed_is_refused`,
+`a_malformed_seek_is_refused`, `a_malformed_fade_out_is_refused`,
+`an_eq_bands_gain_outside_or_not_a_whole_number_is_refused`,
+`a_visualizer_mode_is_one_of_the_three_saved_words`, and
+`an_unknown_or_malformed_line_is_refused`. They use `parse_line`, `Command`, and
+`VisualizerMode`, which the child reaches through `use super::*;` like the sibling modules do.
+
+**Approach and files.**
+
+1. `src/ipc/tests.rs`: cut that contiguous block, comments, `#[test]` attributes, and bodies
+   verbatim, leaving the blank line after `a_quit_command_is_acknowledged_and_reaches_the_player`
+   directly followed by the `#[test]` of `an_accepted_reply_is_not_a_refusal`.
+2. New `src/ipc/tests/value_validation.rs`: a `//!` doc naming the coverage (the bounded volume and
+   balance, the one-based equalizer band and gain ranges, seek and fade-out, the eq-bands gain, the
+   visualizer words, and unknown lines), a blank line, then `use super::*;`, then the moved block
+   verbatim in source order — the same shape as `remainder_commands.rs` and `failure_reports.rs`.
+3. `src/ipc/tests.rs`: register `mod value_validation;` after `mod socket_path;` in the
+   declarations at the top, keeping the list alphabetical (fmt-checked).
+4. `docs/invariants.md`: retarget the seven `Pinned by` bullets that name moved tests —
+   `a_malformed_balance_is_refused`, `an_unknown_or_malformed_line_is_refused`,
+   `an_eq_bands_gain_outside_or_not_a_whole_number_is_refused`, `an_eq_band_line_is_one_based`,
+   `an_eq_gain_or_band_out_of_range_or_malformed_is_refused`, `a_malformed_seek_is_refused`, and
+   `a_visualizer_mode_is_one_of_the_three_saved_words` — from `src/ipc/tests.rs` to
+   `src/ipc/tests/value_validation.rs`. `an_out_of_range_or_malformed_volume_is_refused` and
+   `a_malformed_fade_out_is_refused` have no invariant bullet. No guarantee wording changes;
+   nothing visible to the player changes, so `docs/usage.md` and the screenshots do not apply.
+
+**Acceptance criteria.**
+
+- `src/ipc/tests/value_validation.rs` defines exactly those nine tests with their comments, `#[test]`
+  attributes, names, inputs, and assertions unchanged, and `src/ipc/tests.rs` defines none of them;
+  the diff removes nothing beyond the block and its separating blank line.
+- `src/ipc/tests.rs` declares `mod value_validation;` after `mod socket_path;`; `cargo fmt --check`
+  passes.
+- Test discovery lists the nine under `ipc::tests::value_validation::` with their original leaf
+  names, and they pass.
+- Each of the seven invariant bullets cites `src/ipc/tests/value_validation.rs`, and no bullet still
+  points one of those tests at `src/ipc/tests.rs`, so
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0; production code, `docs/usage.md`, the remaining `src/ipc/tests.rs` tests,
+  and screenshots are unchanged.
+
+**Dedupe and scope.** `src/ipc/tests/value_validation.rs` does not exist. Grepped `PLANS.md`,
+`PLANS-DONE.md`, `docs/`, and `src/ipc/` for the nine test names and `value_validation`: the only
+hits are the tests themselves and their `docs/invariants.md` pins; no plan moves them. The merged
+ipc splits moved the socket-path tests and the remainder-valued command refusals, different blocks.
+No pending change edits `src/ipc/tests.rs`: the pending feature split edits
+`src/settings/tests.rs`, the pending plan is a new entry, and the launch-position split edits
+`src/ui/tests/window_tests.rs` and `src/ui/tests/mod.rs`. Out of scope: production code, the test
+bodies, `an_accepted_reply_is_not_a_refusal` and the other remaining `src/ipc/tests.rs` tests, and
+the fixtures and helpers shared through `use super::*;`.
+
+**Size.** About 238 lines moved verbatim, one module doc and declaration, and seven documentation
+retargets — no production code, no test logic, and no fixture change.
+
 ### Move the cache-clear tests out of `src/settings/cache/tests.rs` into a focused `clear.rs` module (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/settings/cache/tests.rs` (1,158 lines) still mixes the level round-trip, clearing the
