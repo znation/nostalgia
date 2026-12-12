@@ -11,6 +11,7 @@
 //! - `audio`: the recording and failing `AudioOutput` fakes.
 //! - `loopback`: the loopback HTTP server fixtures and gzip builders.
 //! - `reporter`: the recording `Reporter` stub for the service's failure paths.
+//! - `fs`: unique scratch directories and file-age fixtures.
 //!
 //! They live in one named module rather than inside `library` so the data
 //! model module stays only the model; every item here is compiled only for
@@ -19,6 +20,7 @@
 mod assertions;
 mod audio;
 mod fixtures;
+mod fs;
 mod loopback;
 mod reporter;
 mod transport;
@@ -26,6 +28,7 @@ mod transport;
 pub(crate) use assertions::*;
 pub(crate) use audio::*;
 pub(crate) use fixtures::*;
+pub(crate) use fs::*;
 pub(crate) use loopback::*;
 pub(crate) use reporter::*;
 pub(crate) use transport::*;

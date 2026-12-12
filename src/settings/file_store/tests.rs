@@ -6,7 +6,8 @@ mod read_guards;
 mod report_text;
 use super::*;
 use crate::settings::VisualizerMode;
-use std::time::{Duration, SystemTime};
+use crate::test_support::{age_file, scratch_dir};
+use std::time::Duration;
 
 fn varied_settings() -> Settings {
     let mut settings = Settings {
@@ -28,7 +29,7 @@ fn varied_settings() -> Settings {
 
 #[test]
 fn file_store_save_then_load_returns_the_same_settings() {
-    let root = temporary_root("round-trip");
+    let root = scratch_dir("round-trip");
     let path = root.join("nested").join("settings.ini");
     let store = FileStore::at(path);
 
@@ -47,17 +48,10 @@ fn file_store_save_then_load_returns_the_same_settings() {
 // takes the file's newer value.
 #[test]
 fn a_save_keeps_a_setting_another_store_changed_since_this_store_loaded() {
-    let root = temporary_root("two-players");
+    let root = scratch_dir("two-players");
     std::fs::create_dir_all(&root).unwrap();
     // A permissive umask leaves the test's own directory group-writable,
     // which the save refuses before it reads or writes anything.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
-        permissions.set_mode(0o700);
-        std::fs::set_permissions(&root, permissions).unwrap();
-    }
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
@@ -97,16 +91,10 @@ fn a_save_keeps_a_setting_another_store_changed_since_this_store_loaded() {
 #[cfg(unix)]
 #[test]
 fn a_save_racing_another_save_keeps_both_values() {
-    let root = temporary_root("save-race");
+    let root = scratch_dir("save-race");
     std::fs::create_dir_all(&root).unwrap();
     // A permissive umask leaves the test's own directory group-writable,
     // which the save refuses before it reads or writes anything.
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
-        permissions.set_mode(0o700);
-        std::fs::set_permissions(&root, permissions).unwrap();
-    }
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
@@ -167,15 +155,8 @@ fn a_save_racing_another_save_keeps_both_values() {
 // other player wrote. The save is refused and the file is left byte for byte.
 #[test]
 fn a_save_refuses_to_overwrite_a_file_it_cannot_read_for_the_merge() {
-    let root = temporary_root("unreadable-merge");
+    let root = scratch_dir("unreadable-merge");
     std::fs::create_dir_all(&root).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
-        permissions.set_mode(0o700);
-        std::fs::set_permissions(&root, permissions).unwrap();
-    }
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
@@ -227,17 +208,10 @@ fn settings_merge_read_report_names_the_file_cause_and_loss() {
 // the values this process loaded.
 #[test]
 fn a_save_keeps_a_known_setting_when_the_file_has_an_unknown_key() {
-    let root = temporary_root("unknown-key-merge");
+    let root = scratch_dir("unknown-key-merge");
     std::fs::create_dir_all(&root).unwrap();
     // The save refuses a group-writable directory, so keep the test root
     // private under this host's permissive umask.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
-        permissions.set_mode(0o700);
-        std::fs::set_permissions(&root, permissions).unwrap();
-    }
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
@@ -266,15 +240,8 @@ fn a_save_keeps_a_known_setting_when_the_file_has_an_unknown_key() {
 // value this process loaded, so this save keeps its whole snapshot instead.
 #[test]
 fn a_save_with_a_damaged_known_line_does_not_merge_the_files_other_values() {
-    let root = temporary_root("damaged-line-merge");
+    let root = scratch_dir("damaged-line-merge");
     std::fs::create_dir_all(&root).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
-        permissions.set_mode(0o700);
-        std::fs::set_permissions(&root, permissions).unwrap();
-    }
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
@@ -299,15 +266,8 @@ fn a_save_with_a_damaged_known_line_does_not_merge_the_files_other_values() {
 // the second player's stale copy would revert the first player's resize.
 #[test]
 fn a_save_keeps_a_visualization_window_size_another_store_changed_since_this_store_loaded() {
-    let root = temporary_root("two-players-visualization-size");
+    let root = scratch_dir("two-players-visualization-size");
     std::fs::create_dir_all(&root).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
-        permissions.set_mode(0o700);
-        std::fs::set_permissions(&root, permissions).unwrap();
-    }
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text(
@@ -349,15 +309,8 @@ fn a_save_keeps_a_visualization_window_size_another_store_changed_since_this_sto
 // the next launch even though the user turned it off.
 #[test]
 fn a_value_changed_back_to_its_loaded_value_after_a_save_is_saved() {
-    let root = temporary_root("revert-to-loaded");
+    let root = scratch_dir("revert-to-loaded");
     std::fs::create_dir_all(&root).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
-        permissions.set_mode(0o700);
-        std::fs::set_permissions(&root, permissions).unwrap();
-    }
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\n"));
@@ -401,15 +354,8 @@ fn a_value_changed_back_to_its_loaded_value_after_a_save_is_saved() {
 // earlier value — this process's own published save — over the revert.
 #[test]
 fn the_merge_base_advances_when_a_published_write_fails_its_directory_sync() {
-    let root = temporary_root("published-before-sync-failed");
+    let root = scratch_dir("published-before-sync-failed");
     std::fs::create_dir_all(&root).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
-        permissions.set_mode(0o700);
-        std::fs::set_permissions(&root, permissions).unwrap();
-    }
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\n"));
@@ -464,7 +410,7 @@ fn the_merge_base_advances_when_a_published_write_fails_its_directory_sync() {
 // save side.
 #[test]
 fn file_store_saves_and_loads_a_bare_file_name_in_the_current_directory() {
-    let root = temporary_root("bare-save-cwd");
+    let root = scratch_dir("bare-save-cwd");
     with_current_directory(&root, || {
         let name = format!("{}.ini", temporary_name("bare-save"));
         let store = FileStore::at(PathBuf::from(&name));
@@ -505,7 +451,7 @@ fn file_store_saves_and_loads_a_bare_file_name_in_the_current_directory() {
 fn file_store_refuses_a_bare_file_name_in_a_group_writable_current_directory() {
     use std::os::unix::fs::PermissionsExt;
 
-    let root = temporary_root("bare-unsafe-cwd");
+    let root = scratch_dir("bare-unsafe-cwd");
     let mut permissions = std::fs::metadata(&root).unwrap().permissions();
     permissions.set_mode(0o777);
     std::fs::set_permissions(&root, permissions).unwrap();
@@ -556,24 +502,6 @@ fn with_current_directory<T>(directory: &Path, body: impl FnOnce() -> T) -> T {
     }
 }
 
-fn temporary_root(label: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(temporary_name(label));
-    // A settings directory on this host's permissive umask can be
-    // group-writable, which the load refuses; scratch roots model the normal
-    // owner-only configuration directory.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-
-        let mut builder = std::fs::DirBuilder::new();
-        builder.mode(0o700);
-        builder.create(&root).unwrap();
-    }
-    #[cfg(not(unix))]
-    std::fs::create_dir_all(&root).unwrap();
-    root
-}
-
 /// Build a scratch name from the test label, process ID, and current timestamp.
 fn temporary_name(label: &str) -> String {
     format!(
@@ -597,7 +525,7 @@ fn temporary_name(label: &str) -> String {
 fn file_store_tightens_a_group_or_world_readable_settings_file_on_load() {
     use std::os::unix::fs::PermissionsExt;
 
-    let root = temporary_root("load-mode");
+    let root = scratch_dir("load-mode");
     std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o755)).unwrap();
     let path = root.join("settings.ini");
     std::fs::write(&path, "volume=0.25\nmusic_kit_user_token=a.b.c\n").unwrap();
@@ -621,7 +549,7 @@ fn file_store_tightens_a_group_or_world_readable_settings_file_on_load() {
 // visible, so the print still says which store it is and that text is held.
 #[test]
 fn printing_a_file_store_never_carries_the_saved_user_token() {
-    let root = temporary_root("debug-redaction");
+    let root = scratch_dir("debug-redaction");
     let path = root.join("settings.ini");
     let store = FileStore::at(path.clone());
     let mut settings = varied_settings();
@@ -649,7 +577,7 @@ fn printing_a_file_store_never_carries_the_saved_user_token() {
 // still load instead of the whole file falling back to defaults.
 #[test]
 fn file_store_load_keeps_valid_lines_around_invalid_utf8() {
-    let root = temporary_root("invalid-utf8");
+    let root = scratch_dir("invalid-utf8");
     std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     let mut bytes = b"volume=0.25\nbalance=\xff\xfe\nrepeat=true\n".to_vec();
@@ -686,7 +614,7 @@ fn file_store_without_a_path_disables_load_and_save() {
 // The path is a directory, which `fs::write` cannot replace.
 #[test]
 fn file_store_recovers_from_a_failed_save() {
-    let root = temporary_root("failed-save");
+    let root = scratch_dir("failed-save");
     std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     std::fs::create_dir(&path).unwrap();
@@ -710,7 +638,7 @@ fn file_store_recovers_from_a_failed_save() {
 fn file_store_creates_a_missing_settings_directory_owner_only() {
     use std::os::unix::fs::PermissionsExt;
 
-    let root = temporary_root("owner-only-dir");
+    let root = scratch_dir("owner-only-dir");
     let path = root.join("nostalgia").join("settings.ini");
     let store = FileStore::at(path.clone());
 
@@ -735,7 +663,7 @@ fn file_store_creates_a_missing_settings_directory_owner_only() {
 fn file_store_leaves_an_existing_settings_directory_mode_alone() {
     use std::os::unix::fs::PermissionsExt;
 
-    let root = temporary_root("existing-dir-mode");
+    let root = scratch_dir("existing-dir-mode");
     let directory = root.join("nostalgia");
     std::fs::create_dir_all(&directory).unwrap();
     // A mode the save would never pick itself, so an unconditional
@@ -768,7 +696,7 @@ fn file_store_leaves_an_existing_settings_directory_mode_alone() {
 fn file_store_refuses_a_group_writable_settings_directory() {
     use std::os::unix::fs::{PermissionsExt, symlink};
 
-    let root = temporary_root("unsafe-dir");
+    let root = scratch_dir("unsafe-dir");
     let config = root.join("config");
     std::fs::create_dir_all(&config).unwrap();
     let mut permissions = std::fs::metadata(&config).unwrap().permissions();
@@ -812,7 +740,7 @@ fn file_store_refuses_a_group_writable_settings_directory() {
 fn file_store_refuses_to_load_a_settings_file_in_a_group_writable_directory() {
     use std::os::unix::fs::{PermissionsExt, symlink};
 
-    let root = temporary_root("unsafe-load-dir");
+    let root = scratch_dir("unsafe-load-dir");
     let config = root.join("config");
     let target_dir = root.join("target");
     std::fs::create_dir_all(&config).unwrap();
@@ -854,7 +782,7 @@ fn file_store_refuses_to_load_a_settings_file_in_a_group_writable_directory() {
 fn a_missing_settings_file_in_a_group_writable_directory_is_not_read() {
     use std::os::unix::fs::PermissionsExt;
 
-    let root = temporary_root("unsafe-missing-load");
+    let root = scratch_dir("unsafe-missing-load");
     let config = root.join("config");
     std::fs::create_dir_all(&config).unwrap();
     let mut permissions = std::fs::metadata(&config).unwrap().permissions();
@@ -882,7 +810,7 @@ fn a_missing_settings_file_in_a_group_writable_directory_is_not_read() {
 fn a_settings_symlink_is_foreign_only_when_another_account_owns_it() {
     use std::os::unix::fs::symlink;
 
-    let root = temporary_root("symlink-owner");
+    let root = scratch_dir("symlink-owner");
     let private = root.join("config");
     std::fs::create_dir_all(&private).unwrap();
     let target = root.join("target.ini");
@@ -973,7 +901,7 @@ fn settings_directory_is_private_refuses_a_directory_owned_by_another_account() 
 fn file_store_refuses_a_settings_path_through_a_group_writable_ancestor() {
     use std::os::unix::fs::{PermissionsExt, symlink};
 
-    let root = temporary_root("ancestor-link");
+    let root = scratch_dir("ancestor-link");
     let private = root.join("private");
     let shared = root.join("shared");
     std::fs::create_dir_all(&private).unwrap();
@@ -1010,7 +938,7 @@ fn file_store_refuses_a_settings_path_through_a_group_writable_ancestor() {
 fn file_store_refuses_a_settings_link_into_a_group_writable_target_directory() {
     use std::os::unix::fs::{PermissionsExt, symlink};
 
-    let root = temporary_root("unsafe-target-dir");
+    let root = scratch_dir("unsafe-target-dir");
     let private = root.join("config");
     let shared = root.join("shared");
     let victim = root.join("victim");
@@ -1060,7 +988,7 @@ fn file_store_refuses_a_settings_link_into_a_group_writable_target_directory() {
 fn settings_link_target_directory_if_unsafe_resolves_relative_link_targets() {
     use std::os::unix::fs::{PermissionsExt, symlink};
 
-    let root = temporary_root("relative-link-chain");
+    let root = scratch_dir("relative-link-chain");
     let private = root.join("config");
     let middle = root.join("middle");
     let shared = root.join("shared");
@@ -1104,7 +1032,7 @@ fn settings_link_target_directory_if_unsafe_refuses_a_chain_past_the_hop_cap() {
 
     const LINKS: usize = 100;
 
-    let root = temporary_root("too-many-link-hops");
+    let root = scratch_dir("too-many-link-hops");
     let config = root.join("config");
     std::fs::create_dir_all(&config).unwrap();
     let mut permissions = std::fs::metadata(&config).unwrap().permissions();
@@ -1137,7 +1065,7 @@ fn settings_link_target_directory_if_unsafe_refuses_a_chain_past_the_hop_cap() {
 fn an_owner_created_directory_link_in_a_private_tree_is_still_private() {
     use std::os::unix::fs::{PermissionsExt, symlink};
 
-    let root = temporary_root("owner-dir-link");
+    let root = scratch_dir("owner-dir-link");
     let config = root.join("config");
     let dotfiles = root.join("dotfiles");
     std::fs::create_dir_all(&config).unwrap();
@@ -1179,7 +1107,7 @@ fn directory_privacy_requires_the_effective_owner_and_no_group_or_other_write() 
 fn file_store_still_saves_through_a_symlink_its_owner_created() {
     use std::os::unix::fs::{PermissionsExt, symlink};
 
-    let root = temporary_root("owned-symlink");
+    let root = scratch_dir("owned-symlink");
     let private = root.join("config");
     std::fs::create_dir_all(&private).unwrap();
     let mut permissions = std::fs::metadata(&private).unwrap().permissions();
@@ -1208,7 +1136,7 @@ fn file_store_still_saves_through_a_symlink_its_owner_created() {
 fn file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged() {
     use std::os::unix::fs::PermissionsExt;
 
-    let root = temporary_root("read-only-dir");
+    let root = scratch_dir("read-only-dir");
     std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     std::fs::write(&path, "volume=0.25\n").unwrap();
@@ -1235,18 +1163,12 @@ fn file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged() {
     std::fs::remove_dir_all(&root).unwrap();
 }
 
-fn age_file(path: &Path, seconds: u64) {
-    let file = std::fs::File::options().write(true).open(path).unwrap();
-    file.set_modified(SystemTime::now() - Duration::from_secs(seconds))
-        .unwrap();
-}
-
 // A save killed between staging and rename leaves its hidden sibling
 // behind. The next load sweeps that debris once it is old enough, while
 // leaving a fresh temp alone because it may belong to a save in progress.
 #[test]
 fn file_store_sweeps_a_stale_temp_file_left_by_a_killed_save() {
-    let root = temporary_root("stale-temp");
+    let root = scratch_dir("stale-temp");
     std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     std::fs::write(&path, "volume=0.25\n").unwrap();
@@ -1272,7 +1194,7 @@ fn file_store_sweeps_a_stale_temp_file_left_by_a_killed_save() {
 fn the_sweep_follows_a_symlink_to_the_targets_directory() {
     use std::os::unix::fs::PermissionsExt;
 
-    let root = temporary_root("symlink-sweep");
+    let root = scratch_dir("symlink-sweep");
     let target_dir = root.join("dotfiles");
     let link_dir = root.join("config");
     std::fs::create_dir_all(&target_dir).unwrap();
@@ -1307,7 +1229,7 @@ fn the_sweep_follows_a_symlink_to_the_targets_directory() {
 // temp lives in the current directory, so the sweep must look there too.
 #[test]
 fn the_sweep_covers_a_bare_file_name_in_the_current_directory() {
-    let root = temporary_root("bare-sweep-cwd");
+    let root = scratch_dir("bare-sweep-cwd");
     with_current_directory(&root, || {
         let name = format!("nostalgia-bare-{}.ini", std::process::id());
         let stale = PathBuf::from(format!(".{name}.tmp-999-0"));
@@ -1333,7 +1255,7 @@ fn the_sweep_covers_a_bare_file_name_in_the_current_directory() {
 // is left untouched.
 #[test]
 fn file_store_recovers_when_the_settings_directory_cannot_be_created() {
-    let root = temporary_root("failed-parent");
+    let root = scratch_dir("failed-parent");
     std::fs::create_dir_all(&root).unwrap();
     let parent = root.join("blocked");
     std::fs::write(&parent, "not a directory").unwrap();
@@ -1353,15 +1275,8 @@ fn file_store_recovers_when_the_settings_directory_cannot_be_created() {
 // and the other's later save must keep it.
 #[test]
 fn a_save_keeps_a_last_play_url_another_store_changed_since_this_store_loaded() {
-    let root = temporary_root("two-players-last-play-url");
+    let root = scratch_dir("two-players-last-play-url");
     std::fs::create_dir_all(&root).unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
-        permissions.set_mode(0o700);
-        std::fs::set_permissions(&root, permissions).unwrap();
-    }
     let path = root.join("settings.ini");
 
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
@@ -1397,7 +1312,7 @@ fn a_save_keeps_a_last_play_url_another_store_changed_since_this_store_loaded() 
 // Counting the renders proves the large-snapshot save stopped encoding twice.
 #[test]
 fn a_save_with_nothing_to_merge_renders_the_snapshot_once() {
-    let root = temporary_root("one-render");
+    let root = scratch_dir("one-render");
     let path = root.join("settings.ini");
     let store = FileStore::at(path.clone());
     let settings = Settings::from_text("volume=0.25\nbalance=0.0\n");
@@ -1419,7 +1334,7 @@ fn a_save_with_nothing_to_merge_renders_the_snapshot_once() {
 // work entirely. Counting the merges proves the second save took that path.
 #[test]
 fn a_save_whose_file_still_holds_this_stores_write_skips_the_merge() {
-    let root = temporary_root("skip-merge");
+    let root = scratch_dir("skip-merge");
     let path = root.join("settings.ini");
     let store = FileStore::at(path.clone());
     let mut settings = Settings::from_text("volume=0.25\nbalance=0.0\n");
@@ -1450,7 +1365,7 @@ fn a_save_whose_file_still_holds_this_stores_write_skips_the_merge() {
 // players' changes.
 #[test]
 fn a_save_after_another_store_rewrote_the_file_merges_again() {
-    let root = temporary_root("merge-after-other-write");
+    let root = scratch_dir("merge-after-other-write");
     let path = root.join("settings.ini");
     let first = FileStore::at(path.clone());
     let second = FileStore::at(path.clone());
@@ -1484,7 +1399,7 @@ fn a_save_after_another_store_rewrote_the_file_merges_again() {
 // writing, so both the first and the merged render happen.
 #[test]
 fn a_save_that_merges_another_store_renders_the_merged_snapshot() {
-    let root = temporary_root("merge-renders");
+    let root = scratch_dir("merge-renders");
     let path = root.join("settings.ini");
     FileStore::at(path.clone()).save(&Settings::from_text("volume=0.25\nbalance=0.0\n"));
 

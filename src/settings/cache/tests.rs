@@ -6,43 +6,13 @@ use super::reports::{
 };
 use super::*;
 use crate::library::{Album, Artist, Song};
-use crate::test_support::{sample_album, sample_artist, sample_song};
+use crate::test_support::{age_file, sample_album, sample_artist, sample_song, scratch_dir};
 use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
-
-fn scratch_dir(label: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let root = std::env::temp_dir().join(format!(
-        "nostalgia-cache-{label}-{}-{nanos}",
-        std::process::id()
-    ));
-    std::fs::create_dir_all(&root).unwrap();
-    // The settings-directory guard refuses a group- or world-writable
-    // parent; this host's umask can make a fresh temp directory 0775, so
-    // tests whose parent is the scratch root need it private.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let mut permissions = std::fs::metadata(&root).unwrap().permissions();
-        permissions.set_mode(0o700);
-        std::fs::set_permissions(&root, permissions).unwrap();
-    }
-    root
-}
 
 fn artists() -> Vec<Artist> {
     vec![sample_artist()]
-}
-
-fn age_file(path: &Path, seconds: u64) {
-    let file = std::fs::File::options().write(true).open(path).unwrap();
-    file.set_modified(SystemTime::now() - std::time::Duration::from_secs(seconds))
-        .unwrap();
 }
 
 // `Artist::album_count` is derived display data serde skips, so a cached

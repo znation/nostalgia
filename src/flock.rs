@@ -66,21 +66,8 @@ pub(crate) fn lock_exclusively(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::scratch_dir;
     use std::os::unix::fs::{PermissionsExt, symlink};
-    use std::path::PathBuf;
-
-    fn scratch_dir(label: &str) -> PathBuf {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("the clock is after the epoch")
-            .as_nanos();
-        let root = std::env::temp_dir().join(format!(
-            "nostalgia-flock-{label}-{}-{nanos}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&root).expect("the scratch directory is creatable");
-        root
-    }
 
     // The lock file is the coordination point between writers, so it must be
     // the owner's alone; another account that can write it can replace it.

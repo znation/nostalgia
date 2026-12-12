@@ -68,22 +68,9 @@ pub(crate) fn read_bounded(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
+    use crate::test_support::scratch_dir;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-
-    fn scratch_dir(label: &str) -> PathBuf {
-        let nanos = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .expect("the clock is after the epoch")
-            .as_nanos();
-        let root = std::env::temp_dir().join(format!(
-            "nostalgia-regular-file-{label}-{}-{nanos}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&root).expect("the scratch directory is creatable");
-        root
-    }
 
     /// A reader that records whether anything tried to read it and always
     /// fails, so a read the caller should never issue is visible.

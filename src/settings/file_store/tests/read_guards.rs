@@ -6,7 +6,7 @@ use super::*;
 // A store over a settings file holding `volume=0.25` whose first load failed
 // with a permission error, so it must refuse every later save.
 fn store_after_failed_read(label: &str) -> (PathBuf, PathBuf, FileStore) {
-    let root = temporary_root(label);
+    let root = scratch_dir(label);
     std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     std::fs::write(&path, "volume=0.25\n").unwrap();
@@ -76,7 +76,7 @@ fn a_writer_clone_shares_the_failed_read_and_refuses_to_overwrite() {
 // and a later save leaves the file untouched.
 #[test]
 fn an_oversized_settings_file_is_refused_without_being_read_or_overwritten() {
-    let root = temporary_root("oversized");
+    let root = scratch_dir("oversized");
     std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     std::fs::File::create(&path)
@@ -104,7 +104,7 @@ fn an_oversized_settings_file_is_refused_without_being_read_or_overwritten() {
 // and refusing later saves for the whole run.
 #[test]
 fn a_save_over_the_read_cap_is_refused_and_leaves_the_file_alone() {
-    let root = temporary_root("oversized-save");
+    let root = scratch_dir("oversized-save");
     let path = root.join("settings.ini");
     let store = FileStore::at(path.clone());
     let settings = varied_settings();
@@ -203,7 +203,7 @@ fn a_fifo_settings_path_does_not_wait_for_a_writer() {
         );
         return;
     }
-    let root = temporary_root("fifo-open");
+    let root = scratch_dir("fifo-open");
     std::fs::create_dir_all(&root).unwrap();
     let path = root.join("settings.ini");
     rustix::fs::mkfifoat(
@@ -257,7 +257,7 @@ fn a_non_regular_settings_path_is_treated_as_unreadable() {
 // still create the file rather than being refused for the whole run.
 #[test]
 fn a_missing_settings_file_still_allows_the_first_save() {
-    let root = temporary_root("missing-first-save");
+    let root = scratch_dir("missing-first-save");
     let path = root.join("settings.ini");
     let store = FileStore::at(path.clone());
 

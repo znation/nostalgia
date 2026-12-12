@@ -331,23 +331,13 @@ pub(super) fn write_atomically_with(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn temporary_root(label: &str) -> PathBuf {
-        std::env::temp_dir().join(format!(
-            "nostalgia-atomic-{label}-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ))
-    }
+    use crate::test_support::{age_file, scratch_dir};
 
     // A save killed mid-write must not truncate the previous file: the
     // replacement is staged aside, and a failure removes the staging file.
     #[test]
     fn a_failed_half_write_leaves_the_previous_settings_file_intact() {
-        let root = temporary_root("half-write");
+        let root = scratch_dir("half-write");
         std::fs::create_dir_all(&root).unwrap();
         let path = root.join("settings.ini");
         std::fs::write(&path, "volume=0.25\n").unwrap();
@@ -373,7 +363,7 @@ mod tests {
     fn a_new_settings_file_is_written_owner_only_whatever_the_umask() {
         use std::os::unix::fs::PermissionsExt;
 
-        let root = temporary_root("new-mode");
+        let root = scratch_dir("new-mode");
         std::fs::create_dir_all(&root).unwrap();
         let path = root.join("settings.ini");
 
@@ -402,7 +392,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn an_unreadable_target_metadata_fails_the_save() {
-        let root = temporary_root("metadata-error");
+        let root = scratch_dir("metadata-error");
         std::fs::create_dir_all(&root).unwrap();
         let path = root.join("settings.ini");
         std::os::unix::fs::symlink(&path, &path).unwrap();
@@ -428,7 +418,7 @@ mod tests {
     fn a_planted_link_at_the_staged_sibling_name_is_never_followed() {
         use std::os::unix::fs::symlink;
 
-        let root = temporary_root("planted-link");
+        let root = scratch_dir("planted-link");
         std::fs::create_dir_all(&root).unwrap();
         let planted_target = root.join("planted-target");
         std::fs::write(&planted_target, "planted bytes\n").unwrap();
@@ -459,7 +449,7 @@ mod tests {
     // until the stale-temp sweep removes it.
     #[test]
     fn a_taken_staged_sibling_name_does_not_block_the_save() {
-        let root = temporary_root("taken-sibling");
+        let root = scratch_dir("taken-sibling");
         std::fs::create_dir_all(&root).unwrap();
         let taken = staged_sibling(&root, 0);
         std::fs::write(&taken, "taken\n").unwrap();
@@ -477,19 +467,13 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
-    fn age_file(path: &Path, seconds: u64) {
-        let file = File::options().write(true).open(path).unwrap();
-        file.set_modified(SystemTime::now() - Duration::from_secs(seconds))
-            .unwrap();
-    }
-
     // The sweep removes only this settings file's own temp siblings, and only
     // the ones old enough to be debris: a fresh sibling may belong to a save
     // still in flight, and another file's temp or an unrelated file is not
     // this file's to remove.
     #[test]
     fn sweep_removes_a_stale_temp_and_keeps_fresh_or_unrelated_files() {
-        let root = temporary_root("sweep-arms");
+        let root = scratch_dir("sweep-arms");
         std::fs::create_dir_all(&root).unwrap();
         let path = root.join("settings.ini");
         std::fs::write(&path, "volume=0.25\n").unwrap();
@@ -521,7 +505,7 @@ mod tests {
     // could measure.
     #[test]
     fn sweep_keeps_a_temp_whose_modified_time_is_ahead_of_the_clock() {
-        let root = temporary_root("sweep-future");
+        let root = scratch_dir("sweep-future");
         std::fs::create_dir_all(&root).unwrap();
         let path = root.join("settings.ini");
         std::fs::write(&path, "volume=0.25\n").unwrap();
@@ -545,7 +529,7 @@ mod tests {
     fn saving_through_a_symlink_updates_its_target_and_publishes_owner_only() {
         use std::os::unix::fs::PermissionsExt;
 
-        let root = temporary_root("symlink");
+        let root = scratch_dir("symlink");
         std::fs::create_dir_all(&root).unwrap();
         let target = root.join("real.ini");
         std::fs::write(&target, "volume=0.25\n").unwrap();
@@ -572,7 +556,7 @@ mod tests {
     fn saving_over_a_world_readable_file_republishes_it_owner_only() {
         use std::os::unix::fs::PermissionsExt;
 
-        let root = temporary_root("existing-mode");
+        let root = scratch_dir("existing-mode");
         std::fs::create_dir_all(&root).unwrap();
         let path = root.join("settings.ini");
         std::fs::write(&path, "volume=0.25\n").unwrap();
@@ -589,7 +573,7 @@ mod tests {
     // a failing sync (a delayed-allocation ENOSPC) keeps the old file intact.
     #[test]
     fn staged_settings_are_synced_before_the_rename_and_a_failed_sync_keeps_the_old_file() {
-        let root = temporary_root("sync-first");
+        let root = scratch_dir("sync-first");
         std::fs::create_dir_all(&root).unwrap();
         let path = root.join("settings.ini");
         std::fs::write(&path, "volume=0.25\n").unwrap();
@@ -630,7 +614,7 @@ mod tests {
     // place when it runs, and its failure is reported rather than swallowed.
     #[test]
     fn the_directory_is_synced_after_the_rename_and_its_failure_is_reported() {
-        let root = temporary_root("dir-sync");
+        let root = scratch_dir("dir-sync");
         std::fs::create_dir_all(&root).unwrap();
         let path = root.join("settings.ini");
         std::fs::write(&path, "volume=0.25\n").unwrap();
@@ -653,7 +637,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_directory_sync_follows_a_symlink_to_the_target() {
-        let root = temporary_root("symlink-dir-sync");
+        let root = scratch_dir("symlink-dir-sync");
         std::fs::create_dir_all(&root).unwrap();
         let target = root.join("real.ini");
         std::fs::write(&target, "volume=0.25\n").unwrap();
