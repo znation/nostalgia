@@ -1490,17 +1490,15 @@ fn note_lines_round_trip_and_skip_the_malformed_values() {
     );
     assert_eq!(
         Settings::from_text("volume=0.5\n").notes,
-        BTreeMap::new(),
+        BTreeMap::new().into(),
         "a missing note line must fall back to no note"
     );
 
     let mut saved = none.clone();
-    saved
-        .notes
-        .insert("song-1".to_string(), "Great take".to_string());
-    saved
-        .notes
-        .insert("album-9".to_string(), "Buy this one".to_string());
+    let mut notes = BTreeMap::new();
+    notes.insert("song-1".to_string(), "Great take".to_string());
+    notes.insert("album-9".to_string(), "Buy this one".to_string());
+    saved.set_notes(notes);
     let text = saved.to_text();
     assert!(text.contains("note-song-1=Great take"), "{text}");
     assert!(text.contains("note-album-9=Buy this one"), "{text}");
@@ -1515,7 +1513,7 @@ fn note_lines_round_trip_and_skip_the_malformed_values() {
     // other lines still load.
     let (loaded, reports) =
         Settings::from_text_with_reports("note-song-1=\nnote-=5\nvolume=0.25\n");
-    assert_eq!(loaded.notes, BTreeMap::new());
+    assert_eq!(loaded.notes, BTreeMap::new().into());
     assert_eq!(loaded.volume, 0.25);
     assert_eq!(reports.len(), 2, "{reports:?}");
     assert!(

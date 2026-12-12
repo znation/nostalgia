@@ -393,8 +393,10 @@ impl Settings {
 
     /// Set the saved song lists. The player calls this on its fresh snapshot
     /// before saving; [`Self::apply_to`] deliberately leaves the list alone.
-    pub fn set_saved_playlists(&mut self, playlists: Vec<SavedPlaylist>) {
-        self.saved_playlists = playlists;
+    /// Accepts a fresh vector or an already-shared one, so a save that did not
+    /// change the lists can hand over the previous snapshot's handle.
+    pub fn set_saved_playlists(&mut self, playlists: impl Into<Arc<Vec<SavedPlaylist>>>) {
+        self.saved_playlists = playlists.into();
     }
 
     /// Set the saved lists' remote Apple Music playlist ids. The player calls
@@ -407,22 +409,24 @@ impl Settings {
     /// Move the three player-owned list fields out of this snapshot.
     ///
     /// The persist path calls this when the saved lists already equal the
-    /// player's, so the new snapshot can take the values instead of cloning
+    /// player's, so the new snapshot can share the values instead of cloning
     /// the player's — a saved list's id vector can grow to a whole library
     /// page, and a save triggered by an unrelated value (a volume step, a
-    /// resume position) must not copy every such vector. A later save
-    /// replaces this snapshot wholesale, so leaving the fields empty here is
-    /// not observable; `recently_played` is rebuilt by the caller.
+    /// resume position) must not copy every such vector. The saved-playlist
+    /// vector is behind an [`Arc`], so it is cloned by handle, not contents.
+    /// A later save replaces this snapshot wholesale, so leaving the curves
+    /// and remotes empty here is not observable; `recently_played` is rebuilt
+    /// by the caller.
     pub(crate) fn take_player_lists(
         &mut self,
     ) -> (
         Vec<CustomPreset>,
-        Vec<SavedPlaylist>,
+        Arc<Vec<SavedPlaylist>>,
         BTreeMap<String, String>,
     ) {
         (
             std::mem::take(&mut self.eq_custom_presets),
-            std::mem::take(&mut self.saved_playlists),
+            Arc::clone(&self.saved_playlists),
             std::mem::take(&mut self.saved_playlist_remotes),
         )
     }

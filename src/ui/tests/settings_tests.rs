@@ -456,6 +456,41 @@ fn the_playing_position_reaches_the_saved_snapshot() {
     assert_eq!(snapshots[1].resume_positions().get("song-1"), Some(&31));
 }
 
+// A resume-position save changes only the resume map. The notes map and the
+// saved lists did not change, so the new snapshot must carry them over rather
+// than dropping them while it copies only the map that moved.
+#[test]
+fn a_resume_save_keeps_unchanged_notes_and_saved_lists() {
+    let (mut player, state) = test_player();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Morning Drive".to_string(),
+        song_ids: vec!["song-0".to_string()],
+    }];
+    {
+        let mut locked = state.blocking_lock();
+        locked.current_track = Some("song-1".to_string());
+        locked
+            .notes
+            .insert("song-0".to_string(), "Great take".to_string());
+        let mut saved = Settings::from_state(&locked);
+        saved.set_saved_playlists(player.saved_playlists.clone());
+        player.saved_settings = saved;
+    }
+
+    player.playback_position = Some(Duration::from_secs(9));
+    let _ = update(&mut player, Message::Ignored);
+
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), 1);
+    assert_eq!(
+        snapshots[0].notes().get("song-0").map(String::as_str),
+        Some("Great take")
+    );
+    assert_eq!(snapshots[0].saved_playlists()[0].name, "Morning Drive");
+}
+
 // The opening of a fresh play carries no position worth resuming: a reported
 // position under one second records no line, so a song that is stopped (or
 // closed) within its first second leaves no resume row behind.

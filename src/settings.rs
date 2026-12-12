@@ -43,6 +43,7 @@ pub mod visualizer_mode;
 pub mod writer;
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use crate::equalizer::{self, CustomPreset, Preset};
 use crate::state::AppState;
@@ -114,7 +115,10 @@ pub struct Settings {
     eq_bands: [f32; equalizer::BAND_COUNT],
     eq_preset: Option<Preset>,
     eq_custom_presets: Vec<CustomPreset>,
-    saved_playlists: Vec<SavedPlaylist>,
+    /// Shared so cloning a snapshot for the background writer does not copy
+    /// every saved list's id vector; the snapshot is replaced wholesale on a
+    /// save, so sharing is unobservable.
+    saved_playlists: Arc<Vec<SavedPlaylist>>,
     /// The Apple Music playlist id each saved list's signed-in save created,
     /// keyed by the list's current stored name. A list with no successful
     /// signed-in create has no entry; renaming a list moves its entry and
@@ -180,7 +184,10 @@ pub struct Settings {
     /// [`AppState::resume_positions`], so the snapshot carries the whole map
     /// straight through and `apply_to` restores it into the next launch's
     /// state.
-    notes: BTreeMap<String, String>,
+    /// Shared for the same reason as `saved_playlists`: a per-second resume
+    /// save clones the whole snapshot into the writer's mailbox, and the note
+    /// map grows with the library.
+    notes: Arc<BTreeMap<String, String>>,
     /// The user's track-name format from the file's `title_format=` line, or
     /// `None` for the built-in `<number><artist> - <title>` naming. Free
     /// text; the tokens (`%a`, `%t`, `%n`, `%l`, `%b`, `%y`, `%g`, `%c`, `%d`,
@@ -251,7 +258,7 @@ impl Default for Settings {
             eq_bands: [0.0; equalizer::BAND_COUNT],
             eq_preset: None,
             eq_custom_presets: Vec::new(),
-            saved_playlists: Vec::new(),
+            saved_playlists: Arc::new(Vec::new()),
             saved_playlist_remotes: BTreeMap::new(),
             recently_played: Vec::new(),
             time_display_remaining: false,
@@ -271,7 +278,7 @@ impl Default for Settings {
             visualization_window_size: None,
             library_view: LibraryView::Artists,
             resume_positions: BTreeMap::new(),
-            notes: BTreeMap::new(),
+            notes: Arc::new(BTreeMap::new()),
             title_format: None,
             keymap: Keymap::default(),
             fade_out_secs: DEFAULT_FADE_OUT_SECS,

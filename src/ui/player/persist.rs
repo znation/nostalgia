@@ -4,6 +4,7 @@
 //! on the model in [`super`]; the file format itself lives in
 //! [`crate::settings`].
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::settings::Settings;
@@ -128,11 +129,13 @@ impl WinampPlayer {
             }
             // Compare the state-owned maps by reference before cloning them:
             // the notes map grows with the library, and an unchanged message
-            // must not copy it. The snapshot below leaves both maps empty;
+            // must not copy it. The two are tracked independently so a resume
+            // position that changes every second does not deep-copy a note map
+            // that did not change. The snapshot below leaves both maps empty;
             // they are filled in only when a save is due.
-            let state_maps_match = self.saved_settings.resume_positions()
-                == &state.resume_positions
-                && self.saved_settings.notes() == &state.notes;
+            let resume_positions_match =
+                self.saved_settings.resume_positions() == &state.resume_positions;
+            let notes_match = self.saved_settings.notes() == &state.notes;
             let mut snapshot = Settings::from_state_without_state_maps(&state);
             snapshot.set_time_display_remaining(self.time_display == views::TimeDisplay::Remaining);
             snapshot.set_visualizer_mode(self.visualizer_mode());
@@ -191,21 +194,27 @@ impl WinampPlayer {
             // the panel.
             snapshot.set_last_play_url(self.last_play_url.clone());
             if lists_match
-                && state_maps_match
+                && resume_positions_match
+                && notes_match
                 && self
                     .saved_settings
                     .scalars_match_without_state_maps(&snapshot)
             {
                 return;
             }
-            // A due save needs the maps on the snapshot. When they already
-            // match the saved snapshot, move them from it instead of copying
-            // the state's: a save caused by an unrelated value (a volume step,
-            // a resume position in the other map) then allocates neither map.
-            let (resume_positions, notes) = if state_maps_match {
-                self.saved_settings.take_state_maps()
+            // A due save needs the maps on the snapshot. Each matching map is
+            // moved or shared from the saved snapshot instead of copied from
+            // the state: the notes map is behind an `Arc`, so a resume-position
+            // save that leaves notes alone clones only the handle.
+            let resume_positions = if resume_positions_match {
+                self.saved_settings.take_resume_positions()
             } else {
-                (state.resume_positions.clone(), state.notes.clone())
+                state.resume_positions.clone()
+            };
+            let notes = if notes_match {
+                self.saved_settings.take_notes()
+            } else {
+                Arc::new(state.notes.clone())
             };
             snapshot.set_resume_positions(resume_positions);
             snapshot.set_notes(notes);
@@ -222,7 +231,7 @@ impl WinampPlayer {
             snapshot.set_saved_playlist_remotes(remotes);
         } else {
             snapshot.set_eq_custom_presets(self.custom_eq_presets.clone());
-            snapshot.set_saved_playlists(self.saved_playlists.clone());
+            snapshot.set_saved_playlists(Arc::new(self.saved_playlists.clone()));
             snapshot.set_saved_playlist_remotes(self.saved_playlist_remotes.clone());
         }
         snapshot.set_recently_played(recently_played);

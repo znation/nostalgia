@@ -1,6 +1,8 @@
 //! The parse rule each recognized `key=value` line follows: one method per
 //! key or key family, dispatched by [`Settings::from_text_with_reports`].
 
+use std::sync::Arc;
+
 use super::RECENTLY_PLAYED_LIMIT;
 use super::SAVED_PLAYLIST_ID_LIMIT;
 use super::Settings;
@@ -99,7 +101,7 @@ impl Settings {
         if value.is_empty() {
             return false;
         }
-        self.notes.insert(id.to_string(), value.to_string());
+        Arc::make_mut(&mut self.notes).insert(id.to_string(), value.to_string());
         true
     }
 
@@ -145,7 +147,7 @@ impl Settings {
         if song_ids.is_empty() {
             return false;
         }
-        self.saved_playlists.push(SavedPlaylist {
+        Arc::make_mut(&mut self.saved_playlists).push(SavedPlaylist {
             name: name.to_string(),
             song_ids,
         });

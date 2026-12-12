@@ -8,7 +8,11 @@ impl Settings {
     /// its getters for the private clamped values.
     #[must_use]
     pub fn from_state(state: &AppState) -> Self {
-        Self::from_state_with_maps(state, state.resume_positions.clone(), state.notes.clone())
+        Self::from_state_with_maps(
+            state,
+            state.resume_positions.clone(),
+            Arc::new(state.notes.clone()),
+        )
     }
 
     /// Build the same snapshot as [`Self::from_state`] but leave the two
@@ -19,13 +23,13 @@ impl Settings {
     /// the library. A caller that does save must fill them in.
     #[must_use]
     pub(crate) fn from_state_without_state_maps(state: &AppState) -> Self {
-        Self::from_state_with_maps(state, BTreeMap::new(), BTreeMap::new())
+        Self::from_state_with_maps(state, BTreeMap::new(), Arc::new(BTreeMap::new()))
     }
 
     fn from_state_with_maps(
         state: &AppState,
         resume_positions: BTreeMap<String, u64>,
-        notes: BTreeMap<String, String>,
+        notes: Arc<BTreeMap<String, String>>,
     ) -> Self {
         Self {
             volume: state.volume(),
@@ -45,7 +49,7 @@ impl Settings {
             eq_custom_presets: Vec::new(),
             // The player's saved song lists and played ids: same UI-owned
             // rule as the saved curves above.
-            saved_playlists: Vec::new(),
+            saved_playlists: Arc::new(Vec::new()),
             saved_playlist_remotes: BTreeMap::new(),
             recently_played: Vec::new(),
             time_display_remaining: false,
@@ -96,7 +100,7 @@ impl Settings {
         state.set_balance(self.balance);
         state.current_track = self.current_track.clone();
         state.resume_positions = self.resume_positions.clone();
-        state.notes = self.notes.clone();
+        state.notes = (*self.notes).clone();
         state.repeat = self.repeat;
         state.shuffle = self.shuffle;
         state.manual_advance = self.manual_advance;
@@ -145,21 +149,28 @@ impl Settings {
 
     /// Set the state-owned notes on a snapshot built by
     /// [`Self::from_state_without_state_maps`], which leaves them empty until
-    /// a save is due.
-    pub(crate) fn set_notes(&mut self, notes: BTreeMap<String, String>) {
-        self.notes = notes;
+    /// a save is due. Accepts the shared map as well as a fresh one, so a save
+    /// whose notes did not change can hand over [`Self::take_notes`]'s clone
+    /// instead of copying every note.
+    pub(crate) fn set_notes(&mut self, notes: impl Into<Arc<BTreeMap<String, String>>>) {
+        self.notes = notes.into();
     }
 
-    /// Move the two state-owned maps out of this snapshot.
+    /// Move the resume map out of this snapshot. The notes map is shared, so
+    /// [`Self::take_notes`] clones that handle rather than its contents.
     ///
-    /// The persist path calls this when the saved maps already equal the
+    /// The persist path calls these when the saved maps already equal the
     /// state's, so the new snapshot can take the values instead of cloning
     /// the state's maps. A later save replaces this snapshot wholesale, so
-    /// leaving the fields empty here is not observable.
-    pub(crate) fn take_state_maps(&mut self) -> (BTreeMap<String, u64>, BTreeMap<String, String>) {
-        (
-            std::mem::take(&mut self.resume_positions),
-            std::mem::take(&mut self.notes),
-        )
+    /// leaving the resume map empty here is not observable.
+    pub(crate) fn take_resume_positions(&mut self) -> BTreeMap<String, u64> {
+        std::mem::take(&mut self.resume_positions)
+    }
+
+    /// The shared notes map for the new snapshot, when it already matches the
+    /// state's. Cloning the `Arc` is O(1), so a resume-position save with
+    /// unchanged notes copies no note text.
+    pub(crate) fn take_notes(&mut self) -> Arc<BTreeMap<String, String>> {
+        Arc::clone(&self.notes)
     }
 }

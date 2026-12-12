@@ -105,7 +105,7 @@ impl Settings {
         // a catalog id or a `song-N`-shaped sample id, so the comma-split
         // after the first `:` is safe; `parse_user_playlist` skips its
         // malformed forms.
-        for saved in &self.saved_playlists {
+        for saved in self.saved_playlists.iter() {
             text.push_str("user_playlist=");
             // A list's name is free text; `one_line` keeps it on one whole
             // row. The naming panel refuses a line-broken name outright;
@@ -157,7 +157,7 @@ impl Settings {
         // `BTreeMap` keeps the lines in id order so the file is stable. A
         // conditional line, like `resume-<id>=`: an empty map writes none,
         // so its absence is the no-notes documentation.
-        for (id, note) in &self.notes {
+        for (id, note) in self.notes.iter() {
             text.push_str("note-");
             text.push_str(&one_line(id));
             text.push('=');

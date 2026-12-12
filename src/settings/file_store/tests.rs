@@ -374,9 +374,9 @@ fn a_save_over_the_read_cap_is_refused_and_leaves_the_file_alone() {
     let good = std::fs::read_to_string(&path).unwrap();
 
     let mut oversized = varied_settings();
-    oversized
-        .notes
-        .insert("song".to_string(), "x".repeat(MAX_SETTINGS_BYTES as usize));
+    let mut notes = oversized.notes().clone();
+    notes.insert("song".to_string(), "x".repeat(MAX_SETTINGS_BYTES as usize));
+    oversized.set_notes(notes);
     assert!(
         oversized.to_text().len() as u64 > MAX_SETTINGS_BYTES,
         "the fixture must be larger than the loader's cap"
