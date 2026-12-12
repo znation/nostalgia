@@ -269,6 +269,7 @@ fn a_failed_write_is_retried_for_the_same_level() {
         LEVEL_ARTISTS,
         &artists(),
         MAX_CACHE_BYTES,
+        CACHE_LOCK_WAIT,
         || {},
         |_, _| {
             attempted.set(true);
@@ -351,35 +352,49 @@ fn a_write_after_another_cache_rewrote_the_file_keeps_its_levels() {
 // snapshot could be published over the second's level. The write holds a
 // cross-process lock from the snapshot read through the rename, so the
 // second writer waits and then merges the first's level instead.
+//
+// The second writer waits with a test-injected budget, not the product's
+// `CACHE_LOCK_WAIT`: the first writer deliberately holds the lock longer than
+// the production wait, and a loaded host must not turn that hold into the
+// failure. The first writer sleeps past `CACHE_LOCK_WAIT`, so a second writer
+// still bounded by it is guaranteed to drop the albums level.
 #[cfg(unix)]
 #[test]
 fn a_write_racing_another_cache_keeps_both_levels() {
     use std::sync::{Arc, Mutex, mpsc};
+    use std::time::Duration;
+
+    const RACING_WAIT: Duration = Duration::from_secs(10);
+    const HOLD_PAST_PRODUCTION_WAIT: Duration = Duration::from_millis(700);
 
     let root = scratch_dir("racing-writers");
     let settings = root.join("settings.ini");
     let first = BrowseCache::beside_settings(Some(&settings));
     let second = Arc::new(BrowseCache::beside_settings(Some(&settings)));
     let writer = Arc::new(Mutex::new(None));
-    let (reached, reached_rx) = mpsc::channel();
+    let (started, started_rx) = mpsc::channel();
     let writer_for_hook = Arc::clone(&writer);
 
     first.write_level_with(LEVEL_ARTISTS, &artists(), move || {
         // The second writer starts only once the first holds the lock.
-        // Without the lock it reaches this hook with its own (empty)
-        // snapshot before the first write lands, then publishes that
-        // snapshot last and drops the artists level; with the lock it is
-        // still waiting, so the timeout fires and the first write wins.
+        // Without the lock it loads its own (empty or complete) snapshot
+        // and publishes before the first's rename lands, then the first
+        // overwrites that with its stale snapshot and drops the albums
+        // level; with the lock it waits out the hold and merges the first's
+        // artists level.
         let second = Arc::clone(&second);
         let handle = std::thread::spawn(move || {
+            let _ = started.send(());
             let mut album = sample_album();
             album.title = "Second".to_string();
-            second.write_level_with(LEVEL_ALBUMS, &[album], move || {
-                let _ = reached.send(());
-            });
+            second.write_level_waiting(LEVEL_ALBUMS, &[album], RACING_WAIT, || {});
         });
         *writer_for_hook.lock().unwrap() = Some(handle);
-        let _ = reached_rx.recv_timeout(std::time::Duration::from_millis(100));
+        // Wait for the second writer to start, then hold the lock past the
+        // production wait so the test pins the widened budget, not a lucky
+        // schedule.
+        let _ = started_rx.recv_timeout(Duration::from_secs(10));
+        std::thread::sleep(HOLD_PAST_PRODUCTION_WAIT);
     });
     let writer = writer.lock().unwrap().take().expect("the hook ran");
     writer.join().unwrap();

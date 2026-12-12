@@ -5,6 +5,37 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### `settings::cache::tests::a_write_racing_another_cache_keeps_both_levels` can fail under full-suite load when the racing writer's cache-lock wait expires (found by the ci role 2026-12-12) — fixed 2026-12-12 by the bugfix role
+
+**Symptom.** Running the full test suite, the test panicked at `src/settings/cache/tests.rs:383` with
+`albums kept`: `first.read_level(LEVEL_ALBUMS)` returned `None`. The cache lock guard had printed
+`could not lock the offline browse cache at …/browse-cache.json: another process held the cache
+lock for more than 500ms; the albums rows were not cached, so a later failed fetch of that level
+may show older rows …`.
+
+**Reproduce.** Run `cargo test --locked` (or `make check`) on a loaded host. The test races a
+second writer spawned from the first writer's hook; that writer waits at most `CACHE_LOCK_WAIT`
+(500 ms, `src/settings/cache/lock.rs`) for the lock. When the host is busy, the wait expires, the
+writer's albums write is dropped, and the final albums read is `None`. The test passes when run
+alone (`cargo test --locked --bin nostalgia
+a_write_racing_another_cache_keeps_both_levels`) and passed in the same run's other toolchain run.
+
+**Suspected cause.** The test's fixed 500 ms lock timeout is too tight under full-suite
+parallelism and shared-host load. The product is not implicated: its write correctly reports the
+lock timeout instead of clobbering the first writer's rows.
+
+**Fix.** The race test now uses a test-injected lock wait instead of the product's
+`CACHE_LOCK_WAIT`: `CacheLock::acquire` takes the wait (production passes `CACHE_LOCK_WAIT`), and
+the test-only `BrowseCache::write_level_waiting` threads it through `write_level_using` beside the
+size cap and injected file write. The test gives the second writer ten seconds and makes the first
+writer sleep 700 ms after the second starts, holding the lock past the production wait; the second
+writer must therefore outlast a hold longer than `CACHE_LOCK_WAIT` and merge the first's artists
+level. With the second writer bounded by the production wait the test fails at `albums kept` in
+under a second; with the injected wait it passes. The production wait and its timeout report are
+unchanged.
+
+**Validation gap:** no-repro — the failure only surfaced under full-suite and shared-host load, so confirming it meant making the test hold the lock past the bounded wait deterministically rather than reproducing the load.
+
 ### The OPTIONS menu is clipped to the unshaded content height, losing its last three rows on first launch and ten after the equalizer is hidden (found by the qa role 2026-12-12) — fixed 2026-12-12 by the bugfix role
 
 **Symptom.** Following README.md's Usage section literally — `cargo run` with no saved settings, so the

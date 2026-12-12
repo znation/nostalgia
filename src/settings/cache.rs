@@ -24,7 +24,7 @@ mod lock;
 mod reports;
 mod safety;
 
-use lock::CacheLock;
+use lock::{CACHE_LOCK_WAIT, CacheLock};
 use reports::{
     cache_lock_failure_report, cache_oversized_write_report, cache_serialize_failure_report,
     cache_write_failure_report,
@@ -234,17 +234,48 @@ impl BrowseCache {
         cap: u64,
         after_snapshot: impl FnOnce(),
     ) {
-        self.write_level_using(level, rows, cap, after_snapshot, write_atomically);
+        self.write_level_using(
+            level,
+            rows,
+            cap,
+            CACHE_LOCK_WAIT,
+            after_snapshot,
+            write_atomically,
+        );
     }
 
-    /// [`Self::write_level_within`] with the file write injected, so a test
-    /// can drive a failed write without making the filesystem refuse one.
-    /// Production passes [`write_atomically`].
+    /// [`Self::write_level_with`] with the cache-lock wait injected, so the
+    /// race test can give its waiting writer more time than production allows
+    /// and hold the lock past the production wait.
+    #[cfg(test)]
+    fn write_level_waiting<T: Serialize + Hash>(
+        &self,
+        level: &str,
+        rows: &[T],
+        wait: std::time::Duration,
+        after_snapshot: impl FnOnce(),
+    ) {
+        self.write_level_using(
+            level,
+            rows,
+            MAX_CACHE_BYTES,
+            wait,
+            after_snapshot,
+            write_atomically,
+        );
+    }
+
+    /// [`Self::write_level_within`] with the file write and cache-lock wait
+    /// injected, so a test can drive a failed write without making the
+    /// filesystem refuse one, and the race test can widen its waiting
+    /// writer's lock wait. Production passes [`write_atomically`] and
+    /// [`CACHE_LOCK_WAIT`].
     fn write_level_using<T: Serialize + Hash>(
         &self,
         level: &str,
         rows: &[T],
         cap: u64,
+        lock_wait: std::time::Duration,
         after_snapshot: impl FnOnce(),
         write: impl FnOnce(&Path, &str) -> io::Result<()>,
     ) {
@@ -258,7 +289,7 @@ impl BrowseCache {
                 return;
             }
         }
-        let _lock = match CacheLock::acquire(path) {
+        let _lock = match CacheLock::acquire(path, lock_wait) {
             Ok(lock) => lock,
             Err(error) => {
                 eprintln!("{}", cache_lock_failure_report(path, level, &error));

@@ -15,9 +15,9 @@ const CACHE_LOCK_FILE_NAME: &str = "browse-cache.json.lock";
 /// How long a cache write waits for another process's cache lock before it
 /// gives up and reports that this update was skipped. The holder is another
 /// player doing one short atomic write, so this bounds the update thread's
-/// wait without turning a wedged holder into a UI hang.
-#[cfg(unix)]
-const CACHE_LOCK_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
+/// wait without turning a wedged holder into a UI hang. A test can inject
+/// another wait through [`CacheLock::acquire`]; production passes this value.
+pub(super) const CACHE_LOCK_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
 
 /// How often a waiting cache write checks the lock again.
 #[cfg(unix)]
@@ -35,11 +35,12 @@ pub(super) struct CacheLock {
 
 #[cfg(unix)]
 impl CacheLock {
-    /// Takes the lock, waiting at most [`CACHE_LOCK_WAIT`]. The lock file is
-    /// created owner-only and is never followed if another account replaced
-    /// it with a symlink; a refused lock is returned, not ignored, so the
-    /// caller can skip the write and report it.
-    pub(super) fn acquire(cache_path: &Path) -> io::Result<Self> {
+    /// Takes the lock, waiting at most `wait` (production passes
+    /// [`CACHE_LOCK_WAIT`]). The lock file is created owner-only and is never
+    /// followed if another account replaced it with a symlink; a refused lock
+    /// is returned, not ignored, so the caller can skip the write and report
+    /// it.
+    pub(super) fn acquire(cache_path: &Path, wait: std::time::Duration) -> io::Result<Self> {
         use std::os::unix::fs::OpenOptionsExt;
 
         let directory = cache_path
@@ -54,7 +55,7 @@ impl CacheLock {
             .mode(0o600)
             .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
             .open(&lock_path)?;
-        let deadline = std::time::Instant::now() + CACHE_LOCK_WAIT;
+        let deadline = std::time::Instant::now() + wait;
         loop {
             let error = match rustix::fs::flock(
                 &file,
@@ -69,9 +70,7 @@ impl CacheLock {
             if std::time::Instant::now() >= deadline {
                 return Err(io::Error::new(
                     io::ErrorKind::TimedOut,
-                    format!(
-                        "another process held the cache lock for more than {CACHE_LOCK_WAIT:?}"
-                    ),
+                    format!("another process held the cache lock for more than {wait:?}"),
                 ));
             }
             std::thread::sleep(CACHE_LOCK_POLL);
@@ -86,7 +85,7 @@ pub(super) struct CacheLock;
 
 #[cfg(not(unix))]
 impl CacheLock {
-    pub(super) fn acquire(_cache_path: &Path) -> io::Result<Self> {
+    pub(super) fn acquire(_cache_path: &Path, _wait: std::time::Duration) -> io::Result<Self> {
         Ok(Self)
     }
 }
