@@ -856,7 +856,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--manual-advance`, `--volume <0-100>`, `--volume-up`, `--volume-down`,
 `--balance <0-100>`, `--balance-left`, `--balance-right`,
 `--seek <seconds>`, `--seek-back`, `--seek-forward`, `--fade-out <seconds>`,
-`--visualizer <spectrum|scope|off>`, `--play-url <url>`, `--open-list <name>`, `--search <query>`, and
+`--visualizer <spectrum|scope|off>`, `--play-url <url>`, `--open-list <name>`, `--add-to-list <name>`, `--search <query>`, and
 `--catalog-search <query>` each
 send one command and exit with status 0. `--quit` also takes no argument: it exits the
 running player through the title bar's `✕` close path, after the player's `ok quit` reply
@@ -1013,7 +1013,12 @@ accepted it before the play resolved. `open-list` opens the saved song list whos
 argument ignoring ASCII case, exactly as choosing that list's row in the Playlists view does: the player
 switches to the Songs view and resolves the list's ids in saved order under the saved list's stored name,
 so Back returns to Playlists; a name no saved list carries changes nothing and schedules no work. It keeps
-a name's internal spaces and punctuation, so a name with spaces must be one quoted argument. `search` submits a query exactly like typing it into the
+a name's internal spaces and punctuation, so a name with spaces must be one quoted argument. `add-to-list`
+appends the showing song view's selected row to the saved list whose stored name matches its argument ignoring
+ASCII case, exactly as the `ADD TO LIST` panel's `Save` does, without opening that panel: the selected song's id
+becomes the list's last id, and when signed in with a recorded Apple Music id for the list the same song is
+added to the remote playlist too. It is a no-op with an unknown name, no selected row, or a showing view other
+than Songs, All Songs, or Recently Played, and it changes no panel, view, selection, or setting. `search` submits a query exactly like typing it into the
 `Search library` box and pressing Enter: the player switches to the Songs view, replaces the
 showing list with the library matches, leaves the trimmed query in the box, and marks the results
 as a search, so Back returns to Artists. `catalog-search` does the same through the `Search
@@ -1065,7 +1070,11 @@ characters: a missing or whitespace-only value, a value with an embedded control
 a newline (the socket carries one command per line), or a value followed by an extra argument
 prints the same usage error and exits with status 2 without contacting the player; surrounding
 whitespace is trimmed, so a quoted name with padding reaches the player as the name itself.
-`--seek-back`, `--seek-forward`, and
+`--add-to-list` needs one non-blank saved list name with no control characters: a
+missing or whitespace-only value, a value with an embedded control character such as a newline (the socket
+carries one command per line), or a value followed by an extra argument prints the same usage error and exits
+with status 2 without contacting the player; surrounding whitespace is trimmed, so a quoted name with padding
+reaches the player as the name itself. `--seek-back`, `--seek-forward`, and
 `--quit` need no value and follow
 the same no-argument rule as the toggle flags: a value after one prints the same usage error and
 exits with status 2 without contacting the player.

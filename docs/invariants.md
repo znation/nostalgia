@@ -4771,6 +4771,16 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   committed first and are never rolled back by a failed request, and no browse fetch is
   scheduled; the shared persist sweep stores the changed `user_playlist=` line. The showing
   rows, selection, playback, and current view are untouched.
+- `add_selected_to_list` (a remote-control `add-to-list` command) appends the selected row of
+  `CurrentView::Songs`, `CurrentView::AllSongs`, or `CurrentView::RecentlyPlayed` to the saved list
+  whose stored name matches the given name ignoring ASCII case, through the same private
+  `append_song_at` core `add_to_list_submitted` uses after it finds the list: the id appends last,
+  a duplicate appends a second copy, the Playlists sentinel row's count follows, and a signed-in
+  list with a recorded Apple Music id schedules the same one `append_into` request. It is a no-op
+  with no selected row, off those three views, or with an unknown name, and is a no-op with no
+  saved list carrying the name; it never falls back to the playing track. It opens no panel (the
+  `ADD TO LIST` panel stays closed), changes no view, selection, or setting, and a refused remote
+  name changes no list and sends no Apple Music request.
 - `delete_list_submitted` (the panel's `Delete` button) removes the saved list matching the
   trimmed typed name case-insensitively, exactly that entry in stored position, and persists via
   the shared persist sweep; it refuses like the save flow — an empty name shows `Type a name`, a
@@ -4938,7 +4948,7 @@ rename_remote, saved_list_renamed, rename_failure_report,
 delete_list_submitted,
 delete_selected_saved_list, move_selected_saved_list, rename_list_selected,
 rename_list_submitted, open_add_to_list, add_to_list_name_changed, add_to_list_submitted,
-close_add_to_list,
+close_add_to_list, add_selected_to_list, append_song_at,
 saved_playlist_index, user_playlist_selected,
 user_playlist_loaded, remove_saved_list_song,
 resolve_into, SAVED_LIST_RESOLVE_TIMEOUT}`,
@@ -4970,6 +4980,12 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `add_to_list_submitted_appends_a_second_copy_of_an_existing_id` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_to_list_submitted_refuses_blank_colon_line_break_and_unknown_names` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_to_list_submitted_is_a_noop_with_the_panel_closed_or_no_target` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_selected_to_list_appends_the_selected_id_case_insensitively` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_selected_to_list_appends_a_second_copy_of_an_existing_id` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_selected_to_list_updates_the_showing_playlists_sentinel_count` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_selected_to_list_schedules_the_mirrored_append_when_signed_in` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_selected_to_list_sends_no_request_when_signed_out` (in `src/ui/tests/add_to_list_tests.rs`)
+- `add_selected_to_list_is_a_noop_for_unknown_names_other_views_or_no_selection` (in `src/ui/tests/add_to_list_tests.rs`)
 - `a_signed_in_append_to_a_mirrored_list_posts_the_song` (in `src/ui/tests/save_list_tests.rs`)
 - `an_append_to_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
 - `append_failure_report_names_the_song_list_and_cause` (in `src/ui/tests/save_list_tests.rs`)

@@ -1,7 +1,8 @@
-//! The `ADD TO LIST` panel and its Apple Music half: open the panel on the
-//! showing song level's selected row, append the captured id to the named
-//! stored list, close the panel, and add the same song to a mirrored list's
-//! remote playlist.
+//! The `ADD TO LIST` panel, its Apple Music half, and the remote-control
+//! append: open the panel on the showing song level's selected row, append the
+//! captured id to the named stored list, close the panel, and add the same song
+//! to a mirrored list's remote playlist. The remote `add-to-list` command's
+//! [`add_selected_to_list`] appends to a named list without opening the panel.
 //!
 //! The shared stored-list lookups live in the parent [`super`].
 
@@ -59,13 +60,13 @@ pub(in crate::ui) fn add_to_list_name_changed(
 /// `No such playlist`. On success the target keeps its name and stored
 /// position, its earlier ids keep their order, the new id is last (a duplicate
 /// id adds another copy, as Winamp's playlist editor does), every other saved
-/// list is untouched, and the panel closes with its state cleared. Returns no
-/// task: the shared persist sweep stores the changed `user_playlist=` line.
-/// When the player is signed in and the list has a recorded Apple Music id,
-/// the same append also adds the one song to that remote playlist through
-/// [`append_into`]; a signed-out player or an unmirrored list schedules no
-/// request, and the local append and panel close are never rolled back by a
-/// failed request.
+/// list is untouched, and the panel closes with its state cleared. When the
+/// player is signed in and the list has a recorded Apple Music id, the same
+/// append also adds the one song to that remote playlist through
+/// [`append_into`] and returns that task; a signed-out player or an unmirrored
+/// list schedules no request. The shared persist sweep stores the changed
+/// `user_playlist=` line, and the local append and panel close are never rolled
+/// back by a failed request.
 pub(in crate::ui) fn add_to_list_submitted(player: &mut WinampPlayer) -> Task<Message> {
     if !player.add_to_list_open {
         return Task::none();
@@ -83,13 +84,23 @@ pub(in crate::ui) fn add_to_list_submitted(player: &mut WinampPlayer) -> Task<Me
         player.add_to_list_note = Some(SAVE_LIST_NO_SUCH_NOTE);
         return Task::none();
     };
-    // The remote id is keyed by the list's stored name, whose casing may differ
-    // from the typed name.
+    let task = append_song_at(player, index, song_id);
+    let _ = close_add_to_list(player);
+    task
+}
+
+/// The local append every saved-list append shares: push `song_id` onto the
+/// saved list at `index`, refresh that list's showing Playlists sentinel row
+/// count, and, when the player is signed in and the list has a recorded Apple
+/// Music id, return the mirrored [`append_into`] request. The remote id is
+/// keyed by the list's stored name, whose casing may differ from the name a
+/// caller looked it up by. A signed-out player or an unmirrored list returns
+/// no task.
+fn append_song_at(player: &mut WinampPlayer, index: usize, song_id: String) -> Task<Message> {
     let stored_name = player.saved_playlists[index].name.clone();
     let remote_id = player.saved_playlist_remotes.get(&stored_name).cloned();
     player.saved_playlists[index].song_ids.push(song_id.clone());
     sync_saved_playlist_row_count(player, &stored_name);
-    let _ = close_add_to_list(player);
     if player.apple_music_service.session().is_some()
         && let Some(playlist_id) = remote_id
     {
@@ -102,6 +113,23 @@ pub(in crate::ui) fn add_to_list_submitted(player: &mut WinampPlayer) -> Task<Me
     } else {
         Task::none()
     }
+}
+
+/// A remote-control `add-to-list` command: append the showing song level's
+/// selected row id to the saved list whose stored name matches `name`
+/// ignoring ASCII case, through the same [`append_song_at`] core the `ADD TO
+/// LIST` panel's `Save` uses, including its mirrored Apple Music append. The
+/// panel and view are left untouched (the panel stays closed), and a missing
+/// selection, a showing view other than `Songs`, `All Songs`, or `Recently
+/// Played`, or an unknown name is a no-op with no list changed.
+pub(in crate::ui) fn add_selected_to_list(player: &mut WinampPlayer, name: &str) -> Task<Message> {
+    let Some(song_id) = selected_song_id(player) else {
+        return Task::none();
+    };
+    let Some(index) = saved_playlist_index(player, name) else {
+        return Task::none();
+    };
+    append_song_at(player, index, song_id)
 }
 
 /// The `ADD TO LIST` panel's `Close` button and its backdrop: close the panel

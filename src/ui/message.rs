@@ -829,9 +829,20 @@ pub(crate) enum Message {
     // list's name, stored position, earlier ids, and every other list intact.
     // Refuses a blank, colon-bearing, line-break-bearing, or unknown name
     // inline, and is a no-op with the panel closed or no captured song id.
-    // The append is local: it schedules no Apple Music request or browse
+    // The append is local and, when the player is signed in and the list is
+    // mirrored, also schedules the Apple Music append; it schedules no browse
     // fetch, and the shared persist sweep stores the changed saved list.
     AddToListSubmitted,
+    // A remote-control add-to-list command: appends the showing song level's
+    // selected row id to the saved list whose stored name matches the given
+    // name ignoring ASCII case, exactly as the `ADD TO LIST` panel's `Save`
+    // does after it finds the list — the local append plus the mirrored Apple
+    // Music append when signed in. It matches no saved list by empty or
+    // unknown name, and is a no-op off `Songs`, `All Songs`, and `Recently
+    // Played` or with no selected row. The `ADD TO LIST` panel stays closed,
+    // and the view, selection, and settings are untouched; the shared persist
+    // sweep stores the changed saved list.
+    AddSelectedToList(String),
     // The `ADD TO LIST` panel's `Close` button and its backdrop: closes the
     // panel and clears its captured song, typed name, and note, so the next
     // open starts empty. The flag is not persisted.

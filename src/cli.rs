@@ -47,6 +47,10 @@ pub enum CliAction {
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
     OpenListArgument(Option<String>),
+    /// `--add-to-list` without a value, or with a whitespace-only or
+    /// control-character-bearing one. `value` is the argument as typed,
+    /// lossily rendered, or `None` when the flag ended the line.
+    AddToListArgument(Option<String>),
     /// `--eq-preset` without a value, or with a whitespace-only or
     /// control-character-bearing one. `value` is the argument as typed,
     /// lossily rendered, or `None` when the flag ended the line.
@@ -123,6 +127,7 @@ Remote control (sent to the running player):
   --visualizer <spectrum|scope|off>
   --play-url <url>
   --open-list <name>
+  --add-to-list <name>
   --search <query>, --catalog-search <query>
 
 Environment:
@@ -219,6 +224,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--view" => return view_action(&first, args),
         "--play-url" => return play_url_action(&first, args),
         "--open-list" => return open_list_action(&first, args),
+        "--add-to-list" => return add_to_list_action(&first, args),
         "--search" | "--catalog-search" => return search_action(&first, args),
         _ => return CliAction::Unrecognized(first),
     };
@@ -395,6 +401,30 @@ fn open_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> Cli
     )
 }
 
+/// Parses `--add-to-list` and the argument after it: a non-blank value with no
+/// control character is a [`CliAction::Remote`] add-to-list command carrying
+/// the saved list name with its surrounding whitespace trimmed, a missing,
+/// whitespace-only, or control-character-bearing value is
+/// [`CliAction::AddToListArgument`], and an argument after the name is the same
+/// extra-argument error every other flag reports. The trim matches the socket
+/// parser and the saved-list lookup, both of which trim, so the listener's
+/// `ok` echo names the same name the client sent.
+fn add_to_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::AddToListArgument(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let name = value.trim();
+    if name.is_empty() || name.chars().any(char::is_control) {
+        return CliAction::AddToListArgument(Some(value));
+    }
+    extra_or(
+        flag,
+        args,
+        CliAction::Remote(Command::AddToList(name.to_string())),
+    )
+}
+
 /// Parses `--eq-preset` and the argument after it, with the same shape and
 /// rules as [`open_list_action`]: the trimmed name must be non-blank and free
 /// of control characters, and it rides the wire as the `eq-preset` command's
@@ -414,7 +444,6 @@ fn eq_preset_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> Cli
         CliAction::Remote(Command::EqPreset(name.to_string())),
     )
 }
-
 /// Parses `--search` and `--catalog-search` and the argument after each: a
 /// non-blank value with no control character is a [`CliAction::Remote`]
 /// search or catalog-search command carrying the query with its surrounding
@@ -564,6 +593,17 @@ pub fn open_list_argument_text(value: &Option<String>) -> String {
     }
 }
 
+/// The two-line error printed for `--add-to-list` without a usable saved list
+/// name, with its typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn add_to_list_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text("--add-to-list needs a saved list name"),
+        Some(value) => error_text(&format!(
+            "--add-to-list takes one non-blank saved list name with no control characters, not {value:?}"
+        )),
+    }
+}
+
 /// The two-line error printed for `--eq-preset` without a usable preset name,
 /// with its typed value `Debug`-escaped like `volume_argument_text`'s.
 pub fn eq_preset_argument_text(value: &Option<String>) -> String {
@@ -574,7 +614,6 @@ pub fn eq_preset_argument_text(value: &Option<String>) -> String {
         )),
     }
 }
-
 /// The two-line error printed for `--search` or `--catalog-search` without a
 /// usable query, with its typed value `Debug`-escaped like
 /// `volume_argument_text`'s and the offending flag named as typed.
@@ -1228,6 +1267,37 @@ mod tests {
     }
 
     #[test]
+    fn add_to_list_takes_one_non_blank_name() {
+        assert_eq!(
+            run(&["--add-to-list", "  Morning Drive  "]),
+            CliAction::Remote(Command::AddToList("Morning Drive".to_string()))
+        );
+        assert_eq!(
+            run(&["--add-to-list", "Morning Drive?"]),
+            CliAction::Remote(Command::AddToList("Morning Drive?".to_string()))
+        );
+        assert_eq!(run(&["--add-to-list"]), CliAction::AddToListArgument(None));
+        for value in ["", "   ", "\t", "Morning\tDrive", "Morning\nDrive"] {
+            assert_eq!(
+                run(&["--add-to-list", value]),
+                CliAction::AddToListArgument(Some(value.to_string())),
+                "{value:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn add_to_list_argument_text_names_the_rule_and_the_typed_value() {
+        let missing = add_to_list_argument_text(&None);
+        assert!(missing.contains("--add-to-list"));
+        assert!(missing.contains("saved list name"), "{missing}");
+        let refused = add_to_list_argument_text(&Some("   ".to_string()));
+        assert!(refused.contains("--add-to-list"));
+        assert!(refused.contains("\"   \""), "{refused}");
+        assert_eq!(refused.lines().count(), 2, "{refused}");
+    }
+
+    #[test]
     fn open_list_argument_text_names_the_rule_and_the_typed_value() {
         let missing = open_list_argument_text(&None);
         assert!(missing.contains("--open-list"));
@@ -1549,6 +1619,13 @@ mod tests {
             run(&["--eq-preset", "Rock", "extra"]),
             CliAction::ExtraArgument {
                 flag: "--eq-preset".into(),
+                extra: "extra".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--add-to-list", "Morning Drive", "extra"]),
+            CliAction::ExtraArgument {
+                flag: "--add-to-list".into(),
                 extra: "extra".into(),
             }
         );

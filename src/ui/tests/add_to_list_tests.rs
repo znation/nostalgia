@@ -208,3 +208,201 @@ fn closing_the_panel_clears_its_song_name_and_note() {
     assert_eq!(player.add_to_list_name, "");
     assert_eq!(player.add_to_list_note, None);
 }
+
+#[test]
+fn add_selected_to_list_appends_the_selected_id_case_insensitively() {
+    let (mut player, _state) = songs_player_with_selection(2);
+    let before = player.saved_playlists.clone();
+
+    let task = update(&mut player, Message::AddSelectedToList("mID".to_string()));
+
+    assert_no_task(task);
+    assert!(
+        !player.add_to_list_open,
+        "the command must not open the panel"
+    );
+    assert_eq!(
+        player.saved_playlists.len(),
+        3,
+        "a list was added or removed"
+    );
+    assert_eq!(player.saved_playlists[0], before[0], "another list changed");
+    assert_eq!(player.saved_playlists[2], before[2], "another list changed");
+    assert_eq!(
+        player.saved_playlists[1].name, "Mid",
+        "the stored name changed"
+    );
+    assert_eq!(
+        player.saved_playlists[1].song_ids,
+        ["song-c", "song-2"],
+        "the selected id must append last, keeping earlier ids in order"
+    );
+}
+
+#[test]
+fn add_selected_to_list_appends_a_second_copy_of_an_existing_id() {
+    let (mut player, _state) = songs_player_with_selection(0);
+    player.saved_playlists[1].song_ids = vec!["song-0".to_string()];
+
+    let _ = update(&mut player, Message::AddSelectedToList("Mid".to_string()));
+
+    assert_eq!(
+        player.saved_playlists[1].song_ids,
+        ["song-0", "song-0"],
+        "a duplicate id must append a second copy"
+    );
+}
+
+#[test]
+fn add_selected_to_list_updates_the_showing_playlists_sentinel_count() {
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![saved("Mid", &["song-c"])];
+    let _ = update(
+        &mut player,
+        Message::PlaylistsLoaded(vec![sample_playlist()]),
+    );
+    let _ = update(&mut player, Message::SongsLoaded(numbered_songs(3)));
+    player.current_view = CurrentView::Songs;
+    let epoch = player.songs.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 1 });
+
+    let _ = update(&mut player, Message::AddSelectedToList("Mid".to_string()));
+
+    let row = player
+        .playlists
+        .items
+        .iter()
+        .find(|row| row.id == SAVED_PLAYLIST_ROW_ID && row.name == "Mid")
+        .expect("the Playlists list must hold a sentinel row for the saved list");
+    assert_eq!(
+        row.song_count,
+        Some(2),
+        "the sentinel row must count the appended id without a refetch"
+    );
+    assert_eq!(
+        player.playlists.items.len(),
+        2,
+        "no row was fetched or added"
+    );
+}
+
+#[test]
+fn add_selected_to_list_schedules_the_mirrored_append_when_signed_in() {
+    let state = Arc::new(Mutex::new(AppState::default()));
+    let stub = StubTransport::returning("");
+    let service = AppleMusicService::with_transport(state.clone(), Box::new(stub.clone()));
+    service
+        .authenticate_with("dev-token", &|_| Ok(sign_in_session()))
+        .expect("the stub sign-in must store its session");
+    let mut player = WinampPlayer::new(state, service);
+    let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
+    player.current_view = CurrentView::Songs;
+    player.saved_playlists = vec![saved("Mix", &["song-9"])];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Mix".to_string(), "p.7".to_string())]);
+    let epoch = player.songs.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+
+    let task = update(&mut player, Message::AddSelectedToList("mIX".to_string()));
+
+    assert_eq!(
+        player.saved_playlists[0].song_ids,
+        ["song-9", "song-0"],
+        "the local append must land before the request"
+    );
+    let reply = futures::executor::block_on(task_output(task, "saved list append sync"));
+    let Message::SavedListAppendSynced {
+        name,
+        song_id,
+        result,
+    } = &reply
+    else {
+        panic!("the append task must map onto SavedListAppendSynced, got {reply:?}");
+    };
+    assert_eq!(name, "Mix", "the reply names the list by its stored casing");
+    assert_eq!(song_id, "song-0");
+    result.as_ref().expect("the fake transport answers success");
+
+    let posts = stub.posts();
+    assert_eq!(posts.len(), 1, "exactly one append POST");
+    assert_eq!(
+        posts[0].0,
+        "https://api.music.apple.com/v1/me/library/playlists/p.7/tracks"
+    );
+    assert!(!player.add_to_list_open, "the panel stays closed");
+}
+
+#[test]
+fn add_selected_to_list_sends_no_request_when_signed_out() {
+    let (mut player, _state) = songs_player_with_selection(0);
+    player.saved_playlists[1].song_ids = vec!["song-9".to_string()];
+    player.saved_playlist_remotes =
+        std::collections::BTreeMap::from([("Mid".to_string(), "p.7".to_string())]);
+
+    let task = update(&mut player, Message::AddSelectedToList("Mid".to_string()));
+
+    assert_no_task(task);
+    assert_eq!(
+        player.saved_playlists[1].song_ids,
+        ["song-9", "song-0"],
+        "the local append still lands"
+    );
+}
+
+#[test]
+fn add_selected_to_list_is_a_noop_for_unknown_names_other_views_or_no_selection() {
+    // An unknown saved-list name.
+    let (mut player, _state) = songs_player_with_selection(1);
+    let before = player.saved_playlists.clone();
+    let task = update(
+        &mut player,
+        Message::AddSelectedToList("No Such List".to_string()),
+    );
+    assert_no_task(task);
+    assert_eq!(
+        player.saved_playlists, before,
+        "an unknown name changed a list"
+    );
+    assert!(!player.add_to_list_open);
+
+    // A selected row on a non-song level.
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![saved("Commute", &["song-a"])];
+    let _ = update(
+        &mut player,
+        Message::ArtistsLoaded(vec![Artist {
+            id: "artist-1".to_string(),
+            name: "Alpha".to_string(),
+            album_count: 1,
+        }]),
+    );
+    player.current_view = CurrentView::Artists;
+    let epoch = player.artists.epoch;
+    let _ = update(&mut player, Message::BrowseRowContext { epoch, index: 0 });
+    let before = player.saved_playlists.clone();
+    let task = update(
+        &mut player,
+        Message::AddSelectedToList("Commute".to_string()),
+    );
+    assert_no_task(task);
+    assert_eq!(
+        player.saved_playlists, before,
+        "another view changed a list"
+    );
+
+    // No selected row on a song level.
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![saved("Commute", &["song-a"])];
+    let _ = update(&mut player, Message::SongsLoaded(numbered_songs(2)));
+    player.current_view = CurrentView::Songs;
+    let before = player.saved_playlists.clone();
+    let task = update(
+        &mut player,
+        Message::AddSelectedToList("Commute".to_string()),
+    );
+    assert_no_task(task);
+    assert_eq!(
+        player.saved_playlists, before,
+        "no selection changed a list"
+    );
+}

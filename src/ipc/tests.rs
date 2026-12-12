@@ -65,6 +65,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::Visualizer(VisualizerMode::Off),
         Command::PlayUrl("https://example.com/live.mp3?token=a&format=%20raw".to_string()),
         Command::OpenList("Morning Drive".to_string()),
+        Command::AddToList("Morning Drive".to_string()),
         Command::Search("echo".to_string()),
         Command::CatalogSearch("catalog hit".to_string()),
         Command::SaveList,
@@ -267,6 +268,11 @@ fn each_command_maps_to_its_player_message() {
     match Command::OpenList(name.clone()).message() {
         Message::OpenSavedList(selected) => assert_eq!(selected, name),
         other => panic!("open-list mapped to {other:?}"),
+    }
+    let name = "Morning Drive".to_string();
+    match Command::AddToList(name.clone()).message() {
+        Message::AddSelectedToList(selected) => assert_eq!(selected, name),
+        other => panic!("add-to-list mapped to {other:?}"),
     }
     match Command::Search("echo".to_string()).message() {
         Message::SearchRemote(query) => assert_eq!(query, "echo"),
@@ -535,6 +541,40 @@ fn an_eq_preset_line_without_a_name_is_refused() {
     );
 }
 
+// `add-to-list` takes the whole remainder as the saved list's name, trimmed,
+// so a name with spaces and punctuation survives; a bare or blank one is
+// refused rather than appending nothing, and a control character would split
+// the line.
+#[test]
+fn an_add_to_list_line_without_a_name_is_refused() {
+    for line in ["add-to-list", "add-to-list   ", "add-to-list\t\r\n"] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-to-list needs a saved list name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "add-to-list Morning\tDrive",
+        "add-to-list Morning\rDrive",
+        "add-to-list Morning\u{7f}Drive",
+        "add-to-list Morning\0Drive",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-to-list takes a saved list name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  add-to-list  Morning Drive? \n"),
+        Ok(Command::AddToList("Morning Drive?".to_string()))
+    );
+    assert_eq!(
+        parse_line("add-to-listx"),
+        Err("unknown command \"add-to-listx\"".to_string())
+    );
+}
 // A search query takes the whole remainder, trimmed, so its internal spaces
 // and punctuation survive; a bare or blank one is refused rather than
 // submitting an empty box, and a control character would split the line.

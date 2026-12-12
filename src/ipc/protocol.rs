@@ -159,6 +159,13 @@ pub enum Command {
     /// with the saved list's stored name as the origin, so Back returns to
     /// Playlists.
     OpenList(String),
+    /// Append the showing song level's selected row to the saved list whose
+    /// stored name matches the given name ignoring ASCII case, exactly as the
+    /// `ADD TO LIST` panel's `Save` does: the local append plus the mirrored
+    /// Apple Music append when signed in. It never opens the panel, and is a
+    /// no-op off `Songs`, `All Songs`, and `Recently Played`, with no selected
+    /// row, or with an unknown name.
+    AddToList(String),
     /// Search the library for a query and show the matches, like typing into
     /// the `Search library` box and pressing Enter.
     Search(String),
@@ -343,7 +350,8 @@ impl Command {
     /// `move-selection-down`, `open-selected`,
     /// `open-browse-context`, `scroll-top`, `scroll-bottom`, `scroll-page-up`,
     /// `scroll-page-down`, `volume-up`, `volume-down`, `balance-left`,
-    /// `balance-right`, `open-list <name>`, or `view <name>`), so a client never
+    /// `balance-right`, `open-list <name>`, `add-to-list <name>`, or
+    /// `view <name>`), so a client never
     /// sends a form the
     /// listener would reject.
     #[must_use]
@@ -394,6 +402,7 @@ impl Command {
             Self::Visualizer(mode) => format!("visualizer {}", mode.key()),
             Self::PlayUrl(url) => format!("play-url {url}"),
             Self::OpenList(name) => format!("open-list {name}"),
+            Self::AddToList(name) => format!("add-to-list {name}"),
             Self::Search(query) => format!("search {query}"),
             Self::CatalogSearch(query) => format!("catalog-search {query}"),
             Self::SaveList => "save-list".to_string(),
@@ -509,6 +518,7 @@ impl Command {
             Self::Visualizer(mode) => Message::SetVisualizerMode(*mode),
             Self::PlayUrl(url) => Message::PlayUrlRemote(url.clone()),
             Self::OpenList(name) => Message::OpenSavedList(name.clone()),
+            Self::AddToList(name) => Message::AddSelectedToList(name.clone()),
             Self::Search(query) => Message::SearchRemote(query.clone()),
             Self::CatalogSearch(query) => Message::CatalogSearchRemote(query.clone()),
             Self::SaveList => Message::ToggleSaveList,
@@ -557,7 +567,8 @@ impl Command {
 
 /// Parses one command whose value is the whole remainder of the line after
 /// `name`, trimmed: `play-url`'s URL, `search`'s and `catalog-search`'s query,
-/// and `open-list`'s saved-list name all carry spaces and punctuation, so they
+/// and `open-list`'s and `add-to-list`'s saved-list name all carry spaces and
+/// punctuation, so they
 /// cannot use the one-word grammar [`parse_line`] applies to the other
 /// commands.
 ///
@@ -600,8 +611,8 @@ fn remainder_argument(
 /// [`Command::Visualizer`] one of the three mode words, for [`Command::View`]
 /// one of the eight root-view words, and for
 /// [`Command::PlayUrl`], [`Command::Search`], [`Command::CatalogSearch`],
-/// [`Command::OpenList`], and [`Command::EqPreset`] the whole remainder of the
-/// line after the name,
+/// [`Command::OpenList`], [`Command::EqPreset`], and [`Command::AddToList`]
+/// the whole remainder of the line after the name,
 /// trimmed, so a URL's, query's, saved-list name's, or preset name's own spaces
 /// and punctuation survive. The panel commands
 /// [`Command::EqualizerPanel`] and [`Command::LibraryPanel`],
@@ -638,6 +649,7 @@ fn remainder_argument(
 /// client: an empty line, an unknown command name, a `play-url` with no URL or
 /// a URL containing a control character, an `open-list` with no name or a name
 /// containing a control character, an `eq-preset` with no preset name or a name
+/// containing a control character, an `add-to-list` with no name or a name
 /// containing a control character, a `search` or `catalog-search` with no
 /// query or a query containing a control character, a volume or balance level that is not
 /// a whole number from 0 to 100, a seek position that is not a non-negative
@@ -648,7 +660,7 @@ fn remainder_argument(
 pub fn parse_line(line: &str) -> Result<Command, String> {
     let trimmed = line.trim();
     // A URL, a search query, and a saved list's name all carry their own
-    // spaces and punctuation, so the four commands below take the whole
+    // spaces and punctuation, so the five commands below take the whole
     // remainder rather than the next whitespace-delimited word. Any other
     // name still falls through to the one-word grammar below.
     if let Some(result) = remainder_argument(trimmed, "play-url", "URL", Command::PlayUrl) {
@@ -669,6 +681,14 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
     }
     if let Some(result) = remainder_argument(trimmed, "eq-preset", "preset name", Command::EqPreset)
     {
+        return result;
+    }
+    if let Some(result) = remainder_argument(
+        trimmed,
+        "add-to-list",
+        "saved list name",
+        Command::AddToList,
+    ) {
         return result;
     }
     let mut parts = line.split_whitespace();
