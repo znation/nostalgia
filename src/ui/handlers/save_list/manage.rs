@@ -491,7 +491,23 @@ pub(in crate::ui) fn retain_saved_list_song(
     sync_saved_playlist_row_count(player, name);
     true
 }
-/// any: `None` unless the Songs view shows a saved list's songs
+/// The saved list the showing songs came from, when the Songs view shows a
+/// saved list's songs (`SongsOrigin::UserPlaylist`) with no search active.
+/// A search result over a saved list is not that list, so the row edits
+/// (Delete, Remove duplicates, Crop) leave its stored ids alone; every other
+/// view and origin answers `None` too. The stored name is returned so the
+/// caller edits exactly that list.
+pub(in crate::ui) fn showing_saved_list(player: &WinampPlayer) -> Option<String> {
+    if player.current_view != CurrentView::Songs || player.search_active {
+        return None;
+    }
+    let SongsOrigin::UserPlaylist(name) = &player.songs_origin else {
+        return None;
+    };
+    Some(name.clone())
+}
+
+/// The stored name, or `None` unless the Songs view shows a saved list's songs
 /// (`SongsOrigin::UserPlaylist`) with no search active and the list's stored
 /// ids equal the showing rows' ids one-for-one in order. The stored name is
 /// returned, found case-insensitively through [`saved_playlist_index`], so a
@@ -499,13 +515,8 @@ pub(in crate::ui) fn retain_saved_list_song(
 /// shuffled view, a search result over the list, and a list with a stored id
 /// that did not resolve into a row all answer `None` and stay one-shot.
 pub(in crate::ui) fn showing_saved_list_in_stored_order(player: &WinampPlayer) -> Option<String> {
-    if player.current_view != CurrentView::Songs || player.search_active {
-        return None;
-    }
-    let SongsOrigin::UserPlaylist(name) = &player.songs_origin else {
-        return None;
-    };
-    let index = saved_playlist_index(player, name)?;
+    let name = showing_saved_list(player)?;
+    let index = saved_playlist_index(player, &name)?;
     let stored = &player.saved_playlists[index];
     stored
         .song_ids

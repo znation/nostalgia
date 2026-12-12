@@ -19,12 +19,13 @@ use iced::Task;
 use crate::library::{Album, Song};
 use crate::ui::browse::BrowseList;
 use crate::ui::message::{SortField, SortOrder};
-use crate::ui::{CurrentView, Message, SongsOrigin, WinampPlayer};
+use crate::ui::{CurrentView, Message, WinampPlayer};
 
 use super::super::restore_window_before;
 use super::super::save_list::{
     remove_saved_list_duplicates, remove_saved_list_song, reorder_showing_saved_list,
-    resync_saved_list_copy, retain_saved_list_song, showing_saved_list_in_stored_order,
+    resync_saved_list_copy, retain_saved_list_song, showing_saved_list,
+    showing_saved_list_in_stored_order,
 };
 use super::{ShowingList, scroll, showing_list};
 
@@ -262,16 +263,7 @@ pub(in crate::ui) fn remove_selected(player: &mut WinampPlayer) -> Task<Message>
     if player.current_view != CurrentView::Songs {
         return Task::none();
     }
-    // A search result over a saved list is not that saved list, so its Delete
-    // stays one-shot and leaves the stored ids alone.
-    let saved_list = if player.search_active {
-        None
-    } else {
-        match &player.songs_origin {
-            SongsOrigin::UserPlaylist(name) => Some(name.clone()),
-            _ => None,
-        }
-    };
+    let saved_list = showing_saved_list(player);
     let song_id = player
         .songs
         .selected()
@@ -328,16 +320,7 @@ pub(in crate::ui) fn remove_duplicates(player: &mut WinampPlayer) -> Task<Messag
     if player.current_view != CurrentView::Songs {
         return Task::none();
     }
-    // A search result over a saved list is not that saved list, so its dedupe
-    // stays one-shot and leaves the stored ids alone, exactly like Delete's.
-    let saved_list = if player.search_active {
-        None
-    } else {
-        match &player.songs_origin {
-            SongsOrigin::UserPlaylist(name) => Some(name.clone()),
-            _ => None,
-        }
-    };
+    let saved_list = showing_saved_list(player);
     if !player.songs.remove_duplicate_rows(|song| song.id.clone()) {
         return Task::none();
     }
@@ -371,16 +354,7 @@ pub(in crate::ui) fn crop_to_selected(player: &mut WinampPlayer) -> Task<Message
     if player.current_view != CurrentView::Songs {
         return Task::none();
     }
-    // A search result over a saved list is not that saved list, so its crop
-    // stays one-shot and leaves the stored ids alone, exactly like Delete's.
-    let saved_list = if player.search_active {
-        None
-    } else {
-        match &player.songs_origin {
-            SongsOrigin::UserPlaylist(name) => Some(name.clone()),
-            _ => None,
-        }
-    };
+    let saved_list = showing_saved_list(player);
     let song_id = player
         .songs
         .selected()
