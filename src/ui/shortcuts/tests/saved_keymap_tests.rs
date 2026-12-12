@@ -1,4 +1,5 @@
-//! Saved keymap overrides and the moved chords that swallow an action's old default, plus the default Shift+B and Shift+Z album steps.
+//! Saved keymap overrides and the moved chords that swallow an action's old
+//! default, plus the default Shift+B and Shift+Z album steps.
 
 use super::*;
 

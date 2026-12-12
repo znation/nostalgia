@@ -1,4 +1,6 @@
-//! A reply that outlives its session: it records the session-changed report and clears only its own list's loading, without storing rows or clearing a newer request.
+//! A reply that outlives its session: it records the session-changed report
+//! and clears only its own list's loading, without storing rows or clearing a
+//! newer request.
 
 use super::*;
 

@@ -1,4 +1,6 @@
-//! The Apple Music copy a saved-list save replaces or orphans: the new id it records, the old or orphaned copy it removes, and the failed removal it reports.
+//! The Apple Music copy a saved-list save replaces or orphans: the new id it
+//! records, the old or orphaned copy it removes, and the failed removal it
+//! reports.
 
 use super::*;
 
