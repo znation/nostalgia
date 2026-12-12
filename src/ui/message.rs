@@ -363,6 +363,18 @@ pub(crate) enum Message {
     // after Back or another view is dropped without storing or opening
     // anything. An empty album stores an empty list and opens no panel.
     AlbumSongsToAddLoaded(Vec<Song>),
+    // The remote add-album-to-list command's fetch landed: append every
+    // fetched song id, in album order, to the named saved list only while that
+    // list still exists and the player's stored session is still the one the
+    // fetch was issued under. A rename, delete, sign-in, or sign-out between
+    // the command and the reply appends nothing, and an empty reply (a failed
+    // or timed-out fetch) appends nothing. The panel stays closed and the view,
+    // selection, playback, and other saved lists are untouched.
+    AlbumSongsToAddRemoteLoaded {
+        name: String,
+        session: Option<crate::music_kit_auth::MusicKitSession>,
+        songs: Vec<Song>,
+    },
     PlaylistSelected {
         epoch: u64,
         index: usize,
@@ -946,6 +958,17 @@ pub(crate) enum Message {
     // selection, and settings are untouched; the shared persist sweep stores
     // the changed saved list.
     AddAllToListRemote(String),
+    // A remote-control add-album-to-list command: fetches the selected album
+    // row on `Albums`, `All Albums`, or `Recently Added`, then appends every
+    // fetched song id, in album order, to the saved list whose stored name
+    // matches the given name ignoring ASCII case through the same bulk append
+    // core the `ADD TO LIST` panel's `Save` uses — the local append plus one
+    // mirrored Apple Music append when signed in. It never opens the panel,
+    // switches view, or replaces the showing rows, and is a no-op off the album
+    // levels, with no selected row, or with an unknown name. The append lands
+    // only while the named list and the stored session are unchanged; the
+    // shared persist sweep stores the changed saved list.
+    AddAlbumToListRemote(String),
     // The `ADD TO LIST` panel's `Close` button and its backdrop: closes the
     // panel and clears its captured song, typed name, and note, so the next
     // open starts empty. The flag is not persisted.

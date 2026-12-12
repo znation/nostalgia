@@ -5245,6 +5245,20 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   falls back to the playing track. It opens no panel (the `ADD TO LIST` panel stays closed), changes
   no view, selection, playback, or setting, and a refused remote name changes no list and sends no
   Apple Music request.
+- `append_song_ids_to_saved_list` is the remote `add-album-to-list` command's append: given a
+  saved-list name and a non-empty id list, it finds the saved list whose stored name matches
+  ignoring ASCII case and pushes the ids last through the same private `append_songs_at` core
+  `add_to_list_submitted` uses, so a duplicate adds another copy, the Playlists sentinel row's
+  count follows once, and a signed-in list with a recorded Apple Music id schedules the same one
+  `append_songs_into` request carrying every appended id. An empty id list or an unknown name
+  changes no list and schedules nothing. The command's fetch
+  (`selection::add_selected_album_to_list_remote`) resolves the selected album row on `Albums`,
+  `All Albums`, or `RecentlyAdded`, captures the stored session, and fetches the album's songs
+  without clearing, loading, or storing any `BrowseList`; its reply
+  (`fetch::album_songs_to_add_remote_loaded`) appends only while the stored session still equals
+  the captured one and the named list still exists, so a sign-in, sign-out, rename, or delete
+  during the fetch appends nothing. Pinned by the remote album append tests in
+  `src/ui/tests/browse_context_tests.rs` and `src/ui/tests/save_list_tests.rs`.
 - `delete_list_submitted` (the panel's `Delete` button) removes the saved list matching the
   trimmed typed name case-insensitively, exactly that entry in stored position, and persists via
   the shared persist sweep; it refuses like the save flow — an empty name shows `Type a name`, a
@@ -5426,7 +5440,8 @@ delete_list_submitted,
 delete_selected_saved_list, move_selected_saved_list, rename_list_selected,
 rename_list_submitted, rename_selected_saved_list, open_add_to_list,
 add_to_list_name_changed, add_to_list_submitted,
-close_add_to_list, add_selected_to_list, add_all_to_list, append_song_at,
+close_add_to_list, add_selected_to_list, add_all_to_list, append_song_ids_to_saved_list,
+add_selected_album_to_list_remote, album_songs_to_add_remote_loaded, append_song_at,
 saved_playlist_index, user_playlist_selected,
 user_playlist_loaded, remove_saved_list_song,
 resolve_into, SAVED_LIST_RESOLVE_TIMEOUT}`,
@@ -5483,6 +5498,12 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `add_all_to_list_remote_keeps_a_duplicate_and_the_showing_order` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_all_to_list_remote_is_a_noop_for_unknown_names_other_views_and_empty_lists` (in `src/ui/tests/add_to_list_tests.rs`)
 - `add_all_to_list_remote_schedules_one_bulk_remote_append_and_none_signed_out` (in `src/ui/tests/add_to_list_tests.rs`)
+- `a_remote_album_append_fetches_the_selected_album_without_changing_the_view` (in `src/ui/tests/browse_context_tests.rs`)
+- `a_remote_album_append_is_a_no_op_off_the_album_levels_with_no_row_or_an_unknown_name` (in `src/ui/tests/browse_context_tests.rs`)
+- `an_album_append_remote_reply_appends_every_album_id_in_order` (in `src/ui/tests/save_list_tests.rs`)
+- `an_album_append_remote_reply_keeps_a_duplicate_and_appends_nothing_when_empty` (in `src/ui/tests/save_list_tests.rs`)
+- `an_album_append_remote_reply_drops_a_renamed_list_or_a_changed_session` (in `src/ui/tests/save_list_tests.rs`)
+- `an_album_append_remote_reply_mirrors_one_bulk_request` (in `src/ui/tests/save_list_tests.rs`)
 - `a_signed_in_append_to_a_mirrored_list_posts_the_song` (in `src/ui/tests/save_list_tests.rs`)
 - `an_append_to_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
 - `append_failure_report_names_the_song_list_and_cause` (in `src/ui/tests/save_list_tests.rs`)
@@ -6158,6 +6179,24 @@ bulk `Save` uses, so a duplicate id adds another copy, a signed-in mirrored list
 Music append carrying every id, and a failed remote append leaves the local append in place and is
 reported on stderr. It opens no panel and changes no view, selection, playback, or setting; an
 unknown name, another view, and a loading, failed, or empty list change nothing. `--add-all-to-list`
+takes one non-blank saved list name with surrounding whitespace trimmed and no control character
+(matching `parse_line` and the handler): a missing or whitespace-only value, a value containing a
+control character, or a value followed by an extra argument exits with status 2 before the socket
+is resolved. The `add-album-to-list` command carries a saved list's name the same way: `parse_line`
+takes the whole trimmed remainder, so a name's spaces and punctuation survive, while a bare or blank
+`add-album-to-list`, or a name containing a control character, is refused with
+`add-album-to-list needs a saved list name` / `add-album-to-list takes a saved list name with no
+control characters`. Its wire line is `add-album-to-list <name>` and it maps to
+`Message::AddAlbumToListRemote(name)`, whose handler
+`handlers::browse::selection::add_selected_album_to_list_remote` resolves the selected album row on
+`Albums`, `All Albums`, or `Recently Added` and fetches its songs without touching any `BrowseList`;
+the reply `Message::AlbumSongsToAddRemoteLoaded` is applied by
+`handlers::browse::fetch::album_songs_to_add_remote_loaded` through the same `append_songs_at` core
+the panel's bulk `Save` uses, so a duplicate id adds another copy, a signed-in mirrored list sends
+one Apple Music append carrying every album id, and a failed remote append leaves the local append in
+place and is reported on stderr. It opens no panel and changes no view, selection, playback, or
+setting; an unknown name, no selected row, another view, an album fetch that fails or returns no
+songs, and a rename, delete, sign-in, or sign-out during the fetch change nothing. `--add-album-to-list`
 takes one non-blank saved list name with surrounding whitespace trimmed and no control character
 (matching `parse_line` and the handler): a missing or whitespace-only value, a value containing a
 control character, or a value followed by an extra argument exits with status 2 before the socket

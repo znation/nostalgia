@@ -46,6 +46,7 @@ Remote control (sent to the running player):
   --open-list <name>
   --add-to-list <name>
   --add-all-to-list <name>
+  --add-album-to-list <name>
   --rename-list <name>
   --search <query>, --catalog-search <query>
 

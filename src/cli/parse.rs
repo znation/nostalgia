@@ -111,6 +111,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--open-list" => return open_list_action(&first, args),
         "--add-to-list" => return add_to_list_action(&first, args),
         "--add-all-to-list" => return add_all_to_list_action(&first, args),
+        "--add-album-to-list" => return add_album_to_list_action(&first, args),
         "--rename-list" => return rename_list_action(&first, args),
         "--search" | "--catalog-search" => return search_action(&first, args),
         _ => return CliAction::Unrecognized(first),
@@ -487,6 +488,21 @@ fn add_all_to_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) 
         Err(value) => return CliAction::AddAllToListArgument(value),
     };
     extra_or(flag, args, CliAction::Remote(Command::AddAllToList(name)))
+}
+
+/// Parses `--add-album-to-list`, the CLI route to the browse context menu's
+/// `Add album to list`: it reads one non-blank saved list name with no control
+/// character, trims its surrounding whitespace, and builds the album append
+/// command. The argument rules are [`add_all_to_list_action`]'s; only the
+/// command differs, so a missing, whitespace-only, or control-character-bearing
+/// value is [`CliAction::AddAlbumToListArgument`] and an argument after the name
+/// is the same extra-argument error every flag reports.
+fn add_album_to_list_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let name = match trimmed_remote_argument(&mut args) {
+        Ok(name) => name,
+        Err(value) => return CliAction::AddAlbumToListArgument(value),
+    };
+    extra_or(flag, args, CliAction::Remote(Command::AddAlbumToList(name)))
 }
 
 /// Parses `--rename-list` and the argument after it, with the same shape and

@@ -37,6 +37,20 @@ fn flat_songs_view(player: &mut WinampPlayer, view: &CurrentView) -> u64 {
     }
 }
 
+/// The showing album level's list, for the tests that seed an album row and
+/// then read the view's own rows and selection.
+fn album_list_mut<'a>(
+    player: &'a mut WinampPlayer,
+    view: &CurrentView,
+) -> &'a mut crate::ui::browse::BrowseList<Album> {
+    match view {
+        CurrentView::Albums => &mut player.albums,
+        CurrentView::AllAlbums => &mut player.all_albums,
+        CurrentView::RecentlyAdded => &mut player.recently_added,
+        other => panic!("{other:?} is not an album level"),
+    }
+}
+
 /// The artists level showing two loaded artists; returns that list's epoch.
 fn artists_view(player: &mut WinampPlayer) -> u64 {
     player.current_view = CurrentView::Artists;
@@ -915,6 +929,159 @@ fn an_add_album_to_list_row_is_a_no_op_off_the_album_levels_and_with_no_selectio
     assert_no_task(task);
     assert!(!player.add_to_list_open, "the panel must stay closed");
     assert_view(&player, CurrentView::Albums);
+}
+
+#[test]
+fn a_remote_album_append_fetches_the_selected_album_without_changing_the_view() {
+    for view in [
+        CurrentView::Albums,
+        CurrentView::AllAlbums,
+        CurrentView::RecentlyAdded,
+    ] {
+        let (mut player, state) = test_player();
+        player.saved_playlists = vec![crate::settings::SavedPlaylist {
+            name: "Commute".to_string(),
+            song_ids: Vec::new(),
+        }];
+        player.current_view = view;
+        let list = album_list_mut(&mut player, &view);
+        list.items = vec![sample_album()];
+        let epoch = list.epoch;
+        let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+        let before_view = player.current_view;
+        let before_selection = album_list_mut(&mut player, &view).selected();
+        assert_eq!(before_selection, Some(0), "the test must select a row");
+        let before_rows: Vec<String> = album_list_mut(&mut player, &view)
+            .items
+            .iter()
+            .map(|album| album.id.clone())
+            .collect();
+        let before_songs: Vec<String> = player
+            .songs
+            .items
+            .iter()
+            .map(|song| song.id.clone())
+            .collect();
+
+        let task = update(
+            &mut player,
+            Message::AddAlbumToListRemote("commute".to_string()),
+        );
+
+        assert_eq!(
+            player.current_view, before_view,
+            "{view:?}: the view changed"
+        );
+        assert_eq!(
+            album_list_mut(&mut player, &view).selected(),
+            before_selection,
+            "{view:?}: the selection changed"
+        );
+        assert_eq!(
+            album_list_mut(&mut player, &view)
+                .items
+                .iter()
+                .map(|album| album.id.clone())
+                .collect::<Vec<_>>(),
+            before_rows,
+            "{view:?}: the showing rows changed"
+        );
+        assert_eq!(
+            player
+                .songs
+                .items
+                .iter()
+                .map(|song| song.id.clone())
+                .collect::<Vec<_>>(),
+            before_songs,
+            "{view:?}: the songs list changed"
+        );
+        assert!(!player.add_to_list_open, "{view:?}: the panel opened");
+        assert_eq!(
+            state.blocking_lock().current_track,
+            None,
+            "{view:?}: the command started playback"
+        );
+
+        let reply = futures::executor::block_on(task_output(task, "load album songs"));
+        let Message::AlbumSongsToAddRemoteLoaded {
+            name,
+            session,
+            songs,
+        } = &reply
+        else {
+            panic!(
+                "{view:?}: the command must fetch through the remote album reply, got {reply:?}"
+            );
+        };
+        assert_eq!(
+            name, "commute",
+            "{view:?}: the reply names the requested list"
+        );
+        assert_eq!(
+            session,
+            &player.apple_music_service.session(),
+            "{view:?}: the reply carries the session the fetch was issued under"
+        );
+        assert_ids(
+            songs,
+            |song| song.id.as_str(),
+            &["song-1", "song-2", "song-3"],
+        );
+        assert!(
+            !player.add_to_list_open,
+            "{view:?}: the reply opened the panel"
+        );
+    }
+}
+
+#[test]
+fn a_remote_album_append_is_a_no_op_off_the_album_levels_with_no_row_or_an_unknown_name() {
+    // Off the album levels there is no album row to fetch.
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Commute".to_string(),
+        song_ids: Vec::new(),
+    }];
+    let _ = songs_view(&mut player);
+
+    assert_no_task(update(
+        &mut player,
+        Message::AddAlbumToListRemote("Commute".to_string()),
+    ));
+
+    // On an album level with no selected row there is no album to fetch.
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Commute".to_string(),
+        song_ids: Vec::new(),
+    }];
+    player.current_view = CurrentView::Albums;
+    player.albums.items = vec![sample_album()];
+    assert_eq!(player.albums.selected(), None);
+
+    assert_no_task(update(
+        &mut player,
+        Message::AddAlbumToListRemote("Commute".to_string()),
+    ));
+
+    // An unknown name is rejected before the album fetch is issued.
+    let (mut player, _state) = test_player();
+    player.saved_playlists = vec![crate::settings::SavedPlaylist {
+        name: "Commute".to_string(),
+        song_ids: Vec::new(),
+    }];
+    player.current_view = CurrentView::Albums;
+    player.albums.items = vec![sample_album()];
+    let epoch = player.albums.epoch;
+    let _ = update(&mut player, Message::SelectRow { epoch, index: 0 });
+
+    assert_no_task(update(
+        &mut player,
+        Message::AddAlbumToListRemote("No Such List".to_string()),
+    ));
+    assert_eq!(player.current_view, CurrentView::Albums);
+    assert_eq!(player.albums.selected(), Some(0));
 }
 
 #[test]

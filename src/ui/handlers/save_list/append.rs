@@ -224,6 +224,26 @@ pub(in crate::ui) fn add_all_to_list(player: &mut WinampPlayer, name: &str) -> T
     append_songs_at(player, index, song_ids)
 }
 
+/// A remote-control `add-album-to-list` command's append: push every id in
+/// `song_ids`, in album order, onto the saved list whose stored name matches
+/// `name` ignoring ASCII case, through the same [`append_songs_at`] core the
+/// `ADD TO LIST` panel's bulk `Save` uses, including its one mirrored Apple
+/// Music append. An empty id list or an unknown name changes no list and
+/// schedules nothing; the panel and view are left untouched.
+pub(in crate::ui) fn append_song_ids_to_saved_list(
+    player: &mut WinampPlayer,
+    name: &str,
+    song_ids: Vec<String>,
+) -> Task<Message> {
+    if song_ids.is_empty() {
+        return Task::none();
+    }
+    let Some(index) = saved_playlist_index(player, name) else {
+        return Task::none();
+    };
+    append_songs_at(player, index, song_ids)
+}
+
 /// The `ADD TO LIST` panel's `Close` button and its backdrop: close the panel
 /// and clear its captured song ids, typed name, and note, so a later open
 /// starts empty.

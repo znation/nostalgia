@@ -13,6 +13,8 @@
 use iced::Task;
 
 use crate::library::Song;
+use crate::timeout::with_timeout;
+use crate::ui::loading::{FETCH_TIMEOUT, query_into};
 use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
 
 use super::super::save_list::user_playlist_selected;
@@ -91,6 +93,66 @@ pub(in crate::ui) fn add_selected_album_to_list(player: &mut WinampPlayer) -> Ta
         return Task::none();
     };
     album_songs(player, epoch, index, AlbumOutcome::AppendToList)
+}
+
+/// A remote-control `add-album-to-list` command: fetch the selected row's album
+/// on `Albums`, `All Albums`, or `Recently Added` and reply with every song in
+/// the album's fetched order, to be appended to the named saved list. Unlike
+/// [`add_selected_album_to_list`], it never switches view or replaces a browse
+/// list: no `BrowseList` is cleared, marked loading, or stored, so the showing
+/// rows, selection, panel, and playback are untouched while the fetch is in
+/// flight. A non-album view, no selected row, a stale epoch, or a name no saved
+/// list carries schedules nothing; the fetch is bounded by [`FETCH_TIMEOUT`],
+/// and a failed or timed-out fetch replies with an empty song list, which the
+/// reply handler appends nothing for. The stored session is captured with the
+/// request and compared by the reply, so a sign-in or sign-out while the fetch
+/// is in flight also appends nothing.
+pub(in crate::ui) fn add_selected_album_to_list_remote(
+    player: &mut WinampPlayer,
+    name: &str,
+) -> Task<Message> {
+    let (epoch, index) = match player.current_view {
+        CurrentView::Albums => (player.albums.epoch, player.albums.selected()),
+        CurrentView::AllAlbums => (player.all_albums.epoch, player.all_albums.selected()),
+        CurrentView::RecentlyAdded => (
+            player.recently_added.epoch,
+            player.recently_added.selected(),
+        ),
+        _ => return Task::none(),
+    };
+    let Some(index) = index else {
+        return Task::none();
+    };
+    let album = match player.current_view {
+        CurrentView::Albums => player.albums.select(epoch, index),
+        CurrentView::AllAlbums => player.all_albums.select(epoch, index),
+        CurrentView::RecentlyAdded => player.recently_added.select(epoch, index),
+        _ => None,
+    };
+    let Some(album) = album else {
+        return Task::none();
+    };
+    if super::super::save_list::saved_playlist_index(player, name).is_none() {
+        return Task::none();
+    }
+    let album_id = album.id.clone();
+    let session = player.apple_music_service.session();
+    let name = name.to_string();
+    query_into(
+        &player.apple_music_service,
+        move |service| async move {
+            with_timeout(FETCH_TIMEOUT, async move {
+                service.get_songs_from_album(&album_id).await.ok()
+            })
+            .await
+            .flatten()
+        },
+        move |songs| Message::AlbumSongsToAddRemoteLoaded {
+            name,
+            session,
+            songs: songs.unwrap_or_default(),
+        },
+    )
 }
 
 /// The album levels' direct play: play the selected row of the showing album

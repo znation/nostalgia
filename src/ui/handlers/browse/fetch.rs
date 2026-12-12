@@ -144,6 +144,28 @@ pub(in crate::ui) fn album_songs_to_add_loaded(
     super::super::save_list::open_add_all_to_list(player)
 }
 
+/// The remote album append's fetch landed: append every fetched id, in album
+/// order, to the named saved list through the same bulk append core the
+/// `ADD TO LIST` panel uses, while the named list still exists and the stored
+/// session still equals the one the fetch was issued under. A session changed
+/// since the request (a sign-in or sign-out), an empty fetch (a failure, a
+/// timeout, or an album with no songs), or a name renamed or deleted while the
+/// fetch was in flight appends nothing. The showing rows, view, selection,
+/// panel, and playback are untouched: unlike [`album_songs_to_add_loaded`], no
+/// songs are stored and no panel opens.
+pub(in crate::ui) fn album_songs_to_add_remote_loaded(
+    player: &mut WinampPlayer,
+    name: &str,
+    session: &Option<crate::music_kit_auth::MusicKitSession>,
+    songs: Vec<Song>,
+) -> Task<Message> {
+    if player.apple_music_service.session() != *session || songs.is_empty() {
+        return Task::none();
+    }
+    let song_ids = songs.iter().map(|song| song.id.clone()).collect();
+    super::super::save_list::append_song_ids_to_saved_list(player, name, song_ids)
+}
+
 /// Store a loaded song list, caching each row's display title and formatted
 /// length once (see `BrowseList::store_with_row_text`). Shared by
 /// [`songs_loaded`], [`all_songs_loaded`], [`recently_played_loaded`], and

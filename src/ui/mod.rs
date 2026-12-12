@@ -472,6 +472,13 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::AlbumSongsToAddLoaded(songs) => {
             handlers::browse::fetch::album_songs_to_add_loaded(player, songs)
         }
+        Message::AlbumSongsToAddRemoteLoaded {
+            name,
+            session,
+            songs,
+        } => handlers::browse::fetch::album_songs_to_add_remote_loaded(
+            player, &name, &session, songs,
+        ),
         // A resolved saved song list is wrapped in `BrowseReply` and
         // re-checked like every fetch reply before its `update` call.
         Message::AllSongsLoaded(songs) => handlers::browse::fetch::all_songs_loaded(player, songs),
@@ -602,6 +609,9 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
             handlers::save_list::add_selected_to_list(player, &name)
         }
         Message::AddAllToListRemote(name) => handlers::save_list::add_all_to_list(player, &name),
+        Message::AddAlbumToListRemote(name) => {
+            handlers::browse::selection::add_selected_album_to_list_remote(player, &name)
+        }
         Message::CloseAddToList => handlers::save_list::close_add_to_list(player),
         Message::SaveListSynced {
             epoch,

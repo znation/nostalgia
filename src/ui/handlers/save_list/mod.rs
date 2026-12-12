@@ -50,7 +50,7 @@ pub(in crate::ui) use self::manage::*;
 pub(in crate::ui) use self::open::*;
 pub(in crate::ui) use self::save::*;
 
-fn saved_playlist_index(player: &WinampPlayer, name: &str) -> Option<usize> {
+pub(in crate::ui) fn saved_playlist_index(player: &WinampPlayer, name: &str) -> Option<usize> {
     player
         .saved_playlists
         .iter()

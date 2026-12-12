@@ -63,6 +63,7 @@ impl Command {
             Self::OpenList(name) => format!("open-list {name}"),
             Self::AddToList(name) => format!("add-to-list {name}"),
             Self::AddAllToList(name) => format!("add-all-to-list {name}"),
+            Self::AddAlbumToList(name) => format!("add-album-to-list {name}"),
             Self::RenameList(name) => format!("rename-list {name}"),
             Self::Search(query) => format!("search {query}"),
             Self::CatalogSearch(query) => format!("catalog-search {query}"),

@@ -82,6 +82,7 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::OpenList("Morning Drive".to_string()),
         Command::AddToList("Morning Drive".to_string()),
         Command::AddAllToList("Morning Drive".to_string()),
+        Command::AddAlbumToList("Morning Drive".to_string()),
         Command::RenameList("Evening Drive".to_string()),
         Command::Search("echo".to_string()),
         Command::CatalogSearch("catalog hit".to_string()),
@@ -331,6 +332,11 @@ fn each_command_maps_to_its_player_message() {
     match Command::AddAllToList(name.clone()).message() {
         Message::AddAllToListRemote(selected) => assert_eq!(selected, name),
         other => panic!("add-all-to-list mapped to {other:?}"),
+    }
+    let name = "Morning Drive".to_string();
+    match Command::AddAlbumToList(name.clone()).message() {
+        Message::AddAlbumToListRemote(selected) => assert_eq!(selected, name),
+        other => panic!("add-album-to-list mapped to {other:?}"),
     }
     let name = "Evening Drive".to_string();
     match Command::RenameList(name.clone()).message() {
@@ -962,6 +968,43 @@ fn an_add_all_to_list_line_without_a_name_is_refused() {
         Err("unknown command \"add-all-to-listx\"".to_string())
     );
 }
+// `add-album-to-list` takes the whole remainder as the saved list's name,
+// trimmed, exactly like `add-all-to-list`; a bare or blank one is refused
+// rather than appending nothing, and a control character would split the line.
+#[test]
+fn an_add_album_to_list_line_without_a_name_is_refused() {
+    for line in [
+        "add-album-to-list",
+        "add-album-to-list   ",
+        "add-album-to-list\t\r\n",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-album-to-list needs a saved list name".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "add-album-to-list Morning\tDrive",
+        "add-album-to-list Morning\rDrive",
+        "add-album-to-list Morning\u{7f}Drive",
+        "add-album-to-list Morning\0Drive",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("add-album-to-list takes a saved list name with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  add-album-to-list  Morning Drive? \n"),
+        Ok(Command::AddAlbumToList("Morning Drive?".to_string()))
+    );
+    assert_eq!(
+        parse_line("add-album-to-listx"),
+        Err("unknown command \"add-album-to-listx\"".to_string())
+    );
+}
 // A search query takes the whole remainder, trimmed, so its internal spaces
 // and punctuation survive; a bare or blank one is refused rather than
 // submitting an empty box, and a control character would split the line.
@@ -1465,6 +1508,13 @@ fn an_accepted_reply_is_not_a_refusal() {
         refusal(
             "ok add-all-to-list Morning Drive\n",
             &Command::AddAllToList("Morning Drive".to_string())
+        ),
+        None
+    );
+    assert_eq!(
+        refusal(
+            "ok add-album-to-list Morning Drive\n",
+            &Command::AddAlbumToList("Morning Drive".to_string())
         ),
         None
     );
