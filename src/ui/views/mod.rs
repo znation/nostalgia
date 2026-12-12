@@ -17,9 +17,10 @@
 //! `now_playing::text`), `seek_bar`, `transport`, `equalizer`, and `modal` (the shared modal
 //! overlay the transient panels stack through, plus the naming panel the Save list, Rename
 //! list, Save preset, Play URL, and Edit note panels share),
-//! `file_info`, `jump_time`, `jump_file`, `save_list`, `add_to_list`, `save_preset`, `play_url`,
-//! `bookmarks`, `preferences`, `playlist` (the playlist editor window's title bar and shade strip), and
-//! `visualization` (the visualization window's field and title bar) — while the chrome
+//! `file_info`, `jump_time`, `jump_file`, `save_list`, `add_to_list`, `save_preset`,
+//! `play_url`, `bookmarks`, `preferences`, `playlist` (the playlist editor window's title
+//! bar and shade strip), and `visualization` (the visualization window's field and title
+//! bar) — while the chrome
 //! helpers, slider specs, and track-length formatting the panels share ([`spacer`],
 //! [`labeled_button`], [`fixed_width_button`], [`chrome_text_input`], [`chrome_slider`], and
 //! [`format_track_time`]) live here. The transient overlays are `about`, `options`, `file_info`,

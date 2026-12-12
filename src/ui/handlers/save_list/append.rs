@@ -117,7 +117,7 @@ pub(in crate::ui) fn close_add_to_list(player: &mut WinampPlayer) -> Task<Messag
 
 /// The mirrored append's Apple Music half as a task: add the one `song_id` to
 /// the remote playlist `playlist_id` through
-/// [`AppleMusicService::add_playlist_tracks`](crate::apple_music::AppleMusicService::add_playlist_tracks)
+/// [`add_playlist_tracks`](crate::apple_music::AppleMusicService::add_playlist_tracks)
 /// and map the outcome onto [`Message::SavedListAppendSynced`] carrying the
 /// saved list's stored `name` and the appended id. The local list already
 /// holds the song and the panel is closed before this runs, so neither is

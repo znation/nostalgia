@@ -481,7 +481,8 @@ pub(in crate::ui) struct WinampPlayer {
     /// most one of this and [`Self::about_visible`],
     /// [`Self::options_visible`], [`Self::file_info_visible`],
     /// [`Self::jump_time_visible`], [`Self::save_list_open`],
-    /// [`Self::jump_file_visible`], and [`Self::play_url_open`], and [`Self::bookmarks_open`] holds.
+    /// [`Self::jump_file_visible`], [`Self::play_url_open`], and
+    /// [`Self::bookmarks_open`] holds.
     pub(in crate::ui) save_preset_open: bool,
     /// The Save preset panel's typed name, cleared each time it opens.
     pub(in crate::ui) save_preset_name: String,
@@ -496,7 +497,8 @@ pub(in crate::ui) struct WinampPlayer {
     /// most one of this and [`Self::about_visible`], [`Self::options_visible`],
     /// [`Self::file_info_visible`], [`Self::jump_time_visible`],
     /// [`Self::save_list_open`], [`Self::save_preset_open`],
-    /// [`Self::jump_file_visible`], and [`Self::play_url_open`], and [`Self::bookmarks_open`] holds.
+    /// [`Self::jump_file_visible`], [`Self::play_url_open`], and
+    /// [`Self::bookmarks_open`] holds.
     pub(in crate::ui) sort_menu_open: bool,
     /// Whether the transient browse context menu is drawn over the
     /// normal-mode screen. A row's right press — `Message::BrowseRowContext` —
@@ -554,7 +556,8 @@ pub(in crate::ui) struct WinampPlayer {
     /// [`Self::file_info_visible`], [`Self::jump_time_visible`],
     /// [`Self::save_list_open`], [`Self::save_preset_open`],
     /// [`Self::jump_file_visible`], [`Self::play_url_open`],
-    /// [`Self::sort_menu_open`], and [`Self::browse_context_open`], and [`Self::bookmarks_open`] holds.
+    /// [`Self::sort_menu_open`], [`Self::browse_context_open`], and
+    /// [`Self::bookmarks_open`] holds.
     pub(in crate::ui) add_to_list_open: bool,
     /// The song id the open `ADD TO LIST` panel appends: the right-clicked
     /// row's `Song::id` captured when the panel opened, or `None` while the
@@ -574,7 +577,8 @@ pub(in crate::ui) struct WinampPlayer {
     /// [`Self::options_visible`], [`Self::file_info_visible`],
     /// [`Self::jump_time_visible`], [`Self::save_list_open`],
     /// [`Self::save_preset_open`], [`Self::jump_file_visible`],
-    /// [`Self::sort_menu_open`], and [`Self::browse_context_open`], and [`Self::bookmarks_open`] holds.
+    /// [`Self::sort_menu_open`], [`Self::browse_context_open`], and
+    /// [`Self::bookmarks_open`] holds.
     pub(in crate::ui) play_url_open: bool,
     /// Whether the transient `BOOKMARKS` panel is drawn over the normal-mode
     /// screen. `Message::ToggleBookmarks` — the OPTIONS menu's `Bookmarks...`

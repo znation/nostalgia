@@ -5,11 +5,11 @@
 //! The toggle mirrors the Save panels' open path (see
 //! [`super::save_list`]): it closes every other transient panel, seeds the
 //! box with the last URL played (empty before any success), and focuses the
-//! box; while shaded it first restores the window. A blank submit is refused inline (`Type a URL`) without calling
-//! the service; any other submit runs `play_url` as a
-//! [`Task::perform`] task, and the settled message closes the panel on
-//! success or keeps it open with the error's text as the panel's inline note
-//! — the browse panel's show-the-report behavior, since `play_url`'s
+//! box; while shaded it first restores the window. A blank submit is refused
+//! inline (`Type a URL`) without calling the service; any other submit runs
+//! `play_url` as a [`Task::perform`] task, and the settled message closes the
+//! panel on success or keeps it open with the error's text as the panel's
+//! inline note — the browse panel's show-the-report behavior, since `play_url`'s
 //! validation already names what it refused.
 
 use std::sync::atomic::Ordering;
