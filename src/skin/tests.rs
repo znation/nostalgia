@@ -184,6 +184,31 @@ fn canonical_pack_path_names_a_path_it_cannot_read() {
     assert!(message.contains("could not read"), "{message}");
 }
 
+// The saved path is carried on the remote command's UTF-8 line and stored as
+// text, so a canonical path with a non-UTF-8 byte would be saved lossily and
+// fail at the next launch. A symlink with a UTF-8 name can still resolve to a
+// non-UTF-8 target, so the canonical path, not the typed one, is what must be
+// checked; the pack itself reads fine, proving the refusal is the encoding.
+#[cfg(unix)]
+#[test]
+fn canonical_pack_path_refuses_a_canonical_path_that_is_not_utf8() {
+    use std::ffi::OsString;
+    use std::os::unix::ffi::OsStringExt;
+
+    let directory = temp_path("skin-canonical-non-utf8");
+    std::fs::create_dir(&directory).unwrap();
+    let target = directory.join(OsString::from_vec(b"pack-\xff.wsz".to_vec()));
+    let main = bmp_8(1, 1, &[FACE], &[0]);
+    std::fs::write(&target, zip_of(&[("main.bmp", &main)])).unwrap();
+    let link = directory.join("link.wsz");
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+
+    let error = canonical_pack_path(&link).unwrap_err();
+
+    assert!(error.to_string().contains("not valid UTF-8"), "{error}");
+    let _ = std::fs::remove_dir_all(&directory);
+}
+
 // An entry name is archive text, and the launch and Preferences reports
 // quote it: a name carrying terminal controls must read as text rather
 // than drive the terminal.

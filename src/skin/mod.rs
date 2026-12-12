@@ -210,10 +210,16 @@ pub fn load_file(path: &Path) -> Result<Skin, SkinError> {
 /// pack. A path that cannot be canonicalized is reported as unreadable, naming
 /// the typed path.
 ///
+/// The returned path must also be valid UTF-8: the remote command carries it
+/// on a UTF-8 line and the settings file stores it as text, so a lossy
+/// conversion would save a path that the next launch cannot reopen. A
+/// canonical path that is not valid UTF-8 is refused here instead.
+///
 /// # Errors
 ///
-/// Returns [`SkinError`] when the path cannot be canonicalized, when the file
-/// it names cannot be read, or when [`Skin::load`] rejects its bytes.
+/// Returns [`SkinError`] when the path cannot be canonicalized, when the
+/// canonical path is not valid UTF-8, when the file it names cannot be read,
+/// or when [`Skin::load`] rejects its bytes.
 pub(crate) fn canonical_pack_path(path: &Path) -> Result<PathBuf, SkinError> {
     let canonical = path.canonicalize().map_err(|error| {
         SkinError::new(
@@ -224,6 +230,14 @@ pub(crate) fn canonical_pack_path(path: &Path) -> Result<PathBuf, SkinError> {
             ),
         )
     })?;
+    if canonical.to_str().is_none() {
+        return Err(SkinError::new(
+            None,
+            "its canonical path is not valid UTF-8, so the remote-control line cannot name it; \
+             the saved skin is unchanged"
+                .to_string(),
+        ));
+    }
     load_file(&canonical)?;
     Ok(canonical)
 }

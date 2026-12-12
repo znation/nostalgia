@@ -1500,7 +1500,9 @@ status 2 without contacting the player; surrounding whitespace is trimmed. The p
 readable and decodable: a path that is missing, not a regular file, not a readable `.wsz`, or not
 a pack the player can load prints a second two-line error naming `--set-skin`, the typed path, and
 the load reason, and exits with status 2 before the socket is resolved, leaving the saved path
-unchanged. An accepted set is sent as its canonical absolute path and applies at the next launch.
+unchanged. A pack whose canonical path is not valid UTF-8 is refused the same way, because the
+saved `skin=` line is text and a lossy path could never be reopened. An accepted set is sent as
+its canonical absolute path and applies at the next launch.
 `--clear-skin` takes no value; a value after it exits with status 2 before the socket is resolved,
 and the saved pack returns to the base palette at the next launch.
 `--add-to-list` needs one non-blank saved list name with no control characters: a

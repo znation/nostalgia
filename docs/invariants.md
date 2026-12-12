@@ -2805,7 +2805,9 @@ path is checked the row shows `PREFERENCES_SKIN_PENDING_NOTE`; each submit bumps
 `WinampPlayer::preferences_skin_epoch` and its reply carries that count, so a reply a newer submit
 superseded changes no saved path or note. A remote `set-skin` saves the canonical absolute path the
 command process read and decoded before it contacted the player; a pack that cannot be read or
-decoded is refused with status 2 before the socket is resolved, so it changes nothing. A remote
+decoded is refused with status 2 before the socket is resolved, so it changes nothing. A canonical
+path that is not valid UTF-8 is refused there too, because the command line and the `skin=` line
+are text: converting it lossily would save a path the next launch cannot reopen. A remote
 `clear-skin` drops the saved path. Neither touches the Preferences panel, and each bumps
 `WinampPlayer::preferences_skin_epoch`, so a check already in flight cannot overwrite the remote
 pick or restore a path after a clear. The adopted path is
@@ -2836,6 +2838,7 @@ preferences_skin_settled}`, and `views::view_preferences_overlay`; `Settings::sk
 - `a_superseded_skin_check_cannot_overwrite_a_newer_pick` (in `src/ui/tests/preferences_tests.rs`)
 - `canonical_pack_path_resolves_a_readable_pack_to_an_absolute_path` (in `src/skin/tests.rs`)
 - `canonical_pack_path_names_a_path_it_cannot_read` (in `src/skin/tests.rs`)
+- `canonical_pack_path_refuses_a_canonical_path_that_is_not_utf8` (in `src/skin/tests.rs`)
 - `remote_skin_sets_and_clears_without_touching_the_panel` (in `src/ui/tests/preferences_tests.rs`)
 - `load_file_refuses_a_non_regular_pack_file_without_blocking` (in `src/skin/tests.rs`)
 - `skin_path_round_trips_and_defaults_to_none` (in `src/settings/tests.rs`)
@@ -6415,7 +6418,9 @@ saved `skin=` setting the Preferences skin row saves, with the panel closed: `pa
 and accepts `clear-skin` with no argument, mapping them to `Message::SetSkinRemote(path)` and
 `Message::ClearSkinRemote`. Their handlers store the canonical absolute path the client validated
 with `skin::canonical_pack_path` (or drop it) and bump `WinampPlayer::preferences_skin_epoch`, so
-a Preferences check in flight changes neither the saved path nor a note; the shared persist sweep
+a Preferences check in flight changes neither the saved path nor a note; a canonical path that is
+not valid UTF-8 is refused rather than saved lossily, since the wire line and the `skin=` line are
+text. The shared persist sweep
 writes or drops the file's `skin=` line, and the next launch installs or clears the palette.
 Neither opens, closes, or edits the Preferences panel or its skin box and note;
 `--set-skin` takes one non-blank path with surrounding whitespace trimmed and no control
