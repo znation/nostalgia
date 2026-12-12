@@ -507,3 +507,73 @@ fn a_finished_re_sign_in_drops_a_showing_child_level_and_returns_to_artists() {
     assert!(player.albums.items.is_empty());
     assert_eq!(player.albums.selected(), None);
 }
+
+// The known-track index names the current track on the Now Playing bar and in
+// the window title. That entry came from the account whose library the track
+// was resolved in, so a successful re-sign-in as another account must drop it;
+// `session_ready` then re-resolves the id under the fresh session. Without
+// the drop, B sees A's title, artist, album, and other cached metadata until a
+// new track is played.
+#[test]
+fn a_finished_re_sign_in_drops_the_previous_accounts_known_track() {
+    let (mut player, state) = signed_in_player();
+    state.blocking_lock().current_track = Some("song-1".to_string());
+    state.blocking_lock().is_playing = true;
+    player.known_tracks.insert(
+        "song-1".to_string(),
+        views::KnownTrack::from_song(&sample_song(), "1. ".to_string()),
+    );
+    assert_eq!(
+        player.window_title(),
+        "1. The Sample Band - Opening - nostalgia",
+        "the fixture must start with A's track named before the sign-in"
+    );
+
+    let _ = update(&mut player, Message::SignInAgain);
+    player
+        .apple_music_service
+        .seed_session("ey2.dev.ey", "ey2.user.ey")
+        .expect("the replacement session must be storable");
+    let _ = update(&mut player, Message::SignInAgainFinished(Ok(())));
+
+    assert!(
+        player.known_tracks.is_empty(),
+        "a successful re-sign-in must drop the previous account's known track"
+    );
+    assert_eq!(
+        player.window_title(),
+        "nostalgia",
+        "the window must not keep naming the previous account's track"
+    );
+}
+
+// A resolution issued under account A can land after a re-sign-in stored B.
+// Its song is A's library row, so applying it would put A's title back on the
+// bar after the success arm cleared the index. The reply is stamped with the
+// session generation it was issued under, so a session change maps it to
+// `Ignored` before it can reach `current_track_resolved`.
+#[test]
+fn a_current_track_resolve_from_before_a_re_sign_in_is_dropped() {
+    let (mut player, state) = signed_in_player();
+    state.blocking_lock().current_track = Some("song-1".to_string());
+    let resolve = handlers::playback::resolve::resolve_current_track(&mut player);
+
+    player
+        .apple_music_service
+        .seed_session("ey2.dev.ey", "ey2.user.ey")
+        .expect("the replacement session must be storable");
+
+    let reply = futures::executor::block_on(task_output(
+        resolve,
+        "current-track resolve across a session replacement",
+    ));
+    assert!(
+        matches!(reply, Message::Ignored),
+        "a resolve issued under the previous session must be dropped, got {reply:?}"
+    );
+    let _ = update(&mut player, reply);
+    assert!(
+        player.known_tracks.is_empty(),
+        "the stale reply must not name A's track under B's session"
+    );
+}

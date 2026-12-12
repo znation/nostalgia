@@ -14,8 +14,8 @@ use std::sync::atomic::Ordering;
 use super::begin_play;
 use crate::apple_music::AppleMusicService;
 use crate::library::Song;
-use crate::ui::loading::query_into;
-use crate::ui::loading::{replay_failure_report, replay_missing_report};
+use crate::ui::loading::session_query_into;
+use crate::ui::loading::{query_into, replay_failure_report, replay_missing_report};
 use crate::ui::{CurrentView, Message, ReplayLookup, WinampPlayer, views};
 use iced::Task;
 
@@ -107,6 +107,13 @@ pub(in crate::ui) fn replay_resolved(
 /// in `known_tracks` and schedules nothing — and after a Replay, it keeps the
 /// `track_selected` entry with its playlist number. No current track at all
 /// schedules nothing too.
+///
+/// The lookup is bound to the session it was issued under: a lookup issued
+/// while account A was signed in can land after a re-sign-in stored account
+/// B, and its answer names A's track. Such a stale reply maps to
+/// [`Message::Ignored`] instead of [`Message::CurrentTrackResolved`], so it
+/// cannot put the previous account's title back on the bar after the success
+/// arm dropped the known-track entry.
 pub(in crate::ui) fn resolve_current_track(player: &mut WinampPlayer) -> Task<Message> {
     let Some(id) = player.state.blocking_lock().current_track.clone() else {
         return Task::none();
@@ -118,7 +125,7 @@ pub(in crate::ui) fn resolve_current_track(player: &mut WinampPlayer) -> Task<Me
     // returns: the query captures the id, and the reply builder keeps its own
     // copy of the id it was issued for.
     let id_for_lookup = id.clone();
-    query_into(
+    session_query_into(
         &player.apple_music_service,
         move |service| async move { service.resolve_song(&id_for_lookup).await },
         move |song| Message::CurrentTrackResolved {

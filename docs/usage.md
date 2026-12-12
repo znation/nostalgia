@@ -821,7 +821,10 @@ it re-runs the browser sign-in flow with the same developer token on a backgroun
 success stores the fresh session and refetches the failed list (the artists list and any flat
 list showing); a child level such as an artist's albums or an album's songs, or an active search,
 returns to Artists instead, so the previous account's rows are neither shown nor pressable and
-reopening the level fetches it against the fresh session. A stale token therefore no longer means
+reopening the level fetches it against the fresh session. The remembered name of the current
+track is dropped too and resolved again against the fresh session, so the Now Playing bar and
+window title do not keep showing the previous account's track when the new one does not hold it.
+A stale token therefore no longer means
 quitting and relaunching, and a failure leaves the report and the button in place to try again. A throttled
 query (Apple Music answering HTTP 429 after too
 many requests from your token — its report names the wait, `Apple Music is rate-limiting these

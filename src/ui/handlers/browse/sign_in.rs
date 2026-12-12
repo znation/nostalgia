@@ -90,6 +90,12 @@ pub(in crate::ui) fn sign_in_again_finished(
             // just stored, so drop them again before the refetch; a later
             // failure must not serve them as the new account's library.
             player.browse_cache.clear();
+            // The known-track index caches the previous account's title,
+            // artist, album, and other metadata for the current track. Drop it
+            // so the bar and window title cannot keep naming A's track under
+            // B's session; `session_ready`'s resolve then fills it from B (or
+            // leaves the raw-id fallback when B's library does not hold it).
+            player.known_tracks.clear();
             // A child level or an active search renders rows from the previous
             // account's library, and `session_ready` only refetches the root
             // flat lists. Drop both shared child buffers and return to Artists,
