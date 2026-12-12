@@ -61,7 +61,10 @@ pub(in crate::ui) fn sign_in_again(player: &mut WinampPlayer) -> Task<Message> {
 /// so the previous session still names the account the press's snapshot came
 /// from: the remote playlist ids the press cleared are restored rather than
 /// lost, and a mapping a save created during the flow wins over the snapshot's
-/// older one for the same list.
+/// older one for the same list. A success drops the snapshot and clears the
+/// map again, because a save or resync reply that landed while the flow waited
+/// ran under the previous session and may have recorded its playlist id after
+/// the press-time clear.
 pub(in crate::ui) fn sign_in_again_finished(
     player: &mut WinampPlayer,
     result: Result<(), AppleMusicError>,
@@ -70,6 +73,12 @@ pub(in crate::ui) fn sign_in_again_finished(
     match result {
         Ok(()) => {
             player.saved_playlist_remotes_before_sign_in = None;
+            // The press-time clear runs before the browser flow, but the old
+            // session stays stored while the flow waits, so a save or resync
+            // reply can still land during it and record its playlist id under
+            // that account. The id names the previous account's playlist, so
+            // drop it again before the new session's writes can use it.
+            player.saved_playlist_remotes.clear();
             // A fresh session is always saved, even if this run signed out
             // before re-authenticating; the signed-out note no longer applies.
             player.signed_out = false;

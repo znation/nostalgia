@@ -245,3 +245,46 @@ fn the_old_copy_removal_report_names_the_list_and_the_old_id() {
         "removing the replaced Apple Music copy \"p.1\" of saved playlist \"Mix\" failed: HTTP 500: the server is having a bad day"
     );
 }
+
+// The press-time clear runs before the browser flow, but the old session
+// stays stored while the flow waits, so a save started before the press can
+// still land during it and record its created playlist id. That id names the
+// previous account's playlist. The successful flow must drop it before any
+// append, rename, or delete under the new session can use it, exactly as it
+// drops browse rows a during-flow reply wrote back to the cache.
+#[test]
+fn a_save_reply_landing_during_the_sign_in_flow_cannot_leave_the_old_remote_id() {
+    let (mut player, _stub) = signed_in_player_showing_songs(StubTransport::returning(
+        crate::test_support::CREATED_PLAYLIST_BODY,
+    ));
+
+    // Start the save under the old account, but let its reply land only after
+    // the sign-in flow has begun waiting on the browser.
+    let _ = update(&mut player, Message::ToggleSaveList);
+    let _ = update(&mut player, Message::SaveListNameChanged("Mix".into()));
+    let task = update(&mut player, Message::SaveListSubmitted);
+    let synced =
+        futures::executor::block_on(task_output(task, "save list sync during the sign-in flow"));
+
+    let _ = update(&mut player, Message::SignInAgain);
+    assert!(player.sign_in_pending);
+    let _ = update(&mut player, synced);
+    assert_eq!(
+        player.saved_playlist_remotes.get("Mix").map(String::as_str),
+        Some("p.1"),
+        "the during-flow reply records the old account's playlist id"
+    );
+
+    // The flow succeeds as another account. Its success must not leave that
+    // id behind for an append, rename, or delete under the new session.
+    player
+        .apple_music_service
+        .seed_session("ey2.dev.ey", "ey2.user.ey")
+        .unwrap();
+    let _ = update(&mut player, Message::SignInAgainFinished(Ok(())));
+
+    assert!(
+        player.saved_playlist_remotes.is_empty(),
+        "a successful sign-in must drop a remote id a during-flow save recorded"
+    );
+}

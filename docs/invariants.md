@@ -5687,7 +5687,9 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   that lands after the new session is stored must not append, rename, or delete the previous
   account's playlist. The press keeps the cleared map, so a failed flow (which stores no fresh
   session) restores it; a successful flow leaves it cleared because the new session may name
-  another account. The local lists always stay and can be saved again.
+  another account, clearing it again because a save or resync reply that landed while the flow
+  waited ran under the previous session and may have recorded an id after the press-time clear.
+  The local lists always stay and can be saved again.
 - `delete_list_submitted` (the panel's `Delete` button) removes the saved list matching the
   trimmed typed name case-insensitively, exactly that entry in stored position, and persists via
   the shared persist sweep; it refuses like the save flow — an empty name shows `Type a name`, a
@@ -8453,7 +8455,8 @@ adopted; a finished `Sign in again` `Ok` clears the latch so a fresh session is 
 flow, because the flow can reach a different account. A failed reply restores the snapshot —
 no fresh session was stored, so the previous session still names the account those ids came
 from, and losing them would make the next save create duplicate remote playlists — while a
-successful reply drops it and keeps the map cleared for the new account. With no
+successful reply drops it and clears the map again, so an id a during-flow save reply recorded
+under the previous session cannot reach the new account's writes. With no
 session stored the row is not drawn, and a press while the panel is closed or a sign-in is
 pending changes no session and no latch. After the press, while the latch holds and no sign-in is
 pending, the panel draws a `Sign in again` row instead of `Sign out` (the two never draw
