@@ -569,9 +569,10 @@ clear: it stores the
 session the saved token names, so the cache belongs to the same account. A launch with
 `APPLE_MUSIC_DEVELOPER_TOKEN` unset or blank starts no flow and keeps the cache too.
 
-**Enforced by.** `crate::settings::cache::BrowseCache` in `src/settings/cache.rs` (the JSON map
-read/rewrite and the bounded regular-file read in `read_cache_file`, best-effort on both sides;
-the clear that drops the in-memory snapshot and publishes an empty guarded file under the
+**Enforced by.** `crate::settings::cache::BrowseCache` in `src/settings/cache/mod.rs` (the JSON map
+read/rewrite and the bounded regular-file read in `read_cache_file` in
+`src/settings/cache/read.rs`, best-effort on both sides;
+the clear in `src/settings/cache/clear.rs` that drops the in-memory snapshot and publishes an empty guarded file under the
 cache lock; and the clear-specific lock-failure report, which names the file and the rows an
 un-waited writer may restore;
 the owner-only tree build and the directory-privacy and foreign-symlink refusals in

@@ -1,3 +1,5 @@
+use super::lock::CACHE_LOCK_WAIT;
+use super::read::oversized_cache_error;
 use super::reports::{
     cache_clear_lock_failure_report, cache_lock_failure_report, cache_oversized_write_report,
     cache_read_failure_report, cache_serialize_failure_report, cache_write_failure_report,

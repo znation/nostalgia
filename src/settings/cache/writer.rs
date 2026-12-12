@@ -29,7 +29,8 @@ const WRITER_THREAD_NAME: &str = "nostalgia-browse-cache-writer";
 /// file intact, but a quit must not keep the process alive.
 const WRITER_CLOSE_WAIT: Duration = Duration::from_secs(5);
 
-/// The file write a job performs. Production passes [`super::write_atomically`];
+/// The file write a job performs. Production passes
+/// [`crate::settings::atomic_write::write_atomically`];
 /// a test injects one that blocks so it can prove the caller does not wait.
 pub(super) type CacheWrite = Box<dyn FnOnce(&Path, &str) -> io::Result<()> + Send>;
 
@@ -40,7 +41,7 @@ pub(super) enum Job {
     /// Publish one level's rows to the cache file.
     Write {
         level: String,
-        rows: Box<dyn super::CachedRows>,
+        rows: Box<dyn super::write::CachedRows>,
         write: CacheWrite,
     },
     /// Publish the empty file a sign-in clear leaves.
