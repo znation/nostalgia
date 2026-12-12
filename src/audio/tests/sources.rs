@@ -197,8 +197,9 @@ fn spectrum_bands_read_every_tone_in_a_mixed_window() {
         })
         .collect();
     let bars = spectrum_analyzer_bars(&both, 44_100);
-    // Bin 40's center (1008 Hz) sits about 0.74 window bins off the 1 kHz
-    // tone, so it reads about 0.39 of its 0.5 amplitude rather than 0.5.
+    // At 44.1 kHz a window bin is about 21.5 Hz, so bin 40's center (1008 Hz)
+    // sits about 0.37 window bins off the 1 kHz tone and reads about 0.39 of
+    // its 0.5 amplitude rather than 0.5.
     assert!(bars[40] > 0.35, "bin 40 must read the 1 kHz tone: {bars:?}");
     assert!(bars[66] > 0.45, "bin 66 must read the 8 kHz tone: {bars:?}");
     for (index, bar) in bars.iter().enumerate() {
