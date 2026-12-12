@@ -6096,12 +6096,16 @@ target, and the UI's report names the fetch, not the endpoint, so the URL is wha
 an album load's songs request from its albums request — with the URL `escape_debug`-escaped,
 matching the paging notices, because a followed `next` path is server-controlled.
 
-**Enforced by.** `UreqTransport::request` in `src/apple_music/rest/transport.rs` calls
+**Enforced by.** `UreqTransport::request` in `src/apple_music/rest/transport.rs` maps a send
+failure's `.call()` to
+`AppleMusicError::new(format!("the request to {} failed: {error}", url.escape_debug()))` before any
+response is read, then calls
 `crate::http::read_capped_body(response.body_mut(), MAX_RESPONSE_BYTES, true)`, which sets the wire
 limit and the decoded `take` and checks the decoded length; `request` maps the helper's
 `CappedBodyReadError::TooLong` to the cap message and `CappedBodyReadError::Io` to the read prefix
-before `String::from_utf8`. The shared sequence itself is pinned by `read_capped_body_accepts_up_to_cap_bytes`
-and `read_capped_body_refuses_a_body_one_byte_over_cap`, and the lossy-UTF-8 path is pinned by
+before `String::from_utf8`. The shared sequence itself is pinned by
+`read_capped_body_accepts_up_to_cap_bytes` and `read_capped_body_refuses_a_body_one_byte_over_cap`,
+and the lossy-UTF-8 path is pinned by
 `read_capped_body_replaces_invalid_utf8_in_a_text_response` (in `src/http.rs`). The POST verb —
 the create-playlist write (`HttpTransport::post`) — and the PATCH verb — the rename-playlist
 edit (`HttpTransport::patch`) — run through this same `request` body, so the signing headers,

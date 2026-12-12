@@ -153,11 +153,11 @@ fn page_error(error: AppleMusicError, page: usize) -> AppleMusicError {
 /// Names `page` in a pagination failure, so a request that fails while
 /// following a `next` link says which page it happened on.
 ///
-/// The first page is the query the UI already labels, so its message is
-/// returned unchanged and the report stays the bare cause. A later page is
-/// otherwise indistinguishable from the first in the report — the UI names the
-/// query, not the page — so the page number is appended only when it adds
-/// information.
+/// The first page is the query the UI already labels — and a send failure on
+/// it already names its own URL — so its message is returned unchanged. A
+/// later page is otherwise indistinguishable from the first in the report —
+/// the UI names the query, not the page — so the page number is appended only
+/// when it adds information.
 pub(super) fn page_context(message: &str, page: usize) -> String {
     if page == 1 {
         message.to_string()

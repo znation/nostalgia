@@ -37,10 +37,14 @@ pub trait HttpTransport: Send + Sync {
     /// # Errors
     ///
     /// Returns an [`AppleMusicError`] when the request fails — a transport
-    /// error, a non-success status, or a body that cannot be read. The message
-    /// is the bare cause (the HTTP status and Apple's detail, or the underlying
-    /// error); [`RestLibrary`](super::RestLibrary) passes it through unchanged and leaves the query
-    /// context to the UI, so the user-facing report names the query once.
+    /// error, a non-success status, or a body that cannot be read. A send
+    /// failure's message is `the request to <url> failed: <the underlying
+    /// error>`, the URL `escape_debug`-escaped because a followed `next` path
+    /// is server-controlled; a non-success status and a body-read failure keep
+    /// their bare cause (the HTTP status and Apple's detail, or the read
+    /// error). [`RestLibrary`](super::RestLibrary) passes every message through
+    /// unchanged and leaves the query's label to the UI, so the report names
+    /// the fetch once and, on a send failure, also the endpoint.
     fn get(&self, url: &str, session: &MusicKitSession) -> Result<String, AppleMusicError>;
 
     /// POSTs `body` (a JSON document) to `url` with `session`'s developer and
