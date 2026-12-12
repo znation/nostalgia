@@ -3,6 +3,7 @@
 //! streaming decode for open-ended bodies.
 
 use std::io::{self, Cursor, Read};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -36,6 +37,20 @@ pub(super) const PREVIEW_TIMEOUT: Duration = Duration::from_secs(30);
 /// command behind it. The bound matches [`PREVIEW_TIMEOUT`], the wait the
 /// finite preview download already puts on a whole response.
 pub(super) const STREAM_HEAD_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// The most stream head reads that may be in flight at once.
+///
+/// A head read still blocked at [`STREAM_HEAD_TIMEOUT`] cannot be cancelled:
+/// its helper thread stays in `Read` until the peer sends data or closes,
+/// holding the connection. A server that answers every streaming Play with
+/// headers and then silence would leave one such thread and connection behind
+/// per attempt, so the process would accumulate them without bound. The cap
+/// makes the next streaming Play fail with a named error instead of starting
+/// yet another thread; a slot is freed when an abandoned read finally ends.
+const MAX_STREAM_HEAD_READERS: usize = 16;
+
+/// The process-wide count of head-read helper threads that have not ended.
+static STREAM_HEAD_READERS: AtomicUsize = AtomicUsize::new(0);
 
 /// The largest preview body, in both wire and decoded bytes,
 /// [`fetch_audio_cached`]'s finite branch accepts.
@@ -352,12 +367,56 @@ pub(super) fn decode_streaming_audio_with_timeout(
 /// connection it holds, end when the peer sends data or closes, because a
 /// blocked read cannot be cancelled. The worker is free meanwhile, so a hung
 /// stream costs one idle thread instead of wedging every later command.
+///
+/// At most [`MAX_STREAM_HEAD_READERS`] reads may be outstanding, so a server
+/// that stalls repeated Plays cannot accumulate threads and connections
+/// forever; once the cap is spent, the next read is refused at once with an
+/// [`io::ErrorKind::WouldBlock`] error naming the limit.
 fn read_stream_head<R: Read + Send + 'static>(
     reader: BufferingReader<R>,
     timeout: Duration,
 ) -> io::Result<(BufferingReader<R>, Vec<u8>)> {
+    read_stream_head_with_cap(
+        reader,
+        timeout,
+        MAX_STREAM_HEAD_READERS,
+        &STREAM_HEAD_READERS,
+    )
+}
+
+/// Frees one [`STREAM_HEAD_READERS`] slot when its helper thread ends, whether
+/// it returns its result, fails, or unwinds. The spawn-failure path drops the
+/// closure before any thread runs, and this guard with it.
+struct StreamHeadSlot(&'static AtomicUsize);
+
+impl Drop for StreamHeadSlot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// [`read_stream_head`] with an injectable cap and counter, so a test can
+/// drive the refusal without leaving [`MAX_STREAM_HEAD_READERS`] threads
+/// blocked.
+fn read_stream_head_with_cap<R: Read + Send + 'static>(
+    reader: BufferingReader<R>,
+    timeout: Duration,
+    cap: usize,
+    active: &'static AtomicUsize,
+) -> io::Result<(BufferingReader<R>, Vec<u8>)> {
+    if active.fetch_add(1, Ordering::SeqCst) >= cap {
+        active.fetch_sub(1, Ordering::SeqCst);
+        return Err(io::Error::new(
+            io::ErrorKind::WouldBlock,
+            format!(
+                "all {cap} stream head reads are still stalled; refusing another until one ends"
+            ),
+        ));
+    }
+    let slot = StreamHeadSlot(active);
     let (sender, receiver) = std::sync::mpsc::channel();
     let work = Box::new(move || {
+        let _slot = slot;
         let mut reader = reader;
         let mut head = Vec::new();
         let mut chunk = [0u8; 1024];
@@ -501,9 +560,11 @@ fn decode_preview(url: &str, body: Arc<[u8]>) -> Result<DecodedPreview, AppleMus
 #[cfg(test)]
 mod tests {
     use std::io::{self, Read};
-    use std::time::Duration;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
 
-    use super::{MPEG_SYNC_SEARCH_BYTES, read_stream_head};
+    use super::{MPEG_SYNC_SEARCH_BYTES, read_stream_head, read_stream_head_with_cap};
     use crate::audio::buffering::BufferingReader;
 
     /// One scripted result of a [`ScriptedReader`] read.
@@ -634,5 +695,71 @@ mod tests {
 
         assert_eq!(error.kind(), io::ErrorKind::ConnectionReset);
         assert_eq!(error.to_string(), "connection reset by peer");
+    }
+
+    // A head read that misses its bound keeps its helper thread and connection
+    // until the peer sends or closes. Without a cap, a server that stalls one
+    // streaming Play after another would accumulate those threads without
+    // bound, so a later Play must be refused loudly rather than start another;
+    // once the stalled read ends, its slot must be reusable.
+    #[test]
+    fn read_stream_head_refuses_another_read_when_the_cap_is_spent_on_stalls() {
+        static ACTIVE: AtomicUsize = AtomicUsize::new(0);
+
+        struct BlockedReader(mpsc::Receiver<()>);
+
+        impl Read for BlockedReader {
+            fn read(&mut self, _buf: &mut [u8]) -> io::Result<usize> {
+                let _ = self.0.recv();
+                Ok(0)
+            }
+        }
+
+        let (release, blocked) = mpsc::channel();
+        let error = read_stream_head_with_cap(
+            BufferingReader::new(BlockedReader(blocked)),
+            Duration::from_millis(10),
+            1,
+            &ACTIVE,
+        )
+        .err()
+        .expect("a stalled head read must hit the bound");
+        assert_eq!(error.kind(), io::ErrorKind::TimedOut);
+
+        let (_second_release, second) = mpsc::channel();
+        let error = read_stream_head_with_cap(
+            BufferingReader::new(BlockedReader(second)),
+            Duration::from_secs(5),
+            1,
+            &ACTIVE,
+        )
+        .err()
+        .expect("a spent cap must refuse a new head read");
+        assert_eq!(error.kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(
+            error.to_string(),
+            "all 1 stream head reads are still stalled; refusing another until one ends"
+        );
+
+        release
+            .send(())
+            .expect("the stalled reader must still wait");
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while ACTIVE.load(Ordering::SeqCst) != 0 {
+            assert!(
+                Instant::now() < deadline,
+                "a released head read must free its slot"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+
+        let (_, head) = read_stream_head_with_cap(
+            BufferingReader::new(ScriptedReader::bytes(b"abc")),
+            Duration::from_secs(5),
+            1,
+            &ACTIVE,
+        )
+        .expect("a freed slot must admit the next head read");
+        assert_eq!(head, b"abc");
     }
 }

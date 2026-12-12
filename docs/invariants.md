@@ -7537,7 +7537,12 @@ first 4 KiB are read before the decoder opens and must arrive within `STREAM_HEA
 (30 s): that head read runs on a named helper thread because a blocking read has no deadline,
 and a read still blocked when the bound elapses is abandoned and reported as a failed play
 (`reading the stream from <url> failed: no audio data arrived within …`) instead of wedging the
-worker, which serves every later play, stop, and volume command. The adapter
+worker, which serves every later play, stop, and volume command. An abandoned read cannot be
+cancelled: its thread and connection live until the peer sends data or closes. So repeated stalled
+Plays cannot accumulate them without bound — at most `MAX_STREAM_HEAD_READERS` (16) head reads may
+be outstanding, and a Play that would start another while the cap is spent fails at once
+(`all 16 stream head reads are still stalled; refusing another until one ends`) instead of
+spawning a thread; a slot is freed when an abandoned read ends. The adapter
 retains at most `MAX_BUFFERED_STREAM_BYTES` (1 MiB) of the body: once a stream outgrows that, it
 drops the oldest already-consumed bytes and keeps the newest `RETAINED_STREAM_WINDOW_BYTES`
 (512 KiB) seekable, so a live body cannot grow the process without bound. It answers seeks only
@@ -7554,8 +7559,10 @@ response with a known length, a preview media type, or an unrecognizable shape p
 capped download exactly as before, from its first request.
 
 **Enforced by.** `audio::preview::fetch_audio_cached`, `streams_by_shape`, `decode_streaming_audio`,
-`decode_streaming_audio_with_timeout`, `read_stream_head`, and `stream_agent` in `src/audio/preview.rs` (the branch, the streaming decode with its
-frame-header gate and bounded head read, and the streaming agent), `audio::buffering::BufferingReader` in
+`decode_streaming_audio_with_timeout`, `read_stream_head`, `read_stream_head_with_cap`,
+`MAX_STREAM_HEAD_READERS`, and `stream_agent` in `src/audio/preview.rs` (the branch, the streaming
+decode with its frame-header gate, the bounded head read and its outstanding-read cap, and the
+streaming agent), `audio::buffering::BufferingReader` in
 `src/audio/buffering.rs` (the forward-buffering `Read + Seek` adapter), and the `FetchedAudio`
 append arms in `audio::player::rodio_player::RodioPlayer` in `src/audio/player/rodio_player.rs`,
 whose format and length cells are overwritten by every append in either arm.
@@ -7573,6 +7580,7 @@ whose format and length cells are overwritten by every append in either arm.
 - `read_stream_head_returns_a_short_stream_at_eof` (in `src/audio/preview.rs`)
 - `read_stream_head_retries_an_interrupted_read` (in `src/audio/preview.rs`)
 - `read_stream_head_propagates_a_mid_read_error` (in `src/audio/preview.rs`)
+- `read_stream_head_refuses_another_read_when_the_cap_is_spent_on_stalls` (in `src/audio/preview.rs`)
 - `a_read_serves_new_bytes_and_then_the_buffer_without_rereading` (in `src/audio/buffering.rs`)
 - `a_seek_into_the_read_bytes_rereads_from_the_buffer` (in `src/audio/buffering.rs`)
 - `a_seek_past_the_read_bytes_is_refused_without_reading_the_source` (in `src/audio/buffering.rs`)
@@ -7586,6 +7594,10 @@ Updated 2026-12-11 by the robustness role: the streaming body's head read had no
 server that sent the streaming headers and then stalled before its first audio byte blocked the
 audio worker forever; the head read now runs on a helper thread under `STREAM_HEAD_TIMEOUT` and
 reports a failed play instead.
+Updated 2026-12-12 by the robustness role: a stalled head read is abandoned but cannot be
+cancelled, so repeated stalled Plays each left a blocked thread and connection behind; outstanding
+head reads are now capped at 16, and the next streaming Play is refused with a named failure until
+one ends.
 
 ## Preview preload
 

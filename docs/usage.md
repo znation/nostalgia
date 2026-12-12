@@ -493,7 +493,10 @@ with an open-ended mp3 stream — an internet radio stream — plays as it downl
 closes it: the seek bar stays empty and the status row reports no length or format for it, since a
 live stream has no end to measure, while the visualizer keeps following the audio. A stream that
 sends its response headers and then no audio data for 30 seconds fails the play with a stderr
-report naming the stream URL, rather than leaving the player waiting on it. A blank box keeps the
+report naming the stream URL, rather than leaving the player waiting on it. That abandoned read
+keeps its connection until the server sends or closes; once 16 stalled stream reads are still
+waiting, a further streaming play is refused at once with a stderr report naming the limit instead
+of starting another, and plays normally again once one of the stalled reads ends. A blank box keeps the
 panel open with an inline `Type a URL` note and calls nothing, and a non-`https` URL keeps it open
 with the same wording the preview validation reports (typing clears the note, and the failure is
 also logged to stderr); neither a blank nor a refused submit changes the remembered URL, and a
