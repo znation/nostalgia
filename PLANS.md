@@ -116,6 +116,84 @@ behavior.
 opener, a bulk append core and reply handler, test updates, and docs — a few hundred changed
 lines including tests.
 
+### Clear every saved stream bookmark from the command line with `--clear-bookmarks` (planned 2026-12-12 by the plan role)
+
+**Goal.** The BOOKMARKS panel's `Clear all` button empties the settings-backed stream bookmark
+list, but no remote command reaches that bulk action: `--bookmarks` toggles the panel and
+`--delete-bookmark <url>` removes one URL. Add no-argument `--clear-bookmarks` (wire name
+`clear-bookmarks`) that empties `WinampPlayer::bookmarks` without opening the panel and without
+requiring it to be open — unlike the panel button. The panel's open or closed flag, the Play URL
+panel and its box, the remembered last-played URL, playback, volume, selection, view, window, and
+every other setting stay untouched. An already-empty list is a no-op that still exits 0; the next
+settings write carries no `bookmark=` rows, and a cleared URL can be saved again. No new setting,
+key binding, panel state, or persisted field is added.
+
+**Approach.**
+
+- `src/ui/handlers/bookmarks.rs`: extract the `player.bookmarks.clear()` step into a private
+  `clear_saved_bookmarks(player)` helper; `clear_bookmarks` keeps its `bookmarks_open` guard and
+  calls it. Add `pub(in crate::ui) fn clear_bookmarks_remote(player: &mut WinampPlayer) ->
+  Task<Message>` that calls the same helper and returns `Task::none()`, never reading or writing
+  `bookmarks_open`. Leave `remove_bookmark` and `delete_bookmark` unchanged.
+- `src/ui/message.rs`: add `ClearBookmarksRemote` beside `ClearBookmarks`, documented as the
+  remote clear that works with the panel open or closed and leaves every panel field alone.
+- `src/ui/mod.rs`: dispatch `Message::ClearBookmarksRemote` to
+  `handlers::bookmarks::clear_bookmarks_remote(player)`.
+- `src/ipc/protocol/mod.rs`: add `Command::ClearBookmarks` after `DeleteBookmark`.
+  `src/ipc/protocol/line.rs` renders `clear-bookmarks`; `src/ipc/protocol/parse.rs` accepts the
+  bare word beside `bookmarks`; `src/ipc/protocol/dispatch.rs` maps it to
+  `Message::ClearBookmarksRemote`.
+- `src/cli/parse.rs`: map `--clear-bookmarks` directly to
+  `CliAction::Remote(Command::ClearBookmarks)` beside `--bookmarks`, so no `CliAction` variant or
+  `src/main.rs` arm is needed. `src/cli/help.rs` adds `--clear-bookmarks` to the remote block
+  beside `--bookmarks`.
+- Tests. `src/ipc/tests.rs` adds `Command::ClearBookmarks` to
+  `every_command_parses_back_from_its_wire_line` and its mapping assertion to
+  `each_command_maps_to_its_player_message` (asserting `Message::ClearBookmarksRemote`), adds
+  `"clear-bookmarks now"` to `an_unknown_or_malformed_line_is_refused`, and adds
+  `"ok clear-bookmarks\n"` to `an_accepted_reply_is_not_a_refusal`. `src/cli/tests.rs` adds
+  `run(&["--clear-bookmarks"]) == CliAction::Remote(Command::ClearBookmarks)` to
+  `remote_flags_parse_to_their_commands` and `["--clear-bookmarks", "extra"]` to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`; the existing parser/help and
+  README inventory tests cover the new spellings. `src/ui/tests/bookmarks_tests.rs` adds
+  `remote_clear_empties_the_list_with_the_panel_closed` (three saved URLs, panel closed, dispatch
+  `Message::ClearBookmarksRemote`, then assert the list is empty and the panel stays closed and
+  that the next `Message::ToggleTimeDisplay` save has no bookmarks),
+  `remote_clear_keeps_an_open_panel_open_and_leaves_play_url_alone` (open the BOOKMARKS and Play
+  URL panels with a typed box and a remembered last URL, dispatch the remote clear, and assert
+  every panel flag, the box, and the last URL are unchanged while only the list emptied), and
+  `remote_clear_on_an_empty_list_changes_nothing`.
+- Docs. `README.md` and `docs/usage.md`'s remote flag runs add `--clear-bookmarks`;
+  `docs/usage.md`'s BOOKMARKS panel paragraph and remote-control prose say it empties the whole
+  saved list without opening or needing the panel and leaves the panel, Play URL, and playback
+  untouched; `docs/invariants.md` `## Stream bookmarks` adds a `clear_bookmarks_remote` bullet
+  (Enforced by and Pinned by entries) and `## Command line` names the command and its
+  `Message::ClearBookmarksRemote` mapping.
+
+**Files touched.** `src/ui/handlers/bookmarks.rs`, `src/ui/message.rs`, `src/ui/mod.rs`,
+`src/ipc/protocol/{mod,line,parse,dispatch}.rs`, `src/cli/{parse,help}.rs`, `src/ipc/tests.rs`,
+`src/cli/tests.rs`, `src/ui/tests/bookmarks_tests.rs`, `README.md`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With a running player holding three saved bookmarks and the BOOKMARKS panel closed,
+  `nostalgia --clear-bookmarks` exits 0; the saved list is empty, the panel stays closed, and
+  after the next settings write and a relaunch the settings file has no `bookmark=` row for any of
+  the cleared URLs.
+- The same command with the BOOKMARKS panel open leaves it open reading `No bookmarks`, with the
+  Play URL panel and box and the remembered last-played URL unchanged; playback, volume,
+  selection, view, window, and every other saved setting are unchanged.
+- On an already-empty list, `--clear-bookmarks` exits 0 and changes nothing.
+  `nostalgia --clear-bookmarks extra` reports `extra` as an unexpected argument after
+  `--clear-bookmarks` and exits 2.
+- `nostalgia --help` lists `--clear-bookmarks`; `README.md` and `docs/usage.md` name it; `make
+  check` passes.
+
+**Size.** One command variant with its line, parse, and message arms, one direct CLI flag arm and
+help line, one handler that clears the list, three focused UI tests, and the doc updates — a few
+dozen changed lines.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
