@@ -1223,6 +1223,7 @@ changed table is a new subscription.
 - `message_for_maps_l_to_the_library_panel` (in `src/ui/shortcuts/tests.rs`)
 - `a_saved_library_panel_chord_replaces_l` (in `src/ui/shortcuts/tests.rs`)
 - `a_saved_chord_replaces_its_actions_default` (in `src/ui/shortcuts/tests.rs`)
+- `every_configurable_default_chord_publishes_its_action` (in `src/ui/shortcuts/tests.rs`)
 - `the_keymap_reaches_the_saved_snapshot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `saved_keymap_is_restored_on_boot` (in `src/ui/tests/toggle_persist_tests.rs`)
 - `toggle_preferences_seeds_the_first_key_action_and_an_empty_box` (in `src/ui/tests/preferences_tests.rs`)

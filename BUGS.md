@@ -20,6 +20,30 @@ window occupies y 0..115, the equalizer y 116..231, and the playlist y 232..347.
 All eight entries from that pass are in Fixed, so this preamble describes no entry
 now open here.
 
+### Rebinding a configurable action leaves its old Shift+letter chord working (found by the improve role 2026-12-11)
+
+**Symptom.** After a `key-<action>` row moves or unbinds a letter action —
+say `key-next=j` — pressing Shift with the action's old letter (Shift+B for
+Next) still runs it. The Configurable keymap guarantee in
+`docs/invariants.md` says that once an action is moved its old default chord
+publishes nothing, and the classic table deliberately treats Shift plus a
+letter as the same binding (`Shift+Z` steps back like `Z`). The same leak hits
+named-key defaults the classic table also accepts with Shift, such as
+Ctrl+Shift+Up after `key-move-browse-selection-up=ctrl+k`.
+
+**Reproduce.** Put `key-next=j` in the settings file, launch, and press
+Shift+B: the next track plays instead of nothing. The Preferences key row's
+`Set` produces the same saved row, so the panel route reproduces it too.
+
+**Suspected cause.** `shortcuts::suppresses_default` compares an action's
+saved-override state against each default chord with exact modifiers, but
+`classic_message_for`'s letter and named-key arms allow Shift (and the Ctrl
+block allows it too). The unshifted default is suppressed while its shifted
+form falls through to the classic table. Fix the suppression comparison to
+honor the classic table's Shift tolerance, skipping the case where the
+override itself is the shifted chord, and pin one letter action and one
+named-key action with tests.
+
 ### the stage self-check finding "the change's own RISK or VERIFIED declares it "incomplete": make the failing tests pass, or revert the change, before i…" was not closed by the fix-up turn and re-fires each run (filed by tumwater 2026-12-11)
 
 **Progress 2026-12-11 by director:** explained and reproduced outside this repository, and no change in the nostalgia tree can clear it. The detector is tumwater's `declaredRedPhrase` in `src/stage/stage-declared-red.ts`; its `DECLARING_FORM` regex matches a bare `\bincomplete\b` (case-insensitively, alongside `\bnot complete\b`, `\bnot suite-green\b`, and the red-suite forms). `test/stage-declared-red.test.ts` covers the true declarations but has no case for "incomplete" used descriptively, so the false positive is unpinned.

@@ -1306,6 +1306,86 @@ fn message_for_maps_numpad_arrows_like_the_arrow_keys() {
     assert!(matches!(message_for(up), Some(Message::VolumeUp)));
 }
 
+/// The iced key a keysym names, so a settings-keymap default chord can be
+/// fed to the shortcut mapper. Mirrors the named-key vocabulary
+/// [`named_matches`] accepts; the match is deliberately total over that list.
+fn key_for_chord(chord: KeyChord) -> Key {
+    match chord.key {
+        ChordKey::Character(character) => Key::Character(character.to_string().into()),
+        ChordKey::Named(name) => Key::Named(match name {
+            "enter" => key::Named::Enter,
+            "backspace" => key::Named::Backspace,
+            "delete" => key::Named::Delete,
+            "home" => key::Named::Home,
+            "end" => key::Named::End,
+            "pageup" => key::Named::PageUp,
+            "pagedown" => key::Named::PageDown,
+            "up" => key::Named::ArrowUp,
+            "down" => key::Named::ArrowDown,
+            "left" => key::Named::ArrowLeft,
+            "right" => key::Named::ArrowRight,
+            "f1" => key::Named::F1,
+            "f2" => key::Named::F2,
+            "f3" => key::Named::F3,
+            "f4" => key::Named::F4,
+            "f5" => key::Named::F5,
+            "f6" => key::Named::F6,
+            "f7" => key::Named::F7,
+            "f8" => key::Named::F8,
+            "f9" => key::Named::F9,
+            "f10" => key::Named::F10,
+            "f11" => key::Named::F11,
+            "f12" => key::Named::F12,
+            other => panic!("the shortcut mapper has no key named {other:?}"),
+        }),
+    }
+}
+
+/// The modifier set a keysym's chord requires.
+fn modifiers_for_chord(chord: KeyChord) -> Modifiers {
+    let mut modifiers = Modifiers::NONE;
+    if chord.control {
+        modifiers |= Modifiers::CTRL;
+    }
+    if chord.shift {
+        modifiers |= Modifiers::SHIFT;
+    }
+    if chord.alt {
+        modifiers |= Modifiers::ALT;
+    }
+    if chord.logo {
+        modifiers |= Modifiers::LOGO;
+    }
+    modifiers
+}
+
+/// Every action the key editor offers must actually work: its name must have a
+/// message, and each default chord it advertises must resolve back to that
+/// action through the shortcut mapper. A new `ACTIONS` entry with no
+/// `action_message` arm — or a default the mapper does not match, say because
+/// of a wrong Shift bit — would otherwise leave the panel accepting a chord
+/// that publishes nothing when pressed.
+#[test]
+fn every_configurable_default_chord_publishes_its_action() {
+    for definition in ACTIONS {
+        assert!(
+            action_message(definition.name).is_some(),
+            "{} has no message",
+            definition.name
+        );
+        for chord in definition.defaults {
+            let key = key_for_chord(*chord);
+            let modifiers = modifiers_for_chord(*chord);
+            assert_eq!(
+                bound_action(&Keymap::default(), &key, modifiers),
+                Some(definition.name),
+                "{}'s default {chord} does not resolve to it",
+                definition.name
+            );
+        }
+    }
+}
+
 #[test]
 fn message_for_ignores_unbound_keys_and_non_press_events() {
     // An unbound character and an unbound named key both map to nothing.
