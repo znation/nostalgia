@@ -122,6 +122,144 @@ it sends no Apple Music request" with the mirrored case — signed in and the li
   sends no Apple Music request; they describe the mirrored append, its failure report, and the
   signed-out/unmirrored no-request case.
 
+### Rename a mirrored list, part 1/2: Apple Music REST rename a library playlist (planned 2026-12-11 by the plan role)
+
+**Goal.** The REST client and service can rename a signed-in user's Apple Music library playlist by
+its recorded id. This part changes no UI: a caller holding a session and a playlist id gets
+`Ok(())` when the edit request succeeds and a classified `AppleMusicError` when it does not, and
+the request is never retried. It is the seam the next part's saved-list rename uses.
+
+**Approach.**
+
+- `src/apple_music/rest/wire.rs`: add `pub(super) fn rename_playlist_body(name: &str) -> String`
+  returning `serde_json::json!({ "attributes": { "name": name } }).to_string()` — the edit-library-playlist
+  endpoint's body. `serde_json` escapes the name, so a quote, backslash, newline, or other control
+  character in the box cannot make invalid JSON or add another attribute. Update the module doc
+  that calls the create body "the one request body the client builds" so it names every write, not
+  just create.
+- `src/apple_music/rest/transport.rs`: add `fn patch(&self, url: &str, body: &str, session:
+  &MusicKitSession) -> Result<String, AppleMusicError>` to `HttpTransport` beside
+  `post`/`delete`, with the same signing headers, `Content-Type: application/json`, response cap,
+  and status classification, and no retry. Add `Verb::Patch(&'a str)` and its arm to
+  `UreqTransport::request`, calling `self.agent.patch(url)` with the same per-request timeout build
+  and the same header chain `Verb::Post` uses, so response handling stays in one place.
+- Implement the new trait method on the five test stubs: `StubTransport` in
+  `src/test_support/transport.rs` (record `(url, body, session)` in a `patches` list with a
+  `patches()` accessor beside `posts()`), `DeadlineRecordingTransport` in
+  `src/apple_music/rest/tests/paging.rs`, `OverlapTransport` and `BoundedTransport` in
+  `src/apple_music/tests/browse_rest.rs`, and `StalledTransport` in
+  `src/ui/tests/save_list_tests.rs`, each returning its canned/default reply so the suite still
+  compiles.
+- `src/apple_music/rest.rs`: add `pub fn rename_playlist(&self, session: &MusicKitSession,
+  playlist_id: &str, name: &str) -> Result<(), AppleMusicError>`. It PATCHes
+  `{API_BASE}/me/library/playlists/{encode_path_segment(playlist_id)}` with
+  `rename_playlist_body(name)` and ignores the reply body, like `delete_playlist`. Document the
+  endpoint, that a 401/403 reply is `Auth` and a 429 `Throttled`, and that the request is never
+  retried.
+- `src/apple_music.rs`: add `pub async fn rename_playlist(&self, playlist_id: &str, name: &str) ->
+  Result<(), AppleMusicError>` beside `create_playlist`/`delete_playlist`: return the same
+  no-session `Auth` error when `self.session()` is `None`, clone the rest handle and arguments, and
+  run `RestLibrary::rename_playlist` through `threads::off_thread`.
+- Tests. `src/apple_music/rest/tests/library.rs`: `rename_playlist_body_carries_only_the_name_attribute`
+  (parses the body and checks the exact value for a name carrying a quote and a newline);
+  `rename_playlist_patches_the_encoded_library_playlist_endpoint` (one stub PATCH, the
+  percent-encoded id in the path, the parsed name in the body, an empty reply maps to `Ok(())`);
+  `rename_playlist_reports_an_auth_failure_without_retrying`;
+  `rename_playlist_surfaces_a_transport_failure_verbatim`. `src/apple_music/tests/browse_rest.rs`:
+  `rename_playlist_patches_through_the_rest_library_when_signed_in` and
+  `rename_playlist_without_a_session_is_an_auth_error_and_issues_no_request`, mirroring the
+  create/delete pairs beside them.
+- `docs/invariants.md` `## REST transport`: extend the paragraph that names the POST verb as the
+  create-playlist write so it also names the PATCH verb and the rename request, and add the new
+  transport test names to `**Pinned by.**` where the POST pins sit.
+
+**Files touched.** `src/apple_music/rest/wire.rs`, `src/apple_music/rest/transport.rs`,
+`src/apple_music/rest.rs`, `src/apple_music.rs`, `src/test_support/transport.rs`,
+`src/apple_music/rest/tests/paging.rs`, `src/apple_music/tests/browse_rest.rs`,
+`src/ui/tests/save_list_tests.rs`, `src/apple_music/rest/tests/library.rs`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With a stored session, renaming playlist `a/b c?d#e` to `Drive "Mix"\nTwo` sends exactly one
+  PATCH to `https://api.music.apple.com/v1/me/library/playlists/a%2Fb%20c%3Fd%23e` with
+  `Content-Type: application/json`; the parsed body is exactly
+  `{"attributes":{"name":"Drive \"Mix\"\nTwo"}}`, and an empty reply returns `Ok(())`.
+- A 401 or 403 reply is the `Auth` kind, a 429 the `Throttled` kind, and any other failure surfaces
+  with the transport's message unchanged; each case sends exactly one request.
+- With no stored session the service returns the `Auth` kind without issuing a request.
+- `make check` passes.
+
+### Rename a mirrored list, part 2/2: Rename a mirrored saved list's Apple Music playlist (planned 2026-12-11 by the plan role; "requires part 1/2 landed")
+
+**Goal.** Renaming a saved list is local only, so a mirrored list keeps its old name in Apple
+Music. After this change, when the player is signed in and the renamed list has a recorded remote
+id, a successful local rename also renames that Apple Music playlist to the new name; signed out,
+unmirrored, refused, and unchanged renames stay local and send nothing. The local rename and panel
+close happen before the request, and a failed request never rolls them back.
+
+**Approach.**
+
+- `src/ui/message.rs`: add `SavedListRenamed { name: String, result:
+  Result<(), crate::apple_music::AppleMusicError> }` beside `SaveListOldCopyRemoved`. Document it
+  as the settled background rename of the saved list `name`'s Apple Music copy; the local rename
+  already happened, success changes no state, and a failure is logged. It carries no epoch because
+  no state is applied.
+- `src/ui/handlers/save_list.rs`: in `rename_list_submitted`, after the target is resolved and
+  before the remote-id map entry moves, capture the new name, the old stored name, and the remote
+  id recorded under the old name. Keep the existing local mutations (entry, remote map, pending
+  resolution, row, panel close) in the same order. Return a task only when the new name differs
+  exactly from the target's stored name, `player.apple_music_service.session().is_some()`, and a
+  remote id was captured; otherwise return `Task::none()`. Add `pub(in crate::ui) fn
+  rename_remote(service: &AppleMusicService, name: String, playlist_id: String, new_name: String)
+  -> Task<Message>` that calls `AppleMusicService::rename_playlist` and maps the outcome onto
+  `SavedListRenamed`, `pub(in crate::ui) fn saved_list_renamed(name: &str, result:
+  Result<(), AppleMusicError>) -> Task<Message>` that logs `rename_failure_report` on `Err` and
+  schedules nothing either way, and `pub(in crate::ui) fn rename_failure_report(name: &str, err:
+  &AppleMusicError) -> String` returning
+  `format!("renaming the Apple Music copy of saved playlist {name:?} failed: {err}")`.
+- `src/ui/mod.rs`: route `Message::SavedListRenamed` to
+  `handlers::save_list::saved_list_renamed` beside the other save-list sync arms.
+- Tests in `src/ui/tests/save_list_tests.rs`, using the existing `signed_in_player_with` and the
+  shared `StubTransport`: `a_signed_in_rename_of_a_mirrored_list_patches_the_remote_playlist`
+  seeds `saved_playlist_remotes` under the stored name, opens and submits the rename (through
+  `RenameSelectedSavedList` and `RenameListSubmitted`), and asserts the local list and its
+  remote-map entry carry the new name, the panel is closed, the returned task yields one
+  `SavedListRenamed`, exactly one PATCH to the recorded id's endpoint with the new name, and
+  applying the message schedules no work. `a_rename_to_the_same_name_sends_no_request`,
+  `a_rename_of_an_unmirrored_or_signed_out_list_sends_no_request`, and
+  `a_refused_rename_sends_no_request` cover the unchanged name, the unmirrored and signed-out
+  cases, and a taken/blank name, each leaving the remote map and request log untouched.
+  `rename_failure_report_names_the_list_and_cause` pins the exact report shape. A failed rename
+  reply is applied with the local rename intact and logs the report.
+- `docs/usage.md`: in the `RENAME LIST` paragraph, replace "Renaming is local: it sends nothing to
+  Apple Music, so a playlist previously mirrored to the library keeps its old name there" with the
+  mirrored case — signed in and the list has an Apple Music copy, the same rename also renames
+  that playlist, without creating a second playlist or moving its songs; a failure is logged and
+  keeps the old remote name while the local rename stands; signed out or never mirrored sends
+  nothing. `docs/invariants.md` `## Saved playlists`: extend the rename guarantee and its
+  `**Enforced by.**`/`**Pinned by.**` lists to name `rename_playlist`, `rename_remote`,
+  `saved_list_renamed`, `rename_failure_report`, and the new tests, keeping the local rename's
+  no-rollback and no-fetch guarantees explicit.
+
+**Files touched.** `src/ui/message.rs`, `src/ui/handlers/save_list.rs`, `src/ui/mod.rs`,
+`src/ui/tests/save_list_tests.rs`, `docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With a signed-in player and a saved list whose stored name has a recorded remote id, renaming it
+  to a new name renames the local entry and moves the remote id to the new name exactly as today,
+  closes the panel, and sends exactly one PATCH to that id's encoded `me/library/playlists/<id>`
+  endpoint whose body carries the new name; the returned `SavedListRenamed` schedules no further
+  work.
+- A failed PATCH leaves the local rename, the moved remote id, and the closed panel unchanged and
+  prints `renaming the Apple Music copy of saved playlist "<name>" failed: <cause>` to stderr;
+  applying the message changes no state.
+- Renaming to the identical stored name, a refused rename (blank, colon, line break, or a name
+  another list carries), a signed-out rename, and a rename of an unmirrored list each send no
+  request and leave the remote map and request log untouched.
+- `make check` passes, and `docs/usage.md` plus `docs/invariants.md` describe the mirrored rename
+  and its failure rule.
+
 ## Done
 
 ### Share one song-grouping module between the Genres and Years lists (planned 2026-10-29 by the plan role) — done 2026-12-11 by the feature role
