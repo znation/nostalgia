@@ -5,6 +5,63 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Open and close the Bookmarks panel with a configurable `bookmarks` key action (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** Every other transient panel has a direct keyboard chord or a configurable action —
+Preferences (Ctrl+P), Play URL (Ctrl+L), Save list (Ctrl+S), Jump to time (Ctrl+J), Jump to file
+(J), About (Ctrl+F1), File info (Alt+3), and the visualization window (Ctrl+Shift+E) — but the
+BOOKMARKS panel opens only through the OPTIONS menu's `Bookmarks...` row. Add a configurable
+`bookmarks` action, bound by default to Ctrl+D, that publishes the existing
+`Message::ToggleBookmarks`, so the panel opens and closes exactly as that row does: opening closes
+any other transient panel and restores a shaded window first, closing only clears the flag, and
+nothing is persisted. Ctrl+D is Nostalgia's own binding (not a Winamp one); Ctrl+B stays Last
+Track. No new message, handler, setting, or persisted state is added.
+
+**Approach.**
+
+- `src/settings/keymap.rs`: add an `ActionDef { name: "bookmarks", defaults: &[controlled(
+  character('d'))] }` to `ACTIONS`, beside the other panel actions (after `save-list`). The
+  existing `Keymap::set` validation then accepts `key-bookmarks=<keysym>` rows, and
+  `binding_text` renders an untouched binding as `ctrl+d (default)`.
+- `src/ui/shortcuts.rs`: in `action_message`, map `"bookmarks"` to `Some(Message::ToggleBookmarks)`.
+  Extend the module and `shortcut` doc comments' lists of player Control chords with Ctrl+D, and
+  note it is Nostalgia's own panel binding like L.
+- Tests. `src/ui/shortcuts/tests.rs`: `message_for_maps_ctrl_d_to_the_bookmarks_panel` asserts
+  Ctrl+D with the default keymap publishes `Message::ToggleBookmarks` (with both `d` and `D`),
+  while Ctrl+Shift+D, Alt+D, and Logo+D stay unbound; `a_saved_bookmarks_chord_replaces_ctrl_d`
+  saves `keymap.set("bookmarks", "ctrl+shift+k")`, asserts Ctrl+Shift+K publishes
+  `Message::ToggleBookmarks` and Ctrl+D now publishes nothing, then unbinds with
+  `set("bookmarks", "")` and asserts both are unbound. `src/settings/keymap.rs`: extend
+  `binding_text_names_a_saved_chord_an_unbind_and_the_classic_default` with
+  `binding_text("bookmarks") == "ctrl+d (default)"`. `src/ui/tests/preferences_tests.rs`:
+  `bookmarks_is_pickable_and_seeds_its_default_binding` dispatches
+  `Message::PreferencesKeyActionPicked("bookmarks")` and asserts the action is selected and
+  `binding_text` reads `ctrl+d (default)`.
+- Docs. `docs/usage.md`: the classic-keys paragraph gains Ctrl+D opening and closing the
+  Bookmarks panel exactly like the OPTIONS `Bookmarks...` row, restoring a shaded window first
+  (Nostalgia's own binding), and the `## Stream bookmarks` paragraph names the same chord and the
+  configurable `bookmarks` action. `docs/invariants.md`: `## Keyboard bindings` adds `bookmarks`
+  to the action list (default Ctrl+D); `## Stream bookmarks` records that the action publishes the
+  same message as the OPTIONS row and adds the new shortcut tests under **Pinned by**;
+  `## Search focus` adds Ctrl+D to the player's own Control chords.
+
+**Files touched.** `src/settings/keymap.rs`, `src/ui/shortcuts.rs`,
+`src/ui/shortcuts/tests.rs`, `src/ui/tests/preferences_tests.rs`, `docs/usage.md`,
+`docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With the default keymap, Ctrl+D opens the BOOKMARKS panel through the same handler as the
+  OPTIONS `Bookmarks...` row: closing any other transient panel, restoring a shaded window first,
+  and leaving every setting, playback, and saved bookmark unchanged; a second Ctrl+D closes it.
+  Ctrl+B still plays the showing list's last song, and Ctrl+Shift+D is still unbound.
+- A saved `key-bookmarks=ctrl+shift+k` row (or the Preferences key row choosing `bookmarks` and
+  setting it) moves the action: Ctrl+Shift+K toggles the panel, Ctrl+D publishes nothing, and an
+  empty value unbinds it; the Preferences pick list lists `bookmarks` and its `Current:` line
+  reads `ctrl+d (default)` until moved.
+- `docs/usage.md` names the chord and its own-binding status, the invariants list the action and
+  the new tests, and `make check` passes.
+
 ### Remote control: toggle the Bookmarks panel with `--bookmarks` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** The stream bookmarks' BOOKMARKS panel, opened by the OPTIONS menu's `Bookmarks...` row,

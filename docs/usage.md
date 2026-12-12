@@ -397,7 +397,9 @@ plays that URL through the same Play URL route a typed URL takes: a successful p
 panels and becomes the remembered last URL, while a refused URL leaves the Play URL panel open
 with the same inline report. Each row's `Delete` removes only that URL and keeps the panel open
 with the other rows in order; an empty list reads `No bookmarks`; and `Close`, a click on the
-backdrop, or Escape closes it. The panel is not saved, so a relaunch does not reopen it.
+backdrop, or Escape closes it. Ctrl+D closes and opens the panel like the OPTIONS row (the
+configurable `bookmarks` action; Nostalgia's own binding). The panel is not saved, so a relaunch
+does not reopen it.
 The OPTIONS menu's `Preferences...` row
 (between `Bookmarks...` and `File info`) opens a transient `PREFERENCES` panel with five saved
 settings. Its `Fade out (seconds):` box holds the saved fade-out length (two seconds until you
@@ -540,7 +542,9 @@ bar's shade button. Ctrl+P opens and closes the Preferences panel exactly like t
 menu's `Preferences...` row, restoring a shaded window first. Ctrl+L opens and closes the Play
 URL panel exactly like the OPTIONS menu's `Play URL...` row, restoring a shaded window first.
 Ctrl+S opens and closes the Save list naming panel exactly like the browse row's `Save list`
-button, restoring a shaded window first.
+button, restoring a shaded window first. Ctrl+D opens and closes the Bookmarks panel exactly like
+the OPTIONS menu's `Bookmarks...` row, restoring a shaded window first; it is the configurable
+`bookmarks` action, Nostalgia's own binding (Winamp has none), and Ctrl+B stays Last Track.
 Ctrl+Shift+E opens and closes the separate visualization window exactly like the OPTIONS menu's
 `Visualization window: Shown/Hidden` row. Delete removes the selected song row from the showing songs list, like
 Winamp's playlist editor's Remove selected: a no-op with no selection or on any list the shared
@@ -716,7 +720,7 @@ through `key-<action>=<keysym>` lines in the same file, or through the Preferenc
 row, which writes the same lines:
 the action names follow the classic keys — `next`, `previous`, `play`, `pause`, `stop`, `fade-out`,
 `repeat`, `shuffle`, `always-on-top`, `time-display`, `equalizer-panel`, `library-panel`, `preferences`, `jump-file`,
-`play-url`, `save-list`,
+`play-url`, `save-list`, `bookmarks`,
 `visualization-window`,
 `open-selected`, `open-browse-context`, `back`, `remove-selected`, `scroll-top`, `scroll-bottom`, `scroll-page-down`,
 `scroll-page-up`, `reload-library`, `volume-up`, `volume-down`, `balance-left`, `balance-right`, `seek-backward`, `seek-forward`,

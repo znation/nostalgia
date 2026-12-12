@@ -1041,6 +1041,62 @@ fn message_for_maps_ctrl_s_to_save_list() {
 }
 
 #[test]
+fn message_for_maps_ctrl_d_to_the_bookmarks_panel() {
+    for character in ["d", "D"] {
+        assert_maps!(
+            Key::Character(character.into()),
+            Modifiers::CTRL => Message::ToggleBookmarks
+        );
+    }
+    for modifiers in [
+        Modifiers::NONE,
+        Modifiers::SHIFT,
+        Modifiers::ALT,
+        Modifiers::LOGO,
+        Modifiers::CTRL | Modifiers::SHIFT,
+        Modifiers::CTRL | Modifiers::ALT,
+        Modifiers::CTRL | Modifiers::LOGO,
+    ] {
+        assert_unbound!(Key::Character("d".into()), modifiers);
+    }
+}
+
+#[test]
+fn a_saved_bookmarks_chord_replaces_ctrl_d() {
+    let mut keymap = Keymap::default();
+    assert!(keymap.set("bookmarks", "ctrl+shift+k").is_ok());
+    assert!(matches!(
+        message_for_with(
+            &keymap,
+            key_pressed(
+                Key::Character("k".into()),
+                Modifiers::CTRL | Modifiers::SHIFT
+            )
+        ),
+        Some(Message::ToggleBookmarks)
+    ));
+    assert!(
+        message_for_with(
+            &keymap,
+            key_pressed(Key::Character("d".into()), Modifiers::CTRL)
+        )
+        .is_none(),
+        "Ctrl+D must stop answering after the move"
+    );
+
+    let mut unbound = Keymap::default();
+    assert!(unbound.set("bookmarks", "").is_ok());
+    for key in [Key::Character("d".into()), Key::Character("k".into())] {
+        for modifiers in [Modifiers::CTRL, Modifiers::CTRL | Modifiers::SHIFT] {
+            assert!(
+                message_for_with(&unbound, key_pressed(key.clone(), modifiers)).is_none(),
+                "an empty value must unbind the bookmarks chords"
+            );
+        }
+    }
+}
+
+#[test]
 fn message_for_jump_file_maps_up_and_down_and_falls_back() {
     for modifiers in [Modifiers::NONE, Modifiers::SHIFT] {
         assert!(matches!(

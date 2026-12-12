@@ -28,7 +28,8 @@ use crate::settings::keymap::{ACTIONS, ChordKey, KeyChord, Keymap};
 /// the first and last song of the showing list, Ctrl+R to reverse the showing
 /// list, Ctrl+Shift+R to shuffle it, Ctrl+W to toggle window-shade mode, Ctrl+P
 /// to open and close the Preferences panel, Ctrl+L to open and close the Play
-/// URL panel, Ctrl+S to open and close the Save list panel, Ctrl+Shift+E to open
+/// URL panel, Ctrl+S to open and close the Save list panel, Ctrl+D to open and
+/// close the Bookmarks panel (Nostalgia's own binding), Ctrl+Shift+E to open
 /// and close the separate visualization window,
 /// Ctrl+J to flip the Jump to time panel, Ctrl+A and Ctrl+T to
 /// repeat the classic
@@ -349,6 +350,7 @@ fn action_message(action: &str) -> Option<Message> {
         "jump-file" => Some(Message::ToggleJumpFile),
         "play-url" => Some(Message::TogglePlayUrl),
         "save-list" => Some(Message::ToggleSaveList),
+        "bookmarks" => Some(Message::ToggleBookmarks),
         "visualization-window" => Some(Message::ToggleVisualizationWindow),
         "open-selected" => Some(Message::OpenSelected),
         "open-browse-context" => Some(Message::OpenBrowseContext),
@@ -538,7 +540,8 @@ fn seek_percent_shortcut(key: &Key, location: Location, modifiers: Modifiers) ->
 /// song), Ctrl+R (reverse the showing list), Ctrl+Shift+R (shuffle it),
 /// Ctrl+Shift+Delete (clear the showing songs list), Ctrl+P (open and close the
 /// Preferences panel), Ctrl+L (open and close the Play URL panel), Ctrl+S (open
-/// and close the Save list panel), Ctrl+J
+/// and close the Save list panel), Ctrl+D (open and close the Bookmarks panel,
+/// Nostalgia's own binding), Ctrl+J
 /// (flip the Jump to time panel), Ctrl+W (toggle
 /// window-shade mode), Ctrl+A and Ctrl+T (repeat the classic always-on-top and
 /// elapsed/remaining toggles), Ctrl+V (arm Stop

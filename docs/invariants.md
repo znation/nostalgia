@@ -137,7 +137,7 @@ list rows or order, selection, typed query, search-active flag, or playback stat
 focused box edits the query exactly as a click does. Plain F and the Alt+F and Logo+F chords stay
 unbound, and every other Control chord except the player's own (Ctrl+Z, Ctrl+B, Ctrl+R,
 Ctrl+Shift+R, Ctrl+P, Ctrl+J, Ctrl+W, Ctrl+A, Ctrl+T, Ctrl+V, Ctrl+Shift+Delete, Ctrl+Up,
-Ctrl+Down, Ctrl+S, and Ctrl+F1) remains the window manager's. Shade mode builds no search box, so Ctrl+F there is a
+Ctrl+Down, Ctrl+S, Ctrl+D, and Ctrl+F1) remains the window manager's. Shade mode builds no search box, so Ctrl+F there is a
 no-op.
 
 **Enforced by.** `views::browse::BROWSE_SEARCH_ID` in `src/ui/views/browse.rs`, passed as the `id`
@@ -1212,7 +1212,7 @@ commands.
 **Guarantee.** The settings file's `key-<action>=<keysym>` rows may move a configurable classic
 binding or, with an empty value, unbind it. The action names are the settings keymap's table
 (`previous`, `play`, `pause`, `stop`, `fade-out`, `next`, `repeat`, `shuffle`, `always-on-top`,
-`time-display`, `equalizer-panel`, `library-panel`, `preferences`, `jump-file`, `play-url`, `save-list`, `visualization-window`, `open-selected`, `back`, `remove-selected`,
+`time-display`, `equalizer-panel`, `library-panel`, `preferences`, `jump-file`, `play-url`, `save-list`, `bookmarks`, `visualization-window`, `open-selected`, `back`, `remove-selected`,
 `scroll-top`, `scroll-bottom`, `scroll-page-down`, `scroll-page-up`, `reload-library`,
 `volume-up`, `volume-down`, `balance-left`, `balance-right`, `seek-backward`, `seek-forward`, `search`, `first-track`,
 `last-track`, `reverse-browse`, `randomize-browse`, `window-shade`, `jump-time`,
@@ -4581,13 +4581,20 @@ and `Preferences...`) publishes `Message::ToggleBookmarks`, flipping a transient
 - The overlay assembly in `src/ui/screen/overlay.rs` draws the panel after Play URL and before Sort;
   every other transient panel closes it, and with the panel closed no other control changes
   behavior.
+- The configurable `bookmarks` action (default Ctrl+D, Nostalgia's own binding; Ctrl+B stays Last
+  Track) publishes the same `Message::ToggleBookmarks`, so it opens and closes the panel through
+  exactly the handler the OPTIONS row uses.
 
 **Enforced by.** `handlers::bookmarks::{toggle_bookmarks, delete_bookmark}`;
 `views::bookmarks::{view_bookmarks_overlay, bookmark_label}`; `Message::{ToggleBookmarks,
-DeleteBookmark}`; `WinampPlayer::bookmarks_open`; `OptionsRow::Bookmarks`; and the overlay assembly
-in `src/ui/screen/overlay.rs`.
+DeleteBookmark}`; `WinampPlayer::bookmarks_open`; `OptionsRow::Bookmarks`; the `bookmarks` entry of
+`ACTIONS` in `src/settings/keymap.rs` and `action_message` in `src/ui/shortcuts.rs`; and the overlay
+assembly in `src/ui/screen/overlay.rs`.
 
 **Pinned by.**
+- `message_for_maps_ctrl_d_to_the_bookmarks_panel` (in `src/ui/shortcuts/tests.rs`)
+- `a_saved_bookmarks_chord_replaces_ctrl_d` (in `src/ui/shortcuts/tests.rs`)
+- `bookmarks_is_pickable_and_seeds_its_default_binding` (in `src/ui/tests/preferences_tests.rs`)
 - `bookmark_label_strips_the_scheme_and_clips_long_urls` (in `src/ui/tests/bookmarks_tests.rs`)
 - `opening_bookmarks_closes_other_panels_and_restores_a_shaded_window` (in `src/ui/tests/bookmarks_tests.rs`)
 - `the_bookmarks_panel_lists_every_saved_url_and_an_empty_note` (in `src/ui/tests/bookmarks_tests.rs`)

@@ -1463,6 +1463,21 @@ fn picking_a_key_action_moves_the_row_and_clears_the_box_and_note() {
     assert_eq!(player.preferences_key_action, "next");
 }
 
+// The Bookmarks panel's chord is a pickable row in the key list, seeded with
+// its classic default until the user moves it.
+#[test]
+fn bookmarks_is_pickable_and_seeds_its_default_binding() {
+    let (_recording, mut player, _state) = player_with_preferences_open();
+    let _ = update(
+        &mut player,
+        Message::PreferencesKeyActionPicked("bookmarks"),
+    );
+    assert_eq!(player.preferences_key_action, "bookmarks");
+    assert_eq!(player.keymap.binding_text("bookmarks"), "ctrl+d (default)");
+    assert_eq!(player.preferences_key_text, "");
+    assert!(player.preferences_key_note.is_none());
+}
+
 // `Set` stores the typed keysym through the settings parser, maps the new
 // chord live, drops the action's classic chord, and reaches the next saved
 // snapshot.

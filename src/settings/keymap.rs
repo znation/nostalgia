@@ -223,6 +223,10 @@ pub(crate) const ACTIONS: &[ActionDef] = &[
         defaults: &[controlled(character('s'))],
     },
     ActionDef {
+        name: "bookmarks",
+        defaults: &[controlled(character('d'))],
+    },
+    ActionDef {
         name: "open-selected",
         defaults: &[chord(named("enter"))],
     },
@@ -632,6 +636,7 @@ mod tests {
             keymap.binding_text("always-on-top"),
             "a or ctrl+a (default)"
         );
+        assert_eq!(keymap.binding_text("bookmarks"), "ctrl+d (default)");
 
         assert!(keymap.set("next", "j").is_ok());
         assert_eq!(keymap.binding_text("next"), "j");
