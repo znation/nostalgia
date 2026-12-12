@@ -5,6 +5,92 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the Preferences sign-out and sign-in-again tests out of `preferences_tests.rs` into a focused `preferences_sign_out_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/preferences_tests.rs` (1,416 lines) mixes the panel's open/close script,
+the fade setting and its engine, the skin pack, device enumeration and picks, and the
+sign-out/sign-in-again flow. The sign-out flow is the contiguous tail block of five tests: signing
+out clears the stored session and the adopted token, a save keeps an adopted token until a
+sign-out, `SignOut` is a no-op with the panel closed or a sign-in pending, and the recovery flow
+restores the session and panel or keeps the recovery row after a failure. Move them verbatim into
+a focused module beside `preferences_tests.rs` so the sign-out subject reads in one place. No
+production code and no test-body changes.
+
+**Approach and files.**
+
+- `src/ui/tests/preferences_tests.rs`: cut the contiguous tail block from the comment that begins
+  "The Preferences panel's `Sign out` press clears the stored session" immediately above
+  `fn preferences_sign_out_clears_the_session_and_the_saved_token` through the closing brace of
+  `a_failed_sign_in_again_after_signing_out_keeps_the_recovery_row`, which is the file's end. The
+  block holds these five tests in source order:
+  `preferences_sign_out_clears_the_session_and_the_saved_token`,
+  `an_adopted_token_survives_saves_without_a_sign_out`,
+  `sign_out_with_the_panel_closed_or_a_sign_in_pending_is_a_noop`,
+  `signing_in_again_after_signing_out_restores_the_session_and_the_panel`, and
+  `a_failed_sign_in_again_after_signing_out_keeps_the_recovery_row`. Nothing from the block stays
+  behind, and it uses no helper defined in `preferences_tests.rs`: `test_player` and
+  `player_with_preferences_open` live in `src/ui/tests/support.rs`; `refresh_devices`,
+  `default_fade_text`, `pick_device`, `submit_skin`, `scratch_path`, `write_fixture_pack`,
+  `playing_with_recording`, and `volumes` stay behind for the remaining tests.
+- New `src/ui/tests/preferences_sign_out_tests.rs`: a `//!` doc naming the panel's `Sign out` and
+  `Sign in again` rows, the saved-token rules, and the recovery flow, then `use super::*;`, then
+  `use crate::ui::views::PREFERENCES_SIGNED_OUT_NOTE;` — the only name the block uses that
+  `preferences_tests.rs` imported for itself — followed by the moved block in source order. Every
+  other name the block uses (`test_player`, `player_with_preferences_open`,
+  `MemorySettingsStore`, `Settings`, `Message`, `update`, `CurrentView`, `WinampPlayer`,
+  `std::collections::BTreeMap`, and `crate::music_error::AppleMusicError`) resolves through
+  `use super::*;` as it does today in the parent module and its sibling test modules.
+- `src/ui/tests/mod.rs`: register `mod preferences_sign_out_tests;` between
+  `mod preferences_key_tests;` and `mod preferences_tests;` (module declarations are alphabetical
+  there).
+- `docs/invariants.md`: retarget the seven pinned-by lines naming a moved test from
+  `(in `src/ui/tests/preferences_tests.rs`)` to
+  `(in `src/ui/tests/preferences_sign_out_tests.rs`)`: two in `## Saved playlists`
+  (`preferences_sign_out_clears_the_session_and_the_saved_token`,
+  `signing_in_again_after_signing_out_restores_the_session_and_the_panel`) and five in
+  `## Sign out` (those two plus `an_adopted_token_survives_saves_without_a_sign_out`,
+  `sign_out_with_the_panel_closed_or_a_sign_in_pending_is_a_noop`, and
+  `a_failed_sign_in_again_after_signing_out_keeps_the_recovery_row`). The guarantee prose names
+  functions and message arms, not this file, so no prose changes.
+
+**Files touched.** `src/ui/tests/preferences_tests.rs`,
+`src/ui/tests/preferences_sign_out_tests.rs`, `src/ui/tests/mod.rs`, `docs/invariants.md`, and
+`PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/preferences_tests.rs` defines none of the five listed tests, and
+  `src/ui/tests/preferences_sign_out_tests.rs` defines all five with their comments, `#[test]`
+  attributes, names, inputs, and assertions unchanged; the diff removes nothing else from
+  `preferences_tests.rs` beyond the moved block.
+- Test discovery lists the five tests under `ui::tests::preferences_sign_out_tests`;
+  `make test-one TEST=preferences_sign_out_tests` runs them and passes; the suite stays green.
+- Behavior is unchanged: pressing `Sign out` with the panel open and a stored session clears the
+  session and the adopted token, latches `signed_out`, shows `PREFERENCES_SIGNED_OUT_NOTE`,
+  switches the view to `CurrentView::Artists`, and writes a snapshot with no
+  `music_kit_user_token=` line while leaving fade, volume, and the open panel alone; an adopted
+  token survives a later save; `SignOut` with the panel closed or while a sign-in is pending
+  changes no session, latch, or view; `SignInAgain` schedules exactly one browser flow, a second
+  press schedules none, a successful reply clears the latch and note and lets the next save write
+  the fresh token, and a failed reply keeps the latch, the note, and the recovery row.
+- Every pinned-by line naming a moved test in `docs/invariants.md` cites
+  `src/ui/tests/preferences_sign_out_tests.rs`, so the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes.
+- `make check` exits 0.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`, `BUGS-FIXED.md`,
+`docs/invariants.md`, and `src/ui/tests/` for the five test names and
+`preferences_sign_out`: no plan moves these tests, and no such module exists. `PLANS-DONE.md`'s
+Preferences title and key-binding splits moved other blocks and left
+`a_failed_sign_in_again_after_signing_out_keeps_the_recovery_row` behind, and the pending plans
+(the saved-list one-song append move, the browse-context remote append move, and the window
+dock move) touch other files. Out of scope: production code, the open/close, fade, title, skin,
+and device blocks that remain in `preferences_tests.rs`, and the shared
+`player_with_preferences_open` helper, which stays in `support.rs`.
+
+**Size.** Five tests (about 205 lines) moved verbatim, one module registration, one module doc,
+one view import, and seven documentation retargets — no production code and no test logic.
+
 ### Move the seek-command tests out of `transport_tests.rs` into a focused `seek_message_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/transport_tests.rs` (953 lines) mixes the transport toggle flags, the

@@ -70,6 +70,7 @@ mod playlist_window_tests;
 mod position_poll_tests;
 mod position_tick_tests;
 mod preferences_key_tests;
+mod preferences_sign_out_tests;
 mod preferences_tests;
 mod preferences_title_tests;
 mod preview_end_tests;
