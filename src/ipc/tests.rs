@@ -89,6 +89,14 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::VolumeDown,
         Command::BalanceLeft,
         Command::BalanceRight,
+        Command::View(ViewName::AllSongs),
+        Command::View(ViewName::AllAlbums),
+        Command::View(ViewName::RecentlyAdded),
+        Command::View(ViewName::RecentlyPlayed),
+        Command::View(ViewName::Playlists),
+        Command::View(ViewName::Genres),
+        Command::View(ViewName::Years),
+        Command::View(ViewName::Composers),
     ];
     for command in commands {
         assert_eq!(
@@ -338,6 +346,53 @@ fn each_command_maps_to_its_player_message() {
         Command::BalanceRight.message(),
         Message::BalanceRight
     ));
+    assert!(matches!(
+        Command::View(ViewName::AllSongs).message(),
+        Message::ShowAllSongs
+    ));
+    assert!(matches!(
+        Command::View(ViewName::AllAlbums).message(),
+        Message::ShowAllAlbums
+    ));
+    assert!(matches!(
+        Command::View(ViewName::RecentlyAdded).message(),
+        Message::ShowRecentlyAdded
+    ));
+    assert!(matches!(
+        Command::View(ViewName::RecentlyPlayed).message(),
+        Message::ShowRecentlyPlayed
+    ));
+    assert!(matches!(
+        Command::View(ViewName::Playlists).message(),
+        Message::ShowPlaylists
+    ));
+    assert!(matches!(
+        Command::View(ViewName::Genres).message(),
+        Message::ShowGenres
+    ));
+    assert!(matches!(
+        Command::View(ViewName::Years).message(),
+        Message::ShowYears
+    ));
+    assert!(matches!(
+        Command::View(ViewName::Composers).message(),
+        Message::ShowComposers
+    ));
+}
+
+#[test]
+fn a_view_name_is_one_of_the_eight_roots() {
+    for name in ViewName::ALL {
+        assert_eq!(
+            parse_line(&format!("view {}", name.key())),
+            Ok(Command::View(name)),
+            "{}",
+            name.key()
+        );
+    }
+    for line in ["view", "view songs", "view Genres", "view genres extra"] {
+        assert!(parse_line(line).is_err(), "{line:?}");
+    }
 }
 
 #[test]
@@ -637,6 +692,10 @@ fn an_unknown_or_malformed_line_is_refused() {
         "volume-down now",
         "balance-left now",
         "balance-right now",
+        "view",
+        "view songs",
+        "view Genres",
+        "view genres extra",
         "searchx",
         "catalog-searchx",
     ] {
@@ -725,6 +784,10 @@ fn an_accepted_reply_is_not_a_refusal() {
     );
     assert_eq!(
         refusal("ok move-selection-down\n", &Command::MoveSelectionDown),
+        None
+    );
+    assert_eq!(
+        refusal("ok view genres\n", &Command::View(ViewName::Genres)),
         None
     );
     assert_eq!(

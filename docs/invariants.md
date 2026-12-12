@@ -60,7 +60,10 @@ box's typed text, and the other browse buffers (Songs, All Songs, All Albums, Ge
 level; the startup sign-in's refetch goes through `Message::SessionReady` (see `## Settings
 persistence`). A plain or Shift-held F5 key press takes the same `Message::ReloadLibrary`
 path as the Reload button, so it performs the same refresh; Ctrl/Alt/Logo chords with F5 stay
-unbound.
+unbound. The eight root-list buttons on Artists also have a remote route: the `view <name>`
+command maps to the button's own `Message::Show*`, so a remote press opens that list exactly as
+the button does, and an unknown name is refused before it reaches the player (see `## Command
+line`).
 
 **Enforced by.** The `Message::Back` handler — `browse::lists::back` in `src/ui/handlers/browse/lists.rs`,
 routed from the `update` dispatch table in `src/ui/mod.rs` — checks `search_active` first, then
@@ -114,6 +117,7 @@ clears the search flag and view and calls `fetch_at_top(fetch::load_artists(play
 - `reload_library_returns_to_artists_and_refetches_them` (in `src/ui/tests/flat_lists_tests.rs`)
 - `f5_reloads_the_library_from_the_keyboard` (in `src/ui/tests/shortcuts_tests.rs`)
 - `reload_button_is_shown_on_every_browse_level` (in `src/ui/tests/screen_tests.rs`)
+- `remote_view_command_switches_to_each_root_view` (in `src/ui/tests/flat_lists_tests.rs`)
 - `browse_nav_buttons_place_reload_beside_sort` (in `src/ui/tests/screen_tests.rs`)
 - `message_for_maps_backspace_to_back` (in `src/ui/shortcuts/tests.rs`)
 - `message_for_maps_f5_to_reload` (in `src/ui/shortcuts/tests.rs`)
@@ -4969,7 +4973,19 @@ same browse handler as the local control: `back` steps up one browse level (a se
 return to Artists and clear the active search, and Artists is a no-op), and `reload-library`
 refetches the artists list and returns to Artists, clearing the active search while keeping the
 typed query and leaving the other lists and playback untouched. An argument after either is
-refused by the same extra-argument check. The list-reorder commands `reverse-browse` and
+refused by the same extra-argument check. The `view` command takes exactly one of the eight
+root-view words — `all-songs`, `all-albums`, `recently-added`, `recently-played`, `playlists`,
+`genres`, `years`, or `composers` — through `ViewName::from_key`, so the wire words and the
+`--view` flag cannot drift. It parses back from its wire line `view <name>` and maps to the
+existing `Message::ShowAllSongs`, `Message::ShowAllAlbums`, `Message::ShowRecentlyAdded`,
+`Message::ShowRecentlyPlayed`, `Message::ShowPlaylists`, `Message::ShowGenres`,
+`Message::ShowYears`, and `Message::ShowComposers` — the eight root-view buttons' own messages —
+so a remote press runs the button's handler: it switches the view, clears an active search,
+closes Jump to File, and fetches that list at its top, leaving the browsed songs, the other
+lists, the current track, playback, and saved settings alone. A missing or unknown word, a
+wrongly-cased one, or a word followed by an extra argument is refused in the same one-line style
+as a malformed `volume` level; `--view` takes the same one word, and a missing or unknown name
+exits with status 2 before the socket is resolved. The list-reorder commands `reverse-browse` and
 `randomize-browse` take no argument, parse back from their wire lines, and map to
 `Message::ReverseBrowse` and `Message::RandomizeBrowse` — the same messages Ctrl+R and
 Ctrl+Shift+R and the rebindable `reverse-browse` and `randomize-browse` actions publish — so each
@@ -5150,6 +5166,10 @@ CLI flags.
 - `remote_selection_steps_run_the_same_handler` (in `src/ui/tests/move_selection_tests.rs`)
 - `remote_volume_steps_flash_and_clamp_like_the_arrows` (in `src/ui/tests/volume_input_tests.rs`)
 - `remote_balance_steps_flash_and_clamp_like_the_shift_chords` (in `src/ui/tests/balance_input_tests.rs`)
+- `remote_view_command_switches_to_each_root_view` (in `src/ui/tests/flat_lists_tests.rs`)
+- `view_takes_one_of_the_eight_root_names` (in `src/cli.rs`)
+- `view_argument_text_names_the_rule_and_the_typed_value` (in `src/cli.rs`)
+- `a_view_name_is_one_of_the_eight_roots` (in `src/ipc/tests.rs`)
 - `remote_always_on_top_command_flips_the_flag_and_sets_the_window_level` (in `src/ui/tests/window_tests.rs`)
 - `a_malformed_seek_is_refused` (in `src/ipc/tests.rs`)
 - `visualizer_takes_one_of_the_three_saved_mode_words` (in `src/cli.rs`)

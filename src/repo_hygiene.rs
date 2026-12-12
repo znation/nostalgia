@@ -210,6 +210,7 @@ mod tests {
             "--seek-forward",
             "--fade-out",
             "--visualizer",
+            "--view",
             "--play-url",
             "--search",
             "--catalog-search",

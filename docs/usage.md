@@ -781,7 +781,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-selection-up`,
 `--move-selection-down`, `--open-selected`,
 `--open-browse-context`, `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`,
-`--scroll-page-down`, `--preferences`,
+`--scroll-page-down`, `--view <name>`, `--preferences`,
 `--jump-time`, `--jump-file`, `--about`, `--repeat`,
 `--shuffle`, `--always-on-top`, `--time-display`, `--autoscroll`, `--stop-after-current`,
 `--manual-advance`, `--volume <0-100>`, `--volume-up`, `--volume-down`,
@@ -833,7 +833,11 @@ the showing browse list exactly like Home, End, the `Top` button, and Page Up/Pa
 snaps to the first row, `scroll-bottom` to the last, and the page commands scroll one page in the
 matching direction, changing no rows or their order, no selection, no view, no search state, no
 other list, no playback, and no saved setting, and moving nothing while the window is shaded or
-the library section is hidden, `back` steps up one browse level exactly like the
+the library section is hidden, `view <name>` opens one of the Artists view's eight root lists
+exactly like that list's button: `all-songs`, `all-albums`, `recently-added`, `recently-played`,
+`playlists`, `genres`, `years`, or `composers` switches to that view, leaves an active search,
+closes Jump to File, fetches the list at its top, and leaves the other lists, the browsed songs,
+the current track, playback, and saved settings alone, `back` steps up one browse level exactly like the
 `Back` button and Backspace — a search's results return to Artists and clear the active search,
 and Artists is a no-op — and `reload-library` refetches the artists list and returns to Artists
 exactly like the `Reload` button and F5, clearing the active search but keeping the typed query
@@ -929,7 +933,10 @@ spaces and punctuation, so a query with spaces must be one quoted argument.
 `balance-right`, `open-selected`, `open-browse-context`, `scroll-top`, `scroll-bottom`,
 `scroll-page-up`, `scroll-page-down`, `back`, and
 `reload-library` take no argument and refuse one in the same usage-error style as a
-malformed `volume` level. `--fade-out` needs one whole number of seconds from 1 to 10: a missing
+malformed `volume` level. `--view` needs exactly one of `all-songs`, `all-albums`,
+`recently-added`, `recently-played`, `playlists`, `genres`, `years`, or `composers`: a missing or
+unknown name, a wrongly-cased one, or a name followed by an extra argument prints the same usage
+error and exits with status 2 without contacting the player. `--fade-out` needs one whole number of seconds from 1 to 10: a missing
 value, zero, a value above 10, a fractional or non-numeric value, or a value followed by an extra
 argument prints a usage error and exits with status 2 without contacting the player. A seek past
 the preview's length clamps to its end,

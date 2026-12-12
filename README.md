@@ -106,7 +106,7 @@ be driven from the command line: `--play`, `--pause`, `--stop`, `--next`, `--pre
 `--move-selection-up`, `--move-selection-down`,
 `--open-selected`, `--open-browse-context`,
 `--scroll-top`, `--scroll-bottom`, `--scroll-page-up`, `--scroll-page-down`,
-`--jump-time`, `--jump-file`, `--about`,
+`--view <name>`, `--jump-time`, `--jump-file`, `--about`,
 `--repeat`, `--shuffle`, `--always-on-top`,
 `--time-display`, `--autoscroll`, `--stop-after-current`, `--manual-advance`, `--fade-stop`,
 `--volume <0-100>`, `--volume-up`, `--volume-down`,

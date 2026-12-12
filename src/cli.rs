@@ -8,7 +8,7 @@
 
 use std::ffi::OsString;
 
-use crate::ipc::Command;
+use crate::ipc::{Command, ViewName};
 use crate::settings::{MAX_FADE_OUT_SECS, MIN_FADE_OUT_SECS, VisualizerMode};
 
 /// What the process should do for its command-line arguments.
@@ -57,6 +57,10 @@ pub enum CliAction {
     /// accepted words. `value` is the argument as typed, lossily rendered, or
     /// `None` when the flag ended the line.
     VisualizerArgument(Option<String>),
+    /// `--view` without a name, or with one that is not one of the eight root
+    /// view words. `value` is the argument as typed, lossily rendered, or
+    /// `None` when the flag ended the line.
+    ViewArgument(Option<String>),
     /// An argument that is not a recognized flag.
     Unrecognized(String),
     /// A recognized flag followed by another argument, which this program
@@ -96,6 +100,7 @@ Remote control (sent to the running player):
   --move-selection-up, --move-selection-down
   --open-selected, --open-browse-context
   --scroll-top, --scroll-bottom, --scroll-page-up, --scroll-page-down
+  --view <all-songs|all-albums|recently-added|recently-played|playlists|genres|years|composers>
   --file-info, --preferences
   --jump-time, --jump-file, --about
   --repeat, --shuffle, --always-on-top
@@ -194,6 +199,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--seek-forward" => CliAction::Remote(Command::SeekForward),
         "--fade-out" => return fade_out_action(&first, args),
         "--visualizer" => return visualizer_action(&first, args),
+        "--view" => return view_action(&first, args),
         "--play-url" => return play_url_action(&first, args),
         "--search" | "--catalog-search" => return search_action(&first, args),
         _ => return CliAction::Unrecognized(first),
@@ -303,6 +309,21 @@ fn visualizer_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> Cl
         return CliAction::VisualizerArgument(Some(value));
     };
     extra_or(flag, args, CliAction::Remote(Command::Visualizer(mode)))
+}
+
+/// Parses `--view` and the argument after it: one of the eight root-view
+/// words is a [`CliAction::Remote`] view command, a missing or unusable name
+/// is [`CliAction::ViewArgument`], and an argument after the name is the same
+/// extra-argument error every other flag reports.
+fn view_action(flag: &str, mut args: impl Iterator<Item = OsString>) -> CliAction {
+    let Some(value) = args.next() else {
+        return CliAction::ViewArgument(None);
+    };
+    let value = value.to_string_lossy().into_owned();
+    let Some(name) = ViewName::from_key(&value) else {
+        return CliAction::ViewArgument(Some(value));
+    };
+    extra_or(flag, args, CliAction::Remote(Command::View(name)))
 }
 
 /// Parses `--play-url` and the argument after it: a non-blank value is a
@@ -442,6 +463,19 @@ pub fn visualizer_argument_text(value: &Option<String>) -> String {
         None => error_text("--visualizer needs one of spectrum, scope, or off"),
         Some(value) => error_text(&format!(
             "--visualizer takes spectrum, scope, or off, not {value:?}"
+        )),
+    }
+}
+
+/// The two-line error printed for `--view` without a usable name, with its
+/// typed value `Debug`-escaped like `volume_argument_text`'s.
+pub fn view_argument_text(value: &Option<String>) -> String {
+    match value {
+        None => error_text(
+            "--view needs one of all-songs, all-albums, recently-added, recently-played, playlists, genres, years, or composers",
+        ),
+        Some(value) => error_text(&format!(
+            "--view takes one of all-songs, all-albums, recently-added, recently-played, playlists, genres, years, or composers, not {value:?}"
         )),
     }
 }
@@ -655,6 +689,14 @@ mod tests {
             run(&["--scroll-page-down"]),
             CliAction::Remote(Command::ScrollPageDown)
         );
+        for name in ViewName::ALL {
+            assert_eq!(
+                run(&["--view", name.key()]),
+                CliAction::Remote(Command::View(name)),
+                "{}",
+                name.key()
+            );
+        }
         assert_eq!(
             run(&["--library"]),
             CliAction::Remote(Command::LibraryPanel)
@@ -848,6 +890,26 @@ mod tests {
     }
 
     #[test]
+    fn view_takes_one_of_the_eight_root_names() {
+        for name in ViewName::ALL {
+            assert_eq!(
+                run(&["--view", name.key()]),
+                CliAction::Remote(Command::View(name)),
+                "{}",
+                name.key()
+            );
+        }
+        for value in ["songs", "Genres", "all_songs", ""] {
+            assert_eq!(
+                run(&["--view", value]),
+                CliAction::ViewArgument(Some(value.to_string())),
+                "{value:?}"
+            );
+        }
+        assert_eq!(run(&["--view"]), CliAction::ViewArgument(None));
+    }
+
+    #[test]
     fn play_url_takes_one_non_empty_url() {
         assert_eq!(
             run(&["--play-url", "https://example.com/live.mp3"]),
@@ -941,6 +1003,18 @@ mod tests {
             assert!(refused.contains("\"   \""), "{refused}");
             assert_eq!(refused.lines().count(), 2, "{refused}");
         }
+    }
+
+    #[test]
+    fn view_argument_text_names_the_rule_and_the_typed_value() {
+        let missing = view_argument_text(&None);
+        assert!(missing.contains("--view"));
+        assert!(missing.contains("all-songs"), "{missing}");
+        assert!(missing.contains("composers"), "{missing}");
+        let refused = view_argument_text(&Some("Genres".to_string()));
+        assert!(refused.contains("\"Genres\""), "{refused}");
+        assert!(refused.contains("all-songs"), "{refused}");
+        assert_eq!(refused.lines().count(), 2);
     }
 
     #[test]
@@ -1184,6 +1258,13 @@ mod tests {
             run(&["--visualizer", "scope", "extra"]),
             CliAction::ExtraArgument {
                 flag: "--visualizer".into(),
+                extra: "extra".into(),
+            }
+        );
+        assert_eq!(
+            run(&["--view", "genres", "extra"]),
+            CliAction::ExtraArgument {
+                flag: "--view".into(),
                 extra: "extra".into(),
             }
         );
@@ -1470,6 +1551,7 @@ mod tests {
             "--seek-forward",
             "--fade-out",
             "--visualizer",
+            "--view",
             "--play-url",
             "--search",
             "--catalog-search",

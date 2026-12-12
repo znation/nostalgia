@@ -642,3 +642,98 @@ fn genres_view_footer_counts_genres_and_totals_their_songs() {
     let player = player_with_genres();
     assert_view_footer_counts_and_totals(&player, CurrentView::Genres, "2 genres - 7:10");
 }
+
+// Each root-view button's remote twin is the button's own message, so a
+// remote press switches to that list, leaves an active search, closes Jump to
+// File, and starts its fetch at the top while the browsed songs, the other
+// root lists, and the current track stay as they were.
+#[test]
+fn remote_view_command_switches_to_each_root_view() {
+    use crate::ipc::{Command, ViewName};
+
+    let cases = [
+        (ViewName::AllSongs, CurrentView::AllSongs, 0),
+        (ViewName::AllAlbums, CurrentView::AllAlbums, 1),
+        (ViewName::RecentlyAdded, CurrentView::RecentlyAdded, 2),
+        (ViewName::RecentlyPlayed, CurrentView::RecentlyPlayed, 3),
+        (ViewName::Playlists, CurrentView::Playlists, 4),
+        (ViewName::Genres, CurrentView::Genres, 5),
+        (ViewName::Years, CurrentView::Years, 6),
+        (ViewName::Composers, CurrentView::Composers, 7),
+    ];
+    for (name, expected_view, destination) in cases {
+        let (mut player, state) = test_player();
+        let _ = update(&mut player, Message::SongsLoaded(stepping_songs()));
+        player.current_view = CurrentView::Songs;
+        player.search_active = true;
+        player.search_query = "echo".to_string();
+        player.jump_file_visible = true;
+        player.all_songs.items = vec![sample_song()];
+        player.all_albums.items = vec![sample_album()];
+        player.recently_added.items = vec![sample_album()];
+        player.recently_played.items = vec![sample_song()];
+        player.playlists.items = vec![sample_playlist()];
+        player.genres.items = group_by_genre(stepping_songs());
+        player.years.items = group_by_year(stepping_songs());
+        player.composers.items = group_by_composer(stepping_songs());
+        state.blocking_lock().current_track = Some("song-2".to_string());
+        let before = root_list_lengths(&player);
+        let songs_before: Vec<String> = player
+            .songs
+            .items
+            .iter()
+            .map(|song| song.id.clone())
+            .collect();
+
+        let _ = update(&mut player, Command::View(name).message());
+
+        assert_view(&player, expected_view);
+        assert!(!player.search_active);
+        assert_eq!(player.search_query, "echo");
+        assert!(!player.jump_file_visible);
+        let songs_after: Vec<String> = player
+            .songs
+            .items
+            .iter()
+            .map(|song| song.id.clone())
+            .collect();
+        assert_eq!(songs_after, songs_before);
+        assert_eq!(
+            state.blocking_lock().current_track.as_deref(),
+            Some("song-2")
+        );
+        let after = root_list_lengths(&player);
+        for (index, (before, after)) in before.iter().zip(after.iter()).enumerate() {
+            if index == destination {
+                assert_eq!(*after, 0, "{name:?} should clear its own list");
+            } else {
+                assert_eq!(after, before, "{name:?} should leave the other lists alone");
+            }
+        }
+        let loading = [
+            player.all_songs.loading,
+            player.all_albums.loading,
+            player.recently_added.loading,
+            player.recently_played.loading,
+            player.playlists.loading,
+            player.genres.loading,
+            player.years.loading,
+            player.composers.loading,
+        ][destination];
+        assert!(loading, "{name:?} should start loading its list");
+    }
+}
+
+/// The row counts of the eight root lists, in the order the `view` cases use.
+fn root_list_lengths(player: &WinampPlayer) -> [usize; 8] {
+    [
+        player.all_songs.items.len(),
+        player.all_albums.items.len(),
+        player.recently_added.items.len(),
+        player.recently_played.items.len(),
+        player.playlists.items.len(),
+        player.genres.items.len(),
+        player.years.items.len(),
+        player.composers.items.len(),
+    ]
+}

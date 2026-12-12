@@ -37,8 +37,9 @@ pub(crate) const MAX_REPLY_BYTES: u64 = MAX_COMMAND_BYTES as u64 + 16;
 /// fade length and then runs that same stop, the seek-back and seek-forward
 /// commands step the preview by the arrows' five seconds, the back-ten and
 /// forward-ten commands jump the playing selection ten songs back or forward,
-/// and the back and reload-library commands step up one browse level and
-/// refetch the artists list, exactly as the local controls do.
+/// the back and reload-library commands step up one browse level and
+/// refetch the artists list, and the view command opens one of the eight root
+/// browse lists, exactly as the local controls do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Command {
     /// Start or resume playback.
@@ -232,6 +233,69 @@ pub enum Command {
     /// Move the balance one slider step right, like Shift+Right and the
     /// rebindable `balance-right` action.
     BalanceRight,
+    /// Open one of the eight root browse lists, like that list's button on the
+    /// Artists view: switch the view, leave an active search, close Jump to
+    /// File, and fetch the list at its top.
+    View(ViewName),
+}
+
+/// One of the browse view's eight root lists, as the remote `view` command
+/// names it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ViewName {
+    /// The flat All Songs list.
+    AllSongs,
+    /// The flat All Albums list.
+    AllAlbums,
+    /// The Recently Added list.
+    RecentlyAdded,
+    /// The Recently Played list.
+    RecentlyPlayed,
+    /// The library's playlists.
+    Playlists,
+    /// The library's songs grouped by genre.
+    Genres,
+    /// The library's songs grouped by release year.
+    Years,
+    /// The library's songs grouped by composer.
+    Composers,
+}
+
+impl ViewName {
+    /// Every root view the `view` command accepts, in the order the buttons
+    /// show them.
+    pub const ALL: [Self; 8] = [
+        Self::AllSongs,
+        Self::AllAlbums,
+        Self::RecentlyAdded,
+        Self::RecentlyPlayed,
+        Self::Playlists,
+        Self::Genres,
+        Self::Years,
+        Self::Composers,
+    ];
+
+    /// The word the `view` command uses for this list.
+    #[must_use]
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::AllSongs => "all-songs",
+            Self::AllAlbums => "all-albums",
+            Self::RecentlyAdded => "recently-added",
+            Self::RecentlyPlayed => "recently-played",
+            Self::Playlists => "playlists",
+            Self::Genres => "genres",
+            Self::Years => "years",
+            Self::Composers => "composers",
+        }
+    }
+
+    /// The view a command word names, or `None` for an unknown word; the exact
+    /// inverse of [`Self::key`].
+    #[must_use]
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|view| view.key() == key)
+    }
 }
 
 impl Command {
@@ -241,9 +305,9 @@ impl Command {
     /// `move-row-down`, `move-row-to-top`, `move-row-to-bottom`,
     /// `move-selection-up`, `move-selection-down`, `open-selected`,
     /// `open-browse-context`, `scroll-top`, `scroll-bottom`, `scroll-page-up`,
-    /// `scroll-page-down`, `volume-up`, `volume-down`, `balance-left`, or
-    /// `balance-right`), so a client never sends a form the listener would
-    /// reject.
+    /// `scroll-page-down`, `volume-up`, `volume-down`, `balance-left`,
+    /// `balance-right`, or `view <name>`), so a client never sends a form the
+    /// listener would reject.
     #[must_use]
     pub fn line(&self) -> String {
         match self {
@@ -316,6 +380,7 @@ impl Command {
             Self::VolumeDown => "volume-down".to_string(),
             Self::BalanceLeft => "balance-left".to_string(),
             Self::BalanceRight => "balance-right".to_string(),
+            Self::View(name) => format!("view {}", name.key()),
         }
     }
 
@@ -335,7 +400,12 @@ impl Command {
     /// The volume-step messages [`Message::VolumeUp`] and
     /// [`Message::VolumeDown`] are the Up/Down arrows' own messages, and the
     /// balance-step messages [`Message::BalanceLeft`] and
-    /// [`Message::BalanceRight`] are the Shift chords' own messages.
+    /// [`Message::BalanceRight`] are the Shift chords' own messages. The
+    /// `view` command maps to the eight root-view buttons' own
+    /// [`Message::ShowAllSongs`], [`Message::ShowAllAlbums`],
+    /// [`Message::ShowRecentlyAdded`], [`Message::ShowRecentlyPlayed`],
+    /// [`Message::ShowPlaylists`], [`Message::ShowGenres`], [`Message::ShowYears`],
+    /// and [`Message::ShowComposers`] messages.
     #[must_use]
     pub(crate) fn message(&self) -> Message {
         match self {
@@ -414,6 +484,16 @@ impl Command {
             Self::VolumeDown => Message::VolumeDown,
             Self::BalanceLeft => Message::BalanceLeft,
             Self::BalanceRight => Message::BalanceRight,
+            Self::View(name) => match name {
+                ViewName::AllSongs => Message::ShowAllSongs,
+                ViewName::AllAlbums => Message::ShowAllAlbums,
+                ViewName::RecentlyAdded => Message::ShowRecentlyAdded,
+                ViewName::RecentlyPlayed => Message::ShowRecentlyPlayed,
+                ViewName::Playlists => Message::ShowPlaylists,
+                ViewName::Genres => Message::ShowGenres,
+                ViewName::Years => Message::ShowYears,
+                ViewName::Composers => Message::ShowComposers,
+            },
         }
     }
 }
@@ -425,7 +505,8 @@ impl Command {
 /// to 100, for [`Command::Seek`] one non-negative whole number of seconds, for
 /// [`Command::FadeOut`] one whole number of seconds from
 /// [`MIN_FADE_OUT_SECS`] to [`MAX_FADE_OUT_SECS`], for
-/// [`Command::Visualizer`] one of the three mode words, and for
+/// [`Command::Visualizer`] one of the three mode words, for [`Command::View`]
+/// one of the eight root-view words, and for
 /// [`Command::PlayUrl`], [`Command::Search`], and [`Command::CatalogSearch`]
 /// the whole remainder of the line after the name, trimmed, so a URL's or
 /// query's own spaces and punctuation survive. The panel commands
@@ -463,7 +544,8 @@ impl Command {
 /// a whole number from 0 to 100, a seek position that is not a non-negative
 /// whole number of seconds, a fade-out length that is not a whole number from
 /// 1 to 10 seconds, a visualizer mode that is not one of the three accepted
-/// words, or an argument after a command that takes none.
+/// words, a view name that is not one of the eight accepted words, or an
+/// argument after a command that takes none.
 pub fn parse_line(line: &str) -> Result<Command, String> {
     let trimmed = line.trim();
     // A URL carries its own punctuation and may contain spaces, so `play-url`
@@ -575,6 +657,20 @@ pub fn parse_line(line: &str) -> Result<Command, String> {
         "volume-down" => Command::VolumeDown,
         "balance-left" => Command::BalanceLeft,
         "balance-right" => Command::BalanceRight,
+        "view" => {
+            let Some(value) = parts.next() else {
+                return Err(
+                    "view needs one of all-songs, all-albums, recently-added, recently-played, playlists, genres, years, or composers"
+                        .to_string(),
+                );
+            };
+            let Some(name) = ViewName::from_key(value) else {
+                return Err(format!(
+                    "view {value:?} is not one of all-songs, all-albums, recently-added, recently-played, playlists, genres, years, or composers"
+                ));
+            };
+            Command::View(name)
+        }
         "volume" => {
             let Some(value) = parts.next() else {
                 return Err("volume needs a level from 0 to 100".to_string());

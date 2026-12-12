@@ -5,6 +5,84 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Remote control: open a browse root view with `--view <name>` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** The browse view's own buttons — All Songs, All Albums, Recently Added, Recently Played,
+Playlists, Genres, Years, and Composers — are the only way to reach those root lists, and no
+remote command reaches any of them, so a script can search or step a list but cannot choose which
+root list it is looking at. Add one remote command, `view <name>`, whose argument names one of the
+eight root views, and a matching `--view <name>` flag. Each name maps to the existing
+`Message::ShowAllSongs`, `ShowAllAlbums`, `ShowRecentlyAdded`, `ShowRecentlyPlayed`,
+`ShowPlaylists`, `ShowGenres`, `ShowYears`, or `ShowComposers`, so a remote press runs exactly the
+same handler as the button: it switches the view, leaves an active search and closes Jump to File,
+and starts that list's fetch at the top. No new message, handler, view, or setting is added.
+
+**Approach.**
+
+- `src/ipc/protocol.rs`: add a small `ViewName` enum (`AllSongs`, `AllAlbums`, `RecentlyAdded`,
+`RecentlyPlayed`, `Playlists`, `Genres`, `Years`, `Composers`) with `key()` returning `"all-songs"`,
+`"all-albums"`, `"recently-added"`, `"recently-played"`, `"playlists"`, `"genres"`, `"years"`, and
+`"composers"`, and `from_key` accepting exactly those words (case-sensitive, like
+`VisualizerMode::from_key`). Expose an `ALL` list for the round-trip tests and the CLI. Add
+`Command::View(ViewName)` at the end of the enum as it stands when implemented, documented as the
+remote twin of the eight root-view buttons. `line()` returns `view <name>`; `message()` maps each
+name to its existing `Message::Show*`; `parse_line` gets a `"view"` arm that requires one following
+word, rejects a missing or unknown word with a message naming the accepted words, and leaves the
+existing trailing-argument check to refuse a second word. Extend the enum, `line`, `message`, and
+`parse_line` doc comments to name the command.
+- `src/cli.rs`: add `CliAction::ViewArgument(Option<String>)`, a `view_action` beside
+`visualizer_action` that accepts a name from `ViewName::from_key` and otherwise reports the typed
+value or its absence, a `view_argument_text` two-line error naming `--view` and the accepted
+words, the `--view` arm in `parse`, the `ViewArgument` arm in `main` beside `VisualizerArgument`,
+and a `--view <all-songs|all-albums|recently-added|recently-played|playlists|genres|years|composers>`
+line in `HELP_TEXT`.
+- Tests: `src/ipc/tests.rs` adds every `ViewName` to `every_command_parses_back_from_its_wire_line`
+and `each_command_maps_to_its_player_message`, adds a `a_view_name_is_one_of_the_eight_roots` test
+(accepted words, plus missing, unknown, wrongly-cased, and trailing-word lines refused), and adds
+`"view"`, `"view songs"`, `"view Genres"`, and `"view genres extra"` to
+`an_unknown_or_malformed_line_is_refused`; `src/cli.rs` tests add `--view` for every name to
+`remote_flags_parse_to_their_commands`, a `view_takes_one_of_the_eight_root_names` test mirroring
+`visualizer_takes_one_of_the_three_saved_mode_words`, `--view genres extra` to
+`an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`, `--view` to
+`help_text_names_every_flag_and_variable`, and a `view_argument_text` test.
+`src/ui/tests/flat_lists_tests.rs` adds `remote_view_command_switches_to_each_root_view`, which
+starts from a Songs view with an active search and Jump to File open, dispatches each
+`crate::ipc::Command::View(name).message()`, and asserts the matching `CurrentView`, that the
+search is cleared and Jump to File closed, and that the other lists and the current track are
+unchanged.
+- `src/repo_hygiene.rs`: add `"--view"` to `the_readme_documents_the_cli_flags`'s flag list.
+- `docs/usage.md` `## Remote control`: add `--view <name>` to the command list and describe it
+beside the browse-navigation commands: it opens the named root list exactly like that view's
+button — All Songs, All Albums, Recently Added, Recently Played, Playlists, Genres, Years, or
+Composers — leaving an active search and closing Jump to File, then fetching that list at its top;
+an unknown or missing name is refused. Record it in the no-value/one-value rule for flags.
+- `docs/invariants.md` `## Command line`: after the browse-navigation paragraph, record that
+`view` takes one of the eight root names, parses back from its wire line, and maps to the existing
+`Message::Show*` so each runs the button's handler; add the new UI test name to that section's
+`Pinned by`. `## Browse views` (or the section naming the root-view buttons) gains the remote
+route beside the buttons.
+- `README.md`'s Usage remote-flag list gets `--view <name>`.
+
+**Files touched.** `src/ipc/protocol.rs`, `src/ipc/tests.rs`, `src/cli.rs`, `src/main.rs`,
+`src/repo_hygiene.rs`, `src/ui/tests/flat_lists_tests.rs`, `docs/usage.md`, `docs/invariants.md`,
+`README.md`.
+
+**Acceptance criteria.**
+
+- Starting from a showing list with an active search, `nostalgia --view genres` exits 0, clears the
+search, closes Jump to File, switches the browse view to Genres, and begins loading the Genres
+list; each of the other seven names does the same for its own list. The other browse buffers, the
+selection they hold, the current track, playback, and saved settings are unchanged.
+- The accepted names are exactly `all-songs`, `all-albums`, `recently-added`, `recently-played`,
+`playlists`, `genres`, `years`, and `composers`; each round-trips through the socket as
+`view <name>`.
+- `--view` with no value, or with a word not in that set, prints a two-line usage error naming
+`--view` and the accepted names and exits 2 without contacting the player; `--view genres extra`
+reports the extra argument instead of an unknown flag. The listener refuses `view`, `view songs`,
+`view Genres`, and `view genres extra`, while `view genres` is accepted and echoed.
+- `docs/usage.md` lists `--view` and its behavior, `--help` and `README.md` name it,
+`docs/invariants.md` records the mapping, and `make check` passes.
+
 ### Remote control: step the volume and balance with `--volume-up`, `--volume-down`, `--balance-left`, and `--balance-right` (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** The volume and balance sliders move by one step from the arrow keys, Shift+Left/Right,
