@@ -1,8 +1,7 @@
 use super::*;
 
 // `artist`, `select`, `ROW`/`PAD`, and `twenty_artists_with_row_ten_selected`
-// are the shared helpers in `super` — byte-identical to this file's copies
-// before they moved there.
+// are the shared helpers in `super`.
 
 #[test]
 fn the_chords_step_the_selection_to_the_neighbour_row() {

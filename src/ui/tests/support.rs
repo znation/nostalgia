@@ -1336,17 +1336,14 @@ pub(super) fn artist_names(player: &WinampPlayer) -> Vec<&str> {
 }
 
 /// The browse list's row height and inner padding, the two constants the
-/// row-move and selection-step scroll-into-view tests compute their expected
-/// reveal offsets from.
+/// scroll-into-view tests compute their expected reveal offsets from.
 pub(super) const ROW: f32 = views::BROWSE_ROW_HEIGHT;
-/// The browse list's inner padding, the offset the same tests add to a row's
+/// The browse list's inner padding, the offset those tests add to a row's
 /// position when working out the reveal they expect.
 pub(super) const PAD: f32 = views::BROWSE_LIST_PADDING;
 
 /// A minimal [`Artist`] fixture: the name is also its id, and the album count
-/// is empty, which is all the row-move, selection-step, shuffle, and reverse
-/// fixtures need. The move and ordering test files shared byte-identical copies
-/// of this builder, so it lives here once.
+/// is empty.
 pub(super) fn artist(name: &str) -> Artist {
     Artist {
         id: name.to_string(),
@@ -1356,17 +1353,14 @@ pub(super) fn artist(name: &str) -> Artist {
 }
 
 /// A press naming `index` on the list `epoch` names, wired through `update`
-/// the way a rendered row press arrives. Shared by the Alt row-move and
-/// Ctrl-arrow selection-step fixtures.
+/// the way a rendered row press arrives.
 pub(super) fn select(player: &mut WinampPlayer, epoch: u64, index: usize) {
     let _ = update(player, Message::SelectRow { epoch, index });
 }
 
 /// A player whose Artists list holds twenty artists named `a00`..`a19` with
 /// row 10 selected — tall enough that a row at the selection can sit below or
-/// above a five-row viewport, which is what the row-move and selection-step
-/// scroll tests need. Both test files built this same fixture, so it lives
-/// here once.
+/// above a five-row viewport, which the scroll-into-view tests need.
 pub(super) fn twenty_artists_with_row_ten_selected() -> WinampPlayer {
     let (mut player, _state) = test_player();
     let names: Vec<Artist> = (0..20).map(|i| artist(&format!("a{i:02}"))).collect();

@@ -9,11 +9,11 @@ use super::*;
 
 // The root `view` chooses the browse list to draw from `current_view`, passing
 // each level its own buffer, cached row text, and current-track id. The
-// per-level view tests feed each builder directly, and every root-view test
-// above lays out the default Artists level, so an arm wired to the wrong
-// buffer — or dropping the song caches or the playing marker — would still
-// pass them. Give every buffer distinct row text, labels, and total time, then
-// lay out the whole root once per level and read what it actually drew.
+// per-level view tests feed each builder directly, and a root-view test that
+// lays out only the default Artists level would still pass an arm wired to the
+// wrong buffer — or dropping the song caches or the playing marker. Give every
+// buffer distinct row text, labels, and total time, then lay out the whole
+// root once per level and read what it actually drew.
 #[test]
 fn root_view_draws_the_current_browse_levels_own_rows() {
     let (mut player, state) = test_player();
