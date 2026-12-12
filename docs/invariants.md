@@ -2915,7 +2915,9 @@ shown/hidden choices, the playlist and visualization windows' open states, the p
   rolled-up state, the LCD strip's always-on-top choice, the window's shade mode, the main and
   playlist windows' last screen positions, the last-played track, the last URL a Play URL call
   succeeded with, the stream bookmarks saved from the Play URL panel (`bookmark=<url>` rows, oldest
-  first), the current track's whole-second resume position, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
+  first; a `bookmark=` value carrying a control character is skipped and reported like any other
+  unusable value, matching the Play URL panel and remote `bookmark` command that never save one),
+  the current track's whole-second resume position, the saved MusicKit sign-in's user token, and the library's top-level browse list — are
 loaded once before the first view is drawn and rewritten after any update that changes their snapshot, with the newest
 queued snapshot written once the worker is free: a burst of changes, such as a slider drag or key
 repeat, may collapse to its newest value instead of writing every intermediate one. An update that leaves the snapshot
@@ -3377,6 +3379,7 @@ arm those controls press.
 - `a_marquee_tick_during_a_fade_still_runs_the_save_point` (in `src/ui/tests/save_point_tests.rs`)
 - `resume_position_lines_round_trip_and_skip_the_malformed_values` (in `src/settings/tests.rs`)
 - `bookmarks_round_trip_in_saved_order` (in `src/settings/tests.rs`)
+- `a_bookmark_line_with_a_control_character_is_skipped_and_reported` (in `src/settings/tests.rs`)
 - `merged_with_keeps_the_bookmarks_this_process_added_and_takes_anothers` (in `src/settings/tests.rs`)
 - `bookmarking_the_box_url_stores_it_and_shows_the_note` (in `src/ui/tests/bookmark_tests.rs`)
 - `a_blank_bookmark_box_asks_for_a_url` (in `src/ui/tests/bookmark_tests.rs`)

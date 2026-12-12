@@ -209,14 +209,17 @@ impl Settings {
     }
 
     /// Apply a `bookmark` line as one saved stream URL. The value is trimmed;
-    /// an empty value is skipped like the other malformed-value lines and the
-    /// return says so: `true` only when a URL was pushed, so the caller can
-    /// report the skipped form. Repeated lines each push one URL in file
+    /// an empty value, or one carrying a control character, is skipped like
+    /// the other malformed-value lines and the return says so: `true` only
+    /// when a URL was pushed, so the caller can report the skipped form. The
+    /// Play URL panel and the remote `bookmark` command both refuse a URL with
+    /// a control character, so a hand-edited line must not smuggle one past
+    /// them into the saved list. Repeated lines each push one URL in file
     /// order, and a repeated URL stays as written — the panel refuses a
     /// duplicate bookmark, so a duplicate line is a hand-edited file's.
     pub(super) fn parse_bookmark(&mut self, value: &str) -> bool {
         let url = value.trim();
-        if url.is_empty() {
+        if url.is_empty() || url.chars().any(char::is_control) {
             return false;
         }
         self.bookmarks.push(url.to_string());

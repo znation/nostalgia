@@ -659,6 +659,30 @@ fn bookmarks_round_trip_in_saved_order() {
     assert!(!Settings::default().to_text().contains("bookmark="));
 }
 
+// A saved bookmark is a URL, and the Play URL panel and the remote `bookmark`
+// command both refuse one carrying a control character. A hand-edited line must
+// not smuggle an escape sequence into the saved list, so the parse skips and
+// reports it like any other unusable value while the other lines still load.
+#[test]
+fn a_bookmark_line_with_a_control_character_is_skipped_and_reported() {
+    let text = "bookmark=https://one.example/live\n\
+                bookmark=https://two.example/\u{1b}[31mred\n\
+                bookmark=https://three.example/stream\n";
+    let (settings, reports) = Settings::from_text_with_reports(text);
+
+    assert_eq!(
+        settings.bookmarks(),
+        &[
+            "https://one.example/live".to_string(),
+            "https://three.example/stream".to_string()
+        ]
+    );
+    assert_eq!(reports.len(), 1);
+    assert!(reports[0].contains("line 2"), "{:?}", reports[0]);
+    assert!(reports[0].contains("'bookmark' value"), "{:?}", reports[0]);
+    assert!(!reports[0].contains('\u{1b}'), "{:?}", reports[0]);
+}
+
 // A bookmark this process added merges like the other player-owned lists: it
 // stays on this process's save, and a bookmark another player added is taken
 // when this process left its own list alone.
