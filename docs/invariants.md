@@ -2413,8 +2413,8 @@ reported like every other, a repeated id loads as the later row, and a file with
 boots with no notes. The restored id is resolved into a `known_tracks` entry at launch
 (`Message::ResolveCurrentTrack` →
 `handlers::playback::resolve::resolve_current_track` and
-`current_track_resolved`; `AppleMusicService::resolve_song` answers a sample-library id
-immediately and an Apple Music id once a session is stored, through
+`handlers::playback::resolve::current_track_resolved`; `AppleMusicService::resolve_song` answers
+a sample-library id immediately and an Apple Music id once a session is stored, through
 `rest::RestLibrary::get_library_song`; a failed fetch, an unknown id, or a track resolved
 another way leaves the state untouched and keeps the id-fallback label), and the entry records
 no playlist `number` and resets the marquee like `track_selected`'s does. A missing or empty `current_track` line — or a stale id no longer in the
