@@ -36,6 +36,16 @@ The re-fire is structural, not chance: `applyStageFixUp` in `src/run/run-stage.t
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
+### A browse level's cache write can freeze iced's update thread on a contested lock or a wedged fsync (found by the robustness role 2026-12-12)
+
+**Symptom.** Loading any browse level freezes the whole UI — no redraw, key, mouse, or quit — for as long as the cache write takes. `CacheLock::acquire` polls for up to `CACHE_LOCK_WAIT` (500 ms) while another player holds `browse-cache.json.lock`, and `write_atomically` then calls `File::sync_all` and a parent-directory sync with no bound, so a wedged network home directory or FUSE mount can hold the update thread indefinitely. This contradicts `docs/invariants.md`'s Offline browse cache section, which says a lock still held after the wait "skips that update ... instead of blocking iced's update thread".
+
+**Reproduce.** (1) Start one player so it holds the cache lock across a write (or take `flock` on the sibling `browse-cache.json.lock` for longer than 500 ms), then trigger a browse level whose rows changed in a second player and observe its update loop stop for the remaining lock wait. (2) Point `NOSTALGIA_SETTINGS_PATH` at a directory on a mount whose `fsync` stalls, then trigger any `*Loaded` handler: `handlers::browse::fetch` calls `BrowseCache::write_level` inline, so the update thread never returns.
+
+**Cause.** Every `*_loaded` handler in `src/ui/handlers/browse/fetch.rs` calls `BrowseCache::write_level` on iced's update thread. `write_level_using` performs the whole read-merge-lock-rename there, including `CacheLock::acquire`'s 500 ms poll in `src/settings/cache/lock.rs` and the two unbounded syncs in `settings::atomic_write::write_atomically`.
+
+**Fix sketch.** Move the cache file work to a named writer thread (the shape `settings::writer::BackgroundWriter` already uses), preserving per-level publication order and draining before a sign-in `clear` and at shutdown, or make the lock attempt non-blocking and defer/skip the sync off the update thread with a clear report. Add a test that holds the lock past the wait (and a fake writer that blocks) and asserts the update-thread call returns promptly while reporting the deferred/skipped write.
+
 ## Fixed
 
 ### A play committed while the boot's signed-out Recently Played restore was in flight was saved as the list's oldest (found in the latent-bug hunt) — fixed 2026-12-11 by the bugfix role
