@@ -20,10 +20,6 @@ use std::path::Path;
 #[cfg(unix)]
 const SETTINGS_LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 
-/// How often a waiting save checks the settings lock again.
-#[cfg(unix)]
-const SETTINGS_LOCK_POLL: std::time::Duration = std::time::Duration::from_millis(5);
-
 /// The advisory lock a settings save holds across its read-merge-rename, so
 /// writers in different processes cannot interleave and drop each other's
 /// changes.
@@ -41,8 +37,6 @@ impl SettingsLock {
     /// followed if another account replaced it with a symlink; a refused lock
     /// is returned so the caller can report it and still save.
     pub(super) fn acquire(settings_path: &Path) -> io::Result<Self> {
-        use std::os::unix::fs::OpenOptionsExt;
-
         let resolved =
             std::fs::canonicalize(settings_path).unwrap_or_else(|_| settings_path.to_path_buf());
         let mut lock_name = resolved
@@ -56,36 +50,9 @@ impl SettingsLock {
             .to_os_string();
         lock_name.push(".lock");
         let lock_path = resolved.with_file_name(lock_name);
-        let file = std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .mode(0o600)
-            .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
-            .open(&lock_path)?;
-        let deadline = std::time::Instant::now() + SETTINGS_LOCK_WAIT;
-        loop {
-            let error = match rustix::fs::flock(
-                &file,
-                rustix::fs::FlockOperation::NonBlockingLockExclusive,
-            ) {
-                Ok(()) => return Ok(Self { _file: file }),
-                Err(error) => io::Error::from(error),
-            };
-            if error.kind() != io::ErrorKind::WouldBlock {
-                return Err(error);
-            }
-            if std::time::Instant::now() >= deadline {
-                return Err(io::Error::new(
-                    io::ErrorKind::TimedOut,
-                    format!(
-                        "another process held the settings lock for more than \
-                         {SETTINGS_LOCK_WAIT:?}"
-                    ),
-                ));
-            }
-            std::thread::sleep(SETTINGS_LOCK_POLL);
-        }
+        let file = crate::flock::open_lock_file(&lock_path)?;
+        crate::flock::lock_exclusively(&file, SETTINGS_LOCK_WAIT, "process", "settings")?;
+        Ok(Self { _file: file })
     }
 }
 

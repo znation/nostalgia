@@ -471,7 +471,7 @@ the owner-only tree build and the directory-privacy and foreign-symlink refusals
 along with a generic write failure by `cache_write_failure_report`, a clear failure by
 `cache_clear_failure_report`, an oversized write by
 `cache_oversized_write_report`, and a lock failure by `cache_lock_failure_report`; and the advisory lock by `CacheLock::acquire` in
-`src/settings/cache/lock.rs`) and `FileStore::cache_path` in
+`src/settings/cache/lock.rs`, which opens and polls through `crate::flock` in `src/flock.rs`) and `FileStore::cache_path` in
 `src/settings/file_store.rs` (the path derivation). The `*Loaded` handlers in
 `src/ui/handlers/browse/fetch.rs` call `BrowseCache::write_level` after storing; the
 `*LoadFailed` handlers call `fail_serving_cache`, which reads the level and either serves it
@@ -2551,7 +2551,8 @@ settings keep each other's changes (`FileStore`'s `merged_for_save` and
 `src/settings/file_store/tests.rs`), and the last-played URL merges as one more field
 (`a_save_keeps_a_last_play_url_another_store_changed_since_this_store_loaded`). The whole
 read-merge-rename runs under an advisory lock on a sibling `<settings file>.lock`
-(`src/settings/file_store/lock.rs`), created
+(`SettingsLock` in `src/settings/file_store/lock.rs`, opened and polled through `crate::flock` in
+`src/flock.rs`), created
 owner-only and never followed through a symlink, so two players saving at the same instant cannot
 each compute a merge from the old file and then publish a snapshot that drops the other's change
 (`a_save_racing_another_save_keeps_both_values` in `src/settings/file_store/tests.rs`). A lock

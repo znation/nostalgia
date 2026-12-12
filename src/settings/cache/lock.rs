@@ -19,10 +19,6 @@ const CACHE_LOCK_FILE_NAME: &str = "browse-cache.json.lock";
 /// another wait through [`CacheLock::acquire`]; production passes this value.
 pub(super) const CACHE_LOCK_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
 
-/// How often a waiting cache write checks the lock again.
-#[cfg(unix)]
-const CACHE_LOCK_POLL: std::time::Duration = std::time::Duration::from_millis(5);
-
 /// The advisory lock a cache writer holds from its snapshot read through its
 /// rename, so writers in different processes cannot interleave their
 /// read-modify-write cycles and drop each other's levels.
@@ -41,40 +37,14 @@ impl CacheLock {
     /// is returned, not ignored, so the caller can skip the write and report
     /// it.
     pub(super) fn acquire(cache_path: &Path, wait: std::time::Duration) -> io::Result<Self> {
-        use std::os::unix::fs::OpenOptionsExt;
-
         let directory = cache_path
             .parent()
             .filter(|directory| !directory.as_os_str().is_empty())
             .unwrap_or_else(|| Path::new("."));
         let lock_path = directory.join(CACHE_LOCK_FILE_NAME);
-        let file = std::fs::OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .mode(0o600)
-            .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
-            .open(&lock_path)?;
-        let deadline = std::time::Instant::now() + wait;
-        loop {
-            let error = match rustix::fs::flock(
-                &file,
-                rustix::fs::FlockOperation::NonBlockingLockExclusive,
-            ) {
-                Ok(()) => return Ok(Self { _file: file }),
-                Err(error) => io::Error::from(error),
-            };
-            if error.kind() != io::ErrorKind::WouldBlock {
-                return Err(error);
-            }
-            if std::time::Instant::now() >= deadline {
-                return Err(io::Error::new(
-                    io::ErrorKind::TimedOut,
-                    format!("another process held the cache lock for more than {wait:?}"),
-                ));
-            }
-            std::thread::sleep(CACHE_LOCK_POLL);
-        }
+        let file = crate::flock::open_lock_file(&lock_path)?;
+        crate::flock::lock_exclusively(&file, wait, "process", "cache")?;
+        Ok(Self { _file: file })
     }
 }
 

@@ -39,9 +39,6 @@ mod transport {
     /// stale socket before it gives up rather than risk stealing a live one.
     const SOCKET_LOCK_WAIT: Duration = Duration::from_secs(5);
 
-    /// How often a waiting launch checks the stale-socket lock again.
-    const SOCKET_LOCK_POLL: Duration = Duration::from_millis(5);
-
     /// Binds `path` and starts a named thread that turns each accepted line
     /// into a [`Message`] on the returned channel.
     ///
@@ -200,8 +197,6 @@ mod transport {
         /// left in place: removing it would race another launch that has just
         /// opened it, while `flock` releases it when the holder exits.
         fn acquire(socket_path: &Path) -> io::Result<Self> {
-            use std::os::unix::fs::OpenOptionsExt;
-
             let file_name = socket_path.file_name().ok_or_else(|| {
                 io::Error::new(
                     io::ErrorKind::InvalidInput,
@@ -211,51 +206,14 @@ mod transport {
             let mut lock_name = file_name.to_os_string();
             lock_name.push(".lock");
             let lock_path = socket_path.with_file_name(lock_name);
-            let file = std::fs::OpenOptions::new()
-                .read(true)
-                .write(true)
-                .create(true)
-                .mode(0o600)
-                .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits() as i32)
-                .open(&lock_path)?;
-            wait_for_lock(&file, Instant::now() + SOCKET_LOCK_WAIT)?;
+            let file = crate::flock::open_lock_file(&lock_path)?;
+            crate::flock::lock_exclusively(
+                &file,
+                SOCKET_LOCK_WAIT,
+                "launch",
+                "socket replacement",
+            )?;
             Ok(Self { _file: file })
-        }
-    }
-
-    /// Waits for the lock on `file` until `deadline`, polling every
-    /// [`SOCKET_LOCK_POLL`].
-    fn wait_for_lock(file: &std::fs::File, deadline: Instant) -> io::Result<()> {
-        loop {
-            if try_lock(file)? {
-                return Ok(());
-            }
-            if Instant::now() >= deadline {
-                return Err(io::Error::new(
-                    io::ErrorKind::TimedOut,
-                    format!(
-                        "another launch held the socket replacement lock for more than \
-                         {SOCKET_LOCK_WAIT:?}"
-                    ),
-                ));
-            }
-            std::thread::sleep(SOCKET_LOCK_POLL);
-        }
-    }
-
-    /// One non-blocking lock attempt: `true` when it was acquired, `false`
-    /// when another launch holds it, and an error for a real lock failure.
-    fn try_lock(file: &std::fs::File) -> io::Result<bool> {
-        match rustix::fs::flock(file, rustix::fs::FlockOperation::NonBlockingLockExclusive) {
-            Ok(()) => Ok(true),
-            Err(error) => {
-                let error = io::Error::from(error);
-                if error.kind() == io::ErrorKind::WouldBlock {
-                    Ok(false)
-                } else {
-                    Err(error)
-                }
-            }
         }
     }
 

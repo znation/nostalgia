@@ -65,6 +65,8 @@ pub mod audio;
 pub mod clamp;
 pub mod cli;
 pub mod equalizer;
+#[cfg(unix)]
+mod flock;
 pub mod http;
 pub mod ipc;
 pub mod library;
