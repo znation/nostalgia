@@ -107,18 +107,14 @@ fn visualizer_bar_segments_ramp_from_dark_green_to_orange() {
         );
     }
 
-    // The height clamps to `0.0..=LCD_VISUALIZER_HEIGHT` at both ends: a taller
-    // request still fills the 24 px strip and never overflows it.
+    // The fixed 12-step ramp tops out at the strip height: an over-tall
+    // request draws exactly the same full bar and never overflows it. (The
+    // upper clamp is not separately observable here, because each step is
+    // already capped at 2 px; pin the drawn result instead.)
     let over = visualizer_bar_segments(30.0);
-    assert_eq!(over.len(), 12, "a taller bar still draws only 12 steps");
     assert_eq!(
-        over.iter().map(|(shown, _)| shown).sum::<f32>(),
-        24.0,
-        "an over-tall bar clamps to the strip height"
-    );
-    assert!(
-        over.iter().all(|(shown, _)| *shown <= 2.0),
-        "no step may exceed the ramp step height: {over:?}"
+        over, full,
+        "an over-tall bar must draw exactly the full 12-step bar"
     );
 
     let fractional = visualizer_bar_segments(12.5);
