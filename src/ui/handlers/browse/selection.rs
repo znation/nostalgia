@@ -18,7 +18,9 @@ use crate::ui::loading::{FETCH_TIMEOUT, query_into};
 use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
 
 use super::super::save_list::{play_saved_list, user_playlist_selected};
-use super::{fetch, fetch_level_at_top, scroll, showing_list, switch_view};
+use super::{
+    fetch, fetch_level_at_top, group_songs_at, scroll, selected_group, showing_list, switch_view,
+};
 
 /// The context a browse fetch's failure report carries: the action, the row's
 /// human-readable name, and the id the request used. The id alone told the user
@@ -537,46 +539,16 @@ pub(in crate::ui) fn show_group_songs(
 
 /// The group levels' direct play: play the selected genre's, year's, or
 /// composer's songs, already grouped in memory. A non-group view or no selected
-/// row schedules nothing. Otherwise it resolves the selected row through its
-/// list, stores that group's songs through the same [`show_group_songs`]
-/// transition the open path uses — recording `SongsOrigin::Genre`,
-/// `SongsOrigin::Year`, or `SongsOrigin::Composer` for Back — and starts row 0
-/// through the same playback handler a row press goes through when the stored
-/// list is non-empty. A group with no songs stores an empty `Songs` list and
-/// starts nothing.
+/// row schedules nothing. Otherwise it resolves the selected row's songs and
+/// origin through [`selected_group`], stores them through the same
+/// [`show_group_songs`] transition the open path uses — recording
+/// `SongsOrigin::Genre`, `SongsOrigin::Year`, or `SongsOrigin::Composer` for
+/// Back — and starts row 0 through the same playback handler a row press goes
+/// through when the stored list is non-empty. A group with no songs stores an
+/// empty `Songs` list and starts nothing.
 pub(in crate::ui) fn play_selected_group(player: &mut WinampPlayer) -> Task<Message> {
-    let (songs, origin) = match player.current_view {
-        CurrentView::Genres => {
-            let epoch = player.genres.epoch;
-            let Some(index) = player.genres.selected() else {
-                return Task::none();
-            };
-            let Some(group) = player.genres.select(epoch, index) else {
-                return Task::none();
-            };
-            (group.songs.clone(), SongsOrigin::Genre)
-        }
-        CurrentView::Years => {
-            let epoch = player.years.epoch;
-            let Some(index) = player.years.selected() else {
-                return Task::none();
-            };
-            let Some(group) = player.years.select(epoch, index) else {
-                return Task::none();
-            };
-            (group.songs.clone(), SongsOrigin::Year)
-        }
-        CurrentView::Composers => {
-            let epoch = player.composers.epoch;
-            let Some(index) = player.composers.selected() else {
-                return Task::none();
-            };
-            let Some(group) = player.composers.select(epoch, index) else {
-                return Task::none();
-            };
-            (group.songs.clone(), SongsOrigin::Composer)
-        }
-        _ => return Task::none(),
+    let Some((songs, origin)) = selected_group(player) else {
+        return Task::none();
     };
     let scroll = show_group_songs(player, songs, origin);
     if player.songs.items.is_empty() {
@@ -598,11 +570,11 @@ pub(in crate::ui) fn genre_selected(
     epoch: u64,
     index: usize,
 ) -> Task<Message> {
-    let Some(genre) = player.genres.select(epoch, index) else {
+    let Some((songs, origin)) = group_songs_at(&player.genres, epoch, index, SongsOrigin::Genre)
+    else {
         return Task::none();
     };
-    let songs = genre.songs.clone();
-    show_group_songs(player, songs, SongsOrigin::Genre)
+    show_group_songs(player, songs, origin)
 }
 
 /// A year's row was opened: the Years twin of [`genre_selected`], showing the
@@ -612,11 +584,11 @@ pub(in crate::ui) fn year_selected(
     epoch: u64,
     index: usize,
 ) -> Task<Message> {
-    let Some(year) = player.years.select(epoch, index) else {
+    let Some((songs, origin)) = group_songs_at(&player.years, epoch, index, SongsOrigin::Year)
+    else {
         return Task::none();
     };
-    let songs = year.songs.clone();
-    show_group_songs(player, songs, SongsOrigin::Year)
+    show_group_songs(player, songs, origin)
 }
 
 /// A composer's row was opened: the Composers twin of [`year_selected`],
@@ -627,11 +599,12 @@ pub(in crate::ui) fn composer_selected(
     epoch: u64,
     index: usize,
 ) -> Task<Message> {
-    let Some(composer) = player.composers.select(epoch, index) else {
+    let Some((songs, origin)) =
+        group_songs_at(&player.composers, epoch, index, SongsOrigin::Composer)
+    else {
         return Task::none();
     };
-    let songs = composer.songs.clone();
-    show_group_songs(player, songs, SongsOrigin::Composer)
+    show_group_songs(player, songs, origin)
 }
 
 /// Ctrl+Up or Ctrl+Down was pressed: step the showing list's selection bar

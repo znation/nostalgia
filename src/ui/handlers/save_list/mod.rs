@@ -37,7 +37,7 @@ use crate::ui::views::{
 use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
 
 use super::browse::selection::show_group_songs;
-use super::browse::{refresh_saved_playlist_rows, switch_view};
+use super::browse::{refresh_saved_playlist_rows, selected_group, switch_view};
 use super::{focus_input, restore_window_before};
 
 mod append;

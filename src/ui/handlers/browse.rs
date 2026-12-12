@@ -15,10 +15,11 @@ use std::future::Future;
 use iced::Task;
 
 use crate::apple_music::{AppleMusicError, AppleMusicService};
-use crate::library::Playlist;
+use crate::library::{Playlist, Song};
 use crate::ui::browse::BrowseList;
 use crate::ui::loading::fetch_level;
-use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, WinampPlayer};
+use crate::ui::song_groups::SongGroup;
+use crate::ui::{CurrentView, Message, SAVED_PLAYLIST_ROW_ID, SongsOrigin, WinampPlayer};
 
 pub(in crate::ui) mod context;
 pub(in crate::ui) mod fetch;
@@ -105,6 +106,35 @@ fn showing_list(player: &mut WinampPlayer) -> &mut dyn ShowingList {
         CurrentView::Years => &mut player.years,
         CurrentView::Composers => &mut player.composers,
     }
+}
+
+/// The songs of the row at `epoch`/`index` in one in-memory group list, with
+/// the [`SongsOrigin`] Back returns to. A stale epoch or out-of-range index is
+/// `None`.
+fn group_songs_at(
+    list: &BrowseList<SongGroup>,
+    epoch: u64,
+    index: usize,
+    origin: SongsOrigin,
+) -> Option<(Vec<Song>, SongsOrigin)> {
+    let group = list.select(epoch, index)?;
+    Some((group.songs.clone(), origin))
+}
+
+/// The selected row's songs on a group level (Genres, Years, or Composers),
+/// with the [`SongsOrigin`] Back returns to, read from the list the showing
+/// view owns at that list's own epoch. `None` off those levels or with no
+/// selected row. The groups are already in memory, so this fetches nothing and
+/// changes no state.
+pub(super) fn selected_group(player: &WinampPlayer) -> Option<(Vec<Song>, SongsOrigin)> {
+    let (list, origin) = match player.current_view {
+        CurrentView::Genres => (&player.genres, SongsOrigin::Genre),
+        CurrentView::Years => (&player.years, SongsOrigin::Year),
+        CurrentView::Composers => (&player.composers, SongsOrigin::Composer),
+        _ => return None,
+    };
+    let index = list.selected()?;
+    group_songs_at(list, list.epoch, index, origin)
 }
 
 /// Switches the browse view from a navigation action: shows `view`, leaves any

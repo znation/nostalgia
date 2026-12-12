@@ -112,28 +112,12 @@ pub(in crate::ui) fn open_add_group_to_list(player: &mut WinampPlayer) -> Task<M
     open_add_to_list_for(player, song_ids)
 }
 
-/// The selected group row's song ids in stored order, resolved through the
-/// showing list's epoch and selection. `None` off the three group levels, with
-/// no selected row, on a stale epoch, or for a group with no songs.
+/// The selected group row's song ids in stored order, resolved through
+/// [`selected_group`]. `None` off the three group levels, with no selected row,
+/// on a stale epoch, or for a group with no songs.
 fn selected_group_song_ids(player: &WinampPlayer) -> Option<Vec<String>> {
-    let ids = match player.current_view {
-        CurrentView::Genres => group_song_ids(&player.genres, |group| &group.songs),
-        CurrentView::Years => group_song_ids(&player.years, |group| &group.songs),
-        CurrentView::Composers => group_song_ids(&player.composers, |group| &group.songs),
-        _ => return None,
-    };
-    ids.filter(|ids| !ids.is_empty())
-}
-
-/// Reads `list`'s selected row through its epoch and returns that row's song
-/// ids in order. `None` while nothing is selected or the epoch is stale.
-fn group_song_ids<T>(
-    list: &BrowseList<T>,
-    songs_of: impl Fn(&T) -> &[Song],
-) -> Option<Vec<String>> {
-    let index = list.selected()?;
-    let group = list.select(list.epoch, index)?;
-    Some(songs_of(group).iter().map(|song| song.id.clone()).collect())
+    let (songs, _) = selected_group(player)?;
+    (!songs.is_empty()).then(|| songs.into_iter().map(|song| song.id).collect())
 }
 
 /// A keystroke in the `ADD TO LIST` box: store the typed name and clear the
