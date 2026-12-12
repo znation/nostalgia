@@ -17,17 +17,6 @@ use super::*;
 /// the loop turns that into the same reported failure a browse fetch shows.
 pub(in crate::ui) const SAVED_LIST_RESOLVE_TIMEOUT: Duration = FETCH_TIMEOUT;
 
-/// A Playlists row whose id is the sentinel pressed once: open the saved
-/// list the row names. The row carries the saved list's name, so a
-/// Sort/reverse of the Playlists view cannot mis-route the press; the saved
-/// list with that name — or none, when a stale press outlived its row —
-/// decides. The songs level is cleared and marked in flight while the ids
-/// resolve, so a press during the resolution cannot act on stale rows, and
-/// the task reports one message the ordinary browse-reply path delivers,
-/// with the ids resolved in saved order and the ones the library no longer
-/// answers dropped. The whole resolution is bounded by
-/// [`SAVED_LIST_RESOLVE_TIMEOUT`], so a network that never answers reports a
-/// failed songs list rather than leaving it loading forever.
 /// The remote `open-list` command's handler: open the saved song list whose
 /// stored name matches `name` ignoring ASCII case, through the Playlists row's
 /// own [`user_playlist_selected`] path, so the clear-then-issue fetch, saved
@@ -42,6 +31,17 @@ pub(in crate::ui) fn open_saved_list(player: &mut WinampPlayer, name: &str) -> T
     user_playlist_selected(player, &stored_name)
 }
 
+/// A Playlists row whose id is the sentinel pressed once: open the saved
+/// list the row names. The row carries the saved list's name, so a
+/// Sort/reverse of the Playlists view cannot mis-route the press; the saved
+/// list with that name — or none, when a stale press outlived its row —
+/// decides. The songs level is cleared and marked in flight while the ids
+/// resolve, so a press during the resolution cannot act on stale rows, and
+/// the task reports one message the ordinary browse-reply path delivers,
+/// with the ids resolved in saved order and the ones the library no longer
+/// answers dropped. The whole resolution is bounded by
+/// [`SAVED_LIST_RESOLVE_TIMEOUT`], so a network that never answers reports a
+/// failed songs list rather than leaving it loading forever.
 pub(in crate::ui) fn user_playlist_selected(
     player: &mut WinampPlayer,
     row_name: &str,
