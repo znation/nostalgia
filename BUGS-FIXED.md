@@ -5,6 +5,68 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Fixed
 
+### The OPTIONS menu is clipped to the unshaded content height, losing its last three rows on first launch and ten after the equalizer is hidden (found by the qa role 2026-12-12) — fixed 2026-12-12 by the bugfix role
+
+**Symptom.** Following README.md's Usage section literally — `cargo run` with no saved settings, so the
+fixed 1024×768 window opens with the equalizer open and the library docked on Artists — the transport
+row's `≡` button opens the OPTIONS menu, but the menu stops after `Preferences…`: the three rows
+`docs/usage.md:501-503` lists next — `File info`, `About Nostalgia`, and `Close` — are not drawn,
+even though the window keeps unused space below the menu. Hiding the equalizer (the `EQ` button, or
+`eq_panel_visible=false` in the settings file) and reopening OPTIONS is worse: the panel is cut after
+`Fwd 5 seconds`, with a partially drawn row sliver at the cut, so ten documented rows (`Start of
+list` through `Close`) are unreachable. The window stays 1024×768 and the menu has no scrollbar, so
+neither a window edge nor the panel explains the loss.
+
+**Reproduce.** Under X11 at 1:1 (`WAYLAND_DISPLAY` unset, `WINIT_X11_SCALE_FACTOR=1`), from a fresh
+`cargo build --locked` and a scratch settings file:
+
+```
+S=$(mktemp -d "$TMPDIR/qa-options.XXXX"); chmod 700 "$S"
+mkdir -p "$S/run" "$S/config"; chmod 700 "$S/run" "$S/config"
+printf 'eq_panel_visible=true\nlibrary_view=artists\n' > "$S/settings.ini"
+env -u WAYLAND_DISPLAY DISPLAY=:1 WINIT_X11_SCALE_FACTOR=1 \
+  XDG_CONFIG_HOME="$S/config" XDG_RUNTIME_DIR="$S/run" NOSTALGIA_SETTINGS_PATH="$S/settings.ini" \
+  timeout 120 ./target/debug/nostalgia > "$S/out.log" 2>&1 &
+sleep 6
+WID=$(DISPLAY=:1 xdotool search --name nostalgia | head -1)   # 1024x768
+DISPLAY=:1 xdotool windowfocus "$WID"
+DISPLAY=:1 xdotool mousemove 768 131 click 1                 # the ≡ button
+sleep 1
+DISPLAY=:1 xwd -id "$WID" -silent | convert xwd:- "$S/options.png"
+```
+
+(`import -window "$WID"` returned a uniform black frame on this host; `xwd -id` captured the real
+frame.) Then rewrite the settings file with `eq_panel_visible=false`, relaunch, and repeat the click
+and capture.
+
+**Expected.** The menu draws every row `docs/usage.md:501-503` lists, ending with `Close`, inside the
+1024×768 window. The project's own headless test `options_overlay_fits_every_row_in_the_main_window`
+(`src/ui/views/tests/options.rs:171`) asserts that all of the overlay's rows fit a 1024×768 window.
+
+**Actual.** With the equalizer open the menu's dark backing ends where the unshaded root view's 1px
+bottom outline sits (y=674), and the last row drawn is `Preferences…`; the window continues to y=768.
+With the equalizer hidden that outline is at y=487 and the menu is cut there, after `Fwd 5 seconds`.
+
+**Suspected cause.** `src/ui/screen/mod.rs:51-57` wraps the whole main-window tree in
+`Container::height(Length::Shrink)` (so the shade bar sizes to its content), and `modal_overlay`
+(`src/ui/views/modal.rs:61-101`) lays its `Fill`-sized backdrop and panel out inside that container:
+the overlay's usable height resolves to the unshaded content's height, not the window's. The
+27-row OPTIONS panel is taller than that content, so it is clipped at 674px with the equalizer open
+and 487px with it hidden. The headless test lays the overlay out alone at 1024×768, bypassing the
+root's shrink container, so it passes.
+
+**Fix.** `src/ui/screen/mod.rs` now stacks `overlay::apply_overlays` *outside* the
+`Length::Shrink` container (and its window-edge border) instead of inside it, so a modal
+overlay's `Fill`-sized `Stack` resolves to the whole 1024×768 window while the base tree
+still sizes the unshaded window edge and the shade bar to their content. The equalizer-open
+and equalizer-hidden cases now both draw every row through `Close`. New test
+`options_panel_fits_the_window_with_the_equalizer_shown_or_hidden` lays the root view out at
+the real window bounds with both equalizer states; before the fix it failed with
+`left: Size { width: 1024.0, height: 582.8 }` where the window height is 768.
+
+**Validation gap:** none — the existing suite reproduced and confirmed it once the root view
+was laid out at the real window bounds instead of the overlay alone.
+
 ### The remote-command inventory test fails on main because its scanner misses multi-line `remainder_argument` calls (found by the plan role 2026-12-11) — fixed 2026-12-11 by the bugfix role
 
 **Symptom.** `make check` fails on main's tip in

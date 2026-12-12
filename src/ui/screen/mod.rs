@@ -48,18 +48,27 @@ pub(in crate::ui) fn view(player: &WinampPlayer) -> Element<'_, Message> {
         normal::view_normal(player)
     };
     Element::new(options_shortcut::OptionsShortcut(
-        Container::new(overlay::apply_overlays(base, player))
-            .width(Length::Fill)
-            .padding(1.0)
-            // Shrink, not Fill: the shaded window is sized to
-            // [`views::SHADED_HEIGHT`], exactly the tree content plus the
-            // outline's two rows, so the bar's bottom edge stays visible.
-            .height(Length::Shrink)
-            .style(|_theme| container::Style {
-                border: window_edge_border(theme::window_edge_outline()),
-                ..container::Style::default()
-            })
-            .into(),
+        // The overlays stack *outside* the shrink-height edge container: a
+        // modal panel is sized against the whole window, while the base tree
+        // below it keeps sizing the unshaded window edge to its content (and
+        // the shade bar to `SHADED_HEIGHT`). Wrapping them inside the shrink
+        // container instead clipped the OPTIONS menu at the unshaded
+        // content's height whenever the content was shorter than the window.
+        overlay::apply_overlays(
+            Container::new(base)
+                .width(Length::Fill)
+                .padding(1.0)
+                // Shrink, not Fill: the shaded window is sized to
+                // [`views::SHADED_HEIGHT`], exactly the tree content plus the
+                // outline's two rows, so the bar's bottom edge stays visible.
+                .height(Length::Shrink)
+                .style(|_theme| container::Style {
+                    border: window_edge_border(theme::window_edge_outline()),
+                    ..container::Style::default()
+                })
+                .into(),
+            player,
+        ),
     ))
 }
 

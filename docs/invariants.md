@@ -3955,6 +3955,13 @@ Jump to time, Jump to file, Play URL, Bookmarks, Preferences, Playlist window, F
   `Message::TogglePlayUrl`, the Bookmarks row publishes `Message::ToggleBookmarks`, the Preferences
   row publishes `Message::TogglePreferences`, and the About row publishes `Message::ToggleAbout`;
   `Close`, the full-window backdrop, and Escape close the menu.
+- `screen::view` stacks the modal overlays outside the `Length::Shrink` container that carries
+  the window-edge border, so the menu's `Stack` fills the whole main window even while the base
+  content is shorter than it: with the equalizer hidden the base ends far above the window bottom,
+  and the menu must still draw every row through `Close` inside 1024×768 (the menu has no
+  scrollbar, so a panel laid out to the content height would lose its last ten rows). The same
+  layering keeps the shade bar at `SHADED_HEIGHT` because `screen::overlay::apply_overlays`
+  returns the base untouched while `WinampPlayer::shaded` holds.
 - `handlers::window::options_choice` clears `options_visible` first, then dispatches to the existing
   `toggle_always_on_top`, `handlers::playback::toggle_time_display`, `Message::ToggleAutoscroll`
   (re-dispatched through `update`, because the OPTIONS menu row is that toggle's only publisher),
@@ -4046,6 +4053,7 @@ and `message_for_options` map the keys; `options_selection_up`, `options_selecti
 - `right_press_behind_an_open_panel_does_not_open_options` (in `src/ui/tests/options_menu_tests.rs`)
 - `right_press_on_the_shade_strip_toggles_options` (in `src/ui/tests/options_menu_tests.rs`)
 - `options_panel_draws_over_the_player_and_drops_out_in_shade_mode` (in `src/ui/tests/screen_tests.rs`)
+- `options_panel_fits_the_window_with_the_equalizer_shown_or_hidden` (in `src/ui/tests/screen_tests.rs`)
 - `toggle_preferences_opens_seeded_and_closes_the_others` (in `src/ui/tests/preferences_tests.rs`)
 - `options_activate_on_preferences_opens_the_panel_and_closes_the_menu` (in `src/ui/tests/preferences_tests.rs`)
 - `preferences_overlay_draws_its_heading_label_and_close` (in `src/ui/views/tests/chrome.rs`)

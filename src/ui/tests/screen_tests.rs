@@ -832,6 +832,36 @@ fn options_panel_draws_over_the_player_and_drops_out_in_shade_mode() {
     );
 }
 
+// The options menu is modal over the whole main window, not over the unshaded
+// content: with the equalizer hidden the content is much shorter than the
+// 1024×768 window, and a menu laid out only inside that content would be cut
+// after `Fwd 5 seconds`, losing its last ten rows. Lay the root view out at the
+// window's real bounds with the equalizer both shown and hidden.
+#[test]
+fn options_panel_fits_the_window_with_the_equalizer_shown_or_hidden() {
+    let (mut player, _state) = test_player();
+    player.options_visible = true;
+
+    for eq_panel_visible in [true, false] {
+        player.eq_panel_visible = eq_panel_visible;
+        let capture = captured_root_view_text_bounds_in_window(&player);
+        assert_eq!(
+            capture.size(),
+            iced::Size::new(1024.0, 768.0),
+            "the options menu must lay the root view out to the window height (equalizer visible: {eq_panel_visible})"
+        );
+        for (text, bounds) in capture.fragments() {
+            assert!(
+                bounds.y >= 0.0 && bounds.height > 0.0 && bounds.y + bounds.height <= 768.0,
+                "{text:?} must be fully inside the 1024×768 window with the equalizer visible: {eq_panel_visible}: {bounds:?}"
+            );
+        }
+        capture.find("File info");
+        capture.find("About Nostalgia");
+        capture.find("Close");
+    }
+}
+
 // The `Sign in again` button the browse panel offers after an auth-kind
 // fetch failure is drawn under the level's failure report — on any level, not
 // only Artists — and nowhere else: a plain failure (including the Artists
