@@ -398,8 +398,9 @@ mod transport {
     /// Returns [`SendFailure::Unsafe`] when the socket destination is not one
     /// this account controls, [`SendFailure::Unreachable`] with the connection
     /// or write error when no player answers (the usual
-    /// `ConnectionRefused`/`NotFound` when none is running), when the reply is
-    /// not whole within the deadline, or when the reply is not UTF-8, or
+    /// `ConnectionRefused`/`NotFound` when none is running),
+    /// [`SendFailure::Unanswered`] when the command was written but its reply
+    /// is not whole within the deadline or is not UTF-8, or
     /// [`SendFailure::Refused`] carrying the listener's reason when it rejects
     /// the command.
     pub(crate) fn send(path: &Path, command: Command) -> Result<(), SendFailure> {
@@ -472,7 +473,7 @@ mod transport {
     /// each read.
     ///
     /// At most [`MAX_REPLY_BYTES`] are buffered, and a reply that is not
-    /// whole within `budget` is a [`SendFailure::Unreachable`] naming the
+    /// whole within `budget` is a [`SendFailure::Unanswered`] naming the
     /// timeout, never an empty reply mistaken for a refusal.
     pub(crate) fn send_within(
         path: &Path,
@@ -487,7 +488,7 @@ mod transport {
         writeln!(stream, "{}", command.line()).map_err(SendFailure::Unreachable)?;
         stream.flush().map_err(SendFailure::Unreachable)?;
 
-        let reply = read_reply_within(&mut stream, budget).map_err(SendFailure::Unreachable)?;
+        let reply = read_reply_within(&mut stream, budget).map_err(SendFailure::Unanswered)?;
         match crate::ipc::refusal(&reply, &command) {
             None => Ok(()),
             Some(reason) => Err(SendFailure::Refused(reason)),

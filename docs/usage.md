@@ -954,8 +954,10 @@ is written, so a script that started a player can stop it without a PID. When no
 player answers, the
 command's one error line names the socket and the connection failure and exits with status 1.
 When a player answers but refuses the command (or closes without a reply), the line names the
-refusal instead, so a running player is never reported as absent; either failure exits with
-status 1. The commands behave
+refusal instead. When the command is written but its reply cannot be read whole — a reply
+deadline, a read failure, or a reply that is not UTF-8 — the line says the command was not
+acknowledged and may still have been applied instead of reporting no player, because a player
+that took the connection is running. Every failure exits with status 1. The commands behave
 exactly like their local controls: `play` and `pause` are the transport's explicit Play and
 Pause, so `play` starts the showing song list's selected or first row when nothing is current,
 `prev` follows the Previous button's three-second restart rule, `next-album`/`prev-album`

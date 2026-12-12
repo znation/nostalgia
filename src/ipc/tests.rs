@@ -1600,12 +1600,37 @@ fn an_unreachable_report_names_the_socket_and_the_io_error() {
 }
 
 #[test]
+fn an_unanswered_report_names_the_socket_and_says_the_command_may_have_run() {
+    let path = Path::new("/run/user/1000/nostalgia.sock");
+    let report = SendFailure::Unanswered(std::io::Error::new(
+        std::io::ErrorKind::TimedOut,
+        "the player did not finish its reply within 5s",
+    ))
+    .report(path);
+    assert!(
+        report.contains("did not acknowledge the command"),
+        "{report}"
+    );
+    assert!(report.contains("may still have been applied"), "{report}");
+    assert!(
+        report.contains(path.to_str().expect("a UTF-8 path")),
+        "{report}"
+    );
+    assert!(!report.contains("no running player"), "{report}");
+    assert!(!report.contains("did not accept"), "{report}");
+}
+
+#[test]
 fn a_client_failure_report_escapes_terminal_controls_in_the_socket_path() {
     let path = Path::new("/run/user/1000/nostalgia\u{1b}[31m\n.sock");
     let failures = [
         SendFailure::Unreachable(std::io::Error::new(
             std::io::ErrorKind::ConnectionRefused,
             "connection refused",
+        )),
+        SendFailure::Unanswered(std::io::Error::new(
+            std::io::ErrorKind::TimedOut,
+            "the player did not finish its reply within 5s",
         )),
         SendFailure::Refused("the player is not accepting commands".to_string()),
         SendFailure::Unsafe(std::io::Error::new(
@@ -1968,7 +1993,7 @@ fn a_byte_dripping_reply_is_bounded_by_one_client_deadline() {
     let failure = crate::ipc::unix::send_within(&path, Command::Play, Duration::from_millis(100))
         .expect_err("a server that never finishes its reply must time out");
     match &failure {
-        SendFailure::Unreachable(error) => assert_eq!(error.kind(), io::ErrorKind::TimedOut),
+        SendFailure::Unanswered(error) => assert_eq!(error.kind(), io::ErrorKind::TimedOut),
         other => panic!("expected a timeout, got {other:?}"),
     }
     assert!(
@@ -1976,6 +2001,53 @@ fn a_byte_dripping_reply_is_bounded_by_one_client_deadline() {
         "the whole reply must be bounded by its deadline, not by each read"
     );
     writer.join().expect("the slow writer should finish");
+
+    let _ = std::fs::remove_dir_all(parent);
+}
+
+// A reply that arrives but is not UTF-8 is a reply the client cannot classify,
+// so it must not be reported as a player that never answered: the command was
+// written and may have been applied.
+#[cfg(unix)]
+#[test]
+fn an_unreadable_reply_is_reported_as_unanswered_not_as_no_player() {
+    use std::io::{Read, Write};
+    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::net::UnixListener;
+    use std::time::Duration;
+
+    let path = test_socket_path();
+    let parent = path.parent().expect("the test path has a directory");
+    std::fs::create_dir_all(parent).expect("the test directory should be created");
+    std::fs::set_permissions(parent, std::fs::Permissions::from_mode(0o700))
+        .expect("the test directory should be owner-only");
+    let listener = UnixListener::bind(&path).expect("the fake player should bind");
+    let writer = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().expect("the client should connect");
+        let mut command = vec![0u8; Command::Play.line().len() + 1];
+        stream
+            .read_exact(&mut command)
+            .expect("the command line should be read");
+        stream
+            .write_all(b"\xff\n")
+            .expect("the unreadable reply should be written");
+    });
+
+    let failure = crate::ipc::unix::send_within(&path, Command::Play, Duration::from_millis(500))
+        .expect_err("a non-UTF-8 reply cannot be accepted");
+    match &failure {
+        SendFailure::Unanswered(error) => {
+            assert_eq!(error.kind(), io::ErrorKind::InvalidData)
+        }
+        other => panic!("expected an unanswered failure, got {other:?}"),
+    }
+    let report = failure.report(&path);
+    assert!(
+        report.contains("did not acknowledge the command"),
+        "{report}"
+    );
+    assert!(!report.contains("no running player"), "{report}");
+    writer.join().expect("the fake player should finish");
 
     let _ = std::fs::remove_dir_all(parent);
 }

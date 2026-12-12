@@ -9,14 +9,19 @@ use crate::report_text::report_path;
 
 /// Why [`crate::ipc::send`] could not deliver one command to the running player.
 ///
-/// The two problems need different error lines: a player that is not there
-/// and a player that answered but refused the command are not the same, and
-/// reporting the second as the first sends the reader looking for a process
-/// that is already running.
+/// The problems need different error lines: a player that is not there, a
+/// player that took the command whose reply could not be read, and a player
+/// that answered but refused the command are not the same, and reporting
+/// either later case as the first sends the reader looking for a process that
+/// is already running.
 #[derive(Debug)]
 pub(crate) enum SendFailure {
-    /// No player answered at the socket: the connect, write, or read failed.
+    /// No player answered at the socket: the connect or write failed.
     Unreachable(io::Error),
+    /// The command was written, but its reply could not be read whole (a
+    /// deadline, a read error, or a reply that is not UTF-8), so whether the
+    /// player took the command is unknown and it may still have been applied.
+    Unanswered(io::Error),
     /// A player answered, but did not accept the command; this is its reason.
     Refused(String),
     /// The socket destination is not one this program can trust: its directory
@@ -28,11 +33,16 @@ pub(crate) enum SendFailure {
 
 impl SendFailure {
     /// The one error line `main` prints for this failure, naming the socket
-    /// path and which of the two problems it was.
+    /// path and which problem it was.
     pub(crate) fn report(&self, path: &Path) -> String {
         match self {
             Self::Unreachable(error) => format!(
                 "nostalgia: no running player answered at {}: {error}",
+                report_path(path)
+            ),
+            Self::Unanswered(error) => format!(
+                "nostalgia: the player at {} did not acknowledge the command: {error}; \
+                 it may still have been applied",
                 report_path(path)
             ),
             Self::Refused(reason) => format!(

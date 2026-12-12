@@ -6317,8 +6317,10 @@ ignored, so the connection cannot be served without its bound. The client's repl
 the same way: `read_reply_within` works from one `IO_TIMEOUT` deadline for the whole reply and arms
 each read with only the time left, so a socket path owned by something that drips a byte before
 every per-read timeout cannot hold a `--flag` invocation for up to `MAX_REPLY_BYTES` timeouts; a
-reply not whole by the deadline is a timeout naming the bound, not an empty reply taken as a
-refusal. README.md's usage prose, `docs/usage.md`'s control reference, and the
+reply not whole by the deadline is a `SendFailure::Unanswered` naming the bound, not an empty
+reply taken as a refusal; a read error or a reply that is not UTF-8 is `Unanswered` too, and its
+report says the command was not acknowledged and may still have been applied instead of claiming
+no player is running. README.md's usage prose, `docs/usage.md`'s control reference, and the
 `--help` text document every flag `cli::parse` accepts, checked against the
 parser's match arms and the help text rather than a hand-maintained list, and
 README never claims the program takes no CLI flags. `docs/usage.md` names no
@@ -6420,6 +6422,8 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `an_accept_failure_reports_once_per_streak_and_pauses_before_retrying` (in `src/ipc/tests.rs`)
 - `a_slow_client_is_bounded_by_one_deadline_for_the_whole_line` (in `src/ipc/tests.rs`)
 - `a_byte_dripping_reply_is_bounded_by_one_client_deadline` (in `src/ipc/tests.rs`)
+- `an_unanswered_report_names_the_socket_and_says_the_command_may_have_run` (in `src/ipc/tests.rs`)
+- `an_unreadable_reply_is_reported_as_unanswered_not_as_no_player` (in `src/ipc/tests.rs`)
 - `play_url_takes_one_non_empty_url` (in `src/cli/tests.rs`)
 - `play_url_trims_surrounding_whitespace_from_the_url` (in `src/cli/tests.rs`)
 - `play_url_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests.rs`)
@@ -6456,8 +6460,12 @@ while `--help`'s own text lists it as a flag. `CliAction::ExtraArgument` and `ex
 name it as an unexpected argument after the flag instead. Remote-control failures were all
 reported as `no running player answered` until 2026-12-11: a player that answered and refused is
 now named as a refusal, and a client that could not resolve a socket path now names the variables
-that resolve one instead of reporting that no player is running. A refusal reason from the socket's
-owner was printed raw until 2026-12-11; it is now escaped like an unexpected reply. The unresolved-socket line named
+that resolve one instead of reporting that no player is running. Until 2026-12-12 a reply that
+could not be read whole — a deadline, a read error, or a non-UTF-8 reply — was still reported as
+`no running player answered` even though the player had taken the connection;
+`SendFailure::Unanswered` now says the command was not acknowledged and may still have been
+applied. A refusal reason from the socket's owner was printed raw until 2026-12-11; it is now
+escaped like an unexpected reply. The unresolved-socket line named
 only `XDG_RUNTIME_DIR` and "a settings path" until 2026-12-11; the client and listener reports now
 share one list naming all four variables that resolve a path. A remote seek accepted during a
 Stop transition reached the preview being discarded and restored the cleared readout until
