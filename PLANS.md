@@ -96,6 +96,89 @@ read and caching tests that stay, and any assertion or wording change.
 **Size.** Eighteen adjacent tests plus their comments (about 330 lines) moved verbatim, one module
 registration and ten documentation retargets — no production code and no test logic.
 
+### Move the window-state round-trip and merge tests out of `src/settings/tests.rs` into a focused `window_state.rs` module (planned 2026-12-12 by the plan role)
+
+**Goal.** `src/settings/tests.rs` (1,883 lines) still mixes eight tests of one subject into its
+long list of per-line round-trip tests: the saved geometry and flags of the three windows — the
+main window's position, the playlist window's visible/shaded flags and position, the sizes of the
+playlist and visualization windows, the visualization window's open flag and position — and the
+save-merge behavior of the visualization size. Give that subject its own sibling module so the
+window-settings persistence tests sit together. No production code and no test-body changes.
+
+**Ground truth verified this run.** The eight tests form two contiguous blocks in
+`src/settings/tests.rs`, with no helper and no local `use` in either block; they call only
+`Settings` (`default`, `from_text`, `from_text_with_reports`, `to_text`, the window getters and
+setters, and `merged_with`), which the new module can import as
+`use super::super::Settings;` the way `src/settings/tests/parse_reports.rs` does.
+
+- Block A is lines 201–267: the `#[test]` above
+  `visualization_window_round_trips_and_ignores_malformed_values` through the closing brace of
+  `visualization_window_position_round_trips_and_ignores_malformed_values`, including the comment
+  above the position test, and stopping before the `#[test]` above
+  `always_on_top_round_trips_and_ignores_malformed_values`.
+- Block B is lines 1034–1219: the `#[test]` above
+  `window_position_round_trips_and_ignores_malformed_values` through the closing brace of
+  `merged_with_takes_the_visualization_window_size_this_process_left_alone`, including the comments
+  above `playlist_window_state_round_trips_and_ignores_malformed_values`,
+  `playlist_window_size_round_trips_and_ignores_malformed_values`,
+  `visualization_window_size_round_trips_and_ignores_malformed_values`, and
+  `merged_with_keeps_the_visualization_window_size_this_process_changed`, and stopping before the
+  `// The title_format=` comment above `title_format_round_trips_and_defaults_to_none`.
+
+The eight tests, in source order, are
+`visualization_window_round_trips_and_ignores_malformed_values`,
+`visualization_window_position_round_trips_and_ignores_malformed_values`,
+`window_position_round_trips_and_ignores_malformed_values`,
+`playlist_window_state_round_trips_and_ignores_malformed_values`,
+`playlist_window_size_round_trips_and_ignores_malformed_values`,
+`visualization_window_size_round_trips_and_ignores_malformed_values`,
+`merged_with_keeps_the_visualization_window_size_this_process_changed`, and
+`merged_with_takes_the_visualization_window_size_this_process_left_alone`.
+
+**Approach and files.**
+
+1. `src/settings/tests.rs`: cut both blocks verbatim, comments and `#[test]` attributes included.
+   The file keeps `panel_visibility_round_trips_and_ignores_malformed_values`,
+   `always_on_top_round_trips_and_ignores_malformed_values`,
+   `library_view_round_trips_and_ignores_unknown_words`, and every other test. Register
+   `mod window_state;` immediately after the existing `mod parse_reports;` at the top.
+2. New `src/settings/tests/window_state.rs`: `use super::super::Settings;` followed by block A and
+   then block B in that order, matching the sibling `parse_reports.rs` prologue.
+3. `docs/invariants.md`: retarget the nine Pinned-by lines that name a moved test and cite
+   `src/settings/tests.rs` to cite `src/settings/tests/window_state.rs` instead: the
+   `playlist_window_size_round_trips_and_ignores_malformed_values` line; both the
+   `playlist_window_state_round_trips_and_ignores_malformed_values` lines; the
+   `visualization_window_size_round_trips_and_ignores_malformed_values` line; both the
+   `visualization_window_round_trips_and_ignores_malformed_values` lines; both the
+   `visualization_window_position_round_trips_and_ignores_malformed_values` lines; and the
+   `window_position_round_trips_and_ignores_malformed_values` line. The two `merged_with_*` tests
+   carry no pin. Guarantee wording and every other invariant section stay unchanged.
+
+**Acceptance criteria.**
+
+- `src/settings/tests/window_state.rs` defines exactly the eight tests above with their comments,
+  `#[test]` attributes, inputs, and assertions unchanged, and `src/settings/tests.rs` defines none
+  of them; the diff removes nothing else from `tests.rs` beyond the two blocks.
+- Test discovery lists each moved test once under `settings::tests::window_state` with its original
+  leaf name, `make test-one TEST=window_state` runs them from the new home, and the settings
+  tests that stay in `tests.rs` still run.
+- The nine moved pins resolve to `src/settings/tests/window_state.rs`, the repo-hygiene check
+  `every_pinned_by_entry_names_a_test_its_file_defines` passes, and no other Pinned-by bullet or
+  guarantee wording changes.
+- `make check` exits 0; production code, `docs/usage.md`, and screenshots are unchanged.
+
+**Dedupe and scope.** Grepped `PLANS.md`, `PLANS-DONE.md`, `src/settings/tests.rs`, and
+`docs/invariants.md`: the landed `parse_reports.rs` split moved different tests out of this file,
+no Planned entry and no pending plan touches `src/settings/tests.rs` (the pending ipc plan touches
+`src/ipc/tests.rs` and the pending REST plans touch `src/apple_music/`), and no plan moves these
+eight. Out of scope: production code, `panel_visibility_round_trips_and_ignores_malformed_values`,
+`always_on_top_round_trips_and_ignores_malformed_values`, `library_view_*`, every other
+`src/settings/tests.rs` test, and any assertion or wording change.
+
+**Size.** Eight tests across two blocks (about 253 lines) moved verbatim into a new sibling
+module, one module registration, and nine documentation retargets — no new production code and no
+test logic.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
