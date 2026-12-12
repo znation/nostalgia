@@ -155,6 +155,114 @@ reading/listing command for notes, and any change to the File info panel's layou
 flags sharing the free-text skeleton, focused IPC/CLI/UI tests, and the doc updates — roughly a
 hundred and thirty changed lines including tests.
 
+### Shade or unshade the playlist editor window from the command line with `--playlist-window-shade` and `--playlist-window-unshade` (planned 2026-12-12 by the plan role)
+
+**Goal.** The main window has idempotent remote `shade` and `unshade` commands, and the separate
+playlist editor window can be opened or closed remotely with `playlist-window`, but its own
+rolled-up state has no remote route: only its own window chrome (the title bar's `□` button, a
+double-click on its drag band, and the strip's `□` and double-click) flips it. A running player
+driven from the command line therefore cannot roll the playlist
+window up to its 14px strip or restore it. Add `nostalgia --playlist-window-shade` and
+`nostalgia --playlist-window-unshade` (wire names `playlist-window-shade` and
+`playlist-window-unshade`), which roll that window up or restore it and do nothing when it is
+already in that mode, exactly as the main window's `--shade` and `--unshade` do. They share the
+local toggle's handler, so they resize an open window to the strip or back, use
+`playlist_window_target_size`, and persist `playlist_window_shaded=` through the existing settings
+snapshot. They neither open nor close the window, and with no playlist window open they only set
+the remembered shade state a later `--playlist-window` opens with.
+
+**Approach.** Mirror the main window's idempotent remote pair rather than routing to the local
+toggle. `handlers::window::toggle_playlist_window_shade` in
+`src/ui/handlers/window/playlist.rs` already owns the flag flip, the open-id guard, and the
+resize/min-size/resizable batch; add `set_playlist_window_shade(player, shaded: bool)` beside it
+that returns `Task::none()` when `player.playlist_window_shaded` already equals `shaded` and
+otherwise calls `toggle_playlist_window_shade`, the same shape as
+`handlers::window::set_window_shade` in `src/ui/handlers/window/main_window.rs`. The local
+`□`/double-click route keeps publishing the existing toggle message and is unchanged.
+
+- `src/ipc/protocol/mod.rs`: `Command::PlaylistWindowShade` and
+  `Command::PlaylistWindowUnshade` beside `Command::PlaylistWindow`, documented as the idempotent
+  remote roll-up/restore of the playlist editor window.
+- `src/ipc/protocol/line.rs`: the wire lines `playlist-window-shade` and
+  `playlist-window-unshade` beside the `PlaylistWindow` arm.
+- `src/ipc/protocol/parse.rs`: no-argument arms `"playlist-window-shade"` and
+  `"playlist-window-unshade"` beside `"playlist-window"`, so an argument after either is refused
+  by the existing extra-argument check.
+- `src/ipc/protocol/dispatch.rs`: `PlaylistWindowShade => Message::SetPlaylistWindowShade(true)`
+  and `PlaylistWindowUnshade => Message::SetPlaylistWindowShade(false)` beside the
+  `PlaylistWindow` arm.
+- `src/ui/message.rs`: `SetPlaylistWindowShade(bool)` beside `TogglePlaylistWindowShade`,
+  documented as the remote `playlist-window-shade`/`playlist-window-unshade` request: roll up when
+  true, restore when false, and do nothing when already in that mode, unlike the local toggle.
+- `src/ui/mod.rs`: dispatch `Message::SetPlaylistWindowShade(shaded)` to
+  `handlers::window::set_playlist_window_shade(player, shaded)`; no other player-state change.
+- `src/cli/parse.rs`: `--playlist-window-shade => CliAction::Remote(Command::PlaylistWindowShade)`
+  and `--playlist-window-unshade => CliAction::Remote(Command::PlaylistWindowUnshade)` beside
+  `--playlist-window`.
+- `src/cli/help.rs`: name both flags on the remote window line beside `--playlist-window`.
+
+**Tests.**
+
+- `src/ipc/tests.rs`: add both commands to `every_command_parses_back_from_its_wire_line` and their
+  `Message::SetPlaylistWindowShade` mappings to `each_command_maps_to_its_player_message`.
+- `src/cli/tests.rs`: add both flags to `remote_flags_parse_to_their_commands` and one of them to
+  `an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized`.
+- `src/ui/tests/window_tests.rs`: `set_playlist_window_shade_is_idempotent` (with a playlist id
+  stored and the window unshaded, `SetPlaylistWindowShade(false)` schedules no work; `true`
+  schedules work and shades it; a second `true` schedules no work and leaves it shaded; `false`
+  schedules work and restores it) and
+  `set_playlist_window_shade_without_an_open_window_flips_only_the_flag` (no playlist id: `true`
+  sets `playlist_window_shaded` and schedules no work; `false` clears it and schedules none).
+- `src/ui/tests/toggle_persist_tests.rs`: `set_playlist_window_shade_saves_only_when_the_state_changes`
+  (a shading `SetPlaylistWindowShade(true)` adds one snapshot with
+  `playlist_window_shaded()` true; an immediate repeat adds none; `SetPlaylistWindowShade(false)`
+  adds a second snapshot with it false).
+
+**Acceptance criteria.**
+
+- Against a running player whose playlist editor window is open unshaded at 700×500,
+  `nostalgia --playlist-window-shade` exits 0 and the window becomes the 14px shade strip at that
+  width, its title-bar row showing the current track's number, artist, label, and total time. A
+  second `--playlist-window-shade` exits 0 and changes nothing (the window stays the strip); it
+  must not restore the window the way a second local `□` press would.
+- `nostalgia --playlist-window-unshade` on that strip exits 0 and restores the 700×500 window,
+  resizable with the 550×320 minimum; a second `--playlist-window-unshade` exits 0 and changes
+  nothing. Each real state change saves `playlist_window_shaded=` true or false through the
+  existing snapshot, and a repeated same-direction command adds no save.
+- With no playlist editor window open, either command exits 0, changes only the remembered shade
+  state, and opens or closes no window; a later `nostalgia --playlist-window` opens the window as
+  the strip after a shade and as the full window after an unshade.
+- The commands leave the main window's shade, position, size, and visibility alone, as well as the
+  playlist window's position and remembered size; they change no other setting, panel, browse
+  list, or playback state.
+- The local title-bar `□`, the drag-band double-click, and the shade strip's `□` and double-click
+  still publish the toggle message and still flip the state both ways.
+- The wire lines are exactly `playlist-window-shade` and `playlist-window-unshade` with no
+  argument; a token after either is refused by the extra-argument check, and `nostalgia
+  --playlist-window-shade extra` / `nostalgia --playlist-window-unshade extra` report `extra` as an
+  unexpected argument after the flag and exit 2.
+- `nostalgia --help`, `README.md`, and `docs/usage.md` name both flags beside `--playlist-window`;
+  `docs/usage.md` says they roll the playlist editor up or restore it, do nothing when it is
+  already in that mode, and are saved like the local `□`; `docs/invariants.md` records the pair in
+  `## Command line` and adds the remote publishers to the shade guarantee in `## Playlist window`,
+  listing the new tests under `Pinned by.`; `make check` passes, including the parser/help/README
+  vocabulary cross-checks.
+
+**Dedupe and scope.** Grepped `src`, `docs`, `README.md`, `PLANS.md`, `PLANS-DONE.md`, `BUGS.md`,
+and `BUGS-FIXED.md` for `playlist-window-shade`, `playlist-window-unshade`,
+`SetPlaylistWindowShade`, and `set_playlist_window_shade`: no command, message, handler, flag, or
+plan uses them. `set_playlist_window_shaded` in `src/settings/fields.rs` is only the persistence
+accessor for the same flag, not a command. The finished "Remote control: open and close the
+playlist and visualization windows" plan added only the open/close toggle and did not cover shade.
+The queued `--save-preset-as`, `--play-list`, and song-note entries touch no window route. Out of
+scope: the visualization window's fullscreen remote twin, any new local key or mouse binding, and
+any change to opening, closing, positioning, or resizing the playlist window.
+
+**Size.** Two command variants across the protocol's four small tables, one message and its
+dispatch to a new setter that delegates to the existing toggle, two CLI flags, focused IPC/CLI/UI
+and persistence tests, and the doc updates — roughly a hundred and thirty changed lines including
+tests, the same shape as the already-landed main-window `shade`/`unshade` remote plan.
+
 ## Done
 
 ### Move the window-position and window-level tests from settings_tests.rs into window_tests.rs (planned 2026-11-20 by the plan role) — done 2026-12-11 by the feature role
