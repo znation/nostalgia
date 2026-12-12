@@ -5214,7 +5214,7 @@ user_playlist_loaded, remove_saved_list_song,
 resolve_into, SAVED_LIST_RESOLVE_TIMEOUT}`,
 `handlers::browse::{selection::{playlist_selected, show_group_songs},
 switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
-`browse::BrowseReply`'s re-check for `Message::UserPlaylistLoaded`.
+`browse::BrowseReply`'s re-check for `Message::UserPlaylistLoaded` and `Message::SongsLoadFailed`.
 
 **Pinned by.**
 - `ctrl_s_opens_and_closes_the_save_list_panel` (in `src/ui/tests/save_list_tests.rs`)
