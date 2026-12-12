@@ -342,6 +342,26 @@ mod tests {
         );
     }
 
+    /// A production function is not a test, so the scan flags a pin that
+    /// names one (`message_for` is real but not a test).
+    #[test]
+    fn the_pinned_by_scan_fails_on_a_function_that_is_not_a_test() {
+        let doc = concat!(
+            "**Pinned by.**\n",
+            "\n",
+            "- `message_for` (in `src/ui/shortcuts.rs`)\n",
+            "\n",
+            "## Next section\n",
+        );
+        let violations = pinned_by_violations(Path::new(env!("CARGO_MANIFEST_DIR")), doc);
+        assert!(
+            violations
+                .iter()
+                .any(|v| v.contains("does not define test")),
+            "expected the non-test function to be flagged, got: {violations:?}"
+        );
+    }
+
     /// The scan fails on an explicit path pointing at a file that does not
     /// define the name it carries (`src/ui/bevel.rs` is real but does not
     /// define the cited test).
@@ -433,17 +453,51 @@ mod tests {
     /// Reports why a `**Pinned by.**` entry naming `name` in `path` does not
     /// resolve against the repository rooted at `root`, or `None` when it
     /// does: the cited path is unreadable, or the file it names never defines
-    /// `name`.
+    /// `name` as a test.
     fn stale_pin_violation(root: &Path, line_no: usize, name: &str, path: &str) -> Option<String> {
         let Ok(source) = std::fs::read_to_string(root.join(path)) else {
             return Some(format!(
                 "line {line_no}: `{path}` is not a readable repository file"
             ));
         };
-        if source.contains(&format!("fn {name}(")) {
+        if defines_test(&source, name) {
             return None;
         }
-        Some(format!("line {line_no}: `{path}` does not define `{name}`"))
+        Some(format!(
+            "line {line_no}: `{path}` does not define test `{name}`"
+        ))
+    }
+
+    /// Whether `source` defines a test function named `name`: a `fn name(`
+    /// whose attribute block carries `#[test]` or `#[tokio::test…]`. Checking
+    /// only for the function would let a pin name production code that is not
+    /// a test at all.
+    fn defines_test(source: &str, name: &str) -> bool {
+        let lines: Vec<&str> = source.lines().collect();
+        let needle = format!("fn {name}(");
+        lines.iter().enumerate().any(|(index, line)| {
+            line.contains(needle.as_str()) && has_test_attribute(&lines, index)
+        })
+    }
+
+    /// Walk back over the attributes and doc comments above `index`, reporting
+    /// whether any attribute marks the function as a test.
+    fn has_test_attribute(lines: &[&str], index: usize) -> bool {
+        let mut cursor = index;
+        while let Some(previous) = cursor.checked_sub(1).map(|i| lines[i].trim()) {
+            if previous.is_empty() || previous.starts_with("//") {
+                cursor -= 1;
+                continue;
+            }
+            if !previous.starts_with("#[") && !previous.starts_with("#![") {
+                return false;
+            }
+            if previous == "#[test]" || previous.starts_with("#[tokio::test") {
+                return true;
+            }
+            cursor -= 1;
+        }
+        false
     }
 
     /// Split `` `name` (in `path`) `` into its name and path, rejecting anything

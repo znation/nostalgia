@@ -1211,10 +1211,13 @@ step, and a natural preview end all follow the landed row.
 - `a_finished_preview_scrolls_the_song_list_to_the_advanced_row` (in `src/ui/tests/preview_end_tests.rs`)
 - `a_finished_preview_within_the_viewport_does_not_scroll` (in `src/ui/tests/preview_end_tests.rs`)
 - `a_ten_song_jump_reveals_the_landed_row` (in `src/ui/tests/jump_tests.rs`)
-- `reveal_offset_uses_the_callers_row_geometry` (in `src/ui/handlers/browse/scroll.rs`)
 - `a_row_above_the_viewport_reveals_at_its_top` (in `src/ui/handlers/browse/scroll.rs`)
 - `a_row_below_the_viewport_reveals_at_its_bottom` (in `src/ui/handlers/browse/scroll.rs`)
 - `a_visible_row_needs_no_scroll` (in `src/ui/handlers/browse/scroll.rs`)
+- `a_row_above_a_viewport_shorter_than_one_row_reveals_at_its_top` (in `src/ui/handlers/browse/scroll.rs`)
+- `a_row_below_a_viewport_shorter_than_one_row_reveals_at_its_bottom` (in `src/ui/handlers/browse/scroll.rs`)
+- `a_row_flush_with_either_viewport_edge_needs_no_scroll` (in `src/ui/handlers/browse/scroll.rs`)
+- `reveal_offset_uses_the_callers_row_geometry` (in `src/ui/handlers/browse/scroll.rs`)
 - `stepping_while_another_browse_level_shows_does_not_scroll` (in `src/ui/tests/stepping_tests.rs`)
 - `a_row_press_does_not_scroll_the_list` (in `src/ui/tests/scroll_tests.rs`)
 
@@ -5241,7 +5244,7 @@ it for clearing its own focus; `Message::EscapePressed` is still a no-op.
 - `the_escape_listener_runs_only_while_a_transient_panel_is_open` (in `src/ui/tests/subscriptions_tests.rs`)
 - `escape_key_message_maps_escape_but_not_its_chords_or_other_keys` (in `src/ui/tests/subscriptions_tests.rs`)
 - `escape_closes_each_transient_panel_without_touching_anything_else` (in `src/ui/tests/panels_tests.rs`)
-- `message_for` (in `src/ui/shortcuts.rs`)
+- `message_for_ignores_unbound_keys_and_non_press_events` (in `src/ui/shortcuts/tests.rs`)
 
 ## Song-list footer
 
