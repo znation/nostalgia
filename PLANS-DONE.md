@@ -14746,7 +14746,7 @@ The Remove and Clear rows re-dispatch `Message::RemoveSelectedBrowse` and
 `Message::RemoveAllBrowse` — the current names of the `Message::Delete` and
 `remove_all_rows` paths the entry names — and the menu omits Remove, Clear, and
 Save list on every view outside the shared `Songs` buffer, the same gate those
-buttons already carry. The flag lives on `WinampPlayer` (`browse_context_open`),
+actions already carry. The flag lives on `WinampPlayer` (`browse_context_open`),
 so `src/ui/player.rs`, `src/ui/screen/overlay.rs`, and `src/ui/views/mod.rs` are
 touched too, and `docs/invariants.md` gained a `## Browse row context menu`
 section (plus the transient-panel count eight → nine).

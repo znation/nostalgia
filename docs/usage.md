@@ -217,7 +217,7 @@ and opening a list starts it at the top. A right-click on any browse row selects
 transient context menu over the list; Shift+F10 opens the same menu for the row the showing list
 already has selected, on every browse level, and does nothing when no row is selected — Winamp's
 playlist right-click, on Nostalgia's lists: the menu
-headings read `BROWSE`, and its rows are the browse button row's own actions. Every level offers
+headings read `BROWSE`, and its rows are actions the browse view already offers. Every level offers
 `Open`, `Sort`, and `Reload`; the `Artists` level also offers `Play artist` directly after `Open`,
 which loads every song of that artist's albums in album order into the Songs view and starts the
 first one, and when at least one saved list exists it also offers `Add artist to list` directly
@@ -252,8 +252,9 @@ current` and Manual playlist advance still stop a natural end and leave the row 
 Next, Previous ignores it, and the queue is not saved. A view change, reload, sort, reverse, delete,
 or a different song at the queued row drops it unplayed and draws no marker, so the next step
 follows the ordinary rule. `Save list` appears on all three song lists (`Songs`,
-`All Songs`, and `Recently Played`), while `Remove`, `Crop`, `Clear`, and `Remove duplicates` remain
-the shared `Songs` list's alone, and no other level draws them. When at least one saved list exists, `Add to list` follows
+`All Songs`, and `Recently Played`), while `Remove` (the `Delete` key), `Crop`, `Clear` (the
+`Ctrl+Shift+Delete` action), and `Remove duplicates` remain the shared `Songs` list's alone, and no
+other level draws them. When at least one saved list exists, `Add to list` follows
 `Save list` on those same three song levels and opens the append panel described below, and `Add all
 to list` follows `Add to list`; with no saved list both rows are absent, so the menu never offers an
 append with nowhere to go. The selected row itself also offers `Move row up`, `Move row down`, `Move row to top`, and `Move row to bottom` between `Add all to list` and `Sort`: each row appears only when that move would change the row order, so a to-edge row is absent when the one-place row already reaches the same edge. Choosing one closes the menu and moves the selected row exactly like Alt+Up, Alt+Down, Alt+Shift+Up, or Alt+Shift+Down — keeping the row selected and revealed, reordering no other list, and leaving the view, search, and playback unchanged; a move in a saved list's songs shown in stored order also rewrites that list's stored order, as the row-move rules below describe. The Playlists level also offers `Rename list`, `Move list up`, `Move list down`, `Move list to
@@ -269,8 +270,8 @@ at the first and last saved list, and a to-edge row is absent when the one-place
 reaches that edge, so a lone saved list draws none of the four moves and all are absent while the
 Playlists rows are sorted, reversed, shuffled, or row-moved. None of these sends anything to Apple
 Music, and a row whose list is not saved locally is offered none of them; a saved list's row keeps
-its move-list rows and draws none of the generic row moves. Choosing a row closes the menu and does exactly what pressing that
-button does — `Open` opens the row you right-clicked (playing the song on a song list, drilling in
+its move-list rows and draws none of the generic row moves. Choosing a row closes the menu and does exactly what that
+action does everywhere else — `Open` opens the row you right-clicked (playing the song on a song list, drilling in
 elsewhere, and loading a playlist without starting playback), `Play artist` on `Artists` loads every
 song of that artist's albums in album order into the Songs view and starts its first song; Back
 returns to `Artists` with that artist's row still selected, and an artist with no albums shows an

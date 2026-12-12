@@ -2431,24 +2431,98 @@ fn a_right_press_on_a_song_row_publishes_its_epoch_and_position() {
 fn a_right_press_works_on_every_browse_level() {
     // The selection arm covers all eleven lists; a right press must reach the
     // same list the showing view renders on each of them.
+    for view in BROWSE_VIEWS {
+        let (mut player, _state) = test_player();
+        let epoch = match &view {
+            CurrentView::Artists => {
+                player.artists.items = vec![sample_artist()];
+                player.artists.epoch
+            }
+            CurrentView::Albums => {
+                player.albums.items = vec![sample_album()];
+                player.albums.epoch
+            }
+            CurrentView::Songs => {
+                player.songs.items = vec![sample_song()];
+                player.songs.epoch
+            }
+            CurrentView::AllSongs => {
+                player.all_songs.items = vec![sample_song()];
+                player.all_songs.epoch
+            }
+            CurrentView::AllAlbums => {
+                player.all_albums.items = vec![sample_album()];
+                player.all_albums.epoch
+            }
+            CurrentView::RecentlyAdded => {
+                player.recently_added.items = vec![sample_album()];
+                player.recently_added.epoch
+            }
+            CurrentView::RecentlyPlayed => {
+                player.recently_played.items = vec![sample_song()];
+                player.recently_played.epoch
+            }
+            CurrentView::Playlists => {
+                player.playlists.items = vec![sample_playlist()];
+                player.playlists.epoch
+            }
+            CurrentView::Genres => {
+                player.genres.items = vec![Genre {
+                    name: "rock".to_string(),
+                    songs: Vec::new(),
+                }];
+                player.genres.epoch
+            }
+            CurrentView::Years => {
+                player.years.items = vec![Year {
+                    name: "2001".to_string(),
+                    songs: Vec::new(),
+                }];
+                player.years.epoch
+            }
+            CurrentView::Composers => {
+                player.composers.items = vec![Composer {
+                    name: "Amy".to_string(),
+                    songs: Vec::new(),
+                }];
+                player.composers.epoch
+            }
+        };
+        player.current_view = view;
+
+        let task = right_press(&mut player, epoch, 0);
+
+        assert_no_task(task);
+        let selected = match &player.current_view {
+            CurrentView::Artists => player.artists.selected(),
+            CurrentView::Albums => player.albums.selected(),
+            CurrentView::Songs => player.songs.selected(),
+            CurrentView::AllSongs => player.all_songs.selected(),
+            CurrentView::AllAlbums => player.all_albums.selected(),
+            CurrentView::RecentlyAdded => player.recently_added.selected(),
+            CurrentView::RecentlyPlayed => player.recently_played.selected(),
+            CurrentView::Playlists => player.playlists.selected(),
+            CurrentView::Genres => player.genres.selected(),
+            CurrentView::Years => player.years.selected(),
+            CurrentView::Composers => player.composers.selected(),
+        };
+        assert_eq!(
+            selected,
+            Some(0),
+            "a right press on a {:?} row must select it",
+            player.current_view
+        );
+        assert!(
+            player.browse_context_open,
+            "a right press on a {:?} row must open the menu",
+            player.current_view
+        );
+    }
+
+    // Open on a level routes to that level's action, not the song one.
     let (mut player, _state) = test_player();
     let epoch = artists_view(&mut player);
-
-    let task = right_press(&mut player, epoch, 1);
-
-    assert_no_task(task);
-    assert_eq!(
-        player.artists.selected(),
-        Some(1),
-        "a right press on an artist row must select it"
-    );
-    assert!(player.browse_context_open);
-    assert!(
-        player.songs.selected().is_none(),
-        "an artist press must not touch the songs list"
-    );
-
-    // Open on that level routes to the artist action, not the song one.
+    let _ = right_press(&mut player, epoch, 1);
     let task = run_context_action(&mut player, BrowseContextAction::Open, "OpenSelected");
     assert!(!player.browse_context_open);
     let output = futures::executor::block_on(task_output(task, "artist open"));

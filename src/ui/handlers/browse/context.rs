@@ -4,8 +4,8 @@
 //!
 //! Nothing here performs work of its own. Selecting reuses the same
 //! `BrowseList::select_row` the left press goes through, and every menu action
-//! closes the panel and re-dispatches the message the browse button row's
-//! matching button publishes, so a menu row and that button cannot drift.
+//! closes the panel and re-dispatches the existing browse message for that
+//! action, so a menu row and the view's own control cannot drift.
 
 use iced::Task;
 
@@ -170,8 +170,9 @@ pub(in crate::ui) fn row_move_actions(player: &WinampPlayer) -> Option<RowMoveAc
 /// directly follows `Remove` and keeps only the selected row, shortening the
 /// showing saved list to that song when the rows came from one. `Save list`
 /// follows the save guard
-/// (`save_list::can_save_showing_list`) on all three song levels, so a menu
-/// row is never drawn where its message would be a no-op. When `saved_lists_exist`
+/// (`save_list::can_save_showing_list`) on all three song levels, so it is
+/// drawn only where its handler acts on the showing list (its own guards still
+/// apply). When `saved_lists_exist`
 /// says at least one saved list exists, `Add to list` follows it on those same
 /// song levels, and `Add all to list` follows `Add to list`; with no saved list
 /// the append has nowhere to go, so both rows are absent. On those same song

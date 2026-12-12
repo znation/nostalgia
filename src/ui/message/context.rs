@@ -74,14 +74,15 @@ pub(crate) enum BrowseContextAction {
     /// levels, where a row names a `Song::id` a step can select.
     PlayNext,
     /// Remove the selected row from the showing songs list — the browse view's
-    /// `Remove` button.
+    /// `Delete`-key remove-selected action.
     Remove,
     /// Keep only the selected row of the showing songs list — the context
     /// menu's `Crop` row, which publishes [`super::Message::CropBrowse`] and
     /// drops every other row. Drawn only on the shared `Songs` buffer, the same
     /// level `Remove` and `Clear` are.
     Crop,
-    /// Clear the showing songs list — its `Clear` button.
+    /// Clear the showing songs list — the browse view's
+    /// `Ctrl+Shift+Delete` remove-all action.
     Clear,
     /// Keep the first copy of each song in the showing songs list and drop
     /// every later copy — the context menu's `Remove duplicates` row, which

@@ -1162,8 +1162,9 @@ selected row; because the chord can fire while shaded, its arm restores the wind
 draws.
 
 The rows it lists come from `handlers::browse::context::context_rows_for` and the panel draws
-exactly that list through the same function, so a row on screen is always an action that does
-something for the showing level. `Open` , `Sort` , and `Reload` appear on every level. On
+exactly that list through the same function, so a row on screen always names an action the handler
+accepts for the showing level (the action's own guards still apply). `Open` , `Sort` , and `Reload`
+appear on every level. On
 `CurrentView::Artists` , `Play artist` follows `Open` and maps to `Message::PlayArtistSelected` ,
 which loads every song of the selected artist's albums in album order into the Songs view and
 starts the first one; the remote-control `play-artist` command maps to the same message, so it
@@ -1254,8 +1255,7 @@ row the menu was opened on and leaves playback unchanged. On those same three so
 labelled `Cancel play next` when that row is already queued (see [Play next queue](#play-next-queue)
 ). Note that `Remove` , `Crop` , `Clear` , and `Remove duplicates` appear only on the shared **Songs**
 buffer, the same `CurrentView::Songs` restriction `handlers::browse::ordering::remove_selected` ,
-`crop_to_selected` , `remove_all` , and `remove_duplicates` put on the browse button row's own
-buttons, with
+`crop_to_selected` , `remove_all` , and `remove_duplicates` put on those actions, with
 `Crop` drawn directly after `Remove` and `Remove duplicates` drawn directly after `Clear` . `Save list` follows
 `save_list::can_save_showing_list` and so appears on all three song levels. `Add to list` follows
 `Save list` on those same song levels only while at least one saved list exists (
@@ -1305,10 +1305,10 @@ view, the selected row, its sentinel id, and that a saved list still carries the
 stale row or another view changes nothing. It removes exactly that saved list and its row through
 `BrowseList::remove_selected_row` , schedules no fetch or Apple Music request, and the shared
 persist sweep stores the shortened list. Choosing a row closes the menu and re-dispatches the
-message that button publishes — `OpenSelected` , `ToggleFileInfo` , `RemoveSelectedBrowse` ,
+message that action publishes elsewhere — `OpenSelected` , `ToggleFileInfo` , `RemoveSelectedBrowse` ,
 `RemoveAllBrowse` , `RemoveDuplicatesBrowse` , `ToggleSortMenu` , `ToggleSaveList` ,
 `AddToListSelected` , `AddAllToListSelected` , `MoveSelectedSavedListUp` , `MoveSelectedSavedListDown` , `ReloadLibrary` — so
-a menu row cannot drift from the button, and each action keeps its own guards (a `Save list` row
+a menu row cannot drift from its action, and each action keeps its own guards (a `Save list` row
 over a loading list opens no panel, a `Clear` row bumps the epoch, an `Open` row dispatches that
 level's artist/album/track/playlist open message). The row moves re-dispatch their existing
 messages, so they keep the chord's one-shot, local reorder that bumps only that list's epoch, keeps
