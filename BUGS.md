@@ -36,6 +36,25 @@ The re-fire is structural, not chance: `applyStageFixUp` in `src/run/run-stage.t
 - **Cause:** a finding the fix-up could not close was never filed to BUGS.md, so the same finding re-burned the same authoring each run instead of becoming bugfix work.
 - **Fix sketch:** fix the finding's cause — the file and line it names, or the check that raised it — and move this entry to Fixed with a Fix paragraph showing the finding gone.
 
+### `settings::cache::tests::a_write_racing_another_cache_keeps_both_levels` can fail under full-suite load when the racing writer's cache-lock wait expires (found by the ci role 2026-12-12)
+
+**Symptom.** Running the full test suite, the test panicked at `src/settings/cache/tests.rs:383` with
+`albums kept`: `first.read_level(LEVEL_ALBUMS)` returned `None`. The cache lock guard had printed
+`could not lock the offline browse cache at …/browse-cache.json: another process held the cache
+lock for more than 500ms; the albums rows were not cached, so a later failed fetch of that level
+may show older rows …`.
+
+**Reproduce.** Run `cargo test --locked` (or `make check`) on a loaded host. The test races a
+second writer spawned from the first writer's hook; that writer waits at most `CACHE_LOCK_WAIT`
+(500 ms, `src/settings/cache/lock.rs`) for the lock. When the host is busy, the wait expires, the
+writer's albums write is dropped, and the final albums read is `None`. The test passes when run
+alone (`cargo test --locked --bin nostalgia
+a_write_racing_another_cache_keeps_both_levels`) and passed in the same run's other toolchain run.
+
+**Suspected cause.** The test's fixed 500 ms lock timeout is too tight under full-suite
+parallelism and shared-host load. The product is not implicated: its write correctly reports the
+lock timeout instead of clobbering the first writer's rows.
+
 ### The OPTIONS menu is clipped to the unshaded content height, losing its last three rows on first launch and ten after the equalizer is hidden (found by the qa role 2026-12-12)
 
 **Symptom.** Following README.md's Usage section literally — `cargo run` with no saved settings, so the
