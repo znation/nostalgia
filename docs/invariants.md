@@ -1715,7 +1715,7 @@ changed table is a new subscription.
 - `reset_all_clears_every_override_and_the_next_snapshot` (in `src/ui/tests/preferences_key_tests.rs`)
 - `an_adopted_saved_binding_seeds_the_current_line` (in `src/ui/tests/preferences_key_tests.rs`)
 - `key_row_handlers_are_noops_while_the_panel_is_closed` (in `src/ui/tests/preferences_key_tests.rs`)
-- `preferences_key_row_draws_its_labels_and_buttons_publish_their_messages` (in `src/ui/views/tests/chrome.rs`)
+- `preferences_key_row_draws_its_labels_and_buttons_publish_their_messages` (in `src/ui/views/tests/preferences.rs`)
 
 **History.** Added with the configurable-keymap plan on 2026-12-11; before it the classic table
 was hardcoded and only the settings file could edit it. The refused-row report was changed on
@@ -3565,7 +3565,7 @@ arm those controls press.
 - `window_title_renders_unknown_tokens_and_percents_verbatim` (in `src/ui/tests/window_title_tests.rs`)
 - `the_title_format_feeds_the_now_playing_bar` (in `src/ui/tests/readouts_tests.rs`)
 - `the_title_preview_renders_composer_disc_and_rating` (in `src/ui/tests/preferences_title_tests.rs`)
-- `the_title_token_hint_names_the_composer_disc_and_rating_tokens` (in `src/ui/views/tests/chrome.rs`)
+- `the_title_token_hint_names_the_composer_disc_and_rating_tokens` (in `src/ui/views/tests/preferences.rs`)
 - `preferences_title_submit_saves_the_format_and_empty_restores_builtin` (in `src/ui/tests/preferences_title_tests.rs`)
 - `preferences_title_submit_keeps_an_unknown_token_verbatim` (in `src/ui/tests/preferences_title_tests.rs`)
 - `preferences_title_submit_refuses_a_line_break_and_saves_nothing` (in `src/ui/tests/preferences_title_tests.rs`)
@@ -4607,8 +4607,8 @@ and `message_for_options` map the keys; `options_selection_up`, `options_selecti
 - `options_panel_fits_the_window_with_the_equalizer_shown_or_hidden` (in `src/ui/tests/screen_tests.rs`)
 - `toggle_preferences_opens_seeded_and_closes_the_others` (in `src/ui/tests/preferences_tests.rs`)
 - `options_activate_on_preferences_opens_the_panel_and_closes_the_menu` (in `src/ui/tests/preferences_tests.rs`)
-- `preferences_overlay_draws_its_heading_label_and_close` (in `src/ui/views/tests/chrome.rs`)
-- `preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop` (in `src/ui/views/tests/chrome.rs`)
+- `preferences_overlay_draws_its_heading_label_and_close` (in `src/ui/views/tests/preferences.rs`)
+- `preferences_overlay_draws_a_stored_note_and_closes_from_close_and_backdrop` (in `src/ui/views/tests/preferences.rs`)
 - `message_for_maps_ctrl_p_to_preferences` (in `src/ui/shortcuts/tests.rs`)
 - `a_saved_preferences_chord_replaces_ctrl_p` (in `src/ui/shortcuts/tests/saved_keymap_tests.rs`)
 - `ctrl_p_opens_and_closes_the_preferences_panel` (in `src/ui/tests/shortcuts_tests.rs`)
@@ -8383,7 +8383,7 @@ preferences_devices_settled, preferences_device_picked, preferences_device_settl
 - `a_pick_during_the_device_list_query_keeps_its_note` (in `src/ui/tests/preferences_device_pick_tests.rs`)
 - `a_superseded_device_pick_reply_cannot_overwrite_a_newer_pick` (in `src/ui/tests/preferences_device_pick_tests.rs`)
 - `a_refused_pick_or_saved_device_keeps_the_current_device` (in `src/ui/tests/preferences_device_pick_tests.rs`)
-- `preferences_overlay_draws_device_names_and_publishes_a_pick` (in `src/ui/views/tests/chrome.rs`)
+- `preferences_overlay_draws_device_names_and_publishes_a_pick` (in `src/ui/views/tests/preferences.rs`)
 
 **History.** Added 2026-12-11 with the Preferences output-device pick (part 3/3).
 Updated 2026-12-11: `SetDevice` answers over a bounded reply channel, so a worker-side refusal
@@ -8474,11 +8474,11 @@ adopted token.
 - `sign_out_without_a_session_retains_no_developer_token` (in `src/apple_music/tests/threads_and_session.rs`)
 - `signing_in_again_after_signing_out_restores_the_session_and_the_panel` (in `src/ui/tests/preferences_sign_out_tests.rs`)
 - `a_failed_sign_in_again_after_signing_out_keeps_the_recovery_row` (in `src/ui/tests/preferences_sign_out_tests.rs`)
-- `preferences_overlay_draws_sign_out_only_when_signed_in` (in `src/ui/views/tests/chrome.rs`)
-- `preferences_overlay_draws_sign_in_again_only_after_signing_out` (in `src/ui/views/tests/chrome.rs`)
+- `preferences_overlay_draws_sign_out_only_when_signed_in` (in `src/ui/views/tests/preferences.rs`)
+- `preferences_overlay_draws_sign_in_again_only_after_signing_out` (in `src/ui/views/tests/preferences.rs`)
 - `a_failed_startup_sign_in_retains_its_developer_token_for_a_retry` (in `src/apple_music/tests/threads_and_session.rs`)
 - `a_sign_in_thread_that_cannot_start_is_reported_through_the_reporter_seam` (in `src/apple_music/tests/threads_and_session.rs`)
-- `preferences_overlay_draws_sign_in_for_a_retained_launch_token` (in `src/ui/views/tests/chrome.rs`)
+- `preferences_overlay_draws_sign_in_for_a_retained_launch_token` (in `src/ui/views/tests/preferences.rs`)
 
 **History.** Added 2026-12-11 with the Preferences sign-out row. Extended 2026-12-11 with the
 in-memory retained developer token and the `Sign in again` recovery row, then with the failed
