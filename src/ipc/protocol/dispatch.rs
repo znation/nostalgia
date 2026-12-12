@@ -87,6 +87,8 @@ impl Command {
             Self::FileInfo => Message::ToggleFileInfo,
             Self::SetNote(text) => Message::SetNoteRemote(text.clone()),
             Self::ClearNote => Message::ClearNoteRemote,
+            Self::SetTitleFormat(text) => Message::SetTitleFormatRemote(text.clone()),
+            Self::ClearTitleFormat => Message::ClearTitleFormatRemote,
             Self::Preferences => Message::TogglePreferences,
             Self::JumpTime => Message::ToggleJumpTime,
             Self::JumpFile => Message::ToggleJumpFile,

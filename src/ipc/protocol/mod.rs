@@ -130,6 +130,17 @@ pub enum Command {
     /// or editing either note panel and without moving the selection or view or
     /// changing playback. No target, or a target with no note, is a no-op.
     ClearNote,
+    /// Store the trimmed text as `WinampPlayer::title_format`, changing only
+    /// that saved setting: the next window title, Now Playing label, and
+    /// marquee render through it. It never opens, closes, or edits the
+    /// Preferences panel or its title box and note, matches the panel's title
+    /// submit's trim, and a blank text clears the format like an empty box.
+    SetTitleFormat(String),
+    /// Clear `WinampPlayer::title_format`, restoring the built-in
+    /// `<number><artist> - <title>` naming exactly as an empty Preferences
+    /// title box does. It never opens, closes, or edits the Preferences panel
+    /// or its title box and note.
+    ClearTitleFormat,
     /// Toggle the transient Preferences panel, like Ctrl+P and the OPTIONS
     /// `Preferences...` row.
     Preferences,

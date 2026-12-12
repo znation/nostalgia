@@ -194,6 +194,12 @@ pub fn set_note_argument_text(value: &Option<String>) -> String {
     free_text_argument_text("--set-note", "note", value)
 }
 
+/// The two-line error printed for `--set-title-format` without a usable
+/// format, in the shared free-text rule's wording.
+pub fn set_title_format_argument_text(value: &Option<String>) -> String {
+    free_text_argument_text("--set-title-format", "format", value)
+}
+
 /// The two-line error printed for `--save-list-as` without a usable saved list
 /// name, in the shared free-text rule's wording.
 pub fn save_list_as_argument_text(value: &Option<String>) -> String {

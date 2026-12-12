@@ -55,6 +55,8 @@ fn every_command_parses_back_from_its_wire_line() {
         Command::FileInfo,
         Command::SetNote("Great take".to_string()),
         Command::ClearNote,
+        Command::SetTitleFormat("%a - %t".to_string()),
+        Command::ClearTitleFormat,
         Command::Preferences,
         Command::JumpTime,
         Command::JumpFile,
@@ -271,6 +273,15 @@ fn each_command_maps_to_its_player_message() {
     assert!(matches!(
         Command::ClearNote.message(),
         Message::ClearNoteRemote
+    ));
+    let format = "%a - %t".to_string();
+    match Command::SetTitleFormat(format.clone()).message() {
+        Message::SetTitleFormatRemote(selected) => assert_eq!(selected, format),
+        other => panic!("set-title-format mapped to {other:?}"),
+    }
+    assert!(matches!(
+        Command::ClearTitleFormat.message(),
+        Message::ClearTitleFormatRemote
     ));
     assert!(matches!(
         Command::Preferences.message(),
@@ -998,6 +1009,53 @@ fn a_set_note_line_without_a_note_is_refused() {
     assert_eq!(
         parse_line("clear-note extra"),
         Err("unexpected argument \"extra\" after \"clear-note\"".to_string())
+    );
+}
+
+// `set-title-format` takes the whole remainder as the format, trimmed, so
+// tokens and their surrounding spaces survive; a bare or blank one is refused
+// rather than clearing the format, and a control character would split the
+// line. `clear-title-format` takes no argument.
+#[test]
+fn a_set_title_format_line_without_a_format_is_refused() {
+    for line in [
+        "set-title-format",
+        "set-title-format   ",
+        "set-title-format\t\r\n",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("set-title-format needs a format".to_string()),
+            "{line:?}"
+        );
+    }
+    for line in [
+        "set-title-format %a\t- %t",
+        "set-title-format %a\r- %t",
+        "set-title-format %a\u{7f}- %t",
+        "set-title-format %a\0- %t",
+    ] {
+        assert_eq!(
+            parse_line(line),
+            Err("set-title-format takes a format with no control characters".to_string()),
+            "{line:?}"
+        );
+    }
+    assert_eq!(
+        parse_line("  set-title-format  %a - %t \n"),
+        Ok(Command::SetTitleFormat("%a - %t".to_string()))
+    );
+    assert_eq!(
+        parse_line("set-title-formatx"),
+        Err("unknown command \"set-title-formatx\"".to_string())
+    );
+    assert_eq!(
+        parse_line("clear-title-format"),
+        Ok(Command::ClearTitleFormat)
+    );
+    assert_eq!(
+        parse_line("clear-title-format extra"),
+        Err("unexpected argument \"extra\" after \"clear-title-format\"".to_string())
     );
 }
 
@@ -1765,6 +1823,17 @@ fn an_accepted_reply_is_not_a_refusal() {
         None
     );
     assert_eq!(refusal("ok clear-note\n", &Command::ClearNote), None);
+    assert_eq!(
+        refusal(
+            "ok set-title-format %a - %t\n",
+            &Command::SetTitleFormat("%a - %t".to_string())
+        ),
+        None
+    );
+    assert_eq!(
+        refusal("ok clear-title-format\n", &Command::ClearTitleFormat),
+        None
+    );
     assert_eq!(
         refusal(
             "ok visualization-fullscreen\n",

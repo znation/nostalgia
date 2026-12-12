@@ -43,6 +43,8 @@ impl Command {
             Self::FileInfo => "file-info".to_string(),
             Self::SetNote(text) => format!("set-note {text}"),
             Self::ClearNote => "clear-note".to_string(),
+            Self::SetTitleFormat(text) => format!("set-title-format {text}"),
+            Self::ClearTitleFormat => "clear-title-format".to_string(),
             Self::Preferences => "preferences".to_string(),
             Self::JumpTime => "jump-time".to_string(),
             Self::JumpFile => "jump-file".to_string(),

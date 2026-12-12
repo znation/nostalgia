@@ -92,6 +92,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> CliAction {
         "--file-info" => CliAction::Remote(Command::FileInfo),
         "--set-note" => return set_note_action(&first, args),
         "--clear-note" => CliAction::Remote(Command::ClearNote),
+        "--set-title-format" => return set_title_format_action(&first, args),
+        "--clear-title-format" => CliAction::Remote(Command::ClearTitleFormat),
         "--preferences" => CliAction::Remote(Command::Preferences),
         "--jump-time" => CliAction::Remote(Command::JumpTime),
         "--jump-file" => CliAction::Remote(Command::JumpFile),
@@ -508,6 +510,23 @@ fn play_list_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliActi
 /// names the same note the client sent.
 fn set_note_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
     free_text_action(flag, args, CliAction::SetNoteArgument, Command::SetNote)
+}
+
+/// Parses `--set-title-format` and the argument after it: a non-blank value
+/// with no control character is a [`CliAction::Remote`] set-title-format
+/// command carrying the format with its surrounding whitespace trimmed, a
+/// missing, whitespace-only, or control-character-bearing value is
+/// [`CliAction::SetTitleFormatArgument`], and an argument after the format is
+/// the same extra-argument error every other flag reports. The trim matches the
+/// socket parser and the Preferences title submit, both of which trim, so the
+/// listener's `ok` echo names the same format the client sent.
+fn set_title_format_action(flag: &str, args: impl Iterator<Item = OsString>) -> CliAction {
+    free_text_action(
+        flag,
+        args,
+        CliAction::SetTitleFormatArgument,
+        Command::SetTitleFormat,
+    )
 }
 
 /// Parses `--save-list-as` and the argument after it, with the same shape and

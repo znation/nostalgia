@@ -1010,7 +1010,7 @@ A second invocation drives the running player: `nostalgia --play`, `--pause`, `-
 `--playlist-window`, `--playlist-window-shade`, `--playlist-window-unshade`,
 `--visualization-window`, `--visualization-fullscreen`, `--visualization-windowed`, `--equalizer`, `--library`, `--eq-processing`,
 `--eq-auto`, `--eq-bands <db>`, `--eq-preset <name>`, `--rename-preset <name>`, `--delete-preset <name>`,
-`--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--save-preset-as <name>`, `--file-info`, `--set-note <text>`, `--clear-note`,
+`--eq-preamp <-12..12>`, `--eq-band <1-10> <db>`, `--options`, `--sort-menu`, `--sort <field>`, `--sort-desc <field>`, `--save-list`, `--save-list-as <name>`, `--save-preset`, `--save-preset-as <name>`, `--file-info`, `--set-note <text>`, `--clear-note`, `--set-title-format <format>`, `--clear-title-format`,
 `--remove-selected`, `--play-album`, `--play-artist`, `--play-group`, `--play-next`, `--remove-all`, `--remove-duplicates`, `--crop`, `--reverse-browse`, `--randomize-browse`, `--move-row-up`,
 `--move-row-down`, `--move-row-to-top`, `--move-row-to-bottom`, `--move-list-up`,
 `--move-list-down`, `--move-list-to-top`, `--move-list-to-bottom`, `--delete-list`,
@@ -1202,7 +1202,13 @@ existing note is replaced, and no target changes nothing while still exiting 0. 
 removes that same target's note, and is a no-op with no target or no saved note; both open, close,
 and edit neither note panel and leave the selection, view, playback, and every other note
 untouched. `set-note` keeps a note's internal spaces and punctuation, so a note with spaces must
-be one quoted argument. `jump-time`, `jump-file`,
+be one quoted argument. `set-title-format` stores its trimmed argument as the track-name format —
+the same setting the Preferences `Title format:` box saves — so its internal spaces and tokens
+survive, the next window title, Now Playing bar, and marquee render through it, and the settings
+file's next write carries the `title_format=` line; it opens no panel and leaves an open
+Preferences panel's flag, box, and note alone. `clear-title-format` removes the saved format and
+restores the built-in `<number><artist> - <title>` naming, again without touching the panel.
+`jump-time`, `jump-file`,
 `about`, and `bookmarks` open and close the same transient panels as Ctrl+J, J, the title bar's
 `M` button, and the OPTIONS `Bookmarks...` row: Jump to time only while a preview with a known
 length is loaded, Jump to File only while a song list is showing, and About and Bookmarks always.
@@ -1346,7 +1352,7 @@ panel, restores a shaded window, changes playback, nor is saved. Both keep a que
 spaces and punctuation, so a query with spaces must be one quoted argument.
 `playlist-window`, `playlist-window-shade`, `playlist-window-unshade`, `visualization-window`,
 `visualization-fullscreen`, `visualization-windowed`,
-`equalizer`, `library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `clear-note`, `preferences`,
+`equalizer`, `library`, `options`, `sort-menu`, `save-list`, `save-preset`, `file-info`, `clear-note`, `clear-title-format`, `preferences`,
 `jump-time`, `jump-file`, `about`, `bookmarks`, `clear-bookmarks`, `clear-search`, `repeat`, `shuffle`, `always-on-top`, `time-display`,
 `autoscroll`, `eq-processing`, `eq-auto`,
 `stop-after-current`, `manual-advance`, `fade-stop`, `seek-back`, `seek-forward`, `first-track`,
@@ -1447,6 +1453,13 @@ with status 2 without contacting the player; surrounding whitespace is trimmed, 
 with padding reaches the player as the note itself. A note with spaces must be one quoted
 argument. `--clear-note` takes no value; a value after it exits with status 2 before the socket
 is resolved.
+`--set-title-format` needs one non-blank format with no control characters: a missing or
+whitespace-only value, a value with an embedded control character such as a newline (the socket
+carries one command per line), or a value followed by an extra argument prints the same usage
+error and exits with status 2 without contacting the player; surrounding whitespace is trimmed, so
+a quoted format with padding reaches the player as the format itself, while internal spaces are
+kept. `--clear-title-format` takes no value; a value after it exits with status 2 before the
+socket is resolved.
 `--add-to-list` needs one non-blank saved list name with no control characters: a
 missing or whitespace-only value, a value with an embedded control character such as a newline (the socket
 carries one command per line), or a value followed by an extra argument prints the same usage error and exits

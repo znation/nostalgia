@@ -499,3 +499,36 @@ pub(in crate::ui) fn preferences_title_submitted(player: &mut WinampPlayer) -> T
     player.preferences_note = None;
     Task::none()
 }
+
+/// The remote `set-title-format` command: store the trimmed text as the
+/// player's track-name format, or clear it when the trimmed text is empty,
+/// exactly as the Preferences title box's Enter does. A trimmed format
+/// carrying a `\n` or `\r` changes nothing, matching the box's refusal to save
+/// a line break rather than letting the writer flatten it. It never opens,
+/// closes, or edits the Preferences panel or any other panel, leaves the
+/// panel's box text and note as they are, and lets the shared persist sweep
+/// write the changed `title_format=` line.
+pub(in crate::ui) fn set_title_format_remote(
+    player: &mut WinampPlayer,
+    text: &str,
+) -> Task<Message> {
+    let trimmed = text.trim();
+    if trimmed.contains(['\n', '\r']) {
+        return Task::none();
+    }
+    player.title_format = if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    };
+    Task::none()
+}
+
+/// The remote `clear-title-format` command: drop the saved format, restoring
+/// the built-in `<number><artist> - <title>` naming exactly as an empty
+/// Preferences title box does. It never opens, closes, or edits the panel, and
+/// the shared persist sweep drops the file's `title_format=` line.
+pub(in crate::ui) fn clear_title_format_remote(player: &mut WinampPlayer) -> Task<Message> {
+    player.title_format = None;
+    Task::none()
+}

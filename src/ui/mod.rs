@@ -628,6 +628,10 @@ fn update(player: &mut WinampPlayer, message: Message) -> Task<Message> {
         Message::SaveNote { id, text } => handlers::file_info::save_note(player, id, text),
         Message::SetNoteRemote(text) => handlers::file_info::set_note_remote(player, &text),
         Message::ClearNoteRemote => handlers::file_info::clear_note_remote(player),
+        Message::SetTitleFormatRemote(text) => {
+            handlers::preferences::set_title_format_remote(player, &text)
+        }
+        Message::ClearTitleFormatRemote => handlers::preferences::clear_title_format_remote(player),
         Message::ToggleJumpTime => handlers::jump::toggle_jump_time(player),
         Message::JumpTimeChanged(text) => handlers::jump::jump_time_changed(player, text),
         Message::JumpTimeSubmitted => handlers::jump::jump_time_submitted(player),

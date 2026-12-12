@@ -422,6 +422,67 @@ fn the_saved_window_title_starts_with_the_last_preview() {
     assert_eq!(player.window_title(), format!("{preview} - nostalgia"));
 }
 
+// The remote set-title-format and clear-title-format messages write the same
+// saved setting the Preferences title box does — trimmed, with the window
+// title and Now Playing bar following — while an open panel keeps its flag,
+// box text, and note. A direct message carrying a line break saves nothing,
+// like the box's refusal.
+#[test]
+fn remote_title_format_sets_and_clears_without_touching_the_panel() {
+    let (mut player, state) = test_player();
+    make_current_track_known(&mut player, &state);
+    state.blocking_lock().play();
+    let store = MemorySettingsStore::default();
+    player.settings_store = Some(Box::new(store.clone()));
+
+    let _ = update(&mut player, Message::TogglePreferences);
+    let box_text = player.preferences_title_text.clone();
+    player.preferences_note = Some("stale".to_string());
+    let saves_before = store.snapshots().len();
+
+    let _ = update(
+        &mut player,
+        Message::SetTitleFormatRemote("  %a - %t  ".to_string()),
+    );
+    assert!(player.preferences_open);
+    assert_eq!(player.preferences_title_text, box_text);
+    assert_eq!(player.preferences_note.as_deref(), Some("stale"));
+    assert_eq!(player.title_format.as_deref(), Some("%a - %t"));
+    assert_eq!(
+        player.window_title(),
+        "The Sample Band - Opening - nostalgia"
+    );
+    assert_eq!(
+        player.now_playing_label(Some("song-1")),
+        "The Sample Band - Opening"
+    );
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), saves_before + 1);
+    assert_eq!(snapshots.last().unwrap().title_format(), Some("%a - %t"));
+
+    let saves_before = snapshots.len();
+    let _ = update(
+        &mut player,
+        Message::SetTitleFormatRemote("%t\nsecond line".to_string()),
+    );
+    assert_eq!(player.title_format.as_deref(), Some("%a - %t"));
+    assert_eq!(store.snapshots().len(), saves_before);
+
+    let _ = update(&mut player, Message::ClearTitleFormatRemote);
+    assert!(player.preferences_open);
+    assert_eq!(player.preferences_title_text, box_text);
+    assert_eq!(player.preferences_note.as_deref(), Some("stale"));
+    assert_eq!(player.title_format, None);
+    assert_eq!(
+        player.window_title(),
+        "1. The Sample Band - Opening - nostalgia"
+    );
+    assert_eq!(player.now_playing_label(Some("song-1")), "Opening");
+    let snapshots = store.snapshots();
+    assert_eq!(snapshots.len(), saves_before + 1);
+    assert_eq!(snapshots.last().unwrap().title_format(), None);
+}
+
 // A title submit for a panel the user already closed changes nothing.
 #[test]
 fn preferences_title_submit_with_the_panel_closed_is_a_noop() {

@@ -935,6 +935,19 @@ pub(crate) enum Message {
     // or view or changing playback. No target, or a target with no note, is a
     // no-op; the shared persist sweep writes only a changed note map.
     ClearNoteRemote,
+    // The remote title-format write: stores the trimmed text as the player's
+    // track-name format, or clears it when the trimmed text is empty, exactly
+    // as the Preferences title box's Enter does. A trimmed text carrying a
+    // `\n` or `\r` changes nothing, matching the box's refusal to save a line
+    // break. It never opens, closes, or edits the Preferences panel or its
+    // box text and note; the shared persist sweep writes the changed
+    // `title_format=` line.
+    SetTitleFormatRemote(String),
+    // The remote title-format clear: drops the saved format, restoring the
+    // built-in `<number><artist> - <title>` naming exactly as an empty
+    // Preferences title box does. It never opens, closes, or edits the panel;
+    // the shared persist sweep drops the file's `title_format=` line.
+    ClearTitleFormatRemote,
     // Ctrl+J: flips the transient Jump to time panel. Opening it needs a
     // loaded preview with a known length, closes every other transient panel,
     // and while shaded first restores the window. The flag is not persisted.

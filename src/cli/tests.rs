@@ -324,6 +324,14 @@ fn remote_flags_parse_to_their_commands() {
         CliAction::Remote(Command::ClearNote)
     );
     assert_eq!(
+        run(&["--set-title-format", "%a - %t"]),
+        CliAction::Remote(Command::SetTitleFormat("%a - %t".to_string()))
+    );
+    assert_eq!(
+        run(&["--clear-title-format"]),
+        CliAction::Remote(Command::ClearTitleFormat)
+    );
+    assert_eq!(
         run(&["--preferences"]),
         CliAction::Remote(Command::Preferences)
     );
@@ -1370,6 +1378,40 @@ fn set_note_argument_text_names_the_rule_and_the_typed_value() {
 }
 
 #[test]
+fn set_title_format_takes_one_non_blank_format() {
+    assert_eq!(
+        run(&["--set-title-format", "  %a - %t  "]),
+        CliAction::Remote(Command::SetTitleFormat("%a - %t".to_string()))
+    );
+    assert_eq!(
+        run(&["--set-title-format", "%b %y"]),
+        CliAction::Remote(Command::SetTitleFormat("%b %y".to_string()))
+    );
+    assert_eq!(
+        run(&["--set-title-format"]),
+        CliAction::SetTitleFormatArgument(None)
+    );
+    for value in ["", "   ", "\t", "%a\t- %t", "%a\n- %t"] {
+        assert_eq!(
+            run(&["--set-title-format", value]),
+            CliAction::SetTitleFormatArgument(Some(value.to_string())),
+            "{value:?}"
+        );
+    }
+}
+
+#[test]
+fn set_title_format_argument_text_names_the_rule_and_the_typed_value() {
+    let missing = set_title_format_argument_text(&None);
+    assert!(missing.contains("--set-title-format"));
+    assert!(missing.contains("format"), "{missing}");
+    let refused = set_title_format_argument_text(&Some("   ".to_string()));
+    assert!(refused.contains("--set-title-format"));
+    assert!(refused.contains("\"   \""), "{refused}");
+    assert_eq!(refused.lines().count(), 2, "{refused}");
+}
+
+#[test]
 fn search_flags_take_one_non_blank_query() {
     assert_eq!(
         run(&["--search", "  far away?  "]),
@@ -1961,6 +2003,20 @@ fn an_extra_argument_after_a_remote_flag_is_extra_not_unrecognized() {
         run(&["--clear-note", "extra"]),
         CliAction::ExtraArgument {
             flag: "--clear-note".into(),
+            extra: "extra".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--set-title-format", "%a - %t", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--set-title-format".into(),
+            extra: "extra".into(),
+        }
+    );
+    assert_eq!(
+        run(&["--clear-title-format", "extra"]),
+        CliAction::ExtraArgument {
+            flag: "--clear-title-format".into(),
             extra: "extra".into(),
         }
     );

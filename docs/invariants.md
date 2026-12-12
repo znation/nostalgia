@@ -6336,7 +6336,20 @@ exactly that song's note without opening, closing, or editing either note panel,
 selection or view, or changing playback. No target, and for `clear-note` no saved note, is a
 no-op; `--set-note` takes one non-blank note with surrounding whitespace trimmed and no control
 character, while `--clear-note` takes no value, and a missing or unusable value or an extra
-argument exits with status 2 before the socket is resolved. The transient-panel commands
+argument exits with status 2 before the socket is resolved. The remote title-format commands
+`set-title-format` and `clear-title-format` write the same saved setting the Preferences title
+box saves: `parse_line` takes `set-title-format`'s whole trimmed remainder (refusing a bare,
+blank, or control-bearing line with `set-title-format needs a format` / `set-title-format takes a
+format with no control characters`) and accepts `clear-title-format` with no argument, mapping
+them to `Message::SetTitleFormatRemote(text)` and `Message::ClearTitleFormatRemote`; their
+handlers store the trimmed text as `WinampPlayer::title_format` (or `None` for blank text) and
+clear it, so the next window title, Now Playing label, and marquee render through the format and
+the shared persist sweep writes or drops the file's `title_format=` line. A direct message whose
+trimmed text carries `\n` or `\r` changes nothing, matching the box's refusal to save a line
+break. Neither command opens, closes, or edits the Preferences panel or its box text and note;
+`--set-title-format` takes one non-blank format with surrounding whitespace trimmed and no
+control character, while `--clear-title-format` takes no value, and a missing or unusable value
+or an extra argument exits with status 2 before the socket is resolved. The transient-panel command
 `jump-time`, `jump-file`, `about`, and `bookmarks` take no argument, parse back from their wire
 lines, and map to `Message::ToggleJumpTime`, `Message::ToggleJumpFile`, `Message::ToggleAbout`,
 and `Message::ToggleBookmarks`, so each remote toggle runs the same handler as Ctrl+J, J, the
@@ -6852,6 +6865,10 @@ for README.md's prose and `docs/usage.md`'s flag list.
 - `remote_display_toggles_flip_the_readout_and_autoscroll` (in `src/ui/tests/panels_tests.rs`)
 - `remote_menu_commands_toggle_options_and_sort` (in `src/ui/tests/remote_menus_tests.rs`)
 - `remote_panel_commands_toggle_file_info_and_preferences` (in `src/ui/tests/panels_tests.rs`)
+- `set_title_format_takes_one_non_blank_format` (in `src/cli/tests.rs`)
+- `set_title_format_argument_text_names_the_rule_and_the_typed_value` (in `src/cli/tests.rs`)
+- `a_set_title_format_line_without_a_format_is_refused` (in `src/ipc/tests.rs`)
+- `remote_title_format_sets_and_clears_without_touching_the_panel` (in `src/ui/tests/preferences_tests.rs`)
 - `remote_eq_commands_toggle_processing_and_auto` (in `src/ui/tests/mixer_tests.rs`)
 - `eq_preamp_takes_a_whole_number_of_decibels_from_minus_twelve_to_twelve` (in `src/cli/tests.rs`)
 - `eq_band_takes_a_one_based_band_and_a_whole_number_of_decibels` (in `src/cli/tests.rs`)
