@@ -6965,6 +6965,30 @@ replay paths, and a rejected seek is reported without changing state.
 - `resume_while_playing_reports_a_seek_failure` (in `src/apple_music/tests/transport.rs`)
 - `transport_messages_drive_the_audio_backend` (in `src/ui/tests/transport_tests.rs`)
 
+## Play from an idle player
+
+**Guarantee.** When the transport holds neither a loaded preview nor a remembered URL and the
+shared state has no current track, Play (the transport button, X, and the remote `play` command)
+and the media-key Play/Pause from stopped start the showing song list's selected row, or its first
+row when nothing is selected. Only `Songs` (a saved list's songs or a search result included),
+`All Songs`, and `Recently Played` qualify; the other views start no row even when the shared
+`songs` buffer still holds rows, and an empty, loading, or failed song list starts nothing.
+`handlers::playback::idle_play_row` makes the decision, and
+`handlers::playback::replay_from_stopped` turns its `(epoch, index)` into
+`handlers::playback::select_landed_track`'s `TrackSelected` plus browse reveal, so the row starts,
+records, and scrolls exactly like a row press. With a current track the restored-id replay still
+runs, and with a loaded or remembered preview Play still resumes or restarts it.
+
+**Enforced by.** `handlers::playback::idle_play_row` and
+`handlers::playback::replay_from_stopped` in `src/ui/handlers/playback.rs`.
+
+**Pinned by.**
+- `play_starts_the_selected_song_with_nothing_current` (in `src/ui/tests/transport_tests.rs`)
+- `play_starts_the_first_song_when_no_row_is_selected` (in `src/ui/tests/transport_tests.rs`)
+- `play_pause_from_stopped_starts_the_first_song` (in `src/ui/tests/transport_tests.rs`)
+- `play_in_a_nonsong_view_keeps_the_transport_path` (in `src/ui/tests/transport_tests.rs`)
+- `play_with_an_empty_loading_or_failed_song_list_starts_nothing` (in `src/ui/tests/transport_tests.rs`)
+
 ## Mixer drag readout
 
 **Guarantee.** While a volume or balance `chrome_slider`, or an equalizer band or preamp slider, is

@@ -607,8 +607,9 @@ mode there is no search box, so Ctrl+F does nothing. F5 refetches the library an
 Artists list, exactly like the `Reload` button. While the window is focused, the system media
 keys Play/Pause, Play, Pause, Stop, Next track, and Previous track drive the transport: Play,
 Pause, Stop, Next track, and Previous track match the on-screen controls, while Play/Pause
-toggles a loaded preview, starts a relaunched session's restored last-played track when nothing
-is loaded and the service remembers no URL, and otherwise stops a track with none. Previous — the button, the Z key, and the system Previous track key — restarts the
+toggles a loaded preview, from stopped starts the showing song list's selected or first row when
+nothing is current, starts a relaunched session's restored last-played track when nothing is
+loaded and the service remembers no URL, and otherwise stops a track with none. Previous — the button, the Z key, and the system Previous track key — restarts the
 loaded preview from its start once it has played at least three seconds, and steps back before
 that; with Shuffle on, Next picks a song not yet played this round (every song plays once before
 any repeats) and such an earlier Previous retraces the
@@ -734,7 +735,11 @@ account the token was saved for. Playback plays the selected song's Apple Music 
 preview through the audio backend. Pause pauses a playing preview and resumes a paused one; a pause
 with no loaded preview stops the transport instead, since there is nothing to pause. Play resumes a
 paused preview, restarts a stopped one from the
-beginning, and restarts a playing one from its start. When a loaded preview reaches its end while playing, the player steps forward through the
+beginning, and restarts a playing one from its start. With nothing current, no loaded or remembered
+preview, and a song list showing, Play starts that list's selected row — or its first row when
+nothing is selected — exactly as pressing the row does; the non-song views start no row even when
+an earlier list's rows are still buffered, and an empty, loading, or failed song list starts
+nothing. When a loaded preview reaches its end while playing, the player steps forward through the
 showing list: to the next song, to the first song with Repeat on at the end, or, with Shuffle on, to
 a shuffled song when another exists. Shuffle plays each song of the showing list once before any
 repeats, like Winamp. With Repeat off on the last song it stops instead and keeps
@@ -912,7 +917,8 @@ When a player answers but refuses the command (or closes without a reply), the l
 refusal instead, so a running player is never reported as absent; either failure exits with
 status 1. The commands behave
 exactly like their local controls: `play` and `pause` are the transport's explicit Play and
-Pause, `prev` follows the Previous button's three-second restart rule, `next-album`/`prev-album`
+Pause, so `play` starts the showing song list's selected or first row when nothing is current,
+`prev` follows the Previous button's three-second restart rule, `next-album`/`prev-album`
 step to the first song of the next/previous album in the showing list, `first-track`/`last-track`
 play the first/last song of the showing list exactly like Ctrl+Z/Ctrl+B and the OPTIONS
 `Start of list`/`End of list` rows, changing nothing when no song list is showing,

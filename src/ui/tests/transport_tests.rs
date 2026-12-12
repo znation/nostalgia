@@ -330,6 +330,160 @@ async fn track_selected_starts_playback_of_the_selected_track() {
     assert!(state.is_playing);
 }
 
+// With nothing current, Play starts the showing song list's selected row
+// through the same `TrackSelected` message a press sends, so the row's play,
+// the Now Playing bar's record, and the browse reveal all follow the press
+// path. The second row is deliberately not the first: an index-0 fallback
+// would pass a first-row test by accident.
+#[tokio::test]
+async fn play_starts_the_selected_song_with_nothing_current() {
+    let (mut player, state) = test_player();
+    player.current_view = CurrentView::Songs;
+    player.songs.items = stepping_songs();
+    assert!(player.songs.select_row(0, 1).is_some());
+    assert!(state.lock().await.current_track.is_none());
+
+    let task = update(&mut player, Message::Play);
+    let output = task_output(task, "idle play").await;
+    let Message::TrackSelected { epoch, index } = output else {
+        panic!("Play with nothing current must start the selected row, got {output:?}");
+    };
+    assert_eq!(epoch, player.songs.epoch);
+    assert_eq!(index, 1);
+
+    let task = update(&mut player, Message::TrackSelected { epoch, index });
+    drive_task(task, "idle row play", |message| match message {
+        Message::TrackPlayed { committed, .. } => assert!(committed),
+        other => panic!("unexpected idle row play task output: {other:?}"),
+    })
+    .await;
+
+    let state = state.lock().await;
+    assert_eq!(state.current_track.as_deref(), Some("song-2"));
+    assert!(state.is_playing);
+}
+
+// With no row selected, each of the three song lists starts its own first
+// row; a view that fell through to the shared `songs` buffer would play the
+// wrong list's song when a different list is showing.
+#[tokio::test]
+async fn play_starts_the_first_song_when_no_row_is_selected() {
+    for view in [
+        CurrentView::Songs,
+        CurrentView::AllSongs,
+        CurrentView::RecentlyPlayed,
+    ] {
+        let (mut player, state) = test_player();
+        player.current_view = view;
+        let expected_epoch = match view {
+            CurrentView::AllSongs => {
+                player.all_songs.items = stepping_songs();
+                player.all_songs.epoch
+            }
+            CurrentView::RecentlyPlayed => {
+                player.recently_played.items = stepping_songs();
+                player.recently_played.epoch
+            }
+            _ => {
+                player.songs.items = stepping_songs();
+                player.songs.epoch
+            }
+        };
+        assert!(state.lock().await.current_track.is_none());
+
+        let task = update(&mut player, Message::Play);
+        let output = task_output(task, "idle play").await;
+        let Message::TrackSelected { epoch, index } = output else {
+            panic!("Play on a {view:?} list must start its first row, got {output:?}");
+        };
+        assert_eq!(epoch, expected_epoch);
+        assert_eq!(index, 0, "{view:?} must start its first row");
+
+        let task = update(&mut player, Message::TrackSelected { epoch, index });
+        drive_task(task, "idle first-row play", |message| match message {
+            Message::TrackPlayed { committed, .. } => assert!(committed),
+            other => panic!("unexpected idle first-row play task output: {other:?}"),
+        })
+        .await;
+
+        let state = state.lock().await;
+        assert_eq!(
+            state.current_track.as_deref(),
+            Some("song-1"),
+            "{view:?} must start its own first song"
+        );
+        assert!(state.is_playing);
+    }
+}
+
+// The media Play/Pause key shares the stopped path, so from a stopped idle
+// player it also starts the showing song list's first row.
+#[tokio::test]
+async fn play_pause_from_stopped_starts_the_first_song() {
+    let (mut player, state) = test_player();
+    player.current_view = CurrentView::Songs;
+    player.songs.items = stepping_songs();
+    assert!(!state.lock().await.is_playing);
+
+    let task = update(&mut player, Message::PlayPause);
+    let output = task_output(task, "idle play/pause").await;
+    let Message::TrackSelected { epoch, index } = output else {
+        panic!("Play/Pause from stopped must start the first row, got {output:?}");
+    };
+    assert_eq!(epoch, player.songs.epoch);
+    assert_eq!(index, 0);
+
+    let task = update(&mut player, Message::TrackSelected { epoch, index });
+    drive_task(task, "idle play/pause row play", |message| match message {
+        Message::TrackPlayed { committed, .. } => assert!(committed),
+        other => panic!("unexpected idle play/pause task output: {other:?}"),
+    })
+    .await;
+
+    let state = state.lock().await;
+    assert_eq!(state.current_track.as_deref(), Some("song-1"));
+    assert!(state.is_playing);
+}
+
+// A stale non-empty `songs` buffer must not start a row from a non-song view:
+// only Songs, All Songs, and Recently Played own the rows Play may start.
+#[tokio::test]
+async fn play_in_a_nonsong_view_keeps_the_transport_path() {
+    let (mut player, state) = test_player();
+    player.current_view = CurrentView::Artists;
+    player.songs.items = stepping_songs();
+
+    assert_transport_settled(update(&mut player, Message::Play), "play from Artists").await;
+
+    let state = state.lock().await;
+    assert!(state.current_track.is_none());
+    assert!(!state.is_playing);
+}
+
+// An empty song list is also what a loading or failed fetch leaves behind, so
+// all three keep the plain transport path and start no row.
+#[tokio::test]
+async fn play_with_an_empty_loading_or_failed_song_list_starts_nothing() {
+    for state in ["empty", "loading", "failed"] {
+        let (mut player, shared) = test_player();
+        player.current_view = CurrentView::Songs;
+        match state {
+            "loading" => player.songs.clear(),
+            "failed" => player.songs.fail("library unavailable".to_string()),
+            _ => {}
+        }
+
+        assert_transport_settled(update(&mut player, Message::Play), state).await;
+
+        let shared = shared.lock().await;
+        assert!(
+            shared.current_track.is_none(),
+            "{state} list started a track"
+        );
+        assert!(!shared.is_playing, "{state} list started playback");
+    }
+}
+
 // Play after Stop still restarts the URL `stop` remembered: the new replay
 // decision must keep this on the service's resume path rather than resolving
 // the current id through the library seam (which would replay the sample

@@ -47,11 +47,13 @@ pub(in crate::ui) fn select_landed_track(
 }
 
 /// The system media Play/Pause key: toggles the preview between playing and
-/// paused. From stopped, it starts the service's remembered URL when one
-/// exists, resolving the restored last-played track through the service seam
-/// otherwise. When playing with no loaded preview, the toggle stops the
-/// transport instead, since there is nothing to pause. The transport row's
-/// Play and Pause buttons use the explicit [`play`] and [`pause`] instead.
+/// paused. From stopped, it starts the showing song list's selected or first
+/// row when nothing is current ([`idle_play_row`]), starts the service's
+/// remembered URL when one exists, resolving the restored last-played track
+/// through the service seam otherwise. When playing with no loaded preview,
+/// the toggle stops the transport instead, since there is nothing to pause.
+/// The transport row's Play and Pause buttons use the explicit [`play`] and
+/// [`pause`] instead.
 pub(in crate::ui) fn play_pause(player: &mut WinampPlayer) -> Task<Message> {
     fade::cancel_fade_out(player);
     // The flag snapshot is advisory (see [`replay_candidate`]): a lock
@@ -74,10 +76,11 @@ pub(in crate::ui) fn play_pause(player: &mut WinampPlayer) -> Task<Message> {
 
 /// The transport row's Play button and the keyboard's X key: an explicit play rather than the media
 /// key's toggle. A loaded (or reloadable) preview resumes or restarts, and a playing preview
-/// restarts from its start. With neither a loaded preview nor the service's remembered URL — a
-/// fresh launch that restored the last-played track's id — the saved id is resolved through the
-/// service seam and replayed through [`begin_play`], so the Now Playing bar's track starts again
-/// from the beginning without needing its row on screen.
+/// restarts from its start. With nothing current and a song list showing, the list's selected row
+/// or its first row starts through the same row-press machinery as a press ([`idle_play_row`]).
+/// With neither a loaded preview nor the service's remembered URL but a restored last-played id,
+/// that saved id is resolved through the service seam and replayed through [`begin_play`], so the
+/// Now Playing bar's track starts again from the beginning without needing its row on screen.
 pub(in crate::ui) fn play(player: &mut WinampPlayer) -> Task<Message> {
     fade::cancel_fade_out(player);
     replay_from_stopped(player, "play")
@@ -94,6 +97,9 @@ pub(in crate::ui) fn play(player: &mut WinampPlayer) -> Task<Message> {
 fn replay_from_stopped(player: &mut WinampPlayer, context: &'static str) -> Task<Message> {
     match replay_candidate(player) {
         None => {
+            if let Some((epoch, index)) = idle_play_row(player) {
+                return select_landed_track(player, epoch, index);
+            }
             begin_position_transition(player);
             transport_into(&player.apple_music_service, context, |service| async move {
                 service.resume().await
@@ -133,6 +139,42 @@ fn replay_candidate(player: &WinampPlayer) -> Option<String> {
         .try_lock()
         .ok()
         .and_then(|state| state.current_track.clone())
+}
+
+/// The `(epoch, index)` of the row Play should start when nothing is current,
+/// or `None` when Play has no idle row to start.
+///
+/// Winamp starts the playlist's selected row, or its first row when nothing is
+/// selected, when Play is pressed with nothing current. Only the three song
+/// lists can start a row this way: `Songs` (a saved list's songs or a search
+/// result included), `All Songs`, and `Recently Played`. The other browse
+/// views keep their plain transport path even when the shared `songs` buffer
+/// still holds stale rows from an earlier view. An empty list — a fresh,
+/// loading, or failed fetch — starts nothing, as does a loaded or remembered
+/// preview, a current track, or a state lock a transition is holding.
+fn idle_play_row(player: &WinampPlayer) -> Option<(u64, usize)> {
+    if player.apple_music_service.has_loaded_preview()
+        || player.apple_music_service.has_remembered_preview()
+    {
+        return None;
+    }
+    let list = match player.current_view {
+        CurrentView::Songs => &player.songs,
+        CurrentView::AllSongs => &player.all_songs,
+        CurrentView::RecentlyPlayed => &player.recently_played,
+        _ => return None,
+    };
+    if list.items.is_empty() {
+        return None;
+    }
+    if player.state.try_lock().ok()?.current_track.is_some() {
+        return None;
+    }
+    let index = list
+        .selected()
+        .filter(|&index| index < list.items.len())
+        .unwrap_or(0);
+    Some((list.epoch, index))
 }
 
 /// The transport row's Pause button and the keyboard's C key. Pause pauses a
