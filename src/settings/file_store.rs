@@ -8,12 +8,13 @@
 
 use std::ffi::OsString;
 use std::fmt;
-use std::fs::File;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
+
+use crate::regular_file::open_regular_file;
 
 use super::Settings;
 use super::atomic_write::{WriteOutcome, sweep_stale_temporaries, write_atomically_reported};
@@ -373,21 +374,7 @@ const MAX_SETTINGS_BYTES: u64 = 1024 * 1024;
 /// is checked on the opened handle before reading. The read bound also covers
 /// unreliable lengths (`/proc` files report zero).
 fn read_settings_file(path: &Path) -> io::Result<Vec<u8>> {
-    let mut options = File::options();
-    options.read(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32);
-    }
-    let file = options.open(path)?;
-    let metadata = file.metadata()?;
-    if !metadata.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "the settings path is not a regular file",
-        ));
-    }
+    let (file, metadata) = open_regular_file(path, "the settings path is not a regular file")?;
     tighten_settings_file_permissions(&file, &metadata).map_err(|error| {
         io::Error::new(
             error.kind(),

@@ -17,6 +17,7 @@ use std::fmt;
 use std::io::{self, Cursor, Read};
 use std::path::Path;
 
+use crate::regular_file::open_regular_file;
 use crate::report_text::escaped_report_text;
 
 /// The images a classic skin may supply, in canonical lower-case form.
@@ -211,21 +212,7 @@ pub fn load_file(path: &Path) -> Result<Skin, SkinError> {
 /// the cap, so a file whose reported length is unreliable (a device may report
 /// zero) is still bounded.
 fn read_pack_file(path: &Path) -> io::Result<Vec<u8>> {
-    let mut options = std::fs::File::options();
-    options.read(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32);
-    }
-    let file = options.open(path)?;
-    let metadata = file.metadata()?;
-    if !metadata.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "the skin pack path is not a regular file",
-        ));
-    }
+    let (file, metadata) = open_regular_file(path, "the skin pack path is not a regular file")?;
     if metadata.len() > MAX_PACK_BYTES {
         return Err(oversized_pack_error());
     }

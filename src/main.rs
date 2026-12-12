@@ -70,6 +70,7 @@ pub mod ipc;
 pub mod library;
 pub mod music_error;
 pub mod music_kit_auth;
+mod regular_file;
 pub mod repo_hygiene;
 mod report_text;
 pub mod sample_library;

@@ -18,6 +18,8 @@ use std::time::SystemTime;
 
 use serde::{Serialize, de::DeserializeOwned};
 
+use crate::regular_file::open_regular_file;
+
 use super::atomic_write::write_atomically;
 
 mod lock;
@@ -559,21 +561,7 @@ fn read_cache_file(path: &Path) -> io::Result<(Vec<u8>, FileStamp)> {
             "the browse cache location is not private",
         ));
     }
-    let mut options = std::fs::File::options();
-    options.read(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32);
-    }
-    let file = options.open(path)?;
-    let metadata = file.metadata()?;
-    if !metadata.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "the cache path is not a regular file",
-        ));
-    }
+    let (file, metadata) = open_regular_file(path, "the cache path is not a regular file")?;
     if metadata.len() > MAX_CACHE_BYTES {
         return Err(oversized_cache_error());
     }

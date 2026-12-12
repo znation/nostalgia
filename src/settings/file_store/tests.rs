@@ -1694,7 +1694,7 @@ fn file_store_keeps_the_previous_file_when_the_replacement_cannot_be_staged() {
 }
 
 fn age_file(path: &Path, seconds: u64) {
-    let file = File::options().write(true).open(path).unwrap();
+    let file = std::fs::File::options().write(true).open(path).unwrap();
     file.set_modified(SystemTime::now() - Duration::from_secs(seconds))
         .unwrap();
 }
