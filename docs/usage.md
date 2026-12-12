@@ -940,7 +940,8 @@ re-resolved at launch and the list reopens with those songs, ids the library no 
 being dropped like a saved list's stale ids; with a saved sign-in session the view keeps fetching
 the service's own Recently Played list, and nothing is restored (a sign-in that races the
 restore's answer drops the restored rows the same way). A blank or all-empty `recently_played=`
-value is skipped like every other malformed line, and the other lines still load. The stream
+value leaves the saved list alone and prints nothing (an all-empty value is a valid empty list,
+not a defect), and the other lines still load. The stream
 bookmarks saved from the Play URL panel or a remote `--bookmark` survive relaunches too: each is one `bookmark=<url>` row,
 kept in saved order (oldest first), and a blank row is skipped like every other malformed line;
 a repeated URL stays as written, because the panel refuses a duplicate and only a hand-edited
