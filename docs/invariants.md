@@ -837,8 +837,17 @@ active), the same action shortens that saved list in place through
 `save_list::remove_saved_list_duplicates`, which keeps the first stored occurrence of each id and
 re-syncs its Playlists row count; the list itself always survives, so unlike Delete this never
 removes a saved list or its row, and the shortened ids persist through the shared settings sweep's
-next save. A search result over that saved list, and every other origin, deduplicates only the
-showing rows and leaves every saved list's ids intact. Like Delete and Clear it is a no-op outside
+next save. When that list is signed in with a recorded Apple Music copy, the same action also
+replaces the remote copy through `save_list::resync_after_saved_list_removal`, the same
+create-then-record-then-delete sequence Delete uses: one create holds the surviving ids in stored
+order, `save_list::saved_list_removal_synced` records the reply's new id and removes the old copy
+only while the list still holds those ids and `saved_playlist_remotes` still maps the name to the
+old id, and a superseded reply stores nothing and removes the copy it created. A failed create is
+logged through `save_list::removal_sync_failure_report` and leaves the shortened local list and the
+old remote copy as they were; a signed-out list, an unmirrored list, a list with no duplicate, a
+search result over that saved list, and every other origin send no request. A search result over
+that saved list, and every other origin, deduplicates only the showing rows, leaves every saved
+list's ids intact, and sends no request. Like Delete and Clear it is a no-op outside
 `CurrentView::Songs`.
 
 **Enforced by.** `BrowseList::remove_selected_row`, `BrowseList::remove_row_at`,
@@ -891,6 +900,10 @@ withholds the clear from every other modifier combination, Control without Shift
 - `clearing_a_saved_lists_songs_remains_one_shot` (in `src/ui/tests/removal_tests.rs`)
 - `deleting_a_row_outside_a_saved_list_leaves_saved_lists_untouched` (in `src/ui/tests/removal_tests.rs`)
 - `deleting_a_song_from_a_mirrored_saved_list_replaces_its_apple_music_copy` (in `src/ui/tests/save_list_tests.rs`)
+- `removing_duplicates_from_a_mirrored_saved_list_replaces_its_apple_music_copy` (in `src/ui/tests/save_list_tests.rs`)
+- `a_failed_duplicates_removal_resync_keeps_the_old_remote_id` (in `src/ui/tests/save_list_tests.rs`)
+- `a_duplicates_removal_on_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
+- `a_duplicates_removal_in_a_search_over_a_mirrored_saved_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
 - `a_delete_on_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
 - `a_failed_removal_resync_keeps_the_old_remote_id` (in `src/ui/tests/save_list_tests.rs`)
 - `a_removal_resync_whose_remote_id_changed_removes_its_new_copy` (in `src/ui/tests/save_list_tests.rs`)
@@ -4822,6 +4835,12 @@ showing song list by name, as ids only, in a `Settings::saved_playlists` entry:
   local list and the old remote copy as they were; a signed-out list, an unmirrored list, and a
   removal that drops the list send no request and leave the remote copy alone. A search result
   over the list, every other origin, and Ctrl+Shift+Delete leave every saved list's ids untouched.
+  `Remove duplicates` on the same saved list's songs is Delete's sibling: when
+  `remove_saved_list_duplicates` actually shortens the stored ids and the list is signed in with a
+  recorded Apple Music copy, it replaces the remote copy through the same
+  `resync_after_saved_list_removal` create-then-record-then-delete sequence and stale-reply guard;
+  a signed-out list, an unmirrored list, a list with no duplicate, and a search result over the
+  list send no request.
 
 **Enforced by.** `Settings::saved_playlists` and `Settings::saved_playlist_remotes` (with their
 `set_` setters) and `settings::text`'s `user_playlist` and `user_playlist_remote` line handling
@@ -4932,6 +4951,10 @@ switch_view}`, `handlers::browse::fetch::playlists_loaded`, and
 - `clearing_a_saved_lists_songs_remains_one_shot` (in `src/ui/tests/removal_tests.rs`)
 - `deleting_a_row_outside_a_saved_list_leaves_saved_lists_untouched` (in `src/ui/tests/removal_tests.rs`)
 - `deleting_a_song_from_a_mirrored_saved_list_replaces_its_apple_music_copy` (in `src/ui/tests/save_list_tests.rs`)
+- `removing_duplicates_from_a_mirrored_saved_list_replaces_its_apple_music_copy` (in `src/ui/tests/save_list_tests.rs`)
+- `a_failed_duplicates_removal_resync_keeps_the_old_remote_id` (in `src/ui/tests/save_list_tests.rs`)
+- `a_duplicates_removal_on_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
+- `a_duplicates_removal_in_a_search_over_a_mirrored_saved_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
 - `a_delete_on_an_unmirrored_or_signed_out_list_sends_no_request` (in `src/ui/tests/save_list_tests.rs`)
 - `a_failed_removal_resync_keeps_the_old_remote_id` (in `src/ui/tests/save_list_tests.rs`)
 - `a_removal_resync_whose_remote_id_changed_removes_its_new_copy` (in `src/ui/tests/save_list_tests.rs`)

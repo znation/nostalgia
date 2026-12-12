@@ -5,6 +5,68 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Keep a mirrored saved list's Apple Music copy in sync when duplicates are removed (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
+
+**Goal.** `Remove duplicates` on a saved list's songs already shortens that list's stored ids and
+persists them, but unlike Delete and `Add to list` it leaves a recorded Apple Music copy as it was,
+so a signed-in mirrored list drifts from its remote playlist until the user re-saves it. After this
+change the same action also replaces the remote copy with one holding the surviving ids in stored
+order, using the same create-then-record-then-delete sequence Delete uses. A signed-out list, an
+unmirrored list, and a search result over a saved list stay local as today; a list with no duplicate
+sends no request. No new message, chord, setting, or persisted field is added.
+
+**Approach.**
+
+- `src/ui/handlers/browse/ordering.rs`: in `remove_duplicates`, the captured saved-list name and
+the boolean `remove_saved_list_duplicates` returns already say whether the stored ids changed. When
+that call returns true, return the same removal-resync task `remove_selected` returns
+(`save_list::resync_after_saved_list_removal(player, &name)`; if the queued row-move entry has
+renamed that helper by build time, call its renamed equivalent); when it returns false, or no saved
+list was captured, keep returning `Task::none()`. Update the handler's doc comment to say a
+mirrored saved list's remote copy follows the deduplication, with the same signed-out, unmirrored,
+and search-result exceptions Delete documents.
+- Tests. `src/ui/tests/save_list_tests.rs`, built like the mirrored-Delete tests (a signed-in player
+from `signed_in_player_with` with `StubTransport`, a saved list `Mix` storing `song-0, song-1,
+song-0` and recorded at remote id `p.0`, `SongsOrigin::UserPlaylist("Mix")`, and three loaded rows
+with the repeated `song-0`):
+  - `removing_duplicates_from_a_mirrored_saved_list_replaces_its_apple_music_copy`: dispatch
+    `Message::RemoveDuplicatesBrowse`; assert the stored ids become `song-0, song-1`, the showing
+    rows match, and `saved_playlist_remotes` still maps `Mix` to `p.0` until the reply lands; assert
+    the task maps onto `Message::SavedListRemovalSynced` with name `Mix`, ids `song-0, song-1`,
+    old id `p.0`, and the stub's `p.9` result; drive that reply and then its cleanup, asserting the
+    single POST body names `Mix` with tracks `song-0` then `song-1`, the recorded id becomes `p.9`,
+    and one DELETE names `p.0`.
+  - `a_duplicates_removal_on_an_unmirrored_or_signed_out_list_sends_no_request`: clear
+    `saved_playlist_remotes` and assert the same dispatch shortens the stored ids with no task and
+    no POST/DELETE; repeat with a signed-out player as the Delete test does.
+  - `a_duplicates_removal_in_a_search_over_a_mirrored_saved_list_sends_no_request`: set
+    `search_active`, show the duplicated rows, and assert the stored ids and remote id stay put and
+    the stub sees no request.
+- Docs. `docs/usage.md`'s `Remove duplicates` sentences gain the mirrored case: signed in with a
+recorded Apple Music copy, deduplication also replaces that remote copy (create the replacement,
+then remove the old copy), a failed request is logged and leaves the shortened local list and the
+old remote copy, and a search result over the saved list, a signed-out list, and an unmirrored list
+send nothing. `docs/invariants.md` `## Browse row removal`'s Remove-duplicates paragraph records the
+resync and stale-reply guard; `## Saved playlists`' Delete bullet gains the dedupe sibling and names
+the new tests under **Pinned by**.
+
+**Files touched.** `src/ui/handlers/browse/ordering.rs`, `src/ui/tests/save_list_tests.rs`,
+`docs/usage.md`, `docs/invariants.md`.
+
+**Acceptance criteria.**
+
+- With a signed-in player showing the saved list `Mix` from its Playlists row, `Mix` storing
+  `song-0, song-1, song-0`, recorded at `p.0`, and the rows showing the same repeat, choosing
+  `Remove duplicates` leaves the stored ids and rows as `song-0, song-1` and sends one POST whose
+  body names `Mix` and lists `song-0` then `song-1` in that order. The reply's new id is recorded
+  before one DELETE for `p.0`; until the reply lands, `p.0` is still recorded.
+- A failed create logs a line naming `Mix` and the cause, leaves the shortened local list and
+  `p.0` recorded, and sends no DELETE. A signed-out list, an unmirrored list, a search result over
+the saved list, and a list already free of duplicates change only what they change today and send
+no Apple Music request.
+- `docs/usage.md` describes the mirrored deduplication, the invariants name the route and the new
+tests that exist, and `make check` passes.
+
 ### Open and close the Bookmarks panel with a configurable `bookmarks` key action (planned 2026-12-11 by the plan role) — done 2026-12-11 by the feature role
 
 **Goal.** Every other transient panel has a direct keyboard chord or a configurable action —

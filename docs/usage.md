@@ -266,9 +266,13 @@ rebuilds the rows from the library. It is a no-op with no selection or on any li
 songs buffer does not show. `Remove duplicates` in that same shared `Songs` list's context menu
 keeps the first copy of each song and drops every later one, leaving the surviving songs in their
 showing order; on a saved list's songs — opened from its Playlists row, not a search result over
-it — it shortens that saved list in place the same way Delete does, so reopening the list and the
-next launch show the deduplicated list, while a search result over the saved list and every other
-source deduplicate only the showing rows. It drops the selection and is a no-op when the list has
+it" — it shortens that saved list in place the same way Delete does, so reopening the list and the
+next launch show the deduplicated list, and when signed in with a recorded Apple Music copy it also
+replaces that remote copy with one holding the surviving ids in stored order — the replacement is
+created first and then the old copy is removed, and a failed request is logged and leaves the
+shortened local list and the old remote copy as they were — while a signed-out list, an unmirrored
+list, a search result over the saved list, and every other source deduplicate only the showing rows
+and send no Apple Music request. It drops the selection and is a no-op when the list has
 no duplicate song or on any list the shared songs buffer does not show. Alt+3 opens a transient File info panel naming the showing song list's
 selected row's song when one is picked (the browsed album's or playlist's songs, a search-result
 list sharing that song list, All Songs, or Recently Played — the selection decides, not the

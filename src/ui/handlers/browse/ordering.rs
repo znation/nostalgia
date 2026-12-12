@@ -314,8 +314,11 @@ pub(in crate::ui) fn remove_all(player: &mut WinampPlayer) -> Task<Message> {
 /// same action shortens that saved list's ids through
 /// [`remove_saved_list_duplicates`] so reopening it and the next launch show the
 /// deduplicated list; a search result over a saved list, and every other
-/// origin, leaves the stored ids untouched. A list with no duplicate id changes
-/// nothing, epoch included.
+/// origin, leaves the stored ids untouched. A signed-in list with a recorded
+/// Apple Music copy also replaces that remote copy through
+/// [`resync_after_saved_list_removal`], so the list keeps one current copy
+/// after the deduplication; a signed-out or unmirrored list schedules no
+/// request. A list with no duplicate id changes nothing, epoch included.
 pub(in crate::ui) fn remove_duplicates(player: &mut WinampPlayer) -> Task<Message> {
     if player.current_view != CurrentView::Songs {
         return Task::none();
@@ -333,8 +336,10 @@ pub(in crate::ui) fn remove_duplicates(player: &mut WinampPlayer) -> Task<Messag
     if !player.songs.remove_duplicate_rows(|song| song.id.clone()) {
         return Task::none();
     }
-    if let Some(name) = saved_list {
-        remove_saved_list_duplicates(player, &name);
+    if let Some(name) = saved_list
+        && remove_saved_list_duplicates(player, &name)
+    {
+        return resync_after_saved_list_removal(player, &name);
     }
     Task::none()
 }
