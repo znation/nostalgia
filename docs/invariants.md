@@ -7322,11 +7322,13 @@ markers at fixed width for the `VisualizerMode` it is given, while `views::visib
 **Guarantee.** The backend reports whether the loaded preview has played to its end. A paused but
 unended preview, a stopped player, the silent fallback, a closed worker, and an unanswered query
 all report not finished, so the UI does not advance off a state that is not a completed preview.
-The one exception is a `Play` whose download fails: the worker has no player for a selection the UI
-already committed as playing, so it reports that missing player as finished for up to five failed
-downloads in a row. That lets the end-of-preview poll step past an unreachable preview instead of
-showing it as playing forever; the sixth consecutive failure reports not finished, so Repeat cannot
-re-download a failing list on every poll. A successful download or a `Stop` resets the count, and
+The one exception is a `Play` whose download fails (including a device switch's re-download of the
+loaded preview): the worker has no player for a selection the UI already committed as playing, so
+it reports that missing player as finished for up to five failed downloads in a row. That lets the
+end-of-preview poll step past an unreachable preview instead of showing it as playing forever; the
+sixth consecutive failure reports not finished, so Repeat cannot re-download a failing list on
+every poll. A successful download (including a successful device-switch restart) or a `Stop`
+resets the count, and
 past the bound the UI stays on the last failing song until the user presses Stop or a later download
 succeeds. Reading the state changes no output and issues no audio command. A `Play` the worker takes
 from its queue while a newer selection — a `Play` or a `Stop` — sits queued behind it, with no query
@@ -7358,8 +7360,9 @@ answers true only once the player holds a preview (a streaming append loads the 
 format, see Preview streaming) and `rodio::Player::empty` reports the
 queued source has drained; `RodioOutput::is_finished` bounds the worker's `Command::Finished` reply
 like the other backend queries, mapping a missing reply to false.
-`audio::player::worker::serve_commands` counts consecutive failed `Play`s — a failed download
-or a failed preload install — in `failed_fetches` and answers `Command::Finished` with `Some(true)` while no player is loaded for up
+`audio::player::worker::serve_commands` counts consecutive preview downloads that failed — a failed
+`Play`, a failed preload install, or a failed device-switch restart — in `failed_fetches` and
+answers `Command::Finished` with `Some(true)` while no player is loaded for up
 to `MAX_CONSECUTIVE_FETCH_FAILURES` of them, answering `None` past that bound and after a successful
 download or a `Stop`.
 `AppleMusicService::preview_finished` in `src/apple_music/playback/output.rs` forwards the backend's
@@ -7376,6 +7379,7 @@ same list/Shuffle/Repeat rules as Next, and the no-next-song case reuses `handle
 - `finished_query_reports_true_after_a_failed_download_until_stop` (in `src/audio/tests/worker.rs`)
 - `finished_query_stops_reporting_failures_after_a_bounded_run` (in `src/audio/tests/worker.rs`)
 - `a_successful_play_resets_the_failed_fetch_count` (in `src/audio/tests/worker.rs`)
+- `a_device_switch_whose_preview_redownload_fails_reports_the_selection_as_ended` (in `src/audio/tests/worker.rs`)
 - `a_superseded_queued_play_is_never_downloaded` (in `src/audio/tests/worker.rs`)
 - `a_preview_superseded_during_its_download_is_not_installed` (in `src/audio/tests/worker.rs`)
 - `a_preview_superseded_by_stop_during_its_download_is_not_installed` (in `src/audio/tests/worker.rs`)
@@ -7692,7 +7696,9 @@ plain `Other` error naming
 the silence and the restart (never `Timeout`, which the row would save as pending); a Preferences
 pick therefore draws that refusal and leaves the saved pick unchanged instead of claiming a
 switch that never happened. A `Stop` clears the remembered URL, and a failed
-play clears it too. Opening the Preferences panel asks the backend for the device list on a task,
+play clears it too; a device switch whose restart download fails leaves no player, clears the URL,
+and advances the same failed-download count a failed `Play` does, so the finished query reports the
+committed selection as ended instead of `None`. Opening the Preferences panel asks the backend for the device list on a task,
 not inside `update`: the query is bounded by `DEVICE_QUERY_TIMEOUT` and can sit behind a preview
 download for that whole bound, so the row shows `PREFERENCES_DEVICE_LIST_PENDING_NOTE` until the
 answer arrives instead of freezing the window. The worker runs the platform enumeration on its own
@@ -7748,6 +7754,7 @@ preferences_devices_settled, preferences_device_picked, preferences_device_settl
 - `audio_device_round_trips_and_absent_means_the_default` (in `src/settings/tests.rs`)
 - `set_device_reopens_the_named_device_and_restarts_the_current_preview` (in `src/audio/tests/worker.rs`)
 - `a_refused_device_keeps_the_current_player_playing` (in `src/audio/tests/worker.rs`)
+- `a_device_switch_whose_preview_redownload_fails_reports_the_selection_as_ended` (in `src/audio/tests/worker.rs`)
 - `rodio_output_relays_the_workers_device_switch_answer` (in `src/audio/tests/rodio_output.rs`)
 - `the_startup_fallback_report_names_the_cause_silence_and_restart` (in `src/audio/tests/rodio_output.rs`)
 - `silent_output_refuses_a_device_switch_it_cannot_make` (in `src/audio/tests/rodio_output.rs`)
@@ -7804,6 +7811,9 @@ enumeration-failure note and leaving the saved pick, a pending switch, and a ref
 alone.
 Updated 2026-12-11: the startup fallback's stderr line now names the cause, that playback will be
 silent, and the check-the-device-and-restart recovery.
+Updated 2026-12-12: a device switch whose preview restart download fails counts like a failed
+`Play`, so the finished query reports the committed selection as ended instead of leaving the UI on
+a track that never plays.
 
 ## Sign out
 

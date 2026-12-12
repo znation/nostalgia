@@ -320,9 +320,10 @@ pub(in crate::audio) fn serve_commands_with<P, D>(
     // once it finishes. A later `Play` or `Stop` among them supersedes the
     // preview the download produced.
     let mut queued: VecDeque<Command> = VecDeque::new();
-    // Consecutive `Play` downloads that failed, each leaving no player for a
-    // selection the UI already shows as playing. Reset by a `Play` that does
-    // not fail or a `Stop`.
+    // Consecutive preview downloads that failed, each leaving no player for a
+    // selection the UI already shows as playing: a `Play`, a preload install,
+    // or a device switch's restart. Reset by a download that does not fail or
+    // a `Stop`.
     let mut failed_fetches: u32 = 0;
     // The last successfully fetched `Preload`, keyed by its URL, ready for a
     // matching `Play` to install without a download. At most one is held, so
@@ -465,6 +466,9 @@ pub(in crate::audio) fn serve_commands_with<P, D>(
                 );
                 if failed {
                     current_url = None;
+                    failed_fetches += 1;
+                } else {
+                    failed_fetches = 0;
                 }
             }
             Command::SetBalance(new_balance) => {

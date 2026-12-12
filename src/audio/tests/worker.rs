@@ -1401,6 +1401,53 @@ fn a_refused_device_keeps_the_current_player_playing() {
     );
 }
 
+// A device switch re-fetches the loaded preview through the normal play path.
+// If that re-download fails, the committed selection has no player; the worker
+// must count it like a failed Play, so the finished query reports the selection
+// as ended and the UI advances instead of waiting on a track that never plays.
+#[test]
+fn a_device_switch_whose_preview_redownload_fails_reports_the_selection_as_ended() {
+    let (sender, receiver) = mpsc::channel();
+    let players: Arc<Mutex<Vec<RecordingPlayer>>> = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&players);
+    let create_player = move |_name: Option<&str>| -> Result<RecordingPlayer, String> {
+        let player = RecordingPlayer::default();
+        recorded.lock().unwrap().push(player.clone());
+        Ok(player)
+    };
+    let fetches = Arc::new(AtomicUsize::new(0));
+    let fetch = move |_url: &str| -> Result<(), AppleMusicError> {
+        if fetches.fetch_add(1, Ordering::SeqCst) == 0 {
+            Ok(())
+        } else {
+            Err(AppleMusicError::new("the preview download failed"))
+        }
+    };
+    let (device_reply, device_replies) = mpsc::channel();
+    let (finished_reply, finished_replies) = mpsc::channel();
+
+    sender.send(Command::Play("A".to_string())).unwrap();
+    sender
+        .send(Command::SetDevice("Speakers".to_string(), device_reply))
+        .unwrap();
+    sender.send(Command::Finished(finished_reply)).unwrap();
+    drop(sender);
+    run_commands(receiver, create_player, fetch);
+
+    assert_eq!(device_replies.recv().unwrap(), Ok(()));
+    assert_eq!(
+        finished_replies.recv().unwrap(),
+        Some(true),
+        "the failed restart must report the committed selection as ended"
+    );
+    let players = players.lock().unwrap();
+    assert_eq!(players.len(), 2, "the switch opens a fresh player");
+    assert!(
+        players[1].stopped.load(Ordering::SeqCst),
+        "the failed restart must drop the fresh player"
+    );
+}
+
 // The Preferences list asks the worker for the host's output-device names;
 // the answer is whatever the enumeration seam returns, so a successful list
 // reaches the waiting caller intact.
