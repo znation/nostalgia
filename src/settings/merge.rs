@@ -12,7 +12,12 @@ impl Settings {
     /// The caller compares those lists by reference first, so a message that
     /// changes no scalar and no list decides without cloning any of them. The
     /// destructuring below is exhaustive on purpose: a field added to
-    /// [`Settings`] fails to compile here until it is compared.
+    /// [`Settings`] fails to compile here until it is named, so no scalar can
+    /// slip out of the comparison. The five lists are the one deliberate
+    /// exception — they are bound to `_` here — so a new player-owned list
+    /// field must also gain a clause in `persist_settings_if_changed`'s
+    /// `lists_match` and its `set_*` call on the snapshot, or a change to it
+    /// would never save.
     #[must_use]
     pub fn scalars_match(&self, other: &Self) -> bool {
         self.scalars_match_with_state_maps(other, true)

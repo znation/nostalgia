@@ -1859,8 +1859,10 @@ fn scalars_match_reports_a_changed_scalar() {
     };
     assert!(!base.scalars_match(&track));
 
-    // A list-only difference still changes the whole snapshot, which is what
-    // makes the persist path save it.
+    // A list-only difference still changes the whole snapshot: the persist
+    // path compares the lists by reference separately, but tests that compare
+    // an adopted snapshot through `Settings::eq` rely on every field taking
+    // part in equality, lists included.
     let mut lists = Settings::default();
     lists.set_saved_playlists(vec![SavedPlaylist {
         name: "Morning Drive".to_string(),

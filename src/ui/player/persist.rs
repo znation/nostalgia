@@ -100,7 +100,10 @@ impl WinampPlayer {
         // saved snapshot by reference, so an unchanged message decides without
         // copying the lists. A saved list's id vector grows with every row of
         // the browse page it was saved from, and `update` calls this after every
-        // message that can change the snapshot.
+        // message that can change the snapshot. A player-owned list field
+        // added to `Settings` needs a clause here and its `set_*` call below:
+        // `Settings::scalars_match` ignores the lists by name, so nothing else
+        // catches the omission and that field's changes would never save.
         let lists_match = self.saved_settings.eq_custom_presets() == self.custom_eq_presets
             && self.saved_settings.saved_playlists() == self.saved_playlists
             && self.saved_settings.saved_playlist_remotes() == &self.saved_playlist_remotes
