@@ -8147,12 +8147,13 @@ launch sign-in's retention and the `Sign in` row.
 **Guarantee.** A service failure, skip, or dead end — a line the Apple Music service raises when
 it cannot do what was asked: a sign-in that fails at the flow or whose thread the OS refuses to
 start, a startup sign-in that is skipped (unset, blank, or non-UTF-8 token, or a reused saved
-sign-in), a saved sign-in the boot reseed refuses (a blank or malformed `music_kit_user_token=`
-line, reported with the reason before the browser flow starts), a Play with no preview and no
-remembered URL, and a Pause (or Play/Pause toggle) with no loaded preview — is handed to the
-shared `Reporter` seam at the point it is raised, instead of going through a `println!`/`eprintln!`
-only the operator could read. `ReportChannel` records the destination the direct calls had
-(`Stdout` for the progress skips, `Stderr` for the failures), and the production `StdReporter`
+sign-in), a saved sign-in the boot reseed refuses (a malformed `music_kit_user_token=` line,
+reported with the reason before the browser flow starts; a blank line parses as no saved token and
+takes the unset path), a Play with no preview and no remembered URL, and a Pause (or Play/Pause
+toggle) with no loaded preview — is handed to the shared `Reporter` seam at the point it is
+raised, instead of going through a `println!`/`eprintln!` only the operator could read.
+`ReportChannel` records the destination the direct calls had (`Stdout` for the progress skips,
+`Stderr` for the failures), and the production `StdReporter`
 keeps both, so operator output is unchanged; a test stub records the lines, so the next
 `no-observability` bug in this area is confirmable by a test instead of reconstructing nothing.
 The success-path progress lines ("session stored", the playback transitions) and the CLI and

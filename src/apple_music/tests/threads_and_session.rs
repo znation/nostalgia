@@ -711,17 +711,20 @@ fn a_reused_saved_sign_in_is_reported_through_the_reporter_seam() {
     );
 }
 
-// The saved-sign-in-refusal route: a settings file whose saved token the seed
-// refuses must say so before the browser flow starts, otherwise the launch is
+// The saved-sign-in-refusal route: a settings file whose saved token is
+// malformed must say so before the browser flow starts, otherwise the launch is
 // indistinguishable from a first run and the offending `music_kit_user_token=`
-// line is never pointed at. The starter is injected so the test records that
-// the browser flow still runs without opening a browser.
+// line is never pointed at. A blank line is trimmed by the settings codec to no
+// token, so it takes the unset path the test above covers. The starter is
+// injected so the test records that the browser flow still runs without opening
+// a browser.
 #[test]
 fn an_unreusable_saved_sign_in_is_reported_and_the_browser_flow_still_runs() {
-    for saved in ["", "   ", "not-a-jwt", "only.two"] {
+    for saved in ["not-a-jwt", "only.two"] {
         let recorder = Arc::new(RecordingReporter::new());
         let started = Arc::new(std::sync::Mutex::new(Vec::new()));
         let started_for_starter = Arc::clone(&started);
+        let recorder_for_starter = Arc::clone(&recorder);
 
         let service = init_service_with(
             Arc::new(Mutex::new(AppState::default())),
@@ -730,6 +733,11 @@ fn an_unreusable_saved_sign_in_is_reported_and_the_browser_flow_still_runs() {
             Ok("ey1.dev.ey".to_string()),
             Some(saved),
             move |service, developer_token| {
+                assert_eq!(
+                    recorder_for_starter.recorded().len(),
+                    1,
+                    "{saved:?} must be reported before the browser flow starts"
+                );
                 started_for_starter
                     .lock()
                     .unwrap_or_else(std::sync::PoisonError::into_inner)

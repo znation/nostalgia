@@ -151,11 +151,11 @@ pub struct AppleMusicService {
 /// the variable is unset, blank, or not valid UTF-8, sign-in is skipped, the
 /// saved token is left inert, and the sample library stays in use; the skip
 /// line names which of those three cases applies (see [`startup_token`]). A
-/// saved token the seed refuses (blank, malformed) is reported before the
-/// browser flow starts, so the launch does not look like a first run (see
-/// [`saved_seed_refusal_line`]). A thread the OS refuses to start is logged
-/// rather than aborting the player, which then keeps the sample library (see
-/// [`start_sign_in`]).
+/// saved token the seed refuses (malformed; a blank settings line parses as
+/// no saved token) is reported before the browser flow starts, so the launch
+/// does not look like a first run (see [`saved_seed_refusal_line`]). A thread
+/// the OS refuses to start is logged rather than aborting the player, which
+/// then keeps the sample library (see [`start_sign_in`]).
 ///
 /// The browser-flow branch also clears the offline browse cache beside the
 /// settings file before it starts. That flow can end in a different account
