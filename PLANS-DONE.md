@@ -5,6 +5,68 @@ only grows: search it with grep, or read one entry by its line range. Never read
 
 ## Done
 
+### Move the seek-command tests out of `transport_tests.rs` into a focused `seek_message_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
+
+**Goal.** `src/ui/tests/transport_tests.rs` (953 lines) mixes the transport toggle flags, the
+transport arms' backend calls, the seek commands and their failure path, the play-selection and
+launch-replay flow, and the transport row's view glyphs. The seek block is one contiguous
+subject — the arrow keys, the remote `--seek-back`/`--seek-forward` commands, and the options
+menu's Back/Fwd 5 seconds rows all forward the same signed five-second step to the injected
+audio backend, and a rejected seek changes nothing — so give it a focused module and keep
+shrinking `transport_tests.rs`. No production code changes.
+
+**Approach.**
+
+1. `src/ui/tests/transport_tests.rs`: cut the one contiguous block from the comment beginning
+   "The left and right arrow arms" above `seek_messages_drive_the_audio_backend` through the
+   closing brace of `a_seek_backend_failure_still_schedules_no_work`. The block holds four
+   tests — `seek_messages_drive_the_audio_backend`,
+   `remote_seek_steps_seek_like_the_arrows`,
+   `options_back_and_fwd_seconds_rows_seek_like_the_arrows`, and
+   `a_seek_backend_failure_still_schedules_no_work` — with their comments. It sits between
+   `track_selected_plays_the_songs_preview_url` and
+   `track_selected_starts_playback_of_the_selected_track`. Leave every other test and comment
+   in place.
+2. New `src/ui/tests/seek_message_tests.rs`: a one-line `//!` doc naming the subject (the seek
+   messages and commands that forward the five-second step to the audio backend), then
+   `use super::*;`, then the cut block verbatim.
+3. `src/ui/tests/mod.rs`: register `mod seek_message_tests;` after `mod seek_drag_tests;`
+   (with `mod seek_preview_tests;` and `mod seek_wheel_tests;` following).
+4. `docs/invariants.md`: retarget the two Pinned-by file citations that name moved tests —
+   `options_back_and_fwd_seconds_rows_seek_like_the_arrows` (in
+   `src/ui/tests/transport_tests.rs`) and `remote_seek_steps_seek_like_the_arrows` (in
+   `src/ui/tests/transport_tests.rs`) — to `src/ui/tests/seek_message_tests.rs`. The prose
+   mention beside `handlers::mixer::seek_backward`/`seek_forward` names the test without a
+   path; leave it. Every other `transport_tests.rs` pin names a test that stays.
+
+**Files touched.** `src/ui/tests/transport_tests.rs`, `src/ui/tests/seek_message_tests.rs`,
+`src/ui/tests/mod.rs`, `docs/invariants.md`, and `PLANS.md`.
+
+**Acceptance criteria.**
+
+- `src/ui/tests/transport_tests.rs` defines none of the four named tests, and
+  `src/ui/tests/seek_message_tests.rs` defines all four with their original bodies and
+  comments; no other test body changes.
+- Test discovery lists each moved test once under `ui::tests::seek_message_tests` with its leaf
+  name unchanged; `make test-one TEST=seek_messages_drive_the_audio_backend`,
+  `make test-one TEST=remote_seek_steps_seek_like_the_arrows`,
+  `make test-one TEST=options_back_and_fwd_seconds_rows_seek_like_the_arrows`, and
+  `make test-one TEST=a_seek_backend_failure_still_schedules_no_work` each run the moved test
+  from the new home.
+- Behavior is unchanged: the arrows and the remote commands each forward
+  `AudioCall::SeekBy(-5)` then `AudioCall::SeekBy(5)`; the options rows forward the matching
+  offset by both mouse and Enter and close the menu; a failing seek backend records one
+  attempt, schedules no work, and leaves `AppState` at its default.
+- Every Pinned-by line in `docs/invariants.md` naming one of the moved tests resolves to
+  `src/ui/tests/seek_message_tests.rs`; every other `transport_tests.rs` pin still resolves to
+  `src/ui/tests/transport_tests.rs`.
+- `make check` passes; production code, support helpers, assertions, `docs/usage.md`, and
+  screenshots are unchanged.
+
+**Size.** Four tests plus their comments (about 100 lines) moved verbatim, one module
+registration, one module doc, and two documentation retargets — no production code and no test
+logic.
+
 ### Move the window docking tests out of `window_tests.rs` into a focused `window_dock_tests.rs` (planned 2026-12-12 by the plan role) — done 2026-12-12 by the feature role
 
 **Goal.** `src/ui/tests/window_tests.rs` (2,206 lines) mixes window ids and levels, position
